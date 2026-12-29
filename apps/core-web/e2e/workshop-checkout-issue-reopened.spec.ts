@@ -11,6 +11,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
+import { expectIssuedInvoice, openBillingFromStatus, openTaskMenu } from './utils/workshop-order-page'
 
 const orderId = 'wo-aut-4051'
 const invoiceId = 'inv-aut-4051'
@@ -45,6 +46,7 @@ async function openCheckoutWithDraft(page: Page, language: 'de' | 'en', options:
       order_number: 'WO-2026-4051',
       status: state.issued ? 'INVOICED' : state.tasks.every((t) => t.status === 'DONE') ? 'COMPLETED' : 'IN_PROGRESS',
       invoice: { id: invoiceId },
+      ...(state.issued ? { invoices: [{ id: invoiceId, status: 'ISSUED', invoice_number: 'RE-2026-0001' }] } : {}),
       // The forgotten task has no positions yet, so the draft still matches the order.
       tasks: state.tasks.map((t) => ({
         ...checkoutTask(t.id, t.title, t.status),
@@ -91,7 +93,9 @@ async function openCheckoutWithDraft(page: Page, language: 'de' | 'en', options:
 
   const copy = language === 'en' ? enWorkshop : deWorkshop
   await new AutoCorePage(page, copy.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
-  await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
+  // With a task still open the main action is "Fertigmelden": the billing then opens from the status.
+  if (options.second === 'forgotten') await openBillingFromStatus(page, copy.statusMenu.billing)
+  else await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
   return { copy, state, route, json, invoice }
 }
 
@@ -130,7 +134,7 @@ test.describe('Abrechnung: task added after the draft (AUT-4051)', () => {
 
       await block.getByRole('button', { name: copy.checkoutSummary.openTaskLabel.replace('{{task}}', FORGOTTEN) }).click()
       const task = page.locator('[data-workshop-task-id="T2"]')
-      await task.getByRole('button', { name: copy.taskList.deleteTask }).click()
+      await (await openTaskMenu(page, FORGOTTEN, copy.taskList.taskMenu)).getByRole('menuitem', { name: copy.taskList.deleteTask }).click()
       const dialog = page.getByRole('alertdialog')
       await dialog.getByRole('button', { name: copy.orderDetail.deleteTask }).click()
       await expect(task).toHaveCount(0)
@@ -145,16 +149,15 @@ test.describe('Abrechnung: task added after the draft (AUT-4051)', () => {
       })
       await issue.click()
       await page.getByRole('alertdialog').getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
-      await expect(page.getByRole('button', { name: copy.checkout.openInvoice, exact: true })).toBeVisible()
+      await expectIssuedInvoice(page, { id: invoiceId, number: 'RE-2026-0001' }, copy)
 
       // Issued: the task can no longer be deleted.
-      await page.getByRole('button', { name: copy.checkout.close, exact: true }).click()
       const billedTask = page.locator('[data-workshop-task-id="T1"]')
       await billedTask.getByText(BILLED, { exact: true }).click()
-      const deleteBilled = billedTask.getByRole('button', { name: copy.taskList.deleteTask })
-      await expect(deleteBilled).toBeDisabled()
-      await deleteBilled.evaluate((button) => button.scrollIntoView({ block: 'center' }))
-      await testInfo.attach(`aut-4051-delete-disabled-issued-${language}-375`, {
+      await expect(billedTask.getByRole('button', { expanded: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: copy.taskList.taskMenu.replace('{{title}}', BILLED) })).toHaveCount(0)
+      await billedTask.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+      await testInfo.attach(`aut-4051-no-delete-issued-${language}-375`, {
         body: await page.screenshot(),
         contentType: 'image/png',
       })
@@ -177,7 +180,7 @@ test.describe('Abrechnung: task added after the draft (AUT-4051)', () => {
       await page.getByRole('button', { name: copy.checkout.close, exact: true }).click()
       const task = page.locator('[data-workshop-task-id="T2"]')
       await task.getByText(SECOND_BILLED, { exact: true }).click()
-      await task.getByRole('button', { name: copy.taskList.deleteTask }).click()
+      await (await openTaskMenu(page, SECOND_BILLED, copy.taskList.taskMenu)).getByRole('menuitem', { name: copy.taskList.deleteTask }).click()
       await page.getByRole('alertdialog').getByRole('button', { name: copy.orderDetail.deleteTask }).click()
       await expect(task).toHaveCount(0)
 

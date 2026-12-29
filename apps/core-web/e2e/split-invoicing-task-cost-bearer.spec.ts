@@ -162,9 +162,7 @@ test.describe("Cost bearer per task (AUT-640)", () => {
   }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await openOrderTask(page, { flag: false });
-    await expect(
-      page.getByText(deWorkshop.taskList.mechanicNotes).first(),
-    ).toBeVisible();
+    await expect(page.getByTestId(`task-details-${TASK_ID}`)).toBeVisible();
     await expect(page.getByTestId(`task-cost-bearer-${TASK_ID}`)).toHaveCount(
       0,
     );

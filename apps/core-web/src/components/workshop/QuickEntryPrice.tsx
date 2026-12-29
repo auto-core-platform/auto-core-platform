@@ -14,7 +14,7 @@ export function QuickEntryPrice({
 }) {
   const { t } = useTranslation('workshop')
   return (
-    <div className='mt-2'>
+    <div>
       <label className='flex items-center gap-2 text-xs text-muted-foreground'>
         {t(price.isLabor ? 'taskLineEditor.newRateLabel' : 'taskLineEditor.colUnitPrice')}
         <Input
@@ -22,7 +22,7 @@ export function QuickEntryPrice({
           value={price.text}
           onChange={(event) => price.change(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
+            if (event.key !== 'Enter' || event.ctrlKey || event.metaKey) return
             event.preventDefault()
             onAdd()
           }}
@@ -33,7 +33,7 @@ export function QuickEntryPrice({
           inputMode='decimal'
           enterKeyHint='done'
           placeholder='€'
-          className='h-8 w-32 text-right text-xs max-md:h-11'
+          className='h-11 w-28 text-right pointer-fine:h-9'
         />
       </label>
       {price.error && (

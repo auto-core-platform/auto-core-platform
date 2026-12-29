@@ -51,7 +51,7 @@ for (const { locale, width, copy, errorsCopy } of [
     await expect(reason.first()).toBeVisible()
     await expect(qty).toHaveAttribute('aria-invalid', 'true')
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-    await qty.evaluate((el) => el.closest('td')?.scrollIntoView({ block: 'center', inline: 'center' }))
+    await qty.evaluate((el) => el.closest('[role="cell"]')?.scrollIntoView({ block: 'center', inline: 'center' }))
     await testInfo.attach(`aut-4050-billed-line-locked-${locale}-${width}`, {
       body: await page.screenshot({ animations: 'disabled' }),
       contentType: 'image/png',

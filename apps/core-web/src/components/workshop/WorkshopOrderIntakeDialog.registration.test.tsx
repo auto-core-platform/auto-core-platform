@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import * as workshopApi from '@/api/workshop'
 import * as vehiclesApi from '@/api/vehicles'
 import { WorkshopOrderIntakeDialog } from './WorkshopOrderIntakeDialog'
@@ -17,6 +18,10 @@ vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicles')
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/features/workshop/use-intake-notice-tasks', async (importActual) => ({
   ...(await importActual<typeof import('@/features/workshop/use-intake-notice-tasks')>()),
@@ -47,11 +52,11 @@ vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => (id ? customer.current : { data: undefined }),
   useUpdateCustomer: () => ({ mutateAsync: updateCustomer, isPending: false }),
 }))
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => mockNavigate }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
-  useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR' } }),
+  useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR', effectiveCapabilities: { pickerl57a: true } } }),
 }))
 
 // What the text recognition returned, already confirmed by the advisor.
@@ -148,6 +153,23 @@ describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
       scheduledEndAt: '2099-12-10T09:00:00.000Z',
     })
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-9/check-in'))
+  })
+
+  it('sends the ticked §57a with the order and says when it is already in an open one (AUT-3922)', async () => {
+    const overdue = { data: { ...vehicleResult.data, pickerl_due: { due_month: '2020-06', status: 'OVERDUE' } } }
+    vi.mocked(vehiclesApi.useVehicle).mockImplementation(((id: string) => (id === 'veh-doc' ? overdue : noVehicle)) as never)
+    createRegistrationOrder.mockResolvedValue({ workshopOrderId: 'order-9', pickerlTaskSkipped: true })
+    openRegistrationTab()
+    type('order-intake-odometer', '84500')
+    type('order-intake-fuel', '25')
+
+    expect(screen.getByText(oi.pickerlDue.due.replace('{{month}}', '06/2020'))).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: oi.pickerlDue.addTask }))
+    fireEvent.click(createButton())
+
+    await waitFor(() => expect(createRegistrationOrder).toHaveBeenCalledTimes(1))
+    expect(createRegistrationOrder.mock.calls[0][0]).toMatchObject({ createPickerlTask: true, pickerlWithIntake: true, odometer: 84500, fuelLevel: 25 })
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(oi.pickerlDue.alreadyOpen))
   })
 
   it('has no fuel default: the button is disabled and names the reason', () => {

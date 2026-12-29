@@ -20,7 +20,6 @@
     "components/workshop/FitmentSearchModal.tsx::tinted-tone",
     "components/workshop/InvoiceOverrunWarning.tsx::tinted-tone",
     "components/workshop/ResumeWaitingTasksPanel.tsx::tinted-tone",
-    "components/workshop/TaskLineItemEditor.tsx::tinted-tone",
     "components/workshop/WorkshopEstimateCard.tsx::tinted-tone",
     "components/workshop/WorkshopOrderCard.tsx::local-status-map",
     "components/workshop/capacity/CapacityCell.tsx::tinted-tone",

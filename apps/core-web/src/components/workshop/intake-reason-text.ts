@@ -18,8 +18,8 @@ const REASON_FIELD_IDS: Partial<Record<IntakeSubmitReason, string>> = {
 export function intakeReasonJump(input: CanSubmitInput, pending: boolean): (() => void) | undefined {
   const reason = intakeSubmitReason(input)
   if (pending || !reason) return undefined
-  // Names and address only come from the new-customer fields.
-  const fieldId = reason === 'names' || reason === 'address'
+  // Names, company and address only come from the new-customer fields.
+  const fieldId = reason === 'names' || reason === 'companyName' || reason === 'address'
     ? INTAKE_FIELD_IDS[missingNewCustomerFields(input.newCustomer)[0] as 'firstName']
     : REASON_FIELD_IDS[reason]
   return fieldId ? () => document.getElementById(fieldId)?.focus() : undefined
@@ -41,6 +41,7 @@ export function intakeReasonText(t: TFunction<'workshop'>, reason: IntakeSubmitR
     case 'year': return t('orderIntake.reason.year')
     case 'customer': return t('orderIntake.reason.customer')
     case 'names': return customerBlocked ?? t('orderIntake.reason.names')
+    case 'companyName': return customerBlocked ?? t('orderIntake.reason.companyName')
     case 'odometer': return t('orderIntake.reason.odometer')
     case 'odometerInvalid': return t('orderIntake.reason.odometerInvalid')
     case 'fuelRange': return t('orderIntake.reason.fuelRange')

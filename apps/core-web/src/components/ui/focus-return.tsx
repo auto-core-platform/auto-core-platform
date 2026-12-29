@@ -56,6 +56,11 @@ export function FocusReturnRoot<P extends RootOpenProps>({
 
 type CloseAutoFocusHandler = (event: Event) => void
 
+/** True while another modal is open on top: focus must stay in there, also when this overlay closes after it opened. */
+export function isBehindModal(element: Element | null | undefined): boolean {
+  return Boolean(element?.closest('[aria-hidden="true"], [inert]'))
+}
+
 /** onCloseAutoFocus that returns focus to the remembered element when it is still in the DOM. */
 export function useFocusReturnHandler(userHandler?: CloseAutoFocusHandler): CloseAutoFocusHandler {
   const ref = React.useContext(FocusReturnContext)
@@ -65,10 +70,9 @@ export function useFocusReturnHandler(userHandler?: CloseAutoFocusHandler): Clos
       if (event.defaultPrevented || !ref) return
       const target = ref.current
       ref.current = null
-      if (target?.isConnected) {
-        event.preventDefault()
-        target.focus({ preventScroll: true })
-      }
+      if (!target?.isConnected) return
+      event.preventDefault()
+      if (!isBehindModal(target)) target.focus({ preventScroll: true })
     },
     [ref, userHandler],
   )

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { Access } from '@/access/access'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS, filterEntityActions } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -47,11 +48,12 @@ export function EstimateNextSteps({ status, canEdit, actions, actionRecord, runC
           runContext={runContext}
           access={access}
           size='sm'
+          variant='outline'
           showIcon={false}
-          className='min-h-11'
+          className={SIDE_ACTION}
         />
       ) : (
-        <Button type='button' size='sm' variant='outline' className='min-h-11' onClick={focusCheckout}>
+        <Button type='button' size='sm' variant='outline' className={SIDE_ACTION} onClick={focusCheckout}>
           {t('estimateCard.nextSteps.toBilling')}
         </Button>
       )}

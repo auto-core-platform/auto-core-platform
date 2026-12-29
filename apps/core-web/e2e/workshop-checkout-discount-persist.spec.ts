@@ -4,6 +4,7 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { flowErrors, json } from './utils/stale-draft-world'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { expectIssuedInvoice } from './utils/workshop-order-page'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 
 const orderId = 'wo-aut-4046'
@@ -72,6 +73,7 @@ async function mockWorld(page: Page, world: World) {
     ...order,
     status: world.issued ? 'INVOICED' : order.status,
     invoice: world.draft ? { id: invoiceId } : null,
+    invoices: world.issued ? [{ id: invoiceId, status: 'ISSUED', invoice_number: 'RE-2026-4046' }] : [],
   }))
   await json(page, `/api/workshop/orders/${orderId}/estimates`, [])
   await answer(`/api/sales/invoices/${invoiceId}`, () => invoiceOf(world))
@@ -152,9 +154,7 @@ for (const width of [1280, 375]) {
 
       await colleague.getByRole('button', { name: copy.issue, exact: true }).click()
       await colleague.getByRole('alertdialog').getByRole('button', { name: copy.issue, exact: true }).click()
-      await expect(
-        colleague.getByRole('heading', { level: 3, name: copy.titleIssued.replace('{{number}}', 'RE-2026-4046') }),
-      ).toBeVisible()
+      await expectIssuedInvoice(colleague, { id: invoiceId, number: 'RE-2026-4046' })
       await expect(gross(colleague)).toContainText('540,00')
       await attach(colleague, 'aut-4046-issued-with-discount')
       // The reload cancels requests still loading; those are not errors of the flow.

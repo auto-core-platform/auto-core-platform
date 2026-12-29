@@ -11,7 +11,6 @@ import { createSalesOrderBillToAction } from '@/features/actions/bill-to-actions
 import { createSalesOrderChangeCustomerAction } from '@/features/actions/page-control-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions, usePublishPageActions } from '@/features/actions/use-current-record-actions'
-import { cn } from '@/lib/utils'
 import { useStableRun } from '@/features/actions/use-stable-run'
 import { formatCountryName } from '@/pages/customers/customer-country'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
@@ -24,7 +23,7 @@ import { WalkInCompanyInvoice } from './WalkInCompanyInvoice'
 type Field = 'customer' | 'billTo'
 
 /** The button stays at the end; a long payer address takes a second row. */
-const BAR = 'sm:flex-nowrap [&>dl]:gap-x-5'
+const BAR = 'sm:flex-nowrap md:py-1 [&>dl]:gap-x-5 md:[&>dl]:gap-y-0.5'
 
 function FactLink({ to, children }: { to: string; children: ReactNode }) {
   return (
@@ -143,7 +142,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
     <>
       <DocumentFactsBar
         facts={facts}
-        className={cn(BAR, 'md:py-1 md:[&>dl]:gap-y-0.5')}
+        className={BAR}
         label={t('orders.detail.partiesAria')}
         action={
           field ? (
@@ -195,6 +194,7 @@ export function SalesOrderParties({ order }: { order: SalesOrder }) {
       ) : (
         <DocumentFactsBar
           facts={facts}
+          className={BAR}
           label={t('orders.detail.partiesAria')}
           action={customer.is_walk_in ? <WalkInCompanyInvoice order={order} /> : null}
         />

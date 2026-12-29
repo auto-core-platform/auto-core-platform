@@ -1,14 +1,14 @@
-import { useEffect, useRef, type ComponentProps, type ComponentType, type ReactNode } from 'react'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import { useIsMutating } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { useDownPayments } from '@/api/down-payments'
 import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
-import { DocumentTotalsBar, vatLinesFromTaxSummary, type DocumentTotalLine } from '@/components/document/DocumentTotalsBar'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { DocumentTotalsBar, vatLinesFromTaxSummary } from '@/components/document/DocumentTotalsBar'
+import { useMainActionShortcut } from '@/components/document/use-main-action-shortcut'
 import { Button } from '@/components/ui/button'
 import { createCounterPartConfirmAndOrderAction, createCounterPartOrderAction } from '@/features/actions/counter-part-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -23,10 +23,11 @@ import { CounterActionButton } from '@/features/counter-parts/CounterActionButto
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoDatePartsLocalized } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
-import { salesOrderAmountDue, type Outstanding, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
+import { type Outstanding, type SalesOrderMainAction, type SalesOrderMainActionKind } from './sales-order-main-action'
 import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import type { OrderSupply } from './sales-order-line-state'
 import type { TaxSummary } from './sales-order-tax'
+import { useAmountDue } from './use-amount-due'
 import { useSalesQuoteRunContext } from './SalesQuoteActions'
 import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
@@ -214,58 +215,6 @@ const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>>
   checkout: (props) => <CheckoutButton {...props} main />,
 }
 
-const isOverlayOpen = () => document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') !== null
-
-/** Notes save their own text with Ctrl+Enter; the one-line description of an order line has nothing to save that way. */
-const keepsShortcut = (target: EventTarget | null) =>
-  target instanceof HTMLTextAreaElement && !target.hasAttribute('data-main-action-shortcut')
-
-function pressMain(main: HTMLElement) {
-  main.focus()
-  main.click()
-}
-
-/**
- * Ctrl+Enter presses the main action from anywhere on the page, but not through an open dialog or menu. While the button
- * waits for unsaved lines it saves them first, and then presses the button if it is still the same step.
- */
-function useMainActionShortcut(orderId: string, pending: boolean) {
-  const ref = useRef<HTMLDivElement>(null)
-  /** Id of the step to press once the lines are saved. */
-  const waiting = useRef<string | null>(null)
-
-  useEffect(() => {
-    const saveFirst = async (step: string | undefined) => {
-      const save = saveOfUnsavedOrder(orderId)
-      if (!save || !step || waiting.current) return
-      waiting.current = step
-      if (!(await save().catch(() => null))) waiting.current = null
-    }
-    const press = (event: KeyboardEvent) => {
-      if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat) return
-      if (keepsShortcut(event.target) || isOverlayOpen()) return
-      const main = ref.current?.querySelector<HTMLElement>('button, a[href]')
-      if (!main) return
-      event.preventDefault()
-      event.stopPropagation()
-      if (main.matches(':disabled')) void saveFirst(main.dataset.actionId)
-      else pressMain(main)
-    }
-    // Captured: a focused menu button would open on Enter first.
-    window.addEventListener('keydown', press, true)
-    return () => window.removeEventListener('keydown', press, true)
-  }, [orderId])
-
-  useEffect(() => {
-    if (pending || !waiting.current) return
-    const main = ref.current?.querySelector<HTMLElement>('button:not([disabled])')
-    const isSameStep = main?.dataset.actionId === waiting.current
-    waiting.current = null
-    if (main && isSameStep && !isOverlayOpen()) pressMain(main)
-  }, [pending])
-  return ref
-}
-
 /** The invoice draft stays possible; issuing it is what the block of the payer refuses (AUT-3361, AUT-3337). */
 function isInvoiceRefused({ bill_to_customer: payer, customer }: SalesOrder): boolean {
   return isCustomerBlocked((payer ?? customer).block_level)
@@ -275,7 +224,8 @@ function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): s
   const { t, i18n } = useTranslation('sales')
   if (next.reason === 'onTheWay' && supply.kind === 'ordered') {
     const day = supply.overdueSince ?? supply.expected
-    if (!day) return t('orders.detail.next.reason.onTheWay')
+    // "No day" is only said once the deliveries are loaded.
+    if (!day) return t(day === undefined ? 'orders.detail.next.reason.ordered' : 'orders.detail.next.reason.onTheWay')
     const date = formatIsoDatePartsLocalized(day, i18n.language, { weekday: 'short', day: '2-digit', month: '2-digit' })
     return t(supply.overdueSince ? 'orders.detail.next.reason.late' : 'orders.detail.next.reason.arrives', { date })
   }
@@ -286,31 +236,9 @@ function useReason(order: SalesOrder, { next, supply }: SalesOrderBarActions): s
   return null
 }
 
-/** Down payments and what is left; nothing while neither differs from gross. */
-function useDue(order: SalesOrder, gross: number | null, outstanding: Outstanding) {
-  const { t } = useTranslation('sales')
-  const access = useAccess()
-  const { data: payments = [] } = useDownPayments({ salesOrderId: order.id }, can(access, 'invoice.read'))
-  if (gross === null) return undefined
-  const { paid, requested, due } = salesOrderAmountDue(gross, payments, outstanding)
-  if (due === null || (paid === 0 && requested === 0 && outstanding === 'none')) return undefined
-  const lines: DocumentTotalLine[] = []
-  if (paid > 0) lines.push({ id: 'paid', label: t('orders.totals.downPayment'), text: `−${formatCurrency(paid)}`, testId: 'order-total-down-payment' })
-  if (requested > 0) {
-    lines.push({ id: 'requested', label: t('orders.totals.downPaymentOpen'), text: formatCurrency(requested), testId: 'order-total-down-payment-open' })
-  }
-  const total: DocumentTotalLine = {
-    id: 'due',
-    label: t(due < 0 ? 'orders.totals.credit' : 'orders.totals.due'),
-    text: formatCurrency(Math.abs(due)),
-    testId: 'order-total-due',
-  }
-  return { lines, total }
-}
-
 function MainArea({ order, actions, describedBy, checkoutDescribedBy }: ButtonProps & { checkoutDescribedBy?: string }): ReactNode {
   const { next } = actions
-  const ref = useMainActionShortcut(order.id, actions.pending)
+  const ref = useMainActionShortcut({ pending: actions.pending, unsaved: () => saveOfUnsavedOrder(order.id) })
   const MainButton = next.main && MAIN_BUTTONS[next.main]
   if (order.status === 'CANCELLED') return null
   return (
@@ -336,7 +264,7 @@ export function SalesOrderTotalsBar({
   actions: SalesOrderBarActions
 }) {
   const { t } = useTranslation('sales')
-  const due = useDue(order, summary.complete ? summary.gross : null, actions.outstanding)
+  const { due, state } = useAmountDue({ source: { salesOrderId: order.id }, gross: summary.complete ? summary.gross : null, outstanding: actions.outstanding })
   const mainReason = useReason(order, actions)
   // One line of text: what is said about the main action goes first.
   const checkoutReason = !mainReason && actions.next.beside === 'checkout' ? actions.checkout.reason : null
@@ -364,6 +292,7 @@ export function SalesOrderTotalsBar({
         label: t('orders.totals.gross'),
         text: summary.complete ? formatCurrency(summary.gross) : '–',
         testId: 'order-total-gross',
+        badge: state ? <StatusBadge status={state} /> : undefined,
       }}
       due={due}
       hint={

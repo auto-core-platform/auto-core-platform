@@ -205,7 +205,7 @@ test.describe('Neuer Kostenvoranschlag (AUT-1918)', () => {
       await expect(page.getByText(toast)).toBeVisible()
       const card = page.getByTestId(`estimate-version-${version}`)
       await expect(card).toBeVisible()
-      if (!reused) await expect(page.getByPlaceholder(locale.search)).toBeFocused()
+      if (!reused) await expect(page.getByRole('combobox', { name: locale.search })).toBeFocused()
       // The anchor survives the cursor placement and the card stays in view and marked.
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}#estimate-version-${version}$`))
       await expect(card).toHaveClass(/ring-2/)

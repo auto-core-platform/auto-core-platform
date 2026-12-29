@@ -147,3 +147,40 @@ describe('RegisterIntakeDto required address (AUT-2479)', () => {
     ).toEqual([]);
   });
 });
+
+describe('RegisterIntakeDto company customer (AUT-3925)', () => {
+  const { firstName: _first, lastName: _last, ...rest } = base;
+  const company = { ...rest, customerType: 'COMPANY' };
+  const invalid = async (body: object) =>
+    (await validate(plainToInstance(RegisterIntakeDto, body))).map(
+      (e) => e.property,
+    );
+
+  it('accepts a company name without a contact person', async () => {
+    await expect(
+      invalid({
+        ...company,
+        companyName: 'Muster Bau GmbH',
+        firstName: '',
+        lastName: ' ',
+        vatId: '',
+      }),
+    ).resolves.toEqual([]);
+  });
+
+  it('requires the company name', async () => {
+    await expect(invalid({ ...company, companyName: ' ' })).resolves.toEqual([
+      'companyName',
+    ]);
+  });
+
+  it('still requires both names of a private customer', async () => {
+    await expect(invalid(rest)).resolves.toEqual(['firstName', 'lastName']);
+  });
+
+  it('rejects an unknown customer type', async () => {
+    await expect(
+      invalid({ ...base, customerType: 'CLUB' }),
+    ).resolves.toEqual(['customerType']);
+  });
+});

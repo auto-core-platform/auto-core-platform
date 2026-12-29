@@ -32,7 +32,7 @@ function renderCheckout(invoiceStatus: 'DRAFT' | 'ISSUED', previewDraftInvoice: 
   } as unknown as CheckoutSummaryProps & CheckoutActionBindingProps
   render(
     <MemoryRouter>
-      <CheckoutSummary {...props} />
+      <CheckoutSummary {...props} onClose={vi.fn()} />
     </MemoryRouter>,
   )
 }

@@ -63,7 +63,7 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
       await page.setViewportSize(viewport)
       await openOrder(page, 'BLOCKED_EMAIL_NOT_CONFIRMED')
 
-      const card = page.getByRole('alert').filter({ hasText: deWorkshop.readyEmail.title })
+      const card = page.getByTestId('order-ready-email-card')
       await expect(card).toContainText(deWorkshop.readyEmail.notice.BLOCKED_EMAIL_NOT_CONFIRMED)
       await expect(page.getByText(BACKEND_MESSAGE)).toHaveCount(0)
       await card.scrollIntoViewIfNeeded()
@@ -84,9 +84,9 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
       test(`${viewport.width}px: ${code} is not shown in error color`, async ({ page }, testInfo) => {
         await page.setViewportSize(viewport)
         await openOrder(page, code)
-        const card = page.getByRole('alert').filter({ hasText: deWorkshop.readyEmail.title })
+        const card = page.getByTestId('order-ready-email-card')
         await expect(card).toContainText(deWorkshop.readyEmail.notice[code])
-        await expect(card).not.toHaveClass(/text-destructive/)
+        await expect(card.locator('.text-destructive')).toHaveCount(0)
         await card.scrollIntoViewIfNeeded()
         await testInfo.attach(`ready-email-${code.toLowerCase().replace(/_/g, '-')}-neutral-de-${viewport.width}`, {
           body: await page.screenshot(),
@@ -98,9 +98,9 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
     test(`${viewport.width}px: FAILED delivery keeps the error color`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await openOrder(page, 'FAILED')
-      const card = page.getByRole('alert').filter({ hasText: deWorkshop.readyEmail.title })
+      const card = page.getByTestId('order-ready-email-card')
       await expect(card).toContainText(deWorkshop.readyEmail.notice.FAILED)
-      await expect(card).toHaveClass(/text-destructive/)
+      await expect(card.locator('.text-destructive')).toHaveText(deWorkshop.readyEmail.notice.FAILED)
       await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`ready-email-failed-error-de-${viewport.width}`, {
         body: await page.screenshot(),
@@ -111,9 +111,9 @@ test.describe('Ready-email notice on the workshop order (AUT-2027)', () => {
     test(`${viewport.width}px: phone-informed FAILED notice is not shown in error color`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await openOrder(page, 'FAILED', new Date().toISOString())
-      const card = page.getByRole('alert').filter({ hasText: 'Telefonisch informiert, ' })
+      const card = page.getByTestId('order-ready-email-card').filter({ hasText: 'Telefonisch informiert, ' })
       await expect(card).toBeVisible()
-      await expect(card).not.toHaveClass(/text-destructive/)
+      await expect(card.locator('.text-destructive')).toHaveCount(0)
       await expect(page.getByText(deWorkshop.readyEmail.notice.FAILED)).toHaveCount(0)
       await card.scrollIntoViewIfNeeded()
       await testInfo.attach(`ready-email-phone-informed-neutral-de-${viewport.width}`, {

@@ -194,9 +194,8 @@ test.describe('AUT-1160: order-detail Reifenlager touch targets', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${order.id}`)
 
-    const embed = page.locator('div.border-t').filter({
-      has: page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title }),
-    })
+    const embed = page.getByTestId('order-tyre-storage-row')
+    await expect(embed.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title })).toBeVisible()
     const links = embed.getByRole('link')
     await expect(links).toHaveCount(2)
     await expect(links.first()).toBeVisible()

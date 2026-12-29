@@ -167,7 +167,7 @@ describe('intake form helpers', () => {
   it('builds the registration payload from the form', () => {
     const payload = buildRegisterPayload(
       { vin: ' VIN ', plate: ' P ', make: 'VW', model: 'Golf', year: '2019' },
-      { firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
+      { ...emptyCustomerForm(), firstName: 'Max', lastName: 'M', email: ' ', phone: '', addressStreet: ' Hauptstraße 1 ', addressZip: '1010', addressCity: 'Wien' },
       'new',
     )
     expect(payload).toMatchObject({
@@ -182,6 +182,16 @@ describe('intake form helpers', () => {
     })
     expect(payload.email).toBeUndefined()
     expect(payload.phone).toBeUndefined()
+  })
+
+  it('sends a company with its name and only the filled optional fields (AUT-3925)', () => {
+    const company = { ...emptyCustomerForm(), type: 'COMPANY' as const, companyName: ' Muster GmbH ', lastName: ' Leitner ' }
+    expect(missingNewCustomerFields(company)).toEqual(['addressStreet', 'addressZip', 'addressCity'])
+    expect(missingNewCustomerFields({ ...company, companyName: ' ' })).toContain('companyName')
+    const payload = buildRegisterPayload(emptyVehicleForm(), company, 'new')
+    expect(payload).toMatchObject({ customerType: 'COMPANY', companyName: 'Muster GmbH', lastName: 'Leitner' })
+    expect(payload).not.toHaveProperty('firstName')
+    expect(payload).not.toHaveProperty('vatId')
   })
 
   it('accepts plate or VIN alone and leaves the blank one out of the payload (AUT-1948)', () => {

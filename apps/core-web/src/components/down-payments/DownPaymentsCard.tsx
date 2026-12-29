@@ -92,6 +92,11 @@ export function DownPaymentsCard(props: DownPaymentsCardProps) {
   )
 }
 
+/** Beside a document the button is a sign with a name, on a page of its own it shows its text. */
+function requestLook(label: string, compact: boolean) {
+  return compact ? { ...COMPACT_REQUEST, 'aria-label': label, title: label } : { className: 'min-h-11' }
+}
+
 function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false }: DownPaymentsCardProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -103,7 +108,10 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false 
   const context = useMemo(() => ({ openRequest: () => setOpen(true) }), [])
   usePublishPageActions(published, NO_RECORD, context, access)
 
-  if (!allowed || (!canRequest && !data?.length)) return null
+  // Beside a document an empty card needs at least its button.
+  const mayRequest = canRequest && (!compact || action.isAllowed(access))
+  const isEmpty = !data?.length
+  if (!allowed || (isEmpty && !mayRequest)) return null
 
   return (
     <Card data-testid="down-payments">
@@ -114,7 +122,7 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, compact = false 
             record={NO_RECORD}
             runContext={context}
             access={access}
-            {...(compact ? { ...COMPACT_REQUEST, 'aria-label': action.label, title: action.label } : { className: 'min-h-11' })}
+            {...requestLook(action.label, compact)}
           />
         ) : null}
       </SideCardHeader>

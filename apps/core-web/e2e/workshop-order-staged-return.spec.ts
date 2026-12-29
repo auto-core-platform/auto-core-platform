@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { openLineDetails, openTaskMenu } from './utils/workshop-order-page'
 
 /**
  * AUT-3125: Staged and consumed workshop parts return to stock.
@@ -137,6 +138,12 @@ async function openExpandedTask(page: Page) {
   await expect(page.getByText('Bremsbelag vorne', { exact: true })).toBeVisible()
 }
 
+/** Removes the only line of the task with the "⋯" at its end. */
+async function removeLine(page: Page) {
+  await page.getByRole('button', { name: 'Mehr zu Bremsbelag vorne' }).click()
+  await page.getByRole('menuitem', { name: 'Position entfernen' }).click()
+}
+
 for (const viewport of [
   { name: '1280', width: 1280, height: 800 },
   { name: '375', width: 375, height: 812 },
@@ -150,6 +157,7 @@ for (const viewport of [
       const calls = await setupRoutes(page, 'STAGED')
       await openExpandedTask(page)
 
+      await openLineDetails(page, 'Bremsbelag vorne')
       await page.getByRole('button', { name: /Zurück ins Lager/ }).click()
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
@@ -185,7 +193,7 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     const calls = await setupRoutes(page, 'STAGED')
     await openExpandedTask(page)
 
-    await page.getByRole('button', { name: /Bremsbelag vorne.*entfernen|Position.*Bremsbelag vorne.*löschen/i }).click()
+    await removeLine(page)
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('2 Stk. zurück nach A-01 — Regal A, Fach 01 und Position entfernen?')).toBeVisible()
@@ -212,8 +220,9 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     await setupRoutes(page, 'CONSUMED')
     await openExpandedTask(page)
 
+    await openLineDetails(page, 'Bremsbelag vorne')
     await expect(page.getByRole('button', { name: /Entnahme zurücknehmen/ })).toBeVisible()
-    await page.getByRole('button', { name: /Bremsbelag vorne.*entfernen|Position.*Bremsbelag vorne.*löschen/i }).click()
+    await removeLine(page)
 
     await expect(
       page.getByText('Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.').first(),
@@ -230,7 +239,7 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     await setupRoutes(page, 'CONSUMED')
     await openExpandedTask(page)
 
-    await page.getByRole('button', { name: 'Aufgabe löschen' }).click()
+    await (await openTaskMenu(page, 'Bremsen vorne')).getByRole('menuitem', { name: 'Aufgabe löschen' }).click()
     const dialog = page.getByRole('alertdialog')
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: 'Aufgabe löschen' }).click()

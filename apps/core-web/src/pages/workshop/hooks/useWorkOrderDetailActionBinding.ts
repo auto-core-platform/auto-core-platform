@@ -57,6 +57,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   requestCancel: () => void
   requestIntakeUndo: () => void
   requestAbort: () => void
+  finishOrder: () => void
 }
 
 /**
@@ -75,6 +76,7 @@ export function useWorkOrderDetailActionBinding({
   requestCancel,
   requestIntakeUndo,
   requestAbort,
+  finishOrder,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -158,6 +160,7 @@ export function useWorkOrderDetailActionBinding({
         requestCancel,
         requestIntakeUndo,
         requestAbort,
+        finishOrder,
         requestSupplementaryBilling,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
@@ -184,6 +187,7 @@ export function useWorkOrderDetailActionBinding({
       requestCancel,
       requestIntakeUndo,
       requestAbort,
+      finishOrder,
       requestSupplementaryBilling,
       runAddNoticeTask,
       setIsCheckoutOpen,

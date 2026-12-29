@@ -21,6 +21,7 @@ import { MechanicMediaService } from './mechanic-media.service.js';
 import { MechanicVoiceNoteService } from './mechanic-voice-note.service.js';
 import { WorkshopInspectionService } from '../workshop/workshop-inspection.service.js';
 import { MechanicPartSuggestionService } from './mechanic-part-suggestion.service.js';
+import { MechanicCheckInService } from './mechanic-check-in.service.js';
 import { MechanicVehicleFileService } from './mechanic-vehicle-file.service.js';
 import { MechanicFindingService } from './mechanic-finding.service.js';
 import { MechanicPartHandoverService } from './mechanic-part-handover.service.js';
@@ -80,6 +81,7 @@ describe('MechanicController', () => {
   };
   const mockPartSuggestions = { search: jest.fn() };
   const mockVehicleFiles = { getVehicleFile: jest.fn() };
+  const mockCheckIns = { getCheckIn: jest.fn() };
   const mockFindingService = {
     submitFinding: jest.fn(),
   };
@@ -101,6 +103,7 @@ describe('MechanicController', () => {
           useValue: mockPartSuggestions,
         },
         { provide: MechanicVehicleFileService, useValue: mockVehicleFiles },
+        { provide: MechanicCheckInService, useValue: mockCheckIns },
       ],
     }).compile();
 
@@ -299,6 +302,15 @@ describe('MechanicController', () => {
       dto,
     );
     expect(result).toBe(expected);
+  });
+
+  it('getTaskCheckIn resolves the mechanic and returns the check-in', async () => {
+    mockCheckIns.getCheckIn.mockResolvedValue({ checkIn: null });
+
+    const result = await controller.getTaskCheckIn(TASK_ID);
+
+    expect(mockCheckIns.getCheckIn).toHaveBeenCalledWith(MECHANIC_ID, TASK_ID);
+    expect(result).toEqual({ checkIn: null });
   });
 
   it('getTaskVehicleFile resolves the mechanic and returns the file', async () => {

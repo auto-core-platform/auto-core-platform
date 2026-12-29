@@ -30,7 +30,7 @@ export function useFocusTaskPositionSearch(onExpandTask: (taskId: string) => voi
     }
     const tick = () => {
       const search = document.querySelector<HTMLInputElement>(
-        `[data-workshop-task-editor="${CSS.escape(taskId)}"] input`,
+        `[data-workshop-task-editor="${CSS.escape(taskId)}"] [data-line-entry]`,
       )
       if (search) {
         // No scroll: the estimate card of the anchor stays in view.

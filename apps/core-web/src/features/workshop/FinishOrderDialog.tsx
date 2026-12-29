@@ -53,6 +53,8 @@ export interface FinishOrderDialogProps {
   order: WorkshopOrder
   /** The task whose check-off finishes the order. */
   taskId: string
+  /** All tasks still open, when they are set to done together ("Fertigmelden"); else only `taskId`. */
+  openTaskIds?: string[]
   /** Called once: with the choice on confirm, with null on cancel. */
   onDecision: (decision: FinishOrderDecision | null) => void
 }
@@ -60,13 +62,17 @@ export interface FinishOrderDialogProps {
 const hoursFormat = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const OPEN_LOANER_STATES = new Set(['RESERVED', 'HANDED_OVER'])
 
-function FinishBlockersSection({ orderId, taskId, blockers, onNavigate }: { orderId: string; taskId: string; blockers: PartBlockerLine[]; onNavigate: () => void }) {
+type TaskBlockers = { taskId: string; lines: PartBlockerLine[] }
+
+function FinishBlockersSection({ orderId, blockers, onNavigate }: { orderId: string; blockers: TaskBlockers[]; onNavigate: () => void }) {
   const { t } = useTranslation('workshop')
   if (blockers.length === 0) return null
   return (
     <section>
       <h3 className='font-medium'>{t('orderDetail.finishOrder.blockedHeading')}</h3>
-      <PartBlockerList orderId={orderId} taskId={taskId} lines={blockers} onNavigate={onNavigate} />
+      {blockers.map(({ taskId, lines }) => (
+        <PartBlockerList key={taskId} orderId={orderId} taskId={taskId} lines={lines} onNavigate={onNavigate} />
+      ))}
     </section>
   )
 }
@@ -156,10 +162,12 @@ function confirmDisabledReasonId(partsBlocked: boolean, reasonMissing: boolean, 
 }
 
 /** The order refreshes after an issue or cancel in the dialog, so the blockers shrink while it stays open. */
-function useLiveOrder(order: WorkshopOrder, taskId: string) {
+function useLiveOrder(order: WorkshopOrder, taskIds: string[]) {
   const live = useQuery({ ...workshopOrderDetailQueryOptions(order.id), initialData: order })
   return {
-    blockers: blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId),
+    blockers: taskIds
+      .map((taskId) => ({ taskId, lines: blockingPartLines({ tasks: live.data?.tasks ?? order.tasks }, taskId) }))
+      .filter(({ lines }) => lines.length > 0),
     approvalLimit: (live.data ?? order).approvalLimitCheck ?? null,
     safetyDefects: (live.data ?? order).openSafetyDefects ?? [],
   }
@@ -266,7 +274,7 @@ function FinishDisabledReason({ reasonId, safetyGap }: { reasonId: string | null
 }
 
 /** Announces that checking off the last open task finishes the whole order, before anything is sent. */
-export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDialogProps) {
+export function FinishOrderDialog({ order, taskId, openTaskIds = [taskId], onDecision }: FinishOrderDialogProps) {
   const { t } = useTranslation('workshop')
   const [notifyCustomer, setNotifyCustomer] = useState(false)
   const [reason, setReason] = useState('')
@@ -277,7 +285,7 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
     decided.current = true
     onDecision(decision)
   }
-  const { blockers, approvalLimit, safetyDefects } = useLiveOrder(order, taskId)
+  const { blockers, approvalLimit, safetyDefects } = useLiveOrder(order, openTaskIds)
   const safety = useSafetyAnswer(safetyDefects, order.tasks)
   const lastTask = (order.tasks ?? []).find((task) => task.id === taskId)
   const { estimateOpen, items } = useFinishOpenItems(order, approvalLimit)
@@ -289,11 +297,15 @@ export function FinishOrderDialog({ order, taskId, onDecision }: FinishOrderDial
       <AlertDialogContent className='max-h-[90dvh] overflow-y-auto'>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('orderDetail.finishOrder.title', { number: order.order_number })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('orderDetail.finishOrder.lastTask', { title: lastTask?.title ?? '' })}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {openTaskIds.length > 1
+              ? t('orderDetail.finishOrder.openTasks', { count: openTaskIds.length })
+              : t('orderDetail.finishOrder.lastTask', { title: lastTask?.title ?? '' })}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <div className='space-y-3 text-sm' data-testid='finish-order-summary'>
           <FinishTimeSection tasks={order.tasks} />
-          <FinishBlockersSection orderId={order.id} taskId={taskId} blockers={blockers} onNavigate={() => decide(null)} />
+          <FinishBlockersSection orderId={order.id} blockers={blockers} onNavigate={() => decide(null)} />
           <FinishOpenItems items={items} />
           <OpenFindingsHint order={order} />
           {safety.section}

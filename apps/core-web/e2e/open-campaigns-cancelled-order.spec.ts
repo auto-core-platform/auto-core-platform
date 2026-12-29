@@ -3,6 +3,7 @@ import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { mockPlannedRecall, NEXT_ORDER, ORDER_NUMBER, recall, TASK } from './utils/open-campaigns-release-mocks'
 import { trackErrors } from './utils/track-errors'
+import { openTaskMenu } from './utils/workshop-order-page'
 
 /**
  * AUT-3659: after the planned order is cancelled, or its campaign task is deleted, the open actions list
@@ -78,7 +79,7 @@ test('375px: cancelling the planned order puts the recall back to open and it ca
 test('375px: deleting the campaign task on the order puts the recall back to open', async ({ page }, testInfo) => {
   const { card, addToOrder } = await releaseAndReturn(page, async () => {
     await page.locator('[data-workshop-task-row="true"]').filter({ hasText: TASK.title }).first().click()
-    await page.getByRole('button', { name: deWorkshop.taskList.deleteTask }).click()
+    await (await openTaskMenu(page, TASK.title)).getByRole('menuitem', { name: deWorkshop.taskList.deleteTask }).click()
     const dialog = page.getByRole('alertdialog')
     await dialog.getByRole('button', { name: deWorkshop.orderDetail.deleteTask }).click()
     await expect(dialog).toBeHidden()

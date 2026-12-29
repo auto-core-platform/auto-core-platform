@@ -9,6 +9,7 @@ import {
   useTyreSetsByVehicle,
   type TyreSet,
 } from '@/api/tyre-storage'
+import { DocumentRow } from '@/components/document/DocumentRows'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -27,7 +28,8 @@ type Props = {
   vehicleId?: string
   customerId?: string
   readOnly?: boolean
-  as?: 'h2' | 'h3'
+  /** One line of the order page; without a stored set there is none. */
+  asRow?: boolean
   /** Work order of the Räderwechsel; set only while the order is open. */
   swapOrder?: SwapOrder
   /** AUT-3638: vehicle record only; names the customer of a set that is not the holder's. */
@@ -102,6 +104,35 @@ function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, custom
   )
 }
 
+/** The sets as links, those in storage first. */
+function TyreSetChips({ sets, readOnly = false, nameOtherOwner = false, setEditSet }: Pick<Props, 'readOnly' | 'nameOtherOwner'> & { sets: TyreSet[]; setEditSet: ChipProps['setEditSet'] }) {
+  if (sets.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {[...sets]
+        .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
+        .map((set) => (
+          <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
+        ))}
+    </div>
+  )
+}
+
+/** One line of the order page; the sets are only looked at there. */
+function TyreSetsRow({ sets, swapOrder }: { sets: TyreSet[]; swapOrder?: SwapOrder }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <DocumentRow
+      title={t('tyreStorage.summary.title')}
+      info={<TyreSetChips sets={sets} readOnly setEditSet={() => undefined} />}
+      action={<TyreSwapAction order={swapOrder} sets={sets} />}
+      testId="order-tyre-storage-row"
+    >
+      {swapOrder ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
+    </DocumentRow>
+  )
+}
+
 /** Vehicle mode reads /tyre-sets/by-vehicle, customer mode /tyre-sets/by-customer: no request (and no card) without the read right. */
 function usePermittedTyreSets(vehicleId: string | undefined, customerId: string | undefined) {
   const access = useAccess()
@@ -118,31 +149,39 @@ function usePermittedTyreSets(vehicleId: string | undefined, customerId: string 
   }
 }
 
-export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3', swapOrder, nameOtherOwner = false }: Props) {
+export function TyreSetsSummary({ asRow = false, ...props }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
-  const canCreate = canCreateTyreSet(useAccess())
+  const { vehicleId, customerId, swapOrder } = props
   const { sets, isLoading, hiddenWithoutRead } = usePermittedTyreSets(vehicleId, customerId)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [editSet, setEditSet] = useState<TyreSet | null>(null)
-
-  const resolvedCustomerId = customerId ?? sets[0]?.customerId
 
   if (!vehicleId && !customerId) return null
   if (hiddenWithoutRead) return null
+  if (asRow) return sets.length > 0 ? <TyreSetsRow sets={sets} swapOrder={swapOrder} /> : null
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
   }
+  return <TyreSetsBlock {...props} sets={sets} />
+}
+
+/** The sets in the file of a vehicle or customer, where they are also created and edited. */
+function TyreSetsBlock({ sets, vehicleId, customerId, readOnly = false, swapOrder, nameOtherOwner }: Omit<Props, 'asRow'> & { sets: TyreSet[] }) {
+  const { t } = useTranslation('inventory')
+  const canCreate = canCreateTyreSet(useAccess())
+  const [createOpen, setCreateOpen] = useState(false)
+  const [editSet, setEditSet] = useState<TyreSet | null>(null)
+  // Only set when the member may create one here.
+  const createFor = canCreate && !readOnly ? (customerId ?? sets[0]?.customerId) : undefined
 
   return (
     <div className="space-y-2 border-t pt-4">
       <div className="flex items-center justify-between gap-2">
-        <Heading className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</Heading>
+        <h3 className="text-sm font-medium text-foreground">{t('tyreStorage.summary.title')}</h3>
         <TyreSwapAction order={swapOrder} sets={sets} />
-        {resolvedCustomerId && !readOnly && canCreate ? (
+        {createFor ? (
           <Button
             type="button"
             variant="outline"
@@ -156,18 +195,10 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
           </Button>
         ) : null}
       </div>
-      {sets.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          {[...sets]
-            .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
-            .map((set) => (
-              <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
-            ))}
-        </div>
-      ) : null}
+      <TyreSetChips sets={sets} readOnly={readOnly} setEditSet={setEditSet} nameOtherOwner={nameOtherOwner} />
       <TyreOutboundAssignment order={swapOrder} sets={sets} />
       <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
-        customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />
+        customerId={createFor} vehicleId={vehicleId} readOnly={readOnly} />
     </div>
   )
 }

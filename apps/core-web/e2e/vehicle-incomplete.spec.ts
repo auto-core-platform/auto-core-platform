@@ -102,10 +102,12 @@ test.describe('Incomplete vehicle from a booking request (AUT-1882)', () => {
       const link = notice.getByRole('link', { name: copy.vehicleIncomplete.action })
       await expect(link).toHaveAttribute('href', '/vehicles/veh-incomplete')
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-      await expect(notice.locator('xpath=preceding-sibling::div[1]')).not.toContainText('0')
-      // AUT-2333: no empty vehicle label between two separators in the order header.
-      const headerLine = page.getByText('Max Muster · W-1882QA', { exact: true })
+      // AUT-2333: the vehicle in the header is its plate alone, no "0" and no empty label beside it; the plate leads to it.
+      const headerLine = page.getByTestId('order-fact-vehicle')
       await expect(headerLine).toBeVisible()
+      await expect(headerLine.getByRole('link')).toHaveText('W-1882QA')
+      await expect(headerLine).not.toContainText(/·|(^|\s)0(\s|$)/)
+      await expect(page.getByTestId('order-fact-customer')).toContainText('Max Muster')
       await headerLine.scrollIntoViewIfNeeded()
       await testInfo.attach(`order-header-no-dangling-separator-${language}-375`, {
         body: await page.screenshot(),

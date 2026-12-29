@@ -2,26 +2,30 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import { cn } from '@/lib/utils'
 import type { Access } from '@/access/access'
 import type { WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import { useEstimateDraftDialogs } from '@/components/workshop/use-estimate-draft-dialogs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createEstimateRowActions, type EstimateActionRecord } from '@/features/actions/estimate-row-actions'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import type { WorkOrderEstimateActionRecord } from '@/features/actions/work-order-estimate-actions'
 
 const CARD_ACTION_IDS: string[] = [ENTITY_ACTION_IDS.estimateCopy, ENTITY_ACTION_IDS.estimateDiscard]
 
-/** AUT-3893: copy (newest version) and discard (newest draft) on the order's estimate card. */
+/** AUT-3893: copy (newest version) and discard (newest draft), behind the "⋯" of the order's estimate card. */
 export function EstimateVersionDraftActions({
   version,
   isLatest,
+  leading,
   record: { estimate, orderId },
   access,
   className,
 }: {
   version: WorkshopEstimateVersionSummary
   isLatest: boolean
+  /** Entries above copy and discard. */
+  leading: MenuEntry[]
   record: WorkOrderEstimateActionRecord
   access: Access
   className?: string
@@ -33,7 +37,7 @@ export function EstimateVersionDraftActions({
     () => createEstimateRowActions(t).filter((action) => CARD_ACTION_IDS.includes(action.id)),
     [t],
   )
-  if (!isLatest || !estimate) return null
+  if (!estimate) return null
 
   const record: EstimateActionRecord = {
     id: version.id,
@@ -47,20 +51,16 @@ export function EstimateVersionDraftActions({
 
   return (
     <>
-      {actions
-        .filter((action) => action.isEnabled(record))
-        .map((action) => (
-          <RegistryActionButton
-            key={action.id}
-            action={action}
-            record={record}
-            runContext={runContext}
-            access={access}
-            size="sm"
-            variant="outline"
-            className={className}
-          />
-        ))}
+      <DocumentMoreMenu
+        entries={[
+          ...leading,
+          ...(isLatest ? actions : []).flatMap((action) =>
+            menuEntry(action, record, runContext, access, { danger: action.id === ENTITY_ACTION_IDS.estimateDiscard }),
+          ),
+        ]}
+        label={t('estimateCard.versionMenu', { version: version.version })}
+        triggerClassName={cn('px-2', className)}
+      />
       {dialogs}
     </>
   )

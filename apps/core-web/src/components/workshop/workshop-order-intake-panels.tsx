@@ -314,14 +314,49 @@ function IntakeNewCustomerFields({
   const set = (patch: Partial<NewCustomerForm>) => onCustomerChange({ ...newCustomer, ...patch })
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <RequiredField id={INTAKE_FIELD_IDS.firstName} label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => set({ firstName })} autoComplete="given-name" />
-      <RequiredField id={INTAKE_FIELD_IDS.lastName} label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => set({ lastName })} autoComplete="family-name" />
+      <IntakeCustomerTypeSwitch t={t} type={newCustomer.type} onChange={(type) => set({ type })} />
+      <IntakeCustomerNameFields t={t} newCustomer={newCustomer} onChange={set} />
       <IntakeField label={t('orderIntake.email')} type="email" value={newCustomer.email} onChange={(email) => set({ email })} />
       <IntakeField label={t('orderIntake.phone')} type="tel" autoComplete="tel" value={newCustomer.phone} onChange={(phone) => set({ phone })} />
       <RequiredField id={INTAKE_FIELD_IDS.addressStreet} className="md:col-span-2" label={t('orderIntake.street')} value={newCustomer.addressStreet} onChange={(addressStreet) => set({ addressStreet })} autoComplete="street-address" />
       <RequiredField id={INTAKE_FIELD_IDS.addressZip} label={t('orderIntake.zip')} value={newCustomer.addressZip} onChange={(addressZip) => set({ addressZip })} autoComplete="postal-code" />
       <RequiredField id={INTAKE_FIELD_IDS.addressCity} label={t('orderIntake.city')} value={newCustomer.addressCity} onChange={(addressCity) => set({ addressCity })} autoComplete="address-level2" />
     </div>
+  )
+}
+
+/** AUT-3925: "Privat / Firma" for a new customer. */
+function IntakeCustomerTypeSwitch({ t, type, onChange }: { t: TFunction<'workshop'>; type: NewCustomerForm['type']; onChange: (type: NewCustomerForm['type']) => void }) {
+  return (
+    <div role="group" aria-label={t('orderIntake.customerType')} className="flex gap-2 md:col-span-2">
+      {(['PRIVATE', 'COMPANY'] as const).map((value) => (
+        <Button key={value} type="button" data-action-exempt="ui-state" className="min-h-11" variant={type === value ? 'default' : 'outline'} aria-pressed={type === value} onClick={() => onChange(value)}>
+          {t(value === 'COMPANY' ? 'orderIntake.typeCompany' : 'orderIntake.typePrivate')}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function IntakeCustomerNameFields({ t, newCustomer, onChange }: { t: TFunction<'workshop'>; newCustomer: NewCustomerForm; onChange: (patch: Partial<NewCustomerForm>) => void }) {
+  if (newCustomer.type !== 'COMPANY') {
+    return (
+      <>
+        <RequiredField id={INTAKE_FIELD_IDS.firstName} label={t('orderIntake.firstName')} value={newCustomer.firstName} onChange={(firstName) => onChange({ firstName })} autoComplete="given-name" />
+        <RequiredField id={INTAKE_FIELD_IDS.lastName} label={t('orderIntake.lastName')} value={newCustomer.lastName} onChange={(lastName) => onChange({ lastName })} autoComplete="family-name" />
+      </>
+    )
+  }
+  return (
+    <>
+      <RequiredField id={INTAKE_FIELD_IDS.companyName} className="md:col-span-2" label={t('orderIntake.companyName')} value={newCustomer.companyName} onChange={(companyName) => onChange({ companyName })} autoComplete="organization" />
+      <IntakeField className="md:col-span-2" label={t('orderIntake.vatId')} value={newCustomer.vatId} onChange={(vatId) => onChange({ vatId })} />
+      <fieldset className="grid grid-cols-1 gap-3 md:col-span-2 md:grid-cols-2">
+        <legend className="mb-1 text-sm font-medium">{t('orderIntake.contactPerson')}</legend>
+        <IntakeField label={t('orderIntake.firstName')} autoComplete="given-name" value={newCustomer.firstName} onChange={(firstName) => onChange({ firstName })} />
+        <IntakeField label={t('orderIntake.lastName')} autoComplete="family-name" value={newCustomer.lastName} onChange={(lastName) => onChange({ lastName })} />
+      </fieldset>
+    </>
   )
 }
 

@@ -755,6 +755,19 @@
         },
         "notices": "Hinweise",
         "noticesFailed": "Hinweise nicht geladen"
+      },
+      "checkIn": {
+        "line": "Bei Annahme: {{summary}}",
+        "odometer": "Kilometer",
+        "odometerUnreadable": "nicht ablesbar",
+        "warningLights": "Warnleuchten",
+        "noWarningLights": "Keine",
+        "keys": "Schlüssel",
+        "damages": "Schäden",
+        "noDamages": "Keine Schäden erfasst",
+        "photo": "Foto {{number}}: {{zone}}",
+        "loadFailed": "Annahme nicht geladen",
+        "retry": "Erneut laden"
       }
     }
   },
@@ -1608,7 +1621,6 @@
     }
   },
   "orderHeader": {
-    "checkInOpen": "Check-in offen",
     "dealerStock": "Händlerbestand",
     "noPlate": "k. A.",
     "notSet": "Nicht gesetzt",
@@ -1626,17 +1638,9 @@
     "onlineRequestRequester": "Angefragt von {{who}}",
     "onlineRequestVehicle": "Kundenangabe Fahrzeug: {{vehicle}}",
     "startCheckIn": "Fahrzeugannahme",
-    "orderInfo": "Auftragsinfo",
     "assignedTech": "Zugewiesener Mechaniker",
-    "bayLocation": "Arbeitsplatz / Standort",
     "promisedTime": "Zugesagter Termin",
-    "keyTag": "Schlüsselanhänger",
-    "customerInfo": "Kundeninfo",
-    "phone": "Telefon",
-    "callCustomer": "Kunde anrufen",
-    "vehicleInfo": "Fahrzeuginfo",
     "vin": "FIN",
-    "plate": "Kennzeichen",
     "mileage": "Kilometerstand",
     "fuel": "Tankfüllung",
     "pickup": {
@@ -1678,20 +1682,19 @@
       "endOnly": "Laufender Auftrag: nur das Ende kann verlängert werden",
       "endDate": "Enddatum"
     },
-    "loanerBook": "Ersatzwagen buchen",
     "loanerHandOver": "Übergeben",
     "loanerExtend": "Verlängern",
     "loanerReturn": "Rückgabe",
     "facts": {
       "checkIn": "Annahme",
       "protocol": "Annahmeprotokoll",
+      "openProtocol": "Protokoll",
       "damages_zero": "keine Schäden",
       "damages_one": "{{count}} Schaden",
       "damages_other": "{{count}} Schäden",
       "keys_one": "{{count}} Schlüssel",
       "keys_other": "{{count}} Schlüssel",
       "label": "Eckdaten des Auftrags",
-      "inHouseSince": "Im Haus seit",
       "legacyNumber": "Alte Auftragsnr.",
       "loaner": "Ersatzwagen",
       "loanerUntil": "bis {{date}}"
@@ -1700,11 +1703,6 @@
   },
   "orderDetail": {
     "breadcrumbFallback": "Werkstattauftrag",
-    "tabsNavAria": "Werkstattauftrag-Bereiche",
-    "tabs": {
-      "order": "Auftrag",
-      "warranty": "Garantie/Kulanz"
-    },
     "loading": "Werkstattauftrag wird geladen…",
     "notFoundTitle": "Werkstattauftrag nicht gefunden",
     "notFoundDescription": "Der gewählte Werkstattauftrag existiert nicht.",
@@ -1716,6 +1714,8 @@
     "backToOrders": "Zurück zu Werkstattaufträgen",
     "finishOrder": {
       "title": "Auftrag {{number}} fertigmelden?",
+      "openTasks_one": "Mit der Bestätigung gilt {{count}} offene Aufgabe als erledigt.",
+      "openTasks_other": "Mit der Bestätigung gelten {{count}} offene Aufgaben als erledigt.",
       "lastTask": "Letzte offene Aufgabe: „{{title}}“.",
       "timeHeading": "Ist-Zeit",
       "hours": "{{value}} h",
@@ -1746,7 +1746,7 @@
     "fieldLabels": {
       "workshopNote": "Hinweis an die Werkstatt",
       "notes": "Interne Notizen",
-      "reportedIssue": "Gemeldetes Problem",
+      "reportedIssue": "Kundenwunsch",
       "priority": "Priorität",
       "pickupPromisedAt": "Abholung zugesagt",
       "mechanicNotes": "Mechaniker-Notizen"
@@ -1764,12 +1764,12 @@
       "notesSaveFailed": "Notizen konnten nicht gespeichert werden",
       "notesUndoSuccess": "Interne Notizen zurückgesetzt",
       "notesUndoFailed": "Rückgängig nicht möglich",
-      "reportedIssueSaved": "Gemeldetes Problem gespeichert",
+      "reportedIssueSaved": "Kundenwunsch gespeichert",
       "workshopNoteSaved": "Hinweis gespeichert",
       "workshopNoteSaveFailed": "Hinweis konnte nicht gespeichert werden",
       "prioritySaved": "Priorität gespeichert",
       "prioritySaveFailed": "Priorität konnte nicht gespeichert werden",
-      "reportedIssueSaveFailed": "Gemeldetes Problem konnte nicht gespeichert werden",
+      "reportedIssueSaveFailed": "Kundenwunsch konnte nicht gespeichert werden",
       "taskCreated": "Aufgabe erstellt",
       "taskCreateFailed": "Aufgabe konnte nicht erstellt werden",
       "taskStatusUpdated": "Aufgabenstatus aktualisiert",
@@ -1959,7 +1959,7 @@
     }
   },
   "readyEmail": {
-    "title": "Abholbenachrichtigung per E-Mail",
+    "title": "Abholnachricht",
     "resendSuccess": "Abholbenachrichtigung erneut in die Warteschlange gestellt.",
     "resendError": "Abholbenachrichtigung konnte nicht erneut gesendet werden.",
     "resending": "Wird gesendet …",
@@ -1971,7 +1971,7 @@
     "confirmEmail": "E-Mail bestätigen",
     "addEmail": "E-Mail ergänzen",
     "sellerSettings": "Betriebsdaten ergänzen",
-    "phoneInformed": "Telefonisch informiert",
+    "phoneInformed": "Angerufen",
     "phoneInformedAt": "Telefonisch informiert, {{time}}",
     "confirmDialog": {
       "title": "E-Mail bestätigen",
@@ -1981,7 +1981,7 @@
     },
     "notice": {
       "BLOCKED_NO_CUSTOMER": "Kunde zuordnen, um die Benachrichtigung zu senden.",
-      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden für Auftragskommunikation bestätigen.",
+      "BLOCKED_EMAIL_NOT_CONFIRMED": "E-Mail-Adresse des Kunden bestätigen.",
       "BLOCKED_EMAIL_MISSING": "Beim Kunden ist keine E-Mail-Adresse hinterlegt.",
       "BLOCKED_EMAIL_INVALID": "Die E-Mail-Adresse des Kunden ist ungültig.",
       "BLOCKED_VEHICLE_INCOMPLETE": "Am Fahrzeug fehlen Marke und Modell.",
@@ -2297,6 +2297,8 @@
       "loadError": "Termine konnten nicht geladen werden.",
       "truncated": "Nicht alle Termine ohne Bühne passen in diese Liste.",
       "allOrders": "Alle Aufträge",
+      "checkInOpen": "Check-in offen",
+      "loanerCar": "Ersatzwagen",
       "state": {
         "expected": "Erwartet",
         "overdue": "Überfällig",
@@ -2550,16 +2552,15 @@
   "vehicleIdentity": {
     "resolvedToast": "Fahrzeugdaten ermittelt",
     "resolveFailed": "Fahrzeugdaten konnten nicht ermittelt werden",
-    "loading": "Fahrzeugidentität wird geladen…",
-    "title": "Fahrzeugidentität",
+    "title": "Fahrzeugdaten",
     "staleBadge": "Veraltet",
-    "oemBadge": "OEM {{label}}",
-    "keys": "Schlüssel: {{keys}}",
-    "resolvedAt": "Aufgelöst {{date}}",
+    "resolvedAt": "Stand {{date}}",
+    "notResolvedYet": "Noch nicht ermittelt",
+    "resolve": "Ermitteln",
     "vinNot17": "Kein Abruf: FIN hat nicht 17 Zeichen",
     "vinRequired": "FIN fehlt",
     "reResolve": "Fahrzeugdaten neu ermitteln",
-    "reResolveShort": "Erneut auflösen"
+    "reResolveShort": "Fahrzeugdaten erneut ermitteln"
   },
   "customerContact": {
     "action": "Kunde informieren",
@@ -2612,10 +2613,8 @@
     },
     "confirmationSkipped": "Keine Bestätigungs-Mail zu {{dative}}: keine bestätigte E-Mail-Adresse",
     "title": "Kommunikation mit dem Kunden",
-    "loading": "Kommunikation wird geladen …",
     "loadErrorTitle": "Kommunikation konnte nicht geladen werden.",
     "retry": "Erneut versuchen",
-    "empty": "Noch keine Kommunikation mit dem Kunden.",
     "channelSuffix": " ({{label}})",
     "estimateVersionSuffix": " (Version {{version}})",
     "readyEmail": {
@@ -3110,9 +3109,11 @@
     }
   },
   "taskList": {
+    "reportedIssue": "Kundenwunsch",
     "mechanic": {
-      "label": "Wer",
-      "aria": "Wer: {{name}}",
+      "label": "Mechaniker",
+      "assign": "Zuweisen",
+      "aria": "Mechaniker: {{name}}",
       "likeOrder": "Wie Auftrag",
       "action": "Mechaniker einer Aufgabe ändern",
       "saved": "Mechaniker geändert",
@@ -3120,61 +3121,53 @@
       "runningBody": "{{name}} arbeitet gerade daran. Zeit beenden und Mechaniker ändern?",
       "runningConfirm": "Zeit beenden"
     },
-    "reportedIssue": "Gemeldetes Problem",
-    "reportedIssuePlaceholder": "Vom Kunden gemeldetes Problem…",
-    "reportedIssueEmpty": "Gemeldetes Problem hinzufügen",
+    "reportedIssuePlaceholder": "Was wünscht der Kunde?",
+    "reportedIssueEmpty": "Kundenwunsch hinzufügen",
     "priorityAria": "Priorität",
     "priority": {
       "NORMAL": "Normal",
       "HIGH": "Hohe Priorität",
       "URGENT": "Dringend"
     },
-    "reportedIssueAria": "Gemeldetes Problem des Werkstattauftrags",
+    "reportedIssueAria": "Kundenwunsch des Werkstattauftrags",
     "repairTasks": "Reparaturaufgaben",
     "newTaskLabel": "Neue Aufgabe",
-    "newTaskPlaceholder": "Neue Aufgabe *",
-    "addTask": "Aufgabe",
+    "newTaskPlaceholder": "Neue Aufgabe hinzufügen (Enter)",
+    "addTask": "Hinzufügen",
     "noTasks": "Noch keine Aufgaben.",
     "internalNotes": "Interne Notizen",
     "internalNotesPlaceholder": "Notizen fürs Büro…",
     "internalNotesEmpty": "Interne Notizen hinzufügen",
-    "internalNotesNone": "Keine internen Notizen",
     "internalNotesAria": "Interne Werkstattnotizen",
     "internalNotesVisibility": "Nur im Büro sichtbar",
     "workshopNote": "Hinweis an die Werkstatt",
     "workshopNoteVisibility": "Für Mechaniker, auch auf der Werkstattkarte",
     "workshopNotePlaceholder": "z. B. Radschloss im Handschuhfach",
     "workshopNoteEmpty": "Hinweis hinzufügen",
-    "workshopNoteNone": "Kein Hinweis",
-    "markComplete": "Aufgabe „{{title}}“ als erledigt markieren",
-    "markIncomplete": "Aufgabe „{{title}}“ als offen markieren",
     "fitmentSearch": "Passende Teile suchen",
     "deleteTask": "Aufgabe löschen",
     "mechanicNotes": "Mechaniker-Notizen",
     "mechanicNotesPlaceholder": "Beobachtungen, Messwerte und Servicenotizen…",
-    "mechanicNotesEmpty": "Mechaniker-Notizen hinzufügen",
+    "mechanicNotesEmpty": "Hinzufügen",
     "mechanicNotesAria": "Mechaniker-Notizen",
     "statusAria": "Aufgabenstatus",
     "costBearer": "Kostenträger",
     "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger.",
-    "addTaskNeedsTitle": "Titel der Aufgabe eingeben",
     "pickerlOption": "§57a Begutachtung mit Checkliste",
     "columns": {
       "task": "Aufgabe",
-      "hours": "Soll-Zeit",
+      "hours": "Ist / Soll",
       "parts": "Teile",
-      "status": "Status",
-      "net": "Netto"
+      "status": "Stand",
+      "net": "Summe netto",
+      "who": "Mechaniker",
+      "hoursShort": "Ist / Soll Std."
     },
     "tableLabel": "Reparaturaufgaben",
     "noHours": "Keine Soll-Zeit",
     "noParts": "Keine Teile",
-    "hoursValue": "{{hours}} Std.",
-    "partsOpen_one": "{{count}} offen",
-    "partsOpen_other": "{{count}} offen",
     "labor": {
       "title": "Gestempelte Zeit",
-      "empty": "Keine Zeit gestempelt.",
       "review": "Prüfen",
       "reviewHint": "Außerhalb der Anwesenheit",
       "running": "läuft",
@@ -3194,7 +3187,24 @@
       "logged": "Alter und neuer Wert werden mit Grund protokolliert.",
       "hours": "{{hours}} h"
     },
-    "hasMechanicNote": "Mechaniker-Notiz"
+    "hasMechanicNote": "Mechaniker-Notiz",
+    "hoursOver": "Soll-Zeit erreicht: {{actual}} von {{standard}} Std.",
+    "deleteTaskInvoiced": "Auftrag hat eine Rechnung",
+    "partsState": {
+      "untracked_one": "{{count}} Teil",
+      "untracked_other": "{{count}} Teile",
+      "open": "{{count}} offen",
+      "ordered": "{{count}} bestellt",
+      "ready": "{{count}} bereit",
+      "used": "{{count}} verbaut"
+    },
+    "safetyDefect": "Sicherheitsmangel",
+    "taskMenu": "Weitere Aktionen: {{title}}",
+    "tools": {
+      "parts": "Passende Teile",
+      "package": "Paket",
+      "deduction": "Abzug"
+    }
   },
   "taskLineEditor": {
     "mergedQty": "Menge auf {{qty}} erhöht",
@@ -3223,8 +3233,6 @@
       "both": "Fahrzeugzeit · Preisgruppe"
     },
     "loadingLaborMeta": "Arbeitsmetadaten werden geladen…",
-    "colType": "Typ",
-    "colItemNo": "Pos.-Nr.",
     "colDescription": "Beschreibung",
     "colQty": "Menge",
     "colUnitPrice": "Einzelpreis",
@@ -3236,9 +3244,7 @@
     },
     "fixedPrice": "Festpreis",
     "freeOfCharge": "Kostenlos",
-    "standardAw": "Soll {{hours}} Std.",
     "laborHours": "{{hours}} Std.",
-    "actualHours": "Ist-Stunden",
     "actualHoursAria": "Ist-Stunden",
     "efficiency": "Effizienz {{ratio}}x",
     "quantityAria": "Menge für Position {{name}}",
@@ -3249,7 +3255,6 @@
     "vatReasonAria": "Grund für 0 % bei Position {{name}}",
     "vatReasonVatGroup": "Nicht steuerbarer Innenumsatz (umsatzsteuerliche Organschaft)",
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
-    "deleteLineAria": "Position {{name}} entfernen",
     "newQtyAria": "Menge der neuen Position",
     "newHoursAria": "Stunden der neuen Position",
     "noPrice": "Ohne Preis",
@@ -3258,8 +3263,6 @@
     "newRateAria": "Stundensatz der neuen Position",
     "newRateLabel": "Stundensatz *",
     "addNeedsRate": "Stundensatz fehlt",
-    "notAddedYet": "Noch nicht hinzugefügt: „+ Hinzufügen“ klicken",
-    "addNeedsItem": "Erst eine Position wählen",
     "limit": {
       "qty": "Menge zu hoch (max. {{max}}).",
       "price": "Preis zu hoch (max. {{max}}).",
@@ -3292,24 +3295,59 @@
     "discount": "Rabatt",
     "discountAria": "Rabatt in Prozent für {{name}}",
     "discountValue": "Rabatt {{percent}} %",
+    "searchFailed": "Suche nicht möglich",
+    "searchRetry": "Erneut versuchen",
+    "enterPlaceholder": "Arbeit, Teilenummer oder Scan …",
+    "addedPart": "{{part}} hinzugefügt",
+    "scan": {
+      "searching": "Sucht {{text}} …",
+      "none": "{{text}}: nicht gefunden",
+      "choose": "{{text}}: mehrere Treffer",
+      "failed": "{{text}}: Suche nicht möglich",
+      "asPart": "Als Teil",
+      "show": "Auswählen",
+      "dismiss": "{{text}} verwerfen",
+      "list": "Noch zuzuordnen",
+      "unsaved": "{{text}}: nicht gespeichert",
+      "locked": "{{text}}: nicht hinzugefügt, Auftrag gesperrt",
+      "taskGone": "{{text}}: nicht hinzugefügt, Aufgabe gelöscht",
+      "open_one": "{{count}} Scan offen",
+      "open_other": "{{count}} Scans offen"
+    },
+    "colState": "Status / Ist",
+    "hoursUnit": "Std.",
+    "partInStock": "Im Lager",
+    "partMissing": "Nicht im Lager",
+    "partOrdered": "Bestellt",
+    "enterPriceAria": "Ohne Preis, Preis eingeben: {{name}}",
+    "colTotal": "Summe",
+    "lineMenu": "Mehr zu {{name}}",
+    "showDetails": "Einzelheiten zeigen",
+    "hideDetails": "Einzelheiten ausblenden",
+    "removeLine": "Position entfernen",
+    "actualOf": "/ {{hours}} Std.",
+    "actualPair": "{{actual}} / {{standard}} Std.",
+    "nextStepAria": "{{status}}: nächsten Schritt für {{name}} zeigen",
+    "subtotals": {
+      "parts": "Teile",
+      "labor": "Arbeit",
+      "fees": "Gebühren"
+    },
+    "tableAria": "Positionen der Aufgabe",
+    "colMenu": "Mehr",
+    "colKind": "Art",
     "discountAmountAria": "Rabatt in Euro für {{name}}",
     "discountModeAria": "Rabattart für {{name}}",
     "discountAmountValue": "Rabatt {{amount}}",
     "discountMax": "Höchstens {{max}}"
   },
   "estimateCard": {
+    "versionMenu": "Mehr zu Version {{version}}",
     "title": "Kostenvoranschlag",
     "create": "Kostenvoranschlag erstellen",
     "newVersion": "Neue Version erstellen",
-    "loading": "Wird geladen…",
     "loadErrorTitle": "Kostenvoranschlag nicht verfügbar",
     "loadErrorFallback": "Kostenvoranschlag konnte nicht geladen werden.",
-    "emptyEditable": "Noch kein Kostenvoranschlag für diesen Auftrag.",
-    "emptyReadonly": "Für diesen Auftrag wurde kein Kostenvoranschlag erstellt.",
-    "emptyClosed": {
-      "invoiced": "Auftrag abgerechnet – kein neuer KVA möglich",
-      "completed": "Auftrag abgeschlossen – kein neuer KVA möglich"
-    },
     "overrunNoticeLine": "Kunde informiert am {{date}} · {{channel}} · Reaktion: {{reaction}}{{note}}",
     "overrunSettledLine": "Mehrbetrag {{amount}} gemeldet · {{channel}} · {{reaction}} · {{date}}",
     "overrunNoticeNote": " · Notiz: {{note}}",
@@ -3411,11 +3449,7 @@
     "title": "Kostenrahmen (brutto)",
     "approved": "Beauftragt (KVA)",
     "current": "Aktuell",
-    "difference": "Differenz",
-    "noApproval": "Noch kein KVA beauftragt"
-  },
-  "orderProgress": {
-    "label": "Auftragsfortschritt"
+    "difference": "Differenz"
   },
   "partSupply": {
     "orderedFrom": "Bestellt bei {{vendor}}",
@@ -3431,10 +3465,8 @@
   "nextStep": {
     "label": "Nächster Schritt",
     "checkInOpen": "Fahrzeugannahme abschließen",
-    "checkInOpenAction": "Zur Annahme",
     "awaitingApproval": "Wartet auf Freigabe vom Kunden",
     "overApproval": "Mehrkosten mit dem Kunden klären (+ {{amount}})",
-    "estimateAction": "KVA öffnen",
     "partsMissing_one": "Wartet auf {{count}} Teil",
     "partsMissing_other": "Wartet auf {{count}} Teile",
     "openFinding_one": "{{count}} Befund offen",
@@ -3445,7 +3477,6 @@
     "partsOpen_one": "{{count}} Teil offen",
     "partsOpen_other": "{{count}} Teile offen",
     "readyForBilling": "Alle Aufgaben erledigt",
-    "readyForBillingAction": "Zum Abrechnen",
     "workRunning": "In Arbeit: {{done}} von {{total}} Aufgaben erledigt",
     "noTasks": "Noch keine Aufgaben angelegt",
     "waitingForArrival": "Wartet auf das Fahrzeug",
@@ -3495,17 +3526,20 @@
       "draftDiscardFailed": "Entwurf konnte nicht verworfen werden"
     },
     "totals": {
-      "vatRatesError": "MwSt.-Satz nicht geladen",
+      "vatRatesError": "USt.-Satz nicht geladen",
       "vatRatesRetry": "Neu laden",
       "label": "Summen des Auftrags",
       "net": "Netto",
-      "vat": "MwSt.",
-      "vatRate": "MwSt. {{rate}} %",
       "rounding": "Rundung",
       "gross": "Gesamt"
     }
   },
   "orderIntake": {
+    "pickerlDue": {
+      "due": "Pickerl fällig {{month}}",
+      "addTask": "Gleich mitmachen",
+      "alreadyOpen": "§57a ist schon in einem offenen Auftrag"
+    },
     "loaner": {
       "needed": "Ersatzwagen benötigt",
       "loading": "Ersatzwagen werden geladen…",
@@ -3588,7 +3622,8 @@
       "fuelRange": "Tankfüllung 0–100 %",
       "fuel": "Tankfüllung (%) eingeben",
       "override": "Kundensperre: Begründung eingeben",
-      "creating": "Wird angelegt…"
+      "creating": "Wird angelegt…",
+      "companyName": "Firmenname ergänzen"
     },
     "notesLabel": "Beschreibung des Problems",
     "internalNote": "Interne Notiz (optional)",
@@ -3641,7 +3676,13 @@
     "unreadable": "Nicht ablesbar",
     "unreadableOdometer": "Kilometerstand nicht ablesbar",
     "unreadableFuel": "Tankfüllung nicht ablesbar",
-    "odometerZero": "0 km – stimmt das?"
+    "odometerZero": "0 km – stimmt das?",
+    "customerType": "Kundenart",
+    "typePrivate": "Privat",
+    "typeCompany": "Firma",
+    "companyName": "Firmenname",
+    "vatId": "UID (optional)",
+    "contactPerson": "Ansprechpartner (optional)"
   },
   "registrationIntake": {
     "frontLabel": "Vorderseite (Pflicht)",
@@ -3682,8 +3723,16 @@
     "delete": "Löschen"
   },
   "orderMeasurements": {
-    "title": "Messungen",
-    "emptyHint": "Reifen erfassen · Bremsen importieren"
+    "title": "Fahrzeug",
+    "tyres": "Reifen",
+    "brakes": "Bremsen",
+    "notRecorded": "Noch nicht erfasst",
+    "update": "Aktualisieren",
+    "record": "Erfassen",
+    "import": "Importieren",
+    "lowestTread": "Geringste Profiltiefe {{mm}} mm",
+    "show": "Ansehen",
+    "hide": "Ausblenden"
   },
   "measurementsSection": {
     "title": "Geräteergebnis Bremsen",
@@ -3899,7 +3948,9 @@
       "removeRejectedPhotos": "Foto entfernen",
       "removeRejectedPhotosPalette": "Nicht lesbare Fotos entfernen",
       "retryUploadsPalette": "Foto-Upload erneut versuchen",
-      "addDamageMarker": "Schaden hinzufügen"
+      "addDamageMarker": "Schaden hinzufügen",
+      "retryPhotoSelection": "Erneut übernehmen",
+      "retryPhotoSelectionPalette": "Fotoauswahl erneut übernehmen"
     },
     "media": {
       "loadError": "Fotos konnten nicht geladen werden.",
@@ -3919,7 +3970,11 @@
       "pending": "Wird verarbeitet…",
       "removeAction": "Foto entfernen",
       "removeOption": "Foto {{index}} entfernen",
-      "unassigned": "Noch keinem Schaden zugeordnet"
+      "unassigned": "Noch keinem Schaden zugeordnet",
+      "gallery": "Aus Galerie",
+      "progress": "{{done}} von {{total}} hochgeladen",
+      "uploadFailed": "Upload fehlgeschlagen",
+      "notAdded": "Nicht übernommen: {{names}}"
     },
     "protocol": {
       "title": "Annahmeprotokoll",
@@ -4316,7 +4371,8 @@
     "saved": "Rechnungsempfänger gespeichert",
     "saveFailed": "Rechnungsempfänger nicht gespeichert",
     "change": "Ändern",
-    "set": "Rechnungsempfänger festlegen"
+    "set": "Rechnungsempfänger festlegen",
+    "changeBillTo": "Rechnungsempfänger ändern"
   },
   "vehicleNotices": {
     "title_one": "{{count}} offener Hinweis am Fahrzeug",
@@ -4783,7 +4839,6 @@
     "keepBody": "Der Auftrag steht wieder als Termin im Planer."
   },
   "statusMenu": {
-    "trigger": "Status ändern",
     "billing": "Zur Abrechnung",
     "cancel": "Auftrag stornieren",
     "reason": {
@@ -4842,7 +4897,7 @@
   "handover": {
     "nextStep": "Nächster Schritt",
     "action": "Fahrzeug übergeben",
-    "done": "Übergeben {{when}}",
+    "doneLabel": "Übergeben",
     "invoiceOpen": "Rechnung offen",
     "success": "{{vehicle}} übergeben.",
     "error": "Übergabe konnte nicht gespeichert werden.",
@@ -5016,6 +5071,7 @@
   "costBearers": {
     "customerPays": "Kunde zahlt",
     "invoicesTitle": "Rechnungen",
+    "moreInvoicesTitle": "Weitere Rechnungen",
     "invoice": "Rechnung {{number}}",
     "noDraft": "Noch kein Entwurf",
     "payerMissing": "Zahler fehlt in den Einstellungen",
@@ -5260,6 +5316,71 @@
       "PARTLY_ARRIVED": "Teilweise da, Fach {{bin}}",
       "CLARIFICATION": "In Klärung",
       "RETURNING": "Geht zurück nach {{site}}"
+    }
+  },
+  "orderPage": {
+    "back": "Zurück zu den Werkstattaufträgen",
+    "changeStatus": "Status: {{status}}, ändern",
+    "documents": "Belege",
+    "warranty": "Garantie und Kulanz",
+    "facts": {
+      "customer": "Kunde",
+      "callback": "Rückruf unter",
+      "vehicle": "Fahrzeug",
+      "odometer": "km-Stand",
+      "ready": "Fertig bis",
+      "bay": "Bühne",
+      "mechanic": "Mechaniker",
+      "billTo": "Rechnung an",
+      "none": "offen",
+      "call": "{{phone}} anrufen"
+    },
+    "notice": {
+      "checkIn": "Fahrzeugannahme noch offen",
+      "checkInAction": "Annahme abschließen",
+      "findings_one": "{{count}} Befund wartet auf Antwort",
+      "findings_other": "{{count}} Befunde warten auf Antwort",
+      "safety": "Sicherheitsmangel: {{text}}",
+      "aborted": "Arbeit abgebrochen: {{reason}}",
+      "warranty_one": "Garantie: Angaben fehlen",
+      "warranty_other": "Garantie: Angaben fehlen bei {{count}} Anträgen"
+    },
+    "main": {
+      "addTask": "Aufgabe anlegen",
+      "openApproval": "Freigabe öffnen",
+      "finish": "Fertigmelden"
+    },
+    "finish": {
+      "saveFailed": "Eine Position ist nicht gespeichert. Bitte zuerst prüfen.",
+      "openScan": "Scan noch offen: {{text}}",
+      "picked": "Eine Position ist gewählt, aber nicht hinzugefügt."
+    },
+    "scanLeave": {
+      "title": "Scans noch offen",
+      "body": "Beim Verlassen gehen die Scans verloren.",
+      "discard": "Scans verwerfen"
+    },
+    "bothLeave": {
+      "title": "Rabatt und Scans nicht gespeichert",
+      "body": "Beim Verlassen gehen beide verloren.",
+      "discard": "Beide verwerfen"
+    },
+    "side": {
+      "more": "Weitere Angaben",
+      "parts": "Teile",
+      "partsOpen": "{{open}} von {{total}} offen",
+      "payer": "Zahler",
+      "notes": "Notizen",
+      "loaner": "Ersatzwagen",
+      "email": "E-Mail",
+      "payerSelf": "Kunde selbst",
+      "payerChange": "Zahler ändern",
+      "addNote": "Notiz hinzufügen"
+    },
+    "reason": {
+      "cancelled": "Auftrag ist storniert",
+      "invoiced": "Auftrag ist verrechnet",
+      "billingElsewhere": "Fertig, das Büro rechnet ab"
     }
   },
   "phoneAnswer": {

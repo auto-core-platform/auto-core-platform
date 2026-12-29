@@ -138,3 +138,44 @@ test.describe('Mechanic task vehicle file (AUT-3641, tablet 768x1024)', () => {
     })
   })
 })
+
+test.describe('Mechanic task check-in (AUT-3936, phone 375px)', () => {
+  // Tall enough that the fixed bottom navigation does not cover the open section in the screenshot.
+  test.use({ viewport: { width: 375, height: 1950 } })
+
+  test('one tap shows damage, photo, warning lights and keys without overflow', async ({ page }, testInfo) => {
+    const problems = collectProblems(page)
+    await mockApis(page, [])
+    const photo = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#888"/></svg>')}`
+    // Registered before navigate(): a page route ranks above the POM's context default.
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/mechanic/tasks/${TASK_ID}/check-in`), (route) =>
+      route.fulfill(
+        json({
+          checkIn: {
+            warningLights: ['Motorleuchte'],
+            keyCount: 2,
+            odometer: 80000,
+            damages: [
+              { id: 'd1', zoneId: 'LEFT_FRONT_DOOR', type: 'SCRATCH', note: 'alter Kratzer am Türgriff', photoUrls: [photo] },
+              { id: 'd2', zoneId: 'ROOF', type: 'DENT', note: '', photoUrls: [] },
+            ],
+          },
+        }),
+      ),
+    )
+    await new AutoCorePage(page, 'Mechanic').navigate(`/mechanic/tasks/${TASK_ID}`)
+
+    const toggle = page.getByRole('button', { name: 'Bei Annahme: Motorleuchte, 2 Schäden, 2 Schlüssel' })
+    await expect.poll(async () => Math.round((await toggle.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+
+    await expect(page.getByRole('img', { name: 'Foto 1: Linke Tür vorn' })).toBeVisible()
+    await expect(page.getByText('alter Kratzer am Türgriff', { exact: false })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+    expect(problems, 'console, page and request errors').toEqual([])
+    await testInfo.attach('mechanic-check-in-open-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

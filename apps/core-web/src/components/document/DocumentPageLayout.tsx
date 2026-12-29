@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export interface DocumentPageLayoutProps {
-  /** `DocumentHeader`. */
+  /** Title line of the document with its actions. */
   header: ReactNode
   /** `DocumentFactsBar`, directly under the header. */
   facts?: ReactNode
@@ -29,7 +29,7 @@ export interface DocumentPageLayoutProps {
 
 const COLUMNS = {
   standard: '@min-[60rem]/doc:grid-cols-[minmax(0,1fr)_20rem]',
-  wideMain: '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_16.5rem]',
+  wideMain: '@min-[64rem]/doc:grid-cols-[minmax(0,1fr)_18rem] @min-[76rem]/doc:grid-cols-[minmax(0,1fr)_21rem]',
 }
 
 /** Cards of the context beside a wide table; below it, two cards per row. */
@@ -53,7 +53,7 @@ export function DocumentPageLayout({
   className,
 }: DocumentPageLayoutProps) {
   return (
-    <div className={cn('@container/doc flex min-w-0 flex-col', wideMain ? 'gap-4' : 'gap-6', className)} data-testid="document-page">
+    <div className={cn('@container/doc flex min-w-0 flex-col', wideMain ? 'gap-4' : 'gap-6', className)} data-document-canvas="" data-testid="document-page">
       {header}
       {facts}
       {notices}
@@ -64,7 +64,7 @@ export function DocumentPageLayout({
           aside && COLUMNS[wideMain ? 'wideMain' : 'standard'],
         )}
       >
-        <div className="min-w-0 space-y-6" data-testid="document-main">
+        <div className={cn('min-w-0', wideMain ? 'space-y-3' : 'space-y-6')} data-testid="document-main">
           {children}
         </div>
         {aside ? (

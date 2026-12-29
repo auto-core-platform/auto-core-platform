@@ -87,7 +87,7 @@ test('WHEN a part is picked from the line search THEN the request carries its st
 
       await expect(page.getByText(copy.taskLineEditor.freeText)).toHaveCount(1)
 
-      await page.getByPlaceholder(copy.taskLineEditor.searchPlaceholder).fill('BP-1014')
+      await page.getByRole('combobox', { name: copy.taskLineEditor.searchPlaceholder }).fill('BP-1014')
       await page.getByRole('option', { name: /BP-1014-ZF/ }).click()
       await expect(page.getByRole('button', { name: copy.taskLineEditor.add })).toBeEnabled()
       await page.getByRole('button', { name: copy.taskLineEditor.add }).click()

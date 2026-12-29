@@ -25,6 +25,10 @@ export interface NewVehicleForm {
 }
 
 export interface NewCustomerForm {
+  /** AUT-3925: "Privat / Firma"; a company needs its name, the person fields are its optional contact. */
+  type: 'PRIVATE' | 'COMPANY'
+  companyName: string
+  vatId: string
   firstName: string
   lastName: string
   email: string
@@ -70,7 +74,7 @@ export function emptyVehicleForm(): NewVehicleForm {
 }
 
 export function emptyCustomerForm(): NewCustomerForm {
-  return { firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
+  return { type: 'PRIVATE', companyName: '', vatId: '', firstName: '', lastName: '', email: '', phone: '', addressStreet: '', addressZip: '', addressCity: '' }
 }
 
 /** A fuel level is a whole percentage: 0 to 100 (the API refuses anything else). */
@@ -116,9 +120,12 @@ function fuelPayload(fuelLevel: string, unreadable?: boolean) {
   return isFuelLevelInRange(fuelLevel) ? { fuelLevel: Number(fuelLevel) } : {}
 }
 
-/** The required fields of a new quick-intake customer that are still blank (names and Straße, PLZ, Ort). */
-export function missingNewCustomerFields(customer: NewCustomerForm): (keyof NewCustomerForm)[] {
-  return (['firstName', 'lastName', 'addressStreet', 'addressZip', 'addressCity'] as const).filter(
+export type NewCustomerTextField = Exclude<keyof NewCustomerForm, 'type'>
+
+/** The required fields of a new quick-intake customer that are still blank (name or company name, and Straße, PLZ, Ort). */
+export function missingNewCustomerFields(customer: NewCustomerForm): NewCustomerTextField[] {
+  const nameFields = customer.type === 'COMPANY' ? (['companyName'] as const) : (['firstName', 'lastName'] as const)
+  return [...nameFields, 'addressStreet' as const, 'addressZip' as const, 'addressCity' as const].filter(
     (field) => customer[field].trim() === '',
   )
 }
@@ -144,7 +151,7 @@ export type CanSubmitInput = {
 }
 
 /** Key below `orderIntake.reason` of the first thing the user must still fix, or null when the order can be created. */
-export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'vehicleId' | 'make' | 'model' | 'year' | 'customer' | 'incomplete' | 'names' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
+export type IntakeSubmitReason = 'registration' | 'vehicle' | 'noCustomer' | 'vehicleData' | 'vehicleId' | 'make' | 'model' | 'year' | 'customer' | 'incomplete' | 'names' | 'companyName' | 'address' | 'odometer' | 'odometerInvalid' | 'fuel' | 'fuelRange'
 
 /** First missing or wrong field of a new quick-intake vehicle, in form order. */
 function newVehicleReason({ vin, plate, make, model, year }: NewVehicleForm): IntakeSubmitReason | null {
@@ -199,6 +206,7 @@ function existingCustomerReason(input: CanSubmitInput): IntakeSubmitReason | nul
 function newCustomerReason(customer: NewCustomerForm): IntakeSubmitReason | null {
   const missing = missingNewCustomerFields(customer)
   if (missing.length === 0) return null
+  if (missing.includes('companyName')) return 'companyName'
   return missing.some((field) => field === 'firstName' || field === 'lastName') ? 'names' : 'address'
 }
 
@@ -208,6 +216,20 @@ export function intakeSubmitReason(input: CanSubmitInput): IntakeSubmitReason | 
 
 export function canSubmitOrder(input: CanSubmitInput): boolean {
   return intakeSubmitReason(input) === null
+}
+
+function newCustomerIdentity(customer: NewCustomerForm) {
+  const firstName = customer.firstName.trim()
+  const lastName = customer.lastName.trim()
+  if (customer.type !== 'COMPANY') return { firstName, lastName }
+  const vatId = customer.vatId.trim()
+  return {
+    customerType: 'COMPANY' as const,
+    companyName: customer.companyName.trim(),
+    ...(vatId ? { vatId } : {}),
+    ...(firstName ? { firstName } : {}),
+    ...(lastName ? { lastName } : {}),
+  }
 }
 
 export function buildRegisterPayload(
@@ -228,8 +250,7 @@ export function buildRegisterPayload(
     payload.customerId = selectedCustomerId
     return payload
   }
-  payload.firstName = newCustomer.firstName.trim()
-  payload.lastName = newCustomer.lastName.trim()
+  Object.assign(payload, newCustomerIdentity(newCustomer))
   payload.email = newCustomer.email.trim() || undefined
   payload.phone = newCustomer.phone.trim() || undefined
   payload.addressStreet = newCustomer.addressStreet.trim()

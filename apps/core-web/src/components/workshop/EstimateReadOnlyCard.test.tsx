@@ -40,7 +40,7 @@ const approvedEstimate = {
 } as unknown as WorkshopEstimate
 
 function renderCard() {
-  render(
+  return render(
     <MemoryRouter>
       <EstimateReadOnlyCard orderId="o1" orderStatus="COMPLETED" />
     </MemoryRouter>,
@@ -76,12 +76,11 @@ describe('read-only estimate card for accounting (AUT-3896)', () => {
     expect(download).toHaveBeenCalledWith(expect.stringContaining('/estimates/v1/pdf'))
   })
 
-  it('says so when the order has no estimate', () => {
+  it('shows no empty card when the order has no estimate', () => {
     mockQuery({ data: null })
-    renderCard()
+    const { container } = renderCard()
 
-    expect(screen.getByTestId('estimate-empty-state')).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('shows the load error', () => {
