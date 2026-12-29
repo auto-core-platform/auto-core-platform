@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { throwApiResponseError } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
 import { workshopKeys } from '@/api/workshop/keys'
@@ -30,6 +30,8 @@ export function useAppointmentMailPreview(request: AppointmentMailRequest) {
   return useQuery({
     queryKey: workshopKeys.appointmentMailPreview(request),
     queryFn: () => fetchAppointmentMailPreview(request),
+    // The text shown so far stays until the one for a changed form arrives.
+    placeholderData: keepPreviousData,
     gcTime: 0,
     staleTime: 0,
     retry: false,

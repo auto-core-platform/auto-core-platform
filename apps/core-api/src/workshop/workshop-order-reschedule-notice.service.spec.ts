@@ -69,6 +69,7 @@ function build(
           address_street: 'Hauptstraße 1',
           address_zip: '1010',
           address_city: 'Wien',
+          phone: '+43 1 234',
           country_iso: 'AT',
           vat_id: 'ATU12345678',
           payment_terms_days: 14,
@@ -270,11 +271,15 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
 
 describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
   it('returns the text "E-Mail senden" queues and changes nothing', async () => {
-    const sent = build();
+    const order = pendingOrder({
+      vehicle: { make: 'Audi', model: 'A4', plate: 'W-10037T' },
+      reported_issue: 'Service',
+    });
+    const sent = build({ order });
     await sent.service.record(ORDER, 'EMAIL');
     const queued = sent.outbox.enqueueInTx.mock.calls[0][1].email;
 
-    const { service, outbox, updateMany, tx } = build();
+    const { service, outbox, updateMany, tx } = build({ order });
     await expect(service.preview(ORDER)).resolves.toEqual({
       subject: queued.subject,
       text: queued.text,
@@ -285,6 +290,18 @@ describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
     expect(queued.text).toContain(
       'Neuer Termin: Mittwoch, 09.12.2026, 08:00 Uhr',
     );
+    expect(queued.text).toContain(
+      [
+        'Fahrzeug: Audi A4',
+        'Kennzeichen: W-10037T',
+        'Anlass: Service',
+        '',
+        'Autohaus Muster GmbH',
+        'Hauptstraße 1, 1010 Wien',
+        'Telefon: +43 1 234',
+      ].join('\n'),
+    );
+    expect(queued.calendar).toContain('DTSTART:20261209T070000Z');
     expect(queued.text).toContain('Guten Tag Susi Sorglos,');
     expect(queued.calendar).toContain('UID:workshop-order-1@autocore');
     expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(

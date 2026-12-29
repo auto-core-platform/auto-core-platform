@@ -215,6 +215,17 @@ describe('customer email templates (AUT-356 phase 3)', () => {
     expect(de.text).toContain(
       'Alter Termin: Montag, 07.12.2026, 08:00 Uhr\nNeuer Termin: Mittwoch, 09.12.2026, 08:00 Uhr',
     );
+    expect(de.text).toContain(
+      [
+        'Fahrzeug: Audi A4',
+        'Kennzeichen: W-10037T',
+        'Anlass: Service',
+        '',
+        RECIPIENT.senderName,
+        'Hauptstraße 1, 1010 Wien',
+        'Telefon: +43 1 234',
+      ].join('\n'),
+    );
     expect(de.calendar).toBe('BEGIN:VCALENDAR');
   });
 

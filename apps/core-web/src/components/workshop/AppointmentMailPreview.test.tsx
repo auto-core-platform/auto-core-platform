@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppointmentMailPreview } from './AppointmentMailPreview'
 import { PlannerConfirmationOption } from './planner/PlannerConfirmationOption'
@@ -73,6 +73,38 @@ describe('AppointmentMailPreview (AUT-4132)', () => {
       '/api/workshop/appointment-confirmation/preview',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }),
     )
+  })
+
+  it('sends one request after typing pauses and keeps the old text until the new one arrives', async () => {
+    const client = new QueryClient()
+    const option = (reportedIssue: string) => (
+      <QueryClientProvider client={client}>
+        <PlannerConfirmationOption
+          visible
+          contact={{ eligible: true, email: 'kunde@example.com' }}
+          checked
+          onCheckedChange={vi.fn()}
+          startAt="2027-01-14T09:00:00.000Z"
+          timezone="Europe/Vienna"
+          mail={{ vehicleId: 'v-1', startAt: '2027-01-14T09:00:00.000Z', reportedIssue }}
+        />
+      </QueryClientProvider>
+    )
+    const view = render(option(''))
+    show()
+    const preview = await screen.findByTestId('appointment-mail-preview')
+    let answer: (response: unknown) => void = () => {}
+    fetchWithAuth.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+    for (const typed of ['B', 'Br', 'Bremsen']) view.rerender(option(typed))
+
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2))
+    expect(JSON.parse(fetchWithAuth.mock.calls[1][1].body as string)).toMatchObject({ reportedIssue: 'Bremsen' })
+    expect(preview).toHaveTextContent(mail.subject)
+
+    answer({ ok: true, status: 200, json: async () => ({ ...mail, text: 'Anlass: Bremsen' }) })
+    await waitFor(() => expect(preview).toHaveTextContent('Anlass: Bremsen'))
   })
 
   it('offers the preview of the moved appointment in "Kunde informieren"', async () => {

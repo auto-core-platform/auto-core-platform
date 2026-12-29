@@ -3,10 +3,16 @@ import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAppointmentMailPreview, type AppointmentMailRequest } from '@/api/workshop-appointment-mail'
 import { Button } from '@/components/ui/button'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+
+/** Typing in the form sends one request after the pause, not one per key. */
+const TYPING_PAUSE_MS = 400
 
 function PreviewBody({ request }: { request: AppointmentMailRequest }) {
   const { t } = useTranslation('workshop')
-  const preview = useAppointmentMailPreview(request)
+  // As a string: the caller builds a new object on every render, which would restart the pause.
+  const settled = useDebouncedValue(JSON.stringify(request), TYPING_PAUSE_MS)
+  const preview = useAppointmentMailPreview(JSON.parse(settled) as AppointmentMailRequest)
   if (preview.isPending) return <p className="text-xs text-muted-foreground">{t('planner.mailPreview.loading')}</p>
   if (preview.isError) {
     return (
