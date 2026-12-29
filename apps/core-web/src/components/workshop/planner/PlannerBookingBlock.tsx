@@ -260,9 +260,17 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
   return 'border-border bg-card text-foreground'
 }
 
-/** AUT-4622: the work window stays on the card; the bring time is named below the car. */
+/** AUT-4622: the work window stays on the card; the bring time, or a waiting customer, is named below the car. */
 function BringNote({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
   const { t } = useTranslation('workshop')
+  // A waiting customer has no bring time of their own, so both share one line.
+  if (booking.customerWaits) {
+    return (
+      <p className="max-w-full truncate font-medium text-warning" data-testid={`planner-waits-${booking.orderId}`}>
+        {t('bringTime.waits')}
+      </p>
+    )
+  }
   if (!booking.bringAt) return null
   const sameDay = formatLocalDate(new Date(booking.bringAt), timezone) === formatLocalDate(new Date(booking.scheduledStartAt), timezone)
   const time = sameDay ? formatTimeInZone(booking.bringAt, timezone) : formatDateTime(booking.bringAt, { timeZone: timezone })

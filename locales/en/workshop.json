@@ -1032,6 +1032,11 @@
       "end": "End",
       "startTime": "Start time",
       "endTime": "End time",
+      "pickup": {
+        "label": "Pickup promised",
+        "useEnd": "Use end time",
+        "beforeEnd": "Pickup is before the appointment ends."
+      },
       "reportedIssue": "Reported issue",
       "optional": "Optional",
       "outsideHoursTitle": "Outside workshop hours",
@@ -1042,6 +1047,7 @@
       "bayOccupiedDescription": "This bay overlaps with {{orderNumber}}. Choose another time.",
       "vehicleNoCustomer": "No customer.",
       "reason": {
+        "pickup": "Complete the pickup time",
         "vehicle": "Choose a vehicle",
         "noCustomer": "Customer missing",
         "bay": "Choose a bay",

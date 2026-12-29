@@ -1301,6 +1301,77 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  test('AUT-4130: WHEN a booking gets a pickup time and a waiting customer THEN both are sent and the card shows the wait at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems: string[] = []
+    page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+    page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
+    const bookings: PlannerBooking[] = []
+    await setupPlannerRoutes(page, { ...mockPlanner, bookings })
+
+    let sent: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      sent = route.request().postDataJSON() as Record<string, unknown>
+      bookings.push(
+        createMockPlannerBooking({
+          orderId: 'order-new',
+          orderNumber: 'WO-2026-0200',
+          bayId: BAY_ID,
+          scheduledStartAt: sent.scheduledStartAt as string,
+          scheduledEndAt: sent.scheduledEndAt as string,
+          customerWaits: true,
+          vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', plate: 'W-12345' },
+        }),
+      )
+      await route.fulfill({ status: 201, json: { id: 'order-new', order_number: 'WO-2026-0200', status: 'SCHEDULED' } })
+    })
+    await page.route(new RegExp(`.*/api/workshop/orders/order-new(\\?.*)?$`), async (route) => {
+      await route.fulfill({
+        json: {
+          id: 'order-new',
+          order_number: 'WO-2026-0200',
+          status: 'SCHEDULED',
+          customer: { id: 'cust-1', first_name: 'Max', last_name: 'Mustermann' },
+          vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-12345' },
+          pickup_promised_at: sent?.pickupPromisedAt,
+          customer_waits: sent?.customerWaits,
+          tasks: [],
+        },
+      })
+    })
+
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21&action=create')
+    const dialog = page.getByRole('dialog')
+    await dialog.getByPlaceholder(P.createSheet.searchPlaceholder).fill('W-12345')
+    await page.getByText('2020 VW Golf').click()
+    await dialog.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: mockBay.name }).click()
+    await dialog.locator('#planner-start').fill('21.08.2026')
+    await dialog.locator('#planner-start-time').fill('09:00')
+    await dialog.getByRole('button', { name: '1,5 h', exact: true }).click()
+    await expect(dialog.getByRole('button', { name: '3 h', exact: true })).toBeVisible()
+    await dialog.getByRole('button', { name: P.createSheet.pickup.useEnd }).click()
+    await dialog.getByRole('checkbox', { name: 'Kunde wartet' }).check()
+    await dialog.getByTestId('planner-pickup').scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    // Checked here: the order page opened after saving has requests that this test does not mock.
+    expect(problems).toEqual([])
+    await dialog.getByRole('button', { name: P.createSheet.createButton }).filter({ visible: true }).click()
+
+    await expect(page.getByTestId('order-pickup-value')).toContainText('10:30')
+    expect(sent).toMatchObject({
+      scheduledEndAt: '2026-08-21T08:30:00.000Z',
+      pickupPromisedAt: '2026-08-21T08:30:00.000Z',
+      customerWaits: true,
+    })
+    await page.goBack()
+    const mark = page.getByTestId('planner-waits-order-new')
+    await expect(mark).toHaveText('Kunde wartet')
+    await mark.scrollIntoViewIfNeeded()
+    await testInfo.attach('planner-card-pickup-booking-waits-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('Creates booking from empty day slot', { tag: ['@golden-workshop'] }, async ({ page }) => {
     const corePage = new AutoCorePage(page, P.page.title)
     await setupPlannerRoutes(page)

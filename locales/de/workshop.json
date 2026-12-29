@@ -1032,6 +1032,11 @@
       "end": "Ende",
       "startTime": "Uhrzeit Beginn",
       "endTime": "Uhrzeit Ende",
+      "pickup": {
+        "label": "Abholung zugesagt",
+        "useEnd": "Terminende übernehmen",
+        "beforeEnd": "Abholung liegt vor dem Terminende."
+      },
       "reportedIssue": "Gemeldetes Problem",
       "optional": "Optional",
       "outsideHoursTitle": "Außerhalb der Öffnungszeiten",
@@ -1042,6 +1047,7 @@
       "bayOccupiedDescription": "Überlappung mit {{orderNumber}}. Anderen Zeitraum wählen.",
       "vehicleNoCustomer": "Kein Kunde.",
       "reason": {
+        "pickup": "Abholzeit vervollständigen",
         "vehicle": "Fahrzeug wählen",
         "noCustomer": "Kunde fehlt",
         "bay": "Arbeitsplatz wählen",

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { formatQuantityLocalized } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
@@ -42,14 +43,14 @@ export function PlannerDurationPicker({
   window: { startAt, endAt, openings, holidays, timezone },
   onEndChange,
 }: PlannerDurationPickerProps) {
-  const { t } = useTranslation('workshop')
+  const { t, i18n } = useTranslation('workshop')
   if (scheduledOrderId) return null
   const active = activePreset(startAt, endAt, openings, holidays, timezone)
   const presetLabel = (preset: PlannerDurationPreset) => {
     if (preset === 'day') return t('planner.createSheet.durationDay')
     return preset < 60
       ? t('planner.createSheet.durationMinutes', { minutes: preset })
-      : t('planner.createSheet.durationHours', { hours: preset / 60 })
+      : t('planner.createSheet.durationHours', { hours: formatQuantityLocalized(preset / 60, i18n.language) })
   }
 
   const durationReason = startAt ? null : t('planner.createSheet.durationNeedsStart')

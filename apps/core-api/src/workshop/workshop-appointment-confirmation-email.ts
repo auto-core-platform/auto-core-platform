@@ -30,6 +30,8 @@ export interface AppointmentConfirmationEmailInput {
   /** The time the customer brings the car (AUT-4622). */
   startAt: Date;
   keyDrop?: boolean;
+  /** Promised pickup (AUT-4130); left out of the mail without one. */
+  pickupAt?: Date | null;
   timeZone: string;
   tenantDefaultLocale: DisplayLanguage;
 }
@@ -87,6 +89,15 @@ export function buildAppointmentConfirmationEmail(
         formatAppointmentLabel(input.startAt, input.timeZone, documentLocale),
         ...(input.keyDrop ? [KEY_DROP_LABEL[documentLocale]] : []),
       ].join(' '),
+      ...(input.pickupAt
+        ? {
+            pickupLabel: formatAppointmentLabel(
+              input.pickupAt,
+              input.timeZone,
+              documentLocale,
+            ),
+          }
+        : {}),
       documentLocale,
       greeting: buildEmailGreeting(customer, documentLocale),
     });

@@ -35,6 +35,7 @@ const CONFIRMATION_SELECT = {
   scheduled_start_at: true,
   bring_at: true,
   key_drop: true,
+  pickup_promised_at: true,
   car_with_customer_since: true,
   customer: {
     select: {
@@ -115,6 +116,7 @@ export class WorkshopAppointmentConfirmationService {
       orderNumber: order.order_number,
       startAt: effectiveBringAt(order),
       keyDrop: order.key_drop,
+      pickupAt: pickupOfAppointment(order),
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });
@@ -159,6 +161,18 @@ export class WorkshopAppointmentConfirmationService {
 }
 
 type Scope = { tenantId: string; siteId: string };
+
+/**
+ * AUT-4130: a promise before the confirmed start belongs to an earlier visit (the car left and came back, AUT-4621),
+ * so the mail leaves it out.
+ */
+function pickupOfAppointment(order: {
+  pickup_promised_at: Date | null;
+  scheduled_start_at: Date;
+}): Date | null {
+  const pickup = order.pickup_promised_at;
+  return pickup && pickup > order.scheduled_start_at ? pickup : null;
+}
 
 async function findScheduledOrder(
   tx: Prisma.TransactionClient,

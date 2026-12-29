@@ -29,6 +29,18 @@ describe('buildAppointmentConfirmationEmail', () => {
     expect(result.draft.text).toContain('VW Golf');
   });
 
+  it('names the promised pickup only when there is one', () => {
+    const without = buildAppointmentConfirmationEmail(base);
+    const withPickup = buildAppointmentConfirmationEmail({
+      ...base,
+      pickupAt: new Date('2026-12-09T15:00:00.000Z'),
+    });
+    expect(without.ok && without.draft.text).not.toContain('Abholung');
+    expect(withPickup.ok && withPickup.draft.text).toContain(
+      'Abholung zugesagt: 09.12.2026, 16:00.',
+    );
+  });
+
   it('formats the label per document locale', () => {
     expect(
       formatAppointmentLabel(base.startAt, 'Europe/Vienna', 'en'),
