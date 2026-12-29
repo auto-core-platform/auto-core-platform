@@ -1,4 +1,34 @@
 {
+  "orderHistory": {
+    "title": "History",
+    "loading": "Loading …",
+    "loadFailed": "History not loaded",
+    "retry": "Reload",
+    "empty": "No entries yet",
+    "unknown": "Unknown",
+    "system": "System",
+    "created": "Order created",
+    "previous": "(before: {{value}})",
+    "cancelled": "Order cancelled",
+    "set": {
+      "status": "Status: {{value}}",
+      "appointmentStart": "Appointment set to {{value}}",
+      "appointmentEnd": "Appointment end set to {{value}}",
+      "pickupTime": "Pickup set to {{value}}",
+      "mechanic": "Mechanic: {{value}}",
+      "reportedIssue": "Problem: “{{value}}”",
+      "handover": "Vehicle handed over"
+    },
+    "removed": {
+      "status": "Status removed",
+      "appointmentStart": "Appointment removed",
+      "appointmentEnd": "Appointment end removed",
+      "pickupTime": "Pickup time removed",
+      "mechanic": "Mechanic removed",
+      "reportedIssue": "Problem removed",
+      "handover": "Handover taken back"
+    }
+  },
   "noShow": {
     "menuAria": "Resolve appointment of {{orderNumber}}",
     "newAppointment": "New appointment",

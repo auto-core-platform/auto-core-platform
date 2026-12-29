@@ -20180,6 +20180,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/history": {
+      "get": {
+        "operationId": "WorkshopController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, problem and handover",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/vat-rates": {
       "get": {
         "operationId": "WorkshopController_vatRates",
@@ -87470,6 +87501,91 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WorkshopOrderIntakeChangeEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "WorkshopOrderHistoryChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "status",
+              "appointmentStart",
+              "appointmentEnd",
+              "pickupTime",
+              "mechanic",
+              "reportedIssue",
+              "handover"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists."
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "WorkshopOrderHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "CHANGED"
+            ]
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bySystem": {
+            "type": "boolean",
+            "description": "True for a change no person made (job or public link)."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderHistoryChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "kind",
+          "actorName",
+          "bySystem",
+          "changes"
+        ]
+      },
+      "WorkshopOrderHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderHistoryEntryDto"
             }
           }
         },
