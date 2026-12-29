@@ -1144,11 +1144,13 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.setViewportSize({ width: 1280, height: 812 })
     const consoleErrors = collectBrowserErrors(page)
     const patches = await recordPatches(page)
-    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:30')])
+    // Ends at 09:00 local, inside the 08:30 slot column.
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:00')])
 
     const handle = page.getByTestId('planner-resize-0011')
+    await handle.click()
     const from = (await handle.boundingBox())!
-    // 10:00–10:30 local is the slot column starting 08:00Z: its left edge is the new end.
+    // The left edge of the slot column starting 08:30Z (10:30 local) is the new end.
     const slot = (await page.getByTestId(`planner-slot-${secondBay.id}__${monday}T08:30:00.000Z`).boundingBox())!
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
     await page.mouse.down()

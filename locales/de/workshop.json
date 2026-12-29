@@ -1124,6 +1124,7 @@
       "title": "Dauer ändern",
       "minus30": "−30 Min",
       "minus30_running": "−30 Min (läuft)",
+      "minus30_overdue": "−30 Min (überfällig)",
       "minus30_minimum": "−30 Min (mind. 30 Min)",
       "chooseEnd": "Ende wählen",
       "endDate": "Enddatum",

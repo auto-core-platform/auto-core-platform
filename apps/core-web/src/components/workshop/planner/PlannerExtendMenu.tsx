@@ -19,7 +19,9 @@ import {
   extendBaseIso,
   extendEndByMinutes,
   hasExtendTrigger,
+  isOnAxis,
   mayShorten,
+  type TimeAxis,
 } from './planner-extend'
 
 const STEPS = [
@@ -31,8 +33,10 @@ const STEPS = [
 const DAY_MINUTES = 24 * 60
 
 /** Why "−30 Min" is off; null while it can be used. */
-function shortenBlocker(booking: PlannerBooking, endIso: string): 'running' | 'minimum' | null {
+function shortenBlocker(booking: PlannerBooking, endIso: string): 'running' | 'overdue' | 'minimum' | null {
   if (!mayShorten(booking)) return 'running'
+  // The planned end has passed: there is nothing left to take 30 minutes from.
+  if (booking.occupancyKind === 'OVERDUE_ON_FLOOR') return 'overdue'
   return endProblem(booking, endIso) === 'tooShort' ? 'minimum' : null
 }
 
@@ -42,11 +46,14 @@ export function PlannerExtendMenu({
   dayEnd,
   style,
   timezone,
+  axis,
 }: {
   booking: PlannerBooking
   dayEnd: Date | null
   style: React.CSSProperties
   timezone: string
+  /** The day timeline, for dragging the right edge; without it there is no handle. */
+  axis?: TimeAxis
 }) {
   const { t } = useTranslation('workshop')
   const extend = React.useContext(PlannerExtendContext)
@@ -57,8 +64,8 @@ export function PlannerExtendMenu({
   const shorterEnd = extendEndByMinutes(booking.scheduledEndAt, -DURATION_STEP_MINUTES)
   const blocker = shortenBlocker(booking, shorterEnd)
   // Only a card whose right edge is its real end on this day can be dragged.
-  const edgeIsEnd =
-    booking.occupancyKind === 'BOOKING' && (dayEnd === null || Date.parse(booking.scheduledEndAt) <= dayEnd.getTime())
+  const edgeAxis =
+    booking.occupancyKind === 'BOOKING' && axis && isOnAxis(axis, Date.parse(booking.scheduledEndAt)) ? axis : null
   const canReachClose = dayEnd !== null && Date.parse(extendBaseIso(booking)) < dayEnd.getTime()
 
   return (
@@ -111,7 +118,7 @@ export function PlannerExtendMenu({
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    {edgeIsEnd && <PlannerResizeHandle booking={booking} timezone={timezone} onResize={extend} />}
+    {edgeAxis && <PlannerResizeHandle booking={booking} axis={edgeAxis} timezone={timezone} onResize={extend} />}
     {choosingEnd && (
       <PlannerEndTimeDialog
         booking={booking}

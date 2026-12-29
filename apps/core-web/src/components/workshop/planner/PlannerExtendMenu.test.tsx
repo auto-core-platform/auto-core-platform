@@ -118,3 +118,21 @@ describe('PlannerExtendMenu "Dauer ändern" (AUT-4140)', () => {
     expect(screen.queryByTestId('planner-end-dialog')).toBeNull()
   })
 })
+
+describe('PlannerExtendMenu overdue check-in order (AUT-4140)', () => {
+  it('does not offer "−30 Min": the card ends at closing time, not at the planned end', async () => {
+    const { extend } = openMenu(
+      {
+        status: 'INTAKE',
+        occupancyKind: 'OVERDUE_ON_FLOOR',
+        plannedStartAt: '2026-08-21T06:00:00.000Z',
+        overdueSince: '2026-08-21T08:00:00.000Z',
+      },
+      '15:00',
+    )
+    const item = await screen.findByRole('menuitem', { name: '−30 Min (überfällig)' })
+    expect(item.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(item)
+    expect(extend).not.toHaveBeenCalled()
+  })
+})

@@ -2,33 +2,32 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PlannerBooking } from '@/api/workshop'
 import { formatTimeInZone } from '@/lib/format'
-import { resizedEndIso, type PlannerExtendHandler } from './planner-extend'
+import { resizedEndIso, shiftedTime, type PlannerExtendHandler, type TimeAxis } from './planner-extend'
 
-/** The time under the pointer, read from the day grid's slot columns; null outside them. */
-function timeAt(x: number, y: number): number | null {
-  const slot = document.elementsFromPoint(x, y).find((el) => el instanceof HTMLElement && el.dataset.slotStart)
-  if (!(slot instanceof HTMLElement)) return null
-  const { left, width } = slot.getBoundingClientRect()
-  const start = Date.parse(slot.dataset.slotStart!)
-  return start + ((x - left) / width) * (Date.parse(slot.dataset.slotEnd!) - start)
-}
+/** Below this the pointer counts as not moved: a click saves nothing. */
+const MIN_DRAG_PX = 4
 
 /** Desktop: drag the card's right edge to change the end. Keyboard and touch use the "Dauer ändern" menu. */
 export function PlannerResizeHandle({
   booking,
+  axis,
   timezone,
   onResize,
 }: {
   booking: PlannerBooking
+  axis: TimeAxis
   timezone: string
   onResize: PlannerExtendHandler
 }) {
   const { t } = useTranslation('workshop')
-  const [drag, setDrag] = React.useState<{ endIso: string | null } | null>(null)
+  const [drag, setDrag] = React.useState<{ pressX: number; endIso: string | null } | null>(null)
 
-  const endAt = (event: React.PointerEvent) => {
-    const time = timeAt(event.clientX, event.clientY)
-    return time === null ? (drag?.endIso ?? null) : resizedEndIso(booking, time)
+  /** Measured from the press, so where the handle was grabbed does not shift the end. */
+  const endAt = (event: React.PointerEvent, pressX: number) => {
+    const moved = event.clientX - pressX
+    const lane = event.currentTarget.closest('[data-planner-lane]')?.getBoundingClientRect()
+    if (!lane?.width || Math.abs(moved) < MIN_DRAG_PX) return null
+    return resizedEndIso(booking, shiftedTime(axis, Date.parse(booking.scheduledEndAt), moved / lane.width))
   }
 
   return (
@@ -40,14 +39,14 @@ export function PlannerResizeHandle({
         if (event.button !== 0) return
         event.preventDefault()
         event.currentTarget.setPointerCapture?.(event.pointerId)
-        setDrag({ endIso: null })
+        setDrag({ pressX: event.clientX, endIso: null })
       }}
       onPointerMove={(event) => {
-        if (drag) setDrag({ endIso: endAt(event) })
+        if (drag) setDrag({ ...drag, endIso: endAt(event, drag.pressX) })
       }}
       onPointerUp={(event) => {
         if (!drag) return
-        const endIso = endAt(event)
+        const endIso = endAt(event, drag.pressX)
         setDrag(null)
         if (endIso) onResize(booking, endIso)
       }}

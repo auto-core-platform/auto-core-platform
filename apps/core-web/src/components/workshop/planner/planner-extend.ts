@@ -56,6 +56,28 @@ export function endProblem(booking: PlannerBooking, endIso: string, now: Date = 
   return end - Date.parse(startIso) < MIN_DURATION_MINUTES * 60_000 ? 'tooShort' : null
 }
 
+/** The day timeline's breakpoints: `at` is the share of the lane's width. Time runs linearly only between them. */
+export type TimeAxis = ReadonlyArray<{ time: number; at: number }>
+
+function interpolate(axis: TimeAxis, value: number, from: 'time' | 'at', to: 'time' | 'at'): number {
+  const next = axis.findIndex((point) => point[from] >= value)
+  if (next === 0) return axis[0][to]
+  if (next === -1) return axis[axis.length - 1][to]
+  const left = axis[next - 1]
+  const right = axis[next]
+  return left[to] + ((value - left[from]) / (right[from] - left[from])) * (right[to] - left[to])
+}
+
+/** The time under the card's right edge after it moved by `shift` (share of the lane's width) from `endMs`. */
+export function shiftedTime(axis: TimeAxis, endMs: number, shift: number): number {
+  return interpolate(axis, interpolate(axis, endMs, 'time', 'at') + shift, 'at', 'time')
+}
+
+/** Whether the timeline shows this instant, so a card's right edge stands for it. */
+export function isOnAxis(axis: TimeAxis, ms: number): boolean {
+  return axis.length > 1 && ms > axis[0].time && ms <= axis[axis.length - 1].time
+}
+
 /**
  * The end a right-edge drag lands on: `pointerMs` snapped to whole steps from the current end, never below the
  * minimum duration, and never earlier for a running order. Null when nothing changes.

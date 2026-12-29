@@ -1124,6 +1124,7 @@
       "title": "Change duration",
       "minus30": "−30 min",
       "minus30_running": "−30 min (running)",
+      "minus30_overdue": "−30 min (overdue)",
       "minus30_minimum": "−30 min (30 min minimum)",
       "chooseEnd": "Choose end",
       "endDate": "End date",
