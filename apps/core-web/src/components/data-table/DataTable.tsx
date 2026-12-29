@@ -42,6 +42,7 @@ function DataTableContent<TData extends object>({ props, url }: { props: DataTab
       emptyState={props.emptyState}
       onRetry={props.onRetry}
       onScopeRefresh={props.onScopeRefresh}
+      resultCount={props.resultCount}
     />
     </DataTableSuggestionContext.Provider>
   )

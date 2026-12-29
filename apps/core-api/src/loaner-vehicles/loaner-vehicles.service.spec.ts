@@ -1146,7 +1146,8 @@ describe('LoanerVehiclesService', () => {
       loaner_vehicle_id: 'lv-1',
       status: 'RESERVED',
       planned_from: new Date('2020-01-01T08:00:00.000Z'),
-      planned_to: new Date('2020-01-02T08:00:00.000Z'),
+      // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+      planned_to: new Date(Date.now() + 86_400_000),
     };
 
     it.each([
@@ -1246,7 +1247,8 @@ describe('LoanerVehiclesService', () => {
         loaner_vehicle_id: 'lv-1',
         status: 'RESERVED',
         planned_from: new Date('2020-01-01T08:00:00.000Z'),
-        planned_to: new Date('2020-01-02T08:00:00.000Z'),
+        // Still running: an ended reservation needs a new end at hand-over (AUT-4002).
+        planned_to: new Date(Date.now() + 86_400_000),
         loaner_vehicle: { vehicle_id: 'v-1' },
       };
       const createMany = jest.fn().mockResolvedValue({ count: 1 });
@@ -1436,6 +1438,29 @@ describe('LoanerVehiclesService.handOverBooking early hand-over (AUT-2019)', () 
         }),
       }),
     );
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('checks open orders up to a new return date given at hand-over (AUT-3996)', async () => {
+    const { svc, updateMany, prisma } = setup(null, now);
+    prisma.workshopOrder.findMany.mockResolvedValue([
+      {
+        vehicle_id: 'v-1',
+        order_number: 'WA-9',
+        status: 'SCHEDULED',
+        scheduled_start_at: new Date('2030-01-12T08:00:00.000Z'),
+        scheduled_end_at: new Date('2030-01-12T12:00:00.000Z'),
+      },
+    ] as never);
+
+    await expect(
+      svc.handOverBooking('b1', {
+        ...dto,
+        plannedTo: '2030-01-13T19:00:00.000Z',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'LOANER_VEHICLE_OPEN_ORDER', orderNumber: 'WA-9' },
+    });
     expect(updateMany).not.toHaveBeenCalled();
   });
 

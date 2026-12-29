@@ -77,6 +77,7 @@ describe('loaner registry actions', () => {
         ENTITY_ACTION_IDS.loanerBookingEdit,
         ENTITY_ACTION_IDS.loanerBookingNoShow,
         ENTITY_ACTION_IDS.loanerBookingCancel,
+        ENTITY_ACTION_IDS.loanerBookingContact,
       ],
     ],
     [
@@ -86,6 +87,7 @@ describe('loaner registry actions', () => {
         ENTITY_ACTION_IDS.loanerBookingExtend,
         ENTITY_ACTION_IDS.loanerBookingLinkOrder,
         ENTITY_ACTION_IDS.loanerBookingProtocol,
+        ENTITY_ACTION_IDS.loanerBookingContact,
       ],
     ],
     ['RETURNED', [ENTITY_ACTION_IDS.loanerBookingProtocol]],
@@ -93,6 +95,18 @@ describe('loaner registry actions', () => {
   ] as const)('offers the page buttons of a %s booking', (status, offered) => {
     const enabled = bookingActions.filter((action) => action.isEnabled(recordOf(status))).map((action) => action.id)
     expect(enabled).toEqual(offered)
+  })
+
+  it('records a call on the page and falls back to the loaner page from Cmd+K (AUT-3999)', () => {
+    const contact = vi.fn()
+    const navigate = vi.fn()
+    const onPage = find(ENTITY_ACTION_IDS.loanerBookingContact, 'RESERVED', { navigate, page: { contact } })
+    executeEntityAction(onPage!, recordOf('RESERVED'), { navigate, page: { contact } })
+    expect(contact).toHaveBeenCalledWith('booking-RESERVED')
+
+    const fromPalette = find(ENTITY_ACTION_IDS.loanerBookingContact, 'HANDED_OVER', { navigate })
+    executeEntityAction(fromPalette!, recordOf('HANDED_OVER'), { navigate })
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining('loanerBooking.contact'))
   })
 
   it('opens the extend dialog from the page and falls back to the loaner page from Cmd+K', () => {

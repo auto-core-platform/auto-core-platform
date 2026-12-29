@@ -4,6 +4,7 @@ import { Checkbox } from '../ui/checkbox'
 import { Label } from '../ui/label'
 import { LoanerPickerlNotice } from '@/pages/workshop/LoanerPickerlNotice'
 import { PickupDateTimeField } from './PickupDateTimeField'
+import { LoanerLongPeriodConfirm } from '@/pages/workshop/LoanerLongPeriodConfirm'
 import type { useIntakeLoaner } from '@/features/workshop/intake-loaner'
 import { loanerVehicleOptionLabel } from '@/pages/workshop/loaner-vehicle-label'
 
@@ -131,6 +132,9 @@ export function IntakeLoanerSection({ loaner }: { loaner: IntakeLoaner }) {
       {loaner.requested ? (
         <>
           <LoanerPeriodFields loaner={loaner} />
+          {loaner.long ? (
+            <LoanerLongPeriodConfirm id="intake-loaner-long" checked={loaner.longConfirmed} onChange={loaner.setLongConfirmed} />
+          ) : null}
           {loaner.periodValid ? <LoanerChoices loaner={loaner} /> : null}
           <LoanerPickerlNotice
             pickerl={loaner.availability.data?.data.find((item) => item.vehicle.id === loaner.vehicleId)?.vehicle.pickerl}

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { LIST_RETURN_GC_TIME_MS } from '@/lib/infinite-list-query'
 import { useScopeContextDigest, useScopeContextReady } from '@/auth/use-scope-context-digest'
 import { useCursorList, type CappedListCount } from './cursor-list'
 import { fetchCursorListCount } from './cursor-list-fetch'
@@ -91,6 +92,7 @@ function useWorkshopOrderCursorList(queryParams: DataTableQueryParams, enabled: 
     countKey: workshopKeys.orderCappedCount(filters),
     params,
     countParams: filters,
+    gcTime: LIST_RETURN_GC_TIME_MS,
   })
   const rows = useMemo(() => cursorList.rows.map(normalizeOrder), [cursorList.rows])
   return { ...cursorList, rows }
@@ -149,6 +151,7 @@ export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) 
       fresh: offset.handoffPending,
       scopeDigest: scope.digest,
       exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP,
+      gcTime: LIST_RETURN_GC_TIME_MS,
     },
   )
   if (infiniteMode) {
@@ -160,6 +163,7 @@ export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) 
       tableProps: cursorList.tableProps,
     }
   }
+  const offsetMeta = offsetList.isPlaceholderData || scope.hidden ? undefined : offsetList.data?.meta
   return {
     infinite: false,
     orders: scope.hidden ? NO_ORDERS : offsetList.data?.data,
@@ -171,6 +175,7 @@ export function useWorkshopOrderListState(rawQueryParams: DataTableQueryParams) 
       : (cap: number) =>
           fetchAllWorkshopOrders(queryParams, { cap, scopeDigest: scope.digest, exactFilterMap: WORKSHOP_ORDER_EXACT_FILTER_MAP }),
     tableProps: {
+      resultCount: offsetMeta?.total,
       ...scopedOffsetTableProps(offsetList, scope, offsetList.data?.meta?.pageCount ?? 1),
       isFetching: offsetList.isFetching,
       isPlaceholderData: offsetList.isPlaceholderData,

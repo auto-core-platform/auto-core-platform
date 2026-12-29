@@ -15,7 +15,7 @@ vi.mock('@/api/loaner-vehicles', async (importOriginal) => ({
   useHandOverLoanerBooking: () => ({ mutateAsync: handOver, isPending: false }),
 }))
 
-const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString() }
+const booking = { id: 'b1', loanerVehicleId: 'lv1', plannedFrom: new Date().toISOString(), plannedTo: new Date(Date.now() + 86_400_000).toISOString() }
 
 /** `TT.MM.JJJJ`, `years` from today in the workshop time zone. */
 function dateInput(years: number) {

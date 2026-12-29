@@ -18,10 +18,10 @@ import { LoanerHandOverDialog } from './LoanerHandOverDialog'
 import { LoanerFleetDialogs, LoanerInactiveFilter, useLoanerFleetManagement } from './use-loaner-fleet-management'
 import { LoanerBookingFormDialog, type LoanerBookingFormTarget } from './LoanerBookingFormDialog'
 import { LoanerVehicleBookingsCard } from './components/LoanerVehicleBookingsCard'
+import { LoanerTodayCard } from './components/LoanerTodayCard'
+import { LoanerContactDialog } from './LoanerContactDialog'
 import { LoanerInsuranceCard } from './components/LoanerInsuranceCard'
 import { LoanerDueHints } from './LoanerDueHints'
-import { LoanerNotPickedUpCard } from './components/LoanerNotPickedUpCard'
-import { LoanerOverdueCard } from './components/LoanerOverdueCard'
 import {
   useCancelLoanerBooking,
   useLoanerBookings,
@@ -51,9 +51,12 @@ export default function LoanerVehiclesPage() {
   })
   const fleetManagement = useLoanerFleetManagement()
   const { data: fleetData, isLoading: fleetLoading, isError: fleetError } = useLoanerFleet(fleetManagement.fleetOptions)
-  const { data: overdueData } = useOverdueLoanerBookings()
-  const { data: notPickedUpData } = useNotPickedUpLoanerBookings()
-  const { data: bookingsData, isError: bookingsFailed } = useLoanerBookings()
+  const overdue = useOverdueLoanerBookings()
+  const notPickedUp = useNotPickedUpLoanerBookings()
+  const current = useLoanerBookings()
+  const overdueData = overdue.data
+  const notPickedUpData = notPickedUp.data
+  const { data: bookingsData, isError: bookingsFailed } = current
 
   const [addVehicleOpen, setAddVehicleOpen] = useState(false)
   const [bookingTarget, setBookingTarget] = useState<LoanerBookingFormTarget | null>(null)
@@ -179,6 +182,7 @@ export default function LoanerVehiclesPage() {
     openReturn: openReturnDialog,
     openExtend: outDialogs.openExtend,
     openLinkOrder: outDialogs.openLinkOrder,
+    openContact: outDialogs.openContact,
   })
 
   const tableColumns = withPeriodColumn(columns, { t, kinds: finder.kinds, orderNumbers: finder.orderNumbers, buttonProps: fleetButtonProps, onBook: bookVehicle })
@@ -214,6 +218,8 @@ export default function LoanerVehiclesPage() {
           />
         </div>
       </div>
+
+      <LoanerTodayCard overdue={overdue} notPickedUp={notPickedUp} current={current} buttonProps={bookingButtonProps} />
 
       <LoanerFleetOverview
         finder={finder}
@@ -275,10 +281,6 @@ export default function LoanerVehiclesPage() {
         </div>
       ) : null}
 
-      <LoanerNotPickedUpCard data={notPickedUpData} buttonProps={bookingButtonProps} />
-
-      <LoanerOverdueCard data={overdueData} buttonProps={bookingButtonProps} />
-
       <LoanerInsuranceCard fleet={fleetData} />
 
       <LoanerOpenFeesCard />
@@ -299,6 +301,8 @@ export default function LoanerVehiclesPage() {
       <LoanerExtendDialog booking={outDialogs.extendBooking} onClose={outDialogs.close} />
 
       <LoanerLinkOrderDialog booking={outDialogs.linkOrderBooking} onClose={outDialogs.close} />
+
+      <LoanerContactDialog booking={outDialogs.contactBooking} onClose={outDialogs.close} />
 
       <LoanerReturnDialog booking={returnBooking} onClose={() => setReturnBooking(null)} />
     </div>

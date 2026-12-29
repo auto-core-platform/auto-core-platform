@@ -29,6 +29,9 @@ function bookingRow(): any {
     licence_checked_by_id: 'user-9',
     licence_checked_by: { id: 'user-9', name: 'Pruefer' },
     notes: 'interne Notiz',
+    contacted_at: NOW,
+    contacted_by_name: 'Anna Berger',
+    contact_note: 'kommt um 16 Uhr',
     agreed_daily_rate_cents: 3900,
     daily_rate_reason: 'Stammkunde',
     createdAt: NOW,
@@ -79,6 +82,7 @@ const HIDDEN_BOOKING_PATHS: ReadonlyArray<readonly string[]> = [
   ['customerId'],
   ['customer'],
   ['notes'],
+  ['contact'],
   ['driverLicenceChecked'],
   ['licenceCheckedById'],
   ['licenceCheckedByName'],
@@ -186,6 +190,18 @@ describe('loaner customer and commercial data needs customer.read (AUT-2493)', (
     expect(hidden).toMatchObject({
       id: 'booking-1',
       loanerVehicle: { displayName: 'Pool 1', vehicle: { plate: 'W-L1' } },
+    });
+  });
+
+  it('drops a call made before the hand-over from the running loan (AUT-3999)', () => {
+    const row = bookingRow();
+    row.handed_over_at = new Date(NOW.getTime() + 1);
+    expect(mapLoanerBooking(row, true).contact).toBeNull();
+    row.handed_over_at = NOW;
+    expect(mapLoanerBooking(row, true).contact).toEqual({
+      at: NOW,
+      by: 'Anna Berger',
+      note: 'kommt um 16 Uhr',
     });
   });
 

@@ -1336,6 +1336,13 @@
       "serverConfirmedReason": "Marking damages repaired removes them from later protocols and can free the car; the server decides the resulting vehicle status."
     },
     {
+      "operationId": "loaner.recordContact",
+      "owningHook": "useRecordLoanerContact",
+      "sourceFile": "api/loaner-booking-contact.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stamps the time and the person of the call and refuses bookings that are already closed."
+    },
+    {
       "operationId": "loaner.protocol.sign",
       "owningHook": "useSignLoanerProtocol",
       "sourceFile": "api/loaner-protocol.ts",

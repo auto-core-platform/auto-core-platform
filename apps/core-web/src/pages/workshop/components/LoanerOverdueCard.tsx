@@ -1,18 +1,12 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
-import { getLoanerBookingCustomerLabel, type LoanerBooking, type LoanerBookingListResponse } from '@/api/loaner-vehicles'
-import { CustomerNameLink } from '@/components/customers/customer-contact-cells'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import type { LoanerBooking, LoanerBookingListResponse } from '@/api/loaner-vehicles'
 import { formatDateTime } from '@/lib/format'
-import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { loanerBookingActionId } from '@/features/actions/loaner-actions'
-import { LoanerBookingNote } from '../LoanerBookingNote'
 import type { LoanerBookingButtonProps } from '../use-loaner-page-actions'
-import { formatOverdueDuration, getLoanerVehicleLabel } from './loaner-overdue'
-
-const LINK_CLASS = 'inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0'
+import { formatOverdueDuration } from './loaner-overdue'
+import { LoanerRowActions } from './LoanerRowActions'
+import { LoanerTodayRow } from './LoanerTodayRow'
+import { LoanerTodaySection } from './LoanerTodaySection'
 
 /** Handed-over loaners past their planned return: who has which car, how to reach them, and the actions. */
 export function LoanerOverdueCard({
@@ -29,61 +23,21 @@ export function LoanerOverdueCard({
   if (bookings.length === 0) return null
 
   return (
-    <Card className='border-destructive'>
-      <CardHeader>
-        <CardTitle className='text-destructive'>{t('loaner.overdueTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className='space-y-2'>
-        {bookings.map((booking) => {
-          const phone = booking.customer?.phone?.trim()
-          return (
-            <div
-              key={booking.id}
-              data-testid='loaner-overdue-row'
-              className='flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-card px-3 py-2 text-base md:text-sm'
-            >
-              <div className='min-w-0 space-y-0.5'>
-                <p className='font-medium'>{getLoanerVehicleLabel(booking)}</p>
-                <p>
-                  <CustomerNameLink customerId={booking.customerId ?? null} name={getLoanerBookingCustomerLabel(booking)} />
-                  {' · '}
-                  {phone ? (
-                    <a href={`tel:${phone}`} className={LINK_CLASS} aria-label={t('loaner.overdueCall', { phone })}>
-                      {phone}
-                    </a>
-                  ) : (
-                    <span className='text-muted-foreground'>{t('loaner.overdueNoPhone')}</span>
-                  )}
-                </p>
-                <p className='text-destructive'>
-                  {formatOverdueDuration(t, booking.plannedTo, now)} ·{' '}
-                  {t('loaner.overdueDue', { date: formatDateTime(booking.plannedTo) })}
-                </p>
-                <LoanerBookingNote booking={booking} />
-                {booking.workshopOrderId ? (
-                  <Link to={`/workshop/orders/${booking.workshopOrderId}`} className={LINK_CLASS}>
-                    {t('loaner.overdueOrderLink')}
-                  </Link>
-                ) : null}
-              </div>
-              <div className='flex flex-wrap gap-2'>
-                <RegistryActionByIdButton
-                  {...buttonProps(booking)}
-                  actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingExtend, booking.id)}
-                  variant='outline'
-                  label={t('loaner.extend')}
-                />
-                <RegistryActionByIdButton
-                  {...buttonProps(booking)}
-                  actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
-                  variant='outline'
-                  label={t('loaner.return')}
-                />
-              </div>
-            </div>
-          )
-        })}
-      </CardContent>
-    </Card>
+    <LoanerTodaySection title={t('loaner.overdueTitle')} className='text-destructive'>
+      {bookings.map((booking) => (
+        <LoanerTodayRow
+          key={booking.id}
+          testId='loaner-overdue-row'
+          booking={booking}
+          due={
+            <p className='text-destructive'>
+              {formatOverdueDuration(t, booking.plannedTo, now)} ·{' '}
+              {t('loaner.overdueDue', { date: formatDateTime(booking.plannedTo) })}
+            </p>
+          }
+          actions={<LoanerRowActions booking={booking} buttonProps={buttonProps(booking)} steps={['contact', 'return', 'extend']} />}
+        />
+      ))}
+    </LoanerTodaySection>
   )
 }

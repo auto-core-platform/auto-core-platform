@@ -31,6 +31,8 @@ import {
   LOANER_CORRECTION_EMPTY,
   LOANER_CORRECTION_ABOVE_NEXT_HANDOVER,
   LOANER_PERIOD_END_IN_PAST,
+  LOANER_HANDOVER_END_REQUIRED,
+  LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
   LOANER_PICKERL_EXPIRED,
   LOANER_RETURN_TIME_BEFORE_HANDOVER,
   LOANER_TIME_IN_FUTURE,
@@ -284,7 +286,27 @@ export function loanerOrderNotOpenException(): BadRequestException {
 export function loanerPeriodEndInPastException(): BadRequestException {
   return new BadRequestException({
     code: LOANER_PERIOD_END_IN_PAST,
-    message: 'The planned end of a new loaner booking must not be in the past.',
+    message: 'The planned end of a loaner booking must not be in the past.',
+  });
+}
+
+export function loanerHandOverEndRequiredException(
+  plannedTo: Date,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_HANDOVER_END_REQUIRED,
+    message: 'The planned end has passed; a new planned end is required.',
+    plannedTo: formatLoanerPeriodBound(plannedTo),
+  });
+}
+
+export function loanerLongPeriodConfirmRequiredException(
+  maxDays: number,
+): ConflictException {
+  return new ConflictException({
+    code: LOANER_LONG_PERIOD_CONFIRM_REQUIRED,
+    message: 'This loan is unusually long; confirm to proceed.',
+    maxDays: String(maxDays),
   });
 }
 
