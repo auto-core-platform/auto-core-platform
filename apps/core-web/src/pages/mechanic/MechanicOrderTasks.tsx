@@ -62,12 +62,12 @@ function OrderWork({ response, orderId }: { response: MechanicQueueResponse; ord
 /** AUT-4036: an order link leads the mechanic to their tasks of that order. */
 export function MechanicOrderTasks({ orderId }: { orderId: string }) {
   const { t } = useTranslation('workshop')
-  const { data, isFetching, refetch } = useMechanicQueue()
-  // A cached queue without this order must not say "no task" while the fresh one is on its way.
-  const waiting = isFetching && (!data || findOwnOrderWork(data, orderId).tasks.length === 0)
+  const { data, isError, isFetching, refetch } = useMechanicQueue()
+  // A cached queue without this order proves nothing while it is refreshed or when the refresh failed.
+  const unproven = !data || findOwnOrderWork(data, orderId).tasks.length === 0
 
-  if (waiting) return <PageLoader />
-  if (!data) {
+  if (isFetching && unproven) return <PageLoader />
+  if (!data || (isError && unproven)) {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-4 p-4">
         <p role="alert" className="text-destructive">{t('mechanic.orderView.loadError')}</p>

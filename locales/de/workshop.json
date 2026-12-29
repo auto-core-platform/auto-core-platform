@@ -376,7 +376,7 @@
     "orderView": {
       "title": "Auftrag {{orderNumber}}",
       "fallbackTitle": "Auftrag",
-      "noTask": "Für Sie steht hier keine offene Aufgabe an.",
+      "noTask": "Dieser Auftrag ist nicht in Ihrer Warteschlange.",
       "planned": "Geplant, noch nicht in Ihrer Warteschlange.",
       "loadError": "Aufgaben nicht geladen."
     },

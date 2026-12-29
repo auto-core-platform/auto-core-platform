@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import deWorkshop from '../../../../../locales/de/workshop.json'
 import MechanicOrderPage from './MechanicOrderPage'
 
-const queue = vi.hoisted(() => ({ data: undefined as unknown, isFetching: false, refetch: vi.fn() }))
+const queue = vi.hoisted(() => ({ data: undefined as unknown, isFetching: false, isError: false, refetch: vi.fn() }))
 
 vi.mock('@/api/mechanic', () => ({ useMechanicQueue: () => queue }))
 
@@ -38,6 +38,7 @@ describe('MechanicOrderPage', () => {
   beforeEach(() => {
     queue.data = undefined
     queue.isFetching = false
+    queue.isError = false
     queue.refetch.mockReset()
   })
 
@@ -57,7 +58,7 @@ describe('MechanicOrderPage', () => {
     expect(screen.queryByText('Fremd')).toBeNull()
   })
 
-  it('says so and links to the queue without an own task', () => {
+  it('says the order is not in the queue and links to it', () => {
     queue.data = response([task('t9', 'Fremd', 'o2')])
     renderAt('/workshop/orders/o1')
     expect(screen.getByText(deWorkshop.mechanic.orderView.noTask)).toBeInTheDocument()
@@ -72,7 +73,7 @@ describe('MechanicOrderPage', () => {
     expectQueueLink()
   })
 
-  it('does not claim "no task" from a cached queue that is being refreshed', () => {
+  it('does not judge a cached queue that is being refreshed', () => {
     queue.data = response([])
     queue.isFetching = true
     renderAt('/workshop/orders/o1')
@@ -85,6 +86,14 @@ describe('MechanicOrderPage', () => {
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.mechanic.queue.tryAgain }))
     expect(queue.refetch).toHaveBeenCalled()
     expectQueueLink()
+  })
+
+  it('shows the load error, not stale "not in queue", when a refresh fails', () => {
+    queue.data = response([])
+    queue.isError = true
+    renderAt('/workshop/orders/o1')
+    expect(screen.getByRole('alert')).toHaveTextContent(deWorkshop.mechanic.orderView.loadError)
+    expect(screen.queryByText(deWorkshop.mechanic.orderView.noTask)).toBeNull()
   })
 
   it('keeps the tyre report when the measurement dialog drops ?action', () => {

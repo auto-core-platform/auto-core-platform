@@ -376,7 +376,7 @@
     "orderView": {
       "title": "Order {{orderNumber}}",
       "fallbackTitle": "Order",
-      "noTask": "You have no open task on this order.",
+      "noTask": "This order is not in your queue.",
       "planned": "Planned, not in your queue yet.",
       "loadError": "Tasks not loaded."
     },
