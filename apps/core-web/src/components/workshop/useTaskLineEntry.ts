@@ -165,12 +165,12 @@ export function useTaskLineEntry({ taskId, workshopOrderId, laborContext, taskCo
     requestAnimationFrame(() => searchRef.current?.focus())
   }
 
-  function stage(draft: TaskLineDraft, qtyText?: string) {
+  function stage(draft: TaskLineDraft, qtyText?: string, focus = true) {
     setStaged(draft)
     setText(draft.label)
     qty.resetQty(qtyText)
-    if (draft.isFreeText) price.start()
-    else requestAnimationFrame(() => focusAndSelect(qtyRef.current))
+    if (draft.isFreeText) price.start(focus)
+    else if (focus) requestAnimationFrame(() => focusAndSelect(qtyRef.current))
   }
 
   function stagePart(part: CatalogPartSearchItem) {
@@ -218,8 +218,17 @@ export function useTaskLineEntry({ taskId, workshopOrderId, laborContext, taskCo
     if (amount === null) return
     const unitPrice = price.resolve(staged)
     if (unitPrice === null) return
-    entries.addLine(taskId, staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate })
+    const saved = entries.addLine(taskId, staged, { qty: amount, unitPrice, internalCostRate: labor.internalCostRate })
+    const typedPrice = price.text
+    const qtyText = qty.newQty
     clear()
+    // AUT-4067: a refused position comes back into the field, unless the next one is already being typed there.
+    void saved?.then((ok) => {
+      if (ok || searchRef.current?.value !== '') return
+      // Somebody who is typing elsewhere by now keeps the focus.
+      stage(staged, qtyText, document.activeElement === searchRef.current)
+      if (staged.isFreeText) price.change(typedPrice)
+    })
   }
 
   function chooseTime(candidate: LaborTimeCandidate) {

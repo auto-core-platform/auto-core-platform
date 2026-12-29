@@ -25,9 +25,10 @@ export function useFreeTextPrice(staged: StagedFreeText | null, context: LaborRe
   const defaultRate = isLabor ? (rate ?? null) : null
   const text = typed ?? (defaultRate === null ? '' : defaultRate.toFixed(2).replace('.', ','))
 
-  function start() {
+  function start(focus = true) {
     setTyped(null)
     setError(null)
+    if (!focus) return
     requestAnimationFrame(() => {
       inputRef.current?.focus()
       inputRef.current?.select()

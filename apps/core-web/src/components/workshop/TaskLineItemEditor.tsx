@@ -9,6 +9,7 @@ import { formatCurrency } from '@/lib/utils'
 import type { LaborResolveContext, LaborStandardTimeSource } from './labor-resolution'
 import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { LineConflictNotice } from './LineConflictNotice'
 import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
 import { useLineArrangement } from './use-line-arrangement'
@@ -234,6 +235,7 @@ export function TaskLineItemEditor({
         </div>
       </div>
       <LineItemTableError taskId={taskId} />
+      <LineConflictNotice taskId={taskId} lines={lines} updates={updates} readOnly={readOnly} />
       {removeDialogs}
     </div>
   )
