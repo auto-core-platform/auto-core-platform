@@ -75,6 +75,37 @@ test.describe('AUT-1962: order pickup promise', () => {
     await expect.poll(() => patches[0]).toMatchObject({ pickupPromisedAt: '2026-12-11T08:30:00.000Z' })
   })
 
+  test('WHEN the pickup time is changed and the history opened THEN it names the person, the new and the old time', async ({ page }, testInfo) => {
+    const changes: Array<{ before: string; after: string }> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/history`), (route) =>
+      route.fulfill({
+        json: {
+          data: changes.map(({ before, after }) => ({
+            id: 'change-1',
+            occurredAt: '2026-12-10T11:26:00.000Z',
+            kind: 'CHANGED',
+            actorName: 'Lukas Hofer',
+            bySystem: false,
+            changes: [{ field: 'pickupTime', before, after }],
+          })),
+        },
+      }),
+    )
+    const patches = await openOrder(page, '2026-12-10T15:00:00.000Z')
+    await page.getByTestId('order-pickup-trigger').click()
+    await page.getByLabel(pickup.label).last().fill('2026-12-11T17:00')
+    changes.push({ before: '2026-12-10T15:00:00.000Z', after: '2026-12-11T16:00:00.000Z' })
+    await page.getByRole('button', { name: pickup.save }).click()
+    await expect.poll(() => patches.length).toBe(1)
+
+    const history = page.getByTestId('order-history')
+    await history.getByRole('button', { name: deWorkshop.orderHistory.title }).click()
+    await expect(history).toContainText('Lukas Hofer')
+    await expect(history).toContainText(/Abholung auf 11\.12\.2026, 17:00 gesetzt \(vorher 10\.12\.2026, 16:00\)/)
+    await history.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut4037-order-history-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('WHEN no pickup is set THEN the field says it is open', async ({ page }, testInfo) => {
     await openOrder(page, null)
     await expect(page.getByTestId('order-pickup-value')).toHaveText(deWorkshop.orderPage.facts.none)

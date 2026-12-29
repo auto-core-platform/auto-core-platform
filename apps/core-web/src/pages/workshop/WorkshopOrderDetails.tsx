@@ -35,6 +35,7 @@ import { useWorkshopOrderCheckout } from "./hooks/useWorkshopOrderCheckout";
 import { WorkshopOrderNotices } from "./components/WorkshopOrderNotices";
 import { WorkshopOrderSide } from "./components/WorkshopOrderSide";
 import { OrderVehicleRows } from "./components/OrderVehicleRows";
+import { OrderHistory } from "./components/OrderHistory";
 import { OrderBillingNotice } from "./components/OrderBillingNotice";
 import { isInvoiceCreditEligible } from "@/features/actions/invoice-actions";
 import { hasInvoiceBalance } from "@/pages/sales/invoice-balance-display";
@@ -299,6 +300,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           newTaskInputRef={newTaskInputRef}
         />
         <OrderVehicleSection order={order} isLocked={isLocked} />
+        <OrderHistory key={order.id} orderId={order.id} version={order.updatedAt ?? ""} />
       </DocumentPageLayout>
 
       <WorkshopCheckoutDialog step={payStep} />

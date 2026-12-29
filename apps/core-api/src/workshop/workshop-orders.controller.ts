@@ -57,6 +57,7 @@ import {
   PayerProposalResponseDto,
 } from './dto/workshop-payer-proposal.dto.js';
 import { WorkshopOrderIntakeChangesResponseDto } from './dto/workshop-order-intake-changes.dto.js';
+import { WorkshopOrderHistoryResponseDto } from './dto/workshop-order-history.dto.js';
 import { WorkshopOrderVatRatesResponseDto } from './dto/workshop-order-vat-rates.dto.js';
 import * as invoice from './workshop-invoice.service.js';
 import {
@@ -201,6 +202,17 @@ export class WorkshopOrdersController {
   @ApiOkResponse({ type: WorkshopOrderIntakeChangesResponseDto })
   intakeChanges(@Param('id') id: string) {
     return this.intakeService.intakeChanges(id);
+  }
+
+  @Get('orders/:id/history')
+  @ApiOperation({
+    operationId: 'WorkshopController_history',
+    summary:
+      'Who created the order and changed status, appointment, pickup time, mechanic, problem and handover',
+  })
+  @ApiOkResponse({ type: WorkshopOrderHistoryResponseDto })
+  history(@Param('id') id: string) {
+    return this.intakeService.history(id);
   }
 
   @Get('orders/:id/vat-rates')

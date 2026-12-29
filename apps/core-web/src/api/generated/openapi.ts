@@ -6317,6 +6317,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who created the order and changed status, appointment, pickup time, mechanic, problem and handover */
+        get: operations["WorkshopController_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/vat-rates": {
         parameters: {
             query?: never;
@@ -27720,6 +27737,26 @@ export interface components {
         };
         WorkshopOrderIntakeChangesResponseDto: {
             data: components["schemas"]["WorkshopOrderIntakeChangeEntryDto"][];
+        };
+        WorkshopOrderHistoryChangeDto: {
+            /** @enum {string} */
+            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "reportedIssue" | "handover";
+            /** @description Status code, ISO time, mechanic name or text. */
+            before: string | null;
+            after: string | null;
+        };
+        WorkshopOrderHistoryEntryDto: {
+            id: string;
+            occurredAt: string;
+            /** @enum {string} */
+            kind: "CREATED" | "CHANGED";
+            actorName: string | null;
+            /** @description True for a change no person made (job or public link). */
+            bySystem: boolean;
+            changes: components["schemas"]["WorkshopOrderHistoryChangeDto"][];
+        };
+        WorkshopOrderHistoryResponseDto: {
+            data: components["schemas"]["WorkshopOrderHistoryEntryDto"][];
         };
         WorkshopOrderVatRatesResponseDto: {
             /**
@@ -53208,6 +53245,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopOrderIntakeChangesResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderHistoryResponseDto"];
                 };
             };
         };

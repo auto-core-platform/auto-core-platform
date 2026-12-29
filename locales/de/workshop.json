@@ -1,4 +1,34 @@
 {
+  "orderHistory": {
+    "title": "Verlauf",
+    "loading": "Lädt …",
+    "loadFailed": "Verlauf nicht geladen",
+    "retry": "Erneut laden",
+    "empty": "Noch keine Einträge",
+    "unknown": "Unbekannt",
+    "system": "System",
+    "created": "Auftrag angelegt",
+    "previous": "(vorher {{value}})",
+    "cancelled": "Auftrag storniert",
+    "set": {
+      "status": "Status: {{value}}",
+      "appointmentStart": "Termin auf {{value}} gesetzt",
+      "appointmentEnd": "Terminende auf {{value}} gesetzt",
+      "pickupTime": "Abholung auf {{value}} gesetzt",
+      "mechanic": "Mechaniker: {{value}}",
+      "reportedIssue": "Problem: „{{value}}“",
+      "handover": "Fahrzeug übergeben"
+    },
+    "removed": {
+      "status": "Status entfernt",
+      "appointmentStart": "Termin entfernt",
+      "appointmentEnd": "Terminende entfernt",
+      "pickupTime": "Abholzeit entfernt",
+      "mechanic": "Mechaniker entfernt",
+      "reportedIssue": "Problem entfernt",
+      "handover": "Übergabe zurückgenommen"
+    }
+  },
   "noShow": {
     "menuAria": "Termin von {{orderNumber}} klären",
     "newAppointment": "Neuer Termin",

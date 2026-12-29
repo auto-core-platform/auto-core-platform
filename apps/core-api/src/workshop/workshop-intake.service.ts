@@ -55,6 +55,7 @@ import {
 } from './workshop-intake.helpers.js';
 import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
+import { loadOrderHistory } from './workshop-order-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
 import {
   executePickList,
@@ -222,6 +223,10 @@ export class WorkshopIntakeService {
 
   async intakeChanges(id: string) {
     return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async history(id: string) {
+    return loadOrderHistory(this.getServices(), id);
   }
 
   async vatRates(id: string) {
