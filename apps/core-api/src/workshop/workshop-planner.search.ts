@@ -35,18 +35,22 @@ const HIT_SELECT = {
 
 type HitRow = Prisma.WorkshopOrderGetPayload<{ select: typeof HIT_SELECT }>;
 
+function vehicleFields(vehicle: HitRow['vehicle']) {
+  if (!vehicle) return { plate: null, vehicleName: null };
+  return {
+    plate: vehicle.plate,
+    vehicleName: `${vehicle.make} ${vehicle.model}`,
+  };
+}
+
 function toHit(row: HitRow): PlannerSearchHitDto {
-  const vehicleName = [row.vehicle?.make, row.vehicle?.model]
-    .filter(Boolean)
-    .join(' ');
   return {
     orderId: row.id,
     orderNumber: row.order_number,
     // The queries only return orders with a planned start.
     scheduledStartAt: row.scheduled_start_at!.toISOString(),
     customerName: toPlannerCustomer(row.customer)?.displayName ?? null,
-    plate: row.vehicle?.plate ?? null,
-    vehicleName: vehicleName || null,
+    ...vehicleFields(row.vehicle),
     reportedIssue: row.reported_issue?.trim() || null,
     onPlanner:
       row.bay_id !== null && PLANNER_ACTIVE_STATUSES.includes(row.status),
