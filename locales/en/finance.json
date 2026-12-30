@@ -2697,6 +2697,29 @@
     "creditAmount": "Credit {{amount}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
+    "customerPayment": {
+      "action": "Record payment",
+      "title": "Record payment",
+      "loading": "Loading open invoices …",
+      "loadFailed": "Open invoices could not be loaded.",
+      "retry": "Reload",
+      "empty": "No open invoices at this location.",
+      "hintLabel": "About the split",
+      "info": "The oldest due date is proposed first. Only invoices of the active location count.",
+      "shares": "Split over invoices",
+      "invoiceMeta": "Due {{date}} · Open {{amount}}",
+      "distributed": "Split: {{sum}} of {{total}}",
+      "disabled": {
+        "date": "Pick a date (not in the future)",
+        "amount": "Enter an amount",
+        "amountFormat": "Format not recognised, e.g. 1.200,00",
+        "amountAboveOpen": "Amount is higher than all open invoices",
+        "shareFormat": "Share not recognised, e.g. 1.200,00",
+        "shareTooHigh": "Share is higher than the open amount",
+        "sum": "Shares must add up to the amount",
+        "reference": "Enter a reference"
+      }
+    },
     "draftNumber": "No number",
     "deposits": {
       "title": "Deposits without a sale",

@@ -1606,6 +1606,8 @@
     "TRADE_IN_FIRST_REGISTRATION_INVALID": "Die Erstzulassung der Inzahlungnahme darf nicht in der Zukunft liegen.",
     "TRADE_IN_VIN_IS_SOLD_VEHICLE": "Das Fahrzeug der Inzahlungnahme darf nicht das verkaufte Fahrzeug sein.",
     "TRANSCRIPT_EMPTY": "In der Aufnahme war keine Sprache erkennbar.",
+    "TRANSFER_ALLOCATION_INVALID": "Diese Rechnungen passen nicht zu dieser Zahlung. Bitte neu laden.",
+    "TRANSFER_ALLOCATION_SUM_MISMATCH": "Die Anteile müssen dem Betrag entsprechen.",
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": "Der Betrag ist höher als der offene Rest.",
     "TRANSFER_AMOUNT_INVALID": "Der Betrag muss größer als 0 sein.",
     "TRANSFER_DATE_IN_FUTURE": "Das Datum darf nicht in der Zukunft liegen.",
