@@ -33,13 +33,12 @@ import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-pl
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
-import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
 import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerPickupField } from '@/components/workshop/planner/PlannerPickupField'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
-import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
+import { PlannerWhenFields } from '@/components/workshop/planner/PlannerWhenFields'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -292,17 +291,13 @@ export function PlannerCreateSheet({
 
           <PlannerPickerlType visible={pickerl.active} />
 
-          <PlannerDurationPicker
+          <PlannerWhenFields
             selection={typeSelection}
             scheduledOrderId={scheduledOrderId}
+            bayId={bayId}
             window={{ startAt, endAt, openings, holidays, timezone }}
-            onEndChange={discard.edit(setEndAt)}
-          />
-          <PlannerTimeFields
-            timezone={timezone}
-            startAt={startAt}
-            endAt={endAt}
-            disabled={timeLocked}
+            timeLocked={timeLocked}
+            onBayChange={discard.edit(setBayId)}
             onStartChange={discard.edit(setStartAt)}
             onEndChange={discard.edit(setEndAt)}
           />
@@ -318,7 +313,11 @@ export function PlannerCreateSheet({
             pending={isScheduling}
           />
 
-          {confirmation.option}
+          {confirmation.renderOption({
+            ...inputs.payload,
+            reportedIssue,
+            appointmentTypeId: typeSelection.payloadTypeId,
+          })}
 
           {!scheduledOrderId && (
           <div className="space-y-2">

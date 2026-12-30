@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
 import { formatDateTime } from '@/lib/format'
+import type { components } from '@/api/generated/openapi'
+import { AppointmentMailPreview } from '@/components/workshop/AppointmentMailPreview'
 import type { PlannerConfirmationContact } from '@/features/workshop/planner/planner-confirmation'
 
 type PlannerConfirmationOptionProps = {
@@ -10,6 +12,8 @@ type PlannerConfirmationOptionProps = {
   onCheckedChange: (checked: boolean) => void
   startAt: string
   timezone: string
+  /** What the mail preview is built from; without it no preview is offered. */
+  mail?: components['schemas']['PreviewAppointmentConfirmationDto']
 }
 
 /** "Terminbestätigung senden": email channel with a preview of recipient and time; off when no usable address. */
@@ -20,6 +24,7 @@ export function PlannerConfirmationOption({
   onCheckedChange,
   startAt,
   timezone,
+  mail,
 }: PlannerConfirmationOptionProps) {
   const { t } = useTranslation('workshop')
   if (!visible) return null
@@ -46,6 +51,7 @@ export function PlannerConfirmationOption({
           ? t('planner.createSheet.confirmation.preview', { email: contact.email, time: when })
           : unavailableText(contact.reason)}
       </p>
+      {contact.eligible && mail?.startAt ? <AppointmentMailPreview request={{ kind: 'confirmation', body: mail }} /> : null}
     </div>
   )
 }

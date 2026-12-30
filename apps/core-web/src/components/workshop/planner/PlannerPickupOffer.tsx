@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useUpdateWorkshopOrder, workshopOrderDetailQueryOptions } from '@/api/workshop'
+import { useUpdateWorkshopOrder, workshopKeys, workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format/display'
@@ -34,6 +34,7 @@ export function PlannerPickupOffer({
   const { t } = useTranslation('workshop')
   const { failed, promised, suggestion } = usePromiseCheck(target.orderId)
   const update = useUpdateWorkshopOrder()
+  const queryClient = useQueryClient()
   const [adopted, setAdopted] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,6 +45,8 @@ export function PlannerPickupOffer({
       await update.mutateAsync({ id: target.orderId, pickupPromisedAt: next, expectedPickupPromisedAt: previous })
       target.move?.recordPickup({ previous, adopted: next })
       setAdopted(next)
+      // An opened "Mail anzeigen" must show the new time.
+      void queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'appointment-mail-preview'] })
     } catch (failure: unknown) {
       setError(getPermissionAwareErrorMessage(failure, t('orderHeader.pickup.saveFailed')))
     } finally {

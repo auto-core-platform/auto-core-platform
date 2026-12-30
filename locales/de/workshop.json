@@ -1080,8 +1080,14 @@
       "duration": "Dauer",
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
-      "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Nächste freie Zeiten",
+        "loading": "Freie Zeiten werden gesucht …",
+        "error": "Freie Zeiten nicht geladen.",
+        "retry": "Erneut suchen",
+        "empty": "Keine freie Zeit gefunden."
+      },
       "pickerlType": "§57a-Begutachtung",
       "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert.",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
@@ -1144,6 +1150,13 @@
         "tooShort": "Mindestens 30 Minuten",
         "running": "Auftrag läuft: nur späteres Ende"
       }
+    },
+    "mailPreview": {
+      "show": "Mail anzeigen",
+      "hide": "Mail ausblenden",
+      "loading": "Lädt…",
+      "error": "Vorschau nicht verfügbar.",
+      "empty": "Keine Mail möglich."
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",

@@ -15,6 +15,8 @@ export type FreeSlotSearch = {
   weekdays?: string
   /** Also propose windows over several days for work longer than a day. */
   multiDay?: boolean
+  /** Number of proposals; the server's default without it. */
+  limit?: number
 }
 
 async function fetchFreeSlots(search: FreeSlotSearch & { maxPerDay?: number }, after?: string): Promise<FreeSlotsResult> {
