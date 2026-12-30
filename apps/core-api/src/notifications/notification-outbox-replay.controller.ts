@@ -1,5 +1,13 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   NotificationOutboxReplayRequestDto,
   NotificationOutboxReplayResponseDto,
@@ -11,6 +19,7 @@ import { NotificationOutboxReplayService } from './notification-outbox-replay.se
  * caller, and the service admits only an owner or an admin.
  */
 @ApiTags('notifications')
+@UseGuards(PermissionGuard)
 @Controller('notifications/outbox')
 export class NotificationOutboxReplayController {
   constructor(private readonly replay: NotificationOutboxReplayService) {}

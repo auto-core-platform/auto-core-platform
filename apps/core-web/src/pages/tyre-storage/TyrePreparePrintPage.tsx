@@ -10,13 +10,14 @@ import { TyreOwnerWarning } from '@/features/tyre-storage/TyreOwnerWarning'
 import { useTyrePrepareList, type TyrePrepareItem } from '@/api/tyre-prepare'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { formatPrepareBin, prepareRowKey, sortPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
+import { formatPrepareBin, neededPrepareItems, prepareRowKey, sortPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
 import { PREPARE_PRINT_CSS } from '@/features/tyre-prepare/tyre-prepare-print-css'
+import { TyrePrepareSetIdentity } from '@/features/tyre-prepare/TyrePrepareSetIdentity'
 import { formatIsoDateOnly, formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
-const CELL = 'border border-foreground px-2 py-1 text-left align-top'
+const CELL = 'border border-foreground px-1 py-1 text-left align-top'
 
 
 function conditionText(item: TyrePrepareItem, t: TFunction<'inventory'>): string | null {
@@ -25,6 +26,11 @@ function conditionText(item: TyrePrepareItem, t: TFunction<'inventory'>): string
     item.dotWarning ? t('tyreStorage.prepare.dotWarning') : null,
   ]
   return parts.filter(Boolean).join(' · ') || null
+}
+
+function TextCell({ value }: { value: string | null | undefined }) {
+  const { t } = useTranslation('inventory')
+  return <td className={CELL}>{value ?? t('shared.emDash')}</td>
 }
 
 function PrintRow({ item }: { item: TyrePrepareItem }) {
@@ -36,9 +42,11 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.bayName ?? emDash}</td>
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
-      <td className={CELL}>{item.customerName ?? emDash}</td>
+      <TextCell value={item.customerName} />
+      <TextCell value={item.occasion} />
       <td className={CELL}>
         {item.setLabel}
+        <TyrePrepareSetIdentity item={item} />
         <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
         {item.needsSetChoice ? <span className="block font-bold">{t('tyreStorage.prepare.clarifySet')}</span> : null}
       </td>
@@ -66,7 +74,7 @@ export default function TyrePreparePrintPage() {
   }, [])
   const [params] = useSearchParams()
   const { data, isLoading, isError } = useTyrePrepareList(params.get('date') ?? undefined)
-  const items = useMemo(() => sortPrepareItems(data?.items ?? [], 'bin'), [data])
+  const items = useMemo(() => sortPrepareItems(neededPrepareItems(data?.items ?? []), 'bin'), [data])
 
   if (isLoading) return <p className="p-8 text-muted-foreground">{t('tyreStorage.prepare.loading')}</p>
   if (isError || !data) return <p className="p-8 text-destructive">{t('tyreStorage.prepare.loadFailed')}</p>
@@ -88,10 +96,10 @@ export default function TyrePreparePrintPage() {
         {data.state === 'TYRE_PREPARE_TOO_MANY' ? <p>{t('tyreStorage.prepare.tooMany')}</p> : null}
         {data.state === 'OK' && items.length === 0 ? <p>{t('tyreStorage.prepare.empty')}</p> : null}
         {items.length > 0 ? (
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full border-collapse text-xs">
             <thead>
               <tr>
-                {(['time', 'bay', 'order', 'plate', 'customer', 'set', 'bin', 'condition', 'done'] as const).map((column) => (
+                {(['time', 'bay', 'order', 'plate', 'customer', 'occasion', 'set', 'bin', 'condition', 'done'] as const).map((column) => (
                   <th key={column} scope="col" className={CELL}>
                     {t(`tyreStorage.prepare.columns.${column}`)}
                   </th>

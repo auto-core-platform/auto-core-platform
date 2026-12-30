@@ -60,7 +60,7 @@ export class CancelWorkshopOrderDto {
 
   @ApiPropertyOptional({
     description:
-      'Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written.',
+      'Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written.',
   })
   @IsOptional()
   @IsBoolean()
@@ -129,8 +129,13 @@ export class CancelWorkshopOrderPreviewItemDto {
 }
 
 export class CancelWorkshopOrderCustomerNoticeDto {
-  @ApiProperty({ description: 'Address the confirmation was sent to.' })
-  email!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Address the cancellation can be mailed to; null when the customer has to be called.',
+  })
+  email!: string | null;
 }
 
 export class CancelWorkshopOrderPreviewAppointmentDto {
@@ -183,7 +188,7 @@ export class CancelWorkshopOrderPreviewResponseDto {
     nullable: true,
     type: () => CancelWorkshopOrderCustomerNoticeDto,
     description:
-      'Set when the order has a confirmed online booking and a future appointment.',
+      'Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer.',
   })
   customerNotice!: CancelWorkshopOrderCustomerNoticeDto | null;
 

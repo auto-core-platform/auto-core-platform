@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 
@@ -104,25 +105,27 @@ for (const width of [375, 1280] as const) {
       await mockBackend(page)
     })
 
-    test(`WHEN the invoice detail opens THEN the task subtotal is 185,86 like the net row (${width})`, async ({ page }, testInfo) => {
+    test(`WHEN the invoice detail opens THEN the task sum is 185,86 like the net of its lines (${width})`, async ({ page }, testInfo) => {
+      // A line beside the task: with one group alone the page shows no sum per group.
+      const extra = { id: 'item-extra', description: 'Kleinmaterial', quantity: '1', unit_price: '10.00', tax_rate: 20, net_amount: '10.00' }
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+        ...invoice,
+        total_net: '195.86',
+        total_tax: '39.17',
+        total_gross: '235.03',
+        tax_breakdown: [{ rate: '20.00', net: '195.86', tax: '39.17', gross: '235.03' }],
+        items: [...invoice.items, extra],
+      })
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
       await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0078' })).toBeVisible()
 
-      // AUT-2549: below 640px the lines are a row list, so the subtotal is a flex row, not a table row.
-      const isPhone = width < 640
-      const subtotalRow = isPhone
-        ? page.locator('div.flex.justify-between').filter({ hasText: 'Aufgabensumme' })
-        : page.getByRole('row').filter({ hasText: 'Aufgabensumme' })
-      await expect(subtotalRow).toContainText(euro('185,86'))
-      await expect(subtotalRow).not.toContainText(euro('185,85'))
-      const netRow = page.locator('div.flex.justify-between', { hasText: /^Netto/ }).first()
-      await expect(netRow).toContainText(euro('185,86'))
-      // The table scrolls sideways on a phone: bring the amount cell, and with it the right-aligned label, into view.
-      await (isPhone ? subtotalRow : subtotalRow.getByRole('cell').last()).scrollIntoViewIfNeeded()
-      await expect(subtotalRow.getByText('Aufgabensumme')).toBeInViewport()
-      await expect(subtotalRow.getByText(euro('185,86'))).toBeInViewport()
+      const task = page.getByRole('table', { name: 'Positionen' }).getByRole('row').filter({ hasText: 'Service' })
+      await expect(task).toContainText(euro('185,86'))
+      const net = new InvoicePaymentPOM(page).amount('Netto')
+      await expect(net).toContainText(euro('195,86'))
+      await expect(page.getByText(euro('185,85'))).toHaveCount(0)
       await testInfo.attach(`invoice-task-subtotal-185-86-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
     })

@@ -116,48 +116,19 @@ The hook can be configured upfront with default parameters, and individual optio
 
 ## Usage Example
 
-### Invoices Detail Page (`InvoiceDetailPage.tsx`)
+### Invoice page (`invoice-detail-page-content.tsx`)
+
+`invoicePdfConfig` (`features/actions/invoice-actions.ts`) holds the address, file name and texts for the page and for the row menu of the list. The page hands `download` to the registry action `invoice.downloadPdf`; `useInvoiceSteps` puts it into the menu "Belege".
 
 ```tsx
-import { Printer, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { fetchInvoicePdfGenerationError } from '@/api/invoices'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
+const pdf = usePdfDownload(invoicePdfConfig(invoice, t))
 
-const INVOICES_API = '/api/invoices'
-
-export function InvoicePrintAction({ invoice }: { invoice: Invoice }) {
-  const { download: handlePrint, isLoading: isPrinting } = usePdfDownload({
-    postUrl: () => `${INVOICES_API}/${invoice.id}/pdf`,
-    getUrl: () => `${INVOICES_API}/${invoice.id}/pdf`,
-    filename: () =>
-      `invoice-${invoice.invoice_number || invoice.id}`
-        .replace(/[^a-z0-9]/gi, '_')
-        .toLowerCase() + '.pdf',
-    checkGenerationFailed: () =>
-      invoice ? fetchInvoicePdfGenerationError(invoice.id) : Promise.resolve(null),
-    messages: {
-      success: 'Invoice PDF downloaded successfully',
-      errorFallback: 'Fehler beim Erstellen der Rechnungs-PDF',
-    },
-  })
-
-  return (
-    <Button
-      variant="outline"
-      onClick={() => handlePrint()}
-      disabled={isPrinting}
-    >
-      {isPrinting ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-      ) : (
-        <Printer className="mr-2 h-4 w-4" />
-      )}
-      {isPrinting ? 'Generating...' : 'Print'}
-    </Button>
-  )
-}
+const context = useMemo(() => ({ onDownloadPdf: () => pdf.download() }), [pdf.download])
+const steps = [{ place: 'documents', action: actions.downloadPdf, loading: pdf.isLoading }]
+const pageActions = useRecordActions('invoice', { record, context, steps, name: invoice.invoice_number })
 ```
+
+While it runs the entry is blocked and reads "Wird erstellt…". `readFirst: true`: a stored PDF is only read; it is generated only when it is missing (AUT-3324).
 
 ---
 
@@ -225,7 +196,7 @@ export function EstimateDetailPage({ estimate }: { estimate: Estimate }) {
 
 ### Step 4: Bind Button `onClick` and `disabled`
 Per our UI/UX Standards:
-1. Place the action button in the **top-right header section** (or inside an `ActionGroup`).
+1. On a record page make it a step with the place `documents` ([record-page](record-page.md)). Elsewhere place the button in the **top-right header section** (or inside an `ActionGroup`).
 2. Bind `onClick={() => handlePrint()}`.
 3. Bind `disabled={isPrinting}` to prevent duplicate clicks while generating.
 4. Render `<Loader2 className="animate-spin" />` and label `'Generating...'` when `isPrinting` is true.

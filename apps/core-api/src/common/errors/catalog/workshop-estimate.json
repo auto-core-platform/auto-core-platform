@@ -137,8 +137,8 @@
     "public": true
   },
   "ESTIMATE_CUSTOMER_SEND_BLOCKED": {
-    "en": "The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.",
-    "de": "Der Kostenvoranschlag kann erst gesendet werden, wenn Nullpreis- und Passform-Zeilen geklärt sind.",
+    "en": "The estimate cannot be sent until every line has a price and fitment is checked.",
+    "de": "Der Kostenvoranschlag kann erst gesendet werden, wenn jede Position einen Preis hat und die Passung geprüft ist.",
     "public": true
   },
   "ESTIMATE_DECISION_CHANGED": {

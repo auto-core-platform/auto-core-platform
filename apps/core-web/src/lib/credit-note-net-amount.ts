@@ -1,6 +1,7 @@
 import { previewLineGross } from '@/lib/credit-note-amounts'
 import { parseCreditQuantity, validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 import { parseDecimalInput, toApiDecimalString } from '@/lib/decimal-input'
+import { roundMoney } from '@/lib/money'
 import { formatCurrency } from '@/lib/utils'
 
 /** One row of the price-reduction table: either a net reduction (`value`) or a returned `quantity`. */
@@ -24,12 +25,10 @@ export type AmountValidation =
   | { key: 'creditNotes.validation.exceedsRemainingAmount'; params: { remaining: string } }
   | CreditQuantityValidation
 
-const roundCents = (value: number) => Math.round(value * 100) / 100
-
 /** Net amount in euros a typed value stands for. Null when unusable. */
 export function resolveNetAmount(value: string): number | null {
   const parsed = parseDecimalInput(value)
-  return parsed === null || parsed <= 0 ? null : roundCents(parsed)
+  return parsed === null || parsed <= 0 ? null : roundMoney(parsed)
 }
 
 export function validateNetAmount(line: Pick<AmountCreditLine, 'value' | 'remainingNet'>): AmountValidation | null {
@@ -53,8 +52,8 @@ export function validateAmountRow(line: AmountCreditLine): AmountValidation | nu
 /** Expected gross of crediting `net` on a line: VAT at the line rate, exact remaining gross when everything left is credited. */
 export function previewAmountGross(line: AmountCreditLine, net: number): number {
   if (net >= Number(line.remainingNet)) return Number(line.remainingGross)
-  const tax = Math.min(roundCents((net * line.taxRate) / 100), Number(line.remainingTax))
-  return roundCents(net + tax)
+  const tax = Math.min(roundMoney((net * line.taxRate) / 100), Number(line.remainingTax))
+  return roundMoney(net + tax)
 }
 
 /** Expected gross of one row; null when the row is empty or invalid. */

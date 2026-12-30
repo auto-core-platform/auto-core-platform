@@ -4,12 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useSetTaxCase, useTaxCase, type SetTaxCase, type TaxCase, type TaxCaseTarget, type TaxCaseView } from '@/api/tax-case'
 import { DateField } from '@/components/ui/date-field'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
-import { cn } from '@/lib/utils'
-import { needsProof, needsVies, toSetTaxCase } from './tax-case-state'
+import { CardPlaceContext, cn } from '@/lib/utils'
+import { isTaxFreeCase, needsProof, needsVies, toSetTaxCase } from './tax-case-state'
 
 const CONTROL = cn(mobileNativeSelectClass, 'h-11 disabled:opacity-60')
 const CHECK_ROW = 'flex min-h-11 items-center gap-2 text-sm'
@@ -35,7 +36,7 @@ function ViesFields({ view, disabled, save }: FieldsProps) {
   // A check counts only with result and date; an invalid one cannot be confirmed away.
   const unrecorded = view.viesResult !== 'INVALID' && !(view.viesResult && view.viesCheckedOn)
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className={cn('grid gap-2', React.useContext(CardPlaceContext) !== 'side' && 'sm:grid-cols-2')}>
       <label className="space-y-1 text-sm">
         <span>{t('taxCase.viesResult')}</span>
         <select
@@ -109,18 +110,26 @@ function TaxCaseDetails({ view, disabled, save }: FieldsProps) {
   )
 }
 
+function isOptionDisabled(option: TaxCaseView['options'][number], selected: TaxCase, taxFreeBlockedReason?: string) {
+  if (option.taxCase === selected) return false
+  return option.missing.length > 0 || Boolean(taxFreeBlockedReason && isTaxFreeCase(option.taxCase))
+}
+
 /** AUT-3330: Steuerfall of a draft. ACP proposes, a person picks; unmet conditions keep a case disabled. */
 export function TaxCaseCard({
   target,
   version,
   disabled = false,
   relevant = true,
+  taxFreeBlockedReason,
 }: {
   target: TaxCaseTarget
   version?: string
   disabled?: boolean
   /** False for a customer who can only be billed as domestic (see `mayNeedTaxCase`). */
   relevant?: boolean
+  /** Why no tax-free case can be saved right now; only the domestic case stays selectable. */
+  taxFreeBlockedReason?: string
 }) {
   const { t } = useTranslation('sales')
   React.useEffect(() => {
@@ -129,6 +138,8 @@ export function TaxCaseCard({
   const { data: view } = useTaxCase(target, version, relevant)
   const { mutate, isPending } = useSetTaxCase(target)
   const selectId = React.useId()
+  const blockedReasonId = React.useId()
+  const isSide = React.useContext(CardPlaceContext) === 'side'
   if (!relevant || !view?.options) return null
 
   const save = (patch: Partial<SetTaxCase>) =>
@@ -140,18 +151,19 @@ export function TaxCaseCard({
   const selectedMissing = view.options.find((option) => option.taxCase === view.taxCase)?.missing ?? []
 
   return (
-    <section className="space-y-2 rounded-lg border p-3 sm:p-4" data-testid="tax-case-card">
+    <section className={cn('space-y-2', isSide ? 'px-4 pt-3 pb-1.5' : 'rounded-lg border p-3 sm:p-4')} data-testid="tax-case-card">
       <div className="flex items-center gap-2">
-        <label htmlFor={selectId} className="text-sm font-medium">{t('taxCase.title')}</label>
+        <label htmlFor={selectId} className={cn('text-sm', isSide ? 'font-semibold' : 'font-medium')}>{t('taxCase.title')}</label>
         <InfoHint label={t('taxCase.hintLabel')}>{t('taxCase.info')}</InfoHint>
       </div>
-      <select id={selectId} className={cn(mobileNativeSelectClass, CONTROL)} disabled={locked} value={view.taxCase} onChange={(event) => save({ taxCase: event.target.value as TaxCase })}>
+      <select id={selectId} aria-describedby={disabledReasonDescribedBy(blockedReasonId, taxFreeBlockedReason)} className={cn(mobileNativeSelectClass, CONTROL, 'px-2')} disabled={locked} value={view.taxCase} onChange={(event) => save({ taxCase: event.target.value as TaxCase })}>
         {view.options.map((option) => (
-          <option key={option.taxCase} value={option.taxCase} disabled={option.missing.length > 0 && option.taxCase !== view.taxCase}>
+          <option key={option.taxCase} value={option.taxCase} disabled={isOptionDisabled(option, view.taxCase, taxFreeBlockedReason)}>
             {label(option.taxCase)}
           </option>
         ))}
       </select>
+      <DisabledReason id={blockedReasonId} reason={taxFreeBlockedReason} />
       {view.suggestion !== view.taxCase && view.suggestion !== 'DOMESTIC' ? (
         <p className="text-sm font-medium">{t('taxCase.suggestion', { name: label(view.suggestion) })}</p>
       ) : null}
@@ -168,7 +180,7 @@ export function TaxCaseCard({
           </ul>
         </details>
       ) : null}
-      {view.taxCase !== 'DOMESTIC' ? <TaxCaseDetails view={view} disabled={locked} save={save} /> : null}
+      {view.taxCase !== 'DOMESTIC' ? <TaxCaseDetails view={view} disabled={locked || Boolean(taxFreeBlockedReason)} save={save} /> : null}
     </section>
   )
 }

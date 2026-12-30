@@ -18,6 +18,8 @@ import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-s
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
+import { PlannerBayFitNote } from '@/components/workshop/planner/PlannerBayFitNote'
+import { sheetBayRequirement } from '@/features/workshop/planner/planner-bay-fit'
 import {
   isRunningOnSite,
   isTimeLockedOrder,
@@ -33,13 +35,12 @@ import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-pl
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
-import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
 import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
 import { PlannerPickupField } from '@/components/workshop/planner/PlannerPickupField'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
-import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
+import { PlannerWhenFields } from '@/components/workshop/planner/PlannerWhenFields'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -290,19 +291,28 @@ export function PlannerCreateSheet({
             onMechanicChange={discard.edit(setMechanicId)}
           />
 
-          <PlannerPickerlType visible={pickerl.active} />
-
-          <PlannerDurationPicker
-            selection={typeSelection}
-            scheduledOrderId={scheduledOrderId}
-            window={{ startAt, endAt, openings, holidays, timezone }}
-            onEndChange={discard.edit(setEndAt)}
-          />
-          <PlannerTimeFields
-            timezone={timezone}
+          <PlannerBayFitNote
+            requirement={sheetBayRequirement(scheduledOrderId, scheduledOrder, typeSelection.types, typeSelection.typeId)}
+            bayId={bayId}
+            bays={bays}
+            bookings={slotDays.bookings}
+            onlineRequests={slotDays.onlineRequests}
             startAt={startAt}
             endAt={endAt}
-            disabled={timeLocked}
+            ignoreOrderId={scheduledOrderId}
+            occupancyKnown={slotDays.status === 'ready'}
+            onSwitch={discard.edit(setBayId)}
+          />
+
+          <PlannerPickerlType visible={pickerl.active} />
+
+          <PlannerWhenFields
+            selection={typeSelection}
+            scheduledOrderId={scheduledOrderId}
+            bayId={bayId}
+            window={{ startAt, endAt, openings, holidays, timezone }}
+            timeLocked={timeLocked}
+            onBayChange={discard.edit(setBayId)}
             onStartChange={discard.edit(setStartAt)}
             onEndChange={discard.edit(setEndAt)}
           />
@@ -318,7 +328,11 @@ export function PlannerCreateSheet({
             pending={isScheduling}
           />
 
-          {confirmation.option}
+          {confirmation.renderOption({
+            ...inputs.payload,
+            reportedIssue,
+            appointmentTypeId: typeSelection.payloadTypeId,
+          })}
 
           {!scheduledOrderId && (
           <div className="space-y-2">

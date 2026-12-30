@@ -64,6 +64,16 @@ describe("invoiceFinalizeBlockReason", () => {
     expect(reason({ supplyDateTo: yesterday })).toBe(reasons.supplyRange)
   })
 
+  it("WHEN a date field holds a text that is no date THEN that comes before every other reason", () => {
+    expect(reason({ hasInvalidDate: true, customer: null })).toBe(reasons.invalidDate)
+  })
+
+  it("WHEN the lines cancel each other out THEN nothing blocks; one cent less is below zero", () => {
+    const lines = (middle: number) => [line({ unit_price: 276.78 }), line({ unit_price: middle }), line({ unit_price: -296.86 })]
+    expect(reason({ items: lines(20.08) })).toBeNull()
+    expect(reason({ items: lines(20.07) })).toBe(reasons.totalNegative)
+  })
+
   it("AUT-3328: blocks an impossible year in any date field", () => {
     const impossible = new Date(2126, 11, 1)
     for (const field of ["dueDate", "supplyDate", "supplyDateTo"] as const) {

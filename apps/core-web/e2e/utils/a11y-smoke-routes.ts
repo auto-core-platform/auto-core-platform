@@ -152,6 +152,8 @@ async function mockTyrePrepare(page: Page) {
         customerName: 'Muster GmbH',
         tyreSetId: 'set-a11y-1',
         setLabel: 'Winter',
+        setNumber: 'TS-000001',
+        sizes: ['205/55 R16'],
         season: 'WINTER',
         locationCode: 'R1',
         binLabel: 'F1',
@@ -994,6 +996,31 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     mock: mockTyrePrepare,
     ready: async (page) => {
       await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'planner day list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['planner day list'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/workshop/settings', { timezone: 'Europe/Vienna', slotMinutes: 30, openingHours: [] });
+      await mockApi(page, '/api/workshop/planner', {
+        timezone: 'Europe/Vienna',
+        slotMinutes: 30,
+        bays: [],
+        openings: [],
+        holidays: [],
+        employeesAway: [],
+        bookings: [],
+        onlineRequests: [],
+        unassignedOrders: [
+          { orderId: 'ws-a11y-1', orderNumber: 'WA-1', status: 'SCHEDULED', scheduledStartAt: '2026-08-21T06:00:00.000Z' },
+        ],
+        unassignedTotal: 1,
+      });
+    },
+    ready: async (page) => {
+      await expect(page.getByRole('cell', { name: '08:00–08:00' })).toBeVisible();
     },
   },
   {

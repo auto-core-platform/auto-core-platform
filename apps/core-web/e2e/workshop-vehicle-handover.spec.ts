@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -305,21 +307,22 @@ for (const viewport of VIEWPORTS) {
       await testInfo.attach(`vehicle-handover-after-issue-de-${viewport.width}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
       await new AutoCorePage(page, 'Invoice').navigate(`/sales/invoices/${INVOICE_ID}`)
-      const card = page.getByTestId('invoice-handover-card')
-      await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toBeVisible()
-      await expect(card).toHaveCount(0)
-      await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+      const invoicePage = new RecordPagePOM(page)
+      await invoicePage.expectNotOffered('workOrder.vehicleHandover')
+      await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel('Betrag (EUR)').fill('120,00')
       await dialog.getByLabel('Referenz', { exact: true }).fill('Theke')
       await dialog.getByRole('button', { name: 'Erfassen' }).click()
 
-      const button = card.getByRole('button', { name: ACTION })
-      await expect(button).toBeVisible()
+      const button = await invoicePage.step('workOrder.vehicleHandover')
+      await expect(button).toHaveText(ACTION)
+      await expect(invoicePage.mainAction).toHaveAttribute('data-action-id', 'workOrder.vehicleHandover')
       // The success toast of the transfer slides in from outside the screen.
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
       await expectNoPageScroll(page)
-      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      // A finger needs 44 px; with a mouse the main button of the page kit is 36 px high.
+      await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(viewport.width < 768 ? 44 : 36)
       await button.scrollIntoViewIfNeeded()
       await testInfo.attach(`vehicle-handover-invoice-next-step-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 

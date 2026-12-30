@@ -2,10 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TaxCaseView } from '@/api/tax-case'
-import type { Invoice } from '@/api/types'
 import { fetchWithAuth } from '@/api/client'
-import { InvoiceDraftTotals } from '@/pages/sales/InvoiceDraftTotals'
-import { formattedCurrencyPattern } from '@/test/format-assertions'
 import deSales from '../../../../../locales/de/sales.json'
 import { TaxCaseCard } from './TaxCaseCard'
 import { mayNeedTaxCase } from './tax-case-state'
@@ -33,9 +30,6 @@ const view = (overrides: Partial<TaxCaseView> = {}): TaxCaseView => ({
   draftUpdatedAt: null,
   ...overrides,
 })
-
-const draft = (type: 'PRIVATE' | 'COMPANY') =>
-  ({ id: 'inv-1', status: 'DRAFT', updatedAt: 'v1', customer: { type } }) as unknown as Invoice
 
 const respond = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -68,6 +62,15 @@ describe('TaxCaseCard (AUT-3330)', () => {
     fireEvent.change(await select(), { target: { value: 'IC_SUPPLY' } })
 
     await waitFor(() => expect(savedBody()).toMatchObject({ taxCase: 'IC_SUPPLY' }))
+  })
+
+  it('offers only the domestic case and says why while the reason holds (AUT-4790)', async () => {
+    renderWithClient(<TaxCaseCard target={{ kind: 'vehicleSale', id: 'sale-1' }} taxFreeBlockedReason={TEXT.openDownPayment} />)
+
+    expect(await select()).toHaveAccessibleDescription(TEXT.openDownPayment)
+    expect(screen.getByRole('option', { name: TEXT.cases.DOMESTIC })).toBeEnabled()
+    expect(screen.getByRole('option', { name: TEXT.cases.IC_SUPPLY })).toBeDisabled()
+    expect(screen.getByRole('option', { name: TEXT.cases.REVERSE_CHARGE })).toBeDisabled()
   })
 
   it.each([
@@ -120,30 +123,28 @@ describe('TaxCaseCard (AUT-3330)', () => {
     expect(screen.queryByTestId('tax-case-card')).not.toBeInTheDocument()
   })
 
-  const noDiscount = { globalDiscount: null, discountBase: 100, onGlobalDiscountChange: vi.fn() }
-
-  it('does not ask for a private customer at home', () => {
-    renderWithClient(
-      <InvoiceDraftTotals invoice={draft('PRIVATE')} totals={{ subtotal: 100, discountTotal: 0, net: 100, taxTotal: 20, total: 120 }} {...noDiscount} />,
-    )
+  it('WHEN the customer can only be billed as domestic THEN nothing is asked and nothing shows', () => {
+    renderWithClient(<TaxCaseCard target={{ kind: 'invoice', id: 'inv-1' }} relevant={false} />)
 
     expect(fetchWithAuth).not.toHaveBeenCalled()
-    expect(mayNeedTaxCase({ type: 'PRIVATE', address_country: 'AT' })).toBe(false)
-    expect(mayNeedTaxCase({ type: 'PRIVATE', address_country: 'CH' })).toBe(true)
-    expect(mayNeedTaxCase({ type: 'COMPANY' })).toBe(true)
-    expect(mayNeedTaxCase({ type: 'PRIVATE' }, 'EXPORT')).toBe(true)
+    expect(screen.queryByTestId('tax-case-card')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['IC_SUPPLY', 100],
-    ['DOMESTIC', 120],
-  ] as const)('shows the draft totals of the case %s', async (taxCase, gross) => {
-    vi.mocked(fetchWithAuth).mockImplementation(async () => respond(view({ taxCase })))
-    renderWithClient(
-      <InvoiceDraftTotals invoice={draft('COMPANY')} totals={{ subtotal: 100, discountTotal: 0, net: 100, taxTotal: 20, total: 120 }} {...noDiscount} />,
-    )
+  it('WHEN the draft is read-only THEN the case shows but cannot be changed', async () => {
+    renderWithClient(<TaxCaseCard target={{ kind: 'invoice', id: 'inv-1' }} disabled />)
 
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getByText(deSales.invoices.draft.total).nextSibling).toHaveTextContent(formattedCurrencyPattern(gross)))
+    expect(await select()).toBeDisabled()
+  })
+})
+
+describe('mayNeedTaxCase', () => {
+  it.each([
+    [{ type: 'PRIVATE', address_country: 'AT' }, null, false],
+    [{ type: 'PRIVATE', address_country: 'CH' }, null, true],
+    [{ type: 'COMPANY' }, null, true],
+    [{ type: 'PRIVATE' }, 'EXPORT', true],
+    [null, null, false],
+  ])('WHEN the customer is %j and the stored case %s THEN the case matters: %s', (party, stored, expected) => {
+    expect(mayNeedTaxCase(party, stored)).toBe(expected)
   })
 })

@@ -19,11 +19,11 @@ description: "Offene Rechnungen nach Fälligkeit sehen, filtern und als CSV expo
 
 ## Rechnungen
 
-Spalten: **Rechnung** (Entwurf ohne Nummer: **Ohne Nummer**), **Fällig**, **Kunde**, **Offen**, **Tage überfällig**, **Alter**. Flags: **Zahlung in Prüfung**, **Überzahlung**.
+Spalten: **Rechnung** (Entwurf ohne Nummer: **Ohne Nummer**), **Fällig**, **Kunde**, **Offen**, **Tage überfällig**, **Alter**. Flags: **Zahlung in Prüfung**, **Überzahlung**. Bei Teilzahlung oder Gutschrift steht unter **Offen** der Rechnungsbetrag (**von …**). Über **Spalten** einblendbar: **Rechnungsdatum**, **Rechnungsbetrag**, **Bezahlt**, **Letzte Zahlung**. In der Tabelle sortieren die Überschriften auch nach **Rechnung** und **Kunde**.
 
 Suchfeld **Nummer, Kunde oder Betrag**: findet Rechnungsnummer, Kundenname oder den genauen offenen Betrag (z. B. **1.889,28**). Summen, Listen und CSV folgen der Suche.
 
-Filter **Filter**: **Nur überfällig**, **Offen ab (€)**, **Fällig ab**, **Fällig bis**, **Kundenart** (**Alle**, **Privat**, **Firma**). **Kunde gewählt** zeigt einen Kundenfilter. **Zurücksetzen** leert die Filter. Leer: **Keine offenen Posten.** bzw. **Keine offenen Posten für diesen Filter.**
+Filter **Filter**: **Nur überfällig**, **Offen ab (€)**, **Fällig ab**, **Fällig bis**, **Kundenart** (**Alle**, **Privat**, **Firma**). Bei mehr als einem eigenen Standort kommen Filter und Spalte **Standort** dazu, bei mehr als einer Firma **Firma**. Liste, Summen, Reiter **Kunden** und CSV folgen dem Filter. **Kunde gewählt** zeigt einen Kundenfilter. **Zurücksetzen** leert die Filter. Leer: **Keine offenen Posten.** bzw. **Keine offenen Posten für diesen Filter.**
 
 **CSV exportieren**. Schlägt der Export wegen der Menge fehl: **Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.** Toast bei einem anderen Fehler: **Export fehlgeschlagen.**
 
@@ -33,11 +33,23 @@ Ist der Bankabgleich für den Mandanten an, führt **Im Bankabgleich zuordnen** 
 Gutschriften und Zahlungen erscheinen hier nicht als eigene überfällige Belege. Sie mindern **Offen**. Überfällig wird nur, was ein Fälligkeitsdatum überschritten hat; sonst steht bei **Tage überfällig** ein Gedankenstrich und das Alter **Nicht fällig**.
 </Warning>
 
+## Eine Zahlung für mehrere Rechnungen
+
+Überweist ein Kunde einen Betrag für mehrere Rechnungen, wählen Sie **Zahlung erfassen**: im Tab **Kunden** in der Zeile des Kunden, oder über der Liste, wenn sie auf einen Kunden gefiltert ist (auch über Strg+K). Geben Sie **Betrag (EUR)**, **Datum** und **Referenz** einmal ein. ACP schlägt die Verteilung vor, älteste Fälligkeit zuerst; die Anteile können Sie ändern. **Erfassen** ist erst möglich, wenn die Anteile dem Betrag entsprechen. Es werden alle Anteile gebucht oder keiner. Zur Auswahl stehen die Rechnungen des aktiven Standorts. Stornieren Sie einen Anteil bei Bedarf einzeln auf der Rechnung.
+
 ## Kunden
 
-Spalten: **Kunde**, **Rechnungen**, **Älteste Fälligkeit**, **Überfällig**, **Offen gesamt**.
+Spalten: **Kunde**, **Rechnungen**, **Älteste Fälligkeit**, **Überfällig**, **Offen gesamt**, **Kontakt**, **Letzter Kontakt**.
+
+Telefon und E-Mail sind anklickbar. **Kontakt erfassen** speichert **Ergebnis**, **Notiz** und **Wiedervorlage**; die Zeile zeigt den letzten Kontakt. Der Filter **Wiedervorlage fällig** zeigt nur Kunden, deren Wiedervorlage heute oder früher liegt.
 
 Auf der Kundenkarte zeigt das Badge **Offen** und, wenn etwas überfällig ist, **davon überfällig** — sichtbar mit demselben Lesezugriff auf offene Posten.
+
+## Kontoauszug
+
+**Kontoauszug** im Tab **Kunden** oder in der Kundenakte lädt das PDF herunter (in der Kundenakte auch über Strg+K). Es zeigt Briefkopf, Datum, alle offenen Rechnungen mit Fälligkeit und Teilzahlungen, Guthaben, Summe und Bankverbindung. Bei mehreren Rechtsträgern entsteht je ein PDF. ACP versendet nichts an den Kunden.
+
+Die Filter der Liste kürzen den Auszug nicht. Fehlt die IBAN des Rechtsträgers, hinterlegen Sie sie zuerst. Guthaben ist nicht von der Summe abgezogen.
 
 ## Anzahlungen ohne Verkauf
 

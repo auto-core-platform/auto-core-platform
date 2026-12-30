@@ -7,6 +7,7 @@ import {
   InvoiceTaxMode,
   InvoiceTaxCase,
   CustomerType,
+  WarrantyClaimType,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import {
@@ -198,6 +199,20 @@ export class InvoiceDiscountSummaryDto {
   rates!: InvoiceDiscountShareDto[];
 }
 
+export class InvoiceWarrantyClaimDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: WarrantyClaimType, enumName: 'WarrantyClaimType' })
+  type!: WarrantyClaimType;
+
+  @ApiProperty({
+    required: false,
+    description: "The manufacturer's reference, once entered.",
+  })
+  external_reference?: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -299,6 +314,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'The warranty claim all linked lines of the invoice share; null with several claims (see the items).',
   })
   warranty_claim_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => [InvoiceWarrantyClaimDto],
+    description:
+      'AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.',
+  })
+  warranty_claims?: InvoiceWarrantyClaimDto[];
 
   @ApiProperty()
   date!: Date;

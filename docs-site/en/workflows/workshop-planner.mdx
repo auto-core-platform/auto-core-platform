@@ -18,6 +18,7 @@ Top-right controls let you switch between **Day** and **Week** view, move the da
 
 - In **Day** view, each bay has a row with time columns based on your slot size (15, 30, or 60 minutes). Overlapping orders use separate lanes. The order number and license plate appear on separate lines.
 - **Week** view shows Monday through Sunday. **Rows** switches between **Bay** and **Mechanic** (plus **No mechanic**). Each row shows up to two orders per day, stacked by start time. Each card shows the order number, license plate, and scheduled time. The colored dot shows the status. **Today** and **Jump to date** move the grid. Select **+N** to see all orders in Day view for that date.
+- **Search** (from 2 characters): customer, phone number, plate, vehicle, reason or order number. Matches in view are highlighted; appointments outside it are listed under the field. A click jumps to the day and card, or opens the order when it is finished or has no bay.
 - **Closed days**: When the shop is closed for a weekend or holiday, the grid displays a notice with a direct link to adjust your hours in Settings.
 
 ## Book an appointment
@@ -33,6 +34,8 @@ Click any empty cell on the grid to hold that stall and time window.
   </Step>
   <Step title="Set duration and details">
     Start and end times default to a 60-minute window (clamped to workshop closing time). Pick an optional mechanic if you already know who gets the job, and add a reported issue if needed.
+
+    From **+ Workshop Order** the day shown (never a past one) is already in the date. Once you pick a **Duration** or appointment type, **Next free times** offers three slots from that day; one click fills bay, date and time.
   </Step>
   <Step title="Save the booking">
     Click **Create appointment** in the sheet. Optional **Send appointment confirmation by email** (toast **Appointment confirmation is being sent.**; without contact **Appointment confirmation not sent: customer cannot be contacted.**). The job is created in **Scheduled** status and reserves the bay.
@@ -64,8 +67,12 @@ Set the default and the number of cars per quarter hour under **Settings → Ope
 You can move appointments directly on the grid:
 
 - **Change mechanic** (the card's **…** menu): Mechanics free during the order are listed first, booked ones below with **booked 08:00–11:00**. Assigning a booked one asks first (**Assign anyway**). The message names the mechanic and offers **Undo**.
-- **Drag and drop**: Drag a **Scheduled** or **Check-in** booking block onto another free time slot or a different bay. On a touch device, press and drag; a tap opens the order, a short swipe scrolls. If the new stall is already taken, the move rolls back with an alert. **Enter** and **Space** open the order and do not start a keyboard drag. If the mechanic is away or already booked, the dialog offers **Move anyway**, **Change mechanic** or **Without mechanic**. Toast **… moved: …** with **Undo**. If the start of a scheduled customer appointment changes, **Inform customer** follows (**Send email**, **I'll call**, **Not needed**, **Later**). The dialog names the old and the new appointment; **Undo the move** restores time and bay without informing the customer. After closing it, the message with **Undo** appears. In Day view the end can be lengthened with **+30 min**, **+1 h** or **Until closing**.
+- **Drag and drop**: Drag a **Scheduled** or **Check-in** booking block onto another free time slot or a different bay. On a touch device, press and drag; a tap opens the order, a short swipe scrolls. If the new stall is already taken, the move rolls back with an alert. **Enter** and **Space** open the order and do not start a keyboard drag. If the mechanic is away or already booked, the dialog offers **Move anyway**, **Change mechanic** or **Without mechanic**. Toast **… moved: …** with **Undo**. If the start of a scheduled customer appointment changes, **Inform customer** follows (**Send email**, **I'll call**, **Not needed**, **Later**). The dialog names the old and the new appointment; **Undo the move** restores time and bay without informing the customer. If the promised pickup lies before the new end of the appointment, the dialog asks about the new time (**Use new pickup time**). The email names it, and **Undo** restores the old one too. After closing it, the message with **Undo** appears. In Day view **Change duration** sets the end (**−30 min**, **+30 min**, **+1 h**, **Until closing**, **Choose end**), on desktop also by dragging the right edge. As with dragging, the planner asks when the mechanic is booked or away and outside opening hours, and points out a missed pickup time. Running orders can only be lengthened.
 - **Active jobs**: Jobs already in **Check-in** or **In Progress** occupy the bay for today so stalls never look empty while a car is in them. Jobs **In Progress** cannot be dragged on the planner (hint **Already running – extend the end**), nor can cars without an appointment. Reassign them on the [Workshop Board](/en/workflows/workshop-board) or the order page.
+
+## Print the day list
+
+In the day view, **Print day list** opens all appointments of the day as a table: time, bay, plate, car, customer, reason, mechanic and pickup. The site, date and absences are at the top. You can sort by time or by mechanic. **Print** puts the list on A4 landscape without the menu.
 
 ## Opening hours and holidays
 
@@ -96,7 +103,7 @@ The planner grid is shaped by your hours and holiday calendar in **Settings → 
     Yes. The create sheet displays an alert ("Outside workshop hours"), but you can still submit the order. The block will appear on the calendar so after-hours work is never lost.
   </Accordion>
   <Accordion title="How do I cancel a scheduled appointment?">
-    Open the order from the calendar or the **Workshop Orders** list. As long as no work has started, cancel it with a reason if the customer cancels or fails to show up, see [Cancel](/en/workflows/workshop-orders#cancel).
+    As long as the appointment is not checked in: choose **Cancel appointment** in the card menu **…** or in the card preview in the calendar. **Customer cancelled** is preselected, **Cancel order** frees the slot. From the **Workshop Orders** list, open the order instead, see [Cancel](/en/workflows/workshop-orders#cancel).
   </Accordion>
   <Accordion title="Why is a stall blocked when no appointment is scheduled today?">
     A vehicle on the shop floor in **Check-in** or **In Progress** status with an assigned bay automatically reserves that stall for the day, ensuring the planner accurately reflects real bay occupancy.

@@ -1,8 +1,13 @@
 import type { LeaveRequest } from '@/api/hr'
+import { canSelfCancelLeaveType } from '@/components/hr/leave-type'
 
-/** A mechanic may cancel an own booking or open request that has not started yet (same rule as self-service). */
-export function canCancelOwnLeave(booking: Pick<LeaveRequest, 'status' | 'startOn'>, today: string): boolean {
-  return (booking.status === 'BOOKED' || booking.status === 'REQUESTED') && booking.startOn >= today
+/** A mechanic may cancel an own vacation booking or open request that has not started yet (same rule as self-service). */
+export function canCancelOwnLeave(booking: Pick<LeaveRequest, 'status' | 'startOn' | 'leaveType'>, today: string): boolean {
+  return (
+    canSelfCancelLeaveType(booking.leaveType) &&
+    (booking.status === 'BOOKED' || booking.status === 'REQUESTED') &&
+    booking.startOn >= today
+  )
 }
 
 /** Bookings of several leave years in one list, each booking once. */

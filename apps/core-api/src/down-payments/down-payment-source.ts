@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   CostBearer,
   InvoiceTaxMode,
@@ -44,6 +48,7 @@ import {
   findSaleForFinalize,
   standardSaleNet,
 } from '../vehicle-stock/vehicle-sale.finalize.js';
+import { isTaxFreeCase } from '../invoices/tax-case/tax-case.js';
 import { findSaleLines } from '../vehicle-stock/lines/vehicle-sale-line.store.js';
 import {
   loadSaleDeposit,
@@ -58,6 +63,7 @@ import { loadSiteVatRate } from '../vehicle-stock/vehicle-sale-vat.js';
 import { totalsByRate, type RateGross } from './down-payment-amount.js';
 
 export const DOWN_PAYMENT_ORDER_CLOSED = 'DOWN_PAYMENT_ORDER_CLOSED';
+export const DOWN_PAYMENT_TAX_FREE_SALE = 'DOWN_PAYMENT_TAX_FREE_SALE';
 
 /** What a down payment invoice needs to know about its order. */
 export type DownPaymentOrder = {
@@ -211,6 +217,14 @@ async function vehicleSale(
 ): Promise<DownPaymentOrder> {
   const sale = await findSaleForFinalize(tx, id, tenantId, siteId);
   if (sale.status !== VehicleSaleStatus.DRAFT) throw orderClosed();
+  // AUT-4790: a down payment carries domestic VAT, which a tax-free final invoice cannot deduct.
+  if (isTaxFreeCase(sale.tax_case)) {
+    throw new UnprocessableEntityException({
+      code: DOWN_PAYMENT_TAX_FREE_SALE,
+      message:
+        'A tax-free sale cannot have a down payment invoice yet. Charge the price on the final invoice.',
+    });
+  }
   const purchase = await loadSalePurchaseTax(
     tx,
     tenantId,

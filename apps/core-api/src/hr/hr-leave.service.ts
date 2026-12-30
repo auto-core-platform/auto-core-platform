@@ -53,6 +53,7 @@ import {
   ACTIVE_LEAVE_STATUSES,
   applyDayPart,
   assertNotBeforeHireDate,
+  assertSelfCancellableType,
   deductsFromBalance,
   calculateRemainingLeaveMinutes,
   LEAVE_BALANCE_NEGATIVE,
@@ -311,6 +312,7 @@ export class HrLeaveService {
     const country = await loadLeaveCountry(this.prisma, tenantId);
 
     const parts: LeavePreviewPartDto[] = [];
+    let missingHolidayYear: number | null = null;
     for (const range of ranges) {
       const counted = await this.workdayService.countChargeable(
         tenantId,
@@ -321,6 +323,7 @@ export class HrLeaveService {
         calendar.openingHours,
         calendar.holidays,
       );
+      missingHolidayYear ??= counted.missingHolidayYear;
       if (counted.minutes === 0) continue;
       const { workdays } = counted;
       const minutes = applyDayPart(counted.minutes, dayPart);
@@ -387,6 +390,7 @@ export class HrLeaveService {
       minutesCharged: parts.reduce((sum, part) => sum + part.minutesCharged, 0),
       bookable: parts.length > 0 && parts.every((part) => part.bookable),
       parts,
+      missingHolidayYear,
     };
   }
 
@@ -419,6 +423,7 @@ export class HrLeaveService {
     }
 
     if (me) {
+      assertSelfCancellableType(booking.leave_type);
       const calendar = await this.workdayService.loadTenantCalendar(tenantId);
       const todayStr = formatLocalDate(new Date(), calendar.timezone);
       const bookingStartStr = formatUtcDateOnly(booking.start_on);

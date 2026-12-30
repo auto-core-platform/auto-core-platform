@@ -4,6 +4,7 @@ import { useFieldArray, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '@/api/types'
 import { InfoHint } from '@/components/ui/info-hint'
+import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { SalesOrderLinesCard, toSalesOrderPayload } from './SalesOrderCreate'
 import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { hasPickedColumn } from '@/features/actions/action-role-predicates'
@@ -28,6 +29,16 @@ export function toItemsPayload(data: SalesOrderForm): SalesOrderPayload {
   return { items: toSalesOrderPayload(data).items }
 }
 
+/** Why nothing can go out from the lines right now; `saving` passes by itself. */
+export type LinesBlock = 'saving' | 'conflict' | 'failed' | 'invalid'
+
+function linesBlock(conflict: boolean, status: DocumentSaveStatus, unsaved: boolean): LinesBlock | null {
+  if (conflict) return 'conflict'
+  if (status === 'error') return 'failed'
+  if (status === 'invalid') return 'invalid'
+  return status === 'saving' || unsaved ? 'saving' : null
+}
+
 /** Same line editor as the create page, saved automatically into the stored order. */
 export function SalesOrderLinesEditor({
   order,
@@ -36,8 +47,8 @@ export function SalesOrderLinesEditor({
   renderTotals,
 }: {
   order: SalesOrder
-  /** True while a save is running, failed or the lines are invalid: no invoice from this state. */
-  onBlockedChange: (blocked: boolean) => void
+  /** While a save is running, failed or the lines are invalid: no invoice from this state. */
+  onBlockedChange: (blocked: LinesBlock | null) => void
   /** Place of the save state in the page header; without it, above the lines. */
   saveSlot?: HTMLElement | null
   renderTotals?: (totals: SalesOrderTotals) => ReactNode
@@ -52,12 +63,11 @@ export function SalesOrderLinesEditor({
   const { saveStatus, flush, conflict, saveOwnChanges, hasUnsavedEntries, keepsLineId } = draft
   const leaveDialog = useSalesOrderLeaveGuard(form, { ...draft, held: Boolean(conflict) })
   // Unsaved input counts too: the invoice prompt names the price warnings of the stored lines.
-  const blocked =
-    Boolean(conflict) || saveStatus === 'saving' || saveStatus === 'error' || saveStatus === 'invalid' || hasUnsavedEntries()
+  const blocked = linesBlock(Boolean(conflict), saveStatus, hasUnsavedEntries())
   useRegisterOrderFlush(order.id, flush, hasUnsavedEntries)
   useEffect(() => {
     onBlockedChange(blocked)
-    return () => onBlockedChange(false)
+    return () => onBlockedChange(null)
   }, [blocked, onBlockedChange])
   const lineHandlers = useSalesOrderLinePickHandlers(order)
   const storedItems = useMemo(() => Object.fromEntries(order.items.map((item) => [item.id, item])), [order.items])

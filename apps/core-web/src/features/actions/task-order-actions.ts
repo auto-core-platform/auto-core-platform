@@ -1,7 +1,8 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Copy } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, BadgeCheck, Copy, Gift, type LucideIcon } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { WorkshopTask } from '@/api/types'
+import { canBeFree, needsFitmentCheck } from '@/components/workshop/line-mark-rules'
 import { movedIds, type MoveDirection } from '@/features/workshop/move-item'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
@@ -126,5 +127,73 @@ export function createLineOrderActions(
       }),
       run: () => {},
     },
+  ]
+}
+
+export type LineMarkLabels = Record<'free' | 'unfree' | 'fitment', string>
+
+export type LineMarkRunContext = {
+  setLineFree: (taskId: string, lineId: string, freeOfCharge: boolean) => Promise<void>
+  confirmFitment: (taskId: string, lineId: string, itemNo: string) => Promise<void>
+}
+
+export type LineMarkTask = {
+  id: string
+  title: string
+  lines: ReadonlyArray<Parameters<typeof canBeFree>[0] & { description: string; itemNo: string; isFreeOfCharge?: boolean }>
+}
+
+/** AUT-4775: Cmd+K "free of charge" and "fitment checked": pick the line, named with its task. */
+export function createLineMarkActions(
+  tasks: ReadonlyArray<LineMarkTask>,
+  locked: boolean,
+  labels: LineMarkLabels,
+): EntityActionDefinition<{ id: string }, LineMarkRunContext>[] {
+  const rows = tasks.flatMap((task) =>
+    task.lines.filter((line) => line.id).map((line) => ({ line, taskId: task.id, label: `${line.description} · ${task.title}` })),
+  )
+  const action = (
+    id: string,
+    label: string,
+    icon: LucideIcon,
+    eligible: typeof rows,
+    run: (row: (typeof rows)[number], context: LineMarkRunContext) => Promise<void>,
+  ): EntityActionDefinition<{ id: string }, LineMarkRunContext> => ({
+    id,
+    kind: 'run',
+    label,
+    icon,
+    isAllowed: (access) => can(access, 'workshop.task.lines.edit'),
+    isEnabled: () => !locked && eligible.length > 0,
+    children: eligible.map((row) => ({
+      id: `${id}.${sanitizeActionIdSegment(row.line.id)}`,
+      label: row.label,
+      icon,
+      run: (_record: { id: string }, context: LineMarkRunContext) => run(row, context),
+    })),
+    run: () => {},
+  })
+  return [
+    action(
+      ENTITY_ACTION_IDS.workOrderLineFree,
+      labels.free,
+      Gift,
+      rows.filter(({ line }) => canBeFree(line) && !line.isFreeOfCharge),
+      (row, context) => context.setLineFree(row.taskId, row.line.id, true),
+    ),
+    action(
+      ENTITY_ACTION_IDS.workOrderLineUnfree,
+      labels.unfree,
+      Gift,
+      rows.filter(({ line }) => canBeFree(line) && line.isFreeOfCharge),
+      (row, context) => context.setLineFree(row.taskId, row.line.id, false),
+    ),
+    action(
+      ENTITY_ACTION_IDS.workOrderLineFitmentCheck,
+      labels.fitment,
+      BadgeCheck,
+      rows.filter(({ line }) => needsFitmentCheck(line)),
+      (row, context) => context.confirmFitment(row.taskId, row.line.id, row.line.itemNo),
+    ),
   ]
 }

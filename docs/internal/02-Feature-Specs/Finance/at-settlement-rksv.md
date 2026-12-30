@@ -32,7 +32,7 @@ Checked against commit `253c400cffa1d9c866891f2cee2e59b310cd3c5b`. Synthetic req
 ### Journey
 
 1. The workshop invoice is already `ISSUED` for this site. Issuing it did not create a payment.
-2. The person opens the invoice. The active site is that invoice’s site. The top-right action is `Record settlement`.
+2. The person opens the invoice. The active site is that invoice’s site. The payment card beside the lines holds the form with `Record settlement`.
 3. The amount and currency are the invoice gross in EUR. The person chooses Cash or Card and confirms once.
 4. When the legal entity is `REQUIRED_ACP_RKSV` and the site has an initialized fiskaly register, ACP allocates one receipt id, sends one SIGN AT sign call, and shows the stored receipt number, signature time, register serial, and QR payload.
 5. When the call times out, or the process stops after the payment row is stored and before a provider result is stored, the screen shows that state and a `Reconcile` action. Reconcile reads the receipt id already stored on that row.
@@ -283,7 +283,8 @@ The cash desk collects the outstanding amount, the same value bank reconciliatio
 - The amount is read again inside the write transaction, after the finance-settings lock (and the fiscal-register lock on the ACP path). A credit note finalized after the first read changes the collected amount or refuses the request.
 - A replay with the same idempotency key is matched against the amount that request collected, not the current outstanding value, so it still returns the original payment after the invoice is paid.
 - A fiscal cancellation negates the stored payment `amount`, which is the collected amount.
-- `GET /api/invoices/:id/settlement` returns `outstanding` (2 decimals) for the settlement card. When it is 0 the web UI offers no settle action.
+- `GET /api/invoices/:id/settlement` returns `outstanding` (2 decimals) for the payment card of the invoice page. When it is 0 the web UI offers no settle action.
+- The bar at the end of the invoice page names what was credited, paid and is open: gross − credited − paid = open (AUT-4453). Too much paid shows as customer credit in the notice, not as an open amount.
 - `SETTLEMENT_INVOICE_HAS_CREDIT_NOTES` is removed. Settlement is no longer blocked by a finalized credit note as such.
 
 ---
@@ -331,14 +332,13 @@ Required in AUT-532, not in this change:
 
 Implementation must:
 
-- [ ] Put `Record settlement`, `Reconcile`, and `Cancel fiscal receipt` top-right. Title, invoice number, and badges stay top-left.
-- [ ] Use `text-2xl font-semibold tracking-tight` and a `text-slate-500` subtitle on the invoice page, as it already does.
-- [ ] Keep invoice `StatusBadge` for `ISSUED` and `PAID`. Show payment status and fiscal-receipt status as separate badges. Do not reuse invoice `PAID` to mean “signed”.
+- [ ] The invoice page uses the page kit ([record-page](../../03-Component-Specs/record-page.md)). `Record settlement`, `Reconcile`, and `Cancel fiscal receipt` stand in the payment card. The one main button stands in the bar at the end: take the payment at the register, send, record the transfer or hand over the car, whatever comes next.
+- [ ] Keep invoice `StatusBadge` for `ISSUED` and `PAID`. The payment card shows the booked payments and the fiscal receipt with its state; only a reversed payment carries a badge. Do not reuse invoice `PAID` to mean “signed”.
 - [ ] Show amount `120.00`, currency `EUR`, and method as read-only facts plus one method choice. Do not offer a conversion field.
 - [ ] Treat the command as a single confirm, like finalize. Do not autosave a settlement draft.
 - [ ] On `SIGNED`, show `receipt_number`, `time_signature` formatted as `RKSV-Datum: YYYY-MM-DD HH:mm:ss` in the site timezone, `cash_register_serial_number`, and a QR rendered from `qr_code_data`. When `signed` is false or the hint is `Sicherheitseinrichtung ausgefallen`, show that text with the QR.
 - [ ] On `PENDING` and on `UNKNOWN`, show `Reconcile` and that the same receipt id will be read before any sign. Disable a second `Record settlement`.
-- [ ] On `OFF` and `UNKNOWN` mode, hide the action and show that the fiscal path is off. Do not link to an eligibility form.
+- [ ] On `OFF` and `UNKNOWN` mode, hide the action. A notice says how the payment gets in only for a member who has no other way (recording a transfer, bank reconciliation). Do not link to an eligibility form.
 - [ ] On `REQUIRED_EXTERNAL_KASSE`, show number and date fields and the sentence that ACP is not the Registrierkasse.
 - [ ] Legal-entity `rksv_mode` uses the existing settings autosave at 750 ms. The register id fields are part of that settings form, not of the settlement command.
 
@@ -355,7 +355,8 @@ List pages are unchanged. Row click on invoices stays as it is.
 
 | Component | Location | Purpose |
 |---|---|---|
-| Invoice detail action (modify) | `apps/core-web/src/pages/sales/InvoiceDetailPage.tsx` | Settlement, reconcile, cancel, badges |
+| Payment card (modify) | `apps/core-web/src/components/finance/InvoicePaymentCard.tsx` | Settlement, reconcile, cancel, booked payments |
+| Payment steps (modify) | `apps/core-web/src/components/finance/use-invoice-payments.ts` | What the invoice and the member allow, for the card and the main button |
 | Legal entity mode (modify) | `apps/core-web/src/components/settings/LegalEntitiesSettingsTab.tsx` | `rksv_mode` and register binding |
 | Settlement service (new) | `apps/core-api/src/settlement/` | Commands, lock, provider adapter. Does not duplicate invoice issue |
 | Adapter (new) | `apps/core-api/src/settlement/fiskaly-sign-at.adapter.ts` | Maps the fixture contract. Live socket only with an injected secret resolver |

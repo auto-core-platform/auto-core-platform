@@ -5,7 +5,13 @@ import {
   TyreSeason,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
 export class PlannerRangeDto {
@@ -162,6 +168,14 @@ export class PlannerMechanicShareDto {
   share!: number;
 }
 
+export class PlannerBayRequirementDto {
+  @ApiProperty({ enum: BayKind, enumName: 'BayKind' })
+  kind!: BayKind;
+
+  @ApiProperty({ description: 'Appointment type that needs this bay kind.' })
+  typeName!: string;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -226,6 +240,12 @@ export class PlannerBookingDto {
   @ApiPropertyOptional({ description: 'Key drop (AUT-4622).' })
   keyDrop?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Pickup time promised to the customer; absent when none was promised.',
+  })
+  pickupPromisedAt?: string;
+
   @ApiPropertyOptional({ type: PlannerCustomerDto, nullable: true })
   customer!: PlannerCustomerDto | null;
 
@@ -260,6 +280,13 @@ export class PlannerBookingDto {
       'Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).',
   })
   warnings?: PlannerBookingWarningDto[];
+
+  @ApiPropertyOptional({
+    type: PlannerBayRequirementDto,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
 
   @ApiPropertyOptional({
     type: [PlannerTyreSetDto],
@@ -313,6 +340,28 @@ export class PlannerUnassignedOrderDto {
 
   @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
   loanerCar?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Pickup time promised to the customer; absent when none.',
+  })
+  pickupPromisedAt?: string;
+}
+
+export class PlannerMechanicDayDto {
+  @ApiProperty()
+  mechanicId!: string;
+
+  @ApiProperty({ description: 'Site-local date (YYYY-MM-DD).' })
+  date!: string;
+
+  @ApiProperty({
+    description: 'Free minutes, the same figure as on the capacity grid.',
+  })
+  freeMinutes!: number;
+
+  @ApiProperty({ description: 'Orders counted against that day.' })
+  orderCount!: number;
 }
 
 export class PlannerGridResponseDto {
@@ -339,6 +388,13 @@ export class PlannerGridResponseDto {
 
   @ApiProperty({ type: [PlannerBookingDto] })
   bookings!: PlannerBookingDto[];
+
+  @ApiProperty({
+    type: [PlannerMechanicDayDto],
+    description:
+      'Per mechanic of the site and local date of the range, independent of the bay filter.',
+  })
+  mechanicDays!: PlannerMechanicDayDto[];
 
   @ApiProperty({ type: [PlannerOnlineRequestDto] })
   onlineRequests!: PlannerOnlineRequestDto[];
@@ -371,4 +427,15 @@ export class PlannerQueryDto {
   @IsOptional()
   @IsUUID()
   bayId?: string;
+}
+
+export class PlannerGridQueryDto extends PlannerQueryDto {
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  allDatedUnassigned?: 'true';
 }

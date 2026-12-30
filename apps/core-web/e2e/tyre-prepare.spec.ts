@@ -13,6 +13,8 @@ type Item = {
   customerName: string
   tyreSetId: string
   setLabel: string
+  setNumber: string
+  sizes: string[]
   season: 'WINTER'
   locationCode: string | null
   binLabel: string | null
@@ -23,6 +25,8 @@ type Item = {
   setAssignable: boolean
   prepared: boolean
   preparedAt: string | null
+  occasion: string | null
+  maybe: boolean
 }
 
 // The server owns the target date: a Friday with Saturday closed gives Monday (fixture, never compared with "today").
@@ -38,6 +42,8 @@ function makeItem(id: string, overrides: Partial<Item>): Item {
     customerName: 'Muster GmbH',
     tyreSetId: `set-${id}`,
     setLabel: 'Winter 205/55 R16',
+    setNumber: 'TS-000036',
+    sizes: ['205/55 R16'],
     season: 'WINTER',
     locationCode: 'R1',
     binLabel: 'F1',
@@ -48,6 +54,8 @@ function makeItem(id: string, overrides: Partial<Item>): Item {
     setAssignable: true,
     prepared: false,
     preparedAt: null,
+    occasion: 'Reifenwechsel',
+    maybe: false,
     ...overrides,
   }
 }
@@ -219,6 +227,82 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     const href = await page.getByRole('link', { name: 'Drucken' }).getAttribute('href')
     await page.goto(href ?? '')
     await expect(page.getByTestId('prepare-print-box')).toHaveCount(3)
+  })
+})
+
+test.describe('Reifen vorbereiten: Zurück ins Regal (AUT-4198)', () => {
+  test('WHEN a prepared appointment was cancelled THEN it leads the list until "Erledigt" at 375px', async ({ page }, testInfo) => {
+    await enableFlag(page, 'TECH')
+    await mockBootstrap(page)
+    let returns = [
+      {
+        tyreSetId: 'set-back',
+        workshopOrderId: 'order-back',
+        orderNumber: 'WA-BACK',
+        plate: 'W-BACK',
+        setLabel: 'Sommer 225/45 R17',
+        locationCode: 'RL-A',
+        binLabel: 'P-01',
+        preparedAt: '2026-12-06T10:00:00.000Z',
+        reason: 'CANCELLED',
+      },
+    ]
+    await page.route('**/api/tyre-sets/prepare*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ targetDate: TARGET_DATE, leadWorkingDays: 1, state: 'OK', items: seedItems(), returns }),
+      }),
+    )
+    await page.route('**/api/tyre-sets/set-back/preparations**', (route) => {
+      returns = []
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tyreSetId: 'set-back', workshopOrderId: 'order-back', prepared: false, preparedAt: null }),
+      })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/tyre-storage/prepare')
+
+    const section = page.getByTestId('prepare-returns')
+    await expect(section.getByRole('heading', { name: 'Zurück ins Regal (1)' })).toBeVisible()
+    const done = section.getByRole('button', { name: 'Erledigt' })
+    await expect.poll(async () => Math.round((await done.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'aut-4198-back-to-rack-de-375')
+
+    await done.click()
+    await expect(section).toHaveCount(0)
+    await expect(page.getByText('Zurückgestellt')).toBeVisible()
+  })
+})
+
+test.describe('Reifen vorbereiten: Reifengröße (AUT-4202)', () => {
+  test('WHEN three sets are printed THEN each row names TS number and size and the sheet fits A4', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const [first, second, third] = seedItems()
+    await mockPrepareApi(page, [
+      { ...first, setNumber: 'TS-000036' },
+      { ...second, setNumber: 'TS-000037', sizes: ['225/45 R17', '255/40 R17'] },
+      { ...third, setNumber: 'TS-000038' },
+    ])
+    // A4 portrait in CSS pixels.
+    await page.setViewportSize({ width: 794, height: 1123 })
+    await page.goto('/workshop/tyre-storage/prepare/print?date=2026-12-07')
+    await page.emulateMedia({ media: 'print' })
+
+    await expect(page.getByTestId('prepare-set-identity')).toHaveText([
+      'TS-000037 · 225/45 R17 / 255/40 R17',
+      'TS-000038 · 205/55 R16',
+      'TS-000036 · 205/55 R16',
+    ])
+    const sheet = page.locator('#prepare-print-sheet')
+    expect(await sheet.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false)
+    await attach(page, testInfo, 'aut-4202-print-sizes-a4-de-794')
+    expect(flowErrors.filter((entry) => entry.startsWith('pageerror') || entry.includes('/api/tyre'))).toEqual([])
   })
 })
 

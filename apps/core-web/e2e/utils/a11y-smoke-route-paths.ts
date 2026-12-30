@@ -50,6 +50,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'dunning': '/finance/dunning',
   'tyre prepare list': '/workshop/tyre-storage/prepare',
   'tyre prepare print': '/workshop/tyre-storage/prepare/print',
+  'planner day list': '/workshop/planner/day-list?date=2026-08-21',
   'loaner who had': '/workshop/loaner-vehicles/who-had',
   'test drive protocol': '/vehicle-stock/test-drives/test-drive-a11y-1/print',
   'mechanic leave': '/mechanic/leave',

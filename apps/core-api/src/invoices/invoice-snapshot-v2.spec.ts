@@ -222,6 +222,7 @@ describe('buildInvoiceSnapshotV2', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            is_free_of_charge: false,
             non_revenue: null,
             nova_details: null,
             price_source: null,

@@ -25,6 +25,15 @@ export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
 }
 
 /**
+ * AUT-4198: a cancelled, stopped or moved order changes "Zurück ins Regal". The key is the root of `tyrePrepareKeys`,
+ * spelled out: importing `../tyre-prepare` here would add startup chunks.
+ */
+function refreshTyrePrepare(queryClient: QueryClient): void {
+  const queryKey = ['tyre-prepare']
+  void queryClient.invalidateQueries({ queryKey })
+}
+
+/**
  * AUT-4465: accepting an appointment answers with the same order. The check-in page reads the stored detail, which
  * stays fresh for a while, so it takes the new plain values at once. The answer has fewer fields than the detail
  * (tracked hours, approval limit check): nested values wait for the reload.
@@ -176,6 +185,7 @@ export const useUpdateWorkshopOrder = () => {
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
       // A moved appointment changes the stand of a warranty-due case.
       dropGewaehrleistungDueLists(queryClient)
+      refreshTyrePrepare(queryClient)
       // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
       return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
@@ -282,7 +292,8 @@ export type ReopenConflicts = components['schemas']['ReopenWorkshopOrderConflict
 
 export interface CancelWorkshopOrderPreviewResponse extends Partial<CancelWorkshopOrderLosses> {
   stagedParts: CancelWorkshopOrderPreviewItem[]
-  customerNotice?: { email: string } | null
+  /** `email: null`: no confirmed address, the customer has to be called (AUT-4148). */
+  customerNotice?: { email: string | null } | null
   trackedMinutes?: number
   suggestedHourlyRate?: number | null
 }
@@ -317,6 +328,10 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
   queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
   queryClient.setQueryData(workshopKeys.order(order.id), order)
+  // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
+  queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.capacityAll() })
+  refreshTyrePrepare(queryClient)
   dropGewaehrleistungDueLists(queryClient)
 }
 

@@ -109,6 +109,7 @@ describe('Capacity move and "Kunde informieren" (AUT-3844)', () => {
     invalidate.mockClear()
 
     fireEvent.click(screen.getByTestId('planner-reschedule-notice-PHONE'))
+    fireEvent.click(screen.getByTestId('planner-reschedule-notice-reached'))
 
     await waitFor(() => expect(screen.queryByTestId('planner-reschedule-notice-dialog')).not.toBeInTheDocument())
     const posted = vi.mocked(fetchWithAuth).mock.calls.find(([, init]) => init?.method === 'POST')!

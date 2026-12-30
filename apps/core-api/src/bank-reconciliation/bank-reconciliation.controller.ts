@@ -23,6 +23,7 @@ import {
   ApiTags,
   ApiNoContentResponse,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   BankImportAccountsResponseDto,
   BankStatementImportResponseDto,
@@ -88,7 +89,7 @@ const MAX_STATEMENT_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 @ApiTags('bank-reconciliation')
 @Controller('bank-reconciliation')
-@UseGuards(BankReconciliationEnabledGuard)
+@UseGuards(BankReconciliationEnabledGuard, PermissionGuard)
 export class BankReconciliationController {
   constructor(
     private readonly bankReconciliation: BankReconciliationService,

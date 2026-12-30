@@ -260,6 +260,12 @@
     ],
     "note": "Leave booking gates (AUT-1415). The leave dialog shows the message inline."
   },
+  "LEAVE_CANCEL_OFFICE_ONLY": {
+    "en": "Only the office can cancel this absence.",
+    "de": "Diese Abwesenheit kann nur das Büro stornieren.",
+    "public": true,
+    "note": "AUT-4223: sick leave and other office-entered types cannot be self-cancelled."
+  },
   "LEAVE_CANCELLED_NOT_EDITABLE": {
     "en": "Cancelled leave cannot be edited.",
     "de": "Stornierter Urlaub kann nicht bearbeitet werden.",

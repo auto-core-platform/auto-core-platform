@@ -74,6 +74,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopPlannerController.search': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
@@ -370,6 +375,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.reportPickNotFound': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.confirmPickBoxReturned': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -502,6 +513,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopOrderTasksController.replaceTaskLineItems': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.setLineFreeOfCharge': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.confirmLineFitment': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
     'site',
@@ -826,6 +849,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderRescheduleNoticeController.status': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderRescheduleNoticeController.preview': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopAppointmentConfirmationController.preview': op(
+    'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -1328,6 +1369,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.markCustomerInformed': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.previewSwapReminders': op(
     'tyre.set.update',
     BACK_OFFICE,
@@ -1389,6 +1436,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.elsewhere': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.binOccupancy': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

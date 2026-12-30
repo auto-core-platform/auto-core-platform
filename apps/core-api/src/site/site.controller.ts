@@ -152,6 +152,7 @@ export class LegalEntityController {
 }
 
 @ApiTags('sites')
+@UseGuards(PermissionGuard)
 @Controller('sites')
 export class SiteController {
   constructor(private readonly siteService: SiteService) {}

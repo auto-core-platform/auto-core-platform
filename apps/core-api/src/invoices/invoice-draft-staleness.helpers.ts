@@ -57,6 +57,7 @@ type DraftItemRow = {
   discount_overridden?: boolean;
   order_discount_type?: Prisma.InvoiceItemUncheckedCreateInput['line_discount_type'];
   order_discount_value?: Prisma.Decimal | number | string | null;
+  is_free_of_charge?: boolean;
 };
 
 /** AUT-4354: the discount the draft line took from the order, which a change on the draft does not alter. */
@@ -96,6 +97,8 @@ function fingerprint(
     tax_reason?: string | null;
     line_discount_value?: Prisma.Decimal | number | string | null;
     core_value_net?: Prisma.Decimal | number | string | null;
+    free_of_charge?: boolean | null;
+    is_free_of_charge?: boolean;
   },
   withDiscount: boolean,
 ): string {
@@ -112,6 +115,8 @@ function fingerprint(
       ? new Prisma.Decimal(row.line_discount_value ?? 0).toFixed(2)
       : '',
     new Prisma.Decimal(row.core_value_net ?? 0).toFixed(2),
+    // AUT-4775: the invoice says "kostenlos" instead of the amount.
+    row.free_of_charge || row.is_free_of_charge ? 'free' : '',
   ].join('|');
 }
 
@@ -129,7 +134,7 @@ function keyed<T extends { id?: string | null; description: string }>(
   return result;
 }
 
-/** Lines of the draft vs. the lines the order would produce now (description, quantity, price, tax). */
+/** Lines of the draft vs. the lines the order would produce now (description, quantity, price, tax, free mark). */
 export function diffDraftLines(
   items: DraftItemRow[],
   expected: DraftInvoiceLineItemInput[],

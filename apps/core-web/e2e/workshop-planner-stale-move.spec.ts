@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import type { PlannerBooking } from '../src/api/workshop'
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay } from './utils/mock-factories'
@@ -48,7 +49,8 @@ async function openPlanner(page: Page) {
     route.fulfill({ json: { mechanics: [], bays: planner.bays } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback()
+    // "Kunde informieren" reads the order for its promised pickup (AUT-4146).
+    if (route.request().method() === 'GET') return route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
     const body = route.request().postDataJSON() as Record<string, string>
     const stale =
       body.expectedBayId !== booking.bayId ||
@@ -70,6 +72,7 @@ async function openPlanner(page: Page) {
     Object.assign(booking, { bayId: body.bayId, scheduledStartAt: body.scheduledStartAt, scheduledEndAt: body.scheduledEndAt })
     return route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
   })
+  await mockRescheduleNoticeStatus(page, '0011')
   await page.addInitScript(() => {
     window.localStorage.setItem('workshop-planner-view', 'day')
     window.localStorage.setItem('acp:sidebar-collapsed', 'true')

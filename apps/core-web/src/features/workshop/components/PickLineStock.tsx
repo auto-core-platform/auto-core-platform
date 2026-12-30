@@ -57,6 +57,8 @@ type PickLineStockProps = {
   lineId: string
   takeFromStock: { takeFromStock: (lineId: string) => Promise<void>; pendingLineId: string | null }
   binChoice: PickBinChoice
+  /** "Nicht gefunden" (AUT-4108); absent when the line has no bin to report. */
+  onNotFound: (() => void) | undefined
 }
 
 /** Bins with their quantity, or the one source bin when the line has nothing to take. */
@@ -70,8 +72,25 @@ function PickLineSource({ entry, binChoice }: { entry: WorkshopPickAvailabilityL
   )
 }
 
+function PickLineNotFoundButton({ onNotFound }: { onNotFound: (() => void) | undefined }) {
+  const { t } = useTranslation('workshop')
+  if (!onNotFound) return null
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      size='sm'
+      className='max-md:min-h-11'
+      data-action-id={ENTITY_ACTION_IDS.workshopPartLineNotFound}
+      onClick={onNotFound}
+    >
+      {t('pick.notFound.action')}
+    </Button>
+  )
+}
+
 /** Source bin, reserved/available/ordered quantity and the reason a line cannot be picked in full. */
-export function PickLineStock({ entry, lineId, takeFromStock, binChoice }: PickLineStockProps) {
+export function PickLineStock({ entry, lineId, takeFromStock, binChoice, onNotFound }: PickLineStockProps) {
   const { t } = useTranslation('workshop')
   if (!entry) return null
   const reason = getPickLineReason(entry)
@@ -82,6 +101,7 @@ export function PickLineStock({ entry, lineId, takeFromStock, binChoice }: PickL
         {t('pick.drawer.reserved')}: {formatQuantity(entry.reserved)} · {t('pick.drawer.available')}: {formatQuantity(entry.available)}
       </div>
       <PickLineOrdered entry={entry} />
+      <PickLineNotFoundButton onNotFound={onNotFound} />
       {canTakeFromStock(entry) ? (
         <Button
           type='button'

@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { storedWindow, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
+import { usePlannerBayFitMove } from './usePlannerBayFitMove'
+import { usePlannerDurationChange } from './usePlannerDurationChange'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
 import { persistPlannerViewMode } from '@/features/workshop/planner/planner-view-mode'
@@ -24,14 +25,6 @@ export function useWorkshopPlannerPage() {
   )
   const { performReschedule, pendingMoves } = usePlannerPendingReschedule(t, rescheduleContext)
 
-  const extendBooking = React.useCallback<PlannerExtendHandler>(
-    (booking, endIso) => {
-      const { startIso } = storedWindow(booking)
-      performReschedule(booking.orderId, booking.bayId, startIso, Date.parse(endIso) - Date.parse(startIso))
-    },
-    [performReschedule],
-  )
-
   const rescheduleNotice = usePlannerRescheduleNotice(query.bookings, performReschedule)
 
   const createSheet = usePlannerCreateSheet({
@@ -39,6 +32,17 @@ export function useWorkshopPlannerPage() {
     holidays: query.holidays,
     plannerTimezone: query.plannerTimezone,
   })
+
+  const bayFitContext = React.useMemo(
+    () => ({
+      bookings: query.bookings,
+      bays: query.bays,
+      onlineRequests: query.onlineRequests,
+      loadedRange: query.isLoaded ? { from: query.queryRange.from, to: query.queryRange.to } : null,
+    }),
+    [query.bookings, query.bays, query.onlineRequests, query.isLoaded, query.queryRange.from, query.queryRange.to],
+  )
+  const performDrop = usePlannerBayFitMove(bayFitContext, t, rescheduleNotice.performRescheduleWithNotice)
 
   const drag = usePlannerDragAndDrop({
     bookings: query.bookings,
@@ -48,7 +52,18 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,
-    performReschedule: rescheduleNotice.performRescheduleWithNotice,
+    performReschedule: performDrop,
+  })
+
+  const extendBooking = usePlannerDurationChange({
+    bookings: query.bookings,
+    employeesAway: query.employeesAway,
+    openings: query.openings,
+    holidays: query.holidays,
+    loaded: query.loadedRange,
+    plannerTimezone: query.plannerTimezone,
+    t,
+    applyOutcome: drag.applyOutcome,
   })
 
   // One URL write: two separate updates would each start from the same old params and drop one.

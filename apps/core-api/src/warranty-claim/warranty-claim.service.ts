@@ -63,7 +63,27 @@ function claimInclude(tenantId: string) {
       where: { tenant_id: tenantId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     },
+    // AUT-4228: the claim links to the invoices that carry it.
+    invoice_items: {
+      where: { tenant_id: tenantId },
+      select: {
+        invoice: {
+          select: {
+            id: true,
+            invoice_number: true,
+            draft_number: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    },
   } satisfies Prisma.WarrantyClaimInclude;
+}
+
+/** AUT-4228: the audit trail keeps the claim itself, not the invoices that name it. */
+function toClaimAuditState(row: WarrantyClaimRow) {
+  return toWarrantyClaimResponse({ ...row, invoice_items: undefined });
 }
 
 function toDecimalOrNull(value: number | null): Prisma.Decimal | null {
@@ -179,9 +199,7 @@ export class WarrantyClaimService {
         );
       }
 
-      const after = toWarrantyClaimResponse(
-        await this.loadClaimRow(tx, tenantId, orderId, created.id),
-      );
+      const row = await this.loadClaimRow(tx, tenantId, orderId, created.id);
       await this.auditService.recordTenantMutation(
         {
           entityType: WARRANTY_CLAIM_ENTITY_TYPE,
@@ -189,11 +207,11 @@ export class WarrantyClaimService {
           action: AuditLogAction.CREATE,
           actorUserId,
           source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          after,
+          after: toClaimAuditState(row),
         },
         tx,
       );
-      return after;
+      return toWarrantyClaimResponse(row);
     });
   }
 
@@ -209,7 +227,7 @@ export class WarrantyClaimService {
       // Lock first, then read: a concurrent save of the same claim waits here and then reads its result.
       await this.lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
-      const before = toWarrantyClaimResponse(current);
+      const before = toClaimAuditState(current);
 
       // Resolve every requested value up front, so the rules run before anything is written.
       const next = {
@@ -366,9 +384,8 @@ export class WarrantyClaimService {
         submitting,
       });
 
-      const after = toWarrantyClaimResponse(
-        await this.loadClaimRow(tx, tenantId, orderId, claimId),
-      );
+      const row = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      const after = toClaimAuditState(row);
       const diff = diffWarrantyClaimSnapshots(before, after);
       if (Object.keys(diff).length > 0) {
         await this.auditService.recordTenantMutation(
@@ -385,7 +402,7 @@ export class WarrantyClaimService {
           tx,
         );
       }
-      return after;
+      return toWarrantyClaimResponse(row);
     });
   }
 
@@ -412,7 +429,7 @@ export class WarrantyClaimService {
           action: AuditLogAction.DELETE,
           actorUserId,
           source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          before: toWarrantyClaimResponse(current),
+          before: toClaimAuditState(current),
         },
         tx,
       );

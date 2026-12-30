@@ -26,6 +26,10 @@ import {
   type OpenItem,
   type ReceivablesQueryContext,
 } from './receivables-items.js';
+import {
+  loadCustomerReach,
+  type CustomerReach,
+} from './receivables-contacts.js';
 import { isDunningEnabled, loadDunningMarks } from './receivables-dunning.js';
 import {
   decodeKeyset,
@@ -34,8 +38,8 @@ import {
   nextCursor,
   physicalDirection,
   resolveReceivablesSort,
+  sortKind,
   type CursorBinding,
-  type ReceivablesSort,
   type SortDirection,
 } from './receivables-keyset.js';
 import {
@@ -106,6 +110,7 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
 function toCustomerDto(
   row: CustomerAggregate,
   label: CustomerLabel | undefined,
+  reach: CustomerReach | undefined,
 ): ReceivableCustomerRowDto {
   return {
     customerId: row.id,
@@ -123,6 +128,9 @@ function toCustomerDto(
       days61To90: money(row.buckets.DAYS_61_90),
       days91Plus: money(row.buckets.DAYS_91_PLUS),
     },
+    phone: reach?.phone ?? null,
+    email: reach?.email ?? null,
+    lastContact: reach?.lastContact ?? null,
   };
 }
 
@@ -142,9 +150,6 @@ function splitPage<T>(
   };
 }
 
-const sortKind = (sort: ReceivablesSort): 'date' | 'amount' =>
-  sort.field === 'outstanding' ? 'amount' : 'date';
-
 function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
   return {
     legalEntityId: query.legalEntityId,
@@ -160,6 +165,7 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     search: query.search?.trim() || undefined,
     dunningLevel: query.dunningLevel,
     dunningBlocked: query.dunningBlocked || undefined,
+    followUpDue: query.followUpDue || undefined,
   };
 }
 
@@ -260,15 +266,24 @@ export class ReceivablesService {
       sort.field,
       sort.direction,
     );
-    const kind = sortKind(sort);
+    const kind = sortKind(sort.field);
     const after = decodeKeyset(query.cursor, binding, kind);
     const balances = listableBalances(
       await loadOpenBalances(this.prisma, context),
       context.filter.creditOnly,
     );
+    // Names are only needed for every row when they order the list.
+    const customers =
+      sort.field === 'customer'
+        ? await loadCustomerLabels(this.prisma, scope.tenantId, [
+            ...new Set(balances.map((balance) => balance.customerId)),
+          ])
+        : undefined;
+    const sortValue = (item: OpenBalance) =>
+      itemSortValue(sort, item, customers);
     const rows = keysetPage(
       balances,
-      (item) => ({ value: itemSortValue(sort, item), id: item.id }),
+      (item) => ({ value: sortValue(item), id: item.id }),
       kind,
       physicalDirection(sort),
       after,
@@ -279,7 +294,7 @@ export class ReceivablesService {
       hasNextPage,
       nextCursor: next,
     } = splitPage(rows, limit, (last) =>
-      nextCursor(binding, itemSortValue(sort, last), last.id),
+      nextCursor(binding, sortValue(last), last.id),
     );
     const items = await this.rowItems(scope, context.today, page);
     return {
@@ -332,13 +347,15 @@ export class ReceivablesService {
     } = splitPage(rows, limit, (last) =>
       nextCursor(binding, money(last.openTotal), last.id),
     );
-    const labels = await loadCustomerLabels(
-      this.prisma,
-      scope.tenantId,
-      page.map((row) => row.id),
-    );
+    const pageIds = page.map((row) => row.id);
+    const [labels, reach] = await Promise.all([
+      loadCustomerLabels(this.prisma, scope.tenantId, pageIds),
+      loadCustomerReach(this.prisma, scope.tenantId, pageIds),
+    ]);
     return {
-      data: page.map((row) => toCustomerDto(row, labels.get(row.id))),
+      data: page.map((row) =>
+        toCustomerDto(row, labels.get(row.id), reach.get(row.id)),
+      ),
       meta: { hasNextPage, limit, nextCursor: next },
     };
   }
@@ -408,7 +425,7 @@ export class ReceivablesService {
     const rows = keysetPage(
       balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
-      sortKind(sort),
+      sortKind(sort.field),
       physicalDirection(sort),
       null,
       balances.length,

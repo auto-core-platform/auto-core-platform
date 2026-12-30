@@ -7,7 +7,7 @@ import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" }
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { mockScopeContextHandshake } from "./utils/scope-context-handshake";
 import { mockCursorList } from "./utils/cursor-list-mock";
-import { expectNoPageScroll, PHONE_WIDTHS } from "./utils/phone-layout";
+import { expectNoPageScroll, expectWorkStartsHigh, PHONE_WIDTHS } from "./utils/phone-layout";
 import {
   createMockPurchaseOrder,
   createMockVendor,
@@ -18,6 +18,7 @@ import {
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
 import { heightOf } from "./utils/height-of";
 import { RecordPagePOM } from "./pom/RecordPagePOM";
+import { expectBarButtonHeight } from './utils/bar-button';
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -1084,7 +1085,9 @@ test.describe('Purchase order on one page', () => {
 
       await expect(page.getByRole('heading', { name: 'PO-2026-0815', exact: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(dark ? /dark/ : /^(?!.*dark)/);
-      await expect(new RecordPagePOM(page).mainAction).toHaveText(DE_FINANCE.actions.receiveGoods);
+      const { mainAction } = new RecordPagePOM(page);
+      await expect(mainAction).toHaveText(DE_FINANCE.actions.receiveGoods);
+      await expectBarButtonHeight(mainAction, { twoLinesOnPhone: true });
       await expect(page.getByTestId('po-vendor-link')).toHaveAttribute('href', `/vendors/${vendor.id}`);
       await expect(page.getByTestId('po-total-net')).toContainText('221,00');
       await expect(page.getByTestId('po-open-value')).toContainText('75,00');
@@ -1092,6 +1095,10 @@ test.describe('Purchase order on one page', () => {
       await expect(side.getByTestId('purchase-order-receipts')).toContainText('LS-4711');
       await expect(side.getByTestId('purchase-order-history-entry')).toHaveCount(1);
       await expectNoPageScroll(page);
+      if (width === 390) {
+        await expectWorkStartsHigh(page, page.getByText('Ölfilter'));
+        await expect(new RecordPagePOM(page).facts.getByRole('term')).toHaveText([DE_FINANCE.purchaseOrders.detail.vendorCard, DE_FINANCE.purchaseOrders.delivery.date]);
+      }
       await testInfo.attach(`purchase-order-page-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }

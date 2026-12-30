@@ -332,6 +332,10 @@
         "next": {
           "label": "Planner: Next",
           "description": "Forward one day or week."
+        },
+        "dayList": {
+          "label": "Print day list",
+          "description": "Appointments of the day on A4"
         }
       },
       "findFreeSlot": {

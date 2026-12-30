@@ -7,7 +7,9 @@ import {
   Patch,
   Query,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiNotFoundResponse,
@@ -23,6 +25,7 @@ import {
 } from './legacy-document.dto.js';
 import { LegacyDocumentService } from './legacy-document.service.js';
 
+@UseGuards(PermissionGuard)
 @Controller('legacy-documents')
 export class LegacyDocumentController {
   constructor(private readonly documents: LegacyDocumentService) {}

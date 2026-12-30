@@ -1133,6 +1133,7 @@ export async function resolveInvoiceLineAllocations(
       taxRate: item.tax_rate,
       taxReason: item.tax_reason,
       ...(item.is_fixed_price ? { isFixedPrice: true } : {}),
+      ...(item.is_free_of_charge ? { isFreeOfCharge: true } : {}),
       lineDiscountType: item.line_discount_type,
       lineDiscountValue: item.line_discount_value,
       lineDiscountGross: item.line_discount_gross,

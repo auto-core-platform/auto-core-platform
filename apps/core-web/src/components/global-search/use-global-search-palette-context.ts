@@ -42,7 +42,7 @@ import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
-import { useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
+import { useBlockedRecordActions, useCurrentRecordActions, useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { getPaletteDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
@@ -343,8 +343,9 @@ function usePaletteRecordActions(
     inspectionEnabled,
   )
   const mountedActions = useCurrentRecordActions(ref)
+  const blockedIds = useBlockedRecordActions(ref)
   const recordSection = enabled && ref
-    ? buildPaletteContextSection(ref, access, query, recordData, translations, runContexts, mountedActions)
+    ? buildPaletteContextSection(ref, access, query, recordData, translations, runContexts, mountedActions, blockedIds)
     : null
   return { recordData, recordSection }
 }

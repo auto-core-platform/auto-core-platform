@@ -1,9 +1,7 @@
 import { useMemo } from 'react'
-import { useIsMutating } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ADVANCE_STATUS_MUTATION_KEY } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { menuEntry } from '@/components/document/DocumentMoreMenu'
 import { useRecordActions, type PageAction, type PageStep } from '@/components/page/page-actions'
@@ -37,6 +35,10 @@ type Situation = {
   checkout: SalesOrderCheckoutStep
   /** The lines are being saved or are not valid: nothing is billed from this state. */
   pending: boolean
+  /** A step of the order is running, here or in the bar: no other one starts. */
+  busy: boolean
+  /** The running step is the change to the next status. */
+  advancing: boolean
   /** Only the lines: a quote cannot go out from this state. */
   editorBlocked: boolean
   onCreateInvoice: (order: SalesOrder) => void
@@ -45,11 +47,11 @@ type Situation = {
 
 const isInvoiceStep = ({ main }: SalesOrderMainAction) => main === 'createInvoice' || main === 'openInvoiceDraft'
 
-/** Billing, as far as the bar does not offer it; its second button has no room on a phone, so it stands here too. */
+/** Billing: the partial invoice beside the main button, and the invoice itself while another step is the main one. */
 function invoiceSteps(t: TFunction<'sales'>, invoiceIsMain: boolean, partialBeside: boolean, pending: boolean): OrderStep[] {
   return [
     ...(invoiceIsMain ? [] : [{ place: 'more' as const, action: createSalesOrderInvoiceAction(t), pending }]),
-    ...(partialBeside ? [{ place: 'more' as const, action: createSalesOrderPartialInvoiceAction(t), pending }] : []),
+    ...(partialBeside ? [{ place: 'beside' as const, action: createSalesOrderPartialInvoiceAction(t), pending }] : []),
   ]
 }
 
@@ -57,7 +59,7 @@ function invoiceSteps(t: TFunction<'sales'>, invoiceIsMain: boolean, partialBesi
 function checkoutEntry({ next, checkout, pending }: Situation): PageAction[] {
   if (next.beside !== 'checkout') return []
   const disabled = pending || checkout.reason !== null
-  return menuEntry(checkout.action, checkout.record, checkout.context, checkout.access, { disabled }).map((entry) => ({ ...entry, place: 'more' }))
+  return menuEntry(checkout.action, checkout.record, checkout.context, checkout.access, { disabled }).map((entry) => ({ ...entry, place: 'beside', reason: checkout.reason, note: checkout.reason }))
 }
 
 /** Scanners read umlauts differently, so only a plain number gets a code; a quote has nothing to scan yet. */
@@ -95,8 +97,7 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
   const { t } = useTranslation('sales')
   const cancel = useSalesOrderCancel(order)
   const context = useStepContext(situation, cancel.runContext.onCancel)
-  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
-  const { next, pending } = situation
+  const { next, pending, busy, advancing } = situation
   const invoiceIsMain = isInvoiceStep(next)
   const partialBeside = next.beside === 'partialInvoice'
 
@@ -113,13 +114,17 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
     ],
     [t, advancing, cancel.action],
   )
-  const shared = { record: order, context, name: order.order_number }
+  const shared = { record: order, context, name: order.order_number, busy }
   const billingActions = useRecordActions('sales_order', { ...shared, steps: billing })
   const otherActions = useRecordActions('sales_order', { ...shared, steps: others })
+  // The next status stands at the badge; next to the main button it is offered once more.
+  const advanceBeside: PageAction[] = otherActions
+    .filter(({ id }) => next.beside === 'advance' && id === ENTITY_ACTION_IDS.salesOrderAdvanceStatus)
+    .map((action) => ({ ...action, place: 'beside', disabled: action.disabled || pending }))
   const quoteActions = useSalesQuoteSteps(order, situation.editorBlocked)
 
   return {
-    actions: [...billingActions, ...checkoutEntry(situation), ...otherActions, ...quoteActions],
+    actions: [...billingActions, ...checkoutEntry(situation), ...advanceBeside, ...otherActions, ...quoteActions],
     documentsExtra: scannerCode(order),
     dialog: cancel.dialog,
   }

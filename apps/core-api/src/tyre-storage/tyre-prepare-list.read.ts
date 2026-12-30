@@ -17,9 +17,12 @@ import {
   loadLatestTyreMeasurements,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
+import { tyreSetSizes } from './tyre-set-wheel-summary.js';
 import { hasOtherHolder } from './tyre-set-owner.js';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
+import { occasionOf } from './tyre-prepare-occasion.js';
+import { shelfReturnReason } from './tyre-set-staging.read.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 
 /** Rows above this cap are not listed; the client shows TYRE_PREPARE_TOO_MANY. */
@@ -37,6 +40,7 @@ type PrepareReader = Pick<
   | 'tyreSetOutboundAssignment'
   | 'tyreMeasurement'
   | 'customer'
+  | 'workshopAppointmentType'
 >;
 
 type Scope = { tenantId: string; siteId: string };
@@ -74,15 +78,27 @@ const ORDER_SELECT = {
   bay: { select: { name: true } },
   customer_id: true,
   customer: {
-    select: { first_name: true, last_name: true, company_name: true },
+    select: {
+      type: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+    },
   },
   vehicle: { select: { plate: true, customer_id: true } },
+  reported_issue: true,
+  tasks: {
+    select: { title: true, customer_declined_at: true },
+    orderBy: [{ sequence: 'asc' }, { createdAt: 'asc' }],
+  },
 } satisfies Prisma.WorkshopOrderSelect;
 
 type PrepareSet = Prisma.TyreSetGetPayload<{ select: typeof SET_SELECT }>;
 
 const SET_SELECT = {
   id: true,
+  number: true,
+  dimension: true,
   vehicle_id: true,
   label: true,
   season: true,
@@ -92,10 +108,7 @@ const SET_SELECT = {
 } satisfies Prisma.TyreSetSelect;
 
 function customerName(order: PrepareOrder): string {
-  const c = order.customer;
-  if (!c) return '';
-  const person = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-  return person || c.company_name || '';
+  return order.customer ? customerNameWithContact(order.customer) : '';
 }
 
 /** Booked orders of the target day, one more than the cap to detect overflow. */
@@ -119,6 +132,7 @@ async function loadOrders(
 
 type SetOwner = {
   id: string;
+  type: string;
   first_name: string;
   last_name: string;
   company_name: string | null;
@@ -135,6 +149,7 @@ async function loadOtherOwners(
     where: { tenant_id: tenantId, id: { in: ownerIds } },
     select: {
       id: true,
+      type: true,
       first_name: true,
       last_name: true,
       company_name: true,
@@ -152,7 +167,7 @@ function otherOwnerOf(
   const owner = names.get(set.customer_id);
   return {
     previousOwner: hasOtherHolder(set.customer_id, order.vehicle?.customer_id),
-    ...(owner ? { name: customerLabel(owner) } : {}),
+    ...(owner ? { name: customerNameWithContact(owner) } : {}),
   };
 }
 
@@ -296,6 +311,17 @@ async function loadServedOrderIds(
   return new Set([...outFor.values()].filter((id) => wanted.has(id)));
 }
 
+async function loadTyreChangeTypeName(
+  prisma: PrepareReader,
+  tenantId: string,
+): Promise<string | undefined> {
+  const type = await prisma.workshopAppointmentType.findFirst({
+    where: { tenant_id: tenantId, seed_key: 'tyre_change' },
+    select: { name: true },
+  });
+  return type?.name;
+}
+
 /**
  * The assigned set wins and stands alone. Without one, several candidates have to be clarified, as does any
  * fallback for an assigned set that left storage without going to this order.
@@ -338,6 +364,17 @@ function conditionOf(measurement: TyreMeasurementWithWheels | undefined) {
   };
 }
 
+/** What the warehouse compares with the tyres in the rack (AUT-4202). */
+function identityOf(
+  set: PrepareSet,
+  measurement: TyreMeasurementWithWheels | undefined,
+): Pick<TyrePrepareItemDto, 'setNumber' | 'sizes'> {
+  return {
+    setNumber: set.number,
+    sizes: tyreSetSizes(set.dimension, measurement?.wheels ?? []),
+  };
+}
+
 export type PrepareRows =
   | { tooMany: true; items: [] }
   | { tooMany: false; items: TyrePrepareItemDto[] };
@@ -369,33 +406,40 @@ export async function loadPrepareRows(
     scope,
     orders.map((order) => order.id),
   );
-  const [served, linkedByOrder, preparations, latest] = await Promise.all([
-    loadServedOrderIds(
-      prisma,
-      scope,
-      orders.map((order) => order.id),
-    ),
-    loadLinkedSetIds(
-      prisma,
-      scope,
-      orders.map((order) => order.id),
-      allSets.map((set) => set.id),
-    ),
-    prisma.tyreSetPreparation.findMany({
-      where: {
-        tenant_id: scope.tenantId,
-        site_id: scope.siteId,
-        workshop_order_id: { in: orders.map((order) => order.id) },
-        unprepared_at: null,
-      },
-      select: { tyre_set_id: true, workshop_order_id: true, prepared_at: true },
-    }),
-    loadLatestTyreMeasurements(
-      prisma,
-      scope,
-      allSets.map((set) => set.id),
-    ),
-  ]);
+  const [served, linkedByOrder, preparations, latest, tyreChangeType] =
+    await Promise.all([
+      loadServedOrderIds(
+        prisma,
+        scope,
+        orders.map((order) => order.id),
+      ),
+      loadLinkedSetIds(
+        prisma,
+        scope,
+        orders.map((order) => order.id),
+        allSets.map((set) => set.id),
+      ),
+      prisma.tyreSetPreparation.findMany({
+        where: {
+          tenant_id: scope.tenantId,
+          site_id: scope.siteId,
+          workshop_order_id: { in: orders.map((order) => order.id) },
+          unprepared_at: null,
+        },
+        select: {
+          tyre_set_id: true,
+          workshop_order_id: true,
+          prepared_at: true,
+          prepared_for_start_at: true,
+        },
+      }),
+      loadLatestTyreMeasurements(
+        prisma,
+        scope,
+        allSets.map((set) => set.id),
+      ),
+      loadTyreChangeTypeName(prisma, scope.tenantId),
+    ]);
   const prepared = new Map(
     preparations.map((p) => [`${p.workshop_order_id}:${p.tyre_set_id}`, p]),
   );
@@ -411,8 +455,22 @@ export async function loadPrepareRows(
       assignedSetId: assigned.get(order.id),
       served: served.has(order.id),
     });
+    const { occasion, tyreChange } = occasionOf(order, tyreChangeType);
+    // An assignment, a set linked to the order or a tyre change make the wheels needed (AUT-4163).
+    const needed =
+      tyreChange || assigned.has(order.id) || source === 'ORDER_LINK';
     for (const set of sets) {
-      const mark = prepared.get(`${order.id}:${set.id}`);
+      // AUT-4198: a tick from before the order moved to a later day is open again.
+      const tick = prepared.get(`${order.id}:${set.id}`);
+      const mark =
+        tick &&
+        !shelfReturnReason(
+          tick.prepared_for_start_at,
+          { ...order, status: 'SCHEDULED' },
+          input.timeZone,
+        )
+          ? tick
+          : undefined;
       const item = toItem(
         order,
         set,
@@ -420,6 +478,8 @@ export async function loadPrepareRows(
         latest.get(set.id),
         mark,
         input.canReadCustomer,
+        // Wheels somebody already fetched stay in the main list.
+        { occasion, maybe: !needed && !mark },
       );
       rows.push({ order, set, item });
     }
@@ -440,6 +500,7 @@ function toItem(
   measurement: TyreMeasurementWithWheels | undefined,
   mark: { prepared_at: Date } | undefined,
   canReadCustomer: boolean,
+  visit: Pick<TyrePrepareItemDto, 'occasion' | 'maybe'>,
 ): TyrePrepareItemDto {
   return {
     workshopOrderId: order.id,
@@ -447,9 +508,14 @@ function toItem(
     scheduledStartAt: (order.scheduled_start_at as Date).toISOString(),
     bayName: order.bay?.name ?? null,
     plate: order.vehicle?.plate ?? null,
-    ...(canReadCustomer ? { customerName: customerName(order) } : {}),
+    ...(canReadCustomer
+      ? {
+          customerName: customerName(order),
+        }
+      : {}),
     tyreSetId: set.id,
     setLabel: set.label,
+    ...identityOf(set, measurement),
     season: set.season,
     locationCode: set.location?.code ?? null,
     binLabel: set.bin_label,
@@ -459,5 +525,6 @@ function toItem(
     setAssignable: order.purpose === 'CUSTOMER_REPAIR',
     prepared: mark !== undefined,
     preparedAt: mark ? mark.prepared_at.toISOString() : null,
+    ...visit,
   };
 }

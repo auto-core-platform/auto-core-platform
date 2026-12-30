@@ -174,7 +174,7 @@ Submission strategy:
 
 Accessibility rules:
 
-- Focus starts on tote combobox when drawer opens.
+- Focus starts on the tote combobox when the drawer opens, or on the scan field if a tote is already set. It moves as soon as the field is there (the picker waits for the locations), once per opening, and never out of a quantity field.
 - `Enter` on header primary button submits when enabled.
 - Quantity inputs have semantic labels tied to part name and SKU.
 

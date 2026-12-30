@@ -110,6 +110,7 @@ export class NotificationOutboxRecoveryService {
         last_error_message: 'The notice was not sent within the sending window',
         // Never sent, so nothing needs the body again. Clearing it here also drops any approval link (ADR-0025 §7).
         body: null,
+        calendar_ics: null,
         lease_token: null,
         lease_expires_at: null,
       },

@@ -9,6 +9,7 @@ import {
   type TyrePrepareItem,
   type TyrePrepareList,
 } from '@/api/tyre-prepare'
+import { tyreStorageKeys } from '@/api/tyre-storage'
 import { getErrorStatus } from '@/lib/error-utils'
 import { prepareRowKey } from './tyre-prepare-model'
 
@@ -36,6 +37,11 @@ export function useTyrePrepareToggle(date: string | undefined) {
     )
   }
 
+  /** Set page, search and list show "Bereitgestellt" (AUT-4198). */
+  function refreshSets() {
+    void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
+  }
+
   function fail(error: unknown, rollback: Mark, target: Target) {
     if (getErrorStatus(error) === 409) {
       void queryClient.invalidateQueries({ queryKey: tyrePrepareKeys.all })
@@ -55,6 +61,7 @@ export function useTyrePrepareToggle(date: string | undefined) {
     }
     try {
       await untickPreparation(target, preparedAt)
+      refreshSets()
     } catch (error) {
       fail(error, { prepared: true, preparedAt }, target)
     }
@@ -77,6 +84,7 @@ export function useTyrePrepareToggle(date: string | undefined) {
     try {
       const result = await pending
       patchRow(target, { prepared: true, preparedAt: result.preparedAt ?? null })
+      refreshSets()
     } catch (error) {
       fail(error, { prepared: false, preparedAt: null }, target)
     }

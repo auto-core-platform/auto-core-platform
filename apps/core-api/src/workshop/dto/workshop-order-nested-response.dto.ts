@@ -372,6 +372,27 @@ export class WorkshopTaskLineItemResponseDto {
   isFixedPrice?: boolean;
 
   @ApiProperty({
+    required: false,
+    description: 'The line is given away on purpose.',
+  })
+  isFreeOfCharge?: boolean;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    description: 'Fitment note of the parts catalog.',
+  })
+  fitmentNotes?: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    required: false,
+    description: 'When the fitment note was confirmed as checked.',
+  })
+  fitmentConfirmedAt?: string;
+
+  @ApiProperty({
     enum: LaborStandardTimeSource,
     required: false,
     nullable: true,

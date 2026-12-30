@@ -3,13 +3,14 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 import { heightOf } from './utils/height-of'
-import { expectNoPageScroll } from './utils/phone-layout'
+import { controlsShorterThan44, expectNoPageScroll, expectWorkStartsHigh } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { expectBarButtonHeight } from './utils/bar-button'
 
 /** AUT-4719: the lines start high, the context stands beside them, and "⋯" holds every step but the next one. */
 
@@ -96,6 +97,71 @@ test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px 
   await testInfo.attach('sales-order-page-invoiced-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+/** AUT-4781: a long name in dark mode, and normal data with the large text of the phone settings. */
+for (const { look, dark, rootFont, customer } of [
+  { look: 'long-name-dark', dark: true, rootFont: '16px', customer: { ...base.customer, type: 'COMPANY', company_name: 'Autohandel und Fahrzeugtechnik Mustermann-Beispielhuber GmbH' } },
+  { look: 'large-text', dark: false, rootFont: '20px', customer: base.customer },
+]) {
+  test(`WHEN an order opens on a phone (${look}) THEN one row, two facts and the lines show, and the rest is one tap away`, async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.addInitScript((size) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = size }), rootFont)
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
+    await openPage(page, 390, 844, { ...base, customer })
+    const recordPage = new RecordPagePOM(page)
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeHidden()
+    await expect(recordPage.back).toHaveAttribute('href', '/sales-orders')
+    const { facts } = recordPage
+    await expect(facts.getByRole('term')).toHaveText([detail.customer, detail.vehicle])
+    if (rootFont === '16px') await expectBarButtonHeight(recordPage.mainAction)
+    await expectNoPageScroll(page)
+    expect(await controlsShorterThan44(recordPage.header)).toEqual([])
+    expect(await controlsShorterThan44(facts)).toEqual([])
+    await testInfo.attach(`sales-order-phone-head-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await recordPage.showAllFacts()
+    await expect(facts).toContainText('WVWZZZ1JZXW000001')
+    await expect(facts).toContainText('Hauptstraße 1, 1010 Wien')
+    await expect(facts.getByRole('button', { name: detail.partiesChange })).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach(`sales-order-phone-facts-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await recordPage.step('salesOrder.printDeliveryNote')
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('group', { name: deCommon.recordPage.documents })).toBeVisible()
+    await expect(menu.getByTestId('sales-order-barcode')).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach(`sales-order-phone-menu-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    // On a low screen the menu scrolls, so the scanner code at its end is still reached.
+    await page.setViewportSize({ width: 375, height: 480 })
+    await expect.poll(async () => {
+      const box = (await menu.boundingBox())!
+      return box.y + box.height
+    }).toBeLessThanOrEqual(480)
+    await menu.hover()
+    await page.mouse.wheel(0, 1000)
+    await expect(menu.getByTestId('sales-order-barcode')).toBeInViewport({ ratio: 1 })
+    expect(problems).toEqual([])
+  })
+}
+
+/** AUT-4781: a word wider than the space beside "Mehr" breaks instead of running under the button. */
+test('WHEN the customer name is one long word at 320px THEN it does not run under "Mehr" or "Weniger"', async ({ page }, testInfo) => {
+  await openPage(page, 320, 700, { ...base, customer: { ...base.customer, type: 'COMPANY', company_name: 'Kraftfahrzeughandelsgesellschaft mbH' } })
+  const { facts } = new RecordPagePOM(page)
+  // 12 px is the padding inside the button.
+  const underTheButton = async () => {
+    const name = (await facts.getByRole('link').first().boundingBox())!
+    const toggle = (await facts.locator('button[aria-expanded]').boundingBox())!
+    return Math.round(name.x + name.width - toggle.x)
+  }
+  await expect.poll(underTheButton).toBeLessThanOrEqual(12)
+  await new RecordPagePOM(page).showAllFacts()
+  await expect.poll(underTheButton).toBeLessThanOrEqual(12)
+  await expectNoPageScroll(page)
+  await testInfo.attach('sales-order-phone-long-word-de-320', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+})
+
 for (const width of [768, 390]) {
   test(`WHEN an invoiced order opens at ${width}px THEN the context follows below the lines`, async ({ page }, testInfo) => {
     const problems = trackErrors(page)
@@ -106,6 +172,7 @@ for (const width of [768, 390]) {
       return aside.y - (main.y + main.height)
     }).toBeGreaterThanOrEqual(0)
     await expectNoPageScroll(page)
+    if (width === 390) await expectWorkStartsHigh(page, page.getByText(base.items[0].description))
     expect(problems).toEqual([])
     await testInfo.attach(`sales-order-page-invoiced-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
@@ -227,7 +294,7 @@ test('WHEN sending or rejecting a quote is called off THEN the focus returns to 
 
 test('WHEN the invoice is not possible yet THEN the reason is readable with the menu closed', async ({ page }, testInfo) => {
   await openPage(page, 390, 844, { ...base, items: [], total_amount: '0.00' })
-  await expect(page.locator('#sales-order-main-action-reason')).toHaveText(detail.next.reason.noItems)
+  await expect(page.getByTestId('document-totals').getByTestId('disabled-reason')).toHaveText(detail.next.reason.noItems)
   const recordPage = new RecordPagePOM(page)
   await recordPage.expectBlocked('salesOrder.createInvoice', detail.next.reason.noItems)
   await recordPage.step('salesOrder.cancel')
@@ -245,6 +312,7 @@ for (const { name, order } of [
     await openPage(page, 1440, 900, order)
     // At most one next step is filled; a cancelled order has none.
     await expect(filled(page)).toHaveCount(name === 'cancelled' ? 0 : 1)
+    if (name !== 'cancelled') await expectBarButtonHeight(new RecordPagePOM(page).mainAction)
     await expect(page.getByRole('button', { name: detail.partiesChange })).toHaveCount(name === 'quote' ? 1 : 0)
     if (name === 'cancelled') {
       await expect(async () => {

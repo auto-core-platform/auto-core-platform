@@ -38,16 +38,16 @@ function buildCancelPayload(
 }
 
 /** Preselected offer to email the customer; the advisor unticks it, for example when the customer called in. */
-function useCancelCustomerNotice(email: string | undefined) {
+function useCancelCustomerNotice(offer: { email: string | null } | null | undefined) {
   const [checked, setChecked] = useState(true)
   const [message, setMessage] = useState('')
   const trimmed = message.trim()
 
   return {
-    notice: email
-      ? { email, checked, message, onCheckedChange: setChecked, onMessageChange: setMessage }
+    notice: offer
+      ? { email: offer.email, checked, message, onCheckedChange: setChecked, onMessageChange: setMessage }
       : null,
-    request: email && checked ? (trimmed ? { customerMessage: trimmed } : {}) : null,
+    request: offer?.email && checked ? (trimmed ? { customerMessage: trimmed } : {}) : null,
     reset: () => {
       setChecked(true)
       setMessage('')
@@ -105,7 +105,7 @@ export function useWorkshopOrderCancel(
   const submitting = useRef(false)
 
   const parts = useOrderReturnParts(orderId, open, hasStagedParts)
-  const customerNotice = useCancelCustomerNotice(parts.previewQuery.data?.customerNotice?.email)
+  const customerNotice = useCancelCustomerNotice(parts.previewQuery.data?.customerNotice)
   const onOrder = useOnOrderWish({ workshopOrderId: orderId }, open)
   const keepAppointment = useKeepAppointment(orderId, open, accepted)
 

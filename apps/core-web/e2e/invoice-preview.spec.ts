@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -80,9 +81,10 @@ for (const width of [1280, 375] as const) {
     })
     const problems = await open(page, 'de', draft)
 
-    const button = page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true })
-    await expect(button).toBeVisible()
-    await expect(page.getByRole('button', { name: deSales.invoices.detail.downloadPdf })).toHaveCount(0)
+    const invoicePage = new RecordPagePOM(page)
+    await invoicePage.expectNotOffered('invoice.downloadPdf')
+    const button = await invoicePage.step('invoice.preview')
+    await expect(button).toHaveText(deSales.invoices.detail.preview)
     if (width === 375) {
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       await expectNoPageScroll(page)
@@ -110,8 +112,9 @@ test('WHEN an issued invoice is opened THEN "Vorschau" shows the issued document
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), fulfillPdf([['RE-2026-2551', REMARK]]))
   await open(page, 'de', issued)
 
-  await expect(page.getByRole('button', { name: deSales.invoices.detail.downloadPdf })).toBeVisible()
-  await page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true }).click()
+  const invoicePage = new RecordPagePOM(page)
+  await invoicePage.expectOffered('invoice.downloadPdf')
+  await invoicePage.run('invoice.preview')
   const source = await framedPdf(page.getByTestId('invoice-preview-frame'))
   expect(source).toContain('RE-2026-2551')
   expect(source).not.toContain('ENTWURF')
@@ -122,8 +125,8 @@ test('WHEN the language is EN THEN the action is "Preview"', async ({ page }, te
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), fulfillPdf([['DRAFT', 'Invoice', REMARK]]))
   await open(page, 'en', draft)
 
-  const button = page.getByRole('button', { name: enSales.invoices.detail.preview, exact: true })
-  await expect(button).toBeVisible()
+  const button = await new RecordPagePOM(page).step('invoice.preview')
+  await expect(button).toHaveText(enSales.invoices.detail.preview)
   expect(enSales.invoices.detail.preview).toBe('Preview')
   await button.click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: enSales.invoices.detail.previewTitle })).toBeVisible()
@@ -135,7 +138,7 @@ test('WHEN the language is EN THEN the action is "Preview"', async ({ page }, te
 test('WHEN Strg+K is opened on a draft THEN "Vorschau" is offered and opens the preview', async ({ page }, testInfo) => {
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/preview`), fulfillPdf([['ENTWURF', 'Rechnung', REMARK]]))
   await open(page, 'de', draft)
-  await expect(page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true })).toBeVisible()
+  await new RecordPagePOM(page).expectOffered('invoice.preview')
 
   await openPalette(page)
   const option = page.getByRole('option', { name: new RegExp(`^${deSales.invoices.detail.preview}`) })
@@ -155,7 +158,7 @@ for (const way of ['button', 'palette'] as const) {
       window.open = () => Object.assign(window, { openedTab: tab }).openedTab as unknown as Window
     })
     await open(page, 'de', draft)
-    await page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true }).click()
+    await new RecordPagePOM(page).run('invoice.preview')
     await expect(page.getByTestId('invoice-preview-frame')).toBeVisible()
     if (way === 'palette') {
       await openPalette(page)
@@ -187,7 +190,8 @@ test('WHEN a price is changed in the draft editor and "Vorschau" is opened (375p
 
   const price = page.locator('input[id$="-price"]').first()
   await price.fill('4711')
-  const button = page.getByRole('button', { name: copy.invoices.detail.preview, exact: true })
+  const button = await new RecordPagePOM(page).step('invoice.preview')
+  await expect(button).toHaveText(copy.invoices.detail.preview)
   await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await button.click()
 
@@ -204,7 +208,7 @@ test('WHEN the preview fails THEN the dialog shows an error instead of an empty 
     route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
   )
   await open(page, 'de', draft)
-  await page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true }).click()
+  await new RecordPagePOM(page).run('invoice.preview')
   await expect(page.getByTestId('invoice-preview-error')).toBeVisible()
   await expect(page.getByTestId('invoice-preview-frame')).toHaveCount(0)
   await testInfo.attach('invoice-preview-error-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
@@ -218,7 +222,9 @@ test('WHEN a role without invoice read (TECH) is on the invoice THEN there is no
   })
   await open(page, 'de', draft, 'TECH')
   await page.waitForLoadState('networkidle')
-  await expect(page.getByRole('button', { name: deSales.invoices.detail.preview, exact: true })).toHaveCount(0)
+  // The whole office is closed for a mechanic, so no invoice step can show.
+  await expect(page.getByRole('heading', { name: 'Bürozugang eingeschränkt' })).toBeVisible()
+  await expect(page.locator('[data-action-id="invoice.preview"]')).toHaveCount(0)
   expect(previews).toEqual([])
   await testInfo.attach('invoice-preview-tech-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

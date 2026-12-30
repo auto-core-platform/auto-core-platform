@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { heightOf } from './utils/height-of'
@@ -123,7 +124,7 @@ for (const lang of ['de', 'en'] as const) {
       const { errors, patches } = await openDraft(page, { lang, width })
       const field = amountField(page, 'line-a')
       await expect(field).toHaveValue('48,00')
-      await expect.poll(heightOf(field)).toBeGreaterThanOrEqual(44)
+      if (width < 640) await expect.poll(heightOf(field)).toBeGreaterThanOrEqual(44)
 
       await field.fill('50,00')
 
@@ -145,7 +146,7 @@ for (const lang of ['de', 'en'] as const) {
 
       await expect(page.getByRole('alert').filter({ hasText: '480,00' })).toBeVisible()
       await expect(amountField(page, 'line-a')).toHaveAttribute('aria-invalid', 'true')
-      await expect(page.getByRole('button', { name: LOCALES[lang].creditNotes.detail.actions.finalize })).toBeDisabled()
+      await new RecordPagePOM(page).expectBlocked('creditNote.finalize', LOCALES[lang].creditNotes.detail.toast.fixQuantities)
       // "Not saved" means the waiting save was dropped, so no request can follow.
       await expect(page.getByText(COMMON[lang].documentSave.invalid)).toBeVisible()
       expect(patches).toEqual([])

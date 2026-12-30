@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 
 import { formatPrepareBin, prepareRowKey } from './tyre-prepare-model'
 import { TyrePrepareSetChoice, type TyrePrepareSetAssign } from './TyrePrepareSetChoice'
+import { TyrePrepareSetIdentity } from './TyrePrepareSetIdentity'
 
 export function TyrePrepareCondition({ item }: { item: TyrePrepareItem }) {
   const { t } = useTranslation('inventory')
@@ -77,7 +78,11 @@ export function TyrePrepareRow({ item, setChoice, selected, onSelect, onToggle }
         <span className="font-medium">{item.plate ?? emDash}</span>
         {item.customerName ? <> · {item.customerName}</> : null}
       </p>
-      <p className="text-sm">{item.setLabel}</p>
+      <p className="line-clamp-2 text-sm font-medium">{item.occasion ?? t('tyreStorage.prepare.noOccasion')}</p>
+      <p className="text-sm">
+        {item.setLabel}
+        <TyrePrepareSetIdentity item={item} />
+      </p>
       <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
       <TyrePrepareSetChoice item={item} choice={setChoice} />
       <div className="flex flex-wrap items-center gap-2">

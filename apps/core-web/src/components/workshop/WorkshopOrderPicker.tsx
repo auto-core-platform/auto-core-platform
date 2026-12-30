@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { formatDate, formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE, ensureNamespaceLoaded } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { isOpenWorkshopOrderStatus } from '@/features/actions/action-role-predicates'
 
 const ORDER_PICKER_PAGE_SIZE = 50
 
@@ -21,7 +22,8 @@ export type WorkshopOrderPickerProps = {
   value: string
   /** `order` is the picked order (absent when the selection is cleared). */
   onChange: (orderId: string, order?: WorkshopOrder) => void
-  preselectToday?: boolean
+  /** `open`: also suggest the vehicle's open order when none has its appointment today. */
+  preselectToday?: boolean | 'open'
   disabled?: boolean
   required?: boolean
   id?: string
@@ -34,12 +36,21 @@ function getAppointmentDate(order: WorkshopOrder): string | null {
   return order.scheduledStartAt ?? order.scheduled_start_at ?? null
 }
 
+function appointmentDay(order: WorkshopOrder): string | null {
+  const start = getAppointmentDate(order)
+  return start ? formatLocalDateInZone(new Date(start), DEFAULT_TIME_ZONE) : null
+}
+
 function findTodayOrder(orders: WorkshopOrder[]): WorkshopOrder | undefined {
   const today = formatLocalDateInZone(new Date(), DEFAULT_TIME_ZONE)
-  return orders.find((order) => {
-    const start = getAppointmentDate(order)
-    return start ? formatLocalDateInZone(new Date(start), DEFAULT_TIME_ZONE) === today : false
-  })
+  return orders.find((order) => appointmentDay(order) === today)
+}
+
+/** Today's open order, else the only open one; an order booked for a later day is not the current visit. */
+function findOpenOrder(orders: WorkshopOrder[]): WorkshopOrder | undefined {
+  const today = formatLocalDateInZone(new Date(), DEFAULT_TIME_ZONE)
+  const open = orders.filter((order) => isOpenWorkshopOrderStatus(order.status) && (appointmentDay(order) ?? today) <= today)
+  return findTodayOrder(open) ?? (open.length === 1 ? open[0] : undefined)
 }
 
 function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string, fallbackLabel = value): string {
@@ -62,7 +73,7 @@ function useBayNameMap() {
 }
 
 function usePreselectTodayOrder(params: {
-  preselectToday: boolean
+  preselectToday: boolean | 'open'
   value: string
   orders: WorkshopOrder[]
   scopeKey: string
@@ -75,10 +86,10 @@ function usePreselectTodayOrder(params: {
   }, [scopeKey])
   useEffect(() => {
     if (!preselectToday || value || didAutoSelectRef.current || orders.length === 0) return
-    const todayOrder = findTodayOrder(orders)
-    if (todayOrder) {
+    const suggested = preselectToday === 'open' ? findOpenOrder(orders) : findTodayOrder(orders)
+    if (suggested) {
       didAutoSelectRef.current = true
-      onChange(todayOrder.id, todayOrder)
+      onChange(suggested.id, suggested)
     }
   }, [preselectToday, value, orders, onChange])
 

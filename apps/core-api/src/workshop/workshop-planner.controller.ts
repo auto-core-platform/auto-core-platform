@@ -3,10 +3,15 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import {
+  PlannerSearchQueryDto,
+  PlannerSearchResponseDto,
+} from './dto/workshop-planner-search.dto.js';
+import {
   PlannerSlotsQueryDto,
   PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
 import {
+  PlannerGridQueryDto,
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
@@ -21,7 +26,7 @@ export class WorkshopPlannerController {
   @Get()
   @ApiOperation({ operationId: 'WorkshopController_getPlanner' })
   @ApiOkResponse({ type: PlannerGridResponseDto })
-  getPlanner(@Query() query: PlannerQueryDto) {
+  getPlanner(@Query() query: PlannerGridQueryDto) {
     return this.plannerService.getPlanner(query);
   }
 
@@ -30,6 +35,13 @@ export class WorkshopPlannerController {
   @ApiOkResponse({ type: IntakeDayResponseDto })
   getIntakeDay(@Query() query: PlannerQueryDto) {
     return this.plannerService.getIntakeDay(query);
+  }
+
+  @Get('search')
+  @ApiOperation({ operationId: 'WorkshopPlannerController_search' })
+  @ApiOkResponse({ type: PlannerSearchResponseDto })
+  search(@Query() query: PlannerSearchQueryDto) {
+    return this.plannerService.search(query);
   }
 
   @Get('slots')

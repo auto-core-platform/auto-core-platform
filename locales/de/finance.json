@@ -13,7 +13,7 @@
     "markAsPaid": "Zahlung erfassen",
     "markAsSent": "Als gesendet markieren",
     "receiveGoods": "Wareneingang buchen",
-    "recordSettlement": "Abrechnung erfassen",
+    "recordSettlement": "Bar/Karte erfassen",
     "reconcile": "Abgleichen",
     "add": "Hinzufügen",
     "addLine": "Position hinzufügen",
@@ -399,20 +399,26 @@
       "priceReduction": "Preisnachlass: {{description}}",
       "loading": "Gutschrift wird geladen…",
       "notFound": "Gutschrift nicht gefunden",
-      "creditInfo": "Gutschrift-Info",
+      "loadFailed": "Gutschrift konnte nicht geladen werden",
+      "creditInfo": "Angaben",
+      "backToList": "Zu den Gutschriften",
+      "taxRate": "USt {{rate}}",
+      "remaining": "Noch gutschreibbar",
+      "removeColumn": "Entfernen",
+      "noLines": "Keine Positionen",
       "originalInvoice": "Ursprungsrechnung",
       "totals": "Summen",
       "net": "Netto",
       "tax": "USt",
       "gross": "Brutto",
       "creditedLines": "Gutgeschriebene Positionen",
-      "remainingHintLabel": "Hinweis zur Spalte Rest",
-      "remainingHint": "Noch gutschreibbare Menge dieser Position: Rechnung minus bisherige Gutschriften.",
-      "draftEditHint": "Nur Eigentümer oder Administratoren können diesen Gutschrift-Entwurf bearbeiten oder ungültig stellen.",
-      "finalizedHint": "Irrtümlich ausgestellt? „Gutschrift stornieren“ erstellt den Gegenbeleg.",
       "stockReturn": {
         "title": "Artikel zurück ins Lager buchen?",
         "action": "Ins Lager buchen",
+        "titleCount_one": "{{count}} Artikel zurück ins Lager buchen?",
+        "titleCount_other": "{{count}} Artikel zurück ins Lager buchen?",
+        "readOnlyCount_one": "{{count}} Artikel vom Teiledienst ins Lager zu buchen",
+        "readOnlyCount_other": "{{count}} Artikel vom Teiledienst ins Lager zu buchen",
         "readOnlyTitle": "Vom Teiledienst ins Lager zu buchen",
         "doneTitle": "Ware wieder im Lager",
         "booked": "{{quantity}} × {{item}} eingebucht am {{date}}",
@@ -485,8 +491,7 @@
         "finalize": "Gutschrift abschließen",
         "void": "Entwurf ungültig stellen",
         "downloadPdf": "PDF herunterladen"
-      },
-      "backToInvoice": "Zurück zu {{invoice}}"
+      }
     },
     "createDialog": {
       "title": "Gutschrift",
@@ -648,11 +653,11 @@
         "note": "Das Entgelt mindert sich um den genannten Betrag. Ein Vorsteuerabzug ist entsprechend zu berichtigen."
       }
     },
-    "title": "Abrechnung",
     "payments": {
+      "loadFailed": "Zahlungen konnten nicht geladen werden.",
+      "retry": "Erneut laden",
       "title": "Zahlungen",
       "sourceBank": "Bankabgleich",
-      "booked": "Verbucht",
       "reversed": "Storniert",
       "sourceTradeIn": "Inzahlungnahme",
       "sourceTransfer": "Überweisung (manuell)",
@@ -671,8 +676,6 @@
     },
     "adminOnly": "Zahlung durch Kassa/Admin",
     "fiscalOffNext": "Über Bankabgleich verbuchen",
-    "outstanding": "Offen: {{amount}}",
-    "nothingOutstanding": "Nichts offen",
     "openReceiptHint": "Dieselbe Kassen-Beleg-ID wird vor jeder neuen Signierung per GET gelesen. Nutzen Sie „Abgleichen“, um diesen Versuch abzuschließen.",
     "externalKasseHint": "ACP ist nicht die Registrierkasse. Erfassen Sie bei der Bestätigung der Abrechnung die externe Kassen-Belegnummer (1–40) und das Datum.",
     "receiptLabel": "Beleg {{number}}",
@@ -683,9 +686,7 @@
     "paymentBadge": "Zahlung {{status}}",
     "receiptBadge": "Beleg {{status}}",
     "methodLabel": "Zahlungsart",
-    "methodBank": "Überweisung",
-    "paymentDetails": "{{method}} · Kassenbeleg {{number}} vom {{date}}",
-    "paymentDetailsNoReceipt": "{{method}}",
+    "receiptOf": "Kassenbeleg {{number}} vom {{date}}",
     "recordedBy": "erfasst von {{name}}",
     "methodCash": "Bar",
     "methodCard": "Karte",
@@ -756,6 +757,7 @@
       }
     },
     "credit": {
+      "fromInvoice": "Guthaben aus dieser Rechnung",
       "payoutAction": "Auszahlung erfassen",
       "offsetAction": "Mit Rechnung verrechnen",
       "payoutTitle": "Auszahlung erfassen",
@@ -2624,6 +2626,12 @@
       "customers": "Kunden"
     },
     "export": "CSV exportieren",
+    "statement": {
+      "action": "Kontoauszug",
+      "failed": "Der Kontoauszug konnte nicht erstellt werden.",
+      "none": "Für diesen Kunden gibt es keinen Kontoauszug.",
+      "allOpenNote": "Kontoauszug enthält alle offenen Rechnungen."
+    },
     "exportFailed": "Export fehlgeschlagen.",
     "summaryFailed": "Summen konnten nicht geladen werden.",
     "bankLink": "Im Bankabgleich zuordnen",
@@ -2662,7 +2670,12 @@
       "searchPlaceholder": "Nummer, Kunde oder Betrag",
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
-      "dunningBlocked": "Mahnsperre"
+      "dunningBlocked": "Mahnsperre",
+      "followUpDue": "Wiedervorlage fällig",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2675,7 +2688,15 @@
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
-      "dunning": "Mahnung"
+      "dunning": "Mahnung",
+      "reach": "Kontakt",
+      "lastContact": "Letzter Kontakt",
+      "site": "Standort",
+      "company": "Firma",
+      "invoiceDate": "Rechnungsdatum",
+      "gross": "Rechnungsbetrag",
+      "paid": "Bezahlt",
+      "lastPaymentDate": "Letzte Zahlung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2685,6 +2706,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
+    "customerPayment": {
+      "action": "Zahlung erfassen",
+      "title": "Zahlung erfassen",
+      "loading": "Offene Rechnungen werden geladen …",
+      "loadFailed": "Offene Rechnungen konnten nicht geladen werden.",
+      "retry": "Erneut laden",
+      "empty": "Keine offenen Rechnungen an diesem Standort.",
+      "hintLabel": "Hinweis zur Verteilung",
+      "info": "Vorgeschlagen wird die älteste Fälligkeit zuerst. Es zählen nur Rechnungen des aktiven Standorts.",
+      "shares": "Verteilung auf Rechnungen",
+      "invoiceMeta": "Fällig {{date}} · Offen {{amount}}",
+      "distributed": "Verteilt: {{sum}} von {{total}}",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountAboveOpen": "Betrag ist höher als alle offenen Rechnungen",
+        "shareFormat": "Anteil nicht erkannt, z. B. 1.200,00",
+        "shareTooHigh": "Anteil ist höher als der offene Rest",
+        "sum": "Anteile müssen dem Betrag entsprechen",
+        "reference": "Referenz eintragen"
+      }
+    },
     "draftNumber": "Ohne Nummer",
     "deposits": {
       "title": "Anzahlungen ohne Verkauf",
@@ -2740,7 +2784,27 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
-    }
+    },
+    "contact": {
+      "record": "Kontakt erfassen",
+      "none": "Noch kein Kontakt",
+      "outcome": "Ergebnis",
+      "outcomePlaceholder": "Ergebnis wählen",
+      "outcomeRequired": "Bitte Ergebnis wählen.",
+      "note": "Notiz",
+      "followUpOn": "Wiedervorlage",
+      "followUpOnLine": "Wiedervorlage {{date}}",
+      "followUpPast": "Tag ab heute wählen.",
+      "saved": "Kontakt gespeichert",
+      "saveFailed": "Kontakt nicht gespeichert",
+      "outcomes": {
+        "REACHED": "Erreicht",
+        "NO_ANSWER": "Nicht erreicht",
+        "PAYMENT_PROMISED": "Zahlung zugesagt",
+        "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
+      }
+    },
+    "ofGross": "von {{amount}}"
   },
   "customerCredit": {
     "label": "Guthaben Kunde",
@@ -2814,7 +2878,8 @@
       "quantity": "Menge",
       "quantityLine": "Menge {{item}}",
       "quantityReason": "Menge eingeben"
-    }
+    },
+    "notFound": "Nicht gefunden in {{bin}}"
   },
   "vendorCredit": {
     "title": "Gutschriften",

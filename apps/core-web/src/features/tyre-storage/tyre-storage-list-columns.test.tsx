@@ -58,6 +58,12 @@ describe('createTyreStorageListColumns', () => {
     expect(screen.getByText(/TS-000042/)).toHaveClass('2xl:hidden')
   })
 
+  it('WHEN a set is prepared THEN the status cell adds the prepared badge (AUT-4198)', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    renderCell(columns, 'status', { status: 'IN_STORAGE', preparedSince: '2026-01-02T10:00:00Z' })
+    expect(screen.getByText('tyreStorage.prepare.prepared')).toBeInTheDocument()
+  })
+
   // AUT-1122 scenario 1
   it('shows locationCode · binLabel when a stored set has both', () => {
     const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
@@ -107,5 +113,26 @@ describe('createTyreStorageListColumns', () => {
     expect(metaByKey.customerName).toBe('subtitle')
     expect(metaByKey.binLabel).toBe('details')
   })
-})
 
+  it('WHEN built for a tablet THEN plate, customer and bin lead and season and swap date start hidden', () => {
+    const keys = (tablet: boolean) =>
+      createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all', tablet }).map((col) =>
+        'accessorKey' in col ? String(col.accessorKey) : col.id,
+      )
+    expect(keys(true)).toEqual([
+      'vehiclePlate',
+      'customerName',
+      'binLabel',
+      'label',
+      'number',
+      'season',
+      'status',
+      'plannedSwapOn',
+    ])
+    expect(keys(false)[0]).toBe('label')
+    const hidden = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all', tablet: true })
+      .filter((col) => (col.meta as { hideOnTablet?: boolean } | undefined)?.hideOnTablet)
+      .map((col) => ('accessorKey' in col ? col.accessorKey : col.id))
+    expect(hidden).toEqual(['season', 'plannedSwapOn'])
+  })
+})

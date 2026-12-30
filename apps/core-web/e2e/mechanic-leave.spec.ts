@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockBookablePreview } from './fixtures/hr-leave'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
 
@@ -8,7 +9,7 @@ const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
 const YEAR = new Date().getUTCFullYear()
 const FUTURE = `${YEAR + 1}-03-02`
 
-type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null }
+type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null; leaveType?: string }
 
 async function mockApis(
   page: Page,
@@ -131,6 +132,57 @@ for (const viewport of [
     })
   })
 }
+
+/** AUT-4223: office-entered sick leave is named on the card and cannot be cancelled by the mechanic. */
+test('AUT-4223 names Krankenstand and offers cancel for vacation only', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const problems = watchErrors(page)
+  const booking = { employeeId: EMPLOYEE_ID, status: 'BOOKED', minutesCharged: 480, note: null }
+  await mockApis(page, [
+    { ...booking, id: 'vacation', startOn: FUTURE, endOn: FUTURE, leaveType: 'VACATION' },
+    { ...booking, id: 'sick', startOn: `${YEAR + 1}-04-05`, endOn: `${YEAR + 1}-04-06`, leaveType: 'SICK' },
+  ])
+  await new AutoCorePage(page, '').navigate('/mechanic/leave')
+
+  const cards = page.getByTestId('mechanic-leave-booking')
+  await expect(cards.filter({ hasText: deHr.leave.types.SICK })).toHaveCount(1)
+  await expect(cards.filter({ hasText: deHr.leave.types.SICK }).getByRole('button')).toHaveCount(0)
+  await expect(cards.filter({ hasText: deHr.leave.types.VACATION }).getByRole('button', { name: deHr.leave.cancel })).toBeVisible()
+  await testInfo.attach('mechanic-leave-sick-no-cancel-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(problems).toEqual([])
+})
+
+/** AUT-4225: the preview tells the mechanic that holidays are missing; no settings link. */
+test('AUT-4225 reports missing holidays to the mechanic at 375px', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const problems = watchErrors(page)
+  const failed: string[] = []
+  page.on('response', (response) => {
+    if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`)
+  })
+  await mockApis(page, [])
+  await page.route(/\/api\/hr\/leave\/planned-orders/, (route) => route.fulfill(json({ orders: [] })))
+  await mockBookablePreview(page, { missingHolidayYear: YEAR + 1 })
+  await new AutoCorePage(page, '').navigate('/mechanic/leave')
+  await page.getByRole('button', { name: deHr.leave.mechanic.book }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox', { name: deHr.leave.bookingSheet.start, exact: true }).fill(`${YEAR + 1}-12-25`)
+  await dialog.getByRole('textbox', { name: deHr.leave.bookingSheet.end, exact: true }).fill(`${YEAR + 1}-12-27`)
+
+  const hint = dialog.getByTestId('leave-holidays-missing')
+  await expect(hint).toHaveText(`Feiertage ${YEAR + 1} fehlen noch, bitte im Büro melden.`)
+  await expect(hint.getByRole('link')).toHaveCount(0)
+  await hint.scrollIntoViewIfNeeded()
+  await testInfo.attach('mechanic-leave-holidays-missing-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  // With holidays on file the preview reports no gap.
+  await mockBookablePreview(page)
+  await dialog.getByRole('textbox', { name: deHr.leave.bookingSheet.end, exact: true }).fill(`${YEAR + 1}-12-28`)
+  await expect(dialog.getByTestId('leave-preview')).toBeVisible()
+  await expect(hint).toHaveCount(0)
+  expect(failed).toEqual([])
+  expect(problems).toEqual([])
+})
 
 /** AUT-2391: without any work schedule `/hr/me` answers 0; the page shows minutes, not estimated days. */
 for (const viewport of [

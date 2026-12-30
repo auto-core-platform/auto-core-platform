@@ -134,4 +134,31 @@ describe('invoice claim links (AUT-4656)', () => {
     });
     expect(tx.invoice.updateMany).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['replaced by another claim', [row('line', 'c2')], 'c2'],
+    ['removed from the claim', [], null],
+  ])(
+    'hands the snapshot the new links after the line was %s (AUT-4228)',
+    async (_case, rows, expected) => {
+      const { client } = database(rows);
+      const invoice = {
+        id: 'inv',
+        cost_bearer: CostBearer.WARRANTY,
+        warranty_claim_id: 'c1',
+        items: [
+          {
+            id: 'i1',
+            workshop_task_line_item_id: 'line',
+            warranty_claim_id: 'c1',
+          },
+        ],
+      };
+
+      await refreshDraftClaimLinks(client, 't', invoice, {}, true);
+
+      expect(invoice.warranty_claim_id).toBe(expected);
+      expect(invoice.items[0].warranty_claim_id).toBe(expected);
+    },
+  );
 });

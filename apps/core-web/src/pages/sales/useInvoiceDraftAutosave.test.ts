@@ -117,7 +117,7 @@ describe('useInvoiceDraftAutosave', () => {
     expect(draftNotesRef.current).toBe('Danke')
   })
 
-  it('does not save when there is no draft to load', async () => {
+  it('WHEN there is no draft to load THEN nothing is saved', () => {
     const mutateAsync = vi.fn()
     const buildPayload = vi.fn(() => ({
       customerId: 'cust-1',
@@ -125,8 +125,10 @@ describe('useInvoiceDraftAutosave', () => {
       notes: undefined,
     }))
 
-    renderAutosave({ loaded: null, mutateAsync, buildPayload })
-    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100))
+    // Leaving sends whatever still waits.
+    const { result, unmount } = renderAutosave({ loaded: null, mutateAsync, buildPayload })
+    expect(result.current.isLoaded).toBe(false)
+    unmount()
 
     expect(mutateAsync).not.toHaveBeenCalled()
   })
@@ -135,6 +137,7 @@ describe('useInvoiceDraftAutosave', () => {
     const { result } = renderAutosave()
 
     expect(result.current.saveStatus).toBe('idle')
+    expect(result.current.isLoaded).toBe(true)
   })
 
   describe('re-arming', () => {

@@ -143,6 +143,7 @@ VALUES
   ('cash_registers'),
   ('catalog_item_stock_levels'),
   ('cost_bearer_payers'),
+  ('customer_collection_contacts'),
   ('customer_communication_states'),
   ('customer_consent_unsubscribe_tokens'),
   ('customer_contact_points'),
@@ -501,6 +502,9 @@ VALUES
   ('customer_advances', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_advances', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_advances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_collection_contacts', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('customer_collection_contacts', 'tenant_members', 'tenant_id,actor_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('customer_collection_contacts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'legal_entities', 'tenant_id,controller_legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_communication_states', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -2039,6 +2043,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_consent_unsubscribe_tokens"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_communication_states"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_collection_contacts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cost_bearer_payers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

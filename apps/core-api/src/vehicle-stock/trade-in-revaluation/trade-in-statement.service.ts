@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import {
   PaymentMethod,
   PaymentStatus,
@@ -10,7 +14,11 @@ import { computeInvoiceBalance } from '../../finance/receivables/invoice-balance
 import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
 import { TypstRenderer } from '../../pdf-typst/typst-renderer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { loanSplit } from './trade-in-revaluation.helpers.js';
+import { VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN } from '../loan/vehicle-loan.queries.js';
+import {
+  loanAmountMissing,
+  loanSplit,
+} from './trade-in-revaluation.helpers.js';
 import { loadTradeInSale } from './trade-in-revaluation.query.js';
 import { TradeInRevaluationService } from './trade-in-revaluation.service.js';
 import {
@@ -41,7 +49,11 @@ export class TradeInStatementService {
     scope: Awaited<ReturnType<TradeInRevaluationService['scope']>>,
     saleId: string,
   ): Promise<TradeInStatementFacts> {
-    const { sale } = await loadTradeInSale(this.prisma, scope, saleId);
+    const { sale, purchase: current } = await loadTradeInSale(
+      this.prisma,
+      scope,
+      saleId,
+    );
     const where = { tenant_id: scope.tenantId };
     const change = await this.prisma.vehicleTradeInRevaluation.findFirst({
       where: {
@@ -65,6 +77,12 @@ export class TradeInStatementService {
       !isInvoiceSnapshotV2(snapshot)
     ) {
       throw noStatement();
+    }
+    if (loanAmountMissing(current)) {
+      throw new UnprocessableEntityException({
+        code: VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN,
+        message: 'The loan amount of the trade-in car is not known yet.',
+      });
     }
     const balance = computeInvoiceBalance(sale.invoice!);
     const offset = await this.prisma.payment.aggregate({

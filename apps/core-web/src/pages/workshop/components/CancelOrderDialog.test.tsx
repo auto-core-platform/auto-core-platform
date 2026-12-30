@@ -56,6 +56,13 @@ describe('CancelOrderDialog customer notice (AUT-3784)', () => {
     expect(screen.queryByRole('textbox', { name: 'statusMenu.dialog.message' })).not.toBeInTheDocument()
   })
 
+  it('AUT-4148: says to call when no address is confirmed and offers no mail', () => {
+    renderDialog({ customerNotice: { ...notice(true), email: null } })
+
+    expect(screen.getByTestId('cancel-order-call-customer')).toHaveTextContent('statusMenu.dialog.callCustomer')
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
   it('offers nothing without a notice', () => {
     renderDialog({ customerNotice: null })
 

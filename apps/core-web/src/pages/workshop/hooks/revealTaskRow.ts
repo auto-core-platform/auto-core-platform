@@ -24,13 +24,27 @@ export function revealOpenScan(taskId: string): void {
   )
 }
 
-/** AUT-4400: the same for one line of an expanded task, opened from the extra-work dialog. */
-export function revealLineRow(lineId: string): void {
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const row = document.querySelector<HTMLElement>(`[data-line-item-id="${CSS.escape(lineId)}"]`)
-      row?.scrollIntoView({ block: 'center' })
-      row?.focus({ preventScroll: true })
-    }),
-  )
+const LINE_POLL_MS = 50
+const LINE_GIVE_UP_MS = 5_000
+
+/**
+ * AUT-4400: the same for one line of an expanded task, opened from the extra-work dialog. AUT-4774: with
+ * `priceField` the cursor goes into the line's price field; a read-only line takes the focus itself. The editor of
+ * a task that was closed can take longer than two frames, so this waits for the row.
+ */
+export function revealLineRow(lineId: string, priceField = false): void {
+  const startedAt = Date.now()
+  const reveal = () => {
+    const row = document.querySelector<HTMLElement>(`[data-line-item-id="${CSS.escape(lineId)}"]`)
+    if (!row) {
+      if (Date.now() - startedAt < LINE_GIVE_UP_MS) window.setTimeout(reveal, LINE_POLL_MS)
+      return
+    }
+    const price = priceField ? row.querySelector<HTMLInputElement>('[data-line-price] input') : null
+    const target = price ?? row
+    target.scrollIntoView({ block: 'center' })
+    target.focus({ preventScroll: true })
+    price?.select()
+  }
+  requestAnimationFrame(() => requestAnimationFrame(reveal))
 }

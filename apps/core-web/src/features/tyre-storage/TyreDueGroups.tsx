@@ -21,7 +21,7 @@ type RowSelect = { checked: boolean; onToggle: () => void }
 function RowSelectCell({ select, name }: { select: RowSelect; name: string }) {
   const { t } = useTranslation('inventory')
   return (
-    <label className="flex min-h-11 min-w-11 items-center md:justify-center">
+    <label className="flex min-h-11 min-w-11 items-center @lg:justify-center">
       <Checkbox checked={select.checked} onCheckedChange={select.onToggle} />
       <span className="sr-only">{t('tyreStorage.list.due.reminder.selectRow', { label: name })}</span>
     </label>
@@ -42,11 +42,11 @@ function DueRowContact({ phone, email }: { phone?: string | null; email?: string
   return (
     <>
       {phone ? (
-        <a href={`tel:${phone}`} className={LINK_CLASS}>
+        <a href={`tel:${phone}`} className={`${LINK_CLASS} whitespace-nowrap`}>
           {phone}
         </a>
       ) : null}
-      {email ? <span className="hidden truncate text-sm text-muted-foreground md:inline">{email}</span> : null}
+      {email ? <span className="hidden min-w-0 break-all text-sm text-muted-foreground @lg:inline">{email}</span> : null}
     </>
   )
 }
@@ -61,33 +61,41 @@ function DueRow({ row, select }: { row: TyreSet; select: RowSelect | null }) {
     : t('tyreStorage.list.due.swapOn', { date: formatIsoDateOnly(row.plannedSwapOn) })
 
   return (
-    <li className="flex flex-col gap-1 rounded-md border p-3 md:flex-row md:items-center md:gap-4">
+    // Sized by the list, not the viewport (the sidebar takes width): stacked, then two lines, then one row.
+    // One row starts above a touch tablet's list (about 930px); there the contact wraps before the name shrinks away.
+    <li className="flex flex-col gap-1 rounded-md border p-3 @lg:flex-row @lg:items-center @lg:gap-4">
       {select ? <RowSelectCell select={select} name={row.vehiclePlate ?? row.label} /> : null}
-      <div className="min-w-0 md:flex-1">
-        <Link
-          to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)}
-          className={`${LINK_CLASS} font-medium`}
-        >
-          {row.vehiclePlate ?? row.label}
-        </Link>
-        <p className="truncate text-sm text-muted-foreground">
-          {row.customerName ?? emDash} · {row.label}
-        </p>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 @min-[70rem]:flex-row @min-[70rem]:items-center @min-[70rem]:gap-4">
+        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 @min-[70rem]:contents">
+          <div className="min-w-0 @min-[70rem]:min-w-56 @min-[70rem]:flex-1">
+            <Link
+              to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)}
+              className={`${LINK_CLASS} font-medium`}
+            >
+              {row.vehiclePlate ?? row.label}
+            </Link>
+            <p className="break-words text-sm text-muted-foreground">
+              {row.customerName ?? emDash} · {row.label}
+            </p>
+          </div>
+          <p className="text-sm @min-[70rem]:shrink-0">{formatTyreSetRackAndBin(row, emDash)}</p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @min-[70rem]:contents">
+          <div className="flex flex-wrap items-center gap-2 text-sm @min-[70rem]:justify-end">
+            <span>{when}</span>
+            {row.swapRemindedAt ? <RemindedBadge remindedAt={row.swapRemindedAt} /> : null}
+            {urgency ? (
+              <StatusBadge status={urgency} label={t(`tyreStorage.list.due.urgency.${urgency}`)} />
+            ) : null}
+            {order ? (
+              <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id)} className={LINK_CLASS}>
+                {order.orderNumber}
+              </Link>
+            ) : null}
+          </div>
+          <DueRowContact phone={row.customerPhone} email={row.customerEmail} />
+        </div>
       </div>
-      <p className="text-sm">{formatTyreSetRackAndBin(row, emDash)}</p>
-      <div className="flex flex-wrap items-center gap-2 text-sm md:justify-end">
-        <span>{when}</span>
-        {row.swapRemindedAt ? <RemindedBadge remindedAt={row.swapRemindedAt} /> : null}
-        {urgency ? (
-          <StatusBadge status={urgency} label={t(`tyreStorage.list.due.urgency.${urgency}`)} />
-        ) : null}
-        {order ? (
-          <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', order.id)} className={LINK_CLASS}>
-            {order.orderNumber}
-          </Link>
-        ) : null}
-      </div>
-      <DueRowContact phone={row.customerPhone} email={row.customerEmail} />
     </li>
   )
 }
@@ -117,7 +125,7 @@ export function TyreDueGroups({
           <h2 id={`tyre-due-${group.key}`} className="text-lg font-semibold">
             {t(`tyreStorage.list.due.groups.${group.key}`)} ({group.rows.length})
           </h2>
-          <ul className="space-y-2">
+          <ul className="@container space-y-2">
             {group.rows.map((row) => (
               <DueRow
                 key={row.id}

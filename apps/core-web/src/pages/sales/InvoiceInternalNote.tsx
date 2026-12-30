@@ -8,7 +8,7 @@ import { invoiceDetailQueryOptions, useUpdateInvoice, type CreateInvoicePayload 
 import type { Invoice } from '@/api/types'
 import { InteractionErrorMarker } from '@/components/data-table/data-table-states'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
-import { Label } from '@/components/ui/label'
+import { PageCard } from '@/components/page/PageCard'
 import { FieldSaveFailures, useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { isInvoiceUpdateOptimisticEligible } from '@/features/interaction/invoice-update-eligibility'
 import { getErrorStatus } from '@/lib/error-utils'
@@ -44,10 +44,12 @@ type Props = {
   draftNotesRef?: { current: string | undefined }
   /** A note save sends the whole draft, so an unsaved autosave change is stored with it. */
   coverUnsaved?: () => () => void
+  /** Without edit permission the note is only shown, and an empty one says so. */
+  readOnly?: boolean
 }
 
 /** Note of a draft. Eligible on its own; a 409 shows the server note and does not replay the write. */
-export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'internal', draftNotesRef, coverUnsaved }: Props) {
+export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'internal', draftNotesRef, coverUnsaved, readOnly = false }: Props) {
   const isCustomer = kind === 'customer'
   const { t } = useTranslation('sales')
   const copy = noteCopy(t, isCustomer)
@@ -88,18 +90,17 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'int
   })
 
   return (
-    <div className="mt-8 space-y-2 border-t pt-6">
-      <Label className="text-muted-foreground uppercase text-xs font-bold tracking-wider">
-        {copy.label}
-      </Label>
+    <PageCard title={copy.label}>
       <InlineEdit
         value={note}
         onSave={(value) => {
           if (isCustomer && draftNotesRef) draftNotesRef.current = value
           return fieldSave.saveField(changedField, value)
         }}
-        emptyText={copy.empty}
+        emptyText={readOnly ? t('shared.emDash') : copy.empty}
+        readOnly={readOnly}
         ariaLabel={copy.aria}
+        className="flex min-h-9 items-center max-sm:min-h-11 pointer-coarse:min-h-11"
         maxLength={isCustomer ? INVOICE_CUSTOMER_NOTE_MAX_LENGTH : undefined}
       />
       {conflictNote !== null ? (
@@ -114,7 +115,7 @@ export function InvoiceInternalNote({ invoiceId, note, buildPayload, kind = 'int
         onRetry={fieldSave.retry}
         onDismiss={fieldSave.dismiss}
       />
-    </div>
+    </PageCard>
   )
 }
 

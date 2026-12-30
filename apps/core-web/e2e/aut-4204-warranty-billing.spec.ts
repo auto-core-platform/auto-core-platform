@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockFinanceSettings, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockFinanceSettings, createMockInvoiceCreditContext, createMockWorkshopOrder } from './utils/mock-factories'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -20,6 +20,8 @@ type Scenario = {
   bearer: string
   invoices?: Array<{ id: string; status: string; cost_bearer: string }>
   language?: 'de' | 'en'
+  externalReference?: string
+  claimInvoices?: Array<{ id: string; number: string; status: string }>
 }
 
 async function mockOrderWithClaim(page: Page, scenario: Scenario) {
@@ -72,7 +74,8 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
     causeCorrection: null,
     claimedAmountNet: '360.00',
     linesNetAmount: '360.00',
-    externalReference: null,
+    externalReference: scenario.externalReference ?? null,
+    invoices: scenario.claimInvoices ?? [],
     decisionDate: state.status === 'SUBMITTED_EXTERNALLY' ? null : '2026-10-10',
     decisionNote: null,
     decisionOutcome: state.status === 'SUBMITTED_EXTERNALLY' ? null : state.status,
@@ -307,5 +310,68 @@ test('issued invoice: the claim offers no switch (AUT-4204, EN 375px)', async ({
   expect(state.patches).toEqual([])
   await panel.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await attach(page, testInfo, 'aut-4204-issued-invoice-locked-en-375')
+  expect(errors).toEqual([])
+})
+
+test('claim and invoice link to each other (AUT-4228, DE 375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackErrors(page)
+  const { W } = await mockOrderWithClaim(page, {
+    type: 'GARANTIE',
+    status: 'APPROVED',
+    bearer: 'WARRANTY',
+    externalReference: 'HER-4228',
+    claimInvoices: [{ id: 'inv-4228', number: 'RE-2026-4228', status: 'ISSUED' }],
+  })
+  const customer = { id: 'cust-maker', type: 'COMPANY', company_name: 'Hersteller GmbH', first_name: '', last_name: '' }
+  const json = (path: string, body: unknown) =>
+    page.route(AutoCorePage.apiRouteMatcher(path), (r) => r.fulfill({ json: body }))
+  await json('/api/sales/invoices/inv-4228', {
+    id: 'inv-4228',
+    status: 'ISSUED',
+    invoice_number: 'RE-2026-4228',
+    date: new Date().toISOString(),
+    due_date: new Date().toISOString(),
+    customer_id: customer.id,
+    customer,
+    workshop_order_id: ORDER_ID,
+    total_net: '360.00',
+    total_tax: '72.00',
+    total_gross: '432.00',
+    outstanding_amount: '432.00',
+    paid_amount: '0.00',
+    credited_amount: '0.00',
+    items: [{ id: 'i1', description: 'Wasserpumpe', quantity: '1', unit_price: '360.00', tax_rate: 20, warranty_claim_id: CLAIM_ID }],
+    warranty_claims: [{ id: CLAIM_ID, type: 'GARANTIE', external_reference: 'HER-4228' }],
+  })
+  await json('/api/invoices/inv-4228/settlement', {
+    invoiceId: 'inv-4228',
+    invoiceStatus: 'ISSUED',
+    rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+    outstanding: '432.00',
+    payment: null,
+    bankPayments: [],
+  })
+  await json('/api/invoices/inv-4228/credit-notes', createMockInvoiceCreditContext({ remainingLines: [] }))
+  await json('/api/invoices/inv-4228/deliveries', {
+    deliveries: [],
+    draft: { recipientEmail: null, message: '', attachmentName: 'RE-2026-4228.pdf', eInvoice: false },
+  })
+
+  await openClaim(page)
+  await expect(page.getByRole('heading', { name: W.warranty.editor.invoices })).toBeVisible()
+  await page.getByRole('link', { name: 'RE-2026-4228' }).click()
+
+  const card = page.getByTestId('invoice-warranty-claims')
+  const claimLink = card.getByRole('link', { name: `${W.warranty.type.GARANTIE} · HER-4228` })
+  await expect(claimLink).toBeVisible()
+  await expect(card).toContainText('Wasserpumpe')
+  await claimLink.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await attach(page, testInfo, 'aut-4228-invoice-names-claim-de-375')
+  await expectPhoneLayout(page, 'invoice-warranty-claims')
+
+  await claimLink.click()
+  await expect(page).toHaveURL(new RegExp(`garantie-kulanz\\?claim=${CLAIM_ID}`))
+  await expect(page.getByRole('link', { name: 'RE-2026-4228' })).toBeVisible()
   expect(errors).toEqual([])
 })

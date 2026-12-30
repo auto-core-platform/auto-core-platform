@@ -9,6 +9,8 @@ export type AgentPolicyConditions = {
 
 export type AgentPolicyEvaluateContext = {
   amount_eur?: number;
+  /** An amount applies but cannot be calculated: approval is needed. */
+  amount_unknown?: boolean;
   customer_facing?: boolean;
   reversible?: boolean;
   affects_legal_document?: boolean;

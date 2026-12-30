@@ -14,7 +14,7 @@ type PerformReschedule = (
   bayId: string,
   startIso: string,
   durationMs: number,
-  onMoved?: (move: PlannerMove, saved?: Parameters<typeof toldTimeChanged>[1]) => void,
+  onMoved?: (move: PlannerMove, saved?: Parameters<typeof toldTimeChanged>[1]) => boolean | void,
   seen?: SeenSlot,
 ) => Promise<boolean>
 
@@ -41,8 +41,12 @@ export function usePlannerRescheduleNotice(bookings: PlannerBooking[], performRe
         durationMs,
         offerNotice
           ? (move, saved) => {
-              if (toldTimeChanged(booking, saved)) setTarget({ ...rescheduleNoticeTarget(booking), move })
-              else move.announce()
+              if (toldTimeChanged(booking, saved)) {
+                setTarget({ ...rescheduleNoticeTarget(booking), move })
+                return true
+              }
+              move.announce()
+              return false
             }
           : undefined,
         seen,

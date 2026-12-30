@@ -29,13 +29,23 @@ Inhaber, Administratoren und Berater können ein- und auslagern. Mechaniker such
   </Step>
 </Steps>
 
-Die Radpositionen sind **Vorne links**, **Vorne rechts**, **Hinten links** und **Hinten rechts**. **Reserverad erfassen** ergänzt bei Bedarf das fünfte Rad. **Marke, Modell und Größe auf alle Räder kopieren** übernimmt nur diese Angaben, nicht die Profiltiefen.
+Die Radpositionen sind **Vorne links**, **Vorne rechts**, **Hinten links** und **Hinten rechts**. Im Dialog **Reifensatz einlagern** wählen Sie oben in der Messung **2 Räder**, **4 Räder** (vorbelegt) oder **5 Räder** (mit Reserverad), bei zwei Rädern **Vorne** oder **Hinten**; Anzahl, Etiketten und Schein folgen dieser Wahl. In den anderen Messdialogen ergänzt **Reserverad erfassen** bei Bedarf das fünfte Rad. **Marke, Modell und Größe auf alle Räder kopieren** übernimmt nur diese Angaben, nicht die Profiltiefen.
 
 <Warning>
 Dieselben Reifen können Sie nicht zweimal einlagern, ohne sie dazwischen auszulagern. Bei **Umlagern** werden keine Reifenmessungen erfasst.
 </Warning>
 
 Ist unter [Reifenlager-Einstellungen](/settings/tyre-storage) eine **Einlagerungsgebühr** hinterlegt, bietet der Einlager-Dialog **Einlagerungsgebühr … auf Auftrag** an (vorausgewählt), sobald ein Auftrag gewählt ist und für den Satz eine Gebühr offen ist. Abwählen lässt die Position weg. Eine Gebühr gilt vom Einlagern bis zum nächsten Wechsel (ein Einlagern in den 30 Tagen vor dem Wechseltermin zählt zur kommenden Saison). Die nächste ist erst offen, wenn der Satz nach dem Wechseltermin länger als die Nachfrist im Lager liegt. Am gebuchten Auftrag (mit Termin, noch nicht begonnen) wählen Sie unter **Auszulagernder Satz** (**Satz wählen**) den Satz: nur dieser Satz kommt auf den Greiferschein. Ein Saison-Treffer allein genügt nicht. **Räderwechsel** gibt den Satz aus und lagert den abmontierten Satz in einem Dialog ein (**Satz ausgeben**, **Abmontierter Satz**, **Räderwechsel buchen**).
+
+## Abgefahrene oder alte Reifen
+
+Ist das Profil zu gering oder sind die Reifen zu alt, zeigt der Reifensatz nach dem Einlagern **Reifen ersetzen empfohlen**; beim **Auslagern** und beim **Räderwechsel** steht derselbe Hinweis im Dialog. Von dort aus:
+
+- **Anrufen: …** wählt die hinterlegte Nummer.
+- **Angebot für neue Reifen** öffnet ein neues Angebot für den Kunden; Saison und Größe stehen unter **Interne Notizen**.
+- **Kunde informiert** speichert das Datum am Satz (**Kunde informiert am …**). Ein Besitzerwechsel löscht es.
+
+In der Liste zeigt der Filter **Zustand** die Sätze mit **Profil zu gering** oder **Reifen zu alt** (ohne entsorgte).
 
 ## Reifen am Werkstattauftrag messen
 
@@ -76,18 +86,18 @@ Am Werkstattauftrag nimmt **Reifenfoto aufnehmen** das Foto zur Radposition auf,
   <Accordion title="Liste, Filter und Einlagern">
     Die Liste **Reifenlager** zeigt **Regal / Platz**. **Filter** klappt die Filter zu; die Adresse merkt sich Kennzeichen, Ansicht, Saison, Status, Lagerort, Kunde und Fälligkeit. Beim Scrollen laden weitere Zeilen (bis **2.000**). Status **Am Fahrzeug** filtert Sätze, die nicht im Regal liegen. Nach dem Auslagern zeigt die Karte **Ausgelagert am** und blendet Regal, Lagerort und **Eingelagert seit** aus.
 
-    **Reifensatz einlagern** ist ein Dialog mit den Abschnitten **Satz**, **Messung** und **Lager**: auf dem Telefon als Schritte, am Desktop eine Seite mit Sprungmarken, und ein Button **Einlagern**. Unter **Fach** schlägt ein Button **Nächstes freies Fach: …** das nächste freie Fach vor; ein Klick übernimmt es. Start auch von der Kundenkarte: **Reifenlager** → **Reifensatz einlagern**. Nach dem Speichern öffnet sich die Satzdetailseite. **Strg+K** bietet **Reifensatz einlagern**. Auf dem Fahrzeug zeigen Chips gelagerter Sätze Lagerplatz und **Wechsel** mit Datum.
+    **Reifensatz einlagern** ist ein Dialog mit den Abschnitten **Satz**, **Messung** und **Lager**: auf dem Telefon als Schritte, am Desktop eine Seite mit Sprungmarken, und ein Button **Einlagern**. Unter **Fach** schlägt ein Button **Nächstes freies Fach: …** das nächste freie Fach vor; ein Klick übernimmt es. Ist das Fach belegt, fragt die App vor dem Speichern nach (**Trotzdem belegen**), auch wenn es gerade erst jemand belegt hat. „Z-1“, „z-01“ und „Z-01“ gelten als dasselbe Fach. Start auch von der Kundenkarte: **Reifenlager** → **Reifensatz einlagern**. Nach dem Speichern öffnet sich die Satzdetailseite. **Strg+K** bietet **Reifensatz einlagern**. Auf dem Fahrzeug zeigen Chips gelagerter Sätze Lagerplatz und **Wechsel** mit Datum.
 
     **Fällig zum Wechsel** gruppiert nach **Heute**, **Morgen**, **Übermorgen**, **Später** und **Ohne Termin**, mit **Dringend** oder **Grenzwertig** und dem Link **Termin** zum Auftrag. Im Planer zeigt der Block Regal und **Dringend**. **Erinnerung senden** zeigt zuerst eine Vorschau. Jeder Kunde bekommt eine E-Mail mit allen ausgewählten Sätzen. Übersprungen werden mit Grund: Kunden mit gebuchtem Termin, mit voller Sperre, in den letzten 14 Tagen erinnerte sowie Kunden ohne E-Mail-Adresse oder Einwilligung.
 
     Fehlt ein Regal, steht **Noch kein Reifenregal angelegt.** und **Lagerort anlegen**. Den Typ **Kundenlager** legen Sie unter [Lagerorte](/settings/storage-locations) an.
   </Accordion>
   <Accordion title="Etikett, Vorbereitung und Suche">
-    Mit **QR-Scan** unter [Reifenlager-Einstellungen](/settings/tyre-storage): **Etikett drucken** (A6, achtstelliger Code) und **Reifenetikett scannen** über **Strg+K**.
+    Mit **QR-Scan** unter [Reifenlager-Einstellungen](/settings/tyre-storage): **Etikett drucken** (A6, achtstelliger Code) und **Reifenetikett scannen** über **Strg+K**. Von Hand gehen Satznummer (**TS-000036** oder **36**) und Code.
 
-    Mit **Morgen vorbereiten**: Seite **Reifen vorbereiten**, Kachel auf dem Dashboard, **Strg+K** → **Reifen vorbereiten öffnen**. **Drucken** listet **Regal · Fach**. Mechaniker mit Leserecht öffnen dieselbe Liste über **Reifen** in der Telefon-Navigation.
+    Mit **Morgen vorbereiten**: Seite **Reifen vorbereiten**, Kachel auf dem Dashboard, **Strg+K** → **Reifen vorbereiten öffnen**. Die Liste zeigt Termine mit Reifenwechsel oder zugeordnetem Satz und nennt den Anlass. Andere Termine mit Rädern im Lager stehen eingeklappt unter **Vielleicht: Räder im Lager**. **Drucken** listet **Regal · Fach**. Liste und Ausdruck nennen je Satz Satznummer und Reifengröße, bei Mischbereifung beide Größen. Wird ein Termin nach dem Bereitstellen storniert oder auf einen späteren Tag verschoben, steht der Satz oben unter **Zurück ins Regal**, bis Sie **Erledigt** wählen. Mechaniker mit Leserecht öffnen dieselbe Liste über **Reifen** in der Telefon-Navigation.
 
-    Die [globale Suche](/workflows/dashboard) findet **Reifensätze** über Satznummer, Etikett, Kennzeichen, FIN und Kundenname.
+    Die [globale Suche](/workflows/dashboard) findet **Reifensätze** über Satznummer, achtstelligen Code, Etikett, Kennzeichen, FIN und Kundenname.
   </Accordion>
   <Accordion title="Gutachten am Kostenvoranschlag">
     Beim Senden des KVAs wird das **Reifengutachten** mit der Version gespeichert und auf der öffentlichen Freigabeseite angezeigt, einschließlich **Reifenfoto**. Siehe [Kostenvoranschläge](/workflows/workshop-estimates).

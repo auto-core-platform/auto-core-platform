@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { deSales } from '@/test/de-sales'
+import { RecordPage } from '@/components/page/RecordPage'
 import * as salesOrdersApi from '@/api/sales-orders'
 import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
@@ -31,6 +32,11 @@ vi.mock('@/api/down-payments', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/down-payments')>()),
   useDownPayments: () => ({ data: [], isLoading: false, error: null }),
 }))
+// Counts how often the frame of the page is drawn.
+vi.mock('@/components/page/RecordPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/page/RecordPage')>()
+  return { ...actual, RecordPage: vi.fn(actual.RecordPage) }
+})
 vi.mock('@/api/sales-orders')
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING', mayInvoice: true }))
 vi.mock('@/access/use-access', () => ({
@@ -291,7 +297,9 @@ describe('SalesOrderDetail create invoice', () => {
   })
 
   it('navigates once when create invoice is requested again before the button can disable', () => {
-    const { result } = renderHook(() => useSalesOrderActions())
+    const { result } = renderHook(() => useSalesOrderActions(), {
+      wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    })
     const order = baseOrder as unknown as SalesOrder
     act(() => {
       result.current.createInvoice(order)
@@ -493,6 +501,18 @@ describe('SalesOrderDetail picked quantity and reset picking', () => {
       </QueryClientProvider>,
     )
   }
+
+  it('AUT-4778: WHEN a price is typed THEN the bar shows the new total and the page around the lines is not drawn again', () => {
+    renderWithConfirm()
+    const price = document.querySelector<HTMLInputElement>('input[id$="price"]')!
+    const net = () => screen.getByTestId('document-totals').textContent
+    fireEvent.change(price, { target: { value: '1' } })
+    const before = net()
+    const drawn = vi.mocked(RecordPage).mock.calls.length
+    fireEvent.change(price, { target: { value: '12' } })
+    expect(net()).not.toBe(before)
+    expect(vi.mocked(RecordPage)).toHaveBeenCalledTimes(drawn)
+  })
 
   it('says per line how much is set aside', () => {
     renderWithConfirm()

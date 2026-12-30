@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
@@ -176,6 +177,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${next.id}`), (route) => route.fulfill({ json: next }))
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
+    await new RecordPagePOM(page).showAllFacts()
     const change = page.getByRole('button', { name: deSales.orders.detail.partiesChange })
     await expect.poll(heightOf(change)).toBeGreaterThanOrEqual(44)
     await change.click()
@@ -390,7 +392,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await page.getByTestId('down-payments').getByRole('link', { name: downPayment.number }).click()
-    await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+    await new InvoicePaymentPOM(page).record.click()
     await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
 
     await page.goto(`/sales/invoices/${draft.id}/edit`)
@@ -665,7 +667,7 @@ async function openOrderFromList(page: Page, options: { patches: Patch[]; failPa
 }
 
 const clickMenuCustomers = async (page: Page) => {
-  await page.getByRole('button', { name: deNav.phoneNav.more }).click()
+  await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
   await page.getByRole('link', { name: deNav.modules.customers }).first().click()
 }
 

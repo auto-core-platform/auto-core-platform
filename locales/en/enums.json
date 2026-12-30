@@ -876,6 +876,8 @@
       "type": "Customer type"
     },
     "workshoporder": {
+      "line_free_of_charge": "Line free of charge",
+      "line_fitment_confirmed": "Fitment checked",
       "key_tag": "Key tag",
       "workshop_note": "Note to the workshop",
       "part_quantity": "Part quantity",
@@ -938,6 +940,8 @@
       "acknowledgement_text": "Acknowledgement text"
     },
     "workshoptasklineitem": {
+      "free_of_charge": "Free of charge",
+      "fitment_confirmed_at": "Fitment checked on",
       "workshop_task_id": "Task",
       "part_execution_status": "Part status",
       "item_no": "Item number",

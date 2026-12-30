@@ -166,6 +166,13 @@
     "pendingPhoto": "Bitte warten Sie, bis die Reifenfotos hochgeladen sind.",
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
+    "wheelCount": {
+      "label": "Anzahl Räder",
+      "option": "{{value}} Räder",
+      "axle": "Welche Achse",
+      "front": "Vorne",
+      "rear": "Hinten"
+    },
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadRequired": "Profiltiefe angeben",
     "treadNotNumber": "Zahl eingeben, z. B. 6,5",
@@ -241,7 +248,12 @@
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
     "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
-    "changeDetails": "ändern"
+    "changeDetails": "ändern",
+    "seasonMismatch": {
+      "title": "Saison weicht ab",
+      "useSet": "Als {{season}} speichern",
+      "keep": "Rad-Saison behalten"
+    }
   },
   "board": {
     "title": "Werkstattboard",
@@ -973,6 +985,13 @@
         "WASH": "Waschplatz"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} braucht den Achsmessstand",
+      "LIFT": "{{type}} braucht eine Hebebühne",
+      "WASH": "{{type}} braucht den Waschplatz",
+      "OTHER": "{{type}} braucht einen anderen Platz",
+      "switch": "Zum passenden Platz wechseln"
+    },
     "page": {
       "title": "Werkstattplaner",
       "previous": "Zurück",
@@ -1080,8 +1099,14 @@
       "duration": "Dauer",
       "durationHours": "{{hours}} h",
       "durationDay": "Ganzer Tag",
-      "durationNeedsStart": "Zuerst Startzeit wählen.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Nächste freie Zeiten",
+        "loading": "Freie Zeiten werden gesucht …",
+        "error": "Freie Zeiten nicht geladen.",
+        "retry": "Erneut suchen",
+        "empty": "Keine freie Zeit gefunden."
+      },
       "pickerlType": "§57a-Begutachtung",
       "pickerlOrderExists": "§57a-Auftrag {{orderNumber}} besteht bereits. Nicht gespeichert.",
       "unknownBayTitle": "Arbeitsplatz nicht verfügbar",
@@ -1102,6 +1127,7 @@
       "more_other": "+{{count}} weitere Sätze"
     },
     "bookingMenu": {
+      "cancelAppointment": "Termin absagen",
       "open": "Aktionen für {{orderNumber}}",
       "openOrder": "Auftrag öffnen",
       "changeMechanic": "Mechaniker ändern",
@@ -1122,11 +1148,35 @@
       "undo": "Rückgängig"
     },
     "extend": {
-      "trigger": "Ende von {{order}} ändern",
+      "trigger": "Dauer von {{order}} ändern",
       "plus30": "+30 Min",
       "plus60": "+1 Std",
       "untilClose": "Bis Betriebsschluss",
-      "plusDay": "+1 Tag"
+      "plusDay": "+1 Tag",
+      "title": "Dauer ändern",
+      "minus30": "−30 Min",
+      "minus30_running": "−30 Min (läuft)",
+      "minus30_overdue": "−30 Min (überfällig)",
+      "minus30_minimum": "−30 Min (mind. 30 Min)",
+      "chooseEnd": "Ende wählen",
+      "endDate": "Enddatum",
+      "endTime": "Endzeit",
+      "save": "Ende speichern",
+      "until": "bis {{time}}",
+      "afterPickup": "Ende liegt nach der zugesagten Abholung ({{time}}).",
+      "endReason": {
+        "missing": "Datum und Zeit eingeben",
+        "unchanged": "Neues Ende wählen",
+        "tooShort": "Mindestens 30 Minuten",
+        "running": "Auftrag läuft: nur späteres Ende"
+      }
+    },
+    "mailPreview": {
+      "show": "Mail anzeigen",
+      "hide": "Mail ausblenden",
+      "loading": "Lädt…",
+      "error": "Vorschau nicht verfügbar.",
+      "empty": "Keine Mail möglich."
     },
     "rescheduleNotice": {
       "title": "Kunde informieren",
@@ -1138,20 +1188,49 @@
       "later": "Später",
       "before": "Alt: {{slot}}",
       "after": "Neu: {{slot}}",
+      "pickup": {
+        "question": "Abholung war {{previous}} zugesagt. Neu: {{next}}?",
+        "adopt": "Neue Abholzeit übernehmen",
+        "adopted": "Abholung neu zugesagt: {{time}}",
+        "loadFailed": "Abholzeit konnte nicht geprüft werden."
+      },
       "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
         "EMAIL": "E-Mail an den Kunden wird gesendet",
         "PHONE": "Anruf beim Kunden vermerkt",
         "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
+      },
+      "reached": "Erreicht",
+      "missed": "Nicht erreicht",
+      "missedKept": "Nicht erreicht: Hinweis bleibt offen",
+      "nothingToTell": "Nichts mehr zu melden",
+      "missing": {
+        "phone": "Keine Telefonnummer hinterlegt",
+        "email": "Keine E-Mail-Adresse hinterlegt"
+      },
+      "blocked": {
+        "NO_CUSTOMER": "Kein Kunde hinterlegt",
+        "NO_CONSENT": "Keine Zustimmung zu E-Mails",
+        "CONSENT_WITHDRAWN": "E-Mail-Zustimmung widerrufen",
+        "PROCESSING_RESTRICTED": "Datenverarbeitung ist eingeschränkt",
+        "NO_ADDRESS": "Keine E-Mail-Adresse hinterlegt",
+        "INVALID_ADDRESS": "E-Mail-Adresse ist ungültig",
+        "VEHICLE_INCOMPLETE": "Marke oder Modell des Fahrzeugs fehlt",
+        "WORKSHOP_INCOMPLETE": "Werkstattdaten sind unvollständig"
       }
     },
     "search": {
-      "placeholder": "Kunde, Kennz., Nr.",
+      "placeholder": "Kunde, Kennz., Tel.",
       "label": "Termine suchen",
       "count_one": "{{count}} Treffer",
       "count_other": "{{count}} Treffer",
-      "none": "Kein Treffer"
+      "none": "Kein Treffer",
+      "outside": "Weitere Termine",
+      "opensOrder": "öffnet Auftrag",
+      "more": "Weitere Treffer – genauer suchen",
+      "searching": "Suche …",
+      "failed": "Nur diese Ansicht durchsucht"
     },
     "peek": {
       "customer": "Kunde",
@@ -1169,7 +1248,10 @@
       "change": "Mechaniker ändern",
       "without": "Ohne Mechaniker",
       "anyway": "Trotzdem verschieben",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "awayDescriptionDuration": "Dauer von {{orderNumber}} trotzdem ändern?",
+      "overlapDescriptionDuration": "Überschneidung mit Auftrag {{other}}. Dauer von {{orderNumber}} trotzdem ändern?",
+      "anywayDuration": "Trotzdem ändern"
     },
     "rows": {
       "label": "Zeilen",
@@ -1192,6 +1274,32 @@
       "closed": "geschlossen",
       "cancel": "Abbrechen",
       "confirm": "Trotzdem planen"
+    },
+    "dayList": {
+      "open": "Tagesliste drucken",
+      "print": "Drucken",
+      "title": "Tagesliste",
+      "back": "Zum Planer",
+      "loading": "Tagesliste wird geladen…",
+      "empty": "Keine Termine an diesem Tag.",
+      "absent": "Abwesend: {{names}}",
+      "nobody": "niemand",
+      "sortLabel": "Sortierung",
+      "sortTime": "Nach Uhrzeit",
+      "sortMechanic": "Nach Mechaniker",
+      "overdue": "Überfällig",
+      "inShop": "In der Werkstatt",
+      "emDash": "—",
+      "columns": {
+        "time": "Uhrzeit",
+        "bay": "Arbeitsplatz",
+        "plate": "Kennzeichen",
+        "vehicle": "Auto",
+        "customer": "Kunde",
+        "concern": "Anlass",
+        "mechanic": "Mechaniker",
+        "pickup": "Abholzeit"
+      }
     }
   },
   "resumeWaitingTasks": {
@@ -1384,6 +1492,22 @@
         "MECHANIC": "Mechaniker"
       }
     },
+    "notFound": {
+      "action": "Nicht gefunden",
+      "title": "{{itemNo}} nicht in {{bin}}",
+      "question": "Wie viele sind da?",
+      "invalid": "Menge ab 0 eingeben",
+      "report": "Melden",
+      "failed": "Melden fehlgeschlagen",
+      "reported": "Gemeldet. Nachzählung {{count}}",
+      "correct": "Bestand auf {{qty}} korrigieren",
+      "corrected": "Bestand korrigiert",
+      "correctFailed": "Korrektur fehlgeschlagen",
+      "note": "Nicht gefunden · Auftrag {{order}} · {{bin}}",
+      "useBin": "{{bin}} nehmen ({{qty}})",
+      "order": "Bestellen",
+      "done": "Fertig"
+    },
     "staged": {
       "search": "Kiste, Auftrag, Mechaniker",
       "empty": "Keine Kisten bereitgelegt.",
@@ -1526,6 +1650,7 @@
       "reject": "Als abgelehnt markieren"
     },
     "editor": {
+      "invoices": "Rechnungen",
       "statusSubmitted": "extern eingereicht",
       "statusApproved": "genehmigt",
       "statusRejected": "abgelehnt",
@@ -3552,6 +3677,15 @@
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "newQtyAria": "Menge der neuen Position",
     "newHoursAria": "Stunden der neuen Position",
+    "lineFree": "kostenlos",
+    "markFree": "Kostenlos",
+    "removeFree": "Kostenlos aufheben",
+    "markFreeAction": "Position kostenlos",
+    "removeFreeAction": "Kostenlos aufheben (Position)",
+    "fitmentNote": "Passung: {{note}}",
+    "confirmFitment": "Passung geprüft",
+    "confirmFitmentAria": "Passung geprüft: {{name}}",
+    "fitmentCheckedOn": "Geprüft am {{date}}",
     "noPrice": "Ohne Preis",
     "belowCost": "Unter Einkaufspreis",
     "newPriceAria": "Einzelpreis der neuen Position",
@@ -3723,8 +3857,11 @@
       "decisionRevokedUnsent": "Entscheidung zu Version {{version}} zurückgenommen, neuer Entwurf angelegt",
       "decisionRevoked": "Entscheidung zurückgenommen, Version {{version}} wartet auf Freigabe"
     },
-    "sendBlocked_one": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Position).",
-    "sendBlocked_other": "Kundenversand ist gesperrt, bis Nullpreis-Positionen und beanspruchte Passgenauigkeit geklärt sind ({{count}} Positionen).",
+    "sendBlocked": "Noch nicht versandbereit",
+    "blockerZeroPrice": "Preis fehlt: {{name}}",
+    "blockerFitment": "Passung prüfen: {{name}}",
+    "blockerMore_one": "{{count}} weitere",
+    "blockerMore_other": "{{count}} weitere",
     "nextSteps": {
       "label": "Nächste Schritte",
       "planAppointment": "Termin planen",
@@ -4481,6 +4618,7 @@
     "savePdf": "PDF speichern",
     "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
+    "lineFree": "kostenlos",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",
@@ -5271,6 +5409,7 @@
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
       "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "callCustomer": "Keine bestätigte E-Mail: Kunde anrufen",
       "notify": "Kunde per E-Mail absagen",
       "message": "Nachricht (optional)",
       "loadingReason": "Wird geladen …",

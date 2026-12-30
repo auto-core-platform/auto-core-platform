@@ -257,6 +257,28 @@ describe('buildWorkshopEstimateDocument', () => {
     },
   );
 
+  it('prints a free line as "kostenlos" instead of an amount (AUT-4775)', () => {
+    const base = buildEstimateSnapshot();
+    const table = linesTable(
+      buildEstimateSnapshot({
+        lines: [
+          {
+            ...base.lines[0],
+            unit_price: '0.00',
+            net: '0.00',
+            tax: '0.00',
+            gross: '0.00',
+            is_free_of_charge: true,
+          },
+        ],
+      }),
+    );
+
+    const cells = table.rows[0]?.cells.join(' | ');
+    expect(cells).toContain('kostenlos');
+    expect(cells).not.toContain('0,00');
+  });
+
   it('takes German presentation labels from pdf.json', () => {
     const de = loadPdfLocaleJson('de');
     const text = textOf(buildEstimateSnapshot({ documentLocale: 'de' }));

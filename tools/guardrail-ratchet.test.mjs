@@ -248,6 +248,17 @@ describe('AUT-924 guardrail ratchets', () => {
     )
   })
 
+  it('moneyRoundingBaselineMayBeIntroducedAndOnlyShrinks', () => {
+    const entry = GROWTH_ALLOWLISTS.find((row) => row.id === 'money-rounding-baseline')
+    const baseline = (mathRound) => JSON.stringify({ files: { 'apps/core-web/src/a.ts': { mathRound } } })
+    const status = (base, head) =>
+      checkAllowlistGrowth({ allowlists: [entry], readBase: () => base, readHead: () => head })[0].status
+
+    assert.equal(status(undefined, baseline(2)), 'activated')
+    assert.equal(status(baseline(2), baseline(1)), 'ok')
+    assert.equal(status(baseline(1), baseline(2)), 'grew')
+  })
+
   it('allowlistGrowthFailsPrefetchAndI18n', () => {
     const entryById = Object.fromEntries(GROWTH_ALLOWLISTS.map((entry) => [entry.id, entry]))
     const cases = [

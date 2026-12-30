@@ -336,6 +336,93 @@ test.describe('Reifenlager', () => {
     }
   })
 
+  test('WHEN a search finds nothing here THEN the match at the other site is named on a phone (AUT-4189)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const hit = { id: 'set-wien', label: 'Winterreifen Octavia', siteName: 'Wien', status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: '02' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/elsewhere'), (route) =>
+      route.fulfill({ json: { activeSiteName: 'Graz', total: 1, data: [hit] } }),
+    )
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin).fill('Gruber')
+    const hint = page.getByTestId('tyre-sets-elsewhere')
+    await expect(hint).toContainText('1 Satz in Wien: Winterreifen Octavia, RL-A · 02')
+    await expectNoPageScroll(page)
+    await testInfo.attach('tyre-search-other-site-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
+  test('due view keeps plate, customer and Regal apart on a tablet (AUT-4173)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const customerName = 'Maximiliane Oberhauser-Steinberger'
+    const row = {
+      ...mockTyreSet,
+      id: 'set-tablet',
+      label: 'Winterräder 17 Zoll',
+      vehiclePlate: 'W-10037T',
+      locationCode: 'RL-A',
+      binLabel: 'M-403',
+      customerName,
+      customerEmail: 'maximiliane.oberhauser-steinberger@example.test',
+      nextWorkshopOrder: { id: 'order-tablet', orderNumber: 'WO-2026-0074', scheduledStartAt: '2026-12-01T08:00:00.000Z' },
+      latestMeasurement: { worstStatus: 'URGENT' },
+    }
+    await page.clock.setFixedTime(new Date('2026-11-30T09:00:00.000Z'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ json: { data: [row] } }),
+    )
+
+    const layouts = [
+      { shot: 'tablet-de-768', width: 768, height: 1024, collapsed: true, oneRow: false },
+      { shot: 'tablet-de-1024', width: 1024, height: 768, collapsed: false, oneRow: false },
+      { shot: 'tablet-rail-de-1024', width: 1024, height: 768, collapsed: true, oneRow: false },
+      { shot: 'one-row-de-1440', width: 1440, height: 900, collapsed: false, oneRow: true },
+    ]
+    for (const { shot, width, height, collapsed, oneRow } of layouts) {
+      // Init scripts run in the order added, so the latest sidebar choice wins.
+      await page.addInitScript((value) => window.localStorage.setItem('acp:sidebar-collapsed', value), String(collapsed))
+      await page.setViewportSize({ width, height })
+      await corePage.navigate('/workshop/tyre-storage?view=due')
+      const item = page.getByRole('listitem').filter({ hasText: customerName })
+      const plate = item.getByRole('link', { name: 'W-10037T' })
+      const customer = item.getByText(customerName)
+      const place = item.getByText('RL-A · M-403')
+      await expect(place).toBeVisible()
+      await waitForRouteFade(page)
+      const [plateBox, customerBox, placeBox, phoneBox] = await Promise.all(
+        [plate, customer, place, item.getByRole('link', { name: '+43123456789' })].map(async (target) => {
+          const box = await target.boundingBox()
+          expect(box).not.toBeNull()
+          return box!
+        }),
+      )
+      // Name block left of the Regal; the phone is below it on two lines, beside it on one row.
+      expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(customerBox.x + customerBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(phoneBox.y >= customerBox.y + customerBox.height).toBe(!oneRow)
+      if (oneRow) expect(phoneBox.x).toBeGreaterThanOrEqual(placeBox.x + placeBox.width)
+      expect(plateBox.height).toBe(44)
+      expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await customer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await testInfo.attach(`tyre-due-${shot}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    }
+    expect(errors).toEqual([])
+  })
+
   test.describe('season-swap reminder from the due view (AUT-2100)', () => {
     const reminder = DE_INVENTORY.tyreStorage.list.due.reminder
 
@@ -663,6 +750,45 @@ test.describe('Reifenlager', () => {
     // Nothing was picked, so the API keeps the stored value.
     expect(checkIns).toHaveLength(1)
     expect(checkIns[0]).not.toHaveProperty('rimType')
+    expect(flowErrors).toEqual([])
+  })
+
+  test('AUT-4181: WHEN a set with a staggered fitment and a summer wheel is stored again THEN both axles show and the dialog asks before saving', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const checkIns = await mockBinCheckIn(page, { occupied: false })
+    for (const [path, body] of [['/api/me/sites', []], ['/api/saved-views', []], ['/api/tyre-sets/settings', {}], ['/api/tyre-sets/by-vehicle/veh-1', { data: [] }], ['/api/tyre-sets/tyre-set-1/tyre-measurements/media', []]] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+    }
+    const staggered = {
+      ...mockTyreSet,
+      status: 'RETURNED',
+      locationId: null,
+      brand: 'Conti · Michelin',
+      dimension: '205/55 R16 · 225/50 R17',
+      latestMeasurement: {
+        ...measurement,
+        wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: wheel.position === 'RL' ? 'SUMMER' : 'WINTER' })),
+      },
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) => route.fulfill({ json: staggered }))
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByTestId('tyre-set-axle-spec')).toHaveText('VA Conti 205/55 R16 · HA Michelin 225/50 R17')
+    await expect(page.getByTestId('tyre-set-season-mismatch')).toBeVisible()
+    await expectNoPageScroll(page)
+
+    const dialog = await openReEinlagernWithBin(page, 'R-07')
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    const question = page.getByRole('alertdialog', { name: deWorkshop.tyreReport.seasonMismatch.title })
+    await expect(question).toBeVisible()
+    expect(checkIns).toHaveLength(0)
+    await testInfo.attach('aut-4181-season-mismatch-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await question.getByRole('button', { name: deWorkshop.tyreReport.seasonMismatch.keep }).click()
+    await expect.poll(() => checkIns.length).toBe(1)
+    expect(checkIns[0]).toMatchObject({ confirmSeasonMismatch: true })
     expect(flowErrors).toEqual([])
   })
 
@@ -1388,6 +1514,9 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
     }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/elsewhere'), (route) =>
+      route.fulfill({ json: { activeSiteName: 'Graz', total: 0, data: [] } }),
+    )
     const consoleErrors: string[] = []
     const pageErrors: string[] = []
     const failedResponses: string[] = []

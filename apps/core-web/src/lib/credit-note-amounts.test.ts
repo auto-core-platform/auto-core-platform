@@ -88,4 +88,14 @@ describe('quantity preview after an amount credit', () => {
     expect(previewLineGross('2', deposit)).toBe(-120)
     expect(previewLineGross('1', { ...deposit, remainingNet: '-30.00', remainingTax: '-6.00' })).toBe(-36)
   })
+
+  // Server: net 0.29 / 2 = 0.145 -> 0.15, VAT 0.06 / 2 = 0.03 (0.29 at 19 % is 0.06 VAT).
+  it.each([
+    ['a line', '', 0.18],
+    ['a negative line', '-', -0.18],
+  ])('rounds half of %s of 0,29 net half up like the server', (_name, sign, gross) => {
+    const amounts = { originalNet: `${sign}0.29`, originalTax: `${sign}0.06`, remainingNet: `${sign}0.29`, remainingTax: `${sign}0.06` }
+    const half = { ...amounts, originalQuantity: '1', remainingQuantity: '1.000', remainingGross: `${sign}0.35` }
+    expect(previewLineGross('0,5', half)).toBe(gross)
+  })
 })

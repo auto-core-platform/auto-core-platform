@@ -29,13 +29,23 @@ Owners, administrators, and advisors can check sets in and out. Mechanics search
   </Step>
 </Steps>
 
-Wheel positions are **Front left**, **Front right**, **Rear left**, and **Rear right**. **Record spare wheel** adds the fifth wheel if needed. **Copy brand, model and size to all wheels** copies only those details, not tread readings.
+Wheel positions are **Front left**, **Front right**, **Rear left**, and **Rear right**. In the **Store tyre set** dialog, choose **2 wheels**, **4 wheels** (preselected) or **5 wheels** (with spare) at the top of the measurement, and **Front** or **Rear** for two wheels; count, tags and receipt follow that choice. In the other measurement dialogs, **Record spare wheel** adds the fifth wheel if needed. **Copy brand, model and size to all wheels** copies only those details, not tread readings.
 
 <Warning>
 You cannot check in the same tyres twice without checking them out in between. Move actions do not record tyre measurements.
 </Warning>
 
 When [tyre storage settings](/en/settings/tyre-storage) hold a **Storage fee**, the check-in dialog offers **Storage fee … on order** (ticked by default) once an order is chosen and a fee is open for the set. Untick it to skip the line. A fee covers the stay from check-in to the next swap (a check-in within 30 days before the swap date counts for the coming season). The next one is open only if the set is still stored after the swap date plus the grace period. On a booked order (with an appointment, not started yet), choose the set under **Set to take out** (**Choose set**): only this set goes on the pick slip. A season match alone is not enough. **Wheel swap** hands a set out and stores the removed set in one dialog (**Set to hand out**, **Removed set**, **Book wheel swap**).
+
+## Worn or old tyres
+
+If the tread is too low or the tyres are too old, the set page shows **Replace tyres recommended** after storing; **Check out** and **Wheel swap** show the same notice in their dialog. From there:
+
+- **Call: …** dials the stored number.
+- **Quote new tyres** opens a new quote for the customer; season and size are in **Internal Notes**.
+- **Customer informed** stores the date on the set (**Customer informed on …**). A change of owner clears it.
+
+In the list, the **Condition** filter shows sets with **Tread too low** or **Tyres too old** (disposed sets excluded).
 
 ## Measure tyres on a workshop order
 
@@ -76,18 +86,18 @@ On the workshop order, **Take tyre photo** stores the photo for that wheel posit
   <Accordion title="List, filters and check-in">
     The **Tyre storage** list shows **Rack / Bin**. **Filters** collapses the filters; the address remembers plate, view, season, status, location, customer and due dates. Scrolling loads more rows (up to **2,000**). Status **On Vehicle** filters sets that are not on a rack. After check-out the card shows the check-out date and hides rack, location and stored-since.
 
-    **Store tyre set** is one dialog with sections **Set**, **Measurement**, and **Storage**: steps on the phone, one page with anchors on desktop, and a single **Check in** button. Under **Bin**, a **Next free bin: …** button suggests the next free bin; a click fills it in. You can also start from the customer card: **Tyre storage** → **Store tyre set**. After saving, the tyre set detail opens. **Ctrl+K** offers **Store tyre set**. On the vehicle, chips for stored sets show the bin and **Swap** with the date.
+    **Store tyre set** is one dialog with sections **Set**, **Measurement**, and **Storage**: steps on the phone, one page with anchors on desktop, and a single **Check in** button. Under **Bin**, a **Next free bin: …** button suggests the next free bin; a click fills it in. If the bin is occupied, the app asks before saving (**Use anyway**), even if someone took it just now. "Z-1", "z-01", and "Z-01" count as the same bin. You can also start from the customer card: **Tyre storage** → **Store tyre set**. After saving, the tyre set detail opens. **Ctrl+K** offers **Store tyre set**. On the vehicle, chips for stored sets show the bin and **Swap** with the date.
 
     **Due for swap** groups by **Today**, **Tomorrow**, **Day after tomorrow**, **Later** and **No appointment**, with **Urgent** or **Borderline** and an **Appt.** link to the order. Planner blocks show the rack and **Urgent**. **Send reminder** shows a preview first. Each customer gets one email listing all selected sets. Skipped with a reason: customers with a booked appointment, with a full block, reminded within the last 14 days, and customers without an email address or consent.
 
     With no rack, the picker says **No tyre rack created yet.** and **Create location**. Create type **Customer storage** under [Storage locations](/en/settings/storage-locations).
   </Accordion>
   <Accordion title="Label, prepare list and search">
-    With **QR scan** under [Tyre storage settings](/en/settings/tyre-storage): **Print tag** (A6, eight-character code) and **Scan tyre label** from **Ctrl+K**.
+    With **QR scan** under [Tyre storage settings](/en/settings/tyre-storage): **Print tag** (A6, eight-character code) and **Scan tyre label** from **Ctrl+K**. By hand, both the set number (**TS-000036** or **36**) and the code work.
 
-    With **Prepare tomorrow**: page **Prepare tyres**, a dashboard tile, and **Ctrl+K** → **Open tyre preparation**. **Print** lists **Rack · Bin**. Mechanics who can read sets open the same list from **Tyres** in the phone navigation.
+    With **Prepare tomorrow**: page **Prepare tyres**, a dashboard tile, and **Ctrl+K** → **Open tyre preparation**. The list shows appointments with a tyre change or an assigned set and names the reason. Other appointments with wheels in storage sit collapsed under **Maybe: wheels in storage**. **Print** lists **Rack · Bin**. List and printout name each set’s number and tyre size, both sizes for mixed fitment. If an appointment is cancelled or moved to a later day after preparing, the set appears on top under **Back to the rack** until you choose **Done**. Mechanics who can read sets open the same list from **Tyres** in the phone navigation.
 
-    [Global search](/en/workflows/dashboard) finds **Tyre sets** by set number, label, plate, VIN and customer name.
+    [Global search](/en/workflows/dashboard) finds **Tyre sets** by set number, eight-character code, label, plate, VIN and customer name.
   </Accordion>
   <Accordion title="Report on the estimate">
     Sending an estimate freezes the **Tyre report** with that version and shows it on the public approval page, including **Tyre photo**. See [Estimates](/en/workflows/workshop-estimates).

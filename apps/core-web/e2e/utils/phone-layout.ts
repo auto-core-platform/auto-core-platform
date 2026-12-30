@@ -43,6 +43,12 @@ export async function expectNoPageScroll(page: Page) {
   expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
 }
 
+/** AUT-4781: when a record opens at 390 x 844, the card with its lines starts in the upper part of the screen. `line` is something inside the first line. */
+export async function expectWorkStartsHigh(page: Page, line: Locator, max = 300) {
+  const card = page.getByTestId('document-main').locator('> *').filter({ has: line }).first()
+  await expect.poll(async () => Math.round((await card.boundingBox())?.y ?? Infinity), { message: 'start of the card with the lines' }).toBeLessThanOrEqual(max)
+}
+
 /** Every select and input in `scope` sits inside its own card (the nearest rounded, bordered box), never past its edge. */
 export async function controlsOutsideTheirCard(scope: Locator): Promise<string[]> {
   return scope.evaluate((root) =>

@@ -101,6 +101,8 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,
+          fitment_confirmed_at: true,
+          free_of_charge: true,
           package_version_id: true,
         },
       },
@@ -483,7 +485,7 @@ export class WorkshopEstimateSendProposeService {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
         message:
-          'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+          'The estimate cannot be sent until every line has a price and fitment is checked.',
         blockers: sendBlockers,
       });
     }

@@ -8,6 +8,7 @@ import { ReceivablesFilterBar } from '@/components/finance/receivables-filter-ba
 
 const state = vi.hoisted(() => ({ visible: false }))
 vi.mock('./use-dunning-visible', () => ({ useDunningVisible: () => state.visible }))
+vi.mock('../use-receivables-scope', () => ({ useReceivablesScope: () => ({ sites: [], companies: [] }) }))
 
 describe('dunning in the open items', () => {
   beforeAll(async () => {

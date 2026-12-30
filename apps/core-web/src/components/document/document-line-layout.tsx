@@ -21,7 +21,7 @@ export const LINE_NUMBER_INSET = 'line-table:pr-[7px]'
 
 /** Height and look of a field in a line; in the quiet table it has a frame only on hover, on focus and with an error. */
 export const LINE_FIELD =
-  'min-h-11 line-table:h-9 line-table:px-1.5 line-table:py-0 line-table:pointer-fine:min-h-9 line-quiet:h-8 line-quiet:pointer-fine:min-h-8 line-quiet:border-transparent line-quiet:bg-transparent line-quiet:shadow-none line-quiet:hover:border-input line-quiet:focus:border-input line-quiet:aria-invalid:border-destructive'
+  'min-h-11 px-2 line-table:h-9 line-table:px-1.5 line-table:py-0 line-table:pointer-fine:min-h-9 line-quiet:h-8 line-quiet:pointer-fine:min-h-8 line-quiet:border-transparent line-quiet:bg-transparent line-quiet:shadow-none line-quiet:hover:border-input line-quiet:focus:border-input line-quiet:aria-invalid:border-destructive'
 
 /** Plain content on the height of the fields next to it. */
 export const LINE_TEXT = 'flex min-h-11 items-center line-table:pointer-fine:min-h-9 line-quiet:pointer-fine:min-h-8'

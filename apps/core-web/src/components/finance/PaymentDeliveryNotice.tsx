@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { PaymentDeliveryPhase } from '@/api/payment-delivery'
+import { useSideButton } from '@/components/document/use-side-button'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
 type Props = {
   phase: PaymentDeliveryPhase | undefined
@@ -18,6 +20,7 @@ export function PaymentDeliveryNotice({ phase, onCancel }: Props) {
 
 function DeliveryMessage({ phase, onCancel }: Props & { phase: 'offline' | 'checking' }) {
   const { t } = useTranslation('finance')
+  const { isSide, button } = useSideButton()
   const mountedRef = useRef(false)
   const cancelRef = useRef(() => {})
 
@@ -43,14 +46,14 @@ function DeliveryMessage({ phase, onCancel }: Props & { phase: 'offline' | 'chec
   return (
     <div
       role="status"
-      className="flex max-w-sm flex-col items-end gap-1 text-right text-sm max-sm:max-w-none max-sm:items-stretch max-sm:text-left"
+      className={cn('flex flex-col gap-1 text-sm', isSide ? 'items-start' : 'max-w-sm items-end text-right max-sm:max-w-none max-sm:items-stretch max-sm:text-left')}
     >
       <p>{t(`settlement.delivery.${phase}`)}</p>
       {phase === 'offline' ? (
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
+          {...button}
           data-action-exempt="ui-state"
           onClick={() => cancelRef.current()}
         >

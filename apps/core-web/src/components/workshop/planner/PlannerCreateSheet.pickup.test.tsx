@@ -64,7 +64,7 @@ describe('PlannerCreateSheet promised pickup (AUT-4130)', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
     await ensureNamespaceLoaded('workshop')
-    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'ready', bookings: [], employeesAway: [], retry: vi.fn() })
+    vi.mocked(usePlannerSlotDayData).mockReturnValue({ status: 'ready', bookings: [], employeesAway: [], onlineRequests: [], retry: vi.fn() })
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(workshopApi.useWorkshopResources).mockReturnValue({ data: { mechanics: [], bays: [] } } as never)
     for (const hook of [workshopApi.useWorkshopOrder, workshopApi.useWorkshopOrders, workshopApi.useWorkshopSearch]) {

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { ReceivablesDunningFilters } from './dunning/receivables-dunning-filters'
 import { useDunningVisible } from './dunning/use-dunning-visible'
+import { ReceivablesScopeFilters } from './receivables-scope-filters'
 import { ReceivablesSearchField } from './receivables-search-field'
 
 const ALL = 'all'
@@ -59,6 +60,7 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
   return (
     <div role='group' aria-label={t('receivables.filters.region')} className='flex flex-wrap items-start gap-2'>
       <ReceivablesSearchField key={resets} value={filter.search ?? ''} onChange={onSearchChange} />
+      <ReceivablesScopeFilters filter={filter} onPatch={patch} />
       <Button
         type='button'
         variant={filter.overdueOnly ? 'default' : 'outline'}
@@ -76,6 +78,16 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
         onClick={() => patch({ creditOnly: filter.creditOnly ? undefined : true })}
       >
         {t('receivables.filters.creditOnly')}
+      </Button>
+      <Button
+        type='button'
+        variant={filter.followUpDue ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={Boolean(filter.followUpDue)}
+        data-action-exempt='ui-state'
+        onClick={() => patch({ followUpDue: filter.followUpDue ? undefined : true })}
+      >
+        {t('receivables.filters.followUpDue')}
       </Button>
       <Select
         value={filter.customerType ?? ALL}

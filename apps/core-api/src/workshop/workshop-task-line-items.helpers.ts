@@ -813,6 +813,18 @@ function lineTaxFields(item: SubmittedLineItem) {
   };
 }
 
+/** AUT-4775: a copied line keeps the free mark; a price or a fee never carries it. */
+function newLineFreeColumns(
+  item: PricedSubmittedLine,
+  lineType: WorkshopLineItemType,
+): { free_of_charge?: true } {
+  const free =
+    item.isFreeOfCharge &&
+    item.unitPrice === 0 &&
+    lineType !== WorkshopLineItemType.FEE;
+  return free ? { free_of_charge: true } : {};
+}
+
 export function buildNewTaskLineItemRecord(
   tenantId: string,
   taskId: string,
@@ -851,6 +863,7 @@ export function buildNewTaskLineItemRecord(
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     standard_time_source: isLabor ? (item.standardTimeSource ?? null) : null,
     ...(isLabor && item.isFixedPrice ? { is_fixed_price: true } : {}),
+    ...newLineFreeColumns(item, lineType),
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
     cost_bearer: item.costBearer ?? null,

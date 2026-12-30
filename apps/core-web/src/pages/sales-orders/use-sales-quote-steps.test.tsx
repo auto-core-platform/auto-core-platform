@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,11 +9,14 @@ import type { SalesOrder } from '@/api/types'
 import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { i18n } from '@/lib/i18n'
 import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
 import { salesOrderMainAction } from './sales-order-main-action'
-import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
+import { SalesOrderLiveTotals, useSalesOrderMainAction } from './SalesOrderTotalsBar'
+import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
+import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesQuoteSteps } from './use-sales-quote-steps'
 import { registerOrderFlush } from './sales-order-edit-flush'
 import { summarizeTax } from './sales-order-tax'
@@ -49,35 +53,47 @@ const expired = () => {
   return { quote_valid_until: day.toISOString() }
 }
 
-/** The title line as the page builds it. */
-function Header({ order, blocked = false }: { order: SalesOrder; blocked?: boolean }) {
-  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={order.order_number} actions={useSalesQuoteSteps(order, blocked)}>lines</RecordPage>
+/** Only the quote steps, as an order would get them. */
+function QuoteStepsOnly({ order }: { order: SalesOrder }) {
+  return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={order.order_number} actions={useSalesQuoteSteps(order)}>lines</RecordPage>
 }
 
-/** Header and totals bar as the page puts them: converting is the main action of the page (AUT-4741). */
-const renderActions = (order: SalesOrder, pending = false) => {
+/** The frame with every step as the page puts them: converting is the main action (AUT-4741). */
+function Page({ order, pending }: { order: SalesOrder; pending: boolean }) {
+  const access = accessForRole(auth.role)
   const may = { update: auth.role === 'SALES', invoice: false, purchase: false, openSupplierOrder: false, takePayment: false }
   const next = salesOrderMainAction({
     status: order.status, invoiceStatus: null, outstanding: 'none', loading: false, hasItems: true, downPaymentOpen: false,
     supply: 'available', anyInStock: true, orderable: false, may,
   })
   const none = vi.fn()
-  render(
-    <MemoryRouter>
-      <Header order={order} blocked={pending} />
-      <SalesOrderTotalsBar
-        order={order}
-        totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
-        actions={{
-          next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
-          checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: order, context: { run: none }, reason: null },
-          onCreateInvoice: none, onCreatePartialInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
-        }}
-      />
-      <EntityActionConfirmHost />
-    </MemoryRouter>,
+  const checkout: SalesOrderCheckoutStep = {
+    loading: false, offered: false, walkIn: false, reason: null, opened: null, close: none, access, record: order, context: { run: none },
+    action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')),
+  }
+  const mainAction = useSalesOrderMainAction(order, {
+    next, checkout, supply: { kind: 'available' }, confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
+    linesBlock: pending ? 'saving' : null, onCreateInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
+  })
+  const { actions } = useSalesOrderSteps(order, {
+    next, checkout, pending, busy: false, advancing: false, editorBlocked: pending, onCreateInvoice: none, onCreatePartialInvoice: none,
+  })
+  return (
+    <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={order.order_number} status={order.status} actions={actions} mainAction={mainAction} totals="live">
+      <SalesOrderLiveTotals order={order} totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }} outstanding="none" />
+    </RecordPage>
   )
 }
+
+const renderActions = (order: SalesOrder, pending = false) =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Page order={order} pending={pending} />
+        <EntityActionConfirmHost />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
 
 const button = (name: string) => screen.queryByRole('button', { name })
 const moreButton = () => button(deSales.orders.detail.moreActions)
@@ -97,13 +113,36 @@ describe('useSalesQuoteSteps (AUT-3370)', () => {
     vi.mocked(fetchSalesQuotePdf).mockReset()
     step.mockResolvedValue({ recipient: 'kunde@example.com' })
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 
   it('WHEN the quote is open THEN PDF, e-mail, convert and reject are offered', () => {
     renderActions(quote())
     for (const name of [text.pdf, text.convert]) expect(button(name)).toBeEnabled()
     openMenu()
     for (const name of [text.send, text.reject]) expect(entry(name)).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('WHEN the quote is open THEN converting is the main button of the bar, and Ctrl+Enter asks for it', () => {
+    renderActions(quote())
+    expect(within(screen.getByTestId('document-totals')).getAllByRole('button')).toEqual([button(text.convert)])
+    expect(button(text.convert)).toHaveClass('bg-primary')
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(text.convertConfirm)
+    expect(step).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: deSales.shared.cancel }))
+    expect(step).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the window is a phone THEN "⋯" holds every quote step but converting', () => {
+    vi.stubGlobal('innerWidth', 390)
+    renderActions(quote())
+    expect(within(screen.getByTestId('document-totals')).getAllByRole('button')).toEqual([button(text.convert)])
+    openMenu()
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([text.send, text.reject, text.pdf])
   })
 
   it('WHEN a step runs THEN header and bar are locked together', () => {
@@ -114,8 +153,15 @@ describe('useSalesQuoteSteps (AUT-3370)', () => {
     for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')
   })
 
+  it.each([[false, 4], [true, 0]])('WHEN a step runs: %s THEN Cmd+K offers %i steps', (value, count) => {
+    running.value = value
+    renderActions(quote())
+    const { result } = renderHook(() => useCurrentRecordActions({ entity: 'sales_order', id: 'so-1' }))
+    expect(result.current).toHaveLength(count)
+  })
+
   it('WHEN the record is an order THEN no quote action is shown', () => {
-    render(<MemoryRouter><Header order={quote({ status: 'DRAFT' })} /></MemoryRouter>)
+    render(<MemoryRouter><QuoteStepsOnly order={quote({ status: 'DRAFT' })} /></MemoryRouter>)
     expect(screen.queryAllByRole('button')).toEqual([])
   })
 

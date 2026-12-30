@@ -2,7 +2,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import type { Prisma, TyreSet } from '@prisma/client';
 
 /** AUT-4161: who a set belongs to versus who it is handled for. */
@@ -81,7 +81,8 @@ export async function reassignTyreSetOwner(
       site_id: input.siteId,
       customer_id: input.fromCustomerId,
     },
-    data: { customer_id: input.toCustomerId },
+    // The new owner was never told anything about these tyres (AUT-4196).
+    data: { customer_id: input.toCustomerId, customer_informed_at: null },
   });
   if (updated.count === 0) {
     throw new ConflictException({ code: 'TYRE_SET_STATE_CHANGED' });
@@ -139,12 +140,15 @@ export async function loadOwnerChangeNames(
     },
     select: {
       id: true,
+      type: true,
       first_name: true,
       last_name: true,
       company_name: true,
     },
   });
-  const names = new Map(customers.map((c) => [c.id, customerLabel(c)]));
+  const names = new Map(
+    customers.map((c) => [c.id, customerNameWithContact(c)]),
+  );
   return new Map(
     changes.map((event) => [
       event.id,

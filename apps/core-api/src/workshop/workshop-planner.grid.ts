@@ -9,6 +9,7 @@ import type {
   PlannerEmployeeAwayDto,
   PlannerGridResponseDto,
   PlannerHolidayDto,
+  PlannerMechanicDayDto,
   PlannerOnlineRequestDto,
   PlannerTyreSetDto,
 } from './dto/workshop-planner.dto.js';
@@ -18,6 +19,10 @@ import {
   buildUnassignedOrders,
   type PlannerBookableOrder,
 } from './workshop-planner.bookings.js';
+import {
+  withBayRequirements,
+  type BayBoundType,
+} from './workshop-planner.bay-requirement.js';
 import type { BookingHoldWindow } from './workshop-booking-holds.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import { eachLocalDate, formatUtcDate } from './workshop-planner.time.js';
@@ -63,8 +68,11 @@ export type PlannerGridInput = {
   /** Verified online holds in the range; shown as "online request" blocks. */
   holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
+  mechanicDays?: PlannerMechanicDayDto[];
   /** Request time; decides which floor orders are overdue. */
   now?: Date;
+  /** Appointment types that need a bay kind (AUT-4141). */
+  appointmentTypes?: BayBoundType[];
   /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>;
 };
@@ -90,11 +98,15 @@ export function buildPlannerGrid(
     ),
     employeesAway: input.leaveRequests.map(toEmployeeAway),
     // Overdue floor orders are loaded without a range filter; only those that touch the range are shown.
-    bookings: buildPlannerBookings(
+    bookings: withBayRequirements(
+      buildPlannerBookings(
+        input.orders,
+        unscheduledWindow,
+        input.tyreSetsByVehicle,
+        input.now,
+      ),
       input.orders,
-      unscheduledWindow,
-      input.tyreSetsByVehicle,
-      input.now,
+      input.appointmentTypes,
     ).filter((booking) =>
       windowOverlaps(
         {
@@ -104,6 +116,7 @@ export function buildPlannerGrid(
         range,
       ),
     ),
+    mechanicDays: input.mechanicDays ?? [],
     onlineRequests: input.holds.map(toOnlineRequest),
     unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),
     unassignedTotal: input.unassignedTotal ?? 0,

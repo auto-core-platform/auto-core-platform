@@ -84,7 +84,7 @@ function Statement({ saleId, state }: { saleId: string; state: TradeInValueState
   // A value agreed before the invoice is already printed on it: there is nothing to state.
   const booked = state.revaluations.some((entry) => entry.status === 'APPLIED' && entry.invoiced)
   if (state.sale_status !== 'INVOICED' || state.invoice_number === null || !booked) return null
-  return <TradeInStatement saleId={saleId} invoiceNumber={state.invoice_number} openAmount={state.open_amount} />
+  return <TradeInStatement saleId={saleId} invoiceNumber={state.invoice_number} openAmount={state.open_amount} loanAmountMissing={state.loan_amount_missing} />
 }
 
 function CardBody({ saleId, state, ...apply }: { saleId: string; state: TradeInValueState } & TradeInApplyHooks) {
