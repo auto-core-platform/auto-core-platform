@@ -20,6 +20,8 @@ export type ReceivablesFilter = {
   /** AUT-1085: only with dunning enabled; otherwise dropped. */
   dunningLevel?: number;
   dunningBlocked?: boolean;
+  /** AUT-4207: only customers with a resubmission day of today or earlier. */
+  followUpDue?: boolean;
 };
 
 /**

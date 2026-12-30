@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiProduces,
@@ -26,6 +27,11 @@ import {
   ReceivablesSummaryDto,
 } from './receivables.dto.js';
 import { ReceivablesService } from './receivables.service.js';
+import {
+  ReceivableContactDto,
+  RecordReceivableContactDto,
+} from './receivable-contact.dto.js';
+import { ReceivableContactService } from './receivable-contact.service.js';
 import {
   CustomerAdvancesDto,
   PayBackCustomerAdvanceDto,
@@ -45,6 +51,7 @@ export class ReceivablesController {
     private readonly receivables: ReceivablesService,
     private readonly vehicleDeposits: VehicleDepositsService,
     private readonly customerAdvances: CustomerAdvancesService,
+    private readonly contacts: ReceivableContactService,
   ) {}
 
   @Get()
@@ -57,6 +64,16 @@ export class ReceivablesController {
   @ApiOkResponse({ type: ListReceivableCustomersResponseDto })
   customers(@Query() query: ListReceivableCustomersQueryDto) {
     return this.receivables.customers(query);
+  }
+
+  /** AUT-4207: result, note and resubmission day of a collection call. */
+  @Post('customers/:customerId/contacts')
+  @ApiCreatedResponse({ type: ReceivableContactDto })
+  recordContact(
+    @Param('customerId') customerId: string,
+    @Body() dto: RecordReceivableContactDto,
+  ): Promise<ReceivableContactDto> {
+    return this.contacts.record(customerId, dto);
   }
 
   @Get('summary')

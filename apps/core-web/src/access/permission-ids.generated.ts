@@ -88,6 +88,7 @@ export type PermissionId =
   | 'finance.dunning.settings.update'
   | 'finance.gross_profit.read'
   | 'finance.lock_date.advance'
+  | 'finance.receivables.contact.create'
   | 'finance.receivables.read'
   | 'finance.revenue_group.create'
   | 'finance.revenue_group.read'

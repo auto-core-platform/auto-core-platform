@@ -32,6 +32,10 @@ import {
   type FormatDate,
 } from './invoice-pdf.content.js';
 import {
+  rowsByWarrantyClaim,
+  warrantyClaimRows,
+} from './invoice-pdf.warranty-claims.js';
+import {
   amountDueAfterOffset,
   type InvoiceSnapshot,
 } from './invoice-snapshot.js';
@@ -267,6 +271,7 @@ function metaBlock(parts: Parts): TypstBlock {
       ...supplyRows(parts),
       ...orderNumberRows(parts),
       ...payerReferenceRows(parts),
+      ...warrantyClaimRows(snapshot, copy),
       ...(terms ? [field(copy.t('invoice.paymentTermsLabel'), terms)] : []),
     ],
   };
@@ -416,7 +421,7 @@ function itemsTable(parts: Parts): TypstBlock {
       },
       { label: copy.t('invoice.totalHeader'), width_mm: 28, align: 'right' },
     ],
-    rows: snapshot.items.map((item) => ({
+    rows: rowsByWarrantyClaim(snapshot, copy, (item) => ({
       cells: [
         descriptionText(parts, item),
         quantityText(parts, item),

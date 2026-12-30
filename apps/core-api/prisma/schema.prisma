@@ -118,6 +118,7 @@ model Tenant {
   vehicleInspectionRecords         VehicleInspectionRecord[]
   vehicle_mileage_entries          VehicleMileageEntry[]
   pickerlContactLogs               PickerlContactLog[]
+  collection_contacts CustomerCollectionContact[]
   followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
   inspectionSourceConnections      InspectionSourceConnection[]
@@ -631,6 +632,7 @@ model TenantMember {
   roleAssignments       TenantMemberRoleAssignment[]
   siteMemberships       SiteMembership[]
   pickerlContactLogs    PickerlContactLog[]
+  collection_contacts CustomerCollectionContact[]
   followUpEntries       FollowUpEntry[]
   staffTasksAssigned    StaffTask[]            @relation("StaffTaskAssignee")
   pickerlHiddenVehicles PickerlHiddenVehicle[]
@@ -4304,6 +4306,7 @@ model Customer {
   vehicle_parties            VehicleParty[]
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
+  collection_contacts        CustomerCollectionContact[]
   dunning_block              CustomerDunningBlock?
   merged_sources             CustomerMerge[]
   erasure_requested_at          DateTime?
@@ -13048,4 +13051,32 @@ model VehicleDocument {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, vehicle_id])
   @@map("vehicle_documents")
+}
+
+enum CollectionContactOutcome {
+  REACHED
+  NO_ANSWER
+  PAYMENT_PROMISED
+  INVOICE_NOT_RECEIVED
+}
+
+/// AUT-4207: append-only collection calls about the open items of a customer. The latest entry of a customer is
+/// the current one and carries the open resubmission day. Read only with `finance.receivables.read`.
+model CustomerCollectionContact {
+  id              String                   @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                   @relation(fields: [tenant_id], references: [id])
+  customer_id     String
+  customer        Customer                 @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Cascade)
+  outcome         CollectionContactOutcome
+  note            String?                  @db.VarChar(500)
+  follow_up_on    DateTime?                @db.Date
+  actor_member_id String?
+  actor_member    TenantMember?            @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at      DateTime                 @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, customer_id, created_at])
+  @@index([tenant_id, actor_member_id])
+  @@map("customer_collection_contacts")
 }

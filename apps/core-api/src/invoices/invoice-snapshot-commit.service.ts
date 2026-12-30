@@ -29,6 +29,7 @@ import { assertPdfRenderableText } from '../pdf-typst/typst-snapshot.js';
 import { buildInvoiceDocument } from './invoice-pdf.document.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
 import { loadInvoiceDocumentReferences } from './invoice-document-references.helpers.js';
+import { loadInvoiceWarrantyClaims } from './invoice-warranty-claims.js';
 import {
   payerReferenceOf,
   type PayerReferenceOrder,
@@ -323,7 +324,13 @@ export class InvoiceSnapshotCommitService {
       commitmentContext.authorizedSiteIds,
       invoice,
     );
+    const warrantyClaims = await loadInvoiceWarrantyClaims(
+      tx,
+      tenantId,
+      invoice,
+    );
     const snapshot = buildInvoiceSnapshotV2({
+      warrantyClaims,
       orderingCustomer,
       documentReferences,
       payerReference: payerReferenceOf(invoice),

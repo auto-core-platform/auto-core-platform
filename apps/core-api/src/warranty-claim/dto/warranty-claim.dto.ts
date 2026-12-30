@@ -19,6 +19,7 @@ import {
   WarrantyClaimStatus,
   WarrantyClaimType,
   WorkshopLineItemType,
+  InvoiceStatus,
 } from '@prisma/client';
 import {
   WARRANTY_CLAIM_MAX_AMOUNT_EUR,
@@ -245,6 +246,16 @@ export class WarrantyClaimLineResponseDto {
   netAmount!: string;
 }
 
+export class WarrantyClaimInvoiceResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({
+    description: 'Invoice number, or the draft number until it is issued',
+  })
+  number!: string;
+  @ApiProperty({ enum: InvoiceStatus, enumName: 'InvoiceStatus' })
+  status!: InvoiceStatus;
+}
+
 export class WarrantyClaimResponseDto {
   @ApiProperty() id!: string;
   @ApiProperty() workshopOrderId!: string;
@@ -301,6 +312,12 @@ export class WarrantyClaimResponseDto {
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
   @ApiProperty({ type: [WarrantyClaimLineResponseDto] })
   lines!: WarrantyClaimLineResponseDto[];
+  @ApiProperty({
+    type: [WarrantyClaimInvoiceResponseDto],
+    required: false,
+    description: 'AUT-4228: invoices whose lines carry this claim',
+  })
+  invoices?: WarrantyClaimInvoiceResponseDto[];
 }
 
 export class WarrantyClaimListResponseDto {

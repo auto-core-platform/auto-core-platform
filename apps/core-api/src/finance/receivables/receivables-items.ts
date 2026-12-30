@@ -12,6 +12,7 @@ import {
   daysOverdue,
   type ReceivableBucket,
 } from './receivables-bucket.js';
+import { filterByFollowUpDue } from './receivables-contacts.js';
 import { filterByDunning } from './receivables-dunning.js';
 import type { ReceivablesFilter } from './receivables-filter.js';
 import { filterByFlag, type ReceivableFlag } from './receivables-flag.js';
@@ -223,11 +224,18 @@ export async function loadOpenBalances(
     context.filter.flag,
     context.today,
   );
-  return filterByDunning(
+  const dunned = await filterByDunning(
     prisma,
     context.tenantId,
     marked,
     context.filter,
+    context.today,
+  );
+  return filterByFollowUpDue(
+    prisma,
+    context.tenantId,
+    dunned,
+    context.filter.followUpDue,
     context.today,
   );
 }

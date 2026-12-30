@@ -2174,6 +2174,13 @@
       "sourceFile": "api/receivable-flag.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The mark stops dunning. The server checks role, site and end date; the list changes only after it stored it."
+      },
+      {
+      "operationId": "receivables.contact.record",
+      "owningHook": "useRecordCollectionContact",
+      "sourceFile": "api/receivables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks role, customer and resubmission day and stamps author and time; the row shows the call only after it is stored."
     },
     {
       "operationId": "register.payment.pay",

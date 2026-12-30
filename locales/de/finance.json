@@ -2674,6 +2674,7 @@
       "dunningBlocked": "Mahnsperre",
       "flag": "Kennzeichen",
       "allFlags": "Alle Kennzeichen",
+      "followUpDue": "Wiedervorlage fällig",
       "site": "Standort",
       "company": "Firma",
       "allSites": "Alle Standorte",
@@ -2692,6 +2693,8 @@
       "bucket": "Alter",
       "dunning": "Mahnung",
       "flag": "Kennzeichen",
+      "reach": "Kontakt",
+      "lastContact": "Letzter Kontakt",
       "site": "Standort",
       "company": "Firma",
       "invoiceDate": "Rechnungsdatum",
@@ -2808,6 +2811,25 @@
       },
       "blockExists": "Andere Mahnsperre aktiv. Ersetzen? Sie endet dann mit dem Kennzeichen.",
       "replaceBlock": "Sperre ersetzen"
+    },
+    "contact": {
+      "record": "Kontakt erfassen",
+      "none": "Noch kein Kontakt",
+      "outcome": "Ergebnis",
+      "outcomePlaceholder": "Ergebnis wählen",
+      "outcomeRequired": "Bitte Ergebnis wählen.",
+      "note": "Notiz",
+      "followUpOn": "Wiedervorlage",
+      "followUpOnLine": "Wiedervorlage {{date}}",
+      "followUpPast": "Tag ab heute wählen.",
+      "saved": "Kontakt gespeichert",
+      "saveFailed": "Kontakt nicht gespeichert",
+      "outcomes": {
+        "REACHED": "Erreicht",
+        "NO_ANSWER": "Nicht erreicht",
+        "PAYMENT_PROMISED": "Zahlung zugesagt",
+        "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
+      }
     },
     "ofGross": "von {{amount}}"
   },

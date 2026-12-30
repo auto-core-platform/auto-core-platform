@@ -19,6 +19,7 @@ import type {
 
 import type { NovaDetails } from './invoice-nova.js';
 import type { InvoiceDiscountSummary } from './invoice-discount-summary.js';
+import type { InvoiceWarrantyClaim } from './invoice-warranty-claims.js';
 
 export type InvoiceSnapshot = {
   id: string;
@@ -66,6 +67,8 @@ export type InvoiceSnapshot = {
 
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   payer_reference?: InvoicePayerReference;
+  /** AUT-4228 */
+  warranty_claims?: InvoiceWarrantyClaim[];
   /** AUT-4423 */
   order_number?: string;
   mileage?: number;
@@ -91,6 +94,8 @@ export type InvoiceSnapshot = {
     is_fixed_price?: boolean;
     /** AUT-4775: the line is given away; absent otherwise. */
     is_free_of_charge?: boolean;
+    /** AUT-4228 */
+    warranty_claim_id?: string;
     unit?: string;
     part_number?: string;
     /** AUT-4555: NoVA lines only. */

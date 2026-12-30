@@ -5841,6 +5841,14 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": {
+      "public": true,
+      "params": []
+    },
     "RECEIVABLE_FLAG_BLOCK_EXISTS": {
       "public": true,
       "params": []

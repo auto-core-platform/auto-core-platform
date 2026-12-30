@@ -2674,6 +2674,7 @@
       "dunningBlocked": "Dunning block",
       "flag": "Mark",
       "allFlags": "All marks",
+      "followUpDue": "Follow-up due",
       "site": "Site",
       "company": "Company",
       "allSites": "All sites",
@@ -2692,6 +2693,8 @@
       "bucket": "Age",
       "dunning": "Dunning",
       "flag": "Mark",
+      "reach": "Contact",
+      "lastContact": "Last contact",
       "site": "Site",
       "company": "Company",
       "invoiceDate": "Invoice date",
@@ -2808,6 +2811,25 @@
       },
       "blockExists": "Another dunning block is active. Replace it? It then ends with the mark.",
       "replaceBlock": "Replace block"
+    },
+    "contact": {
+      "record": "Record contact",
+      "none": "No contact yet",
+      "outcome": "Result",
+      "outcomePlaceholder": "Select result",
+      "outcomeRequired": "Select a result.",
+      "note": "Note",
+      "followUpOn": "Follow-up",
+      "followUpOnLine": "Follow-up {{date}}",
+      "followUpPast": "Pick today or later.",
+      "saved": "Contact saved",
+      "saveFailed": "Contact not saved",
+      "outcomes": {
+        "REACHED": "Reached",
+        "NO_ANSWER": "No answer",
+        "PAYMENT_PROMISED": "Payment promised",
+        "INVOICE_NOT_RECEIVED": "Invoice not received"
+      }
     },
     "ofGross": "of {{amount}}"
   },

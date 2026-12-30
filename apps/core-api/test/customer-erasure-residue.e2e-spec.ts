@@ -196,6 +196,15 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
       },
     });
 
+    await prisma.customerCollectionContact.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        outcome: 'REACHED',
+        note: `Zahlt in Raten ${LAST_NAME}`,
+      },
+    });
+
     const typeId = await seedAppointmentType(prisma, tenantId);
     bookingIds = [
       await seedBooking(prisma, tenantId, siteId, typeId, EMAIL),
@@ -271,6 +280,12 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
       expect(JSON.stringify(row)).not.toContain(LAST_NAME);
       expect(JSON.stringify(row)).not.toContain(EMAIL);
     },
+    customer_collection_contacts: async () => {
+      const count = await prisma.customerCollectionContact.count({
+        where: { tenant_id: tenantId, customer_id: customerId },
+      });
+      expect(count).toBe(0);
+    },
     signature_requests: async () => {
       const row = await prisma.signatureRequest.findFirstOrThrow({
         where: { id: signatureId, tenant_id: tenantId },
@@ -332,6 +347,19 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
     expect(JSON.stringify(otherRow.normalized_json)).toContain(
       `Other${SUFFIX}`,
     );
+  });
+
+  it('refuses a new collection call note for the erased customer (AUT-4207)', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/api/finance/receivables/customers/${customerId}/contacts`)
+      .set('Authorization', token)
+      .send({ outcome: 'REACHED', note: 'new note' })
+      .expect(409);
+    expect(response.body).toMatchObject({ code: 'CUSTOMER_ERASED' });
+    const count = await prisma.customerCollectionContact.count({
+      where: { tenant_id: tenantId, customer_id: customerId },
+    });
+    expect(count).toBe(0);
   });
 
   it('refuses a new signature request for the erased customer with SIGNATURE_CUSTOMER_ERASED', async () => {

@@ -26,6 +26,7 @@ import {
   type ReceivableFlagKind,
 } from './receivables-flag.js';
 import { MAX_DUNNING_LEVEL } from '../dunning/dunning.constants.js';
+import { ReceivableContactDto } from './receivable-contact.dto.js';
 
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
 
@@ -137,6 +138,15 @@ export class ReceivablesFilterQueryDto {
   @Transform(toBoolean)
   @IsBoolean()
   dunningBlocked?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Only customers whose latest contact has a resubmission day of today or earlier.',
+  })
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  followUpDue?: boolean;
 }
 
 class ReceivablesPagedQueryDto extends ReceivablesFilterQueryDto {
@@ -275,6 +285,10 @@ export class ReceivableCustomerRowDto {
   nonEurInvoiceCount!: number;
   @ApiProperty({ type: ReceivableBucketAmountsDto })
   buckets!: ReceivableBucketAmountsDto;
+  @ApiProperty({ type: String, nullable: true }) phone!: string | null;
+  @ApiProperty({ type: String, nullable: true }) email!: string | null;
+  @ApiProperty({ type: ReceivableContactDto, nullable: true })
+  lastContact!: ReceivableContactDto | null;
 }
 
 export class ListReceivableCustomersResponseDto {

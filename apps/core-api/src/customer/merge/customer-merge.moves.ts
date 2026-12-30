@@ -24,6 +24,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'LegacyDocument',
   'LoanerBooking',
   'PickerlContactLog',
+  'CustomerCollectionContact',
   'RegistrationDocumentIntake',
   'SalesOrder',
   'SignatureRequest',
@@ -178,6 +179,7 @@ export async function moveCustomerRecords(
   await tx.signatureRequest.updateMany({ where, data });
   await tx.customerPrivacyNoticeReceipt.updateMany({ where, data });
   await tx.pickerlContactLog.updateMany({ where, data });
+  await tx.customerCollectionContact.updateMany({ where, data });
   await tx.pickerlHiddenVehicle.updateMany({ where, data });
   await tx.registrationDocumentIntake.updateMany({
     where: { tenant_id: tenantId, applied_customer_id: sourceId },

@@ -1355,6 +1355,8 @@
     "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
     "RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING": "Vor dem Kontoauszug die Bankverbindung (IBAN) der Gesellschaft hinterlegen.",
     "RECEIVABLES_STATEMENT_EMPTY": "Für diesen Kunden gibt es keinen Kontoauszug.",
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": "Kunde nicht gefunden.",
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": "Bitte einen Tag von heute bis in einem Jahr wählen.",
     "RECEIVABLE_FLAG_BLOCK_EXISTS": "Die Rechnung hat schon eine Mahnsperre aus anderem Grund.",
     "RECEIVABLE_FLAG_UNTIL_PAST": "Das Enddatum darf nicht in der Vergangenheit liegen.",
     "RECIPIENT_INVALID": "Der Empfänger ist keine einzelne einfache Adresse.",

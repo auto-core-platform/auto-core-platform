@@ -4221,6 +4221,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/customers/{customerId}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceivablesController_recordContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/summary": {
         parameters: {
             query?: never;
@@ -22542,6 +22558,14 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /** @enum {string} */
+        WarrantyClaimType: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+        InvoiceWarrantyClaimDto: {
+            id: string;
+            type: components["schemas"]["WarrantyClaimType"];
+            /** @description The manufacturer's reference, once entered. */
+            external_reference?: string;
+        };
         /**
          * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
          * @enum {string}
@@ -22665,6 +22689,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -22871,6 +22897,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -23083,6 +23111,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -24644,6 +24674,16 @@ export interface components {
             /** @example 0.00 */
             days91Plus: string;
         };
+        /** @enum {string} */
+        CollectionContactOutcome: "REACHED" | "NO_ANSWER" | "PAYMENT_PROMISED" | "INVOICE_NOT_RECEIVED";
+        ReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note: string | null;
+            /** Format: date */
+            followUpOn: string | null;
+            createdAt: string;
+            actorName: string | null;
+        };
         ReceivableCustomerRowDto: {
             /** Format: uuid */
             customerId: string;
@@ -24660,10 +24700,23 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableBucketAmountsDto"];
+            phone: string | null;
+            email: string | null;
+            lastContact: components["schemas"]["ReceivableContactDto"] | null;
         };
         ListReceivableCustomersResponseDto: {
             data: components["schemas"]["ReceivableCustomerRowDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note?: string;
+            /**
+             * Format: date
+             * @description Resubmission day (Vienna). Not in the past, at most one year ahead.
+             * @example 2026-12-28
+             */
+            followUpOn?: string;
         };
         ReceivableSummaryBucketDto: {
             bucket: components["schemas"]["ReceivableBucket"];
@@ -33245,6 +33298,12 @@ export interface components {
              */
             netAmount: string;
         };
+        WarrantyClaimInvoiceResponseDto: {
+            id: string;
+            /** @description Invoice number, or the draft number until it is issued */
+            number: string;
+            status: components["schemas"]["InvoiceStatus"];
+        };
         WarrantyClaimResponseDto: {
             id: string;
             workshopOrderId: string;
@@ -33291,6 +33350,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["WarrantyClaimLineResponseDto"][];
+            /** @description AUT-4228: invoices whose lines carry this claim */
+            invoices?: components["schemas"]["WarrantyClaimInvoiceResponseDto"][];
         };
         WarrantyClaimListResponseDto: {
             data: components["schemas"]["WarrantyClaimResponseDto"][];
@@ -50748,6 +50809,8 @@ export interface operations {
                 dunningLevel?: number;
                 /** @description Only items marked as disputed or as instalments. */
                 flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50792,6 +50855,8 @@ export interface operations {
                 dunningLevel?: number;
                 /** @description Only items marked as disputed or as instalments. */
                 flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50818,6 +50883,31 @@ export interface operations {
             };
         };
     };
+    ReceivablesController_recordContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReceivableContactDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableContactDto"];
+                };
+            };
+        };
+    };
     ReceivablesController_summary: {
         parameters: {
             query?: {
@@ -50834,6 +50924,8 @@ export interface operations {
                 dunningLevel?: number;
                 /** @description Only items marked as disputed or as instalments. */
                 flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50958,6 +51050,8 @@ export interface operations {
                 dunningLevel?: number;
                 /** @description Only items marked as disputed or as instalments. */
                 flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
