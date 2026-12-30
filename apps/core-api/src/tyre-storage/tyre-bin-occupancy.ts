@@ -109,13 +109,13 @@ export async function assertBinFree(
     data: { site_id: siteId },
   });
   if (placement.confirmed) return;
-  const inRack = {
+  const stored = {
     tenant_id: tenantId,
     site_id: siteId,
     location_id: locationId,
     status: 'IN_STORAGE' as const,
-    ...(setId ? { id: { not: setId } } : {}),
   };
+  const inRack = { ...stored, ...(setId ? { id: { not: setId } } : {}) };
   const used = await tx.tyreSet.findMany({
     where: { ...inRack, bin_label: { not: null } },
     select: { bin_label: true },
@@ -141,6 +141,13 @@ export async function assertBinFree(
     orderBy: { number: 'asc' },
   });
   if (!occupant) return;
+  // A set moved within the rack still lies in its old bin, so that one is not free.
+  const own = setId
+    ? await tx.tyreSet.findFirst({
+        where: { ...stored, id: setId },
+        select: { bin_label: true },
+      })
+    : null;
   const name = placement.canReadCustomer
     ? customerNameWithContact(occupant.customer)
     : '';
@@ -149,7 +156,10 @@ export async function assertBinFree(
     params: {
       bin: binLabel,
       occupant: name || occupant.number,
-      freeBin: suggestFreeBinLabel(labels, binLabel),
+      freeBin: suggestFreeBinLabel(
+        [...labels, own?.bin_label ?? null],
+        binLabel,
+      ),
     },
   });
 }

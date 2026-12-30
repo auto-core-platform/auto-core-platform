@@ -560,9 +560,11 @@ describe('Tyre storage (e2e)', () => {
         .post(`/api/tyre-sets/${other.id}/move`)
         .set('Authorization', `Bearer ${authToken}`)
         .send({ locationId: storageLocation3Id, ...body });
-    expect((await move({ binLabel: 'Z-1' }).expect(409)).body.code).toBe(
-      'TYRE_BIN_OCCUPIED',
-    );
+    // The moved set still lies in Z-02, so that bin is not offered as free.
+    expect((await move({ binLabel: 'Z-1' }).expect(409)).body).toMatchObject({
+      code: 'TYRE_BIN_OCCUPIED',
+      params: { freeBin: expect.stringMatching(/^Z-0?3$/) },
+    });
     expect((await move({ binLabel: 'z-2' }).expect(422)).body.code).toBe(
       'TYRE_MOVE_DESTINATION_SAME',
     );

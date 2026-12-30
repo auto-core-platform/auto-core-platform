@@ -121,6 +121,26 @@ describe('assertBinFree (AUT-4187)', () => {
     });
   });
 
+  it('never names the own bin of a set that already lies in the rack as free', async () => {
+    const client = tx(['P-02']);
+    client.tyreSet.findFirst
+      .mockResolvedValueOnce({ number: 'TS-000002', customer })
+      .mockResolvedValueOnce({ bin_label: 'P-01' });
+
+    await expect(
+      assertBinFree(client as never, { ...placement, binLabel: 'P-02' }),
+    ).rejects.toMatchObject({
+      response: { params: { bin: 'P-02', freeBin: 'P-03' } },
+    });
+    expect(client.tyreSet.findFirst.mock.calls[1][0].where).toEqual({
+      tenant_id: 'tenant',
+      site_id: 'site',
+      location_id: 'rack',
+      status: 'IN_STORAGE',
+      id: 'own',
+    });
+  });
+
   it('names the set number without customer.read', async () => {
     await expect(
       assertBinFree(tx(['Z-01']) as never, {
