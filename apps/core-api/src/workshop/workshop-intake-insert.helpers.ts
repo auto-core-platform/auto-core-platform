@@ -492,6 +492,21 @@ export async function attachAppointmentTypeTaskIfRequested(
   });
 }
 
+/** The check-in reserves planned parts on tasks of the appointment, so they come before the site and the order row. */
+async function lockTasksOfCheckedInAppointment({
+  tx,
+  tenantId,
+  siteId,
+  dto,
+  isScheduled,
+}: ExecuteCreateOrderParams): Promise<void> {
+  if (isScheduled) return;
+  const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
+  if (target) {
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: target.id });
+  }
+}
+
 export async function executeCreateOrder(
   params: ExecuteCreateOrderParams,
 ): Promise<WorkshopOrderWithRelations> {
@@ -511,18 +526,7 @@ export async function executeCreateOrder(
     afterPromoteScheduledOrder,
   } = params;
 
-  if (!isScheduled) {
-    // The check-in reserves planned parts on tasks of the appointment, so they come before the site and the order row.
-    const appointment = await resolveScheduledOrderTarget(
-      tx,
-      tenantId,
-      siteId,
-      dto,
-    );
-    if (appointment) {
-      await lockAllTasksOfOrder(tx, { tenantId, orderId: appointment.id });
-    }
-  }
+  await lockTasksOfCheckedInAppointment(params);
   await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.defaultCostBearer]);
 
