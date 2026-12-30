@@ -325,6 +325,17 @@ describe('TyreStorageListPage: empty search and other sites (AUT-4189)', () => {
     expect(elsewhereCalls()).toHaveLength(0)
   })
 
+  it('asks nothing while the condition filter is set, which the lookup cannot apply (AUT-4196)', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?condition=LOW_TREAD')
+    search('Gruber')
+    await waitFor(() => {
+      expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', condition: 'LOW_TREAD' })
+    })
+    expect(elsewhereCalls()).toHaveLength(0)
+    expect(screen.queryByTestId('tyre-sets-elsewhere')).not.toBeInTheDocument()
+  })
+
   it('claims nothing about this site on an empty later page of a sorted list', async () => {
     answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
     renderPage('/workshop/tyre-storage?plate=Gruber&sortField=vehiclePlate&page=2')

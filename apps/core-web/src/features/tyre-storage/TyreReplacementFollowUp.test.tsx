@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { accessForRole } from '@/access/test-access'
 import type { TyreSet } from '@/api/tyre-storage'
+import { createTyreSetDetailActions } from '@/features/actions/tyre-set-row-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreReplacementCard } from './TyreReplacementCard'
 import { tyreQuoteHref, tyreQuoteNote } from './tyre-quote-link'
@@ -89,6 +90,27 @@ describe('TyreReplacementCard (AUT-4196)', () => {
   ])('WHEN the set is %s THEN nothing is shown', (_name, tyreSet) => {
     renderCard(tyreSet as unknown as TyreSet)
     expect(screen.queryByTestId('tyre-outbound-warning')).toBeNull()
+  })
+})
+
+describe('quote action of the set page, as published to Cmd+K (AUT-4196)', () => {
+  const quote = createTyreSetDetailActions(((key: string) => key) as never).find((action) => action.id === 'tyreSet.newTyreQuote')!
+
+  it('opens the same prefilled quote as the button', () => {
+    const navigate = vi.fn()
+    quote.run(worn, { navigate } as never)
+    expect(navigate).toHaveBeenCalledWith(tyreQuoteHref(worn))
+    renderCard(worn)
+    expect(screen.getByRole('link', { name: 'Angebot für neue Reifen' })).toHaveAttribute('data-action-id', quote.id)
+  })
+
+  it('is offered to the desk for a worn set with a customer only', () => {
+    expect(quote.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(quote.isAllowed(accessForRole('TECH'))).toBe(false)
+    expect(quote.isEnabled(worn)).toBe(true)
+    expect(quote.isEnabled({ ...worn, customerId: null } as unknown as TyreSet)).toBe(false)
+    expect(quote.isEnabled({ ...worn, status: 'DISPOSED' })).toBe(false)
+    expect(quote.isEnabled({ ...worn, recordedEvaluation: { FL: evaluation([]) } } as unknown as TyreSet)).toBe(false)
   })
 })
 

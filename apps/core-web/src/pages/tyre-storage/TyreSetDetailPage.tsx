@@ -135,14 +135,16 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
     detailActions
 
   const { markInformed } = useCustomerInformedContext()
+  const navigate = useNavigate()
   const detailContext: TyreSetDetailActionContext = useMemo(
     () => ({
       markInformed,
+      navigate,
       openEdit: () => setEditOpen(true),
       printTag: () => window.print(),
       openAction: (kind) => setAction(kind),
     }),
-    [markInformed, setAction, setEditOpen],
+    [markInformed, navigate, setAction, setEditOpen],
   )
 
   usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, access, tyreSet.label)

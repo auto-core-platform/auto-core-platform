@@ -1,15 +1,13 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { FileText, Phone } from 'lucide-react'
-import { can } from '@/access/access'
+import { Phone } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { TyreSet } from '@/api/tyre-storage'
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createTyreSetCustomerInformedAction } from '@/features/actions/tyre-set-row-actions'
+import { createTyreSetCustomerInformedAction, createTyreSetNewQuoteAction } from '@/features/actions/tyre-set-row-actions'
 import { formatDate } from '@/lib/format'
-import { tyreQuoteHref } from './tyre-quote-link'
 import { useCustomerInformedContext } from './use-customer-informed'
 
 /** AUT-4196: what to do about worn or old tyres, right where the finding is shown: call, quote, note the call. */
@@ -18,6 +16,7 @@ export function TyreReplacementFollowUp({ tyreSet }: { tyreSet: TyreSet }) {
   const access = useAccess()
   const context = useCustomerInformedContext()
   const informed = useMemo(() => createTyreSetCustomerInformedAction(t), [t])
+  const quote = useMemo(() => createTyreSetNewQuoteAction(t), [t])
   return (
     <div className="space-y-2 text-foreground" data-testid="tyre-replacement-follow-up">
       <div className="flex flex-wrap gap-2">
@@ -29,11 +28,11 @@ export function TyreReplacementFollowUp({ tyreSet }: { tyreSet: TyreSet }) {
             </a>
           </Button>
         ) : null}
-        {tyreSet.customerId && can(access, 'sales.order.create') ? (
+        {quote.isAllowed(access) && quote.isEnabled(tyreSet) ? (
           <Button variant="outline" className="min-h-11" asChild>
-            <Link to={tyreQuoteHref(tyreSet)}>
-              <FileText className="h-4 w-4" aria-hidden />
-              {t('tyreStorage.replacement.quote')}
+            <Link data-action-id={quote.id} to={quote.href(tyreSet)}>
+              <quote.icon className="h-4 w-4" aria-hidden />
+              {quote.label}
             </Link>
           </Button>
         ) : null}
