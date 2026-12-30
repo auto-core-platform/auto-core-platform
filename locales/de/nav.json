@@ -332,6 +332,10 @@
         "next": {
           "label": "Planer: Weiter",
           "description": "Einen Tag bzw. eine Woche vor."
+        },
+        "dayList": {
+          "label": "Tagesliste drucken",
+          "description": "Termine des Tages auf A4"
         }
       },
       "findFreeSlot": {

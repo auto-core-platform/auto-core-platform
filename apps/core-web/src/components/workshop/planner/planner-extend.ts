@@ -93,14 +93,13 @@ export function resizedEndIso(booking: PlannerBooking, pointerMs: number): strin
   return steps === 0 ? null : new Date(end + steps * step).toISOString()
 }
 
-/** The promised pickup to warn about: the end changed (same start) and now lies after it. */
+/** The promised pickup to warn about: the end changed and now lies after it. */
 export function missedPickup(
   pickupPromisedAt: string | undefined,
-  previous: { startIso: string; endIso: string },
-  next: { startIso: string; endIso: string },
+  previous: { endIso: string },
+  next: { endIso: string },
 ): string | null {
   if (!pickupPromisedAt) return null
-  if (Date.parse(previous.startIso) !== Date.parse(next.startIso)) return null
   if (Date.parse(previous.endIso) === Date.parse(next.endIso)) return null
   return Date.parse(next.endIso) > Date.parse(pickupPromisedAt) ? pickupPromisedAt : null
 }

@@ -35,6 +35,7 @@ export const COPY_SOURCE_LINE_SELECT = {
   labor_category_id: true,
   standard_aw: true,
   is_fixed_price: true,
+  free_of_charge: true,
   standard_fee_id: true,
   deduction_reason: true,
   linked_line_id: true,
@@ -62,6 +63,7 @@ export type SnapshotCopyLine = Pick<
   | 'description'
   | 'quantity'
   | 'unit_price'
+  | 'is_free_of_charge'
 >;
 
 /** Current prices, keyed by the id the line points to. */
@@ -127,6 +129,7 @@ function isCopyable(line: CopySourceLine): boolean {
 /** Parts from the article list are priced again by the server for the new customer. */
 function isServerPriced(line: CopySourceLine): boolean {
   return (
+    !line.free_of_charge &&
     line.type === WorkshopLineItemType.PART &&
     line.catalog_item_id !== null &&
     line.price_source !== PriceSource.MANUAL &&
@@ -139,7 +142,7 @@ export function currentPriceOf(
   line: CopySourceLine,
   prices: CurrentPrices,
 ): Prisma.Decimal | null {
-  if (line.package_version_id !== null) return null;
+  if (line.package_version_id !== null || line.free_of_charge) return null;
   if (line.standard_fee_id) {
     return prices.feePrices.get(line.standard_fee_id) ?? null;
   }
@@ -160,6 +163,14 @@ export function currentPriceOf(
       ? prices.categoryRates.get(line.labor_category_id)
       : null) ?? null
   );
+}
+
+/** What a copy takes over as it is: the free mark (AUT-4775) and the catalog part. */
+function copiedLineIdentity(line: CopySourceLine) {
+  return {
+    ...(line.free_of_charge ? { isFreeOfCharge: true } : {}),
+    ...(line.catalog_item_id ? { catalogItemId: line.catalog_item_id } : {}),
+  };
 }
 
 export function toItem(
@@ -187,7 +198,7 @@ export function toItem(
     ...(keepGross && line.gross_unit_price
       ? { grossUnitPrice: line.gross_unit_price.toNumber() }
       : {}),
-    ...(line.catalog_item_id ? { catalogItemId: line.catalog_item_id } : {}),
+    ...copiedLineIdentity(line),
     ...(serverPriced
       ? { priceSource: line.price_source ?? PriceSource.COMMON_PRICE }
       : {}),
@@ -276,6 +287,7 @@ function removedSinceSending(
         description: line.description,
         qty: Number(line.quantity),
         unitPrice: Number(line.unit_price),
+        ...(line.is_free_of_charge ? { isFreeOfCharge: true } : {}),
       },
       previous: new Prisma.Decimal(line.unit_price),
     }));

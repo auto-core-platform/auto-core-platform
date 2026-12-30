@@ -69,6 +69,8 @@ describe('duration changes (AUT-4140)', () => {
     expect(missedPickup('2026-08-21T11:00:00.000Z', previous, next)).toBeNull()
     expect(missedPickup(undefined, previous, next)).toBeNull()
     expect(missedPickup(pickup, previous, previous)).toBeNull()
-    expect(missedPickup(pickup, previous, { ...next, startIso: '2026-08-21T09:00:00.000Z' })).toBeNull()
+    // AUT-4146: a move that changes the start is checked too.
+    const later = { startIso: '2026-08-28T07:30:00.000Z', endIso: '2026-08-28T09:00:00.000Z' }
+    expect(missedPickup(pickup, previous, later)).toBe(pickup)
   })
 })

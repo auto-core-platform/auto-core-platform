@@ -49,6 +49,7 @@ vi.mock('@/api/vehicle-sale-nova', () => ({
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
+vi.mock('@/api/down-payments', () => ({ useDownPayments: () => ({ data: [] }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),

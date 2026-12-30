@@ -9,6 +9,7 @@ import {
   payloadOf,
   renderEditor,
   settle,
+  tasks,
   toastMock,
   useEditorMocks,
   we,
@@ -234,6 +235,24 @@ describe("WarrantyClaimEditor: saving", () => {
     fireEvent.click(screen.getByRole("button", { name: we.useLinesTotal }));
 
     expect(screen.getByLabelText(we.amountLabel)).toHaveValue("250.00");
+    await settle();
+  });
+
+  it("shows, fills and saves the net of a discounted line", async () => {
+    const orderTasks = tasks.map((task) => ({
+      ...task,
+      lineItems: [{ ...task.lineItems![0], qty: 2, unitPrice: 100, lineDiscountPercent: 10 }],
+    }));
+    renderEditor(claimFixture({ lines: [] }), { orderTasks });
+
+    const line = screen.getByRole("checkbox", { name: /Kupplung entlüften/ });
+    expect(screen.getByText(/2 ×/)).toHaveTextContent(/= €\s180,00/);
+    fireEvent.click(line);
+    fireEvent.click(screen.getByRole("button", { name: we.useLinesTotal }));
+
+    expect(screen.getByLabelText(we.amountLabel)).toHaveValue("180.00");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled(), { timeout: 2000 });
+    expect(payloadOf(fetchMock.mock.calls[0])).toMatchObject({ claimedAmountNet: 180 });
     await settle();
   });
 

@@ -34,6 +34,14 @@ describe('checkout note for lines without a price (AUT-4066)', () => {
     expect(note).not.toHaveTextContent('Pakettext')
   })
 
+  it('WHEN a line is marked free THEN it is not named as without a price (AUT-4775)', () => {
+    const free = { rowKey: 'f', lineItem: { description: 'Wischwasser', unitPrice: 0, isFreeOfCharge: true } }
+    renderNote(groups(free, line('a', 'Ölwechsel', 0)))
+    const note = screen.getByTestId('note')
+    expect(note).toHaveTextContent('1 Position ohne Preis')
+    expect(note).not.toHaveTextContent('Wischwasser')
+  })
+
   it('WHEN every line has a price THEN there is no note', () => {
     renderNote(groups(line('b', 'Filter', 12)))
     expect(screen.queryByTestId('note')).not.toBeInTheDocument()

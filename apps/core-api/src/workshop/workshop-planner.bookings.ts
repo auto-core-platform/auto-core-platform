@@ -107,6 +107,9 @@ export function buildUnassignedOrders(
       scheduledStartAt: order.scheduled_start_at?.toISOString() ?? null,
       scheduledEndAt: order.scheduled_end_at?.toISOString() ?? null,
       ...bringOf(order),
+      ...(order.pickup_promised_at
+        ? { pickupPromisedAt: order.pickup_promised_at.toISOString() }
+        : {}),
       customer: toPlannerCustomer(order.customer),
       vehicle: order.vehicle ? toPlannerVehicle(order.vehicle) : null,
       ...(order.car_with_customer_since ? { carWithCustomer: true } : {}),

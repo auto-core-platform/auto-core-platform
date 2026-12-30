@@ -1,3 +1,4 @@
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
 import type { TFunction } from 'i18next'
 
 import { createOrderBillToAction } from '../bill-to-actions'
@@ -14,7 +15,7 @@ import { createCoreLinesAction } from '../core-line-actions'
 import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskMechanicAction } from '../task-mechanic-actions'
-import { createLineOrderActions, createTaskOrderActions } from '../task-order-actions'
+import { createLineMarkActions, createLineOrderActions, createTaskOrderActions } from '../task-order-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
@@ -37,6 +38,7 @@ const tWorkshop = ((key: string) => key) as TFunction<'workshop'>
 const tReports = ((key: string) => key) as TFunction<'reports'>
 
 export const registeredWorkshopActions = () => [
+  createPlannerDayListPrintAction('Print'),
   createApplyClockedHoursAction('Apply clocked time'),
   ...createBookingRequestActions(tWorkshop),
   createMechanicFindingAdoptAction('Adopt'),
@@ -56,6 +58,7 @@ export const registeredWorkshopActions = () => [
   createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   ...createTaskOrderActions([], false, { action: 'Move task', up: 'Up', down: 'Down' }),
   ...createLineOrderActions([], false, { copy: 'Copy line', move: 'Move line', up: 'Up', down: 'Down' }),
+  ...createLineMarkActions([], false, { free: 'Free of charge', unfree: 'Remove free of charge', fitment: 'Fitment checked' }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),

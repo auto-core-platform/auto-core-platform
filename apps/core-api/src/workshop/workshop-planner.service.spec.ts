@@ -337,6 +337,34 @@ describe('WorkshopPlannerService', () => {
     );
   });
 
+  it('AUT-4145: the day list gets every dated order without a bay, beyond the limit of 20', async () => {
+    const orders = Array.from({ length: 25 }, (_, index) => ({
+      id: `wo-${index}`,
+      order_number: `WO-${index}`,
+      status: WorkshopOrderStatus.SCHEDULED,
+      bay_id: null,
+      mechanic_id: null,
+      mechanic: null,
+      scheduled_start_at: new Date('2026-12-06T11:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-06T13:00:00.000Z'),
+      customer: null,
+      vehicle: null,
+    }));
+    mockPrisma.workshopOrder.findMany
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(({ take }: { take?: number }) =>
+        Promise.resolve(orders.slice(0, take)),
+      );
+
+    const result = await service.getPlanner({
+      from: '2026-12-06T00:00:00.000Z',
+      to: '2026-12-07T00:00:00.000Z',
+      allDatedUnassigned: 'true',
+    });
+
+    expect(result.unassignedOrders).toHaveLength(25);
+  });
+
   it('AUT-2072: skips the unassigned query when one bay is requested', async () => {
     const result = await service.getPlanner({
       from: '2026-12-06T00:00:00.000Z',

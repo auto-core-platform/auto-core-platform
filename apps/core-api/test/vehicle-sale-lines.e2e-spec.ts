@@ -157,6 +157,36 @@ describe('Vehicle sale positions (e2e)', () => {
     expect(Number(credit.body.totalTax)).toBe(95);
   });
 
+  it.each([
+    ['one accessory of 500.00', 1, 500],
+    ['four accessories of 129.99', 4, 129.99],
+  ])(
+    'AUT-4789: the frozen contract facts equal the invoice with %s',
+    async (_name, quantity, unit_price_gross) => {
+      const saleId = await draftSale(20000);
+      await addLine(saleId, { ...accessory, quantity, unit_price_gross });
+      const { invoice } = await finalize(saleId);
+
+      const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+        where: { id: saleId, tenant_id: suite.tenantId },
+      });
+      const { vat } = (
+        sale.kaufvertrag_signing_facts as {
+          contract: { vat: Record<string, string | undefined> };
+        }
+      ).contract;
+      const rounding = invoice.total_gross
+        .minus(invoice.total_net)
+        .minus(invoice.total_tax);
+      expect(vat.rate).toBe('19');
+      expect(vat.net).toBe(invoice.total_net.toFixed(2));
+      expect(vat.tax).toBe(invoice.total_tax.toFixed(2));
+      expect(vat.rounding).toBe(
+        rounding.isZero() ? undefined : rounding.toFixed(2),
+      );
+    },
+  );
+
   it('case 4: a gross discount on the car keeps the agreed total without a cent left over', async () => {
     const saleId = await draftSale(30000);
     await addLine(saleId, {

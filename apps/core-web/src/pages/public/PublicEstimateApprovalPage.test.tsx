@@ -666,6 +666,17 @@ describe('fixed-price line on the public estimate (AUT-4352)', () => {
   })
 })
 
+describe('line given away on the public estimate (AUT-4775)', () => {
+  it('WHEN a line is free THEN it shows "kostenlos" instead of an amount', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      lines: [{ ...VIEW.lines[0], unit_price: '0.00', net: '0.00', tax: '0.00', gross: '0.00', is_free_of_charge: true }],
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    expect(await screen.findByText('kostenlos')).toBeInTheDocument()
+  })
+})
+
 const SPLIT_VIEW: PublicEstimateView = {
   ...VIEW,
   tasks: [

@@ -38,6 +38,19 @@ export function parseAgentPolicyConditions(
   return conditions;
 }
 
+/** Why the amount needs approval, if it does. */
+function amountEscalationReason(
+  conditions: AgentPolicyConditions,
+  context: AgentPolicyEvaluateContext,
+): string | null {
+  if (context.amount_unknown === true) return 'amount_unknown';
+  return typeof context.amount_eur === 'number' &&
+    typeof conditions.amount_max === 'number' &&
+    context.amount_eur > conditions.amount_max
+    ? 'amount_above_threshold'
+    : null;
+}
+
 function applyContextEscalations(
   baseTier: AgentPolicyTier,
   conditions: AgentPolicyConditions,
@@ -56,14 +69,11 @@ function applyContextEscalations(
     tier = next;
   }
 
-  if (
-    typeof context.amount_eur === 'number' &&
-    typeof conditions.amount_max === 'number' &&
-    context.amount_eur > conditions.amount_max
-  ) {
+  const amountReason = amountEscalationReason(conditions, context);
+  if (amountReason) {
     const next = maxTier(tier, AgentPolicyTier.PROPOSE);
     if (next !== tier) {
-      reasons.push('amount_above_threshold');
+      reasons.push(amountReason);
     }
     tier = next;
   }
