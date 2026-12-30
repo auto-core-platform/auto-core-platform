@@ -1573,6 +1573,10 @@
       "public": true,
       "params": []
     },
+    "DOWN_PAYMENT_BLOCKS_TAX_CASE": {
+      "public": true,
+      "params": []
+    },
     "DOWN_PAYMENT_CREDIT_NOT_ALLOWED": {
       "public": true,
       "params": []
@@ -1598,6 +1602,10 @@
       "params": []
     },
     "DOWN_PAYMENT_RESOLUTION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "DOWN_PAYMENT_TAX_FREE_SALE": {
       "public": true,
       "params": []
     },

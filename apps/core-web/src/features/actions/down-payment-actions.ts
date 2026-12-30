@@ -8,6 +8,7 @@ export type DownPaymentRequestContext = { openRequest: () => void }
 /** Asks the customer of an order for money before the work (AUT-3338): the card button and Cmd+K. */
 export function createDownPaymentRequestAction(
   t: TFunction<'sales'>,
+  blockedReason?: string,
 ): EntityActionDefinition<object, DownPaymentRequestContext> {
   return {
     id: ids.downPaymentRequest,
@@ -16,7 +17,9 @@ export function createDownPaymentRequestAction(
     label: t('downPayments.request'),
     searchKeywords: t('downPayments.searchKeywords'),
     isAllowed: (access) => can(access, 'invoice.issue'),
-    isEnabled: () => true,
+    isEnabled: () => !blockedReason,
+    whenUnavailable: 'disable',
+    unavailableReason: () => blockedReason,
     run: (_record, { openRequest }) => openRequest(),
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { can } from '@/access/access'
+import { useDownPayments } from '@/api/down-payments'
 import { useSetVehicleSaleMarginWaiver, type VehicleSale } from '@/api/vehicle-stock'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { TaxCaseCard } from '@/components/tax-case/TaxCaseCard'
@@ -12,6 +13,24 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleMarginWaiverAction } from '@/features/actions/vehicle-tax-actions'
 import { getErrorMessage } from '@/lib/error-utils'
+
+/** AUT-4790: an open down payment (domestic VAT) keeps the sale from turning tax-free. */
+function VehicleSaleTaxCase({ sale, locked }: { sale: VehicleSale; locked: boolean }) {
+  const { t } = useTranslation('sales')
+  const access = useActionAccess()
+  const relevant = mayNeedTaxCase(sale.customer, sale.tax_case)
+  const { data } = useDownPayments({ vehicleSaleId: sale.id }, relevant && can(access, 'invoice.read'))
+  const open = data?.some((payment) => payment.status !== 'CANCELLED')
+  return (
+    <TaxCaseCard
+      target={{ kind: 'vehicleSale', id: sale.id }}
+      version={`${sale.customer_id}|${sale.margin_waived}`}
+      disabled={locked}
+      relevant={relevant}
+      taxFreeBlockedReason={open ? t('taxCase.openDownPayment') : undefined}
+    />
+  )
+}
 
 /** Waiver of the margin scheme for one draft sale of a margin car. */
 function MarginWaiverButton({ sale }: { sale: VehicleSale }) {
@@ -81,14 +100,7 @@ export function VehicleSaleTaxControls({
         </Alert>
       ) : null}
       {waivable && !block ? <MarginWaiverButton sale={sale} /> : null}
-      {sale?.status === 'DRAFT' ? (
-        <TaxCaseCard
-          target={{ kind: 'vehicleSale', id: sale.id }}
-          version={`${sale.customer_id}|${sale.margin_waived}`}
-          disabled={locked}
-          relevant={mayNeedTaxCase(sale.customer, sale.tax_case)}
-        />
-      ) : null}
+      {sale?.status === 'DRAFT' ? <VehicleSaleTaxCase sale={sale} locked={locked} /> : null}
     </>
   )
 }

@@ -444,7 +444,7 @@ function VehicleSaleView({
             beforeChange={draft.saveIfChanged}
           />
           <VehicleSaleDepositNotice deposit={deposit} />
-          <VehicleSaleDownPayments saleId={draft.saleId} isDraft={isDraft} deposit={deposit} />
+          <VehicleSaleDownPayments saleId={draft.saleId} isDraft={isDraft} deposit={deposit} taxCase={existing?.tax_case} />
           <VehicleSaleFinancingSection
             sale={existing}
             buyer={form.customer}
