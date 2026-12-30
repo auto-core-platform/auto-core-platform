@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const schema = readFileSync(
@@ -355,5 +355,29 @@ describe('foreign keys have an index on the parent key (AUT-4820)', () => {
     ].join('\n');
 
     expect(findUnindexedForeignKeys(model)).toEqual(['Line.parent->Parent']);
+  });
+});
+
+describe('AUT-4820 index migrations', () => {
+  const migrations = join(process.cwd(), 'prisma', 'migrations');
+
+  // Prisma runs a file with one statement outside a transaction, which CONCURRENTLY needs.
+  it('build each index CONCURRENTLY, one statement per file', () => {
+    const statements = readdirSync(migrations)
+      .filter((name) => name.includes('_aut4820_'))
+      .map((name) =>
+        readFileSync(join(migrations, name, 'migration.sql'), 'utf8')
+          .replace(/^--.*$/gm, '')
+          .split(';')
+          .map((sql) => sql.trim())
+          .filter(Boolean),
+      );
+
+    expect(statements).toHaveLength(17);
+    for (const file of statements) {
+      expect(file).toEqual([
+        expect.stringMatching(/^CREATE INDEX CONCURRENTLY "/),
+      ]);
+    }
   });
 });
