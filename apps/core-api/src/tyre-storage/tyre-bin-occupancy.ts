@@ -70,13 +70,17 @@ export function suggestFreeBinLabel(
     .filter((bin): bin is ParsedBin => bin !== null);
   const typed = typedLabel ? parseBin(typedLabel) : null;
   const prefix = typed ? typed.prefix : dominantPrefix(parsed);
-  const sameScheme = parsed.filter((bin) => bin.prefix === prefix);
-  const taken = new Set(sameScheme.map((bin) => bin.number));
+  const sameScheme = parsed.filter(
+    (bin) => binKey(bin.prefix) === binKey(prefix),
+  );
+  const taken = new Set(usedLabels.map(binKey));
   const known = [typed?.digits ?? 0, ...sameScheme.map((bin) => bin.digits)];
   const digits = Math.max(...known) || MIN_DIGITS;
+  const label = (next: number) =>
+    `${prefix}${String(next).padStart(digits, '0')}`;
   let next = 1;
-  while (taken.has(next)) next += 1;
-  return `${prefix}${String(next).padStart(digits, '0')}`;
+  while (taken.has(binKey(label(next)))) next += 1;
+  return label(next);
 }
 
 export type BinPlacement = {

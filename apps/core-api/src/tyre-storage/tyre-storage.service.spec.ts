@@ -898,6 +898,21 @@ describe('TyreStorageService', () => {
       });
     });
 
+    it('never suggests the own bin when the typed prefix is padded differently (AUT-4187)', async () => {
+      mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ bin_label: 'R01-01' }])
+        .mockResolvedValueOnce([]);
+
+      const result = await service.binOccupancy({
+        locationId,
+        binLabel: 'R1-02',
+        movingSetId: setId,
+      });
+
+      expect(result.suggestedBinLabel).toBe('R1-02');
+    });
+
     it('returns no occupants and a suggestion for an empty bin field', async () => {
       mockPrisma.tyreSet.findMany.mockResolvedValueOnce([]);
 

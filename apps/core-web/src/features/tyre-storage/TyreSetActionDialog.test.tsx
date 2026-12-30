@@ -443,6 +443,12 @@ describe('TyreSetActionDialog', () => {
       expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
     })
 
+    it('offers no suggestion that is only another spelling of the typed bin (AUT-4187)', async () => {
+      occupancy.current = { occupants: [], suggestedBinLabel: 'Z-01' }
+      await moveTo('z-1')
+      expect(screen.queryByRole('button', { name: occ.suggest.replace('{{bin}}', 'Z-01') })).not.toBeInTheDocument()
+    })
+
     it('asks for the suggestion of the moved set, so its own bin is not offered (AUT-4187)', async () => {
       await moveTo('R-01')
       await waitFor(() => expect(occupancyParams).toHaveBeenLastCalledWith(expect.objectContaining({ binLabel: 'R-01', movingSetId: 'set-1' })))

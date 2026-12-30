@@ -27,6 +27,18 @@ describe('suggestFreeBinLabel', () => {
     expect(suggestFreeBinLabel(['A-1', 'R-01'], 'r-01')).toBe('R-02');
   });
 
+  it.each([
+    [['R01-01'], 'R1-01', 'R1-02'],
+    [['R1-01'], 'R01-01', 'R01-02'],
+    [['R01-01'], 'R1-02', 'R1-02'],
+    [['R01-01', 'R1-02'], 'r001-1', 'R001-03'],
+  ])(
+    'with %j taken and %s typed offers %s (AUT-4187)',
+    (used, typed, expected) => {
+      expect(suggestFreeBinLabel(used, typed)).toBe(expected);
+    },
+  );
+
   it('keeps the width of the existing labels', () => {
     expect(suggestFreeBinLabel(['F-001'])).toBe('F-002');
   });

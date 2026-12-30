@@ -13,7 +13,7 @@ type Input = {
 }
 
 /** Comparison key of a bin, as the server builds it: "Z-1", "z-01" and "Z-01" are the same place. */
-export const sameBinKey = (label: string | null | undefined) => (label ?? '').trim().toUpperCase().replace(/(?<!\d)0+(?=\d)/g, '')
+export const sameBinKey = (label: string | null | undefined) => (label ?? '').trim().toUpperCase().replace(/0*(\d+)/g, '$1')
 
 const confirmationKey = (locationId: string, binLabel: string) => `${locationId}|${sameBinKey(binLabel)}`
 
