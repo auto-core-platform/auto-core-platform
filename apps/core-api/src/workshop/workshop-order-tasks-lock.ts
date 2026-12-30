@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
+import { lockWorkshopTasks } from '../purchase/purchase-lock.helpers.js';
 import { hasStandardFees } from '../standard-fee/standard-fee.sync.js';
-import { lockWorkshopRows } from './workshop-task.helpers.js';
 
 interface OrderScope {
   tenantId: string;
@@ -20,12 +20,11 @@ export async function lockAllTasksOfOrder(
     where: { tenant_id: tenantId, workshop_order_id: orderId },
     select: { id: true },
   });
-  await lockWorkshopRows({
+  await lockWorkshopTasks(
     tx,
-    tableName: 'workshop_tasks',
     tenantId,
-    ids: tasks.map((task) => task.id),
-  });
+    tasks.map((task) => task.id),
+  );
 }
 
 /**
