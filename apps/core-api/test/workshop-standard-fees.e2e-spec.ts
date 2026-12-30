@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -396,6 +397,8 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
     free: { table: 'workshop_orders' | 'workshop_tasks'; id: string },
     start: () => Promise<T>,
   ): Promise<T> {
+    // Bound here: a service called inside the holder's transaction would join it and never wait.
+    const startOutside = AsyncResource.bind(start);
     let pending: Promise<T> | undefined;
     await prisma.$transaction(
       async (tx) => {
@@ -403,10 +406,15 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
           SELECT id FROM workshop_tasks
           WHERE tenant_id = ${tenantId} AND id = ${heldTaskId}
           FOR UPDATE`;
-        pending = start();
-        // Handled by the caller below; this only avoids an unhandled rejection when the check fails first.
-        pending.catch(() => undefined);
-        await waitForBlockedLock(basePrisma);
+        pending = startOutside();
+        await Promise.race([
+          waitForBlockedLock(basePrisma),
+          pending.then((result) => {
+            throw new Error(
+              `finished without waiting for the task: ${JSON.stringify(result)}`,
+            );
+          }),
+        ]);
         await tx.$queryRaw`
           SELECT id FROM ${Prisma.raw(free.table)}
           WHERE tenant_id = ${tenantId} AND id = ${free.id}
