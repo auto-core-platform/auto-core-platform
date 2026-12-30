@@ -27,6 +27,11 @@ function conditionText(item: TyrePrepareItem, t: TFunction<'inventory'>): string
   return parts.filter(Boolean).join(' · ') || null
 }
 
+function TextCell({ value }: { value: string | null | undefined }) {
+  const { t } = useTranslation('inventory')
+  return <td className={CELL}>{value ?? t('shared.emDash')}</td>
+}
+
 function PrintRow({ item }: { item: TyrePrepareItem }) {
   const { t } = useTranslation('inventory')
   const emDash = t('shared.emDash')
@@ -36,8 +41,8 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.bayName ?? emDash}</td>
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
-      <td className={CELL}>{item.customerName ?? emDash}</td>
-      <td className={CELL}>{item.occasion ?? emDash}</td>
+      <TextCell value={item.customerName} />
+      <TextCell value={item.occasion} />
       <td className={CELL}>
         {item.setLabel}
         <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
