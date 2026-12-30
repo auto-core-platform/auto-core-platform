@@ -48,7 +48,16 @@ function optionalColumn(
 
 const day = (value: string | null) => (value ? formatDateShort(value) : '–')
 
-export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
+/** Site or company of the invoice; shown from the start, unlike the other optional columns. */
+function nameColumn(id: 'site' | 'company', title: string, name: (row: ReceivableRow) => string | null): ColumnDef<ReceivableRow> {
+  const value = (row: ReceivableRow) => name(row) ?? '–'
+  return { ...optionalColumn(id, title, value, value), meta: { mobile: 'additional', label: title } }
+}
+
+export function invoiceColumns(
+  t: TFunction<'finance'>,
+  options: { dunning?: boolean; site?: boolean; company?: boolean } = {},
+): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
@@ -129,6 +138,8 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
   ]
   // In front of the amount, which stays the last column.
+  if (options.site) columns.splice(-1, 0, nameColumn('site', t('receivables.columns.site'), (row) => row.siteName))
+  if (options.company) columns.splice(-1, 0, nameColumn('company', t('receivables.columns.company'), (row) => row.legalEntityName))
   if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
   return columns
 }

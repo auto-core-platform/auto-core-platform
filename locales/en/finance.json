@@ -2670,7 +2670,11 @@
       "searchPlaceholder": "Number, customer or amount",
       "dunningLevel": "Dunning level",
       "allLevels": "All dunning levels",
-      "dunningBlocked": "Dunning block"
+      "dunningBlocked": "Dunning block",
+      "site": "Site",
+      "company": "Company",
+      "allSites": "All sites",
+      "allCompanies": "All companies"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2684,6 +2688,8 @@
       "invoiceCount": "Invoices",
       "bucket": "Age",
       "dunning": "Dunning",
+      "site": "Site",
+      "company": "Company",
       "invoiceDate": "Invoice date",
       "gross": "Invoice amount",
       "paid": "Paid",

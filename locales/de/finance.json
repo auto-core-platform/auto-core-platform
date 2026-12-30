@@ -2670,7 +2670,11 @@
       "searchPlaceholder": "Nummer, Kunde oder Betrag",
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
-      "dunningBlocked": "Mahnsperre"
+      "dunningBlocked": "Mahnsperre",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2684,6 +2688,8 @@
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
       "dunning": "Mahnung",
+      "site": "Standort",
+      "company": "Firma",
       "invoiceDate": "Rechnungsdatum",
       "gross": "Rechnungsbetrag",
       "paid": "Bezahlt",

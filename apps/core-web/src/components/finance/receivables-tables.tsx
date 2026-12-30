@@ -18,6 +18,7 @@ import { CustomerPaymentButton } from './customer-payment-button'
 import { CustomerTransferDialog, type PayingCustomer } from './CustomerTransferDialog'
 import { customerColumns, invoiceColumns } from './receivables-columns'
 import { useCustomerPayment } from './use-customer-payment'
+import { useReceivablesScope } from './use-receivables-scope'
 
 const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding', 'invoiceNumber', 'customer'])
@@ -88,7 +89,10 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
   )
   const list = useReceivableInvoices(filter, sort)
   const dunning = useDunningVisible()
-  const columns = useMemo(() => invoiceColumns(t, { dunning }), [t, dunning])
+  const scope = useReceivablesScope()
+  const site = scope.sites.length > 0
+  const company = scope.companies.length > 0
+  const columns = useMemo(() => invoiceColumns(t, { dunning, site, company }), [t, dunning, site, company])
   const customers = useMemo(() => filteredCustomer(filter.customerId, list.rows), [filter.customerId, list.rows])
   const payment = useCustomerPayment(customers)
   return (
