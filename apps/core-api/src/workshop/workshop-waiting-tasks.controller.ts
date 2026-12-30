@@ -1,10 +1,19 @@
-import { Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopResumeWaitingTasksResponseDto } from './dto/workshop-waiting-tasks.dto.js';
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop')
 export class WorkshopWaitingTasksController {
   constructor(private readonly waitingTasks: WorkshopWaitingTasksService) {}

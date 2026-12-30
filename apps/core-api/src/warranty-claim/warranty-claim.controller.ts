@@ -13,7 +13,9 @@ import {
   Post,
   Query,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -97,6 +99,7 @@ function formatPdfRequestResponse(
 }
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop/orders/:orderId/warranty-claims')
 export class WarrantyClaimController {
   private readonly logger = new Logger(WarrantyClaimController.name);

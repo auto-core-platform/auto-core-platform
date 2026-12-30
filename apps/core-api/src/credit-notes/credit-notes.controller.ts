@@ -12,7 +12,9 @@ import {
   Post,
   Query,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -90,6 +92,7 @@ function toPdfStreamableFile(pdf: CreditNotePdfPayload): StreamableFile {
   });
 }
 
+@UseGuards(PermissionGuard)
 @Controller('credit-notes')
 export class CreditNotesController {
   private readonly logger = new Logger(CreditNotesController.name);
@@ -232,6 +235,7 @@ export class CreditNotesController {
   }
 }
 
+@UseGuards(PermissionGuard)
 @Controller('invoices')
 export class InvoiceCreditNotesController {
   constructor(

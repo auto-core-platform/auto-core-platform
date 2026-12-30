@@ -3,6 +3,7 @@ import {
   Post,
   UploadedFiles,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import {
@@ -12,6 +13,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { IMPORT_MAX_FILE_BYTES } from '../import.constants.js';
 import { CanonicalMigrationValidateResponseDto } from '../dto/canonical-migration-validate-response.dto.js';
 import { CanonicalMigrationBundleService } from './canonical-migration-bundle.service.js';
@@ -21,6 +23,7 @@ const CANONICAL_MIGRATION_UPLOAD_LIMIT_BYTES =
   IMPORT_MAX_FILE_BYTES + 5 * 1024 * 1024;
 
 @ApiTags('imports')
+@UseGuards(PermissionGuard)
 @Controller('imports')
 export class CanonicalMigrationImportController {
   constructor(

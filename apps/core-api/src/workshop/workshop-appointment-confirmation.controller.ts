@@ -5,7 +5,9 @@ import {
   HttpStatus,
   Param,
   Post,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopAppointmentConfirmationDto } from './dto/workshop-appointment-confirmation.dto.js';
@@ -17,6 +19,7 @@ import { WorkshopAppointmentConfirmationPreviewService } from './workshop-appoin
 import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop')
 export class WorkshopAppointmentConfirmationController {
   constructor(

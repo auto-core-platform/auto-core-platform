@@ -7,6 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -25,6 +26,7 @@ import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 import { OnlineBookingService } from './online-booking.service.js';
 
 @ApiTags('online-booking')
+@UseGuards(PermissionGuard)
 @Controller('online-booking')
 export class OnlineBookingController {
   constructor(private readonly onlineBookingService: OnlineBookingService) {}

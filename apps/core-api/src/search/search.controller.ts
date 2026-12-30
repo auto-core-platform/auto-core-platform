@@ -7,8 +7,10 @@ import {
   Post,
   Query,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { SearchQueryDto } from './dto/search-query.dto.js';
 import { SearchResponseDto } from './dto/search-response.dto.js';
@@ -17,6 +19,7 @@ import { SearchService } from './search.service.js';
 const SEARCH_STREAM_CONTENT_TYPE = 'application/x-ndjson';
 
 @ApiTags('search')
+@UseGuards(PermissionGuard)
 @Controller('search')
 export class SearchController {
   constructor(private readonly searchService: SearchService) {}

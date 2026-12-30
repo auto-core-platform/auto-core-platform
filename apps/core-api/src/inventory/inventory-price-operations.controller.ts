@@ -7,7 +7,9 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiOkResponse,
@@ -24,6 +26,7 @@ import {
 import { GuardedPriceDiscoveryService } from './guarded-price/guarded-price-discovery.service.js';
 import { GuardedPriceFenceService } from './guarded-price/guarded-price-fence.service.js';
 
+@UseGuards(PermissionGuard)
 @Controller('inventory/price-operations')
 export class InventoryPriceOperationsController {
   constructor(

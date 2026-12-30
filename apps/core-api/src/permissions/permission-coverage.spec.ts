@@ -182,7 +182,7 @@ describe('permission coverage', () => {
     ).toEqual([expect.stringContaining('FixtureController.publicRoute')]);
   });
 
-  it('lists TECH for the mechanic-accessible tyre report route of a guard-exempt controller (AUT-2493)', () => {
+  it('lists TECH for the mechanic-accessible tyre report route (AUT-2493)', () => {
     const route = realRoutes.find(
       (candidate) => candidate.id === 'TyreStorageController.byVehicle',
     );
@@ -249,23 +249,12 @@ describe('permission guard coverage (AUT-1389)', () => {
     ),
   ].sort();
 
-  it('guards every protected route except the baselined controllers', () => {
-    expect(
-      unguarded.filter(
-        (controller) => !UNGUARDED_PROTECTED_CONTROLLERS.includes(controller),
-      ),
-    ).toEqual([]);
+  it('guards every protected route before interceptors execute', () => {
+    expect(unguarded).toEqual([]);
   });
 
-  it('shrinks the exemption list once a controller is guarded', () => {
-    expect(
-      UNGUARDED_PROTECTED_CONTROLLERS.filter(
-        (controller) => !unguarded.includes(controller),
-      ),
-    ).toEqual([]);
-  });
-
-  it('keeps EmployeeController guarded and off the exemption list', () => {
-    expect(UNGUARDED_PROTECTED_CONTROLLERS).not.toContain('EmployeeController');
+  it('allows no exemptions, including controllers with Multer upload interceptors', () => {
+    // Cover custom wrappers too, without depending on the names of Nest mixins.
+    expect(UNGUARDED_PROTECTED_CONTROLLERS).toEqual([]);
   });
 });

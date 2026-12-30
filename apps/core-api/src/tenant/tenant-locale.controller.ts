@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   PatchTenantLocaleSettingsDto,
   TenantLocaleSettingsResponseDto,
@@ -7,6 +8,7 @@ import {
 import { TenantLocaleService } from './tenant-locale.service.js';
 
 @ApiTags('tenants')
+@UseGuards(PermissionGuard)
 @Controller('tenants/current/locale')
 export class TenantLocaleController {
   constructor(private readonly tenantLocale: TenantLocaleService) {}

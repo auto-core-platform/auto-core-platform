@@ -1,5 +1,13 @@
-import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import { AuditService } from './audit.service.js';
@@ -11,6 +19,7 @@ import {
 } from './dto/index.js';
 
 @ApiTags('Audit Logs')
+@UseGuards(PermissionGuard)
 @Controller('audit-logs')
 export class AuditController {
   constructor(
