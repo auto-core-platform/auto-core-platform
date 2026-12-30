@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -33,9 +34,11 @@ const sale = { id: 'sale-1', status: 'DRAFT', vehicle_tax_scheme: 'MARGIN' } as 
 
 function renderSale(props: Partial<Parameters<typeof VehicleSaleTaxControls>[0]> = {}) {
   render(
-    <MemoryRouter>
-      <VehicleSaleTaxControls sale={sale} locked={false} block={null} {...props} />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <VehicleSaleTaxControls sale={sale} locked={false} block={null} {...props} />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

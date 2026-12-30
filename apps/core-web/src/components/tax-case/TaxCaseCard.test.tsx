@@ -70,6 +70,15 @@ describe('TaxCaseCard (AUT-3330)', () => {
     await waitFor(() => expect(savedBody()).toMatchObject({ taxCase: 'IC_SUPPLY' }))
   })
 
+  it('offers only the domestic case and says why while the reason holds (AUT-4790)', async () => {
+    renderWithClient(<TaxCaseCard target={{ kind: 'vehicleSale', id: 'sale-1' }} taxFreeBlockedReason={TEXT.openDownPayment} />)
+
+    expect(await select()).toHaveAccessibleDescription(TEXT.openDownPayment)
+    expect(screen.getByRole('option', { name: TEXT.cases.DOMESTIC })).toBeEnabled()
+    expect(screen.getByRole('option', { name: TEXT.cases.IC_SUPPLY })).toBeDisabled()
+    expect(screen.getByRole('option', { name: TEXT.cases.REVERSE_CHARGE })).toBeDisabled()
+  })
+
   it.each([
     ['a result without a date', { viesResult: 'VALID' as const }, true],
     ['result and date', { viesResult: 'VALID' as const, viesCheckedOn: '2026-01-05' }, false],
