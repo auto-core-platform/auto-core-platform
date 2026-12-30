@@ -5,7 +5,13 @@ import {
   TyreSeason,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
 export class PlannerRangeDto {
@@ -383,4 +389,15 @@ export class PlannerQueryDto {
   @IsOptional()
   @IsUUID()
   bayId?: string;
+}
+
+export class PlannerGridQueryDto extends PlannerQueryDto {
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  allDatedUnassigned?: 'true';
 }

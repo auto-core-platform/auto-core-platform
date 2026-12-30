@@ -4,6 +4,7 @@ import {
   plannerLeaveFilter,
   plannerOrderFilter,
   plannerUnassignedOrderFilter,
+  plannerUnassignedRead,
 } from './workshop-planner.queries.js';
 
 const range = {
@@ -68,6 +69,25 @@ describe('workshop-planner.queries', () => {
       expect(plannerOrderFilter(range, 'bay-2')).toEqual(
         expect.objectContaining({ bay_id: 'bay-2' }),
       );
+    });
+  });
+
+  describe('plannerUnassignedRead (AUT-4145)', () => {
+    it('keeps the capped filter for the planner', () => {
+      expect(
+        plannerUnassignedRead(range, { allDated: false, limit: 20 }),
+      ).toEqual({ filter: plannerUnassignedOrderFilter(range), take: 20 });
+    });
+
+    it('reads every order with a slot in the range for the day list, without undated ones', () => {
+      const read = plannerUnassignedRead(range, { allDated: true, limit: 20 });
+
+      expect(read.take).toBeUndefined();
+      expect(read.filter.scheduled_start_at).toEqual({ lt: range.to });
+      expect(read.filter.OR).toEqual([
+        { scheduled_end_at: { gt: range.from } },
+        { scheduled_end_at: null, scheduled_start_at: { gte: range.from } },
+      ]);
     });
   });
 

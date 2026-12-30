@@ -10,9 +10,12 @@ const COLUMNS = ['time', 'bay', 'plate', 'vehicle', 'customer', 'concern', 'mech
 function DayListRow({ row, date, timezone }: { row: PlannerDayListRow; date: string; timezone: string }) {
   const { t } = useTranslation('workshop')
   const emDash = t('planner.dayList.emDash')
-  const time = row.floor
-    ? t(`planner.dayList.${row.floor}`)
-    : `${formatDayListTime(row.startIso, date, timezone)}–${formatDayListTime(row.endIso, date, timezone)}`
+  const window = `${formatDayListTime(row.startIso, date, timezone)}–${formatDayListTime(row.endIso, date, timezone)}`
+  // A car on the floor without a slot has a synthetic window; an overdue one keeps its planned times.
+  const time =
+    row.floor === 'inShop'
+      ? t('planner.dayList.inShop')
+      : [window, row.floor ? t('planner.dayList.overdue') : null].filter(Boolean).join(' · ')
   return (
     <tr>
       <td className={`${CELL} font-semibold`}>{time}</td>
@@ -43,12 +46,10 @@ type PlannerDayListSheetProps = {
   timezone: string
   siteName: string | undefined
   awayDay: PlannerAwayDay | undefined
-  /** True when the planner response left out orders without a bay. */
-  truncated: boolean
 }
 
 /** The day list on paper: black lines and text only, so that it reads in black and white. */
-export function PlannerDayListSheet({ rows, date, timezone, siteName, awayDay, truncated }: PlannerDayListSheetProps) {
+export function PlannerDayListSheet({ rows, date, timezone, siteName, awayDay }: PlannerDayListSheetProps) {
   const { t } = useTranslation('workshop')
   return (
     <div className="space-y-2">
@@ -56,7 +57,6 @@ export function PlannerDayListSheet({ rows, date, timezone, siteName, awayDay, t
         {[t('planner.dayList.title'), siteName, formatDateLabel(date, timezone)].filter(Boolean).join(' · ')}
       </h1>
       <AbsentLine awayDay={awayDay} />
-      {truncated ? <p className="font-semibold">{t('planner.dayList.truncated')}</p> : null}
       {rows.length === 0 ? (
         <p>{t('planner.dayList.empty')}</p>
       ) : (

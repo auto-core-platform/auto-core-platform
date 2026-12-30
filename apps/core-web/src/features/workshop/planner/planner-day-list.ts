@@ -59,6 +59,14 @@ function sharedCells(order: ListedOrder) {
   }
 }
 
+/** The planned slot. An overdue card starts and ends with its place on the floor, not with the plan. */
+function plannedWindow(booking: PlannerBooking) {
+  return {
+    startIso: booking.plannedStartAt ?? booking.scheduledStartAt,
+    endIso: booking.overdueSince ?? booking.scheduledEndAt,
+  }
+}
+
 /** All appointments that touch the day, with and without a bay. */
 export function buildPlannerDayList({ date, timezone, bookings, unassignedOrders, bays }: DayListSource): PlannerDayListRow[] {
   const day = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
@@ -70,8 +78,7 @@ export function buildPlannerDayList({ date, timezone, bookings, unassignedOrders
     .filter((booking) => touchesDay(booking.scheduledStartAt, booking.scheduledEndAt))
     .map((booking) => ({
       ...sharedCells(booking),
-      startIso: booking.scheduledStartAt,
-      endIso: booking.scheduledEndAt,
+      ...plannedWindow(booking),
       floor: FLOOR_BY_KIND[booking.occupancyKind],
       bayName: bayNames.get(booking.bayId) ?? null,
       mechanic: mechanicNames(booking),

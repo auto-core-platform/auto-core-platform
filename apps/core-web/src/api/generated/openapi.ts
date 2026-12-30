@@ -53937,6 +53937,8 @@ export interface operations {
     WorkshopController_getPlanner: {
         parameters: {
             query: {
+                /** @description Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out. */
+                allDatedUnassigned?: "true";
                 bayId?: string;
                 from: string;
                 to: string;

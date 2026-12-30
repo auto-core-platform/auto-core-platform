@@ -24,13 +24,13 @@ const EMPTY_PLANNER_LISTS = {
   'bays' | 'openings' | 'holidays' | 'bookings' | 'employeesAway' | 'onlineRequests' | 'unassignedOrders' | 'unassignedTotal'
 >
 
-export function useWorkshopPlannerQuery(viewMode: PlannerViewMode) {
+export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { allDatedUnassigned?: boolean } = {}) {
   const { data: settings } = useWorkshopSettings()
   const { anchorDate, setAnchorDate, shiftAnchor } = usePlannerAnchorDate(settings?.timezone)
 
   const timezone = settings?.timezone ?? 'Europe/Vienna'
   const { from, to, weekStart } = computePlannerQueryRange(viewMode, anchorDate, timezone)
-  const { data: plannerData, isLoading, isError, refetch } = useWorkshopPlanner(from, to)
+  const { data: plannerData, isLoading, isError, refetch } = useWorkshopPlanner(from, to, undefined, options.allDatedUnassigned)
 
   const plannerTimezone = plannerData?.timezone ?? timezone
   const slotMinutes = plannerData?.slotMinutes ?? 30

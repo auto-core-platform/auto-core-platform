@@ -94,7 +94,6 @@ function DayListContent({ query, sort }: { query: DayListQuery; sort: PlannerDay
       timezone={timezone}
       siteName={siteName}
       awayDay={buildAwayDays([date], query.employeesAway)[0]}
-      truncated={query.unassignedTotal > unassignedOrders.length}
     />
   )
 }
@@ -102,7 +101,7 @@ function DayListContent({ query, sort }: { query: DayListQuery; sort: PlannerDay
 /** "Tagesliste drucken" (AUT-4145): every appointment of one day as a table on paper. */
 export default function PlannerDayListPage() {
   const [params, setParams] = useSearchParams()
-  const query = useWorkshopPlannerQuery('day')
+  const query = useWorkshopPlannerQuery('day', { allDatedUnassigned: true })
   const sort: PlannerDayListSort = params.get('sort') === 'mechanic' ? 'mechanic' : 'time'
   const setSort = (next: PlannerDayListSort) =>
     setParams(
