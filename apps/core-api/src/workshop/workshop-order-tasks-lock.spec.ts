@@ -9,9 +9,9 @@ describe('lockTasksForStandardFees', () => {
     const tx = {
       standardFee: { findFirst: () => Promise.resolve(fee) },
       workshopTask: {
-        findMany: jest.fn(() =>
-          Promise.resolve([{ id: 'task-2' }, { id: 'task-1' }]),
-        ),
+        findMany: jest
+          .fn<(args: unknown) => Promise<Array<{ id: string }>>>()
+          .mockResolvedValue([{ id: 'task-2' }, { id: 'task-1' }]),
       },
       $queryRaw: jest.fn(() => Promise.resolve([])),
     };
