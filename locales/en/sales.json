@@ -145,7 +145,7 @@
         "invoiceDiscount": "Invoice discount",
         "passThrough": "Paid in your name (no VAT)",
         "more": "Amounts",
-        "discountShare": "of which at {{rate}}% VAT",
+        "discountShare": "of which at {{rate}} VAT",
         "taxTotal": "Total VAT",
         "net": "Net",
         "tax": "VAT",

@@ -145,7 +145,7 @@
         "invoiceDiscount": "Rabatt auf die Rechnung",
         "passThrough": "Durchlaufende Posten (ohne USt)",
         "more": "Beträge",
-        "discountShare": "davon auf {{rate}} % USt",
+        "discountShare": "davon auf {{rate}} USt",
         "taxTotal": "USt gesamt",
         "net": "Netto",
         "tax": "USt",

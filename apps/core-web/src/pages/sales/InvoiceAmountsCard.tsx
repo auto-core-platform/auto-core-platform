@@ -3,8 +3,8 @@ import type { Invoice } from '@/api/types'
 import { FactList, type FactListItem } from '@/components/page/FactList'
 import { PageCard } from '@/components/page/PageCard'
 import { useIsMobile } from '@/hooks/use-mobile'
-import { formatCurrency } from '@/lib/format'
-import { formatNumber, toNumber } from './invoice-detail-lines'
+import { formatCurrency, formatPercent } from '@/lib/format'
+import { toNumber } from './invoice-detail-lines'
 import type { useInvoiceTotals } from './use-invoice-totals'
 
 type InvoiceTotals = ReturnType<typeof useInvoiceTotals>
@@ -19,7 +19,7 @@ function useDiscountItems(discount: Invoice['invoice_discount']): FactListItem[]
     { id: 'discount', label: t('invoices.detail.totals.invoiceDiscount'), value: formatCurrency(-toNumber(discount.amount)) },
     ...shares.map(({ rate, amount }) => ({
       id: `discount-${rate}`,
-      label: t('invoices.detail.totals.discountShare', { rate: formatNumber(toNumber(rate)) }),
+      label: t('invoices.detail.totals.discountShare', { rate: formatPercent(toNumber(rate)) }),
       value: formatCurrency(-toNumber(amount)),
     })),
   ]

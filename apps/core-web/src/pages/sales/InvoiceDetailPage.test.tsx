@@ -704,10 +704,13 @@ describe('InvoiceDetailPage site gating (AUT-2848)', () => {
   })
 })
 
-describe('InvoiceDetailPage, money paid for the customer (AUT-4550)', () => {
+describe('InvoiceDetailPage, amounts without VAT (AUT-4550)', () => {
   afterEach(cleanup)
 
-  it('shows it on its own, not in the VAT table or the net amount', () => {
+  it.each([
+    ['money paid for the customer', 'pass_through_total', 'passThrough'],
+    ['the vehicle registration tax', 'nova_total', 'nova'],
+  ] as const)('shows %s on its own, not in the VAT table or the net amount', (_name, field, label) => {
     renderPage(
       makeInvoice({
         status: 'FINALIZED',
@@ -715,14 +718,14 @@ describe('InvoiceDetailPage, money paid for the customer (AUT-4550)', () => {
         total_tax: '1900.00',
         total_gross: '12080.00',
         tax_breakdown: [{ rate: '19.00', net: '10000.00', tax: '1900.00', gross: '11900.00' }],
-        pass_through_total: '180.00',
+        [field]: '180.00',
       }),
     )
 
     const totals = deSales.invoices.detail.totals
     const row = (label: string) => screen.getByText(label).parentElement?.textContent
     expect(row(totals.net)).toBe(`${totals.net}${formatCurrency(10000)}`)
-    expect(row(totals.passThrough)).toBe(`${totals.passThrough}${formatCurrency(180)}`)
+    expect(row(totals[label])).toBe(`${totals[label]}${formatCurrency(180)}`)
     expect(screen.queryByText(/^0 % USt/)).toBeNull()
   })
 })

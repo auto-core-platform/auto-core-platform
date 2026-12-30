@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { createAppQueryClient } from '@/api/query-client'
+import { registerPaymentKeys } from '@/api/register-payments'
 import { invoiceKeys } from '@/api/sales'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import InvoiceDetailPage from './InvoiceDetailPage'
@@ -175,6 +176,51 @@ describe('an invoice whose payments do not load', () => {
     act(() => arrive(json({ data: [], usesRegister: true, outstanding: '120.00', siteTimezone: 'Europe/Vienna' })))
     await waitFor(() => expect(screen.getByTestId('page-main-action').querySelector('[data-action-id]')).toHaveAttribute('data-action-id', 'invoice.takeRegisterPayment'))
   })
+
+  const REGISTER_LIST = '/api/sites/site-1/register-payments'
+  const atRegister = () => {
+    answer = () => Promise.resolve(json({ ...INVOICE, site_id: 'site-1', payment_terms: { days: 0 }, outstanding_amount: '120.00' }))
+    return () => Promise.resolve(json({ ...(OTHER_READS[SETTLEMENT] as object), rksvMode: 'REQUIRED_ACP_TSE', usesCashRegister: true, siteTimezone: 'Europe/Vienna' }))
+  }
+  const expectBothPayments = () => {
+    expect(screen.getByTestId('page-main-action').querySelector('[data-action-id]')).toHaveAttribute('data-action-id', 'invoice.takeRegisterPayment')
+    expect(palette).toEqual(expect.arrayContaining(['invoice.takeRegisterPayment', 'invoice.recordTransfer']))
+    expect(screen.queryByText('Zahlungen konnten nicht geladen werden.')).toBeNull()
+  }
+  const registerList = () => client.getQueryState(registerPaymentKeys.list('site-1', 'inv-1'))
+
+  it('WHEN only the list of register receipts fails, at first or later, THEN a member who reads the settlement can still take the payment', async () => {
+    others = { [SETTLEMENT]: atRegister(), [REGISTER_LIST]: failure(500, 'HTTP_500') }
+    open()
+    await expectInvoice()
+    await waitFor(() => expect(registerList()?.status).toBe('error'), PATIENT)
+    expectBothPayments()
+
+    others[REGISTER_LIST] = () => Promise.resolve(json({ data: [], usesRegister: true, outstanding: '120.00', siteTimezone: 'Europe/Vienna' }))
+    await act(() => client.refetchQueries({ queryKey: registerPaymentKeys.list('site-1', 'inv-1') }))
+    expect(registerList()?.status).toBe('success')
+    others[REGISTER_LIST] = failure(500, 'HTTP_500')
+    await act(() => client.refetchQueries({ queryKey: registerPaymentKeys.list('site-1', 'inv-1') }))
+    expect(registerList()?.status).toBe('error')
+    expectBothPayments()
+  })
+
+  it('WHEN the list of register receipts still loads THEN the main button stays for a member who reads the settlement', async () => {
+    others = { [SETTLEMENT]: atRegister(), [REGISTER_LIST]: () => new Promise(() => {}) }
+    open()
+    await expectInvoice()
+    await waitFor(() => expect(registerList()?.fetchStatus).toBe('fetching'))
+    await waitFor(() => expectBothPayments())
+  })
+})
+
+it.each([[true, 'stands in the side panel'], [false, 'is absent']])('WHEN has_e_invoice is %s THEN the e-invoice card %s', async (has) => {
+  answer = () => Promise.resolve(json({ ...INVOICE, has_e_invoice: has }))
+  others = { '/api/invoices/inv-1/e-invoice': () => Promise.resolve(json({ structured: true, publication: 'READY', kinds: ['xml'], deliveries: [] })) }
+  open()
+  await expectInvoice()
+  if (has) expect((await screen.findByTestId('e-invoice-document')).closest('aside')).not.toBeNull()
+  else expect(screen.queryByTestId('e-invoice-document')).toBeNull()
 })
 
 describe('the steps with the keyboard', () => {

@@ -27,11 +27,6 @@ function buildLineSignature(description: string, quantity: unknown, unitPrice: u
   return `${description.trim().toLowerCase()}|${toNumber(quantity).toFixed(4)}|${toNumber(unitPrice).toFixed(4)}`
 }
 
-export function formatNumber(value: number) {
-  if (Number.isInteger(value)) return String(value)
-  return value.toFixed(2).replace(/\.?0+$/, '')
-}
-
 function buildTaskGroups(
   tasks: WorkshopTask[],
   lineSummaries: InvoiceLineSummary[],
