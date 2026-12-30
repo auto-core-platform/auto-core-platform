@@ -14,7 +14,7 @@ import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFl
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { useTyreFeeColumn } from '@/features/tyre-storage/use-tyre-fee-column'
-import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
+import { useTyreStorageListColumns } from '@/features/tyre-storage/use-tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
   tyreStorageExportFailedMessage,
@@ -31,7 +31,6 @@ export default function TyreStorageListPage() {
   }, [])
 
   const navigate = useNavigate()
-  const emDash = t('shared.emDash')
   const {
     search,
     setSearch,
@@ -65,10 +64,7 @@ export default function TyreStorageListPage() {
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
-  const columns = useMemo(
-    () => createTyreStorageListColumns({ t, emDash, viewMode, feeCell: feeColumn.feeCell }),
-    [emDash, viewMode, t, feeColumn.feeCell],
-  )
+  const columns = useTyreStorageListColumns(viewMode, feeColumn.feeCell)
 
   const exportDueCsv = useCallback(async () => {
     await exportDueTyreSetsCsv(
