@@ -22,7 +22,7 @@ Deterministic autonomy tiers for future agent actions. The policy evaluator is t
 
 - **Platform defaults** (`tenant_id` null) are seeded in migrations.
 - **Tenant overrides** create a new `version` per `action_type` and may only set a tier **at least as strict** as the platform default (enforced in API and DB trigger).
-- **Conditions** (`conditions_json`): `amount_max` (EUR), `customer_facing`, `reversible`, `affects_legal_document`. Customer-facing actions or amounts above `amount_max` escalate to at least `PROPOSE`.
+- **Conditions** (`conditions_json`): `amount_max` (EUR), `customer_facing`, `reversible`, `affects_legal_document`. Customer-facing actions or amounts above `amount_max` escalate to at least `PROPOSE`, as does an amount that cannot be calculated (purchase order drafts compare the net total of the draft).
 
 ## Hard floors
 
