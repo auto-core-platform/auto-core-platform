@@ -1,10 +1,11 @@
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   AddWorkshopTaskPackageDto,
   AddWorkshopTaskPackageResponseDto,
@@ -12,6 +13,7 @@ import {
 import { WorkshopPackageLineService } from '../workshop/workshop-package-line.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop')
 export class WorkshopPackageLineController {
   constructor(private readonly packageLines: WorkshopPackageLineService) {}

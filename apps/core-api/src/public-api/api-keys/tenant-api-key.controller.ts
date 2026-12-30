@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -17,6 +26,7 @@ import { TenantApiKeyService } from './tenant-api-key.service.js';
  * key can never call them (deny by default, ADR-0026).
  */
 @ApiTags('tenant-api-keys')
+@UseGuards(PermissionGuard)
 @Controller('tenant-api-keys')
 export class TenantApiKeyController {
   constructor(private readonly tenantApiKeys: TenantApiKeyService) {}

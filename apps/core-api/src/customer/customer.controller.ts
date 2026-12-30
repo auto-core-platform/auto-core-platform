@@ -140,6 +140,7 @@ export function buildArt20ExportFilename(customerId: string, now: Date) {
   return `art20-export-${safeId}-${now.toISOString().slice(0, 10)}.json`;
 }
 
+@UseGuards(PermissionGuard)
 @Controller('customers')
 export class CustomerController {
   constructor(
@@ -320,7 +321,6 @@ export class CustomerController {
   }
 
   @Patch(':id/payment-terms')
-  @UseGuards(PermissionGuard)
   @ApiOperation({
     operationId: 'CustomerController_updatePaymentTerms',
     summary:

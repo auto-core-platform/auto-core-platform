@@ -240,7 +240,7 @@ export class TenantMiddleware implements NestMiddleware {
 
 The extension uses the `$allOperations` catch-all hook rather than per-operation handlers. This ensures every Prisma query operation — including `count`, `aggregate`, `groupBy`, and `upsert`, which per-operation handlers would silently miss — is intercepted without exception.
 
-> **Security note — `findUnique` / `findUniqueOrThrow` type trap.** Prisma enforces at the type level that the `where` argument of `findUnique` contains only fields that form a `@id`, `@unique`, or `@@unique` index. Injecting `tenant_id` (a plain indexed column) into that `where` object causes a Prisma runtime type error unless `id` and `tenant_id` form a declared composite unique index — which they do not by default. These two operations must therefore be redirected to `findFirst`, which accepts a free-form `where` clause. The `$allOperations` handler detects them by name and returns early after calling the `findFirst` equivalent on the underlying client.
+> **Unique lookups.** For tenant-scoped models, the extension rejects both `findUnique` and `findUniqueOrThrow` before executing the query. It does not forward the call to another client. Use `findFirst` or `findFirstOrThrow` with an explicit selector on the scoped client in the current transaction. Global models follow their own policy.
 
 ```typescript
 // prisma-tenant-isolation.extension.ts
@@ -296,21 +296,15 @@ export function createTenantIsolationExtension(
             return query(args);
           }
 
-          // findUnique / findUniqueOrThrow: Prisma's type system only
-          // allows fields that form a declared unique index in these where
-          // clauses. Injecting tenant_id (a plain index column) causes a
-          // runtime type error. We must NOT call query(args) here; the
-          // implementing service must use findFirst instead. Intercepting
-          // here with a thrown error surfaces the issue at dev time rather
-          // than silently falling through.
+          // Tenant-scoped unique lookups are rejected before dispatch.
+          // Keep the lookup on the caller's scoped transaction client.
           if (
             operation === 'findUnique' ||
             operation === 'findUniqueOrThrow'
           ) {
             throw new Error(
               `[TenantIsolation] Do not use ${operation}() — use findFirst() ` +
-              `with an explicit where clause. findUnique bypasses tenant_id ` +
-              `injection due to Prisma unique-index type constraints.`,
+              `with an explicit where clause on the scoped client.`,
             );
           }
 
@@ -330,11 +324,11 @@ const prismaClient = new PrismaClient()
   .$extends(createDashboardRealtimeExtension(dashboardRealtimeService));
 ```
 
-**Result:** No service-layer code needs to maintain awareness of `tenant_id`. Queries are automatically scoped. A developer cannot accidentally read or write cross-tenant data unless they construct a raw query, which is prohibited.
+**Result.** The extension scopes supported model operations to the current tenant. Application code remains responsible for authorization and site ownership under [ADR-0022](2026-08-31-site-operational-scope.md).
 
 #### 4. Raw Queries
 
-All `prisma.$queryRaw` and `prisma.$executeRaw` usages are **banned in application code**. They bypass the tenant isolation extension entirely. Any migration requiring raw SQL is executed in a Prisma migration file (not application code) and is scoped to DBA-reviewed, tenant-agnostic DDL operations only.
+Raw SQL is prohibited by default because it runs outside model scoping. The [raw query runbook](../05-Runbooks/prisma-raw-query-prohibition.md#approved-exception-tenant-scoped-read-probe-existence-checks-aut-846) defines the approved read-only existence probe and distinguishes it from separately reviewed set-based writes. Consult the [inventory](../05-Runbooks/prisma-access-inventory.md) for existing uses. Each new use requires explicit review, bound values and a CI allowlist entry. Schema changes belong in migration files.
 
 ---
 

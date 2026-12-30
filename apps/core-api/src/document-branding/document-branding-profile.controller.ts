@@ -14,6 +14,7 @@ import {
   Res,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -29,6 +30,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   DocumentBrandPreviewDto,
   DocumentBrandAssetResponseDto,
@@ -57,6 +59,7 @@ const MAX_SOURCE_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 @ApiTags('Document branding')
 @ApiParam({ name: 'legalEntityId', format: 'uuid' })
+@UseGuards(PermissionGuard)
 @Controller('legal-entities/:legalEntityId/document-branding')
 export class DocumentBrandingController {
   constructor(

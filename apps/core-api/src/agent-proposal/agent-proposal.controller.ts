@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -13,6 +14,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AgentProposalAuthorization } from './agent-proposal.authorization.js';
 import { AgentProposalService } from './agent-proposal.service.js';
 import { AgentProposalResubmitService } from './agent-proposal-resubmit.service.js';
@@ -28,6 +30,7 @@ import {
 } from './dto/agent-proposal.dto.js';
 
 @ApiTags('Agent Proposals')
+@UseGuards(PermissionGuard)
 @Controller('agent-proposals')
 export class AgentProposalController {
   constructor(

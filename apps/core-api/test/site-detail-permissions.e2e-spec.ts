@@ -138,6 +138,19 @@ describe('Site detail permissions (AUT-3396 e2e)', () => {
     },
   );
 
+  it('lists the active sites for ACCOUNTING, but not the admin list', async () => {
+    const list = (query: string) =>
+      request(app.getHttpServer())
+        .get(`/api/sites${query}`)
+        .set('Authorization', bearers.ACCOUNTING);
+
+    const { body } = await list('').expect(200);
+    expect(body.map((site: { id: string }) => site.id)).toEqual(
+      expect.arrayContaining([siteId, otherSiteId]),
+    );
+    await list('?includeInactive=true').expect(403);
+  });
+
   it('refuses the mechanic', async () => {
     await getSite(siteId, bearers.TECH).expect(403);
   });

@@ -6,7 +6,9 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -29,6 +31,7 @@ import { WebhookEndpointService } from './webhook-endpoint.service.js';
  * API key can never call these routes. Create, rotate and test ping need the `public_api_write` flag.
  */
 @ApiTags('webhook-endpoints')
+@UseGuards(PermissionGuard)
 @Controller('webhook-endpoints')
 export class WebhookEndpointController {
   constructor(private readonly endpoints: WebhookEndpointService) {}
@@ -105,6 +108,7 @@ export class WebhookEndpointController {
 
 /** Catalog of event types an endpoint can subscribe to (AUT-2201). */
 @ApiTags('webhook-endpoints')
+@UseGuards(PermissionGuard)
 @Controller('webhook-event-types')
 export class WebhookEventTypeController {
   constructor(private readonly endpoints: WebhookEndpointService) {}

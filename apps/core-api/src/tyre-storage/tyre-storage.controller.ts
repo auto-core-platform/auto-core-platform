@@ -31,6 +31,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
@@ -100,6 +101,7 @@ import {
 import { TyreSetElsewhereService } from './tyre-set-elsewhere.service.js';
 
 @ApiTags('tyre-sets')
+@UseGuards(PermissionGuard)
 @Controller('tyre-sets')
 export class TyreStorageController {
   constructor(

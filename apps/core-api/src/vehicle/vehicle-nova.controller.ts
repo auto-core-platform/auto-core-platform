@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBody,
   ApiExtraModels,
@@ -9,6 +16,7 @@ import {
   ApiUnprocessableEntityResponse,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   NovaCalculateRequestDto,
   NovaCalculateResponseDto,
@@ -22,6 +30,7 @@ import { RequireCapability } from '../common/country-pack/effective-capabilities
  * generated client already use.
  */
 @ApiTags('Vehicle')
+@UseGuards(PermissionGuard)
 @Controller('vehicles')
 export class VehicleNovaController {
   constructor(

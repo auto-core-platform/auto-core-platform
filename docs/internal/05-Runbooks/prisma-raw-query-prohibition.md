@@ -121,6 +121,12 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 ## CI Pipeline
 
+The [access inventory](prisma-access-inventory.md#raw-sql) records the current sites, including inherited bracket bindings and the purchase savepoint adapter. Existing entries are limited to those uses. The binding style does not establish a precedent for new calls.
+
+`apps/core-api/src/prisma/tenant-isolation-raw-sql.spec.ts` checks the TypeScript syntax tree against `approvedRawSql` by source file, nearest enclosing named function or method, operation and count. It covers direct and literal bracket access, destructuring, calls through the current named binding helpers, and `query` calls on a `pg` pool or client. It includes fixture helpers in the inventory. The separate tenant check still runs on application sources.
+
+For a new exception, document the reason, the owning ticket, the scope of each table read or write and the value bindings here. Obtain explicit review of the exception and the corresponding test entry in the same PR. Remove obsolete entries when deleting a call. A matching inventory does not validate the SQL text, trace arbitrary aliases or establish site authorization.
+
 The ESLint check runs in the **Backend Lint** job of `.github/workflows/build.yaml` (`npm run lint`), and `lint:prisma-tenant` in the **Backend Typecheck, Build and Guards** job. Both are inputs to the **Backend Build and Test** required check. `npm run lint` runs ESLint **without** `--fix`, so committed violations fail the job instead of being rewritten only in CI.
 
 Any PR that introduces a banned raw query method under `apps/core-api/src` will fail that backend job. Seed, test, and script files may remain exempt from `no-restricted-syntax`; application code in `src/` must stay banned.

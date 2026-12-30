@@ -9,6 +9,8 @@ import { CashRegistersSettingsTab } from './CashRegistersSettingsTab'
 
 const state = vi.hoisted(() => ({
   sites: [] as unknown[],
+  ownSites: [] as unknown[],
+  useAdminSites: vi.fn(),
   query: {} as { data?: unknown; isLoading: boolean; error?: Error },
   create: vi.fn(),
   role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING',
@@ -20,10 +22,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@/api/site-admin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/site-admin')>()),
-  useAdminSites: () => ({ data: state.sites, isLoading: false }),
+  useAdminSites: state.useAdminSites,
 }))
 vi.mock('@/api/sites', () => ({
-  useMySites: () => ({ data: state.sites, isPending: false }),
+  useMySites: () => ({ data: state.ownSites, isPending: false }),
 }))
 vi.mock('@/api/cash-registers', () => ({
   useSiteCashRegisters: () => state.query,
@@ -61,6 +63,8 @@ const createButton = () => screen.queryByRole('button', { name: t.createButton }
 describe('CashRegistersSettingsTab (AUT-4488)', () => {
   beforeEach(() => {
     state.sites = [SITE]
+    state.ownSites = [SITE]
+    state.useAdminSites.mockReset().mockImplementation(() => ({ data: state.sites, isLoading: false }))
     answer([])
     state.create.mockReset().mockResolvedValue(REGISTER)
     state.role = 'ADMIN'
@@ -277,5 +281,20 @@ describe('cash limits and register users (AUT-4575)', () => {
     expect(screen.getByText(/100,00/)).toBeTruthy()
     expect(limitsButton()).toBeNull()
     expect(usersButton()).toBeNull()
+  })
+
+  it.each([
+    ['ADMIN', ['München', 'Wien'], true],
+    ['ACCOUNTING', ['Wien'], false],
+  ] as const)('offers %s the sites %j (AUT-4822)', (role, offered, listsAll) => {
+    const wien = { id: 'site-2', name: 'Wien', legal_entity: { country_iso: 'AT' } }
+    state.role = role
+    state.sites = [SITE, wien]
+    state.ownSites = [wien]
+    show()
+    fireEvent.keyDown(screen.getByRole('combobox', { name: t.site }), { key: 'ArrowDown' })
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(offered)
+    expect(state.useAdminSites).toHaveBeenLastCalledWith(false, { enabled: listsAll })
   })
 })
