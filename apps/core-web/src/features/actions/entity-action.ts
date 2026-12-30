@@ -263,6 +263,7 @@ export const ENTITY_ACTION_IDS = {
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
   tyreSetCreate: 'tyreSet.create',
   tyreSetSwap: 'tyreSet.swap',
+  tyreSetStoreForOrder: 'tyreSet.storeForOrder',
   tyreSetOutboundAssign: 'tyreSet.outboundAssign',
   tyreSetOutboundRemove: 'tyreSet.outboundRemove',
   tyreSetEdit: 'tyreSet.edit',

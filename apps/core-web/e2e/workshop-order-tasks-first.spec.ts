@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import deInventory from '../../../locales/de/inventory.json' with { type: 'json' }
 import { settledBoxes } from './utils/settled-boxes'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { createMockCustomer, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
@@ -129,6 +130,22 @@ test.describe('Workshop order: tasks before empty optional sections (AUT-2036)',
       await testInfo.attach(`order-tasks-first-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+
+  test('an open order without a stored set offers Räder einlagern on one line (AUT-4183)', async ({ page }, testInfo) => {
+    const errors = collectBrowserErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await openOrder(page, { order: { status: 'INTAKE', customer_id: 'cus-1' } })
+
+    const row = page.getByTestId('order-tyre-storage-row')
+    const store = row.getByRole('button', { name: deInventory.tyreStorage.summary.storeWheels })
+    await expect(store).toBeVisible()
+    await expect.poll(async () => (await store.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    // Title and button only: the row is no higher than the button and its padding.
+    await expect.poll(async () => (await row.boundingBox())?.height ?? 0).toBeLessThan(64)
+    expect(errors).toEqual([])
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await testInfo.attach('aut-4183-order-store-wheels-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+  })
 
   test('stored tyre sets and a test bench get their own line in the vehicle card', async ({ page }, testInfo) => {
     const errors = collectBrowserErrors(page)

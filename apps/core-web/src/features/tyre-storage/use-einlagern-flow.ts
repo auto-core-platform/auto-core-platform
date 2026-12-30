@@ -9,11 +9,13 @@ import type { StorageLocation } from '@/api/locations'
 import { tyreStorageKeys, useCreateTyreSet, useTyreSetAction, type TyreSet } from '@/api/tyre-storage'
 import type { Customer } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { orderOdometerText } from './odometer-input'
 import { useStorageFeeChoice } from './StorageFeeOption'
 import {
   buildCheckInBody,
   buildCreateBody,
   newIdempotencyKey,
+  seasonToStore,
   readLastLocationId,
   seasonLabelKey,
   suggestLabel,
@@ -25,34 +27,50 @@ import {
 type Measurement = components['schemas']['CreateTyreMeasurementDto']
 type SwapSettings = Parameters<typeof suggestPlannedSwapOn>[1]
 
-export function initialDraft(existing: TyreSet | null | undefined, vehicleId: string | null | undefined): EinlagernDraft {
+/** The work order the dialog was opened from: preselected with its km, and the season by the time of year. */
+export type EinlagernOrder = { id: string; vehicleId: string; odometer?: number | null }
+
+function orderDefaults(order: EinlagernOrder | undefined) {
+  if (!order) return { season: '' as const, workshopOrderId: '', odometer: '' }
+  return { season: seasonToStore(), workshopOrderId: order.id, odometer: orderOdometerText(order, false) }
+}
+
+export function initialDraft(existing: TyreSet | null | undefined, vehicleId: string | null | undefined, order?: EinlagernOrder): EinlagernDraft {
+  const defaults = orderDefaults(order)
   return {
     customer: null,
     vehicleId: vehicleId ?? existing?.vehicleId ?? '',
     label: existing?.label ?? '',
     labelEdited: Boolean(existing),
-    season: existing?.season ?? '',
+    season: existing?.season ?? defaults.season,
     plannedSwapOn: existing?.plannedSwapOn ?? '',
     plannedSwapEdited: Boolean(existing),
     locationId: existing?.locationId ?? '',
     binLabel: existing?.binLabel ?? '',
     rimType: '',
-    workshopOrderId: '',
-    odometer: '',
+    workshopOrderId: defaults.workshopOrderId,
+    odometer: defaults.odometer,
     odometerEdited: false,
     billStorageFee: true,
     duplicateConfirmed: false,
   }
 }
 
+/** Another vehicle than the order's: the preset order and its km no longer fit. */
+function leftOrder(current: EinlagernDraft, patch: Partial<EinlagernDraft>, order: EinlagernOrder | undefined): Partial<EinlagernDraft> {
+  if (!order || patch.vehicleId === undefined || patch.vehicleId === order.vehicleId) return {}
+  if (current.workshopOrderId !== order.id) return {}
+  return { workshopOrderId: '', odometer: current.odometerEdited ? current.odometer : '' }
+}
+
 /** `update` is a user edit (marks the flow dirty); `hydrate` is a prefill that must not trigger the discard dialog. */
-export function useEinlagernDraft(existing: TyreSet | null | undefined, vehicleId: string | null | undefined) {
-  const [draft, setDraft] = useState(() => initialDraft(existing, vehicleId))
+export function useEinlagernDraft(existing: TyreSet | null | undefined, vehicleId: string | null | undefined, order?: EinlagernOrder) {
+  const [draft, setDraft] = useState(() => initialDraft(existing, vehicleId, order))
   const [touched, setTouched] = useState(false)
   const update = useCallback((patch: Partial<EinlagernDraft>) => {
     setTouched(true)
-    setDraft((current) => ({ ...current, ...patch }))
-  }, [])
+    setDraft((current) => ({ ...current, ...patch, ...leftOrder(current, patch, order) }))
+  }, [order])
   const hydrate = useCallback((patch: Partial<EinlagernDraft>) => {
     setDraft((current) => ({ ...current, ...patch }))
   }, [])

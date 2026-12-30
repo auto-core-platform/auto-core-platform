@@ -1300,6 +1300,7 @@
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
       "addSet": "Store tyre set",
+      "storeWheels": "Store wheels",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
     },
