@@ -439,6 +439,7 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
             userId: tenant.firebaseUid,
             email: tenant.email,
             tenantId,
+            activeSiteId: siteId,
             role: 'ADMIN',
           });
           return app.get(WorkshopTaskService).createTasksWithLines(orderId, [
