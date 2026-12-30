@@ -203,6 +203,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'pcs',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
       {
         purchaseOrderItemId: 'poi-1',
@@ -219,6 +221,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'l',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
       {
         purchaseOrderItemId: 'poi-3',
@@ -235,6 +239,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'pcs',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
     ]
 
@@ -248,6 +254,9 @@ describe('groupReceiptSummaries', () => {
         pendingAmount: 13,
         units: ['l', 'pcs'],
         deliveryNoteNumbers: [],
+        deliveryDates: [],
+        hasUndatedGoods: true,
+        hasOffer: true,
         priceEstimated: false,
       },
       {
@@ -259,6 +268,9 @@ describe('groupReceiptSummaries', () => {
         pendingAmount: 20,
         units: ['pcs'],
         deliveryNoteNumbers: [],
+        deliveryDates: [],
+        hasUndatedGoods: true,
+        hasOffer: true,
         priceEstimated: false,
       },
     ])
@@ -653,10 +665,28 @@ describe('groupReceiptSummaries delivery notes (AUT-4595)', () => {
     unit: 'pcs',
     priceEstimated: false,
     deliveryNoteNumbers,
+    quantityBilledElsewhere: 0,
+    deliveries: deliveryNoteNumbers.map((deliveryNoteNumber, index) => ({
+      receivedOn: `2026-12-0${index + 1}`,
+      deliveryNoteNumber,
+      quantity: 1 / deliveryNoteNumbers.length,
+    })),
   })
 
   it('collects the delivery notes of all lines of an order once', () => {
     const [summary] = groupReceiptSummaries([line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])])
     expect(summary.deliveryNoteNumbers).toEqual(['LS-A', 'LS-B'])
+  })
+
+  it('WHEN a day is chosen THEN notes and days are those of the deliveries up to it (AUT-4880)', () => {
+    const items = [line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])]
+
+    expect(groupReceiptSummaries(items, '2026-12-01')[0]).toMatchObject({
+      lineCount: 2,
+      pendingQuantity: 1.5,
+      deliveryNoteNumbers: ['LS-A', 'LS-B'],
+      deliveryDates: ['2026-12-01'],
+    })
+    expect(groupReceiptSummaries(items, '2026-11-30')[0]).toMatchObject({ lineCount: 0, hasOffer: false, deliveryNoteNumbers: [] })
   })
 })

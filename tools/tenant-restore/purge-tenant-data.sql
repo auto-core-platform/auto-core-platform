@@ -129,6 +129,7 @@ VALUES
   ('scanner_user_links'),
   ('sites'),
   ('standard_fees'),
+  ('supplier_e_invoice_receipts'),
   ('supplier_return_rules'),
   ('supplier_returns'),
   ('tenant_member_role_assignments'),
@@ -177,6 +178,7 @@ VALUES
   ('scanner_writes'),
   ('site_memberships'),
   ('storage_locations'),
+  ('supplier_e_invoice_validations'),
   ('supplier_return_lines'),
   ('tenant_inspection_catalogue_activations'),
   ('tyre_storage_media'),
@@ -1072,6 +1074,12 @@ VALUES
   ('storage_locations', 'storage_locations', 'tenant_id,site_id,parent_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('storage_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('supervision_triage_acks', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
+  ('supplier_e_invoice_receipts', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('supplier_e_invoice_receipts', 'supplier_e_invoice_receipts', 'tenant_id,conflicting_receipt_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('supplier_e_invoice_receipts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_e_invoice_receipts', 'users', 'uploaded_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('supplier_e_invoice_validations', 'supplier_e_invoice_receipts', 'tenant_id,receipt_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('supplier_e_invoice_validations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('supplier_return_credits', 'supplier_return_lines', 'tenant_id,return_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('supplier_return_credits', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('supplier_return_credits', 'vendor_credit_notes', 'tenant_id,vendor_credit_note_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1625,6 +1633,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."signature_requests"
 SET "replaces_request_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."supplier_e_invoice_receipts"
+SET "conflicting_receipt_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 
 DELETE FROM public."tyre_wheel_readings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1978,6 +1989,8 @@ DELETE FROM public."tenant_inspection_catalogue_activations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_return_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_e_invoice_validations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."storage_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."site_memberships"
@@ -2073,6 +2086,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_returns"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."supplier_return_rules"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."supplier_e_invoice_receipts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."standard_fees"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

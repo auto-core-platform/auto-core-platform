@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { siteDay } from '../src/common/i18n/vienna-date-time.js';
 import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { assertSetMatchesEventLedger } from '../src/tyre-storage/tyre-set-event.helpers.js';
@@ -4263,7 +4264,7 @@ describe('Tyre storage (e2e)', () => {
             locationId: rackId,
             binLabel: bin,
             // Due today on the server clock, so the set is in the due list and its CSV.
-            plannedSwapOn: new Date().toISOString().slice(0, 10),
+            plannedSwapOn: siteDay(new Date()),
           })
           .expect(201);
         setIds[bin] = set.body.id;

@@ -3510,6 +3510,23 @@ export interface paths {
         patch: operations["CustomerController_updatePaymentTerms"];
         trace?: never;
     };
+    "/api/customers/{id}/collective-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch the monthly collective invoice of a customer (accounting, admin, owner) */
+        patch: operations["CustomerController_updateCollectiveBilling"];
+        trace?: never;
+    };
     "/api/customers/{id}/lift-legacy-restriction": {
         parameters: {
             query?: never;
@@ -11560,6 +11577,88 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CreditNoteEInvoiceController_createDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Receive and check supplier e-invoices */
+        post: operations["SupplierEInvoiceController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repeat a check that is still pending */
+        post: operations["SupplierEInvoiceController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_getOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_getXml"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -20522,6 +20621,12 @@ export interface components {
              */
             cancelledOn?: string;
         };
+        UnbilledReceiptDeliveryDto: {
+            /** @example 2026-11-28 */
+            receivedOn: string;
+            deliveryNoteNumber: string | null;
+            quantity: number;
+        };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
             purchaseOrderId: string;
@@ -20532,6 +20637,8 @@ export interface components {
             catalogItemName: string;
             quantityReceived: number;
             quantityInvoiced: number;
+            /** @description Billed without the lines of the bill being edited. */
+            quantityBilledElsewhere: number;
             quantityPending: number;
             /** @description Ordered, not yet delivered and not billed (bill before goods). */
             quantityAwaited: number;
@@ -20541,6 +20648,8 @@ export interface components {
             priceEstimated: boolean;
             /** @description Delivery note numbers of the receipts of this line. */
             deliveryNoteNumbers: string[];
+            /** @description Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here. */
+            deliveries: components["schemas"]["UnbilledReceiptDeliveryDto"][];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -22239,6 +22348,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -23684,6 +23795,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -23760,6 +23873,14 @@ export interface components {
             credit_limit?: number | null;
             /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
             parts_discount_percent?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateCustomerCollectiveBillingDto: {
+            /** @description Monthly collective invoice for counter sales. */
+            counter_collective_billing: boolean;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -27793,6 +27914,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -34473,6 +34596,86 @@ export interface components {
             id: string;
             state: string;
         };
+        SupplierEInvoiceUploaderDto: {
+            id: string;
+            name: string;
+        };
+        SupplierEInvoiceFactsDto: {
+            invoiceNumber: string | null;
+            /** @example 2027-01-15 */
+            issueDate: string | null;
+            /** @example 380 */
+            typeCode: string | null;
+            /** @example EUR */
+            currency: string | null;
+            guidelineId: string | null;
+            sellerName: string | null;
+            sellerVatId: string | null;
+            sellerTaxNumber: string | null;
+            buyerName: string | null;
+            buyerVatId: string | null;
+            /** @example 119.00 */
+            grandTotal: string | null;
+        };
+        SupplierEInvoiceFindingDto: {
+            /** @enum {string} */
+            code: "AMBIGUOUS_PAYLOAD" | "INVOICE_NUMBER_MISSING" | "PDF_UNREADABLE" | "RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "RULE_FAILED" | "UNSUPPORTED_PROFILE" | "XML_DECLARATION_FORBIDDEN" | "XML_ENCODING_UNSUPPORTED" | "XML_MALFORMED" | "XML_TOO_LARGE";
+            /** @enum {string} */
+            severity: "error" | "warning";
+            /** @description Rule of the validator, for RULE_FAILED. */
+            ruleId?: string;
+            /** @description The earlier receipt, for REFERENCE_CONFLICT. */
+            receiptId?: string;
+        };
+        SupplierEInvoiceValidationDto: {
+            id: string;
+            /** @enum {string} */
+            outcome: "ACCEPT" | "REJECT";
+            profileCode: string;
+            profileVersion: string;
+            toolVersion: string;
+            bundleVersion: string;
+            bundleSha256: string;
+            contentSha256: string;
+            reportSha256: string;
+            ruleIds: string[];
+            checkedAt: string;
+        };
+        SupplierEInvoiceReceiptDto: {
+            id: string;
+            legalEntityId: string;
+            /** @enum {string} */
+            status: "VALIDATION_PENDING" | "VALID" | "NEEDS_REVIEW" | "NO_E_INVOICE";
+            /** @enum {string} */
+            source: "UPLOAD";
+            filename: string;
+            /** @enum {string} */
+            mediaType: "application/pdf" | "application/xml";
+            sizeBytes: number;
+            sha256: string;
+            uploadedAt: string;
+            uploadedBy: components["schemas"]["SupplierEInvoiceUploaderDto"];
+            /** @description False for a PDF without an invoice inside. */
+            hasXml: boolean;
+            /** @enum {string|null} */
+            syntax: "CII" | "UBL" | null;
+            profileCode: string | null;
+            profileVersion: string | null;
+            facts: components["schemas"]["SupplierEInvoiceFactsDto"];
+            findings: components["schemas"]["SupplierEInvoiceFindingDto"][];
+            validations: components["schemas"]["SupplierEInvoiceValidationDto"][];
+        };
+        SupplierEInvoiceUploadResultDto: {
+            filename: string;
+            /** @enum {string} */
+            outcome: "RECEIVED" | "DUPLICATE" | "REJECTED";
+            /** @description Why the file was not received. */
+            errorCode?: string;
+            receipt?: components["schemas"]["SupplierEInvoiceReceiptDto"];
+        };
+        SupplierEInvoiceUploadResponseDto: {
+            results: components["schemas"]["SupplierEInvoiceUploadResultDto"][];
+        };
         LaborOperationSearchItemDto: {
             /** Format: uuid */
             id: string;
@@ -38430,6 +38633,7 @@ export interface components {
             isActive: boolean;
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
+            counterCollectiveBillingEnabled: boolean;
             memberCount: number;
             onboarding: components["schemas"]["TenantSetupProgressDto"];
             /** @description An active member holds the OWNER role */
@@ -38483,6 +38687,7 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+            counterCollectiveBillingEnabled?: boolean;
         };
         PlatformTenantHistoryChangeDto: {
             /** @description Changed tenant field (name, slug, isActive, ...) */
@@ -49586,6 +49791,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateCustomerPaymentTermsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerController_updateCollectiveBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerCollectiveBillingDto"];
             };
         };
         responses: {
@@ -64117,6 +64347,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EInvoiceDeliveryAcceptedDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Receiving company. */
+                    legalEntityId: string;
+                    /** @description PDF or XML files, 10 MB each. */
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceUploadResponseDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceReceiptDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceReceiptDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/xml": string;
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getXml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
                 };
             };
         };

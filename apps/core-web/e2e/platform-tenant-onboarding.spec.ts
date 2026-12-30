@@ -21,6 +21,7 @@ type MockTenant = {
   isActive: boolean
   customFieldsEnabled: boolean
   publicApiWriteEnabled: boolean
+  counterCollectiveBillingEnabled: boolean
   memberCount: number
   hasOwner: boolean
   onboarding: ReturnType<typeof mockOnboarding>
@@ -57,6 +58,7 @@ function tenantRow(
     isActive,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
+    counterCollectiveBillingEnabled: false,
     memberCount,
     hasOwner: memberCount > 0,
     onboarding: mockOnboarding(doneSteps),

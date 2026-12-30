@@ -92,6 +92,7 @@ function foundSalesOrder(
       show_parts_discount: true,
       requires_order_number: false,
       requires_approval: false,
+      counter_collective_billing: false,
       erasure_requested_at: null,
       erasure_requested_by_user_id: null,
       erasure_response_due_at: null,

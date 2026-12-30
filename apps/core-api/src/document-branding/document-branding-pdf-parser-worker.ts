@@ -1,5 +1,6 @@
 import { createCanvas } from '@napi-rs/canvas';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { serveIsolatedWorker } from '../common/process/isolated-worker.child.js';
 import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 
 const MAX_PAGES = 5;
@@ -20,31 +21,13 @@ type WorkerResult = {
 
 type WorkerError = { code: string; message: string };
 
-const memoryReporter = setInterval(() => {
-  const usage = process.memoryUsage();
-  process.send?.({
-    type: 'memory',
-    rss: usage.rss,
-    heapUsed: usage.heapUsed,
-    external: usage.external,
-  });
-}, 100);
-
-process.once('message', (request: ParseRequest) => {
-  process.send?.({ type: 'phase', name: 'parse-start' });
-  void parseDocument(request.bytes)
-    .then((result) => process.send?.({ type: 'result', ...result }))
-    .catch((error: unknown) => {
-      const failure = toWorkerError(error);
-      process.send?.({ type: 'error', ...failure });
-    })
-    .finally(() => {
-      clearInterval(memoryReporter);
-      process.disconnect?.();
-    });
-});
+serveIsolatedWorker(
+  ({ bytes }: ParseRequest) => parseDocument(bytes),
+  toWorkerError,
+);
 
 async function parseDocument(bytes: Buffer): Promise<WorkerResult> {
+  process.send?.({ type: 'phase', name: 'parse-start' });
   const serializedPdf = pdfStructureText(bytes);
   if (hasEmbeddedFileTokens(serializedPdf)) {
     throw createWorkerError(
@@ -221,13 +204,3 @@ function toWorkerError(error: unknown): WorkerError {
       : 'The PDF file is malformed or could not be safely processed.',
   };
 }
-
-process.on('uncaughtException', (error: unknown) => {
-  const failure = toWorkerError(error);
-  process.send?.({ type: 'error', ...failure });
-});
-
-process.on('unhandledRejection', (error: unknown) => {
-  const failure = toWorkerError(error);
-  process.send?.({ type: 'error', ...failure });
-});

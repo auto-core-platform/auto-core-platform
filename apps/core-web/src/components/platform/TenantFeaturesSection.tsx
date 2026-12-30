@@ -15,9 +15,9 @@ import {
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 
-export type TenantFeatureKey = 'customFieldsEnabled' | 'publicApiWriteEnabled'
+export type TenantFeatureKey = 'customFieldsEnabled' | 'publicApiWriteEnabled' | 'counterCollectiveBillingEnabled'
 
-const FEATURE_KEYS: TenantFeatureKey[] = ['customFieldsEnabled', 'publicApiWriteEnabled']
+const FEATURE_KEYS: TenantFeatureKey[] = ['customFieldsEnabled', 'publicApiWriteEnabled', 'counterCollectiveBillingEnabled']
 
 type TenantFeaturesSectionProps = {
   tenant: PlatformTenant

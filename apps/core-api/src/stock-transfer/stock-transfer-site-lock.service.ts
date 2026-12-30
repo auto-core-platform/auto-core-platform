@@ -7,7 +7,8 @@ export class StockTransferSiteLockService {
   /**
    * Ruling 41: two-site writes lock both site rows in globally sorted id
    * order, then recheck `is_active` and the shared legal entity before
-   * mutating anything.
+   * mutating anything. `FOR NO KEY UPDATE`, see `SiteLockStrength`: a transfer
+   * goes on to take its number and to lock stock.
    */
   async lockSites(
     tx: Prisma.TransactionClient,
@@ -22,7 +23,7 @@ export class StockTransferSiteLockService {
       WHERE tenant_id = ${tenantId}
         AND id IN (${Prisma.join(sorted)})
       ORDER BY id
-      FOR UPDATE
+      FOR NO KEY UPDATE
     `;
     const sites = await tx.site.findMany({
       where: { tenant_id: tenantId, id: { in: sorted } },

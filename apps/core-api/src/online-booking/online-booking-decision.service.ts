@@ -717,7 +717,12 @@ export class OnlineBookingDecisionService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const outcome = await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      await lockSitesAndAssertActive(
+        tx,
+        tenantId,
+        [siteId],
+        'FOR NO KEY UPDATE',
+      );
       const claimed = await this.claim(tx, tenantId, siteId, requestId, now, {
         status: WorkshopBookingRequestStatus.ACCEPTED,
         reason: null,

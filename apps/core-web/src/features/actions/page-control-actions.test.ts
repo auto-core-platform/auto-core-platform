@@ -57,6 +57,16 @@ describe('page control registry actions (AUT-2724)', () => {
     expect(addLine.isEnabled({ id: 'new', enabled: true })).toBe(true)
   })
 
+  it('names "take all" for the palette and disables it while no delivery is left', () => {
+    const { takeAllDeliveries } = createPurchaseBillFormActions(t as never)
+
+    expect(takeAllDeliveries.paletteLabel).toBe('purchaseBills.form.takeAllDeliveriesAction')
+    expect(takeAllDeliveries.isAllowed(accessForRole('ACCOUNTING'))).toBe(true)
+    expect(takeAllDeliveries.isAllowed(accessForRole('DEMO'))).toBe(false)
+    expect(takeAllDeliveries.isEnabled({ id: 'new', enabled: false })).toBe(false)
+    expect(takeAllDeliveries.whenUnavailable).toBe('disable')
+  })
+
   it('builds one remove child per line and runs the page handler with the line key', () => {
     const action = createPurchaseBillRemoveLineAction(t as never)
     const record = { id: 'b1', lines: [{ key: 'tmp-1', label: 'Bremsbeläge' }, { key: 'tmp-2', label: 'Öl' }] }

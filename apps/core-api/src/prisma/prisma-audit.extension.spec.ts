@@ -359,6 +359,75 @@ describe('Prisma Audit Extension', () => {
       });
     });
 
+    describe('AUT-4526: update with omit', () => {
+      const runOmitUpdate = async (
+        omit: Record<string, boolean>,
+        rows: { before: object; after: object; result: object },
+      ) => {
+        mockModelFindFirst
+          .mockResolvedValueOnce(rows.before)
+          .mockResolvedValueOnce(rows.after);
+        const result = await runWithContext(undefined, undefined, () =>
+          applyAuditUpdate.call(
+            mockContext,
+            mockContext,
+            'Customer',
+            {
+              where: { id: 'cust-1' },
+              data: { counter_collective_billing: true },
+              omit,
+            },
+            jest.fn().mockResolvedValue(rows.result),
+          ),
+        );
+        const [[written]] = mockAuditLogCreate.mock.calls as [
+          [{ data: Record<string, unknown> }],
+        ];
+        return { result, written: written.data };
+      };
+
+      it('reads a column the write asks for on both sides', async () => {
+        const omit = { counter_collective_billing: false };
+        const off = { id: 'cust-1', counter_collective_billing: false };
+        const on = { id: 'cust-1', counter_collective_billing: true };
+        const { written } = await runOmitUpdate(omit, {
+          before: off,
+          after: on,
+          result: on,
+        });
+
+        expect(mockModelFindFirst.mock.calls).toEqual([
+          [{ where: { id: 'cust-1' }, omit }],
+          [{ where: { id: 'cust-1' }, omit }],
+        ]);
+        expect(written).toMatchObject({
+          before: off,
+          after: on,
+          changed_fields: ['counter_collective_billing'],
+        });
+      });
+
+      it('keeps a column the write leaves out in both snapshots', async () => {
+        const before = { id: 'cust-1', type: 'PRIVATE', block_level: 'NONE' };
+        const after = { ...before, block_level: 'ALL' };
+        const { result, written } = await runOmitUpdate(
+          { type: true },
+          { before, after, result: { id: 'cust-1', block_level: 'ALL' } },
+        );
+
+        expect(result).not.toHaveProperty('type');
+        expect(mockModelFindFirst.mock.calls).toEqual([
+          [{ where: { id: 'cust-1' } }],
+          [{ where: { id: 'cust-1' } }],
+        ]);
+        expect(written).toMatchObject({
+          before,
+          after,
+          changed_fields: ['block_level'],
+        });
+      });
+    });
+
     it('prefers auditCorrelationId over requestId for audit request_id', async () => {
       const beforeRow = { id: 'cust-2', name: 'Before' };
       const afterRow = { id: 'cust-2', name: 'After' };

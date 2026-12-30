@@ -18,6 +18,10 @@ import {
   CreditNoteEInvoiceController,
   InvoiceEInvoiceController,
 } from './e-invoice-document.controller.js';
+import { SupplierEInvoiceCheckService } from './inbound/supplier-e-invoice-check.service.js';
+import { SupplierEInvoiceValidator } from './inbound/supplier-e-invoice-validator.js';
+import { SupplierEInvoiceController } from './inbound/supplier-e-invoice.controller.js';
+import { SupplierEInvoiceService } from './inbound/supplier-e-invoice.service.js';
 
 @Module({
   imports: [
@@ -31,6 +35,7 @@ import {
     EInvoiceController,
     InvoiceEInvoiceController,
     CreditNoteEInvoiceController,
+    SupplierEInvoiceController,
   ],
   providers: [
     EInvoiceSellerService,
@@ -42,6 +47,9 @@ import {
     EInvoiceArchiveReader,
     EInvoiceDeliveryService,
     EInvoiceStatusService,
+    SupplierEInvoiceService,
+    SupplierEInvoiceCheckService,
+    SupplierEInvoiceValidator,
   ],
 })
 export class EInvoiceModule {}

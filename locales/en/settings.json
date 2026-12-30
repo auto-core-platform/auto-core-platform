@@ -1346,6 +1346,7 @@
       "SUPPLIER_PRICE_LIST": "Supplier price list",
       "SalesOrder": "Sales order",
       "SalesOrderItem": "Sales order item",
+      "SupplierEInvoiceReceipt": "Received e-invoice",
       "ScannerIntegration": "Scanner integration",
       "Site": "Site",
       "SiteMembership": "Site membership",

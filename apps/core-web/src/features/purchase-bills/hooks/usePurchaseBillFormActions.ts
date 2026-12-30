@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { childActionDefinition, resolveEntityActionChildren } from '@/features/actions/entity-action'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createPurchaseBillFormActions,
@@ -42,7 +43,31 @@ export function usePurchaseBillLineActions(form: PurchaseBillFormModel, addStage
   usePublishPageActions(addDefinitions, addRecord, addContext, access)
   usePublishPageActions(removeDefinitions, lineRecord, removeContext, access)
 
-  return { access, addLine, addRecord, addContext, removeDefinitions, lineRecord, removeContext }
+  // Resolved once: looking up its child in every row would build all children again for each of 300 lines (AUT-4880).
+  const removeActions = useMemo(() => {
+    const children = removeDefinitions.flatMap(
+      (definition) => resolveEntityActionChildren(definition.children, lineRecord, removeContext) ?? [],
+    )
+    return new Map(children.map((child) => [child.id, childActionDefinition(removeLine, child)]))
+  }, [removeDefinitions, removeLine, lineRecord, removeContext])
+
+  return { access, addLine, addRecord, addContext, removeActions, lineRecord, removeContext }
+}
+
+/** "Take all" of the receipt picker as a registry action (page button and Cmd+K), while there are receipts. */
+export function usePurchaseBillTakeAllAction(form: PurchaseBillFormModel) {
+  const { t } = useTranslation('finance')
+  const access = useActionAccess()
+  const takeAll = useMemo(() => createPurchaseBillFormActions(t).takeAllDeliveries, [t])
+  const billId = form.initialData?.id ?? 'new'
+  const enabled = form.hasOpenDeliveries && !form.isDeliveredUntilInvalid
+  const record = useMemo(() => ({ id: billId, enabled }), [billId, enabled])
+  const run = useStableRun(form.takeAllDeliveries)
+  const context = useMemo(() => ({ run }), [run])
+  const offered = !form.conflict && form.receiptSummaries.length > 0
+  const definitions = useMemo(() => (offered ? [takeAll] : NO_DEFINITIONS), [offered, takeAll])
+  usePublishPageActions(definitions, record, context, access)
+  return { access, takeAll, record, context }
 }
 
 /** "Create draft" of a new bill as a registry action (page button and Cmd+K). */

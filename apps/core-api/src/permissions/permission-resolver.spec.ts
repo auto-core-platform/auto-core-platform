@@ -180,6 +180,45 @@ describe('permission resolver (legacy adapter)', () => {
   });
 });
 
+describe('counter collective invoice (AUT-4526)', () => {
+  const NEW_PERMISSIONS: PermissionId[] = [
+    'customer.collective_billing.update',
+    'invoice.collective.issue',
+  ];
+  const held = (role: LegacyRole, permissions: PermissionId[]) =>
+    permissions.filter((id) => legacyAccess(role).permissions.has(id));
+
+  it.each(['OWNER', 'ADMIN', 'ACCOUNTING'] as const)(
+    '%s may change the setting and issue the collective invoice',
+    (role) => {
+      expect(held(role, NEW_PERMISSIONS)).toEqual(NEW_PERMISSIONS);
+    },
+  );
+
+  it.each(['SALES', 'TECH', 'DEMO'] as const)('%s holds neither', (role) => {
+    expect(held(role, NEW_PERMISSIONS)).toEqual([]);
+  });
+
+  it('gives accounting no general customer or invoice right', () => {
+    expect(
+      held('ACCOUNTING', [
+        'customer.create',
+        'customer.update',
+        'invoice.issue',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('is not reachable through an MCP tool', () => {
+    const tools = Object.entries(MCP_TOOL_TABLE).filter(
+      ([, entry]) =>
+        entry.kind === 'protected' &&
+        entry.permissions.some((id) => NEW_PERMISSIONS.includes(id)),
+    );
+    expect(tools.map(([name]) => name)).toEqual([]);
+  });
+});
+
 describe('member payment grant (AUT-3326)', () => {
   const holds = (
     role: Parameters<typeof memberAccess>[0]['role'],

@@ -48,6 +48,21 @@ describe('purchase invoice role matrix (AUT-1521, AUT-3257)', () => {
     expect(legacyRoles(handler)).not.toContain('DEMO');
   });
 
+  it.each([
+    ['upload', 'create'],
+    ['validate', 'create'],
+    ['findOne', 'findOne'],
+    ['getOriginal', 'findOne'],
+    ['getXml', 'findOne'],
+  ])(
+    'gives %s of a received e-invoice the rights of %s (AUT-4301)',
+    (handler, purchaseHandler) => {
+      expect(OPERATION_TABLE[`SupplierEInvoiceController.${handler}`]).toEqual(
+        OPERATION_TABLE[`PurchaseInvoiceController.${purchaseHandler}`],
+      );
+    },
+  );
+
   it('keeps TECH out of every purchase invoice operation', () => {
     for (const key of Object.keys(OPERATION_TABLE)) {
       if (key.startsWith('PurchaseInvoiceController.')) {

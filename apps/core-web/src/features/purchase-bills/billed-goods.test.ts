@@ -22,6 +22,8 @@ function unbilled(id: string, pending: number, awaited: number): UnbilledReceipt
     lastUnitCost: 10,
     priceEstimated: false,
     deliveryNoteNumbers: [],
+    quantityBilledElsewhere: 0,
+    deliveries: [],
     unit: 'pcs',
   }
 }
