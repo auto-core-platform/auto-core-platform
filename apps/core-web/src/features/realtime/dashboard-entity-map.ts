@@ -243,6 +243,8 @@ const entityInvalidationMap: Record<
     domainQueryKeys: [
       [...workshopKeys.all, "capacity"],
       [...workshopKeys.all, "free-slots"],
+      // The planner card menu shows the capacity grid's free hours (AUT-4144).
+      workshopKeys.planner(),
       // The "no holidays for this year" hint on the capacity page reads the holiday list.
       workshopKeys.holidaysAll(),
     ],
