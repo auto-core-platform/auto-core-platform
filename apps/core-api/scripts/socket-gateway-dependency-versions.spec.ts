@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
-const MINIMUM_WS_VERSION = '8.23.0';
+const MINIMUM_WS_VERSION = '8.23.4';
 const PINNED_ENGINE_IO_VERSION = '6.6.13';
 
 interface LockfilePackage {

@@ -89,8 +89,11 @@ describe('PurchaseOrderCreate vendor search', () => {
 
   it('offers only brands that have vendors as filter', () => {
     renderPage()
-    fireEvent.click(screen.getByRole('combobox', { name: 'Marke filtern' }))
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
+    const brandFilter = screen.getByRole('combobox', { name: 'Marke filtern' })
+    fireEvent.click(brandFilter)
+    // Only the options of the brand list: the vendor rows on the page are options too.
+    const brandList = document.getElementById(brandFilter.getAttribute('aria-controls')!)!
+    expect(within(brandList).getAllByRole('option').map((option) => option.textContent)).toEqual(['Alle Marken', 'Bosch', 'Fiat'])
   })
 
   it('AUT-4351: the brand filter keeps a supplier without brands, it may supply every brand', () => {

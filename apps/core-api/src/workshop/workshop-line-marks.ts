@@ -14,6 +14,7 @@ import {
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
+import { lockTasksForStandardFees } from './workshop-order-tasks-lock.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
 import { findTaskAndAssertEditable } from './workshop-task.helpers.js';
 import { partFitmentNote } from './workshop-line-mark-fields.js';
@@ -132,6 +133,7 @@ export async function setWorkshopLineFreeOfCharge(
   scope: LineScope,
   free: boolean,
 ): Promise<void> {
+  await lockTasksForStandardFees(tx, scope);
   const line = await findEditableLine(tx, scope);
   if (free === (line.free_of_charge === true)) return;
   if (free) assertCanBeFree(line);

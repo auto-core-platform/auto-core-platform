@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { lockWorkshopTasks } from '../purchase/purchase-lock.helpers.js';
+import { hasStandardFees } from '../standard-fee/standard-fee.sync.js';
 
 interface OrderScope {
   tenantId: string;
@@ -24,4 +25,17 @@ export async function lockAllTasksOfOrder(
     tenantId,
     tasks.map((task) => task.id),
   );
+}
+
+/**
+ * For writes on one task that end in `syncStandardFees`: the fee line can be on another task of the order. Tenants
+ * without fees keep locking only the one task.
+ */
+export async function lockTasksForStandardFees(
+  tx: Prisma.TransactionClient,
+  scope: OrderScope,
+): Promise<void> {
+  if (await hasStandardFees(tx, scope.tenantId)) {
+    await lockAllTasksOfOrder(tx, scope);
+  }
 }

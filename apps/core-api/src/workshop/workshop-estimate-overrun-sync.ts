@@ -3,6 +3,7 @@ import {
   syncStandardFees,
   type StandardFeeScope,
 } from '../standard-fee/standard-fee.sync.js';
+import { lockTasksForStandardFees } from './workshop-order-tasks-lock.js';
 import {
   needsPayerLaborRates,
   syncPayerLaborRates,
@@ -118,7 +119,10 @@ async function syncStandardFeesBestEffort(
 ): Promise<void> {
   try {
     if (!(await hasStandardFees(prisma, scope.tenantId))) return;
-    await prisma.$transaction((tx) => syncStandardFees(tx, scope));
+    await prisma.$transaction(async (tx) => {
+      await lockTasksForStandardFees(tx, scope);
+      await syncStandardFees(tx, scope);
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.warn(

@@ -309,36 +309,6 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     });
   }
 
-  it('waits for work on a task of the source without holding its order', async () => {
-    const source = await createCustomer();
-    const target = await createCustomer();
-    const { order } = await createOrder(source.id);
-    const task = await prisma.workshopTask.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        workshop_order_id: order.id,
-        title: 'Service',
-        payer_customer_id: source.id,
-      },
-    });
-
-    const response = await sendWhileWorkHoldsTask(
-      {
-        prisma: basePrisma,
-        tenantPrisma: prisma,
-        tenantId: tenant.tenantId,
-        workshopOrderId: order.id,
-      },
-      () => merge(source.id, target.id),
-    );
-
-    expect(response.status).toBe(200);
-    const moved = await prisma.workshopTask.findFirstOrThrow({
-      where: { id: task.id },
-    });
-    expect(moved.payer_customer_id).toBe(target.id);
-  });
-
   it('moves every record to the target, keeps document snapshots and redirects the old link', async () => {
     const source = await createCustomer({ phone: '+43 660 1234567' });
     const target = await createCustomer();
@@ -481,6 +451,36 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     await merge(target.id, final.id).expect(200);
     const chained = await getCustomer(source.id).expect(200);
     expect(chained.body.id).toBe(final.id);
+  });
+
+  it('waits for work on a task of the source without holding its order', async () => {
+    const source = await createCustomer();
+    const target = await createCustomer();
+    const { order } = await createOrder(source.id);
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_order_id: order.id,
+        title: 'Service',
+        payer_customer_id: source.id,
+      },
+    });
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId: tenant.tenantId,
+        workshopOrderId: order.id,
+      },
+      () => merge(source.id, target.id),
+    );
+
+    expect(response.status).toBe(200);
+    const moved = await prisma.workshopTask.findFirstOrThrow({
+      where: { id: task.id },
+    });
+    expect(moved.payer_customer_id).toBe(target.id);
   });
 
   it('folds consent bookkeeping, dunning blocks, receipts and import ids into the target', async () => {

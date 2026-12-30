@@ -12,10 +12,8 @@ import {
 } from '../labor/labor-aw-hours.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { catalogHitSkuHash } from './catalog-hit-sku.js';
-import {
-  lockReservationRows,
-  lockWorkshopRows,
-} from './workshop-task.helpers.js';
+import { lockReservationRows } from './workshop-task.helpers.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
@@ -163,7 +161,7 @@ export class WorkshopCatalogLineService {
 
             this.assertCurrentBinding(task, claims, orderId);
             this.assertOrderEditable(task.workshop_order);
-            await this.lockTasksOfOrder(tx, tenantId, orderId);
+            await lockAllTasksOfOrder(tx, { tenantId, orderId });
             await this.lockEditableOrder(tx, tenantId, orderId);
 
             const existingLine = await tx.workshopTaskLineItem.findFirst({
@@ -308,24 +306,6 @@ export class WorkshopCatalogLineService {
     ) {
       throw new ConflictException('Workshop order cannot be edited');
     }
-  }
-
-  /** Before the order row, as when work starts, the order is aborted or billed. */
-  private async lockTasksOfOrder(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    orderId: string,
-  ): Promise<void> {
-    const tasks = await tx.workshopTask.findMany({
-      where: { tenant_id: tenantId, workshop_order_id: orderId },
-      select: { id: true },
-    });
-    await lockWorkshopRows({
-      tx,
-      tableName: 'workshop_tasks',
-      tenantId,
-      ids: tasks.map((task) => task.id),
-    });
   }
 
   private async lockEditableOrder(
