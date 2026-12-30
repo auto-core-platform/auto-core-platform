@@ -3680,4 +3680,117 @@ describe('Tyre storage (e2e)', () => {
       });
     });
   });
+
+  describe('business customer names (AUT-4177)', () => {
+    const LABEL = 'Company name';
+    const withContact = 'Leitner Bau GmbH (Karin Leitner)';
+    let rackId: string;
+    const setIds: Record<string, string> = {};
+
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+    const namesSortedBy = async (direction: 'asc' | 'desc', page = 1) => {
+      const res = await get(
+        `/api/tyre-sets?search=${encodeURIComponent(LABEL)}&sortField=customerName&sortDirection=${direction}&pageSize=2&page=${page}`,
+      );
+      expect(res.body.meta.total).toBe(3);
+      return res.body.data.map(
+        (row: { customerName: string }) => row.customerName,
+      );
+    };
+
+    beforeAll(async () => {
+      rackId = (
+        await tenantPrisma.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            code: 'COMPANY-RACK',
+            name: 'Company rack',
+            type: 'customer_storage',
+          },
+        })
+      ).id;
+      const customers = [
+        ['K-01', 'COMPANY', 'Taxi Nord', '', ''],
+        ['K-02', 'COMPANY', 'Leitner Bau GmbH', 'Karin', 'Leitner'],
+        ['K-03', 'PRIVATE', null, 'Karin', 'Berger'],
+      ] as const;
+      for (const [bin, type, company, first, last] of customers) {
+        const customer = await tenantPrisma.customer.create({
+          data: {
+            tenant_id: tenantId,
+            type,
+            company_name: company,
+            first_name: first,
+            last_name: last,
+          },
+        });
+        const set = await request(app.getHttpServer())
+          .post('/api/tyre-sets')
+          .set('Authorization', `Bearer ${authToken}`)
+          .send({
+            customerId: customer.id,
+            label: `${LABEL} ${bin}`,
+            season: 'WINTER',
+            locationId: rackId,
+            binLabel: bin,
+            // Due today on the server clock, so the set is in the due list and its CSV.
+            plannedSwapOn: new Date().toISOString().slice(0, 10),
+          })
+          .expect(201);
+        setIds[bin] = set.body.id;
+      }
+    });
+
+    it('WHEN a company has no contact person THEN list, detail and bin occupancy name the company', async () => {
+      const detail = await get(`/api/tyre-sets/${setIds['K-01']}`);
+      expect(detail.body.customerName).toBe('Taxi Nord');
+      const list = await get('/api/tyre-sets?search=Taxi%20Nord');
+      expect(list.body.data[0].customerName).toBe('Taxi Nord');
+      const bin = await get(
+        `/api/tyre-sets/bin-occupancy?locationId=${rackId}&binLabel=K-02`,
+      );
+      expect(bin.body.occupants[0].customerName).toBe(withContact);
+    });
+
+    it('WHEN the sets are due THEN due list and CSV name the company first', async () => {
+      const due = await get('/api/tyre-sets/due-for-swap');
+      const byId = new Map(
+        due.body.data.map((row: { id: string; customerName: string }) => [
+          row.id,
+          row.customerName,
+        ]),
+      );
+      expect(byId.get(setIds['K-01'])).toBe('Taxi Nord');
+      expect(byId.get(setIds['K-02'])).toBe(withContact);
+      const csv = await get('/api/tyre-sets/due-for-swap/export');
+      expect(csv.text).toContain(`,${withContact},`);
+      expect(csv.text).toContain(',Taxi Nord,');
+    });
+
+    it('WHEN sorting by customer THEN the displayed name orders all pages', async () => {
+      await expect(namesSortedBy('asc')).resolves.toEqual([
+        'Karin Berger',
+        withContact,
+      ]);
+      await expect(namesSortedBy('asc', 2)).resolves.toEqual(['Taxi Nord']);
+      await expect(namesSortedBy('desc')).resolves.toEqual([
+        'Taxi Nord',
+        withContact,
+      ]);
+    });
+
+    it('WHEN a TECH reads a company set THEN no customer name is returned', async () => {
+      await asTech(async () => {
+        const detail = await get(`/api/tyre-sets/${setIds['K-02']}`);
+        expect(detail.body).not.toHaveProperty('customerName');
+        expect(JSON.stringify(detail.body)).not.toContain('Leitner');
+      });
+    });
+  });
 });

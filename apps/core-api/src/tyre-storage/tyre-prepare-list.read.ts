@@ -18,7 +18,7 @@ import {
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
 import { hasOtherHolder } from './tyre-set-owner.js';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
 import { occasionOf } from './tyre-prepare-occasion.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
@@ -76,7 +76,12 @@ const ORDER_SELECT = {
   bay: { select: { name: true } },
   customer_id: true,
   customer: {
-    select: { first_name: true, last_name: true, company_name: true },
+    select: {
+      type: true,
+      first_name: true,
+      last_name: true,
+      company_name: true,
+    },
   },
   vehicle: { select: { plate: true, customer_id: true } },
   reported_issue: true,
@@ -99,10 +104,7 @@ const SET_SELECT = {
 } satisfies Prisma.TyreSetSelect;
 
 function customerName(order: PrepareOrder): string {
-  const c = order.customer;
-  if (!c) return '';
-  const person = `${c.first_name ?? ''} ${c.last_name ?? ''}`.trim();
-  return person || c.company_name || '';
+  return order.customer ? customerNameWithContact(order.customer) : '';
 }
 
 /** Booked orders of the target day, one more than the cap to detect overflow. */
@@ -126,6 +128,7 @@ async function loadOrders(
 
 type SetOwner = {
   id: string;
+  type: string;
   first_name: string;
   last_name: string;
   company_name: string | null;
@@ -142,6 +145,7 @@ async function loadOtherOwners(
     where: { tenant_id: tenantId, id: { in: ownerIds } },
     select: {
       id: true,
+      type: true,
       first_name: true,
       last_name: true,
       company_name: true,
@@ -159,7 +163,7 @@ function otherOwnerOf(
   const owner = names.get(set.customer_id);
   return {
     previousOwner: hasOtherHolder(set.customer_id, order.vehicle?.customer_id),
-    ...(owner ? { name: customerLabel(owner) } : {}),
+    ...(owner ? { name: customerNameWithContact(owner) } : {}),
   };
 }
 
@@ -478,7 +482,11 @@ function toItem(
     scheduledStartAt: (order.scheduled_start_at as Date).toISOString(),
     bayName: order.bay?.name ?? null,
     plate: order.vehicle?.plate ?? null,
-    ...(canReadCustomer ? { customerName: customerName(order) } : {}),
+    ...(canReadCustomer
+      ? {
+          customerName: customerName(order),
+        }
+      : {}),
     tyreSetId: set.id,
     setLabel: set.label,
     season: set.season,

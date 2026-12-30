@@ -81,6 +81,31 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
     winter_swap_day: 15,
   };
 
+  it.each([
+    ['Karin', 'Leitner', 'Leitner Bau GmbH (Karin Leitner)'],
+    ['', '', 'Leitner Bau GmbH'],
+  ])(
+    'names the company first, contact "%s %s" (AUT-4177)',
+    async (first_name, last_name, expected) => {
+      const [order] = await prisma.workshopOrder.findMany();
+      prisma.workshopOrder.findMany.mockResolvedValueOnce([
+        {
+          ...order,
+          customer: {
+            type: 'COMPANY',
+            company_name: 'Leitner Bau GmbH',
+            first_name,
+            last_name,
+          },
+        },
+      ]);
+
+      const rows = await load(true);
+
+      expect(rows.items[0]).toMatchObject({ customerName: expected });
+    },
+  );
+
   function load(canReadCustomer: boolean) {
     return loadPrepareRows(
       prisma as never,
