@@ -3089,8 +3089,17 @@ describe('Tyre storage (e2e)', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({
         type: 'FEE',
-        description: 'Einlagerung Winterräder',
+        description: expect.stringMatching(
+          /^Einlagerung Winterräder, Sommer \d{4}$/,
+        ),
       });
+      // AUT-4195: the order had no task, so the fee brought its own.
+      expect(
+        await tenantPrisma.workshopTask.findMany({
+          where: { tenant_id: tenantId, workshop_order_id: order.id },
+          select: { title: true },
+        }),
+      ).toEqual([{ title: 'Reifeneinlagerung' }]);
       expect(Number(lines[0].unit_price)).toBe(45);
       expect(Number(lines[0].quantity)).toBe(1);
       expect(await feeOpenIds()).not.toContain(setId);

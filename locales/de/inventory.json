@@ -1458,7 +1458,23 @@
       "submit": "Verrechnen",
       "orderReason": "Bitte einen Auftrag wählen.",
       "billed": "Gebühr verrechnet",
-      "failed": "Gebühr nicht verrechnet"
+      "failed": "Gebühr nicht verrechnet",
+      "amountNet": "{{net}} netto",
+      "amountGross": "{{gross}} inkl. MwSt. ({{net}} netto)",
+      "line": {
+        "task": "Reifeneinlagerung",
+        "description": "Einlagerung {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "Sommerräder",
+          "WINTER": "Winterräder",
+          "ALL_SEASON": "Ganzjahresräder"
+        },
+        "period": {
+          "S": "Sommer {{year}}",
+          "W": "Winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
