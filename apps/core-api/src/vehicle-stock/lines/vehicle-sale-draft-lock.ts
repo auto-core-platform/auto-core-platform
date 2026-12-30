@@ -6,6 +6,7 @@ import {
 } from '../../site/document-retarget.helpers.js';
 import { SALE_STATE_CHANGED_MESSAGE } from '../vehicle-sale.guards.js';
 import { isStandardSale } from '../vehicle-sale-tax.js';
+import { lockInternalOrderTasks } from './vehicle-sale-internal-order.js';
 import { findSaleLines, writeVehicleLine } from './vehicle-sale-line.store.js';
 
 export type LockedDraft = Awaited<ReturnType<typeof lockSaleDraft>>;
@@ -16,6 +17,8 @@ export async function lockSaleDraft(
   tenantId: string,
   siteIds: string[],
   saleId: string,
+  /** The change takes positions off the internal order. */
+  leavesInternalOrder = false,
 ) {
   const where = {
     id: saleId,
@@ -34,6 +37,9 @@ export async function lockSaleDraft(
     found.site_id,
     'Vehicle sale site ownership is required',
   );
+  const lockedTaskIds = leavesInternalOrder
+    ? await lockInternalOrderTasks(tx, tenantId, saleId)
+    : [];
   // Same order as finalize and the trade-in: site first, then the sale row.
   await lockSitesAndAssertActive(tx, tenantId, [siteId]);
   const locked = await tx.vehicleSale.updateMany({
@@ -71,5 +77,6 @@ export async function lockSaleDraft(
     standard: isStandardSale(sale.vehicle, sale.margin_waived),
     tradeInPurchaseId: sale.trade_in_purchase_id,
     lines,
+    lockedTaskIds,
   };
 }

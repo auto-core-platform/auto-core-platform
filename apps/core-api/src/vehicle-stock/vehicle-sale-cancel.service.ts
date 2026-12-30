@@ -16,6 +16,7 @@ import { LedgerService } from '../inventory/ledger.service.js';
 import {
   internalOrderDecisionRequired,
   internalOrderOf,
+  lockInternalOrderTasks,
   removeFromInternalOrder,
   type InternalOrderResolution,
 } from './lines/vehicle-sale-internal-order.js';
@@ -107,6 +108,10 @@ export class VehicleSaleCancelService {
     );
 
     const done = await this.prisma.$transaction(async (tx) => {
+      const lockedTaskIds =
+        internalOrder === 'remove'
+          ? await lockInternalOrderTasks(tx, tenantId, sale.id)
+          : [];
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const actorUserId = await findAuditActorId(
         tx,
@@ -116,7 +121,13 @@ export class VehicleSaleCancelService {
       const scope = { tenantId, siteId, actorUserId };
       // The sale row first, as at finalize: a save or an invoice cannot slip in between.
       await this.markCancelled(tx, scope, sale, reason);
-      await this.letGoOfInternalOrder(tx, scope, sale, internalOrder);
+      await this.letGoOfInternalOrder(
+        tx,
+        scope,
+        sale,
+        internalOrder,
+        lockedTaskIds,
+      );
       const tradeIn = await this.removeTradeIn(tx, scope, sale);
       await this.releaseReservation(tx, scope, sale, {
         resolution: depositResolution,
@@ -216,6 +227,7 @@ export class VehicleSaleCancelService {
     { tenantId, siteId }: CancelScope,
     sale: DraftSale,
     resolution: InternalOrderResolution | undefined,
+    lockedTaskIds: readonly string[],
   ): Promise<void> {
     const lines = await findSaleLines(tx, tenantId, sale.id);
     const onOpenOrder = lines
@@ -226,7 +238,14 @@ export class VehicleSaleCancelService {
     if (!resolution) throw internalOrderDecisionRequired();
     if (resolution === 'keep') return;
     await removeFromInternalOrder(
-      { tx, tenantId, siteId, atp: this.atp, ledger: this.ledger },
+      {
+        tx,
+        tenantId,
+        siteId,
+        lockedTaskIds,
+        atp: this.atp,
+        ledger: this.ledger,
+      },
       onOpenOrder,
     );
   }

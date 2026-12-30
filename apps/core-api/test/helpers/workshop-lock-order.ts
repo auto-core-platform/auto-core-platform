@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { Response, Test } from 'supertest';
 import type { PrismaService } from '../../src/prisma/prisma.service.js';
 import { waitForBlockedLock } from './pg-lock-wait.js';
@@ -21,6 +22,8 @@ export async function sendWhileWorkHoldsTask(
     workshopOrderId: string;
   },
   send: () => Test,
+  /** Runs in the holder's transaction once the request waits. */
+  meanwhile?: (tx: Prisma.TransactionClient) => Promise<unknown>,
 ): Promise<Response> {
   let pending: Promise<Response> | undefined;
   let answered: Response | undefined;
@@ -49,6 +52,7 @@ export async function sendWhileWorkHoldsTask(
         SELECT id FROM workshop_orders
         WHERE tenant_id = ${tenantId} AND id = ${workshopOrderId}
         FOR UPDATE NOWAIT`;
+      await meanwhile?.(tx);
     },
     { timeout: 20_000 },
   );

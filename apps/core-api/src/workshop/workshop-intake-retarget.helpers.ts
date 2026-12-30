@@ -22,6 +22,7 @@ import {
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { lockWorkshopTasks } from '../purchase/purchase-lock.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
@@ -303,6 +304,16 @@ export async function executeUpdateOrderRetargeting(
   });
 
   return prisma.$transaction(async (tx) => {
+    // Tasks before the sites, as a goods receipt for the order: releasing its reservations below locks them.
+    const tasks = await tx.workshopTask.findMany({
+      where: { tenant_id: tenantId, workshop_order_id: id },
+      select: { id: true },
+    });
+    await lockWorkshopTasks(
+      tx,
+      tenantId,
+      tasks.map((task) => task.id),
+    );
     await lockSitesAndAssertActive(tx, tenantId, [
       persistedSiteId,
       dto.siteId!,
