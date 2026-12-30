@@ -88,6 +88,6 @@
     "@firebase/app": "0.16.7",
     "@js-sdsl/ordered-map": "^4.4.2",
     "ip-address": "^10.7.4",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   }
 }
