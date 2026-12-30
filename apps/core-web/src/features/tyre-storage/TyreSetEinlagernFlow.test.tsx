@@ -709,6 +709,35 @@ describe('TyreSetEinlagernFlow', () => {
       expect(tread('Hinten links')).toHaveValue('3')
     })
 
+    it('gives wheels that come back the details of the current season, not the previous ones', async () => {
+      const set = (season: 'WINTER' | 'SUMMER', brand: string): TyreSet => ({
+        ...storedSet, id: season, season, status: 'DISPOSED',
+        latestMeasurement: { ...winterMeasurement, wheels: winterMeasurement.wheels.map((wheel) => ({ ...wheel, season, brand })) },
+      })
+      mocks.vehicleSets = { data: [set('WINTER', 'Winterbrand'), set('SUMMER', 'Summerbrand')] }
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      chooseSeason('SUMMER')
+      fireEvent.click(option(4))
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      const body = await savedBody()
+      expect(body.wheels?.map((wheel) => wheel.brand)).toEqual(Array(4).fill('Summerbrand'))
+    })
+
+    it('saves after a server error on a wheel that is then left out', async () => {
+      mocks.create.mockRejectedValueOnce({
+        response: { status: 400, data: { code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'RL' } } },
+      })
+      await openNewWinterSet()
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(tread('Hinten links')).toBeEnabled())
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      fireEvent.click(option(2))
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2))
+    })
+
     it('sends nothing while a tread of the chosen wheels is missing', async () => {
       await openNewWinterSet()
       fireEvent.click(option(2))

@@ -40,8 +40,17 @@ describe('summarizeTyreSetWheels', () => {
     ).toEqual({
       dimension: '205/55 R16',
     });
-    expect(summarizeTyreSetWheels([wheel('RL', { brand: 'Rear' })])).toEqual(
-      {},
-    );
+  });
+
+  it('takes a rear pair from RL, else RR', () => {
+    expect(
+      summarizeTyreSetWheels([
+        wheel('RR', { size: '255/35 R19' }),
+        wheel('RL', { brand: 'Rear', size: '245/40 R19' }),
+      ]),
+    ).toEqual({ brand: 'Rear', dimension: '245/40 R19' });
+    expect(
+      summarizeTyreSetWheels([wheel('RR', { size: '255/35 R19' })]),
+    ).toEqual({ dimension: '255/35 R19' });
   });
 });
