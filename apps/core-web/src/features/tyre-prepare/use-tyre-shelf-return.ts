@@ -11,6 +11,7 @@ export function useTyreShelfReturn() {
   const { t } = useTranslation('inventory')
   const queryClient = useQueryClient()
   const mutation = useMutation({
+    mutationKey: ['tyre-prepare', 'return-to-shelf'],
     mutationFn: (entry: TyreShelfReturn) => untickPreparation(entry, entry.preparedAt, true),
     onSuccess: () => toast(t('tyreStorage.prepare.returnSaved')),
     onError: (error) => toast.error(t(getErrorStatus(error) === 409 ? 'tyreStorage.prepare.conflict' : 'tyreStorage.prepare.failed')),
