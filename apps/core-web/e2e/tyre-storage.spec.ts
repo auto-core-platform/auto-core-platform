@@ -364,12 +364,12 @@ test.describe('Reifenlager', () => {
     )
 
     const layouts = [
-      { name: 'tyre-due-tablet-de-768', width: 768, height: 1024, collapsed: true, oneRow: false },
-      { name: 'tyre-due-tablet-de-1024', width: 1024, height: 768, collapsed: false, oneRow: false },
-      { name: 'tyre-due-tablet-rail-de-1024', width: 1024, height: 768, collapsed: true, oneRow: false },
-      { name: 'tyre-due-one-row-de-1440', width: 1440, height: 900, collapsed: false, oneRow: true },
+      { shot: 'tablet-de-768', width: 768, height: 1024, collapsed: true, oneRow: false },
+      { shot: 'tablet-de-1024', width: 1024, height: 768, collapsed: false, oneRow: false },
+      { shot: 'tablet-rail-de-1024', width: 1024, height: 768, collapsed: true, oneRow: false },
+      { shot: 'one-row-de-1440', width: 1440, height: 900, collapsed: false, oneRow: true },
     ]
-    for (const { name, width, height, collapsed, oneRow } of layouts) {
+    for (const { shot, width, height, collapsed, oneRow } of layouts) {
       // Init scripts run in the order added, so the latest sidebar choice wins.
       await page.addInitScript((value) => window.localStorage.setItem('acp:sidebar-collapsed', value), String(collapsed))
       await page.setViewportSize({ width, height })
@@ -395,7 +395,7 @@ test.describe('Reifenlager', () => {
       expect(plateBox.height).toBe(44)
       expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
       expect(await customer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
-      await testInfo.attach(name, {
+      await testInfo.attach(`tyre-due-${shot}`, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
