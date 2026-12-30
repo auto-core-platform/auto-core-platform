@@ -42,6 +42,7 @@ import { effectiveBringAt } from './workshop-bring-time.js';
 
 const ORDER_SELECT = {
   ...APPOINTMENT_ORDER_SELECT,
+  scheduled_end_at: true,
   reschedule_notice_from_start_at: true,
 } satisfies Prisma.WorkshopOrderSelect;
 

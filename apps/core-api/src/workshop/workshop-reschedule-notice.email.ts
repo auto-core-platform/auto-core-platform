@@ -23,6 +23,8 @@ export interface RescheduleNoticeEmailInput {
     order_number: string;
     customer: ReadyEmailCustomerInput['customer'];
     vehicle: AppointmentVisit['vehicle'];
+    scheduled_end_at?: Date | null;
+    pickup_promised_at?: Date | null;
   };
   visit: AppointmentVisit;
   site: {
@@ -42,6 +44,14 @@ export interface RescheduleNoticeEmail {
   draft: EmailDraft;
   customerId: string;
   legalEntityId: string;
+}
+
+/** The promised pickup to name, unless it lies before the end of the appointment and so no longer holds. */
+function holdingPickup(
+  order: RescheduleNoticeEmailInput['order'],
+): Date | undefined {
+  const { pickup_promised_at: pickup, scheduled_end_at: end } = order;
+  return pickup && end && pickup >= end ? pickup : undefined;
 }
 
 /**
@@ -81,6 +91,7 @@ export function buildRescheduleNoticeEmail(
   };
   const label = (at: Date) =>
     formatAppointmentLabel(at, site.timezone, documentLocale, visit.keyDrop);
+  const pickup = holdingPickup(order);
   return {
     customerId: recipient.customer.id,
     legalEntityId: sellerEntity.id,
@@ -91,6 +102,8 @@ export function buildRescheduleNoticeEmail(
       details: appointmentDetails(visit, workshop),
       previousLabel: label(previousStart),
       newLabel: label(newStart),
+      pickupLabel:
+        pickup && formatAppointmentLabel(pickup, site.timezone, documentLocale),
       calendar: appointmentCalendar({
         visit,
         workshop,

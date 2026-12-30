@@ -1168,6 +1168,12 @@
       "later": "Später",
       "before": "Alt: {{slot}}",
       "after": "Neu: {{slot}}",
+      "pickup": {
+        "question": "Abholung war {{previous}} zugesagt. Neu: {{next}}?",
+        "adopt": "Neue Abholzeit übernehmen",
+        "adopted": "Abholung neu zugesagt: {{time}}",
+        "loadFailed": "Abholzeit konnte nicht geprüft werden."
+      },
       "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
