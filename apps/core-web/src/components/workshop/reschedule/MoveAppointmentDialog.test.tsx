@@ -24,7 +24,15 @@ const target = {
   customerName: null,
 }
 
-function mockPlanner(bayActive: boolean) {
+const bookingOfTarget = {
+  orderId: '1',
+  bayId: 'bay-1',
+  occupancyKind: 'BOOKING',
+  scheduledStartAt: target.startIso,
+  scheduledEndAt: target.endIso,
+}
+
+function mockPlanner(bayActive: boolean, extra: { bays?: unknown[]; bookings?: unknown[] } = {}) {
   vi.mocked(workshopApi.useWorkshopPlanner).mockReturnValue({
     isError: false,
     data: {
@@ -34,6 +42,7 @@ function mockPlanner(bayActive: boolean) {
       employeesAway: [],
       bookings: [],
       onlineRequests: [],
+      ...extra,
     },
   } as never)
 }
@@ -84,6 +93,24 @@ describe('MoveAppointmentDialog', () => {
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Datum und Uhrzeit eingeben')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Kunde wartet' }))
     expect(screen.getByTestId('move-save')).toBeEnabled()
+  })
+
+  it('AUT-4141: WHEN the order needs another bay kind THEN the dialog warns, switches in one click and still saves', () => {
+    mockPlanner(true, {
+      bays: [
+        { id: 'bay-1', name: 'Bay 01', isActive: true, kind: 'LIFT' },
+        { id: 'bay-2', name: 'Achse', isActive: true, kind: 'ALIGNMENT' },
+      ],
+      bookings: [{ ...bookingOfTarget, bayRequirement: { kind: 'ALIGNMENT', typeName: 'Achsvermessung' } }],
+    })
+    renderDialog()
+    expect(screen.getByTestId('planner-bay-fit')).toHaveTextContent('Achsvermessung braucht den Achsmessstand')
+    expect(screen.getByTestId('move-save')).toBeEnabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zum passenden Platz wechseln' }))
+
+    expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
+    expect(screen.getByTestId('move-bay')).toHaveTextContent('Achse')
   })
 
   it('shows the localized reason of a coded refusal', async () => {

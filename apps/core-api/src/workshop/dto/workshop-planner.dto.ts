@@ -168,6 +168,14 @@ export class PlannerMechanicShareDto {
   share!: number;
 }
 
+export class PlannerBayRequirementDto {
+  @ApiProperty({ enum: BayKind, enumName: 'BayKind' })
+  kind!: BayKind;
+
+  @ApiProperty({ description: 'Appointment type that needs this bay kind.' })
+  typeName!: string;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -272,6 +280,13 @@ export class PlannerBookingDto {
       'Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded).',
   })
   warnings?: PlannerBookingWarningDto[];
+
+  @ApiPropertyOptional({
+    type: PlannerBayRequirementDto,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
 
   @ApiPropertyOptional({
     type: [PlannerTyreSetDto],

@@ -973,6 +973,13 @@
         "WASH": "Waschplatz"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} braucht den Achsmessstand",
+      "LIFT": "{{type}} braucht eine Hebebühne",
+      "WASH": "{{type}} braucht den Waschplatz",
+      "OTHER": "{{type}} braucht einen anderen Platz",
+      "switch": "Zum passenden Platz wechseln"
+    },
     "page": {
       "title": "Werkstattplaner",
       "previous": "Zurück",

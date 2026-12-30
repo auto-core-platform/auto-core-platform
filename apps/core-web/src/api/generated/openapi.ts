@@ -26804,6 +26804,13 @@ export interface components {
             mechanicName: string;
         };
         /** @enum {string} */
+        BayKind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
+        PlannerBayRequirementDto: {
+            kind: components["schemas"]["BayKind"];
+            /** @description Appointment type that needs this bay kind. */
+            typeName: string;
+        };
+        /** @enum {string} */
         TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         PlannerTyreSetDto: {
             id: string;
@@ -26854,6 +26861,8 @@ export interface components {
             loanerCar?: boolean;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
             warnings?: components["schemas"]["PlannerBookingWarningDto"][];
+            /** @description Bay kind the appointment type of the order needs (AUT-4141); absent without one. */
+            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
@@ -28283,6 +28292,8 @@ export interface components {
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             id: string;
+            /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
+            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";

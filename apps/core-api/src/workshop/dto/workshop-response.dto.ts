@@ -6,6 +6,7 @@ import {
 export * from './workshop-order-nested-response.dto.js';
 
 import { ApiProperty } from '@nestjs/swagger';
+import { PlannerBayRequirementDto } from './workshop-planner.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
   WorkshopAbortCharge,
@@ -124,6 +125,14 @@ export class WorkshopCoreLineSettingsDto {
 export class WorkshopOrderResponseDto extends DryRunMetaDto {
   @ApiProperty()
   id!: string;
+
+  @ApiProperty({
+    type: () => PlannerBayRequirementDto,
+    required: false,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); order detail only.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
 
   @ApiProperty()
   order_number!: string;

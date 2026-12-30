@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePlannerCreateSheet } from './usePlannerCreateSheet'
 import { usePlannerDragAndDrop } from './usePlannerDragAndDrop'
+import { usePlannerBayFitMove } from './usePlannerBayFitMove'
 import { usePlannerDurationChange } from './usePlannerDurationChange'
 import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 import { usePlannerRescheduleNotice } from './usePlannerRescheduleNotice'
@@ -32,6 +33,17 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
   })
 
+  const bayFitContext = React.useMemo(
+    () => ({
+      bookings: query.bookings,
+      bays: query.bays,
+      onlineRequests: query.onlineRequests,
+      loadedRange: query.isLoaded ? { from: query.queryRange.from, to: query.queryRange.to } : null,
+    }),
+    [query.bookings, query.bays, query.onlineRequests, query.isLoaded, query.queryRange.from, query.queryRange.to],
+  )
+  const performDrop = usePlannerBayFitMove(bayFitContext, t, rescheduleNotice.performRescheduleWithNotice)
+
   const drag = usePlannerDragAndDrop({
     bookings: query.bookings,
     openings: query.openings,
@@ -40,7 +52,7 @@ export function useWorkshopPlannerPage() {
     plannerTimezone: query.plannerTimezone,
     t,
     bays: query.bays,
-    performReschedule: rescheduleNotice.performRescheduleWithNotice,
+    performReschedule: performDrop,
   })
 
   const extendBooking = usePlannerDurationChange({
