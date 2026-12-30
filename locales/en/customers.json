@@ -327,7 +327,8 @@
       "is_warranty_payer": "Possible warranty payer",
       "requires_order_number": "Order number required",
       "requires_approval": "Approval required",
-      "parts_discount_percent": "Parts discount"
+      "parts_discount_percent": "Parts discount",
+      "counter_collective_billing": "Monthly collective invoice"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -862,6 +863,12 @@
     "title": "Invoices to this customer",
     "orderNumber": "Order number required",
     "approval": "Approval required",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Could not save"
+  },
+  "collectiveBilling": {
+    "label": "Monthly collective invoice",
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "Could not save"

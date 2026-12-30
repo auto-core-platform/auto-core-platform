@@ -747,6 +747,7 @@
     "payment_terms_days": "Zahlungsziel (Tage)",
     "payment_terms_text": "Zahlungsbedingungen",
     "payment_mode": "Zahlung",
+    "counter_collective_billing": "Sammelrechnung monatlich",
     "credit_limit": "Kreditlimit",
     "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
     "labor_price_group_id": "Preisgruppe Arbeit",

@@ -61,6 +61,8 @@ model Tenant {
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean                      @default(false)
+  /// AUT-4526 platform flag for the counter collective invoice (default OFF).
+  counter_collective_billing_enabled Boolean             @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
   /// AUT-4498: a test tenant may take payments on a TEST cash register in a production environment.
@@ -4274,6 +4276,8 @@ model Customer {
   /// AUT-4588: as payer, this customer wants an order number / an approval on the invoice.
   requires_order_number          Boolean             @default(false)
   requires_approval              Boolean             @default(false)
+  /// AUT-4526: "Sammelrechnung monatlich" for counter sales.
+  counter_collective_billing     Boolean             @default(false)
   /// AUT-4520: optional credit limit, gross; NULL = no limit.
   credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?

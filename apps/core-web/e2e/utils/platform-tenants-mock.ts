@@ -16,6 +16,7 @@ export type PlatformMockTenant = {
   hasOwner: boolean;
   customFieldsEnabled: boolean;
   publicApiWriteEnabled: boolean;
+  counterCollectiveBillingEnabled: boolean;
   onboarding: ReturnType<typeof mockOnboarding>;
 };
 
@@ -29,6 +30,7 @@ export function createPlatformMockTenant(overrides: Partial<PlatformMockTenant> 
     hasOwner: true,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
+    counterCollectiveBillingEnabled: false,
     onboarding: mockOnboarding(),
     ...overrides,
   };

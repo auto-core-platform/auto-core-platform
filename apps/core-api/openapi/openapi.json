@@ -10554,6 +10554,47 @@
         ]
       }
     },
+    "/api/customers/{id}/collective-billing": {
+      "patch": {
+        "operationId": "CustomerController_updateCollectiveBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerCollectiveBillingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Switch the monthly collective invoice of a customer (accounting, admin, owner)",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
     "/api/customers/{id}/lift-legacy-restriction": {
       "post": {
         "operationId": "CustomerController_liftLegacyRestriction",
@@ -68529,6 +68570,10 @@
           "requires_approval": {
             "type": "boolean"
           },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -73136,6 +73181,10 @@
           "requires_approval": {
             "type": "boolean"
           },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -73375,6 +73424,23 @@
             "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
+      },
+      "UpdateCustomerCollectiveBillingDto": {
+        "type": "object",
+        "properties": {
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
+          }
+        },
+        "required": [
+          "counter_collective_billing"
+        ]
       },
       "ErasureBlockerPageDto": {
         "type": "object",
@@ -86719,6 +86785,10 @@
           },
           "requires_approval": {
             "type": "boolean"
+          },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
           },
           "address_street": {
             "type": "string",
@@ -122652,6 +122722,9 @@
           "publicApiWriteEnabled": {
             "type": "boolean"
           },
+          "counterCollectiveBillingEnabled": {
+            "type": "boolean"
+          },
           "memberCount": {
             "type": "number"
           },
@@ -122678,6 +122751,7 @@
           "isActive",
           "customFieldsEnabled",
           "publicApiWriteEnabled",
+          "counterCollectiveBillingEnabled",
           "memberCount",
           "onboarding",
           "hasOwner",
@@ -122837,6 +122911,9 @@
             "type": "boolean"
           },
           "publicApiWriteEnabled": {
+            "type": "boolean"
+          },
+          "counterCollectiveBillingEnabled": {
             "type": "boolean"
           }
         }

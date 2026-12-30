@@ -473,6 +473,16 @@ describe('CustomerContactCard', () => {
     })
   })
 
+  it('shows the collective invoice setting only when the API sends it, also to accounting (AUT-4526)', () => {
+    signedIn.role = 'ACCOUNTING'
+    vi.mocked(customersApi.useUpdateCustomerCollectiveBilling).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    const { rerender } = render(<CustomerContactCard customer={CUSTOMER as never} />)
+    expect(screen.queryByText(deCustomers.collectiveBilling.label)).not.toBeInTheDocument()
+
+    rerender(<CustomerContactCard customer={{ ...CUSTOMER, counter_collective_billing: false } as never} />)
+    expect(screen.getByRole('checkbox', { name: deCustomers.collectiveBilling.label })).toBeEnabled()
+  })
+
   it('labels every contact and address value and shows the country as a name (AUT-2676)', () => {
     render(<CustomerContactCard customer={CUSTOMER as never} />)
 

@@ -121,7 +121,8 @@
         "slug": "Slug",
         "isActive": "Status",
         "customFieldsEnabled": "Eigene Felder",
-        "publicApiWriteEnabled": "Öffentliche API (Schreiben)"
+        "publicApiWriteEnabled": "Öffentliche API (Schreiben)",
+        "counterCollectiveBillingEnabled": "Sammelrechnung Theke"
       }
     },
     "features": {
@@ -134,6 +135,10 @@
       "publicApiWriteEnabled": {
         "label": "API-Schreibzugriff",
         "description": "Öffentliche API darf Daten ändern."
+      },
+      "counterCollectiveBillingEnabled": {
+        "label": "Sammelrechnung Theke",
+        "description": "Monatliche Sammelrechnung für Teileverkauf. Noch nicht einschalten."
       },
       "enableTitle": "{{feature}} einschalten?",
       "disableTitle": "{{feature}} ausschalten?",

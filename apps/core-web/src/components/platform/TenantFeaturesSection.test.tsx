@@ -11,6 +11,7 @@ const tenant = {
   name: 'North Branch',
   customFieldsEnabled: false,
   publicApiWriteEnabled: true,
+  counterCollectiveBillingEnabled: false,
 } as PlatformTenant
 
 describe('TenantFeaturesSection', () => {
@@ -29,6 +30,17 @@ describe('TenantFeaturesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: F.confirm }))
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('publicApiWriteEnabled', false))
     expect(screen.getByRole('dialog', { name: F.disableTitle.replace('{{feature}}', F.publicApiWriteEnabled.label) })).toBeInTheDocument()
+  })
+
+  it('switches the counter collective invoice on after the confirmation (AUT-4526)', async () => {
+    const onConfirm = vi.fn().mockResolvedValue(true)
+    render(<TenantFeaturesSection tenant={tenant} isPending={false} onConfirm={onConfirm} />)
+
+    fireEvent.click(screen.getByRole('checkbox', { name: new RegExp(F.counterCollectiveBillingEnabled.label) }))
+    expect(onConfirm).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: F.confirm }))
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith('counterCollectiveBillingEnabled', true))
   })
 
   it('disables the switches while an update is pending', () => {

@@ -302,6 +302,18 @@ export function useUpdateCustomerPaymentTerms() {
     })
 }
 
+/** AUT-4526: own permission and route, like the payment terms. */
+export function useUpdateCustomerCollectiveBilling() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...customerKeys.all, 'collective-billing'],
+        mutationFn: ({ id, ...variables }: { id: string; data: { counter_collective_billing: boolean }; seen?: object }) =>
+            patchCustomer(`/api/customers/${id}/collective-billing`, id, 'Failed to update collective billing', variables),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: customerKeys.all }),
+    })
+}
+
 export function useDeleteCustomer() {
     const queryClient = useQueryClient()
     
