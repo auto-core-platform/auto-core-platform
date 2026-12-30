@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { useIsMutating } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useUpdateSalesOrder } from '@/api/sales-orders'
+import { ADVANCE_STATUS_MUTATION_KEY, useUpdateSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -18,13 +19,14 @@ export function useSalesLocaleReady() {
   return ready
 }
 
-/** Create-invoice and save-notes handlers of the sales order detail page. */
+/** Create-invoice and save-notes handlers of the sales order detail page. `busy`: a step of the order is running, so no other one starts. */
 export function useSalesOrderActions() {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const updateSalesOrder = useUpdateSalesOrder()
   const handingOff = useRef(false)
   const [handingOffInvoice, setHandingOffInvoice] = useState(false)
+  const advancing = useIsMutating({ mutationKey: ADVANCE_STATUS_MUTATION_KEY }) > 0
 
   const createInvoice = (order: SalesOrder, partial?: boolean) => {
     if (handingOff.current) return
@@ -49,5 +51,5 @@ export function useSalesOrderActions() {
     }
   }
 
-  return { createInvoice, saveNotes, handingOffInvoice }
+  return { createInvoice, saveNotes, advancing, busy: handingOffInvoice || advancing }
 }

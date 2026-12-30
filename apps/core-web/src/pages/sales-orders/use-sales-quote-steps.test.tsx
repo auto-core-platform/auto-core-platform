@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,6 +8,7 @@ import type { SalesOrder } from '@/api/types'
 import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { i18n } from '@/lib/i18n'
 import { viennaToday } from '@/lib/remaining-days'
 import { deSales } from '@/test/de-sales'
@@ -69,7 +70,7 @@ const renderActions = (order: SalesOrder, pending = false) => {
         order={order}
         totals={{ summary: summarizeTax([]), subtotal: 0, discount: 0 }}
         actions={{
-          next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
+          next, supply: { kind: 'available' }, outstanding: 'none', confirming: false, preparedOrderId: null, openDownPaymentId: null, pending, linesBlock: null,
           checkout: { action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')), record: order, context: { run: none }, reason: null },
           onCreateInvoice: none, onCreatePartialInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
         }}
@@ -112,6 +113,13 @@ describe('useSalesQuoteSteps (AUT-3370)', () => {
     for (const name of [text.pdf, text.convert]) expect(button(name)).toBeDisabled()
     openMenu()
     for (const name of [text.send, text.reject]) expect(entry(name)).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it.each([[false, 4], [true, 0]])('WHEN a step runs: %s THEN Cmd+K offers %i steps', (value, count) => {
+    running.value = value
+    renderActions(quote())
+    const { result } = renderHook(() => useCurrentRecordActions({ entity: 'sales_order', id: 'so-1' }))
+    expect(result.current).toHaveLength(count)
   })
 
   it('WHEN the record is an order THEN no quote action is shown', () => {

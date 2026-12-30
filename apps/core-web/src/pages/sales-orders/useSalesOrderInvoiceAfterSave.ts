@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
 import type { SalesOrder } from '@/api/types'
 import { flushOrderEdits } from './sales-order-edit-flush'
+import type { LinesBlock } from './SalesOrderLinesEditor'
 
 /** Invoice hand-off of the detail page: pending line edits reach the server first. */
 export function useSalesOrderInvoiceAfterSave(createInvoice: (order: SalesOrder, partial?: boolean) => void) {
-  const [editorBlocked, setEditorBlocked] = useState(false)
+  const [linesBlock, setLinesBlock] = useState<LinesBlock | null>(null)
   const createInvoiceAfterSave = useCallback(
     async (target: SalesOrder) => {
       if (!(await flushOrderEdits(target.id))) return
@@ -19,5 +20,5 @@ export function useSalesOrderInvoiceAfterSave(createInvoice: (order: SalesOrder,
     },
     [createInvoice],
   )
-  return { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave }
+  return { linesBlock, setLinesBlock, createInvoiceAfterSave, createPartialInvoiceAfterSave }
 }
