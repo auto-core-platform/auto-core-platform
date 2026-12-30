@@ -599,7 +599,8 @@ export type VehicleSale = Omit<SaleWarrantyInputs, keyof SaleWarrantyResponseFie
   vat_preview?: string | number | null
   /** Net sale minus net cost; absent without the cost right. */
   gross_profit_preview?: string | number | null
-  amount_due_preview?: string | number
+  /** Null while the loan on the trade-in has no amount. */
+  amount_due_preview?: string | number | null
   /** Deposit from the buyer's reservation; kept on the sale after it was invoiced. */
   reservation_deposit?: string | number | null
   /** AUT-4689: false on a draft whose deposit a down payment invoice took over. */

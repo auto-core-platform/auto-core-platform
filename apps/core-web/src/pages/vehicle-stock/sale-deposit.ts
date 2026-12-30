@@ -4,6 +4,8 @@ export type SaleDeposit = {
   amount: number
   /** What is still to be collected; null without a price or for a cancelled or reversed sale. */
   rest: number | null
+  /** AUT-4791: there is a rest, but the loan amount of the trade-in is missing to say how much. */
+  restUnknown?: true
 }
 
 type SaleDepositInput = {
@@ -41,6 +43,11 @@ function openAmount({ sale, price, tradeInAllowance }: SaleDepositInput): number
 export function saleDeposit(input: SaleDepositInput): SaleDeposit | null {
   const amount = depositAmount(input)
   if (!(amount > 0)) return null
+  const { sale } = input
+  const loanUnknown = sale?.trade_in_loan?.bank_amount === null
+  if (loanUnknown && (sale.status === 'DRAFT' || sale.status === 'INVOICED')) {
+    return { amount, rest: null, restUnknown: true }
+  }
   const open = openAmount(input)
   return { amount, rest: open === null ? null : Math.round((open - amount) * 100) / 100 }
 }

@@ -592,9 +592,58 @@ describe('VehicleSaleService characterization', () => {
         trade_in_purchase: { id: 'purchase-1' },
       });
       expect(detail.cost_basis_preview.toFixed(2)).toBe('0.00');
-      expect(detail.amount_due_preview.toFixed(2)).toBe('8000.00');
+      expect(detail.amount_due_preview?.toFixed(2)).toBe('8000.00');
       expect(ledger.listForVehicle).toHaveBeenCalledWith(vehicleId);
     });
+
+    const financedSale = (overrides: Record<string, unknown> = {}) => {
+      prisma.vehicleSale.findFirst.mockResolvedValue({
+        ...saleFixture({
+          sale_price: new Prisma.Decimal(30000),
+          trade_in_purchase_id: 'purchase-1',
+          financing: {
+            kind: 'LOAN',
+            state: 'APPROVED',
+            financed_amount: new Prisma.Decimal(20000),
+            planned_handover_on: null,
+            approval_valid_until: null,
+          },
+          ...overrides,
+        }),
+      });
+      prisma.vehiclePurchase.findFirst.mockResolvedValue(
+        tradeInFixture({ purchase_price: new Prisma.Decimal(10000) }),
+      );
+    };
+
+    it.each<[string, { amount: Prisma.Decimal | null } | null, unknown[]]>([
+      ['no loan', null, ['20000.00', '0.00', '20000.00']],
+      [
+        'a known loan',
+        { amount: new Prisma.Decimal(6000) },
+        ['26000.00', '6000.00', '20000.00'],
+      ],
+      [
+        'a loan above the trade-in value',
+        { amount: new Prisma.Decimal(12000) },
+        ['30000.00', '10000.00', '20000.00'],
+      ],
+      ['an unknown loan amount', { amount: null }, [null, null, null]],
+    ])(
+      'AUT-4791: shows the same rest in amount due and financing with %s',
+      async (_what, loan, [due, customer, bank]) => {
+        financedSale();
+        prisma.vehiclePurchaseLoan.findFirst.mockResolvedValue(loan);
+
+        const detail = await service.findOne(saleId);
+
+        expect(detail.amount_due_preview?.toFixed(2) ?? null).toBe(due);
+        expect(detail.financing).toMatchObject({
+          customer_open: customer,
+          bank_open: bank,
+        });
+      },
+    );
   });
 
   describe('draft and correction guards', () => {

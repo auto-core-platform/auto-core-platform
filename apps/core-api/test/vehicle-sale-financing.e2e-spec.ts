@@ -492,6 +492,53 @@ describe('Vehicle sale financing (e2e)', () => {
     });
   });
 
+  async function saleWithTradeInLoan(vin: string, amount?: number) {
+    const saleId = await draftSale(await stockVehicle(), 30000);
+    const tradeIn = await http()
+      .put(`/api/vehicle-sales/${saleId}/trade-in`)
+      .set('Authorization', owner)
+      .send({
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+        mileage: 98000,
+        first_registration_date: addDays(viennaToday(), -3650),
+        vin,
+        allowance: 10000,
+      })
+      .expect(200);
+    await http()
+      .put(
+        `/api/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/loan`,
+      )
+      .set('Authorization', owner)
+      .send({ bank: 'Demo Autobank', contract_number: 'KR-1', amount })
+      .expect(200);
+    await putFinancing(saleId, loan()).expect(200);
+    return saleId;
+  }
+
+  it('AUT-4791: keeps the loan of the trade-in car in the rest before and after the invoice', async () => {
+    const saleId = await saleWithTradeInLoan('TMBFNTRADE0000002', 6000);
+    const expected = {
+      amount_due_preview: '26000',
+      financing: { customer_open: '6000.00', bank_open: '20000.00' },
+    };
+
+    expect(await getSale(saleId)).toMatchObject(expected);
+    await finalize(saleId);
+    expect(await getSale(saleId)).toMatchObject(expected);
+  });
+
+  it('AUT-4791: names no rest while the loan amount of the trade-in is unknown', async () => {
+    const saleId = await saleWithTradeInLoan('TMBFNTRADE0000003');
+
+    expect(await getSale(saleId)).toMatchObject({
+      amount_due_preview: null,
+      financing: { customer_open: null, bank_open: null },
+    });
+  });
+
   it('says when the approval ends before the planned handover', async () => {
     const saleId = await draftSale(await stockVehicle());
     const validUntil = addDays(viennaToday(), 10);

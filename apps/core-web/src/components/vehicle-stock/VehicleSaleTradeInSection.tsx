@@ -105,10 +105,21 @@ function useReportCurrentTradeIn(
   }, [blocked, onBlockedChange])
 }
 
-/** What the buyer still pays after the trade-in; null until the form and the price are complete. */
-function formatAmountDue(result: ReturnType<typeof buildTradeInInput>, salePrice: number, bankAmount: string | null | undefined) {
+/** What the buyer still pays after the trade-in; nothing until the form and the price are complete. */
+function AmountDueLine({ result, salePrice, bankAmount }: {
+  result: ReturnType<typeof buildTradeInInput>
+  salePrice: number
+  bankAmount: string | null | undefined
+}) {
+  const { t } = useTranslation('vehicleStock')
   if (result.status !== 'valid' || !Number.isFinite(salePrice) || salePrice <= 0) return null
-  return formatCurrency(salePrice - tradeInCredit(result.input.allowance, bankAmount))
+  const credit = tradeInCredit(result.input.allowance, bankAmount)
+  return (
+    <p className="text-sm">
+      {t('sale.tradeIn.amountDueLabel')}{' '}
+      <span className="font-medium">{credit === null ? t('sale.tradeIn.restUnknown') : formatCurrency(salePrice - credit)}</span>
+    </p>
+  )
 }
 
 /** Takes the trade-in off the sale; a booked-in car leaves stock with it (AUT-3586). */
@@ -307,7 +318,6 @@ export function VehicleSaleTradeInSection({
     'aria-describedby': invalidField === field ? VALIDATION_MESSAGE_ID : undefined,
   })
   const canRemoveTradeIn = purchase !== null && editable
-  const amountDue = formatAmountDue(result, salePrice, bankAmount)
 
   return (
     <section aria-labelledby="trade-in-form-title" className="space-y-3 rounded-lg border p-4">
@@ -397,11 +407,7 @@ export function VehicleSaleTradeInSection({
       <p id={VALIDATION_MESSAGE_ID} aria-live="polite" className="text-xs text-destructive">
         {validationMessage}
       </p>
-      {amountDue ? (
-        <p className="text-sm">
-          {t('sale.tradeIn.amountDueLabel')} <span className="font-medium">{amountDue}</span>
-        </p>
-      ) : null}
+      <AmountDueLine result={result} salePrice={salePrice} bankAmount={bankAmount} />
       {canRemoveTradeIn ? (
         <RemoveTradeIn booked={purchase.status === 'RECEIVED'} onRemove={() => void handleRemoveTradeIn()} />
       ) : null}
