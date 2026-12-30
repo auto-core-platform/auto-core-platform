@@ -363,6 +363,17 @@ function conditionOf(measurement: TyreMeasurementWithWheels | undefined) {
   };
 }
 
+/** What the warehouse compares with the tyres in the rack (AUT-4202). */
+function identityOf(
+  set: PrepareSet,
+  measurement: TyreMeasurementWithWheels | undefined,
+): Pick<TyrePrepareItemDto, 'setNumber' | 'sizes'> {
+  return {
+    setNumber: set.number,
+    sizes: tyreSetSizes(set.dimension, measurement?.wheels ?? []),
+  };
+}
+
 export type PrepareRows =
   | { tooMany: true; items: [] }
   | { tooMany: false; items: TyrePrepareItemDto[] };
@@ -492,8 +503,7 @@ function toItem(
       : {}),
     tyreSetId: set.id,
     setLabel: set.label,
-    setNumber: set.number,
-    sizes: tyreSetSizes(set.dimension, measurement?.wheels ?? []),
+    ...identityOf(set, measurement),
     season: set.season,
     locationCode: set.location?.code ?? null,
     binLabel: set.bin_label,
