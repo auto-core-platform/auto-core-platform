@@ -275,7 +275,7 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - `Damages[]` go into a new `damages String[]` column on `TyreWheelReading`, `AdditionalDamageNotes` into the `note` of the `INSPECTED` event (`TyreMeasurement` has no note column). `evaluation` stays the computed threshold result.
   - It also writes an `INSPECTED` event.
   - A repeated identical reading (same content hash since the set's last event other than `INSPECTED`) returns success without a second measurement. A check-out and check-in in between makes it a new reading.
-- **`RecordWheelSetSpecificationForDepotOrder`.** Updates `brand`, `model`, `dimension` (`Width/WidthHeightRatio RDiameter LoadCapacitySpeedIndex`), `rim_type` and `dot_codes` on the set (in FL, FR, RL, RR order). It creates no measurement, because it carries no tread depth.
+- **`RecordWheelSetSpecificationForDepotOrder`.** Updates `brand`, `model`, `dimension` (`Width/WidthHeightRatio RDiameter LoadCapacitySpeedIndex`), `rim_type` and `dot_codes` on the set (in FL, FR, RL, RR order). It creates no measurement, because it carries no tread depth. Brand, model and dimension are read per axle: where they differ the set stores `front · rear`, and an axle that is not sent keeps its value (`AllowDivergentAxleSpecifications` is `true`).
   - `parseTyreDot` validates DOT codes. An invalid DOT is a type-1 error.
 - **Value lists.** `TireManufacturerValues`, `RimTypeValues` and the other value lists come from tenant tyre settings. Phase 1 returns static lists.
 - **Thresholds.** autoscan configures its own profile-depth and DOT-age thresholds. The setup guide must tell admins to keep them equal to our tyre report settings.

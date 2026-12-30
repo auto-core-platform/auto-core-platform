@@ -1226,7 +1226,8 @@
         "STEEL": "Stahlfelge",
         "ALLOY": "Alufelge",
         "UNKNOWN": "nicht angegeben"
-      }
+      },
+      "seasonMismatch": "Abweichende Saison – {{wheels}}"
     },
     "printTag": {
       "number": "Nr.: {{value}}",
@@ -1603,6 +1604,10 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "axle": {
+      "front": "VA {{value}}",
+      "rear": "HA {{value}}"
     }
   },
   "unit": {

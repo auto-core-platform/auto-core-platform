@@ -33,9 +33,50 @@ function text(value: string | null | undefined): string | undefined {
   return trimmed ? trimmed : undefined;
 }
 
+/** Between the front and the rear value of a set with a staggered fitment. */
+const AXLE_SEPARATOR = ' · ';
+
+/** The one value that applies to the axle of `position`, from a set-level descriptor. */
+export function axleValue(
+  value: string | null,
+  position: CreateTyreWheelDto['position'],
+): string | null {
+  const [front, rear] = value?.split(AXLE_SEPARATOR) ?? [];
+  const isRear = position === 'RL' || position === 'RR';
+  return (isRear ? (rear ?? front) : front) ?? null;
+}
+
+/** The set-level descriptor of two axles: one value, or both where they differ. */
+function joinAxleValues(front?: string, rear?: string): string | undefined {
+  return front && rear && front !== rear
+    ? `${front}${AXLE_SEPARATOR}${rear}`
+    : (front ?? rear);
+}
+
+/** What a request says about one descriptor, per axle. */
+export type SentAxleValues = { front?: string; rear?: string };
+
+/**
+ * The descriptor after an update that may name one axle only: the other axle keeps its stored value.
+ * Undefined when neither axle is sent, so the set stays as it is.
+ */
+export function mergeAxleValues(
+  sent: SentAxleValues,
+  stored: string | null,
+): string | undefined {
+  if (sent.front === undefined && sent.rear === undefined) {
+    return undefined;
+  }
+  return joinAxleValues(
+    sent.front ?? axleValue(stored, 'FL') ?? undefined,
+    sent.rear ?? axleValue(stored, 'RL') ?? undefined,
+  );
+}
+
 /**
  * Set-level descriptors derived from a measurement: brand, model and size come
- * from the front axle (FL, else FR); dot_codes holds every distinct DOT.
+ * from the front axle (FL, else FR), followed by the rear axle (RL, else RR)
+ * where it differs; dot_codes holds every distinct DOT.
  */
 export function summarizeTyreSetWheels(
   wheels: readonly CreateTyreWheelDto[],
@@ -43,15 +84,26 @@ export function summarizeTyreSetWheels(
   const front =
     wheels.find((wheel) => wheel.position === 'FL') ??
     wheels.find((wheel) => wheel.position === 'FR');
+  const rear =
+    wheels.find((wheel) => wheel.position === 'RL') ??
+    wheels.find((wheel) => wheel.position === 'RR');
+  const axles = (field: 'brand' | 'model' | 'size') => {
+    const ahead = text(front?.[field]);
+    const behind = text(rear?.[field]);
+    return ahead && joinAxleValues(ahead, behind);
+  };
+  const brand = axles('brand');
+  const model = axles('model');
+  const dimension = axles('size');
   const dots = [
     ...new Set(
       wheels.map((wheel) => text(wheel.dot)).filter((dot) => dot !== undefined),
     ),
   ];
   return {
-    ...(text(front?.brand) ? { brand: text(front?.brand) } : {}),
-    ...(text(front?.model) ? { model: text(front?.model) } : {}),
-    ...(text(front?.size) ? { dimension: text(front?.size) } : {}),
+    ...(brand ? { brand } : {}),
+    ...(model ? { model } : {}),
+    ...(dimension ? { dimension } : {}),
     ...(dots.length > 0 ? { dot_codes: dots } : {}),
   };
 }
