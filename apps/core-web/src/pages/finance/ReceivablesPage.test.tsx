@@ -277,6 +277,20 @@ describe('ReceivablesPage', () => {
     expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
   })
 
+  it('AUT-4210 offers the statement per row of the customer tab and says it holds all open invoices', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        { customerId: CUSTOMER_ID, customerName: 'Muster GmbH', openTotal: '700.00', overdueTotal: '700.00', oldestDueDate: null, invoiceCount: 1 },
+      ]) as never,
+    )
+    renderPage('/finance/receivables?tab=customers')
+    expect(await screen.findByRole('button', { name: t.statement.action })).toBeInTheDocument()
+    expect(screen.queryByText(t.statement.allOpenNote)).not.toBeInTheDocument()
+    cleanup()
+    renderPage('/finance/receivables?tab=customers&overdueOnly=true')
+    expect(await screen.findByText(t.statement.allOpenNote)).toBeInTheDocument()
+  })
+
   it('AUT-2932 writes the typed search into the URL, list, summary and CSV', async () => {
     renderPage()
     await screen.findByText('RE-a')

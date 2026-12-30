@@ -325,5 +325,28 @@
     "phoneLabel": "Phone",
     "emailLabel": "Email",
     "registrationLabel": "Company register"
+  },
+  "statement": {
+    "title": "Account statement",
+    "dateLabel": "Date",
+    "recipientLabel": "To",
+    "invoiceHeader": "Invoice",
+    "invoiceDateHeader": "Date",
+    "dueDateHeader": "Due",
+    "grossHeader": "Amount",
+    "creditedHeader": "Credit note",
+    "paidHeader": "Paid",
+    "outstandingHeader": "Open",
+    "noOpenInvoices": "No open invoices.",
+    "creditLabel": "Credit balance",
+    "totalLabel": "Total open",
+    "creditNotDeducted": "The credit balance is not deducted from the total.",
+    "foreignNotSummed": "Foreign currency amounts are not included in the total.",
+    "paymentTitle": "Payment details",
+    "payeeLabel": "Payee",
+    "bankLabel": "Bank",
+    "ibanLabel": "IBAN",
+    "bicLabel": "BIC",
+    "referenceLabel": "Reference"
   }
 }

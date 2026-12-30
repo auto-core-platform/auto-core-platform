@@ -296,6 +296,32 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page.getByText('RE-1001')).toHaveCount(0)
   })
 
+  test('downloads the statement of a customer from the customers tab on a phone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockReceivables(page)
+    const statements = `/api/finance/receivables/customers/${CUSTOMER_A}`
+    await page.route(AutoCorePage.apiRouteMatcher(`${statements}/statements`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ statements: [{ legalEntityId: 'le-1', legalEntityName: 'Werkstatt GmbH', filename: 'Kontoauszug-Werkstatt.pdf' }] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`${statements}/statement.pdf`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7' }),
+    )
+    const errors = collectFlowErrors(page)
+    await page.goto('/finance/receivables?tab=customers')
+    const button = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: 'Muster GmbH' }).getByRole('button', { name: t.statement.action })
+    const download = page.waitForEvent('download')
+    await button.first().click()
+    expect((await download).suggestedFilename()).toBe('Kontoauszug-Werkstatt.pdf')
+    await expect(page).toHaveURL(/tab=customers/)
+    expect((await button.first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'receivables-customer-statement-de-375')
+  })
+
   test('a member without the permission gets no nav entry and the no-access state', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
     const requests = await mockReceivables(page)
