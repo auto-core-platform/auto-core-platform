@@ -271,6 +271,7 @@ test.describe('AUT-4147: what "Kunde informieren" shows', () => {
       noticeCalls += 1
       await route.fulfill({ status: 204 })
     })
+    await mockOrderRead(page)
     await openPlanner(page, [customerBooking({ customerNotInformed: true })])
     await mockRescheduleNoticeStatus(page, '0011', { phone: null, emailBlock: 'NO_CONSENT' })
     await page.getByTestId('planner-booking-menu-0011').click()
