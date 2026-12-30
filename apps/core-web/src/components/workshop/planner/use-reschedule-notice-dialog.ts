@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { workshopKeys } from '@/api/workshop'
+import { workshopKeys, workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import {
   useRecordRescheduleNotice,
@@ -10,6 +10,9 @@ import {
   type RescheduleNoticeDecision,
 } from '@/api/workshop-reschedule-notice'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format/display'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { suggestedPickup } from './planner-pickup-offer'
 import type { PlannerMove, RescheduleNoticeTarget } from './planner-reschedule-notice'
 
 // Both mean there is nothing left to tell the customer: a refresh drops the marker.
@@ -31,6 +34,25 @@ function useOpenCase(target: RescheduleNoticeTarget | null, onNothing: (shown: R
   return {
     open: target !== null && answer !== undefined && !nothing,
     status: answer?.data?.pending ? answer.data : undefined,
+  }
+}
+
+/**
+ * A dialog that never opens offers no new pickup time, so a promise the appointment now ends after is named in a
+ * warning instead (AUT-4146): back on the told start, a longer slot can still miss it.
+ */
+function useMissedPickupWarning() {
+  const { t } = useTranslation('workshop')
+  const queryClient = useQueryClient()
+  return async (orderId: string) => {
+    try {
+      const order = await queryClient.fetchQuery({ ...workshopOrderDetailQueryOptions(orderId), staleTime: 0 })
+      const promised = order?.pickup_promised_at ? new Date(order.pickup_promised_at).toISOString() : null
+      if (!promised || !order.scheduledEndAt || !suggestedPickup(promised, order.scheduledEndAt, DEFAULT_TIME_ZONE)) return
+      toast.warning(t('planner.extend.afterPickup', { time: formatDateTime(promised) }))
+    } catch {
+      toast.warning(t('planner.rescheduleNotice.pickup.loadFailed'))
+    }
   }
 }
 
@@ -65,13 +87,18 @@ export function useRescheduleNoticeDialog(target: RescheduleNoticeTarget | null,
     onClose()
   }
 
-  // After a move the "moved" toast already answers; a click on "Kunde informieren" needs its own answer.
-  const settleNothing = async (shown: RescheduleNoticeTarget) => {
-    if (!shown.move) toast.info(t('planner.rescheduleNotice.nothingToTell'))
-    await refresh(shown.orderId)
+  const warnMissedPickup = useMissedPickupWarning()
+  const sayNothingToTell = () => toast.info(t('planner.rescheduleNotice.nothingToTell'))
+
+  // Closed first: no dialog covers the page here, so a late close could drop the dialog of the next move.
+  const settleUnopened = (shown: RescheduleNoticeTarget) => {
     close()
+    // After a move the "moved" toast already answers; a click on "Kunde informieren" needs its own answer.
+    if (!shown.move) sayNothingToTell()
+    void warnMissedPickup(shown.orderId)
+    void refresh(shown.orderId)
   }
-  const { open, status } = useOpenCase(target, (shown) => void settleNothing(shown))
+  const { open, status } = useOpenCase(target, settleUnopened)
 
   const missed = () => {
     toast.info(t('planner.rescheduleNotice.missedKept'))
@@ -88,7 +115,10 @@ export function useRescheduleNoticeDialog(target: RescheduleNoticeTarget | null,
       close()
     } catch (failure: unknown) {
       if (SETTLED_CODES.includes(getErrorCode(failure) ?? '')) {
-        await settleNothing(target)
+        // The advisor chose something that did not happen: always say so, after a move too.
+        sayNothingToTell()
+        await refresh(target.orderId)
+        close()
         return
       }
       setFailed({ target, message: getErrorMessage(failure, t('planner.rescheduleNotice.error')) })

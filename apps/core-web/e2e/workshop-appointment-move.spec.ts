@@ -204,7 +204,7 @@ test.describe('AUT-3766: a customer who did not come, resolved from the board', 
     await fillDate(page, '02.02.2027')
     await page.getByTestId('move-save').click()
     await page.getByTestId('planner-reschedule-notice-PHONE').click()
-      await page.getByTestId('planner-reschedule-notice-reached').click()
+    await page.getByTestId('planner-reschedule-notice-reached').click()
 
     await expect(card).toHaveCount(0)
     expect(sent.patch).toMatchObject({ bayId: BAY.id, scheduledStartAt: TARGET_START, scheduledEndAt: TARGET_END })

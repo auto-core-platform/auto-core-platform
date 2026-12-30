@@ -23,7 +23,7 @@ vi.mock('@/api/workshop', async (importOriginal) => ({
     retry: false,
   }),
 }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 const pending = {
   pending: true,
@@ -98,11 +98,14 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  it('closes and says so when the customer was already informed elsewhere', async () => {
+  it.each([
+    ['from the menu', false],
+    ['after a move', true],
+  ])('closes and says so when the customer was already informed elsewhere, %s', async (_label, moved) => {
     mutateAsync.mockRejectedValue(
       Object.assign(new Error('not pending'), { data: { code: 'RESCHEDULE_NOTICE_NOT_PENDING' } }),
     )
-    const onClose = renderDialog()
+    const onClose = renderDialog(vi.fn(), new QueryClient(), moved ? movedTarget(vi.fn()) : target)
 
     phoneReached()
 
@@ -325,6 +328,25 @@ describe('PlannerRescheduleNoticeDialog: promised pickup (AUT-4146)', () => {
     await act(async () => {})
     expect(screen.queryByTestId('planner-pickup-offer')).toBeNull()
     expect(screen.queryByTestId('planner-pickup-unknown')).toBeNull()
+  })
+
+  it('AUT-4147: back on the told time with an end after the promised pickup: no dialog, but a warning', async () => {
+    status.current = { pending: false }
+    const onClose = renderDialog(vi.fn(), new QueryClient(), moved)
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('26.02.2026, 16:00')))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('planner-reschedule-notice-dialog')).toBeNull()
+  })
+
+  it('AUT-4147: no dialog and no warning while the promised pickup still holds', async () => {
+    status.current = { pending: false }
+    fetchOrder.mockResolvedValue({ ...stale, pickup_promised_at: '2026-03-04T15:00:00.000Z' })
+    renderDialog(vi.fn(), new QueryClient(), moved)
+
+    await waitFor(() => expect(fetchOrder).toHaveBeenCalledWith('order-1'))
+    await act(async () => {})
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 
   it('says when the pickup time could not be checked', async () => {
