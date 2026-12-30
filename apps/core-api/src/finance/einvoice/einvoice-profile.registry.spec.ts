@@ -3,18 +3,22 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { validatorDirectory } from '../../../test/support/kosit-validator.js';
 import {
+  type EInvoiceProfile,
   type EInvoiceProfileRequest,
   einvoiceProfiles,
+  inboundEInvoiceProfiles,
   resolveEInvoiceProfile,
+  resolveInboundEInvoiceProfile,
 } from './einvoice-profile.registry.js';
 
 const bundleDirectories = {
   ZUGFERD_EN16931: 'facturx-en16931-1.10.0',
   XRECHNUNG_CII_3_0: 'xrechnung-cii-3.0.2',
+  XRECHNUNG_UBL_3_0: 'xrechnung-ubl-3.0.2',
 };
 
 function requestFor(
-  profileCode: keyof typeof bundleDirectories,
+  profileCode: EInvoiceProfile['profileCode'],
 ): EInvoiceProfileRequest {
   const profile = einvoiceProfiles.find(
     (entry) => entry.profileCode === profileCode,
@@ -32,22 +36,29 @@ function requestFor(
 const sha256 = (path: string) =>
   createHash('sha256').update(readFileSync(path)).digest('hex');
 
+function expectPinnedBundle(
+  profileCode: keyof typeof bundleDirectories,
+  bundleSha256: string,
+) {
+  const directory = join(
+    validatorDirectory,
+    'bundles',
+    bundleDirectories[profileCode],
+  );
+  const manifest = join(directory, 'manifest.sha256');
+  expect(sha256(manifest)).toBe(bundleSha256);
+  const entries = readFileSync(manifest, 'utf8').trim().split('\n');
+  for (const entry of entries) {
+    const [digest, file] = entry.split('  ');
+    expect([file, sha256(join(directory, file))]).toEqual([file, digest]);
+  }
+}
+
 describe('EInvoiceProfileRegistry (AUT-4290)', () => {
   it.each(einvoiceProfiles)(
     '$profileCode pins the checksums of every rule, schema and code list file',
     (profile) => {
-      const directory = join(
-        validatorDirectory,
-        'bundles',
-        bundleDirectories[profile.profileCode],
-      );
-      const manifest = join(directory, 'manifest.sha256');
-      expect(sha256(manifest)).toBe(profile.bundleSha256);
-      const entries = readFileSync(manifest, 'utf8').trim().split('\n');
-      for (const entry of entries) {
-        const [digest, file] = entry.split('  ');
-        expect([file, sha256(join(directory, file))]).toEqual([file, digest]);
-      }
+      expectPinnedBundle(profile.profileCode, profile.bundleSha256);
       expect(resolveEInvoiceProfile(requestFor(profile.profileCode))).toBe(
         profile,
       );
@@ -98,5 +109,58 @@ describe('EInvoiceProfileRegistry (AUT-4290)', () => {
         issueDate: '2027-01-03',
       }).appliesBrDe,
     ).toBe(true);
+  });
+});
+
+describe('inbound e-invoice profiles (AUT-4301)', () => {
+  const xrechnungGuideline =
+    'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
+
+  it('lists what a supplier may send, without a start date', () => {
+    expect(
+      inboundEInvoiceProfiles.map((profile) => [
+        profile.direction,
+        profile.profileCode,
+        profile.syntax,
+        profile.validFrom,
+      ]),
+    ).toEqual([
+      ['INBOUND', 'ZUGFERD_EN16931', 'CII', null],
+      ['INBOUND', 'XRECHNUNG_CII_3_0', 'CII', null],
+      ['INBOUND', 'XRECHNUNG_UBL_3_0', 'UBL', null],
+    ]);
+  });
+
+  it('keeps XRechnung UBL out of the outbound list', () => {
+    expect(einvoiceProfiles.map((profile) => profile.profileCode)).toEqual([
+      'ZUGFERD_EN16931',
+      'XRECHNUNG_CII_3_0',
+    ]);
+  });
+
+  it.each(inboundEInvoiceProfiles)(
+    '$profileCode pins its rule bundle',
+    (profile) => expectPinnedBundle(profile.profileCode, profile.bundleSha256),
+  );
+
+  it.each([
+    ['CII', 'urn:cen.eu:en16931:2017', 'ZUGFERD_EN16931'],
+    ['CII', xrechnungGuideline, 'XRECHNUNG_CII_3_0'],
+    ['UBL', xrechnungGuideline, 'XRECHNUNG_UBL_3_0'],
+  ])('resolves %s with %s', (syntax, guidelineId, profileCode) => {
+    expect(
+      resolveInboundEInvoiceProfile(syntax, guidelineId)?.profileCode,
+    ).toBe(profileCode);
+  });
+
+  it.each<[string, string | null]>([
+    ['UBL', 'urn:cen.eu:en16931:2017'],
+    ['CII', 'urn:factur-x.eu:1p0:minimum'],
+    ['UBL', `${xrechnungGuideline}#conformant#urn:example`],
+    ['EDIFACT', xrechnungGuideline],
+    ['CII', ''],
+    ['CII', null],
+  ])('answers null for %s with %s', (syntax, guidelineId) => {
+    expect(resolveInboundEInvoiceProfile(syntax, guidelineId)).toBeNull();
   });
 });

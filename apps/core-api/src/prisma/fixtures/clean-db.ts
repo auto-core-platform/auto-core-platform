@@ -233,6 +233,20 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
   {
+    table: 'supplier_e_invoice_validations',
+    clean: (p) => p.supplierEInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'supplier_e_invoice_receipts',
+    clean: async (p) => {
+      // A receipt can point at an earlier one.
+      await p.supplierEInvoiceReceipt.updateMany({
+        data: { conflicting_receipt_id: null },
+      });
+      await p.supplierEInvoiceReceipt.deleteMany();
+    },
+  },
+  {
     table: 'e_invoice_dispatches',
     clean: (p) => p.eInvoiceDispatch.deleteMany(),
   },

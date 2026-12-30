@@ -1,30 +1,40 @@
-import { fork } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import {
   PayloadTooLargeException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import {
+  IsolatedWorkerError,
+  type IsolatedWorkerFailure,
+  runIsolatedWorker,
+} from '../common/process/isolated-worker.js';
 import { pdfStructureText } from './document-branding-pdf-structure-text.js';
 
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_PROCESS_MEMORY_BYTES = 256 * 1024 * 1024;
-const RESERVED_PROCESS_BYTES = 64 * 1024 * 1024;
 const MAX_PROCESS_WALL_TIME_MS = 15_000;
 const WORKER_HEAP_MB = 192;
 const WORKER_SEMI_SPACE_MB = 16;
 
-type PdfWorkerResponse =
-  | { type: 'memory'; rss: number; heapUsed: number; external: number }
-  | { type: 'phase'; name: string }
-  | {
-      type: 'result';
-      pageCount: number;
-      width: number;
-      height: number;
-      raster: Buffer;
-    }
-  | { type: 'error'; code: string; message: string };
+type PdfWorkerResult = {
+  pageCount: number;
+  width: number;
+  height: number;
+  raster: Buffer;
+};
+
+/** How a failure of the process itself is answered; the worker names its own reasons. */
+const PROCESS_FAILURES: Partial<
+  Record<IsolatedWorkerFailure, { code: string; message: string }>
+> = {
+  TIMEOUT: {
+    code: 'BRAND_PDF_PROCESS_TIMEOUT',
+    message: 'PDF validation exceeded its 15-second processing limit.',
+  },
+  MEMORY: {
+    code: 'BRAND_PDF_MEMORY_LIMIT',
+    message: 'PDF validation exceeded its 256 MiB process limit.',
+  },
+};
 
 export type DocumentBrandPdfRaster = {
   pageCount: number;
@@ -58,133 +68,45 @@ export class DocumentBrandingPdfParser {
     return this.runIsolatedParser(bytes);
   }
 
-  private runIsolatedParser(bytes: Buffer): Promise<DocumentBrandPdfRaster> {
-    const workerFile = resolveWorkerFile();
-    const isSourceTypeScript = workerFile.endsWith('.ts');
-    const worker = fork(workerFile, [], {
-      execArgv: isSourceTypeScript
-        ? [
-            '--import=tsx',
-            `--max-old-space-size=${WORKER_HEAP_MB}`,
-            `--max-semi-space-size=${WORKER_SEMI_SPACE_MB}`,
-          ]
-        : [
-            `--max-old-space-size=${WORKER_HEAP_MB}`,
-            `--max-semi-space-size=${WORKER_SEMI_SPACE_MB}`,
-          ],
-      env: workerEnvironment(),
-      serialization: 'advanced',
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-    });
-
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const timeout = setTimeout(() => {
-        fail(
-          parserException(
-            'BRAND_PDF_PROCESS_TIMEOUT',
-            'PDF validation exceeded its 15-second processing limit.',
-          ),
-        );
-      }, MAX_PROCESS_WALL_TIME_MS);
-
-      worker.on('message', (message: PdfWorkerResponse) => {
-        if (message.type === 'phase') {
-          return;
-        }
-        if (message.type === 'memory') {
-          if (exceedsProcessMemoryLimit(message)) {
-            fail(
-              parserException(
-                'BRAND_PDF_MEMORY_LIMIT',
-                'PDF validation exceeded its 256 MiB process limit.',
-              ),
-            );
-          }
-          return;
-        }
-        if (message.type === 'error') {
-          fail(parserException(message.code, message.message));
-          return;
-        }
-        if (message.type === 'result') {
-          finish(() =>
-            resolve({
-              pageCount: message.pageCount,
-              width: message.width,
-              height: message.height,
-              raster: Buffer.from(message.raster),
-              warning:
-                message.pageCount > 1 ? 'PDF_ADDITIONAL_PAGES_IGNORED' : null,
-            }),
-          );
-        }
+  private async runIsolatedParser(
+    bytes: Buffer,
+  ): Promise<DocumentBrandPdfRaster> {
+    let result: PdfWorkerResult;
+    try {
+      result = await runIsolatedWorker<PdfWorkerResult>({
+        worker: new URL(
+          './document-branding-pdf-parser-worker.ts',
+          import.meta.url,
+        ),
+        request: { bytes },
+        memoryLimitBytes: MAX_PROCESS_MEMORY_BYTES,
+        wallTimeMs: MAX_PROCESS_WALL_TIME_MS,
+        heapMb: WORKER_HEAP_MB,
+        semiSpaceMb: WORKER_SEMI_SPACE_MB,
       });
-
-      worker.once('error', () => {
-        fail(
-          parserException(
-            'BRAND_PDF_INVALID',
-            'PDF validation could not safely process this file.',
-          ),
-        );
-      });
-      worker.once('exit', () => {
-        if (!settled) {
-          fail(
-            parserException(
-              'BRAND_PDF_INVALID',
-              'PDF validation could not safely process this file.',
-            ),
-          );
-        }
-      });
-
-      worker.send({ bytes });
-
-      function fail(error: Error): void {
-        finish(() => reject(error));
-      }
-
-      function finish(action: () => void): void {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeout);
-        worker.kill('SIGKILL');
-        action();
-      }
-    });
+    } catch (error) {
+      if (!(error instanceof IsolatedWorkerError)) throw error;
+      throw toParserException(error);
+    }
+    return {
+      pageCount: result.pageCount,
+      width: result.width,
+      height: result.height,
+      raster: Buffer.from(result.raster),
+      warning: result.pageCount > 1 ? 'PDF_ADDITIONAL_PAGES_IGNORED' : null,
+    };
   }
 }
 
-function exceedsProcessMemoryLimit(usage: {
-  heapUsed: number;
-  external: number;
-}): boolean {
-  return (
-    usage.heapUsed + usage.external + RESERVED_PROCESS_BYTES >
-    MAX_PROCESS_MEMORY_BYTES
-  );
-}
-
-function resolveWorkerFile(): string {
-  const typescriptWorker = fileURLToPath(
-    new URL('./document-branding-pdf-parser-worker.ts', import.meta.url),
-  );
-  if (existsSync(typescriptWorker)) return typescriptWorker;
-  return fileURLToPath(
-    new URL('./document-branding-pdf-parser-worker.js', import.meta.url),
-  );
-}
-
-function workerEnvironment(): NodeJS.ProcessEnv {
-  return {
-    NODE_ENV: process.env.NODE_ENV ?? 'production',
-    PATH: process.env.PATH,
-    SystemRoot: process.env.SystemRoot,
-    SYSTEMROOT: process.env.SYSTEMROOT,
-    WINDIR: process.env.WINDIR,
+function toParserException(
+  error: IsolatedWorkerError,
+): UnprocessableEntityException {
+  if (error.code) return parserException(error.code, error.message);
+  const { code, message } = PROCESS_FAILURES[error.reason] ?? {
+    code: 'BRAND_PDF_INVALID',
+    message: 'PDF validation could not safely process this file.',
   };
+  return parserException(code, message);
 }
 
 function startsWithPdfSignature(bytes: Buffer): boolean {

@@ -10,7 +10,7 @@ The [raw query runbook](prisma-raw-query-prohibition.md) governs changes. Each a
 rg --no-ignore -n -g '!*.spec.ts' '\$(queryRaw|executeRaw)(Unsafe)?\b' src
 ```
 
-The search returned 93 matching lines in 60 files. The first table groups all lines in files that reference the API at runtime, including any associated types. The remaining matches follow the table.
+The search returned 94 matching lines in 61 files. The first table groups all lines in files that reference the API at runtime, including any associated types. The remaining matches follow the table.
 
 **T** means the query explicitly constrains the tenant. **S** means it also includes a site predicate. A site ID or an advisory lock key describes the lock target. Neither a lock nor this inventory establishes a caller's permission. Where only T is shown, authorization for site-owned data must be established by the enclosing operation. The reviewed application statements use tagged templates or Prisma SQL fragments except for the purchase savepoint commands. A dynamic identifier is distinct from a bound value.
 
@@ -21,6 +21,7 @@ The search returned 93 matching lines in 60 files. The first table groups all li
 | `src/customer-consent/customer-consent.service.ts:766` | `$queryRaw` | Lock consent state by controller and customer | T |
 | `src/customer/customer-propose-pending.ts:67` | `$executeRaw` | Serialize proposal idempotency | tenant key |
 | `src/domain-event-store/domain-event-store.service.ts:20` (bound use 37) | `$executeRaw` | Order the tenant event stream | tenant key |
+| `src/e-invoice/inbound/supplier-e-invoice-check.service.ts:148` (bound use 153) | `$executeRaw` | Serialize received invoices with one number per company | tenant and company key |
 | `src/finance/fiscal-lock.helpers.ts:48` | `$queryRaw` | Lock fiscal settings | T |
 | `src/hr/hr-attendance-lock.ts:3,21,32` (bound use 23, 33) | `$executeRaw` | Lock an employee or resolve the attendance event for locking | tenant key, T |
 | `src/import/import-apply-sequence-fill.ts:19,35` | `$executeRaw` | Fill apply order for both import modes | T in both inner and outer predicates |
@@ -43,7 +44,7 @@ The search returned 93 matching lines in 60 files. The first table groups all li
 | `src/mechanic/mechanic-task-transitions.ts:346` | `$queryRaw` | Lock the task during labor completion | T |
 | `src/parts-requisition/parts-requisition-lifecycle.locking.ts:15,31,46,81,97` | `$queryRaw` | Lock requisition dependencies in order | T, fixed table set for generic lock |
 | `src/permissions/authorization-lock.ts:11,31` (bound use 32) | `$executeRaw` | Serialize authorization changes | tenant key |
-| `src/prisma/fixtures/clean-db.ts:1172` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
+| `src/prisma/fixtures/clean-db.ts:1190` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
 | `src/prisma/fixtures/legacy-migration-purge-flag.ts:7` (bound use 11) | `$executeRaw` | Enable the migration purge fixture | transaction setting |
 | `src/prisma/system-prisma.types.ts:87,121,154` | `$executeRaw` | Forward the transaction method | adapter, no statement here |
 | `src/purchase/purchase-invoice.helpers.ts:440` (bound use 445) | `$executeRaw` | Serialize bill numbers for a vendor | tenant key |

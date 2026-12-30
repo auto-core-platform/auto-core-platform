@@ -6890,6 +6890,34 @@
         "requested"
       ]
     },
+    "SUPPLIER_E_INVOICE_ALREADY_CHECKED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_XML_MISSING": {
+      "public": true,
+      "params": []
+    },
     "SUPPLIER_RETURN_CREDIT_INVALID": {
       "public": true,
       "params": []

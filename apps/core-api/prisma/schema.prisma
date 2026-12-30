@@ -362,6 +362,8 @@ model Tenant {
   eInvoiceDispatches EInvoiceDispatch[]
   invoiceDeliveries  InvoiceDelivery[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  supplierEInvoiceReceipts SupplierEInvoiceReceipt[]
+  supplierEInvoiceValidations SupplierEInvoiceValidation[]
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
   vehicleOrderDateChanges          VehicleOrderDateChange[]
@@ -594,6 +596,7 @@ model User {
   purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
   uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
   deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
+  supplierEInvoicesUploaded         SupplierEInvoiceReceipt[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -1033,6 +1036,7 @@ model LegalEntity {
   eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  supplierEInvoiceReceipts SupplierEInvoiceReceipt[]
   fiscal_provider_accounts FiscalProviderAccount[]
   dunningNotices DunningNotice[]
 
@@ -12418,6 +12422,97 @@ model EInvoiceArtifact {
   @@unique([tenant_id, document_id, kind])
   @@unique([tenant_id, bucket, object_key, object_generation])
   @@map("e_invoice_artifacts")
+}
+
+/// AUT-4301: result of checking a received supplier e-invoice.
+enum SupplierEInvoiceStatus {
+  VALIDATION_PENDING
+  VALID
+  NEEDS_REVIEW
+  NO_E_INVOICE
+}
+
+/// AUT-4301 (ADR-0054 §8): one received supplier file. The original is archived before it is read. Never deleted.
+model SupplierEInvoiceReceipt {
+  id                        String                    @id @default(uuid())
+  tenant_id                 String
+  tenant                    Tenant                    @relation(fields: [tenant_id], references: [id])
+  /// The receiving company that the person chose; the file never changes it.
+  legal_entity_id           String
+  legal_entity              LegalEntity               @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  /// How the file came in; UPLOAD is the only way today.
+  source                    String                    @default("UPLOAD")
+  status                    SupplierEInvoiceStatus    @default(VALIDATION_PENDING)
+  filename                  String
+  media_type                String
+  size_bytes                Int
+  sha256                    String
+  storage_bucket            String
+  storage_key               String
+  storage_generation        String
+  /// The invoice XML taken out of a PDF, archived as its own object.
+  xml_storage_bucket        String?
+  xml_storage_key           String?
+  xml_storage_generation    String?
+  xml_sha256                String?
+  xml_size_bytes            Int?
+  /// CII or UBL.
+  syntax                    String?
+  profile_code              String?
+  profile_version           String?
+  /// What the file claims; not checked against master data.
+  invoice_number            String?
+  invoice_number_normalized String?
+  issue_date                DateTime?                 @db.Date
+  type_code                 String?
+  currency                  String?
+  guideline_id              String?
+  seller_name               String?
+  seller_vat_id             String?
+  seller_tax_number         String?
+  buyer_name                String?
+  buyer_vat_id              String?
+  grand_total               Decimal?                  @db.Decimal(15, 2)
+  /// List of code, severity and, where one applies, ruleId or receiptId.
+  findings                  Json                      @default("[]")
+  /// The earlier receipt with the same supplier reference and other bytes.
+  conflicting_receipt_id    String?
+  conflicting_receipt       SupplierEInvoiceReceipt?  @relation("SupplierEInvoiceConflict", fields: [tenant_id, conflicting_receipt_id], references: [tenant_id, id], onDelete: Restrict)
+  uploaded_by_user_id       String
+  uploaded_by_user          User                      @relation(fields: [uploaded_by_user_id], references: [id])
+  createdAt                 DateTime                  @default(now())
+
+  later_conflicts SupplierEInvoiceReceipt[]    @relation("SupplierEInvoiceConflict")
+  validations     SupplierEInvoiceValidation[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, sha256])
+  @@index([tenant_id, legal_entity_id, invoice_number_normalized])
+  @@index([tenant_id, conflicting_receipt_id])
+  @@index([uploaded_by_user_id])
+  @@map("supplier_e_invoice_receipts")
+}
+
+/// AUT-4301: one finished validator run over the XML of a receipt. Append-only.
+model SupplierEInvoiceValidation {
+  id              String                  @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                  @relation(fields: [tenant_id], references: [id])
+  receipt_id      String
+  receipt         SupplierEInvoiceReceipt @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id])
+  content_sha256  String
+  profile_code    String
+  profile_version String
+  tool_version    String
+  bundle_version  String
+  bundle_sha256   String
+  outcome         String
+  rule_ids        String[]                @default([])
+  report_sha256   String
+  checked_at      DateTime
+
+  @@index([tenant_id, receipt_id])
+  @@map("supplier_e_invoice_validations")
 }
 
 enum VehicleTradeInRevaluationKind {
