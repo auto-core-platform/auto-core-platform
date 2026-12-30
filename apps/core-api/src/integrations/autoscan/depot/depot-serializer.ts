@@ -58,7 +58,7 @@ function wheelSet(order: DepotOrderView): string {
   return serializeGroup('Wheels', [
     serializeGroup('Front', axle(order, 'FL', FL, FR)),
     serializeGroup('Back', axle(order, 'RL', RL, RR)),
-    serializeField('AllowDivergentAxleSpecifications', 'false'),
+    serializeField('AllowDivergentAxleSpecifications', 'true'),
     serializeField('AdditionalDamageNotes', order.damageNotes),
     ...Object.entries(DEPOT_VALUE_LISTS).map(([name, values]) =>
       strings(name, values),

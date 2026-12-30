@@ -25,6 +25,33 @@ export function axleValue(
   return (isRear ? (rear ?? front) : front) ?? null;
 }
 
+/** The set-level descriptor of two axles: one value, or both where they differ. */
+function joinAxleValues(front?: string, rear?: string): string | undefined {
+  return front && rear && front !== rear
+    ? `${front}${AXLE_SEPARATOR}${rear}`
+    : (front ?? rear);
+}
+
+/** What a request says about one descriptor, per axle. */
+export type SentAxleValues = { front?: string; rear?: string };
+
+/**
+ * The descriptor after an update that may name one axle only: the other axle keeps its stored value.
+ * Undefined when neither axle is sent, so the set stays as it is.
+ */
+export function mergeAxleValues(
+  sent: SentAxleValues,
+  stored: string | null,
+): string | undefined {
+  if (sent.front === undefined && sent.rear === undefined) {
+    return undefined;
+  }
+  return joinAxleValues(
+    sent.front ?? axleValue(stored, 'FL') ?? undefined,
+    sent.rear ?? axleValue(stored, 'RL') ?? undefined,
+  );
+}
+
 /**
  * Set-level descriptors derived from a measurement: brand, model and size come
  * from the front axle (FL, else FR), followed by the rear axle (RL, else RR)
@@ -42,9 +69,7 @@ export function summarizeTyreSetWheels(
   const axles = (field: 'brand' | 'model' | 'size') => {
     const ahead = text(front?.[field]);
     const behind = text(rear?.[field]);
-    return ahead && behind && ahead !== behind
-      ? `${ahead}${AXLE_SEPARATOR}${behind}`
-      : ahead;
+    return ahead && joinAxleValues(ahead, behind);
   };
   const brand = axles('brand');
   const model = axles('model');

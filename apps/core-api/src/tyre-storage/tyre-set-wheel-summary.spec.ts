@@ -1,5 +1,9 @@
 import { TyreSeason } from '@prisma/client';
-import { axleValue, summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
+import {
+  axleValue,
+  mergeAxleValues,
+  summarizeTyreSetWheels,
+} from './tyre-set-wheel-summary.js';
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
 
 const wheel = (
@@ -53,6 +57,24 @@ describe('summarizeTyreSetWheels', () => {
     expect(axleValue('205/55 R16 · 225/50 R17', 'RL')).toBe('225/50 R17');
     expect(axleValue('205/55 R16', 'RR')).toBe('205/55 R16');
     expect(axleValue(null, 'FL')).toBeNull();
+  });
+
+  it('AUT-4181: merges an update per axle and keeps the axle that is not sent', () => {
+    const stored = 'Conti · Michelin';
+    expect(mergeAxleValues({ front: 'Conti', rear: 'Michelin' }, null)).toBe(
+      stored,
+    );
+    expect(mergeAxleValues({ front: 'Pirelli' }, stored)).toBe(
+      'Pirelli · Michelin',
+    );
+    expect(mergeAxleValues({ rear: 'Pirelli' }, stored)).toBe(
+      'Conti · Pirelli',
+    );
+    expect(mergeAxleValues({ front: 'Pirelli', rear: 'Pirelli' }, stored)).toBe(
+      'Pirelli',
+    );
+    expect(mergeAxleValues({ rear: 'Pirelli' }, null)).toBe('Pirelli');
+    expect(mergeAxleValues({}, stored)).toBeUndefined();
   });
 
   it('falls back to FR and leaves unset fields out', () => {

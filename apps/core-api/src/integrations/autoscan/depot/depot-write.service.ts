@@ -1,4 +1,7 @@
-import { axleValue } from '../../../tyre-storage/tyre-set-wheel-summary.js';
+import {
+  axleValue,
+  mergeAxleValues,
+} from '../../../tyre-storage/tyre-set-wheel-summary.js';
 import { Injectable } from '@nestjs/common';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import type { CreateTyreWheelDto } from '../../../tyre-measurement/tyre-measurement.dto.js';
@@ -99,10 +102,13 @@ export class ScannerDepotWriteService {
     const dotCodes = DOT_POSITIONS.map(
       (_, index) => spec.dots[index] ?? set.dotCodes[index] ?? '',
     );
+    const brand = mergeAxleValues(spec.brand, set.brand);
+    const model = mergeAxleValues(spec.model, set.model);
+    const dimension = mergeAxleValues(spec.dimension, set.dimension);
     await this.storage.update(set.id, {
-      ...(spec.brand === undefined ? {} : { brand: spec.brand }),
-      ...(spec.model === undefined ? {} : { model: spec.model }),
-      ...(spec.dimension === undefined ? {} : { dimension: spec.dimension }),
+      ...(brand === undefined ? {} : { brand }),
+      ...(model === undefined ? {} : { model }),
+      ...(dimension === undefined ? {} : { dimension }),
       ...(spec.rimType === undefined ? {} : { rimType: spec.rimType }),
       ...(spec.dots.some((dot) => dot !== undefined) ? { dotCodes } : {}),
     });
