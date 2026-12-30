@@ -1,6 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import {
+  fillImageDecodeSlot,
+  largePhoto,
+} from '../common/media/image-decode-slot.spec.support.js';
+import {
   prepareDocumentFile,
   VEHICLE_DOCUMENT_MAX_BYTES,
 } from './vehicle-document-file.js';
@@ -44,6 +48,19 @@ describe('prepareDocumentFile (AUT-4038)', () => {
     expect(prepared.fileName).toBe('IMG_1.jpg');
     expect((await sharp(prepared.bytes).metadata()).format).toBe('jpeg');
   }, 30_000);
+
+  it('keeps the 503 when other photos are being processed', async () => {
+    const photo = await largePhoto();
+    const release = fillImageDecodeSlot();
+    try {
+      await expect(prepareDocumentFile({ buffer: photo })).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'VEHICLE_PHOTO_BUSY' },
+      });
+    } finally {
+      await release();
+    }
+  });
 
   it('removes the location and other metadata from a photo', async () => {
     const prepared = await prepareDocumentFile({

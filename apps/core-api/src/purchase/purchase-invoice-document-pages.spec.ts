@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { getDocument, OPS } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import sharp from 'sharp';
 import {
+  fillImageDecodeSlot,
+  largePhoto,
+} from '../common/media/image-decode-slot.spec.support.js';
+import {
   assemblePurchaseDocument,
   isHeic,
 } from './purchase-invoice-document-pages.js';
@@ -90,6 +94,21 @@ describe('assemblePurchaseDocument (AUT-3268)', () => {
     ]);
     const text = result.body.toString('latin1');
     expect(text).toContain('/Width 2500 /Height 1875');
+  });
+
+  it('keeps the 503 when other photos are being processed', async () => {
+    const photo = await largePhoto();
+    const release = fillImageDecodeSlot();
+    try {
+      await expect(
+        assemblePurchaseDocument([upload(photo), upload(photo)]),
+      ).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'VEHICLE_PHOTO_BUSY' },
+      });
+    } finally {
+      await release();
+    }
   });
 
   it('keeps a single JPG byte for byte', async () => {
