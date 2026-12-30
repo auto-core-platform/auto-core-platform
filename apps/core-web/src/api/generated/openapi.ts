@@ -7051,6 +7051,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_setLineFreeOfCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_confirmLineFitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -28053,6 +28085,15 @@ export interface components {
             standardAw?: number | null;
             /** @description LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit. */
             isFixedPrice?: boolean;
+            /** @description The line is given away on purpose. */
+            isFreeOfCharge?: boolean;
+            /** @description Fitment note of the parts catalog. */
+            fitmentNotes?: string;
+            /**
+             * Format: date-time
+             * @description When the fitment note was confirmed as checked.
+             */
+            fitmentConfirmedAt?: string;
             /**
              * @description Where the labor time came from (vehicle, general, chosen).
              * @enum {string|null}
@@ -29170,6 +29211,14 @@ export interface components {
             /** @description All line ids of the task in their new order; cancelled lines may be left out. */
             lineIds: string[];
         };
+        SetWorkshopLineFreeOfChargeDto: {
+            /** @description true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing. */
+            freeOfCharge: boolean;
+        };
+        ConfirmWorkshopLineFitmentDto: {
+            /** @description Part number the user saw; refused when it changed meanwhile. */
+            itemNo: string;
+        };
         WorkshopPriceDecisionDto: {
             /** @enum {string} */
             choice: "NEW" | "KEEP";
@@ -29359,6 +29408,8 @@ export interface components {
             laborOperationId?: string;
             /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
             isFixedPrice?: boolean;
+            /** @description New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route. */
+            isFreeOfCharge?: boolean;
             /**
              * Format: uuid
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
@@ -55515,6 +55566,60 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_setLineFreeOfCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopLineFreeOfChargeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_confirmLineFitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWorkshopLineFitmentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

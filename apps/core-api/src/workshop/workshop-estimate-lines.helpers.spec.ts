@@ -166,7 +166,14 @@ describe('workshop estimate lines', () => {
       labor('line-zero', '1', '0'),
       {
         ...labor('line-fit', '1', '25'),
+        type: 'PART',
         fitment_notes: 'Front axle only',
+      },
+      // AUT-4775: a loaner fee keeps its reason in the same column.
+      {
+        ...labor('line-fee', '1', '25'),
+        type: 'FEE',
+        fitment_notes: 'Tankdifferenz',
       },
     ];
 

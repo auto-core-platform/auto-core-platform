@@ -75,14 +75,22 @@ function shareFraction(
 function isHourlyLabor(
   line: Pick<
     DraftInvoiceLineItemInput,
-    'type' | 'package_group_id' | 'is_fixed_price' | 'priced_at'
+    | 'type'
+    | 'package_group_id'
+    | 'is_fixed_price'
+    | 'priced_at'
+    | 'free_of_charge'
+    | 'is_free_of_charge'
   >,
 ) {
   return (
     line.type === 'LABOR' &&
     !line.package_group_id &&
     !line.is_fixed_price &&
-    !line.priced_at
+    !line.priced_at &&
+    // AUT-4775: a free line stays free, also a copied one that was never priced.
+    !line.free_of_charge &&
+    !line.is_free_of_charge
   );
 }
 

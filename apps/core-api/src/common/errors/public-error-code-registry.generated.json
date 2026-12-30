@@ -9142,11 +9142,19 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_LINE_FREE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_LINE_HAS_STAGED_PARTS": {
       "public": true,
       "params": []
     },
     "WORKSHOP_LINE_ITEMS_VERSION_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_LINE_PART_CHANGED": {
       "public": true,
       "params": []
     },
