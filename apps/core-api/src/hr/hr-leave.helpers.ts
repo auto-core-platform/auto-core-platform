@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { LeaveDayPart, LeaveType } from '@prisma/client';
 import type {
   EmployeeRole,
@@ -247,6 +251,16 @@ export function assertNotBeforeHireDate(
 /** Only VACATION is deducted from the leave balance. */
 export function deductsFromBalance(leaveType: LeaveType): boolean {
   return leaveType === LeaveType.VACATION;
+}
+
+/** Only vacation can be self-booked; every other type was entered by the office and stays its record. */
+export function assertSelfCancellableType(leaveType: LeaveType): void {
+  if (leaveType !== LeaveType.VACATION) {
+    throw new ForbiddenException({
+      code: LEAVE_ERROR_CODES.CANCEL_OFFICE_ONLY,
+      message: 'Only the office can cancel this absence',
+    });
+  }
 }
 
 /**

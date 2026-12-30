@@ -53,6 +53,7 @@ import {
   ACTIVE_LEAVE_STATUSES,
   applyDayPart,
   assertNotBeforeHireDate,
+  assertSelfCancellableType,
   deductsFromBalance,
   calculateRemainingLeaveMinutes,
   LEAVE_BALANCE_NEGATIVE,
@@ -419,13 +420,7 @@ export class HrLeaveService {
     }
 
     if (me) {
-      // Only vacation can be self-booked; every other type was entered by the office and is its record.
-      if (booking.leave_type !== LeaveType.VACATION) {
-        throw new ForbiddenException({
-          code: LEAVE_ERROR_CODES.CANCEL_OFFICE_ONLY,
-          message: 'Only the office can cancel this absence',
-        });
-      }
+      assertSelfCancellableType(booking.leave_type);
       const calendar = await this.workdayService.loadTenantCalendar(tenantId);
       const todayStr = formatLocalDate(new Date(), calendar.timezone);
       const bookingStartStr = formatUtcDateOnly(booking.start_on);
