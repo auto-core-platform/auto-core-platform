@@ -37,6 +37,8 @@ Any new Prisma model is forbidden until it is added to `SYSTEM_PRISMA_MODEL_DELE
 
 ## Allowed Callers
 
+The [implementation inventory](prisma-access-inventory.md#system-client) lists constructors and delegated uses separately. Its pre-context review item covers the public bootstrap flows. Recording a dependency does not authorize additional delegates.
+
 | Caller | Delegates |
 |---|---|
 | `AuthSessionService` | `user` |

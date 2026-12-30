@@ -108,7 +108,9 @@ Guardrails: composite indexes `(tenant_id, site_id)`; cross-site e2e on operatio
 
 ### 5. Realtime — site rooms on the server
 
-ADR-0001 tenant rooms remain for tenant-wide entities. Operational events emit to **`site:{siteId}`**. Clients join the active site room on connect. The private user room is the existing gateway identity **`user_{firebaseUid}`** (`DashboardGateway.USER_ROOM_PREFIX`; `socket.data.userId` is already the Firebase UID). **`site_context_updated`** on that room forces every socket for that user (all tabs/devices) to leave the old site room and join the new one. Membership revoke of the active site, site deactivation, tenant switch, **and `TenantMember` deactivation** emit the same event with `siteId: null` when the active site is cleared. **`site_access_scope_updated`** fires on any membership change, including a site that is not `active_site_id` and including tenant-membership suspend. Transfer mutations publish to **both endpoint site rooms** and to **`user_{firebaseUid}` of members of from or to who have an active `TenantMember`**, resolving `User.firebaseUid` from `SiteMembership.user_id` — emitting to the relational UUID reaches no socket. Isolation is not “the React client ignores München events.” Do not join every membership site room while viewing one shop’s planner.
+**AUT-2508.** The server joins a socket to the tenant room, the private `user_{firebaseUid}` room and a `site_{siteId}` room for each authorized site. Memberships and role rules determine which events the server may deliver. The active site selects the operational planner. An event for another authorized site can invalidate its data without changing the visible planner.
+
+A switch broadcasts `site_context_updated` to the user's sockets in this tenant. It changes the selection and retains rooms for sites that remain authorized. Clearing the selection alone does not revoke access. On membership or role changes, recompute the authorized rooms and leave those no longer granted. Use `site_access_scope_updated` for membership changes, including changes outside the active site. Only active tenant members with the required site grants may receive transfer updates. Resolve private recipients via `User.firebaseUid` and apply source-bin redaction per recipient.
 
 ### 6. Same-GmbH transfers
 
@@ -127,7 +129,7 @@ ADR-0001 tenant rooms remain for tenant-wide entities. Operational events emit t
 
 - Every operational path must remember `siteContext.getSiteId()`. Tests and review rules have to catch omissions; the ORM will not. Site-owned creates also recheck `Site.is_active` under a site-row lock so deactivation cannot race a new document.
 - Existing tenants need an expand/backfill/validate/contract migration before `NOT NULL`.
-- Socket.IO gains site rooms plus user-room `site_context_updated` / `site_access_scope_updated` on `user_{firebaseUid}`; transfer fan-out is two site rooms and member user rooms resolved via `User.firebaseUid`.
+- Socket.IO gains site rooms plus user-room `site_context_updated` / `site_access_scope_updated` on `user_{firebaseUid}`; transfer updates go to the user rooms of the members of both sites, resolved via `User.firebaseUid`.
 - The four live `active_tenant_id` writers (`switchTenant`, `ensureActiveMembership`, invite auto-assign, `syncUserClaims`) must clear `active_site_id` in the same write via the shared helper.
 
 ### Neutral
