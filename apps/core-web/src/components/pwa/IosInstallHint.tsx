@@ -4,30 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { isIosSafari, isStandaloneDisplay } from '@/pwa/install-prompt'
-
-export const IOS_INSTALL_HINT_DISMISSED_KEY = 'acp:ios-install-hint-dismissed'
-
-/** Safari on iOS has no install prompt: show the "Add to Home Screen" steps once per device, never in the installed app. */
-export function shouldShowIosInstallHint(): boolean {
-  try {
-    return (
-      isIosSafari(navigator.userAgent, navigator.maxTouchPoints) &&
-      !isStandaloneDisplay() &&
-      window.localStorage.getItem(IOS_INSTALL_HINT_DISMISSED_KEY) === null
-    )
-  } catch {
-    return false
-  }
-}
-
-function rememberIosInstallHint() {
-  try {
-    window.localStorage.setItem(IOS_INSTALL_HINT_DISMISSED_KEY, '1')
-  } catch {
-    // Private mode: the hint may show again next time.
-  }
-}
+import { rememberIosInstallHint, shouldShowIosInstallHint } from '@/pwa/ios-install-hint'
 
 export function IosInstallHint() {
   const { t } = useTranslation('nav')

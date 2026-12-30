@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { IOS_INSTALL_HINT_DISMISSED_KEY, IosInstallHint, shouldShowIosInstallHint } from './IosInstallHint'
+import { IOS_INSTALL_HINT_DISMISSED_KEY, shouldShowIosInstallHint } from '@/pwa/ios-install-hint'
+import { IosInstallHint } from './IosInstallHint'
 
 registerGermanUiForTests()
 
