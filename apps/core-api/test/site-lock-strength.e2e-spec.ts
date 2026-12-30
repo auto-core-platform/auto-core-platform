@@ -16,7 +16,10 @@ describe('A site lock lets the document of another request in (e2e)', () => {
     await suite.tenantPrisma.financeSettings.upsert({
       where: { tenant_id: suite.tenant.tenantId },
       update: {},
-      create: { tenant_id: suite.tenant.tenantId },
+      create: {
+        tenant_id: suite.tenant.tenantId,
+        workshop_order_prefix: 'WO-LOCK-',
+      },
     });
   });
 
