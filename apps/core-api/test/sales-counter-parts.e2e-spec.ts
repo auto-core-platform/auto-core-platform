@@ -361,41 +361,65 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     ).expect(404);
   });
 
-  it('WHEN the supplier order is sent while the clerk cancels the part THEN the clerk waits without holding the line', async () => {
-    const order = await confirmedOrder(mailCustomerId, 5);
-    const ordered = await call('post', '/counter-parts/supplier-orders')
-      .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
-      .expect(201);
-    const poId = ordered.body.purchaseOrderId as string;
-    await call('post', `/sales-orders/${order.orderId}/cancel`)
-      .send({ reason: 'Kunde storniert' })
-      .expect(200);
-    const { cancellations } = await status(order.orderId);
-    const poItemId = cancellations[0].purchaseOrderItemId as string;
+  it.each([
+    { name: 'stays a draft', sent: false, status: 204 },
+    { name: 'is sent', sent: true, status: 409 },
+  ])(
+    'WHEN the supplier order $name while the clerk cancels the part THEN the clerk waits without holding the line and gets $status',
+    async ({ sent, status: expected }) => {
+      const order = await confirmedOrder(mailCustomerId, 5);
+      const ordered = await call('post', '/counter-parts/supplier-orders')
+        .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
+        .expect(201);
+      const poId = ordered.body.purchaseOrderId as string;
+      await call('post', `/sales-orders/${order.orderId}/cancel`)
+        .send({ reason: 'Kunde storniert' })
+        .expect(200);
+      const { cancellations } = await status(order.orderId);
+      const poItemId = cancellations[0].purchaseOrderItemId as string;
 
-    // Sending locks the header, then the lines. `NOWAIT` instead of a deadlock: it fails at once when the waiting
-    // clerk already holds the line.
-    let pending: Promise<request.Response> | undefined;
-    await tenantPrisma().$transaction(
-      async (tx) => {
-        await tx.$queryRaw`
+      // Sending locks the header, then the lines. `NOWAIT` instead of a deadlock: it fails at once when the waiting
+      // clerk already holds the line.
+      let pending: Promise<request.Response> | undefined;
+      await tenantPrisma().$transaction(
+        async (tx) => {
+          await tx.$queryRaw`
           SELECT id FROM purchase_orders
           WHERE tenant_id = ${tenant.tenantId} AND id = ${poId}
           FOR UPDATE`;
-        pending = call('post', `/counter-parts/cancellations/${poItemId}`)
-          .send({ decision: 'CANCEL_ORDER' })
-          .then((response) => response);
-        await waitForBlockedLock(prisma);
-        await tx.$queryRaw`
+          pending = call('post', `/counter-parts/cancellations/${poItemId}`)
+            .send({ decision: 'CANCEL_ORDER' })
+            .then((response) => response);
+          await waitForBlockedLock(prisma);
+          await tx.$queryRaw`
           SELECT id FROM purchase_order_items
           WHERE tenant_id = ${tenant.tenantId} AND id = ${poItemId}
           FOR UPDATE NOWAIT`;
-      },
-      { timeout: 20_000 },
-    );
+          if (sent) {
+            await tx.purchaseOrder.update({
+              where: { id: poId },
+              data: { status: 'SENT', sent_at: new Date() },
+            });
+          }
+        },
+        { timeout: 20_000 },
+      );
 
-    expect((await pending!).status).toBe(204);
-  }, 30_000);
+      const response = await pending!;
+      expect(response.status).toBe(expected);
+      const line = await tenantPrisma().purchaseOrderItem.findFirst({
+        where: { id: poItemId },
+      });
+      if (sent) {
+        // The supplier knows of it: nothing is decided, the clerk has to request the cancellation.
+        expect(response.body.code).toBe('SALES_PART_CANCEL_REQUEST_NEEDED');
+        expect(line).toMatchObject({ sales_cancel_decision: null });
+      } else {
+        expect(line).toBeNull();
+      }
+    },
+    30_000,
+  );
 
   it('WHEN an ordered line gets another article THEN the clerk is asked and the receipt reserves nothing', async () => {
     const other = await tenantPrisma().catalogItem.create({
