@@ -52,6 +52,56 @@ export const einvoiceProfiles: readonly EInvoiceProfile[] = [
   },
 ];
 
+/**
+ * Contracts for e-invoices received from suppliers (AUT-4301, ADR-0054 section 8). The outbound
+ * type stays narrow: XRechnung UBL is only read, never written.
+ */
+export type InboundEInvoiceProfile = Omit<
+  EInvoiceProfile,
+  'direction' | 'profileCode' | 'syntax'
+> & { direction: 'INBOUND' } & (
+    | Pick<EInvoiceProfile, 'profileCode' | 'syntax'>
+    | { profileCode: 'XRECHNUNG_UBL_3_0'; syntax: 'UBL' }
+  );
+
+export const inboundEInvoiceProfiles: readonly InboundEInvoiceProfile[] = [
+  // The same rules as outbound. No start date: a supplier may send an older ZUGFeRD release with
+  // the same guideline.
+  ...einvoiceProfiles.map((profile) => ({
+    ...profile,
+    direction: 'INBOUND' as const,
+    validFrom: null,
+  })),
+  {
+    direction: 'INBOUND',
+    profileCode: 'XRECHNUNG_UBL_3_0',
+    profileVersion: '3.0.2',
+    syntax: 'UBL',
+    validFrom: null,
+    guidelineId:
+      'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0',
+    businessProcessId: 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0',
+    appliesBrDe: true,
+    validatorVersion: '1.6.3',
+    bundleVersion: '2026-08-31',
+    bundleSha256:
+      '37afe0de4e728c424e75815019f6ffa34d8ca774554ac00112a820f0b092d11c',
+  },
+];
+
+/** The exact match for the syntax and BT-24 of a received file, or null. No fallback. */
+export function resolveInboundEInvoiceProfile(
+  syntax: string,
+  guidelineId: string | null,
+): InboundEInvoiceProfile | null {
+  return (
+    inboundEInvoiceProfiles.find(
+      (profile) =>
+        profile.syntax === syntax && profile.guidelineId === guidelineId,
+    ) ?? null
+  );
+}
+
 export type EInvoiceProfileRequest = {
   direction: string;
   profileCode: string;

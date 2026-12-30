@@ -35349,6 +35349,187 @@
         ]
       }
     },
+    "/api/supplier-e-invoices": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "legalEntityId",
+                  "files"
+                ],
+                "properties": {
+                  "legalEntityId": {
+                    "type": "string",
+                    "description": "Receiving company."
+                  },
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "PDF or XML files, 10 MB each."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceUploadResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receive and check supplier e-invoices",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/validate": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_validate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Repeat a check that is still pending",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/original": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getOriginal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/xml": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getXml",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -109036,6 +109217,328 @@
         "required": [
           "id",
           "state"
+        ]
+      },
+      "SupplierEInvoiceUploaderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "SupplierEInvoiceFactsDto": {
+        "type": "object",
+        "properties": {
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "issueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-15"
+          },
+          "typeCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "380"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR"
+          },
+          "guidelineId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerTaxNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "grandTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          }
+        },
+        "required": [
+          "invoiceNumber",
+          "issueDate",
+          "typeCode",
+          "currency",
+          "guidelineId",
+          "sellerName",
+          "sellerVatId",
+          "sellerTaxNumber",
+          "buyerName",
+          "buyerVatId",
+          "grandTotal"
+        ]
+      },
+      "SupplierEInvoiceFindingDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "AMBIGUOUS_PAYLOAD",
+              "INVOICE_NUMBER_MISSING",
+              "PDF_UNREADABLE",
+              "RECIPIENT_MISMATCH",
+              "REFERENCE_CONFLICT",
+              "RULE_FAILED",
+              "UNSUPPORTED_PROFILE",
+              "XML_DECLARATION_FORBIDDEN",
+              "XML_ENCODING_UNSUPPORTED",
+              "XML_MALFORMED",
+              "XML_TOO_LARGE"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "Rule of the validator, for RULE_FAILED."
+          },
+          "receiptId": {
+            "type": "string",
+            "description": "The earlier receipt, for REFERENCE_CONFLICT."
+          }
+        },
+        "required": [
+          "code",
+          "severity"
+        ]
+      },
+      "SupplierEInvoiceValidationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ]
+          },
+          "profileCode": {
+            "type": "string"
+          },
+          "profileVersion": {
+            "type": "string"
+          },
+          "toolVersion": {
+            "type": "string"
+          },
+          "bundleVersion": {
+            "type": "string"
+          },
+          "bundleSha256": {
+            "type": "string"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "reportSha256": {
+            "type": "string"
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "profileCode",
+          "profileVersion",
+          "toolVersion",
+          "bundleVersion",
+          "bundleSha256",
+          "contentSha256",
+          "reportSha256",
+          "ruleIds",
+          "checkedAt"
+        ]
+      },
+      "SupplierEInvoiceReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_PENDING",
+              "VALID",
+              "NEEDS_REVIEW",
+              "NO_E_INVOICE"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "UPLOAD"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "application/xml"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "uploadedBy": {
+            "$ref": "#/components/schemas/SupplierEInvoiceUploaderDto"
+          },
+          "hasXml": {
+            "type": "boolean",
+            "description": "False for a PDF without an invoice inside."
+          },
+          "syntax": {
+            "type": "string",
+            "enum": [
+              "CII",
+              "UBL"
+            ],
+            "nullable": true
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "profileVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "facts": {
+            "$ref": "#/components/schemas/SupplierEInvoiceFactsDto"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceFindingDto"
+            }
+          },
+          "validations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceValidationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "status",
+          "source",
+          "filename",
+          "mediaType",
+          "sizeBytes",
+          "sha256",
+          "uploadedAt",
+          "uploadedBy",
+          "hasXml",
+          "syntax",
+          "profileCode",
+          "profileVersion",
+          "facts",
+          "findings",
+          "validations"
+        ]
+      },
+      "SupplierEInvoiceUploadResultDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "DUPLICATE",
+              "REJECTED"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Why the file was not received."
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+          }
+        },
+        "required": [
+          "filename",
+          "outcome"
+        ]
+      },
+      "SupplierEInvoiceUploadResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceUploadResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
         ]
       },
       "LaborOperationSearchItemDto": {

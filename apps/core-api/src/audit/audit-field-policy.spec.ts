@@ -33,9 +33,10 @@ const VIRTUAL_COLUMNS: Record<string, string[]> = {
   ],
 };
 
-/** Flags stored inside a JSON column that a writer records by name (AUT-4333: advertising block). */
-const JSON_FLAG_FIELDS: Record<string, string[]> = {
+/** Markers that a writer records by name without a column (AUT-4333: advertising block inside a JSON column, AUT-4301: repeated upload). */
+const MARKER_FIELDS: Record<string, string[]> = {
   Customer: ['mail_stop', 'privacy_objection'],
+  SupplierEInvoiceReceipt: ['event'],
 };
 
 const scalarFields = (model: string): string[] => {
@@ -46,7 +47,7 @@ const scalarFields = (model: string): string[] => {
   const columns = entry.fields
     .filter((f) => f.kind !== 'object')
     .map((f) => f.name);
-  return [...columns, ...(JSON_FLAG_FIELDS[model] ?? [])];
+  return [...columns, ...(MARKER_FIELDS[model] ?? [])];
 };
 
 describe('audit field policy (AUT-2667)', () => {

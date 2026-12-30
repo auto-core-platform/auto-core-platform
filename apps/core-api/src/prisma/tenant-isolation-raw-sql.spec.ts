@@ -26,6 +26,10 @@ const approvedRawSql: Record<string, string[]> = {
   'domain-event-store/domain-event-visibility.ts': [
     'queryVisibleDomainEvents:query',
   ],
+  'e-invoice/inbound/supplier-e-invoice-check.service.ts': [
+    'lockInvoiceReference:$executeRaw',
+    'lockInvoiceReference:executeRaw',
+  ],
   'finance/fiscal-lock.helpers.ts': ['lockFinanceSettings:$queryRaw'],
   'hr/hr-attendance-lock.ts': [
     'lockAttendanceOfEvent:$executeRaw',

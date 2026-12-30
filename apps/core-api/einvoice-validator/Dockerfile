@@ -16,5 +16,6 @@ RUN useradd --system --uid 10001 validator
 USER 10001
 ENV VALIDATION_TIMEOUT_MS=2500
 EXPOSE 8080
-CMD ["java", "-Xmx224m", "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", \
+# 512 MiB heap for three rule bundles; the rest of the 1 GiB service is for the JVM itself.
+CMD ["java", "-Xmx512m", "-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", \
   "-cp", "validator.jar:classes", "KositValidatorService", "bundles"]
