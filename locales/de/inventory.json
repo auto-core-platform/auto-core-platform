@@ -1296,6 +1296,7 @@
       "loading": "Reifensätze werden geladen…",
       "empty": "Keine eingelagerten Reifensätze.",
       "addSet": "Reifensatz einlagern",
+      "storeWheels": "Räder einlagern",
       "edit": "Bearbeiten",
       "swapDate": "Wechsel {{date}}"
     },

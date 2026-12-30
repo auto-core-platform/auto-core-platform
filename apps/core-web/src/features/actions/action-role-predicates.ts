@@ -375,6 +375,11 @@ export function isWorkshopOrderLockedStatus(status: string | null | undefined): 
   return status === 'INVOICED'
 }
 
+/** Scheduled, in intake or in progress: the API books the tyre storage fee only on these (AUT-4183). */
+export function isOpenWorkshopOrderStatus(status: string | null | undefined): boolean {
+  return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
+}
+
 /** Holiday edit/delete mirror the PATCH/DELETE gate of the workshop holidays API. */
 export function canManageWorkshopHolidays(access: Access | null | undefined): boolean {
   return can(access, 'workshop.settings.update')

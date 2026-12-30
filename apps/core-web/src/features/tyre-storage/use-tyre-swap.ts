@@ -35,6 +35,8 @@ export type SwapOrder = {
   plate?: string | null
   /** Booked and not started: the outgoing set can still be assigned (AUT-2440). */
   bookable?: boolean
+  /** Open order: a set can be checked in on it (AUT-4183). */
+  storable?: boolean
 }
 
 function initialDraft(order: SwapOrder): SwapDraft {

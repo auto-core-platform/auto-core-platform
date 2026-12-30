@@ -35,7 +35,7 @@ import type { VehiclePartyResponse } from '@/api/vehicles'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { createVehicleNoticePaletteActions } from '@/features/actions/vehicle-notice-actions'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
-import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, isOpenWorkshopOrderStatus, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
@@ -88,7 +88,7 @@ import { createWorkOrderMeasurementActions } from '@/features/actions/work-order
 import { createWarrantyApprovalActions } from '@/features/actions/warranty-approval-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreStoreAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -375,6 +375,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const storeItems = mapRegistryActionsToPalette(
+    [createTyreStoreAction(input.translations.inventory)],
+    input.access,
+    { orderId: order.id, storable: isOpenWorkshopOrderStatus(order.status) && order.purpose !== 'STOCK_PREP' && Boolean(order.customer) },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const outboundRecord = {
     orderId: order.id,
     bookable: (order.status === 'SCHEDULED' || order.status === 'INTAKE') && Boolean(order.scheduled_start_at),
@@ -431,6 +438,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,
+    ...storeItems,
     ...outboundItems,
     ...bookLoanerItems,
     ...loanerItems,
