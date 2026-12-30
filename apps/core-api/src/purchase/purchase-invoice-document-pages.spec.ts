@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import {
   fillImageDecodeSlot,
   largePhoto,
+  runWhilePhotosWaitTwice,
 } from '../common/media/image-decode-slot.spec.support.js';
 import {
   assemblePurchaseDocument,
@@ -111,6 +112,24 @@ describe('assemblePurchaseDocument (AUT-3268)', () => {
     }
   });
 
+  it('gives all pages together one wait limit', async () => {
+    const photo = await largePhoto();
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      await expect(
+        runWhilePhotosWaitTwice(
+          () => assemblePurchaseDocument([upload(photo), upload(photo)]),
+          (ms) => jest.advanceTimersByTime(ms),
+        ),
+      ).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'VEHICLE_PHOTO_BUSY' },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  }, 30_000);
+
   it('keeps a single JPG byte for byte', async () => {
     const jpeg = await image(20, 20, 'jpeg');
     const result = await assemblePurchaseDocument([upload(jpeg)]);
@@ -135,11 +154,7 @@ describe('assemblePurchaseDocument (AUT-3268)', () => {
       },
       'PURCHASE_DOCUMENT_TOO_MANY_PAGES',
     ],
-    [
-      'no file',
-      () => Promise.resolve([]),
-      'PURCHASE_DOCUMENT_REQUIRED',
-    ],
+    ['no file', () => Promise.resolve([]), 'PURCHASE_DOCUMENT_REQUIRED'],
     [
       'a damaged HEIC',
       async () => [upload((await readFile(heicFixture)).subarray(0, 40))],
@@ -154,8 +169,10 @@ describe('assemblePurchaseDocument (AUT-3268)', () => {
       'PURCHASE_DOCUMENT_UNREADABLE',
     ],
   ])('refuses %s', async (_name, files, code) => {
-    await expect(assemblePurchaseDocument(await files())).rejects.toMatchObject({
-      response: { code },
-    });
+    await expect(assemblePurchaseDocument(await files())).rejects.toMatchObject(
+      {
+        response: { code },
+      },
+    );
   });
 });

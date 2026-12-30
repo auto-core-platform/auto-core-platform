@@ -3,7 +3,10 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import sharp from 'sharp';
-import { withImageDecodeSlot } from '../common/media/image-decode-slot.js';
+import {
+  imageDecodeSlot,
+  withImageDecodeSlot,
+} from '../common/media/image-decode-slot.js';
 import { convertHeicToJpeg } from '../vehicle-stock/vehicle-media/vehicle-media-heic.js';
 import {
   assertPurchaseDocument,
@@ -76,6 +79,13 @@ async function toPage(body: Buffer): Promise<PdfPageImage> {
   return withImageDecodeSlot(source, () => decodePage(source));
 }
 
+/** One after the other: decoding is memory-heavy. */
+async function toPages(bodies: Buffer[]): Promise<PdfPageImage[]> {
+  const pages: PdfPageImage[] = [];
+  for (const body of bodies) pages.push(await toPage(body));
+  return pages;
+}
+
 async function decodePage(source: Buffer): Promise<PdfPageImage> {
   try {
     const { data, info } = await sharp(source, {
@@ -133,9 +143,7 @@ export async function assemblePurchaseDocument(
     });
   }
 
-  // One after the other: decoding is memory-heavy.
-  const pages: PdfPageImage[] = [];
-  for (const body of bodies) pages.push(await toPage(body));
+  const pages = await imageDecodeSlot.shareWait(() => toPages(bodies));
   const single = pages.length === 1;
   const body = single ? pages[0].jpeg : buildImagePdf(pages);
   assertPurchaseDocument(body);

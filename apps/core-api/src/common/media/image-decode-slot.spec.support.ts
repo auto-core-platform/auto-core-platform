@@ -25,3 +25,39 @@ export function fillImageDecodeSlot(): () => Promise<void> {
     await Promise.all(tasks);
   };
 }
+
+/**
+ * Runs an upload with two large photos: each waits 20 s for a foreign task, together more than
+ * the 25 s limit. Needs fake timers without `setImmediate`; `advance` moves them.
+ */
+export async function runWhilePhotosWaitTwice<T>(
+  upload: () => Promise<T>,
+  advance: (ms: number) => void,
+): Promise<T> {
+  const holdSlot = () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    return { done: imageDecodeSlot.run('heic', () => held), release };
+  };
+  const untilWaiting = async (count: number) => {
+    while (imageDecodeSlot.waitingCount() !== count) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+
+  const first = holdSlot();
+  const result = upload();
+  // The caller awaits `result` only at the end; an early rejection must not count as unhandled.
+  result.catch(() => undefined);
+  await untilWaiting(1);
+  const second = holdSlot();
+  advance(20_000);
+  first.release();
+  // The first photo leaves the line, the second foreign task starts, then the second photo waits.
+  await untilWaiting(0);
+  await untilWaiting(1);
+  advance(20_000);
+  second.release();
+  await Promise.all([first.done, second.done]);
+  return result;
+}
