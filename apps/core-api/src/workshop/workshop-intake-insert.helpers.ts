@@ -510,7 +510,7 @@ export async function executeCreateOrder(
     afterPromoteScheduledOrder,
   } = params;
 
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.defaultCostBearer]);
 
   if (!isScheduled) {

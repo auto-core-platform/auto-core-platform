@@ -115,7 +115,12 @@ export async function applyOpeningRow(
 ): Promise<void> {
   const payload = row.normalized_json as unknown as OpeningPayload;
   const { tenantId } = ctx;
-  await lockSitesAndAssertActive(tx, tenantId, [payload.site_id]);
+  await lockSitesAndAssertActive(
+    tx,
+    tenantId,
+    [payload.site_id],
+    'FOR NO KEY UPDATE',
+  );
   await assertNotImported(
     tx,
     ctx,

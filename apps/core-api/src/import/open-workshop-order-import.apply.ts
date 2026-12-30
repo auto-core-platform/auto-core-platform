@@ -144,7 +144,7 @@ async function assertOrderAllowed(
 ): Promise<void> {
   const { tenantId } = ctx;
   const { site_id: siteId } = payload;
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   const customer = await tx.customer.findFirst({
     where: { tenant_id: tenantId, id: payload.customer_id },
     select: { id: true, block_level: true, block_reason: true },

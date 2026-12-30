@@ -226,7 +226,12 @@ export class VehiclePurchaseBillService {
     const sites = [found.site_id, found.vehicle?.site_id].flatMap((siteId) =>
       siteId ? [siteId] : [],
     );
-    await lockSitesAndAssertActive(tx, scope.tenantId, [...new Set(sites)]);
+    await lockSitesAndAssertActive(
+      tx,
+      scope.tenantId,
+      [...new Set(sites)],
+      'FOR NO KEY UPDATE',
+    );
     await tx.vehiclePurchase.updateMany({
       where: { id, tenant_id: scope.tenantId },
       data: { updatedAt: now },
