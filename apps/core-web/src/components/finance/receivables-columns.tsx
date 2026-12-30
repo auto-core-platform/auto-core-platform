@@ -9,6 +9,7 @@ import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { ReceivableLastContact, ReceivableReachCell } from './receivable-contact-cells'
 
 const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
 
@@ -166,6 +167,26 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
   )
 }
 
+/** Reach, latest call (AUT-4207). */
+function contactColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+  return [
+    {
+      id: 'reach',
+      enableSorting: false,
+      meta: { mobile: 'details' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.reach')} />,
+      cell: ({ row }) => <ReceivableReachCell phone={row.original.phone} email={row.original.email} />,
+    },
+    {
+      id: 'lastContact',
+      enableSorting: false,
+      meta: { mobile: 'additional', mobileWide: true, label: t('receivables.columns.lastContact') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.lastContact')} />,
+      cell: ({ row }) => <ReceivableLastContact contact={row.original.lastContact} />,
+    },
+  ]
+}
+
 export function customerColumns(
   t: TFunction<'finance'>,
   renderActions?: (row: ReceivableCustomerRow) => ReactNode,
@@ -189,14 +210,14 @@ export function customerColumns(
     {
       id: 'invoiceCount',
       enableSorting: false,
-      meta: { mobile: 'details', numeric: true },
+      meta: { mobile: 'additional', numeric: true, label: t('receivables.columns.invoiceCount') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceCount')} />,
       cell: ({ row }) => <span>{row.original.invoiceCount}</span>,
     },
     {
       id: 'oldestDue',
       enableSorting: false,
-      meta: { mobile: 'additional' },
+      meta: { mobile: 'additional', label: t('receivables.columns.oldestDue') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.oldestDue')} />,
       cell: ({ row }) => <span>{row.original.oldestDueDate ? formatDateShort(row.original.oldestDueDate) : '–'}</span>,
     },
@@ -214,12 +235,13 @@ export function customerColumns(
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
     },
+    ...contactColumns(t),
     {
       id: 'actions',
       enableSorting: false,
       header: () => null,
       cell: ({ row }) => (
-        <div className='flex flex-wrap justify-end gap-2'>
+        <div className='flex flex-wrap items-center justify-end gap-2'>
           {renderActions?.(row.original)}
           <CustomerStatementButton customerId={row.original.customerId} />
         </div>

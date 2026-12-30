@@ -17,6 +17,8 @@ import { useDunningVisible } from './dunning/use-dunning-visible'
 import { CustomerPaymentButton } from './customer-payment-button'
 import { CustomerTransferDialog, type PayingCustomer } from './CustomerTransferDialog'
 import { customerColumns, invoiceColumns } from './receivables-columns'
+import { ReceivableContactDialog } from './receivable-contact-dialog'
+import { useReceivableContact } from './use-receivable-contact'
 import { useCustomerPayment } from './use-customer-payment'
 import { useReceivablesScope } from './use-receivables-scope'
 
@@ -139,19 +141,25 @@ export function ReceivableCustomersTable({
     initialSorting: [{ id: 'openTotal', desc: true }],
   })
   const list = useReceivableCustomers(filter, queryParams.sortDirection)
+  const contact = useReceivableContact(list.rows)
+  const contactButton = contact.button
   const customers = useMemo(() => list.rows.map((row) => ({ id: row.customerId, name: row.customerName })), [list.rows])
   const { access, definitions, record, context, paying, close } = useCustomerPayment(customers)
   const columns = useMemo(
     () =>
-      customerColumns(t, (row) =>
-        can(access, 'invoice.transfer.record') ? (
-          <CustomerPaymentButton customerId={row.customerId} payment={{ access, definitions, record, context }} />
-        ) : null,
-      ),
-    [t, access, definitions, record, context],
+      customerColumns(t, (row) => (
+        <>
+          {contactButton(row)}
+          {can(access, 'invoice.transfer.record') ? (
+            <CustomerPaymentButton customerId={row.customerId} payment={{ access, definitions, record, context }} />
+          ) : null}
+        </>
+      )),
+    [t, contactButton, access, definitions, record, context],
   )
   return (
     <div className='space-y-2'>
+      <ReceivableContactDialog customer={contact.asked} onClose={contact.close} />
       <CustomerTransferDialog customer={paying} onClose={close} />
       {narrowsInvoices(filter) ? <p className='text-sm text-muted-foreground'>{t('receivables.statement.allOpenNote')}</p> : null}
       <DataTable

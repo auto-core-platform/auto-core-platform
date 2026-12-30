@@ -127,6 +127,9 @@ function customersOf(rows: Row[]) {
       invoiceCount: own.length,
       nonEurInvoiceCount: 0,
       buckets: { notDue: '0.00', days1To30: '0.00', days31To60: '0.00', days61To90: '0.00', days91Plus: '0.00' },
+      phone: null as string | null,
+      email: null as string | null,
+      lastContact: null as null | Record<string, unknown>,
     }
   })
 }
@@ -354,6 +357,75 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page).not.toHaveURL(/tab=customers/)
     await expect(page.getByText('RE-1003').first()).toBeVisible()
     await expect(page.getByText('RE-1001')).toHaveCount(0)
+  })
+
+  test('WHEN three customers are called THEN each row keeps the contact and the due filter shows who is left', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const names = ['Muster GmbH', 'Beta GmbH', 'Gamma GmbH']
+    const ids = [CUSTOMER_A, CUSTOMER_B, '33333333-3333-4333-8333-333333333333']
+    const rows = ids.map((id, index) => row(`inv-${index}`, `RE-200${index}`, id, names[index], 'DAYS_1_30', '100.00', 5))
+    await mockReceivables(page, { rows })
+    const contacts = new Map<string, Record<string, unknown>>()
+    // A fixed browser clock: the dialog and the mock then agree on "today" at any time of day.
+    const today = '2026-12-07'
+    await page.clock.setFixedTime(new Date(`${today}T10:00:00.000Z`))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/customers'), (route) => {
+      const onlyDue = new URL(route.request().url()).searchParams.get('followUpDue') === 'true'
+      const data = customersOf(rows)
+        .map((item) => ({ ...item, phone: '+43 660 1234567', email: 'buchhaltung@example.com', lastContact: contacts.get(item.customerId) ?? null }))
+        .filter((item) => !onlyDue || item.lastContact?.followUpOn === today)
+      return route.fulfill({
+        json: { data, meta: { nextCursor: null, hasNextPage: false, limit: 50, scopeContextDigest: e2eActiveScopeContextDigest(page) } },
+      })
+    })
+    await page.route(/\/api\/finance\/receivables\/customers\/[^/]+\/contacts$/, (route) => {
+      const customerId = new URL(route.request().url()).pathname.split('/').at(-2)!
+      const body = route.request().postDataJSON() as { outcome: string; note?: string; followUpOn?: string }
+      contacts.set(customerId, {
+        outcome: body.outcome,
+        note: body.note ?? null,
+        followUpOn: body.followUpOn ?? null,
+        createdAt: `${today}T10:00:00.000Z`,
+        actorName: 'Anna Huber',
+      })
+      return route.fulfill({ status: 201, json: contacts.get(customerId) })
+    })
+    await page.goto('/finance/receivables?tab=customers')
+
+    const card = (name: string) => page.getByRole('listitem').filter({ hasText: name })
+    await expect(card(names[0]).getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+436601234567')
+    await expect(card(names[0]).getByRole('link', { name: 'buchhaltung@example.com' })).toHaveAttribute('href', 'mailto:buchhaltung@example.com')
+
+    for (const [index, name] of names.entries()) {
+      await card(name).getByRole('button', { name: t.contact.record }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: t.contact.outcomes.PAYMENT_PROMISED }).click()
+      await dialog.getByRole('textbox', { name: t.contact.note }).fill(`Notiz ${name}`)
+      // Only the first one is due today; the others are next week.
+      if (index === 0) {
+        const [year, month, day] = today.split('-')
+        await dialog.getByRole('textbox', { name: t.contact.followUpOn }).fill(`${day}.${month}.${year}`)
+        await attach(page, testInfo, 'receivables-contact-dialog-de-375')
+      } else {
+        await dialog.getByTestId('collection-follow-up-week').click()
+      }
+      await dialog.getByRole('button', { name: deCommon.actions.save }).click()
+      await expect(dialog).toBeHidden()
+      await expect(card(name).getByText(`Notiz ${name}`)).toBeVisible()
+    }
+
+    await page.getByRole('button', { name: t.filters.followUpDue }).click()
+    await expect(page).toHaveURL(/followUpDue=true/)
+    await expect(card(names[1])).toHaveCount(0)
+    await expect(card(names[2])).toHaveCount(0)
+    await expect(card(names[0])).toBeVisible()
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await card(names[0]).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-follow-up-due-de-375')
+    expect(errors, 'console errors and failed API responses').toEqual([])
   })
 
   test('WHEN one payment is recorded for three invoices of a customer THEN each balance drops by its share', async ({ page }, testInfo) => {

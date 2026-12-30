@@ -2671,6 +2671,7 @@
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
       "dunningBlocked": "Mahnsperre",
+      "followUpDue": "Wiedervorlage fällig",
       "site": "Standort",
       "company": "Firma",
       "allSites": "Alle Standorte",
@@ -2688,6 +2689,8 @@
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
       "dunning": "Mahnung",
+      "reach": "Kontakt",
+      "lastContact": "Letzter Kontakt",
       "site": "Standort",
       "company": "Firma",
       "invoiceDate": "Rechnungsdatum",
@@ -2781,6 +2784,25 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
+    },
+    "contact": {
+      "record": "Kontakt erfassen",
+      "none": "Noch kein Kontakt",
+      "outcome": "Ergebnis",
+      "outcomePlaceholder": "Ergebnis wählen",
+      "outcomeRequired": "Bitte Ergebnis wählen.",
+      "note": "Notiz",
+      "followUpOn": "Wiedervorlage",
+      "followUpOnLine": "Wiedervorlage {{date}}",
+      "followUpPast": "Tag ab heute wählen.",
+      "saved": "Kontakt gespeichert",
+      "saveFailed": "Kontakt nicht gespeichert",
+      "outcomes": {
+        "REACHED": "Erreicht",
+        "NO_ANSWER": "Nicht erreicht",
+        "PAYMENT_PROMISED": "Zahlung zugesagt",
+        "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
+      }
     },
     "ofGross": "von {{amount}}"
   },

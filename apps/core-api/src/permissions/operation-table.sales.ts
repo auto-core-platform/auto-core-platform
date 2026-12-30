@@ -708,6 +708,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'ReceivablesController.recordContact': op(
+    'finance.receivables.contact.create',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'ReceivablesController.summary': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
