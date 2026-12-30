@@ -2,7 +2,7 @@ import {
   InvoiceTaxMode,
   VehicleDepositStatus,
   VehicleSaleStatus,
-  type Prisma,
+  Prisma,
 } from '@prisma/client';
 import { splitLoan } from '../loan/vehicle-loan.split.js';
 import { privatePartyId } from '../financing/vehicle-sale-financing.rules.js';
@@ -10,13 +10,19 @@ import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistu
 import { saleReservationDeposit } from '../vehicle-reservation.js';
 import { isStandardSale } from '../vehicle-sale-tax.js';
 import { vehicleSaleVatRate } from '../vehicle-sale-vat.js';
+import type { SaleLine } from '../lines/vehicle-sale-line.rules.js';
 import {
   amountDue,
-  splitVat,
   type KaufvertragContract,
   type KaufvertragCountry,
   type KaufvertragTradeIn,
+  type KaufvertragVat,
 } from './kaufvertrag-contract.js';
+import {
+  isTaxFreeCase,
+  taxFreeNote,
+} from '../../invoices/tax-case/tax-case.js';
+import { standardSaleAmounts } from '../vehicle-sale.finalize.js';
 
 const EXTENSION_RULE_VERSION = 'at-used-vehicle-vgg-2026-10-v2';
 
@@ -26,8 +32,17 @@ export const KAUFVERTRAG_SALE_INCLUDE = {
   customer: true,
   site: { include: { legal_entity: true } },
   financing: { select: { driver_customer_id: true } },
-  invoice: { select: { tax_mode: true, total_net: true, total_tax: true } },
-  lines: { where: { line_type: 'NOVA' }, select: { line_type: true } },
+  invoice: {
+    select: {
+      tax_mode: true,
+      tax_case: true,
+      total_net: true,
+      total_tax: true,
+      total_gross: true,
+      non_revenue_total: true,
+    },
+  },
+  lines: { orderBy: { position: 'asc' } },
 } satisfies Prisma.VehicleSaleInclude;
 
 export type LoadedSale = Prisma.VehicleSaleGetPayload<{
@@ -39,6 +54,7 @@ export type KaufvertragSigningSource = Omit<
   LoadedSale,
   'site' | 'invoice' | 'lines'
 > & {
+  lines: readonly SaleLine[];
   site: {
     address_city: string | null;
     legal_entity: { country_iso: string; address_city: string | null } | null;
@@ -166,25 +182,49 @@ function statutoryEndsOn(sale: LoadedSale): string | null {
   return baseEndsOn?.toISOString().slice(0, 10) ?? null;
 }
 
+/** The invoice's own figures, for a sale past DRAFT that froze none. */
+function invoicedAmounts(
+  invoice: NonNullable<LoadedSale['invoice']>,
+  rate: Prisma.Decimal,
+) {
+  const { total_net: net, total_tax: tax, total_gross: gross } = invoice;
+  return {
+    taxRate: isTaxFreeCase(invoice.tax_case) ? new Prisma.Decimal(0) : rate,
+    net: net.minus(invoice.non_revenue_total ?? 0),
+    tax,
+    rounding: gross.minus(net).minus(tax),
+  };
+}
+
 /** The invoice decides the tax treatment once it exists; the vehicle may have changed since. */
 function saleVat(
   sale: KaufvertragSigningSource,
   country: KaufvertragCountry,
-): KaufvertragContract['vat'] {
-  const rate = vehicleSaleVatRate(country);
+): KaufvertragVat | null {
   const { invoice } = sale;
-  if (!invoice) {
-    return isStandardSale(sale.vehicle, sale.margin_waived)
-      ? splitVat(sale.sale_price, rate)
-      : null;
-  }
-  return invoice.tax_mode === InvoiceTaxMode.STANDARD
-    ? {
-        rate: rate.toString(),
-        net: invoice.total_net.toFixed(2),
-        tax: invoice.total_tax.toFixed(2),
-      }
-    : null;
+  const standard = invoice
+    ? invoice.tax_mode === InvoiceTaxMode.STANDARD
+    : isStandardSale(sale.vehicle, sale.margin_waived);
+  if (!standard) return null;
+  const rate = vehicleSaleVatRate(country);
+  const amounts = invoice
+    ? invoicedAmounts(invoice, rate)
+    : standardSaleAmounts({
+        salePrice: sale.sale_price,
+        taxRate: rate,
+        taxCase: sale.tax_case,
+        lines: sale.lines,
+      });
+  const note = taxFreeNote(country, (invoice ?? sale).tax_case);
+  return {
+    rate: amounts.taxRate.toString(),
+    net: amounts.net.toFixed(2),
+    tax: amounts.tax.toFixed(2),
+    ...(amounts.rounding.isZero()
+      ? {}
+      : { rounding: amounts.rounding.toFixed(2) }),
+    ...(note ? { tax_free_note: note } : {}),
+  };
 }
 
 /** Reads the facts that are frozen at finalize from the records that hold them. */
