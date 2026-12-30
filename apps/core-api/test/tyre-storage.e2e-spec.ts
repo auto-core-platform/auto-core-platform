@@ -2088,11 +2088,12 @@ describe('Tyre storage (e2e)', () => {
       label: string,
       setSiteId: string,
       id: string = randomUUID(),
+      number: string = testTyreSetNumber(),
     ) =>
       tenantPrisma.tyreSet.create({
         data: {
           id,
-          number: testTyreSetNumber(),
+          number,
           tenant_id: tenantId,
           customer_id: customerId,
           site_id: setSiteId,
@@ -2161,6 +2162,25 @@ describe('Tyre storage (e2e)', () => {
       }
     });
 
+    it('WHEN the set number is typed THEN TS-, short and bare forms resolve it and Cmd+K finds the code', async () => {
+      const set = await createSet(
+        'Resolve numbered',
+        siteId,
+        randomUUID(),
+        'TS-900036',
+      );
+      for (const code of ['TS-900036', 'ts900036', '900036']) {
+        const res = await resolve(code).expect(200);
+        expect(res.body.id).toBe(set.id);
+      }
+      const search = await request(app.getHttpServer())
+        .get('/api/search')
+        .query({ q: set.id.slice(0, 8).toUpperCase() })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(JSON.stringify(search.body)).toContain(set.id);
+    });
+
     it("answers 404 with one identical body for another tenant's set and an unauthorised site", async () => {
       const hidden = await createSet('Resolve hidden', branchSiteId);
       const missing = await resolve(randomUUID()).expect(404);
@@ -2173,14 +2193,21 @@ describe('Tyre storage (e2e)', () => {
     });
 
     it('resolves a set on another site the caller is authorised for', async () => {
-      const branchSet = await createSet('Resolve branch', branchSiteId);
+      const branchSet = await createSet(
+        'Resolve branch',
+        branchSiteId,
+        randomUUID(),
+        'TS-900037',
+      );
       await tenantPrisma.siteMembership.create({
         data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
       });
       try {
-        const res = await resolve(branchSet.id).expect(200);
-        expect(res.body.siteId).toBe(branchSiteId);
-        expect(res.body.siteName).toBe('Branch site');
+        for (const code of [branchSet.id, 'TS-900037']) {
+          const res = await resolve(code).expect(200);
+          expect(res.body.siteId).toBe(branchSiteId);
+          expect(res.body.siteName).toBe('Branch site');
+        }
       } finally {
         await tenantPrisma.siteMembership.deleteMany({
           where: {

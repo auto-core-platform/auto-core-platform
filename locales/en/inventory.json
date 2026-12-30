@@ -1359,7 +1359,7 @@
       "cameraDenied": "No camera access. Enter the code.",
       "cameraUnavailable": "No camera. Enter the code.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code or link",
+      "codePlaceholder": "e.g. TS-000036",
       "open": "Open",
       "close": "Close",
       "resolving": "Looking up…",
