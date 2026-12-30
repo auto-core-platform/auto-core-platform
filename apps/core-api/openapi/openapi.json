@@ -125426,6 +125426,15 @@
             "type": "string",
             "nullable": true,
             "description": "Send back as expectedPreparedAt when unticking."
+          },
+          "occasion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reported issue and planned tasks of the appointment."
+          },
+          "maybe": {
+            "type": "boolean",
+            "description": "Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them."
           }
         },
         "required": [
@@ -125439,7 +125448,9 @@
           "setSource",
           "needsSetChoice",
           "setAssignable",
-          "prepared"
+          "prepared",
+          "occasion",
+          "maybe"
         ]
       },
       "TyrePrepareListResponseDto": {

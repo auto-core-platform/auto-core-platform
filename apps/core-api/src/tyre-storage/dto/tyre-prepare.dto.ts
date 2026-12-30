@@ -120,6 +120,19 @@ export class TyrePrepareItemDto {
     description: 'Send back as expectedPreparedAt when unticking.',
   })
   preparedAt!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Reported issue and planned tasks of the appointment.',
+  })
+  occasion!: string | null;
+
+  @ApiProperty({
+    description:
+      'Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them.',
+  })
+  maybe!: boolean;
 }
 
 export class TyrePrepareListResponseDto {
