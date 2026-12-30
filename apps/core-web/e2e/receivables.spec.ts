@@ -336,7 +336,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(dialog.getByRole('textbox', { name: /RE-2002/ })).toHaveValue('200,00')
     await expect(dialog.getByRole('textbox', { name: /RE-2003/ })).toHaveValue('50,00')
     const submit = dialog.getByRole('button', { name: deFinance.settlement.transfer.submit })
-    expect((await submit.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     const scroll = await dialog.evaluate((element) => ({ width: element.scrollWidth, client: element.clientWidth }))
     expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
     await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)

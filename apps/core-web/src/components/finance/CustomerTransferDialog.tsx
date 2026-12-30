@@ -20,7 +20,8 @@ import {
   type TransferShares,
 } from './customer-transfer-form'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
-import { readAmountCents, TRANSFER_REFERENCE_MAX_LENGTH } from './transfer-payment-form'
+import { TransferAmountField, TransferReferenceField } from './transfer-fields'
+import { readAmountCents } from './transfer-payment-form'
 import { useCustomerTransferBooking } from './useCustomerTransferBooking'
 
 export type PayingCustomer = { id: string; name: string }
@@ -67,7 +68,7 @@ function ShareRow({
 
 function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps) {
   const { t } = useTranslation('finance')
-  const ids = { amount: useId(), reference: useId(), reason: useId() }
+  const reasonId = useId()
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [amount, setAmount] = useState('')
@@ -92,38 +93,18 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
   return (
     <>
       <div className="space-y-3">
-        <div className="space-y-1">
-          <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.amount')}</Label>
-          <Input
-            id={ids.amount}
-            className="min-h-11"
-            inputMode="decimal"
-            aria-required
-            value={amount}
-            onChange={(event) => {
-              setAmount(event.target.value)
-              setShares(null)
-            }}
-          />
-        </div>
+        <TransferAmountField
+          value={amount}
+          onChange={(value) => {
+            setAmount(value)
+            setShares(null)
+          }}
+        />
         <div className="space-y-1">
           <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
           <DateField value={date} onChange={setDate} maxDate={today} />
         </div>
-        <div className="space-y-1">
-          <div className="flex items-center gap-1">
-            <Label htmlFor={ids.reference} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reference')}</Label>
-            <InfoHint label={t('settlement.transfer.hintLabel')}>{t('settlement.transfer.referenceHint')}</InfoHint>
-          </div>
-          <Input
-            id={ids.reference}
-            className="min-h-11"
-            maxLength={TRANSFER_REFERENCE_MAX_LENGTH}
-            aria-required
-            value={reference}
-            onChange={(event) => setReference(event.target.value)}
-          />
-        </div>
+        <TransferReferenceField value={reference} onChange={setReference} />
         <ul aria-label={t('receivables.customerPayment.shares')}>
           {candidates.map((candidate) => (
             <ShareRow
@@ -146,13 +127,13 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
           <Button
             className="min-h-11"
             disabled={Boolean(blocker) || booking.isPending}
-            aria-describedby={disabledReasonDescribedBy(ids.reason, reason)}
+            aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
             onClick={guardDateSave(submit)}
             data-action-id="receivables.recordCustomerPayment"
           >
             {t('settlement.transfer.submit')}
           </Button>
-          <DisabledReason id={ids.reason} reason={reason} />
+          <DisabledReason id={reasonId} reason={reason} />
         </div>
       </DialogFooter>
       <PaymentWarningDialog {...booking.warningDialog} />
