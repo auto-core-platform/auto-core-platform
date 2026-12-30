@@ -912,7 +912,7 @@ describe('Tyre measurements (e2e)', () => {
     }
   });
 
-  it('stores front-axle brand, size and every distinct DOT on a one-step create', async () => {
+  it('stores both axle sizes and every distinct DOT on a one-step create', async () => {
     const customer = await a.db.customer.create({
       data: {
         tenant_id: a.tenantId,
@@ -954,7 +954,7 @@ describe('Tyre measurements (e2e)', () => {
         ],
       })
       .expect(201);
-    expect(res.body.dimension).toBe('225/45 R17');
+    expect(res.body.dimension).toBe('225/45 R17 · 245/40 R17');
     expect([...res.body.dotCodes].sort()).toEqual(['1822', '2321']);
   });
 

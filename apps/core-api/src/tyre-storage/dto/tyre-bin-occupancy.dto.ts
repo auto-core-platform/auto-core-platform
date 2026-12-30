@@ -21,6 +21,16 @@ export class TyreBinOccupancyQueryDto {
   @IsOptional()
   @IsUUID()
   excludeSetId?: string;
+
+  @ApiProperty({
+    required: false,
+    format: 'uuid',
+    description:
+      'Set that is being moved (Umlagern): no occupant, and its own bin is never suggested',
+  })
+  @IsOptional()
+  @IsUUID()
+  movingSetId?: string;
 }
 
 export class TyreBinOccupantDto {

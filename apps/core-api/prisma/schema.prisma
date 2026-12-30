@@ -1202,6 +1202,7 @@ model VehicleDeposit {
   @@index([tenant_id, status])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, customer_id])
+  @@index([tenant_id, invoice_id])
   @@map("vehicle_deposits")
 }
 
@@ -2044,6 +2045,8 @@ model DocumentBrandExtraction {
   @@index([tenant_id, legal_entity_id, state, createdAt])
   @@index([tenant_id, state, lease_until])
   @@index([expires_at])
+  @@index([tenant_id, source_asset_id])
+  @@index([tenant_id, proposal_logo_asset_id])
   @@map("document_brand_extractions")
 }
 
@@ -2846,6 +2849,7 @@ model StorageLocation {
   @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, parent_id])
   @@map("storage_locations")
 }
 
@@ -2866,6 +2870,7 @@ model InventoryStock {
   @@unique([tenant_id, catalog_item_id, site_id, location_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, location_id])
   @@map("inventory_stocks")
 }
 
@@ -2989,6 +2994,7 @@ model InventoryTransaction {
   @@index([seq])
   @@index([movement_group_id])
   @@index([created_by_user_id])
+  @@index([tenant_id, location_id])
   @@map("inventory_transactions")
 }
 
@@ -4647,6 +4653,7 @@ model Vehicle {
   @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
+  @@index([tenant_id, location_id])
   @@map("vehicles")
 }
 
@@ -4743,6 +4750,7 @@ model VehicleEquipmentFreeTextItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id, stock_purchase_id, sort_order])
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_equipment_free_text_items")
 }
 
@@ -4833,6 +4841,7 @@ model VehicleListing {
   @@unique([tenant_id, listing_ref])
   @@unique([tenant_id, id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, stock_purchase_id])
   @@map("vehicle_listings")
 }
 
@@ -5123,6 +5132,7 @@ model VehiclePurchase {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_purchases")
 }
 
@@ -5168,6 +5178,7 @@ model VehicleNovaEntry {
 
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id, createdAt])
+  @@index([tenant_id, vehicle_purchase_id])
   @@map("vehicle_nova_entries")
 }
 
@@ -5555,6 +5566,7 @@ model VehicleSale {
   @@index([tenant_id, trade_in_purchase_id])
   @@index([tenant_id, seller_employee_id])
   @@index([sale_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicle_sales_sale_number_trgm_idx")
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_sales")
 }
 
@@ -5587,6 +5599,8 @@ model VehicleLedgerEntry {
   @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_purchase_id])
   @@map("vehicle_ledger_entries")
 }
 
@@ -5668,6 +5682,7 @@ model VehicleInspectionRecord {
   @@index([tenant_id, vehicle_purchase_id], map: "idx_vehicle_inspection_records_purchase")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
+  @@index([vehicle_id, tenant_id])
   @@map("vehicle_inspection_records")
 }
 
@@ -5870,6 +5885,7 @@ model VehicleNotice {
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
   @@index([tenant_id, status, due_date])
+  @@index([tenant_id, resolved_workshop_order_id])
   @@map("vehicle_notices")
 }
 
@@ -5916,6 +5932,7 @@ model InspectionReportIdentity {
 
   @@unique([tenant_id, zbd_report_id])
   @@unique([tenant_id, id, vehicle_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_report_identities")
 }
 
@@ -6356,6 +6373,7 @@ model InspectionMeasurementIdentity {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, source_system, source_instance_id, measurement_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurement_identities")
 }
 
@@ -6394,6 +6412,7 @@ model InspectionMeasurementImport {
   @@unique([tenant_id, id])
   @@index([tenant_id, workshop_order_id, createdAt])
   @@index([tenant_id, site_id, createdAt])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurement_imports")
 }
 
@@ -6435,6 +6454,7 @@ model InspectionMeasurement {
   @@unique([tenant_id, id])
   @@unique([tenant_id, import_id])
   @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurements")
 }
 
@@ -6466,6 +6486,7 @@ model VehicleValuationSnapshot {
 
   @@unique([tenant_id, idempotency_key])
   @@index([tenant_id, vehicle_id, createdAt])
+  @@index([vehicle_id, tenant_id])
   @@map("vehicle_valuation_snapshots")
 }
 
@@ -6542,6 +6563,7 @@ model SalesOrder {
   @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
+  @@index([vehicle_id, tenant_id])
   @@map("sales_orders")
 }
 
@@ -6590,6 +6612,7 @@ model SalesOrderItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([sales_order_id, tenant_id])
   @@map("sales_order_items")
 }
 
@@ -6641,6 +6664,7 @@ model SalesOrderItemReservation {
   @@index([tenant_id])
   @@index([tenant_id, sales_order_item_id])
   @@index([tenant_id, site_id, catalog_item_id])
+  @@index([tenant_id, location_id])
   @@map("sales_order_item_reservations")
 }
 
@@ -6814,6 +6838,7 @@ model Invoice {
   @@index([tenant_id, date, invoice_number, id])
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
+  @@index([vehicle_id, tenant_id])
   @@map("invoices")
 }
 
@@ -6973,6 +6998,7 @@ model InvoiceItem {
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
   @@index([tenant_id, warranty_claim_id])
+  @@index([invoice_id, tenant_id])
   @@map("invoice_items")
 }
 
@@ -7025,6 +7051,7 @@ model CreditNote {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, legal_entity_id, date])
   @@index([credit_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "credit_notes_credit_number_trgm_idx")
+  @@index([tenant_id, original_invoice_id])
   @@map("credit_notes")
 }
 
@@ -7083,6 +7110,8 @@ model CreditNoteItem {
   @@unique([tenant_id, credit_note_id, original_invoice_item_id])
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([credit_note_id, tenant_id])
+  @@index([tenant_id, original_invoice_item_id])
   @@map("credit_note_items")
 }
 
@@ -7285,6 +7314,7 @@ model VendorCreditNote {
   @@unique([tenant_id, vendor_id, credit_number_normalized])
   @@index([tenant_id])
   @@index([tenant_id, credit_date])
+  @@index([tenant_id, purchase_invoice_id])
   @@map("vendor_credit_notes")
 }
 
@@ -7349,6 +7379,7 @@ model PurchaseInvoiceLine {
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
+  @@index([purchase_invoice_id, tenant_id])
   @@map("purchase_invoice_lines")
 }
 
@@ -7407,6 +7438,7 @@ model RegistrationDocumentIntake {
   @@unique([tenant_id, captured_by_user_id, site_id, idempotency_key])
   @@index([tenant_id, site_id, createdAt])
   @@index([expires_at])
+  @@index([applied_vehicle_id, tenant_id])
   @@map("registration_document_intakes")
 }
 
@@ -9164,6 +9196,8 @@ model TyreSet {
   planned_swap_on      DateTime?                   @db.Date
   /// AUT-2100: when the customer was last sent the season-swap reminder for this set.
   swap_reminded_at     DateTime?
+  /// AUT-4196: when the desk last told the customer that the tyres need replacing.
+  customer_informed_at DateTime?
   bin_label            String?
   created_by_user_id   String?
   idempotency_key      String?                     @db.VarChar(128)
@@ -9192,6 +9226,8 @@ model TyreSet {
   @@index([tenant_id, planned_swap_on])
   @@index([tenant_id, site_id, updatedAt, id])
   @@index([tenant_id, storage_fee_line_item_id])
+  @@index([vehicle_id, tenant_id])
+  @@index([tenant_id, location_id])
   @@map("tyre_sets")
 }
 
@@ -9309,10 +9345,11 @@ model TyreSetEvent {
   @@index([tenant_id])
   @@index([tenant_id, tyre_set_id])
   @@index([tenant_id, occurred_at])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_events")
 }
 
-/// AUT-1137 "Morgen vorbereiten": tick follows the order, not a day; kept out of the TyreSetEvent ledger.
+/// AUT-1137 "Morgen vorbereiten": tick follows the order (a later day reopens it, AUT-4198); kept out of the TyreSetEvent ledger.
 model TyreSetPreparation {
   id                    String        @id @default(uuid())
   tenant_id             String
@@ -9325,13 +9362,18 @@ model TyreSetPreparation {
   workshop_order        WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   prepared_by_user_id   String
   prepared_at           DateTime
+  /// AUT-4198: the order's start when the wheels were fetched; a later start means they go back.
+  prepared_for_start_at DateTime?
   unprepared_at         DateTime?
   unprepared_by_user_id String?
+  /// AUT-4198: set when the wheels were confirmed back on the shelf.
+  returned_at           DateTime?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
   @@unique([tenant_id, tyre_set_id, workshop_order_id])
   @@index([tenant_id, site_id, workshop_order_id])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_preparations")
 }
 
@@ -9550,6 +9592,7 @@ model WorkshopTask {
   @@index([tenant_id, mechanic_id], map: "idx_workshop_tasks_tenant_id_mechanic_id")
   @@index([tenant_id, bay_id], map: "idx_workshop_tasks_tenant_id_bay_id")
   @@index([scheduled_date], map: "idx_workshop_tasks_scheduled_date")
+  @@index([tenant_id, workshop_order_id])
   @@map("workshop_tasks")
 }
 
@@ -9667,6 +9710,7 @@ model WorkshopTaskLineItem {
   @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
   @@index([tenant_id, standard_fee_id])
+  @@index([tenant_id, workshop_task_id])
   @@map("workshop_task_line_items")
 }
 
@@ -10537,6 +10581,7 @@ model LegacyDocument {
   @@index([tenant_id, migration_run_id, external_id])
   @@index([tenant_id, source_system, doc_no])
   @@index([tenant_id, source_system, corrected_doc_no])
+  @@index([tenant_id, vehicle_id])
   @@map("legacy_documents")
 }
 
@@ -11764,6 +11809,7 @@ model SignatureRequest {
   @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
   @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
   @@index([status, next_dispatch_at], map: "signature_requests_dispatch_idx")
+  @@index([tenant_id, workshop_order_id])
   @@map("signature_requests")
 }
 
@@ -12706,6 +12752,7 @@ model VehicleArrivalCheck {
   @@unique([tenant_id, client_request_id])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, site_id, createdAt])
+  @@index([tenant_id, repair_workshop_order_id])
   @@map("vehicle_arrival_checks")
 }
 

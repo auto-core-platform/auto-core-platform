@@ -62,6 +62,8 @@ describe('Tyre set disposal with customer consent (AUT-4168 e2e)', () => {
         customerId: customer,
         locationId: rackId,
         binLabel: 'A1',
+        // The fixtures share a bin (AUT-4187).
+        confirmOccupiedBin: true,
         label,
         season: 'WINTER',
       });

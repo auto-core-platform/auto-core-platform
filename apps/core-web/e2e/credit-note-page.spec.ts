@@ -2,7 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote } from './utils/mock-factories'
-import { pageOverflow } from './utils/phone-layout'
+import { expectWorkStartsHigh, pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -108,6 +108,7 @@ for (const { name, ...view } of [
     await expect(page.locator('#credit-note-date')).toHaveValue('22.09.2026')
     await expect(page.locator(`#credit-line-quantity-${PADS.id}`)).toHaveValue('1')
     await expectTotals(page)
+    if (view.width === 390) await expectWorkStartsHigh(page, page.locator(`#credit-line-quantity-${PADS.id}`))
     expect(errors).toEqual([])
     await testInfo.attach(`credit-note-page-draft-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -122,7 +123,13 @@ for (const { name, ...view } of [
     await record.expectOnlyOffered(['creditNote.print', 'creditNote.reverse', 'inventoryItem.receive'])
     await expect(page.getByRole('textbox')).toHaveCount(0)
     await expectTotals(page)
-    expect(errors).toEqual([])
     await testInfo.attach(`credit-note-page-issued-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' })
+    if (view.width === 390) {
+      await expectWorkStartsHigh(page, page.getByText(PADS.description))
+      await expect(record.facts.getByRole('term')).toHaveText([text.detail.customer, text.detail.originalInvoice])
+      await record.showAllFacts()
+      await expect(record.facts.getByRole('term')).toHaveText([text.detail.customer, text.detail.originalInvoice, deFinance.columns.date, deFinance.columns.reason])
+    }
+    expect(errors).toEqual([])
   })
 }

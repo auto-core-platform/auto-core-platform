@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { mockNoLegacyDocuments } from './utils/mock-no-legacy-documents'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
@@ -60,7 +61,7 @@ async function openFinalizeDialog(page: Page, patches: Array<{ items?: Array<{ t
 
 async function confirmFinalize(page: Page) {
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
-  await page.getByRole('button', { name: deSales.invoices.draft.finalize }).click()
+  await new RecordPagePOM(page).run('invoice.finalize')
   await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
 }
 
@@ -184,7 +185,7 @@ test('AUT-3329: WHEN a company without UID is billed € 10.800 THEN the draft a
 
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   await expect(page.getByTestId('invoice-draft-uid-hint')).toContainText(deSales.invoices.draft.recipientUidHint)
-  await page.getByRole('button', { name: deSales.invoices.draft.finalize }).click()
+  await new RecordPagePOM(page).run('invoice.finalize')
   const dialog = page.getByRole('alertdialog')
   await dialog.getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
   await expect(dialog.getByRole('alert')).toHaveText(deErrors.codes.AT_RECIPIENT_UID_REQUIRED)

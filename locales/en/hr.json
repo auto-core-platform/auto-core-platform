@@ -700,6 +700,7 @@
       "endBeforeStart": "End is before start.",
       "saving": "Saving...",
       "holidaysMissing": "No holidays set for {{year}} – they count as leave.",
+      "holidaysMissingReport": "Holidays for {{year}} are missing – please tell the office.",
       "yearSplit": "Split across {{years}}.",
       "yearSplitAnd": "and",
       "holidaysSetup": "Set up holidays",

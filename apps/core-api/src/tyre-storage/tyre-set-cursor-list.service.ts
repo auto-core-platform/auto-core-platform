@@ -8,8 +8,10 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loadTyreSetIdsByCondition } from './tyre-set-condition.js';
 import { canSeeTyreStorageFee } from './tyre-storage-access.js';
 import { withStorageFeeOpen } from './tyre-set-fee-open.js';
+import { withPreparedSince } from './tyre-set-staging.read.js';
 import { feeOpenPeriodClauses } from './tyre-storage-fee.helpers.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import {
@@ -78,6 +80,12 @@ export class TyreSetCursorListService {
               siteId,
               query,
               await this.feeOpenClausesFor(tenantId, query.feeOpen),
+              await loadTyreSetIdsByCondition(
+                this.prisma,
+                { tenantId, siteId },
+                query.condition,
+                this.clock.now(),
+              ),
             ),
           },
           {
@@ -105,14 +113,20 @@ export class TyreSetCursorListService {
     );
     return {
       ...page,
-      data: await withStorageFeeOpen(
+      data: await withPreparedSince(
         this.prisma,
-        {
-          tenantId: scope.tenantId,
-          now: this.clock.now(),
-          canSeeFee: canSeeTyreStorageFee(this.tenantContext),
-        },
-        page.data.map((row) => withLatestMeasurement(row, latest.get(row.id))),
+        scope,
+        await withStorageFeeOpen(
+          this.prisma,
+          {
+            tenantId: scope.tenantId,
+            now: this.clock.now(),
+            canSeeFee: canSeeTyreStorageFee(this.tenantContext),
+          },
+          page.data.map((row) =>
+            withLatestMeasurement(row, latest.get(row.id)),
+          ),
+        ),
       ),
     };
   }
@@ -138,6 +152,12 @@ export class TyreSetCursorListService {
             siteId,
             query,
             await this.feeOpenClausesFor(tenantId, query.feeOpen),
+            await loadTyreSetIdsByCondition(
+              this.prisma,
+              { tenantId, siteId },
+              query.condition,
+              this.clock.now(),
+            ),
           ),
         );
       },

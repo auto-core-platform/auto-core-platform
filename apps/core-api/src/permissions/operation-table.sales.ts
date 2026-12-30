@@ -458,6 +458,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'CustomerTransferPaymentsController.candidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CustomerTransferPaymentsController.record': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
     ADMINS_ACCOUNTING,
@@ -727,6 +739,18 @@ export const SALES_OPERATIONS: OperationTable = {
     ['fiscal_lock', 'business_state'],
   ),
   'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'CustomerStatementController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'CustomerStatementController.download': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
     'tenant',

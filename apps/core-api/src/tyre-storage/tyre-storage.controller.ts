@@ -93,6 +93,11 @@ import {
   TyreSetSearchResponseDto,
 } from './dto/tyre-set-mechanic.dto.js';
 import { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
+import {
+  TyreSetElsewhereQueryDto,
+  TyreSetElsewhereResponseDto,
+} from './dto/tyre-set-elsewhere.dto.js';
+import { TyreSetElsewhereService } from './tyre-set-elsewhere.service.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
@@ -106,6 +111,7 @@ export class TyreStorageController {
     private readonly tyreDisposal: TyreDisposalService,
     private readonly tyreSwapService: TyreSwapService,
     private readonly tyreSetMechanic: TyreSetMechanicService,
+    private readonly tyreSetElsewhere: TyreSetElsewhereService,
   ) {}
 
   @Get('settings')
@@ -191,6 +197,15 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetListEnvelopeDto })
   byVehicle(@Param('vehicleId') vehicleId: string) {
     return this.tyreStorageService.findByVehicle(vehicleId);
+  }
+
+  @Get('elsewhere')
+  @ApiOperation({
+    summary: 'Where matching sets lie at the other sites of the caller',
+  })
+  @ApiOkResponse({ type: TyreSetElsewhereResponseDto })
+  elsewhere(@Query() query: TyreSetElsewhereQueryDto) {
+    return this.tyreSetElsewhere.find(query);
   }
 
   @Get('search')
@@ -340,6 +355,17 @@ export class TyreStorageController {
     return this.tyreStorageService.checkIn(id, dto);
   }
 
+  @Post(':id/customer-informed')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Record that the customer was told the tyres need replacing (AUT-4196)',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  markCustomerInformed(@Param('id') id: string) {
+    return this.tyreStorageService.markCustomerInformed(id);
+  }
+
   @Post(':id/storage-fee')
   @HttpCode(200)
   @ApiOperation({
@@ -453,6 +479,7 @@ export class TyreStorageController {
       id,
       query.workshopOrderId,
       query.expectedPreparedAt,
+      query.returned === 'true',
     );
   }
 }

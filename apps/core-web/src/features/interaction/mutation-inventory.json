@@ -1581,6 +1581,13 @@
       "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
+      "operationId": "tyreStorage.customerInformed",
+      "owningHook": "useMarkCustomerInformed",
+      "sourceFile": "api/tyre-storage-customer-informed.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the desk role, the site and that the set is not disposed, and stamps the date with its own clock."
+    },
+    {
       "operationId": "tyreStorage.updateSettings",
       "owningHook": "useUpdateTyreStorageSettings",
       "sourceFile": "api/tyre-storage.ts",
@@ -1600,6 +1607,13 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
+    },
+    {
+      "operationId": "tyreStorage.returnToShelf",
+      "owningHook": "useTyreShelfReturn",
+      "sourceFile": "features/tyre-prepare/use-tyre-shelf-return.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the wheels are back is recorded on the set without undo; the server checks permission, tenant, site and that the preparation is unchanged."
     },
     {
       "operationId": "tyreStorage.swapSets",
@@ -2188,6 +2202,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A transfer changes the open amount and the invoice status. The server checks role, amount, date and period lock; the card shows the payment only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.transfer.record-customer",
+      "owningHook": "useRecordCustomerTransfer",
+      "sourceFile": "api/useCustomerTransfer.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "One transfer changes the open amount and status of several invoices. The server checks role, shares, date and period lock and books all or none; the dialog closes only after it confirmed."
     },
     {
       "operationId": "invoice.transfer.reverse",

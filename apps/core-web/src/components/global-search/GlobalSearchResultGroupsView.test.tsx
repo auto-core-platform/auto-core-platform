@@ -236,6 +236,16 @@ describe('SearchResults', () => {
     expect(within(row('WO-GONE')).getByText('Anderer Standort')).toBeInTheDocument()
   })
 
+  it('names the site of a tyre set stored away from the active one (AUT-4189)', () => {
+    renderResults({
+      activeSiteId: 'site-other',
+      groups: [{ type: 'tyre_set', results: [result('tyre_set', 'ts1', 'Winterreifen Octavia', { siteId: ACTIVE_SITE })] }],
+    })
+
+    const row = screen.getByText('Winterreifen Octavia').closest('[cmdk-item]') as HTMLElement
+    expect(within(row).getByText('Wien')).toBeInTheDocument()
+  })
+
   it('shows the accessible spinner after the refresh indicator delay', async () => {
     vi.useFakeTimers()
     renderResults({ isLoading: true, isSearching: true })

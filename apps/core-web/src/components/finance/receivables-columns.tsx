@@ -1,6 +1,8 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
+import { CustomerStatementButton } from '@/components/finance/customer-statement'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
@@ -26,11 +28,41 @@ function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
   }
 }
 
-export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
+/** Off by default; the columns menu turns it on. */
+function optionalColumn(
+  id: string,
+  title: string,
+  value: (row: ReceivableRow) => string,
+  display: (row: ReceivableRow) => string,
+  numeric = false,
+): ColumnDef<ReceivableRow> {
+  return {
+    id,
+    accessorFn: value,
+    enableSorting: false,
+    meta: { mobile: 'additional', label: title, defaultHidden: true, numeric },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={title} />,
+    cell: ({ row }) => <span>{display(row.original)}</span>,
+  }
+}
+
+const day = (value: string | null) => (value ? formatDateShort(value) : '–')
+
+/** Site or company of the invoice; shown from the start, unlike the other optional columns. */
+function nameColumn(id: 'site' | 'company', title: string, name: (row: ReceivableRow) => string | null): ColumnDef<ReceivableRow> {
+  const value = (row: ReceivableRow) => name(row) ?? '–'
+  return { ...optionalColumn(id, title, value, value), meta: { mobile: 'additional', label: title } }
+}
+
+export function invoiceColumns(
+  t: TFunction<'finance'>,
+  options: { dunning?: boolean; site?: boolean; company?: boolean } = {},
+): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
-      enableSorting: false,
+      accessorFn: (row) => row.invoiceNumber ?? '',
+      enableHiding: false,
       meta: { mobile: 'title' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceNumber')} />,
       cell: ({ row }) => (
@@ -49,7 +81,8 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
     {
       id: 'customer',
-      enableSorting: false,
+      accessorFn: (row) => row.customerName,
+      enableHiding: false,
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.customer')} />,
       cell: ({ row }) => (
@@ -62,6 +95,7 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
         </Link>
       ),
     },
+    optionalColumn('invoiceDate', t('receivables.columns.invoiceDate'), (row) => row.invoiceDate, (row) => day(row.invoiceDate)),
     {
       id: 'dueDate',
       accessorFn: (row) => row.dueDate,
@@ -87,6 +121,14 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
         </Badge>
       ),
     },
+    optionalColumn('gross', t('receivables.columns.gross'), (row) => row.gross, (row) => amount(row.gross, row.currency), true),
+    optionalColumn('paid', t('receivables.columns.paid'), (row) => row.paid, (row) => amount(row.paid, row.currency), true),
+    optionalColumn(
+      'lastPaymentDate',
+      t('receivables.columns.lastPaymentDate'),
+      (row) => row.lastPaymentDate ?? '–',
+      (row) => day(row.lastPaymentDate),
+    ),
     {
       id: 'outstanding',
       accessorFn: (row) => row.outstanding,
@@ -96,6 +138,8 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
   ]
   // In front of the amount, which stays the last column.
+  if (options.site) columns.splice(-1, 0, nameColumn('site', t('receivables.columns.site'), (row) => row.siteName))
+  if (options.company) columns.splice(-1, 0, nameColumn('company', t('receivables.columns.company'), (row) => row.legalEntityName))
   if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
   return columns
 }
@@ -110,11 +154,23 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
       </span>
     )
   }
-  return <span className='font-medium'>{amount(row.outstanding, row.currency)}</span>
+  return (
+    <span className='font-medium'>
+      {amount(row.outstanding, row.currency)}
+      {Number(row.paid) > 0 || Number(row.credited) > 0 ? (
+        <span className='block whitespace-nowrap text-xs font-normal text-muted-foreground' data-testid='receivable-of-gross'>
+          {t('receivables.ofGross', { amount: amount(row.gross, row.currency) })}
+        </span>
+      ) : null}
+    </span>
+  )
 }
 
-export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
-  return [
+export function customerColumns(
+  t: TFunction<'finance'>,
+  renderActions?: (row: ReceivableCustomerRow) => ReactNode,
+): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+  const columns: ColumnDef<ReceivableCustomerRow & { id: string }>[] = [
     {
       id: 'customer',
       enableSorting: false,
@@ -158,5 +214,17 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
     },
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: () => null,
+      cell: ({ row }) => (
+        <div className='flex flex-wrap justify-end gap-2'>
+          {renderActions?.(row.original)}
+          <CustomerStatementButton customerId={row.original.customerId} />
+        </div>
+      ),
+    },
   ]
+  return columns
 }

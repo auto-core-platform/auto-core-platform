@@ -30,14 +30,10 @@ const BAR = 'sm:flex-nowrap md:py-1 [&>dl]:gap-x-5 md:[&>dl]:gap-y-0.5'
 function FactLink({ to, allowed, children }: { to: string; allowed: boolean; children: ReactNode }) {
   if (!allowed) return <span>{children}</span>
   return (
-    <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left max-sm:min-h-11" asChild>
+    <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal p-0 text-left max-sm:py-3" asChild>
       <Link to={to}>{children}</Link>
     </Button>
   )
-}
-
-function Detail({ children }: { children: ReactNode }) {
-  return <span className="font-normal text-muted-foreground [overflow-wrap:anywhere]"> · {children}</span>
 }
 
 /** Billing address in one line; the country only when it is not the company's own. */
@@ -51,21 +47,19 @@ function useBillingAddress({ address_street: street, address_zip: zip, address_c
   return line.join(', ')
 }
 
-function Payer({ customer, billTo }: { customer: SalesOrder['customer']; billTo: SalesOrder['bill_to_customer'] }) {
+/** Who pays, and the address on the invoice. */
+function usePayer({ customer, bill_to_customer: billTo }: SalesOrder) {
   const { t } = useTranslation('sales')
   const address = useBillingAddress(billTo ?? customer)
   // The shared walk-in customer has no address of the buyer.
   const shown = address && (billTo || !customer.is_walk_in)
-  return (
-    <>
-      {billTo ? getCustomerDisplayName(billTo) : t('orders.detail.billTo.self')}
-      {shown ? <Detail>{address}</Detail> : null}
-    </>
-  )
+  return { value: billTo ? getCustomerDisplayName(billTo) : t('orders.detail.billTo.self'), detail: shown ? address : null }
 }
 
 /** Customer, vehicle and payer, each once. */
-function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder): DocumentFact[] {
+function useParties(order: SalesOrder): DocumentFact[] {
+  const { customer, vehicle, bill_to_customer: billTo } = order
+  const payer = usePayer(order)
   const { t } = useTranslation('sales')
   const name = customer.type === 'COMPANY' ? customer.company_name : `${customer.first_name} ${customer.last_name}`
   const access = useAccess()
@@ -79,11 +73,10 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
       value: customer.is_walk_in ? (
         name
       ) : (
-        <>
-          <FactLink to={`/customers/${customer.id}`} allowed={can(access, 'customer.read')}>{name}</FactLink>
-          {contact ? <Detail>{contact}</Detail> : null}
-        </>
+        <FactLink to={`/customers/${customer.id}`} allowed={can(access, 'customer.read')}>{name}</FactLink>
       ),
+      detail: customer.is_walk_in ? null : contact,
+      important: true,
     },
     ...(vehicle
       ? [
@@ -91,12 +84,9 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
             id: 'vehicle',
             label: t('orders.detail.vehicle'),
             testId: 'sales-order-vehicle',
-            value: (
-              <>
-                <FactLink to={`/vehicles/${vehicle.id}`} allowed={can(access, 'vehicle.read')}>{vehicleOptionLabel(vehicle)}</FactLink>
-                {vehicle.vin ? <Detail>{t('orders.detail.vinLabel', { vin: vehicle.vin })}</Detail> : null}
-              </>
-            ),
+            value: <FactLink to={`/vehicles/${vehicle.id}`} allowed={can(access, 'vehicle.read')}>{vehicleOptionLabel(vehicle)}</FactLink>,
+            detail: vehicle.vin ? t('orders.detail.vinLabel', { vin: vehicle.vin }) : null,
+            important: true,
           },
         ]
       : []),
@@ -104,7 +94,9 @@ function useParties({ customer, vehicle, bill_to_customer: billTo }: SalesOrder)
       id: 'billTo',
       label: t('orders.detail.billTo.title'),
       testId: 'sales-order-bill-to-value',
-      value: <Payer customer={customer} billTo={billTo} />,
+      ...payer,
+      // Only somebody else is worth a line on a phone.
+      important: Boolean(billTo),
     },
   ]
 }
@@ -146,6 +138,7 @@ function EditableParties({ order, facts }: { order: SalesOrder; facts: DocumentF
     <>
       <DocumentFactsBar
         facts={facts}
+        expanded={field !== null}
         className={BAR}
         label={t('orders.detail.partiesAria')}
         action={

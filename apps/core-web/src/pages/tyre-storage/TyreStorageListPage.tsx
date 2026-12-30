@@ -21,6 +21,7 @@ import {
 } from '@/features/tyre-storage/tyre-storage-list-export'
 import { DataTable } from '@/components/data-table/DataTable'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
+import { TyreSetsElsewhereHint } from '@/features/tyre-storage/TyreSetsElsewhereHint'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
 
@@ -50,6 +51,8 @@ export default function TyreStorageListPage() {
     setDueTo,
     fee,
     setFee,
+    condition,
+    setCondition,
     createOpen,
     setCreateOpen,
     storageLocations,
@@ -61,6 +64,7 @@ export default function TyreStorageListPage() {
     dueCount,
     access,
     listRef,
+    elsewhereParams,
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
@@ -156,6 +160,8 @@ export default function TyreStorageListPage() {
         onDueToChange={setDueTo}
         fee={fee}
         onFeeChange={setFee}
+        condition={condition}
+        onConditionChange={setCondition}
         storageLocations={storageLocations}
       />
 
@@ -179,6 +185,8 @@ export default function TyreStorageListPage() {
           className="min-h-11"
         />
       </div>
+
+      <TyreSetsElsewhereHint params={elsewhereParams} />
 
       <TyreStorageListResults viewMode={viewMode} rows={rows} isLoading={isLoading}>
         <DataTable

@@ -1,7 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { isShopFullyClosed } from '../common/calendar/working-days.js';
+import {
+  hasHolidayInYear,
+  isShopFullyClosed,
+} from '../common/calendar/working-days.js';
 import {
   addIsoDays,
   isoWeekdayFromUtcDate,
@@ -143,7 +146,11 @@ export class HrWorkdayService {
     return minutes;
   }
 
-  /** Chargeable minutes and the number of days that contribute minutes. */
+  /**
+   * Chargeable minutes and the number of days that contribute minutes.
+   * `missingHolidayYear`: first year of the range for which the site that is
+   * charged has no holiday at all.
+   */
   async countChargeable(
     tenantId: string,
     employeeId: string,
@@ -152,10 +159,14 @@ export class HrWorkdayService {
     timezone: string,
     hours: WorkshopOpeningHour[],
     holidays: WorkshopHoliday[],
-  ): Promise<{ minutes: number; workdays: number }> {
+  ): Promise<{
+    minutes: number;
+    workdays: number;
+    missingHolidayYear: number | null;
+  }> {
     const dates = enumerateIsoDates(from, to);
     if (dates.length === 0) {
-      return { minutes: 0, workdays: 0 };
+      return { minutes: 0, workdays: 0, missingHolidayYear: null };
     }
 
     const schedules = (await this.prisma.employeeWorkSchedule.findMany({
@@ -175,7 +186,30 @@ export class HrWorkdayService {
         .filter((siteId): siteId is string => Boolean(siteId)),
     );
 
-    return this.sumChargeable(dates, schedules, hours, holidays, siteCalendars);
+    return {
+      ...this.sumChargeable(dates, schedules, hours, holidays, siteCalendars),
+      missingHolidayYear: this.firstYearWithoutHolidays(
+        dates,
+        schedules,
+        holidays,
+        siteCalendars,
+      ),
+    };
+  }
+
+  private firstYearWithoutHolidays(
+    dates: string[],
+    schedules: WorkScheduleRow[],
+    holidays: WorkshopHoliday[],
+    siteCalendars: ReadonlyMap<string, SiteCalendarData>,
+  ): number | null {
+    const gap = dates.find((dateStr) => {
+      const siteId = this.resolveScheduleForDate(dateStr, schedules)?.site_id;
+      const applicable =
+        (siteId ? siteCalendars.get(siteId)?.holidays : undefined) ?? holidays;
+      return !hasHolidayInYear(parseLocalDate(dateStr).year, applicable);
+    });
+    return gap ? parseLocalDate(gap).year : null;
   }
 
   /** One query for the schedules of several employees (no N+1). */

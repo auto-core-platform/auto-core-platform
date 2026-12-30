@@ -225,7 +225,7 @@ export function LeaveBookingEditForm({ booking, employeeName, averageWorkdayMinu
       <LeaveEditDayPart booked={booking.dayPart} startOn={startOn} endOn={endOn} value={dayPart} onChange={setDayPart} t={t} />
       <LeaveBookingPreview state={previewState} />
       <LeaveYearSplitHint startOn={startOn} endOn={endOn} />
-      <MissingHolidaysHint startOn={startOn} endOn={endOn} />
+      <MissingHolidaysHint startOn={startOn} endOn={endOn} previewYear={previewState.preview?.missingHolidayYear} />
       <LeavePlannedOrdersHint name={employeeName} state={planned} />
       <LeaveEditNoteField note={note} onChange={setNote} t={t} />
       <LeaveEditError message={errorMessage} />

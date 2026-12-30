@@ -228,7 +228,7 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
           onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: orderOdometerText(order, false) })} />
       </Field>
       {feeCents != null && (
-        <StorageFeeOption id="einlagern-fee" cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
+        <StorageFeeOption id="einlagern-fee" orderId={draft.workshopOrderId} cents={feeCents} checked={draft.billStorageFee} onChange={(billStorageFee) => update({ billStorageFee })} />
       )}
       <OdometerField draft={draft} update={update} />
     </>

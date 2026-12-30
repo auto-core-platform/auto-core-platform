@@ -45,6 +45,8 @@ export type TyreStorageListFiltersProps = {
   onDueToChange: (value: string) => void
   fee: string
   onFeeChange: (value: string) => void
+  condition: string
+  onConditionChange: (value: string) => void
   storageLocations: StorageLocation[]
 }
 
@@ -98,6 +100,25 @@ function FeeFilterField({ fee, onFeeChange, disabled }: { fee: string; onFeeChan
   )
 }
 
+function ConditionFilterField({ condition, onConditionChange, disabled }: { condition: string; onConditionChange: (value: string) => void; disabled: boolean }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="col-span-2 space-y-1 sm:col-span-1">
+      <Label>{t('tyreStorage.list.filters.condition')}</Label>
+      <Select value={condition} onValueChange={onConditionChange} disabled={disabled}>
+        <SelectTrigger className="min-h-11 w-full xl:w-48" data-testid="tyre-condition-filter">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
+          <SelectItem value="LOW_TREAD">{t('tyreStorage.list.filters.lowTread')}</SelectItem>
+          <SelectItem value="TOO_OLD">{t('tyreStorage.list.filters.tooOld')}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 function CollapsibleFilterFields({
   panelId,
   filtersOpen,
@@ -116,7 +137,7 @@ function CollapsibleFilterFields({
   onDueToChange,
   storageLocations,
   children,
-}: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange' | 'fee' | 'onFeeChange'> & {
+}: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange' | 'fee' | 'onFeeChange' | 'condition' | 'onConditionChange'> & {
   panelId: string
   filtersOpen: boolean
   filtersLocked: boolean
@@ -219,6 +240,7 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
     dueFrom: props.dueFrom,
     dueTo: props.dueTo,
     fee: props.fee,
+    condition: props.condition,
   })
 
   return (
@@ -267,6 +289,7 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
         onDueToChange={props.onDueToChange}
         storageLocations={props.storageLocations}
       >
+        <ConditionFilterField condition={props.condition} onConditionChange={props.onConditionChange} disabled={filtersLocked} />
         <FeeFilterField fee={props.fee} onFeeChange={props.onFeeChange} disabled={filtersLocked} />
       </CollapsibleFilterFields>
     </Collapsible>

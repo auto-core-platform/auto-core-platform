@@ -9,7 +9,6 @@ import {
 import {
   assignBalancedE2eShard,
   buildListTestsArgs,
-  chunkItems,
   defaultE2eSuiteWeight,
   normalizeE2eSuiteKey,
   parseDbUrlsOption,
@@ -76,7 +75,7 @@ export function planE2eBatches(
       `Jest did not discover any backend E2E suites${shardLabel}.`,
     );
   }
-  return batchE2eSuitesWithIsolated(testFiles, size, chunkItems, weightOf);
+  return batchE2eSuitesWithIsolated(testFiles, size, weightOf);
 }
 
 function buildJestBatchArgs(jestPath, batch) {

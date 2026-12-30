@@ -468,5 +468,15 @@
     "en": "This VAT rate is not supported for this payment.",
     "de": "Dieser USt.-Satz wird für diese Zahlung nicht unterstützt.",
     "public": true
+  },
+  "TRANSFER_ALLOCATION_INVALID": {
+    "en": "These invoices do not fit this payment. Reload and try again.",
+    "de": "Diese Rechnungen passen nicht zu dieser Zahlung. Bitte neu laden.",
+    "public": true
+  },
+  "TRANSFER_ALLOCATION_SUM_MISMATCH": {
+    "en": "The shares must add up to the amount.",
+    "de": "Die Anteile müssen dem Betrag entsprechen.",
+    "public": true
   }
 }

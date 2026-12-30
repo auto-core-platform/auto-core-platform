@@ -26,6 +26,7 @@ import {
   vehicleStockKeys,
 } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
+import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { workshopKeys } from "@/api/workshop";
 import { workshopEstimateKeys } from "@/api/workshop-estimates";
 import { workshopCommunicationKeys } from "@/api/workshop-communications";
@@ -118,6 +119,7 @@ describe("dashboard realtime entity mapping", () => {
     expect(getDomainQueryKeysForEntityType("WORKSHOP_ORDER")).toEqual([
       workshopKeys.all,
       mechanicQueueKeys.all,
+      tyrePrepareKeys.all,
     ]);
   });
 
