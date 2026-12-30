@@ -52,6 +52,16 @@ export function findHoliday<T extends CalendarHoliday>(
   });
 }
 
+/** True when a holiday is dated in the year or repeats annually. */
+export function hasHolidayInYear(
+  year: number,
+  holidays: readonly CalendarHoliday[],
+): boolean {
+  return holidays.some(
+    (h) => h.repeats_annually || h.observed_on.getUTCFullYear() === year,
+  );
+}
+
 /** True when the shop is closed all day (closed weekday or closed holiday). */
 export function isShopFullyClosed(
   isoDate: string,

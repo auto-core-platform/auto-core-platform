@@ -31,22 +31,37 @@ function useMissingHolidayYear(startOn: string, endOn: string, enabled: boolean)
   return null
 }
 
+/** For users who may not read holidays: the leave preview knows the gap; they report it to the office. */
+function ReportMissingHolidays({ year }: { year: number }) {
+  const { t } = useTranslation('hr')
+  return (
+    <Alert data-testid='leave-holidays-missing'>
+      <AlertDescription>{t('leave.bookingSheet.holidaysMissingReport', { year })}</AlertDescription>
+    </Alert>
+  )
+}
+
 /**
  * Warns that no holidays exist for the shown year(s): they count as leave (variant 'leave') or as open days
- * (variant 'openDays'). The setup link is for holiday managers only.
+ * (variant 'openDays'). The setup link is for holiday managers only. Without holiday read access only
+ * `previewYear` (from the leave preview) can tell, without a link.
  */
 export function MissingHolidaysHint({
   startOn,
   endOn,
   variant = 'leave',
+  previewYear,
 }: {
   startOn: string
   endOn: string
   variant?: 'leave' | 'openDays'
+  previewYear?: number | null
 }) {
   const { t } = useTranslation('hr')
   const access = useAccess()
-  const missingYear = useMissingHolidayYear(startOn, endOn, can(access, 'workshop.holiday.read'))
+  const canReadHolidays = can(access, 'workshop.holiday.read')
+  const missingYear = useMissingHolidayYear(startOn, endOn, canReadHolidays)
+  if (!canReadHolidays) return previewYear ? <ReportMissingHolidays year={previewYear} /> : null
   if (missingYear === null) return null
 
   return (

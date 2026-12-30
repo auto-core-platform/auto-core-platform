@@ -117526,13 +117526,20 @@
             "items": {
               "$ref": "#/components/schemas/LeavePreviewPartDto"
             }
+          },
+          "missingHolidayYear": {
+            "type": "number",
+            "nullable": true,
+            "description": "First year of the range without any holiday at the charged site: holidays then count as leave.",
+            "example": null
           }
         },
         "required": [
           "workdays",
           "minutesCharged",
           "bookable",
-          "parts"
+          "parts",
+          "missingHolidayYear"
         ]
       },
       "LeavePlannedOrderDto": {
