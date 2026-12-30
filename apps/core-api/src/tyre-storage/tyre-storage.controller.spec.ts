@@ -7,6 +7,7 @@ import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import type { TyreDisposalService } from './tyre-disposal.service.js';
 import type { TyreSetMechanicService } from './tyre-set-mechanic.service.js';
 import type { TyreSwapReminderService } from './tyre-swap-reminder.service.js';
+import type { TyreSetElsewhereService } from './tyre-set-elsewhere.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
@@ -55,6 +56,7 @@ describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
     {} as unknown as TyreDisposalService,
     {} as unknown as TyreSwapService,
     {} as unknown as TyreSetMechanicService,
+    {} as unknown as TyreSetElsewhereService,
   );
 
   function requestWithLanguage(acceptLanguage?: string): Request {

@@ -829,6 +829,45 @@ describe('Tyre storage (e2e)', () => {
     ).toBe(false);
   });
 
+  it('AUT-4189: names matches at other authorized sites only, never of another tenant, and refuses TECH', async () => {
+    const label = `Elsewhere ${randomUUID()}`;
+    const set = await createPlateSearchSet(vehicleId, branchSiteId, label);
+    const elsewhere = (query: object, token = authToken) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets/elsewhere')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`);
+
+    // No membership on the branch site yet: nothing is told about it.
+    await elsewhere({ search: label })
+      .expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ total: 0, data: [] }));
+
+    const membership = await tenantPrisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
+    });
+    try {
+      for (const query of [{ search: label }, { id: set.id }]) {
+        const res = await elsewhere(query).expect(200);
+        expect(res.body).toMatchObject({
+          total: 1,
+          data: [{ id: set.id, label, siteName: 'Branch site' }],
+        });
+      }
+      await elsewhere({ search: label }, otherAuthToken)
+        .expect(200)
+        .expect(({ body }) => expect(body.total).toBe(0));
+      await asTech(async () => {
+        await elsewhere({ search: label }).expect(403);
+      });
+    } finally {
+      await tenantPrisma.siteMembership.delete({
+        where: { id: membership.id },
+      });
+      await tenantPrisma.tyreSet.delete({ where: { id: set.id } });
+    }
+  });
+
   it('lists ON_VEHICLE sets for the Am Fahrzeug filter including legacy RETURNED rows', async () => {
     async function seedStatusSet(
       label: string,
