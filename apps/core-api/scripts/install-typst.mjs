@@ -53,7 +53,7 @@ const isTemporary = (status) =>
   status >= 500 || status === 408 || status === 429;
 
 async function download(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (response.ok) return Buffer.from(await response.arrayBuffer());
   const error = new Error(
     `Typst download failed with status ${response.status}`,
