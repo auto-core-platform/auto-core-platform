@@ -226,6 +226,54 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
   })
 })
 
+test.describe('Reifen vorbereiten: Zurück ins Regal (AUT-4198)', () => {
+  test('WHEN a prepared appointment was cancelled THEN it leads the list until "Erledigt" at 375px', async ({ page }, testInfo) => {
+    await enableFlag(page, 'TECH')
+    await mockBootstrap(page)
+    let returns = [
+      {
+        tyreSetId: 'set-back',
+        workshopOrderId: 'order-back',
+        orderNumber: 'WA-BACK',
+        plate: 'W-BACK',
+        setLabel: 'Sommer 225/45 R17',
+        locationCode: 'RL-A',
+        binLabel: 'P-01',
+        preparedAt: '2026-12-06T10:00:00.000Z',
+        reason: 'CANCELLED',
+      },
+    ]
+    await page.route('**/api/tyre-sets/prepare*', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ targetDate: TARGET_DATE, leadWorkingDays: 1, state: 'OK', items: seedItems(), returns }),
+      }),
+    )
+    await page.route('**/api/tyre-sets/set-back/preparations**', (route) => {
+      returns = []
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tyreSetId: 'set-back', workshopOrderId: 'order-back', prepared: false, preparedAt: null }),
+      })
+    })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/workshop/tyre-storage/prepare')
+
+    const section = page.getByTestId('prepare-returns')
+    await expect(section.getByRole('heading', { name: 'Zurück ins Regal (1)' })).toBeVisible()
+    const done = section.getByRole('button', { name: 'Erledigt' })
+    expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'aut-4198-back-to-rack-de-375')
+
+    await done.click()
+    await expect(section).toHaveCount(0)
+    await expect(page.getByText('Zurückgestellt')).toBeVisible()
+  })
+})
+
 /** Two winter sets for one car; assigning one leaves only that one, as the server answers it (AUT-4162). */
 function twoWinterSets(): Item[] {
   const shared = { workshopOrderId: 'order-A', orderNumber: 'WA-A', plate: 'W-A', needsSetChoice: true, setSource: 'SEASON' as const }

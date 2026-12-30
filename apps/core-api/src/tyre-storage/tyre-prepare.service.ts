@@ -23,6 +23,10 @@ import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { loadPrepareRows } from './tyre-prepare-list.read.js';
 import {
+  loadShelfReturns,
+  shelfReturnReason,
+} from './tyre-set-staging.read.js';
+import {
   assertTyreStorageInspect,
   assertTyreStorageRead,
 } from './tyre-storage-access.js';
@@ -82,6 +86,11 @@ export class TyrePrepareService {
     );
     return {
       targetDate,
+      returns: await loadShelfReturns(
+        this.prisma,
+        { tenantId, siteId },
+        timeZone,
+      ),
       leadWorkingDays: settings.prepare_lead_working_days,
       state: rows.tooMany ? 'TYRE_PREPARE_TOO_MANY' : 'OK',
       items: rows.items,
@@ -108,7 +117,7 @@ export class TyrePrepareService {
         site_id: siteId,
         vehicle_id: set.vehicle_id ?? '',
       },
-      select: { id: true },
+      select: { id: true, status: true, scheduled_start_at: true },
     });
     if (!order) {
       throw new NotFoundException(
@@ -131,7 +140,12 @@ export class TyrePrepareService {
     const existing = await this.prisma.tyreSetPreparation.findFirst({
       where: key,
     });
-    if (existing && existing.unprepared_at === null) {
+    const timeZone = await resolveSiteTimeZone(this.prisma, tenantId, siteId);
+    if (
+      existing &&
+      existing.unprepared_at === null &&
+      !shelfReturnReason(existing.prepared_for_start_at, order, timeZone)
+    ) {
       return toResponse(set.id, order.id, existing.prepared_at);
     }
     const preparedAt = this.clock.now();
@@ -140,13 +154,18 @@ export class TyrePrepareService {
           where: { id: existing.id },
           data: {
             prepared_at: preparedAt,
+            prepared_for_start_at: order.scheduled_start_at,
             prepared_by_user_id: user.id,
             unprepared_at: null,
             unprepared_by_user_id: null,
           },
         })
       : await this.createOrReadActive(
-          { ...key, site_id: siteId },
+          {
+            ...key,
+            site_id: siteId,
+            prepared_for_start_at: order.scheduled_start_at,
+          },
           user.id,
           preparedAt,
         );
@@ -158,6 +177,7 @@ export class TyrePrepareService {
     tyreSetId: string,
     workshopOrderId: string,
     expectedPreparedAt: string,
+    returned = false,
   ): Promise<TyrePreparationResponseDto> {
     assertTyreStorageInspect(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
@@ -184,12 +204,30 @@ export class TyrePrepareService {
       this.tenantContext,
       tenantId,
     );
+    const now = this.clock.now();
     const updated = await this.prisma.tyreSetPreparation.updateMany({
       where: { id: row.id, prepared_at: expected, unprepared_at: null },
-      data: { unprepared_at: this.clock.now(), unprepared_by_user_id: user.id },
+      data: {
+        unprepared_at: now,
+        unprepared_by_user_id: user.id,
+        ...(returned ? { returned_at: now } : {}),
+      },
     });
     if (updated.count === 0) {
       throw new ConflictException({ code: 'TYRE_PREPARATION_CHANGED' });
+    }
+    if (returned) {
+      // The wheels are back, so older ticks of other orders are done as well.
+      await this.prisma.tyreSetPreparation.updateMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          tyre_set_id: tyreSetId,
+          unprepared_at: null,
+          prepared_at: { lte: expected },
+        },
+        data: { unprepared_at: now, unprepared_by_user_id: user.id },
+      });
     }
     this.emit(tenantId, siteId, tyreSetId);
     return toResponse(tyreSetId, workshopOrderId, null);
@@ -201,6 +239,7 @@ export class TyrePrepareService {
       site_id: string;
       tyre_set_id: string;
       workshop_order_id: string;
+      prepared_for_start_at: Date | null;
     },
     userId: string,
     preparedAt: Date,

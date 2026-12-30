@@ -59,7 +59,7 @@ const ITEMS = [
 ]
 
 function listResponse(overrides: Partial<TyrePrepareList> = {}): Response {
-  const body: TyrePrepareList = { targetDate: API_DATE, leadWorkingDays: 1, state: 'OK', items: ITEMS, ...overrides }
+  const body: TyrePrepareList = { targetDate: API_DATE, leadWorkingDays: 1, state: 'OK', items: ITEMS, returns: [], ...overrides }
   return new Response(JSON.stringify(body))
 }
 
@@ -257,5 +257,87 @@ describe('TyrePreparePage', () => {
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.prepare.datePicker), { target: { value: '2026-12-08' } })
 
     await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[0]).toBe('/api/tyre-sets/prepare?date=2026-12-08'))
+  })
+
+  const SHELF_RETURN = {
+    tyreSetId: 's-back',
+    workshopOrderId: 'o-back',
+    orderNumber: 'WA-BACK',
+    plate: 'W-BACK',
+    setLabel: 'Sommer',
+    locationCode: 'RL-A',
+    binLabel: 'P-01',
+    preparedAt: '2026-12-06T10:00:00.000Z',
+    reason: 'CANCELLED' as const,
+  }
+
+  it('WHEN a prepared order is cancelled or moved THEN "Zurück ins Regal" lists it above the jobs with its bin (AUT-4198)', async () => {
+    const moved = { ...SHELF_RETURN, tyreSetId: 's-moved', plate: 'W-MOVED', reason: 'MOVED' as const }
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse({ returns: [SHELF_RETURN, moved] }))
+    renderPage()
+
+    const section = await screen.findByTestId('prepare-returns')
+    expect(within(section).getByRole('heading', { name: 'Zurück ins Regal (2)' })).toBeInTheDocument()
+    expect(within(section).getAllByText('RL-A · P-01')).toHaveLength(2)
+    expect(within(section).getByText(deInventory.tyreStorage.prepare.returnCancelled)).toBeInTheDocument()
+    expect(within(section).getByText(deInventory.tyreStorage.prepare.returnMoved)).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('data-testid', 'prepare-return-s-back')
+  })
+
+  it('WHEN "Erledigt" is pressed THEN the return is saved on the set and leaves the list (AUT-4198)', async () => {
+    let returns = [SHELF_RETURN]
+    vi.mocked(fetchWithAuth).mockImplementation(async (_url, init) => {
+      if (init?.method !== 'DELETE') return listResponse({ returns })
+      returns = []
+      return json({ tyreSetId: 's-back', workshopOrderId: 'o-back', prepared: false, preparedAt: null })
+    })
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.tyreStorage.prepare.returnDone }))
+
+    await waitFor(() => expect(screen.queryByTestId('prepare-returns')).not.toBeInTheDocument())
+    const url = String(calls('DELETE')[0][0])
+    expect(url).toContain('/api/tyre-sets/s-back/preparations?')
+    expect(url).toContain('returned=true')
+    expect(url).toContain('expectedPreparedAt=2026-12-06T10%3A00%3A00.000Z')
+    expect(toast).toHaveBeenCalledWith(deInventory.tyreStorage.prepare.returnSaved)
+  })
+
+  it.each([
+    [409, 'conflict'],
+    [500, 'failed'],
+  ] as const)('WHEN "Erledigt" fails with %s THEN the entry stays and an error shows (AUT-4198)', async (status, key) => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (_url, init) =>
+      init?.method === 'DELETE' ? json({ statusCode: status, message: 'x' }, status) : listResponse({ returns: [SHELF_RETURN] }),
+    )
+    renderPage()
+
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.tyreStorage.prepare.returnDone }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deInventory.tyreStorage.prepare[key]))
+    expect(screen.getByTestId('prepare-returns')).toBeInTheDocument()
+  })
+
+  it('WHEN a return row is selected THEN Cmd+K offers only its "Erledigt" (AUT-4198)', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (_url, init) =>
+      init?.method === 'DELETE' ? json({ tyreSetId: 's-back', workshopOrderId: 'o-back', prepared: false, preparedAt: null }) : listResponse({ returns: [SHELF_RETURN] }),
+    )
+    renderPage()
+    const button = await screen.findByRole('button', { name: deInventory.tyreStorage.prepare.returnDone })
+
+    act(() => button.focus())
+
+    await waitFor(() => expect(getSelectionPaletteSection()?.items.map((entry) => entry.label)).toEqual([deInventory.tyreStorage.prepare.cmdReturned]))
+    await act(async () => {
+      getSelectionPaletteSection()?.items[0].onSelect()
+    })
+    await waitFor(() => expect(calls('DELETE')).toHaveLength(1))
+  })
+
+  it('WHEN nothing has to go back THEN there is no return section (AUT-4198)', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse())
+    renderPage()
+    await screen.findByText('R1 · F2')
+    expect(screen.queryByTestId('prepare-returns')).not.toBeInTheDocument()
   })
 })

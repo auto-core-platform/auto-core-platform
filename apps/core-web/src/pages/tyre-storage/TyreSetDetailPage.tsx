@@ -43,6 +43,7 @@ import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFl
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
+import { TyreSetStagingNote } from '@/features/tyre-storage/TyreSetStagingNote'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
 import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
 import { showsTimelineReceiptActions } from '@/features/tyre-storage/receipt/tyre-receipt-events'
@@ -276,6 +277,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
           <CardTitle>{t('tyreStorage.detail.storageTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
+          <TyreSetStagingNote tyreSet={tyreSet} />
           {showsStorage ? (
             <>
               <p>{field('tyreStorage.detail.bin', tyreSet.binLabel)}</p>

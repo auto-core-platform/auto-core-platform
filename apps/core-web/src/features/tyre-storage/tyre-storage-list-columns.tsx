@@ -68,7 +68,10 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.status')} />
       ),
       cell: ({ row }) => (
-        <StatusBadge status={row.original.status} label={formatTyreSetStatusLabel(row.original.status)} />
+        <span className="flex flex-wrap gap-1">
+          <StatusBadge status={row.original.status} label={formatTyreSetStatusLabel(row.original.status)} />
+          {row.original.preparedSince ? <StatusBadge status="RECOMMENDED" label={t('tyreStorage.prepare.prepared')} /> : null}
+        </span>
       ),
     },
     {

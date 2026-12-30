@@ -453,6 +453,7 @@ export class TyreStorageController {
       id,
       query.workshopOrderId,
       query.expectedPreparedAt,
+      query.returned === 'true',
     );
   }
 }
