@@ -33,6 +33,26 @@ interface JobScope {
   workshopOrderId: string;
 }
 
+/** Billing the job locks its tasks, then the site: call this before the site lock. */
+export async function lockJobTasks(
+  tx: Prisma.TransactionClient,
+  scope: JobScope,
+): Promise<void> {
+  const tasks = await tx.workshopTask.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      workshop_order_id: scope.workshopOrderId,
+      workshop_order: { site_id: scope.siteId },
+    },
+    select: { id: true },
+  });
+  await lockWorkshopTasks(
+    tx,
+    scope.tenantId,
+    tasks.map((task) => task.id),
+  );
+}
+
 async function loadJobTasks(tx: Prisma.TransactionClient, scope: JobScope) {
   const order = await tx.workshopOrder.findFirst({
     where: {

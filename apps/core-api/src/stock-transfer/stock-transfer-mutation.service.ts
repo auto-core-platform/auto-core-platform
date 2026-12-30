@@ -71,6 +71,7 @@ import { updateTransferLines } from './stock-transfer-line-updates.js';
 import { unreceivedQty } from './stock-transfer-outstanding.js';
 import {
   lockJobForReceive,
+  lockJobTasksForReceive,
   reserveReceivedForJob,
 } from './stock-transfer-job-reservation.js';
 import type { AtpService } from '../inventory/atp.service.js';
@@ -614,6 +615,11 @@ export class StockTransferMutationService {
             );
           }
           this.assertExpectedVersion(transfer, dto.expectedVersion);
+          const jobTaskIds = await lockJobTasksForReceive(
+            tx,
+            access.tenantId,
+            transfer,
+          );
           await this.siteLockService.lockSitesForTransfer(
             tx,
             access.tenantId,
@@ -685,8 +691,13 @@ export class StockTransferMutationService {
             destLocationIds,
           );
 
-          // Order and task locks come before any stock row is touched.
-          const job = await lockJobForReceive(tx, access.tenantId, transfer);
+          // The order lock comes before any stock row is touched.
+          const job = await lockJobForReceive(
+            tx,
+            access.tenantId,
+            transfer,
+            jobTaskIds,
+          );
 
           const guarded = await tx.stockTransfer.updateMany({
             where: {

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -321,6 +322,27 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
       where: { tenant_id: tenantId, catalog_item_id: part.id },
     });
     expect(line.unit_cost?.toString()).toBe('0.034');
+  });
+
+  it('WHEN the job is billed or worked on during the receipt THEN the receipt waits without holding site or order', async () => {
+    const part = await createPart();
+    const jobId = await createJob();
+
+    const created = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: jobId,
+      },
+      () =>
+        receipt({
+          workshopOrderId: jobId,
+          lines: [{ catalogItemId: part.id, quantity: 1 }],
+        }),
+    );
+
+    expect(created.status).toBe(201);
   });
 
   it('WHEN an open order line is chosen for a job THEN its part is reserved for the job, a part delivery is not', async () => {

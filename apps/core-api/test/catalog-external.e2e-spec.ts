@@ -1,4 +1,5 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -358,6 +359,42 @@ describe('Catalog external search (e2e)', () => {
         where: { tenant_id: tenantId, workshop_task_id: task.id },
       }),
     ).toBe(2);
+  });
+
+  it('waits for work on the order without holding the order row', async () => {
+    const { vehicle, workshopOrder, task } = await createResolvedPeugeotOrder();
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: workshopOrder.id,
+      },
+      () =>
+        request(app.getHttpServer())
+          .post(
+            `/api/workshop/orders/${workshopOrder.id}/tasks/${task.id}/lines/from-catalog`,
+          )
+          .send({
+            hitToken: createLaborHitToken({
+              tenantId,
+              workshopOrderId: workshopOrder.id,
+              vehicleId: vehicle.id,
+              taskId: task.id,
+              externalId: `LOCK-${randomUUID()}`,
+              plannedHours: 1,
+            }),
+          })
+          .set('Authorization', `Bearer ${authToken}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      await prisma.workshopTaskLineItem.count({
+        where: { tenant_id: tenantId, workshop_task_id: task.id },
+      }),
+    ).toBe(1);
   });
 
   it('returns 401 for an invalid catalog hit token', async () => {

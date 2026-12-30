@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -2514,6 +2515,28 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const replay = await receive(shipment, 3).expect(200);
       expect(replay.body.jobReservation).toEqual(res.body.jobReservation);
       expect((await reservedAtGraz()).reserved).toBe(2);
+    });
+
+    it('WHEN the order is billed or worked on during the receipt THEN the receipt waits without holding site or order', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await sendWhileWorkHoldsTask(
+        {
+          prisma,
+          tenantPrisma: createTenantAwarePrisma(prisma, tenant.tenantId),
+          tenantId: tenant.tenantId,
+          workshopOrderId: order.id,
+        },
+        () => receive(shipment, 2),
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.jobReservation).toMatchObject({
+        reservedQty: '2',
+        skipped: null,
+      });
     });
 
     it('WHEN the order needs a fraction of a piece THEN the receipt succeeds and only whole pieces are reserved', async () => {

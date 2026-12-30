@@ -38,7 +38,11 @@ import type {
   DirectReceiptLineDto,
   DirectReceiptResponseDto,
 } from './direct-receipt.dto.js';
-import { reserveForJob, type JobPart } from './direct-receipt.job.js';
+import {
+  lockJobTasks,
+  reserveForJob,
+  type JobPart,
+} from './direct-receipt.job.js';
 
 const IDEMPOTENCY_TARGET = 'direct-receipt';
 
@@ -246,6 +250,10 @@ export class DirectReceiptService {
     context: BookingContext,
   ): Promise<DirectReceiptResponseDto> {
     const { tenantId, siteId } = context;
+    const { workshopOrderId } = context.dto;
+    if (workshopOrderId) {
+      await lockJobTasks(tx, { tenantId, siteId, workshopOrderId });
+    }
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
     await this.assertOrderable(tx, context);
     const split = await this.splitLines(tx, context);
