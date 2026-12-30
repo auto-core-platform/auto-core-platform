@@ -12,6 +12,12 @@ describe('A site lock lets the document of another request in (e2e)', () => {
 
   beforeAll(async () => {
     suite = await setupAccountingInvoiceSuite('site-lock-strength');
+    // The row whose numbers both requests take; otherwise the first number creates it.
+    await suite.tenantPrisma.financeSettings.upsert({
+      where: { tenant_id: suite.tenant.tenantId },
+      update: {},
+      create: { tenant_id: suite.tenant.tenantId },
+    });
   });
 
   afterAll(async () => {
