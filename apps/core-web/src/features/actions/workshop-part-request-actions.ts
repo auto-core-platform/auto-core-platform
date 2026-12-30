@@ -1,4 +1,4 @@
-import { Ban, Link2, PackageCheck, PackageOpen, Replace, Undo2 } from 'lucide-react'
+import { Ban, Link2, PackageCheck, PackageOpen, Replace, SearchX, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks, canPickWorkshopParts } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -133,6 +133,31 @@ export function createWorkshopPartLineTakeFromStockAction(
       label: entry.label,
       icon: PackageOpen,
       run: (_record, context) => context.takeFromStock(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineNotFoundActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineNotFound}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Nicht gefunden": pick the part that is missing from its bin (AUT-4108). */
+export function createWorkshopPartLineNotFoundAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { reportNotFound: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineNotFound,
+    kind: 'run',
+    label: state.label,
+    icon: SearchX,
+    isAllowed: canPickWorkshopParts,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineNotFoundActionId(entry.lineItemId),
+      label: entry.label,
+      icon: SearchX,
+      run: (_record, context) => context.reportNotFound(entry.lineItemId),
     })),
     run: () => {},
   }

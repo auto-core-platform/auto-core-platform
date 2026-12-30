@@ -484,6 +484,11 @@
         "reason": {
           "noItems": "Add lines first",
           "partsMissing": "Parts are missing",
+          "lines": {
+            "conflict": "Resolve the conflict in the lines first",
+            "failed": "The lines are not saved",
+            "invalid": "Correct the lines first"
+          },
           "supplyUnknown": "Parts status not loaded",
           "amountUnknown": "Open amount not loaded",
           "notSent": "The supplier order has not been sent yet",

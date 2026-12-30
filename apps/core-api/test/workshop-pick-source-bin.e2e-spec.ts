@@ -1,10 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import {
-  createWorkshopInvoicingSuite,
-  createWorkshopVehicle,
-} from './helpers/workshop-invoicing-suite.js';
+import { createWorkshopInvoicingSuite } from './helpers/workshop-invoicing-suite.js';
+import { createPendingPickLine } from './helpers/workshop-pick-line.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { resolveTestMainSiteId } from './tenant-test-utils.js';
 
@@ -56,44 +54,13 @@ describe('Pick from a chosen bin (AUT-4086) (e2e)', () => {
     stock: Partial<Record<keyof typeof bins, number>>,
   ) {
     const stamp = `${Date.now()}-${(sequence += 1)}`;
-    const order = await prisma.workshopOrder.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        order_number: `BIN-${stamp}`,
-        status: 'IN_PROGRESS',
-        customer_id: customerId,
-        vehicle_id: await createWorkshopVehicle(prisma, customerId),
-      },
-    });
-    const task = await prisma.workshopTask.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_order_id: order.id,
-        title: 'Brakes',
-      },
-    });
-    const item = await prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: `PK-SPLIT-${stamp}`,
-        name: 'Split part',
-        cost_price: 10,
-        retail_price: 20,
-      },
-    });
-    const line = await prisma.workshopTaskLineItem.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_task_id: task.id,
-        type: 'PART',
-        part_execution_status: 'PENDING_PICK',
-        item_no: item.sku,
-        description: item.name,
-        quantity: 2,
-        unit_price: 20,
-        catalog_item_id: item.id,
-      },
+    const { order, item, line } = await createPendingPickLine(prisma, {
+      tenantId,
+      siteId,
+      customerId,
+      orderNumber: `BIN-${stamp}`,
+      sku: `PK-SPLIT-${stamp}`,
+      partName: 'Split part',
     });
     for (const [bin, quantity] of Object.entries(stock)) {
       await prisma.inventoryStock.create({

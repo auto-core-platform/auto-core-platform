@@ -126,6 +126,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       })
     })
 
+    // AUT-4142: the header search also asks for appointments outside the shown range; none by default.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/search'), (route) =>
+      route.fulfill({ json: { visibleOrderIds: [], hits: [], hasMore: false } }),
+    )
+
     await mockEmptyPayerProposal(page)
     // AUT-3682: the create sheet asks for the chosen vehicle's open notices; none unless a test overrides it.
     await page.route(/\/api\/vehicles\/[^/]+\/notices(\?.*)?$/, (route) => route.fulfill({ json: { data: [], open_count: 0 } }))
@@ -397,6 +402,54 @@ test.describe('Blueprint: Workshop Planner', () => {
     await search.fill('zzz')
     await expect(page.getByTestId('planner-booking-search-count')).toHaveText(P.search.none)
     await testInfo.attach('aut-2082-search-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4142: WHEN March is shown THEN a January appointment is found, listed and jumped to at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const january: PlannerBooking = {
+      ...layoutBooking('0051', '2026-01-12', '07:00', '08:00'),
+      bayId: BAY_ID,
+      customer: { id: 'c-51', displayName: 'Lena Winkler' },
+      vehicle: { id: 'veh-51', make: 'VW', model: 'Golf', year: 2020, plate: 'W-10222T' },
+    }
+    await openLayout(page, 'week', [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), async (route) => {
+      const from = new URL(route.request().url()).searchParams.get('from') ?? ''
+      await route.fulfill({ json: { ...mockPlanner, bays: [mockBay], bookings: from.startsWith('2026-01-1') ? [january] : [] } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/search'), (route) => {
+      const inJanuary = (new URL(route.request().url()).searchParams.get('from') ?? '').startsWith('2026-01-1')
+      const hit = {
+        orderId: '0051',
+        orderNumber: january.orderNumber,
+        scheduledStartAt: january.scheduledStartAt,
+        customerName: 'Lena Winkler',
+        plate: 'W-10222T',
+        vehicleName: 'VW Golf',
+        reportedIssue: 'Bremsen quietschen',
+        onPlanner: true,
+      }
+      return route.fulfill({ json: { visibleOrderIds: inJanuary ? ['0051'] : [], hits: inJanuary ? [] : [hit], hasMore: false } })
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-03-09')
+
+    await page.getByTestId('planner-booking-search').fill('winkler')
+    const hit = page.getByRole('link', { name: /12\.01\..*08:00, Lena Winkler, W-10222T/ })
+    await expect(hit).toBeInViewport({ ratio: 1 })
+    await expectNoPageOverflow(page)
+    await testInfo.attach('aut-4142-search-other-week-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await hit.click()
+
+    await expect(page).toHaveURL(/date=2026-01-12/)
+    const card = page.getByTestId('planner-booking-0051')
+    await expect(card).toBeInViewport()
+    await expect(card).toHaveClass(/ring-primary/)
+    await expect(page.getByTestId('planner-booking-search-hits')).toHaveCount(0)
+    await testInfo.attach('aut-4142-jumped-to-card-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   const overlapWarning = (orderId: string) => ({

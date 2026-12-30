@@ -22,6 +22,11 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
+import type {
+  PlannerSearchQueryDto,
+  PlannerSearchResponseDto,
+} from './dto/workshop-planner-search.dto.js';
+import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
@@ -252,6 +257,22 @@ export class WorkshopPlannerService {
       tyreSetsByVehicle,
       now,
     });
+  }
+
+  /** AUT-4142: appointments of the active site matching the planner search, in and outside the shown range. */
+  async search(
+    query: PlannerSearchQueryDto,
+  ): Promise<PlannerSearchResponseDto> {
+    const range = parsePlannerRange(query);
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    return searchPlannerAppointments(
+      this.prisma,
+      { tenantId, siteId },
+      { query: query.q, range, now: new Date() },
+    );
   }
 
   /** AUT-3923: who was accepted within the range, for the intake page. */

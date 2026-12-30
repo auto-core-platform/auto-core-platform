@@ -63,6 +63,10 @@ import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dt
 import { WorkshopPartSuccessorsResponseDto } from './dto/workshop-part-successors.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
+import {
+  PickNotFoundResponseDto,
+  ReportPickNotFoundDto,
+} from './dto/pick-not-found.dto.js';
 import * as task from './workshop-task.service.js';
 import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
@@ -381,6 +385,22 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('releaseOrderedPickLine');
     return this.pickPartsService.releaseOrderedLine(orderId, lineId);
+  }
+
+  @Post('orders/:id/pick-lines/:lineId/not-found')
+  @ApiOperation({ operationId: 'WorkshopController_reportPickNotFound' })
+  @ApiCreatedResponse({
+    description:
+      'Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount.',
+    type: PickNotFoundResponseDto,
+  })
+  reportPickNotFound(
+    @Param('id') orderId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ReportPickNotFoundDto,
+  ) {
+    this.logAction('reportPickNotFound');
+    return this.pickPartsService.reportNotFound(orderId, lineId, dto);
   }
 
   @Post('orders/:id/pick-box-returned')
