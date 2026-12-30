@@ -193,6 +193,7 @@ export async function refreshDraftClaimLinks(
   }
   const claimId = onlyClaim(next.map((entry) => entry.claimId));
   if ((invoice.warranty_claim_id ?? null) === claimId) return;
+  invoice.warranty_claim_id = claimId;
   await tx.invoice.updateMany({
     where: { id: invoice.id, tenant_id: tenantId },
     data: { warranty_claim_id: claimId },

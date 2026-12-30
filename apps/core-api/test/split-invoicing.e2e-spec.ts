@@ -1313,6 +1313,58 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
       });
     });
 
+    /** A warranty draft already linked to a claim of its one line. */
+    async function draftWithClaim() {
+      const orderId = await completedOrder([
+        { costBearer: 'WARRANTY', unitPrice: 100 },
+      ]);
+      const [line] = await linesOf(orderId);
+      const claimId = await claimFor(orderId, [line.id]);
+      const draft = await createDraft(orderId).expect(201);
+      return { orderId, lineId: line.id, claimId, draftId: draft.body.id };
+    }
+
+    const snapshotOf = async (invoiceId: string) =>
+      (await prisma.invoice.findFirstOrThrow({ where: { id: invoiceId } }))
+        .snapshot as {
+        warranty_claims?: Array<{ id: string }>;
+        items: Array<{ warranty_claim_id?: string }>;
+      };
+
+    it('AUT-4228: a claim replaced after the draft is not on the issued document', async () => {
+      const { orderId, lineId, claimId, draftId } = await draftWithClaim();
+      await prisma.warrantyClaim.update({
+        where: { id: claimId },
+        data: { status: 'CLOSED' },
+      });
+      const nextClaimId = await claimFor(orderId, [lineId]);
+
+      await issue(draftId);
+
+      const snapshot = await snapshotOf(draftId);
+      expect(snapshot.warranty_claims?.map((claim) => claim.id)).toEqual([
+        nextClaimId,
+      ]);
+      expect(snapshot.items[0].warranty_claim_id).toBe(nextClaimId);
+    });
+
+    it('AUT-4228: a line removed from its claim after the draft issues without the claim', async () => {
+      const { orderId, claimId, draftId } = await draftWithClaim();
+      await asAdmin(
+        api().patch(
+          `/api/workshop/orders/${orderId}/warranty-claims/${claimId}`,
+        ),
+      )
+        .send({ lineItemIds: [] })
+        .expect(200);
+
+      await issue(draftId);
+
+      const snapshot = await snapshotOf(draftId);
+      expect(snapshot.warranty_claims).toBeUndefined();
+      expect(snapshot.items[0].warranty_claim_id).toBeUndefined();
+    });
+
     it('bills one invoice per claim when the brand asks for it, with the same sum', async () => {
       const { orderId, claims } = await twoCases();
       await brandSetting(orderId, true);

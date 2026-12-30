@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toAccess } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { Invoice } from '@/api/types'
+import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { InvoiceWarrantyClaimsCard } from './InvoiceWarrantyClaimsCard'
 
@@ -59,6 +60,16 @@ describe('InvoiceWarrantyClaimsCard (AUT-4228)', () => {
 
     expect(screen.getByText('Garantie · HER-1')).toBeInTheDocument()
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('loads the workshop texts itself instead of showing translation keys', async () => {
+    i18n.removeResourceBundle('de', 'workshop')
+
+    const { container } = show(invoice(claims))
+
+    expect(container.textContent).not.toContain('warranty.type')
+    expect(await screen.findByRole('link', { name: 'Garantie · HER-1' })).toBeInTheDocument()
+    expect(container.textContent).not.toContain('warranty.type')
   })
 
   it('shows nothing on an invoice without a claim', () => {

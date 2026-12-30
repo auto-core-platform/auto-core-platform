@@ -6,15 +6,25 @@ import type { Invoice } from '@/api/types'
 import { PageCard } from '@/components/page/PageCard'
 import { WARRANTY_CLAIM_SEARCH_PARAM } from '@/features/actions/warranty-claim-actions'
 import { warrantyClaimTypeLabel } from '@/features/workshop/warranty-claims/warranty-claim-form'
+import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 
 type InvoiceClaim = NonNullable<Invoice['warranty_claims']>[number]
 
 /** AUT-4228: the claims of the invoice with the manufacturer's reference and the lines of each. */
 export function InvoiceWarrantyClaimsCard({ invoice }: { invoice: Invoice }) {
+  if (!invoice.warranty_claims?.length) return null
+  // The claim types are workshop texts, which the invoice route does not load by itself.
+  return (
+    <LazyNamespaceContentGate namespaces={['workshop']}>
+      <ClaimsCard invoice={invoice} />
+    </LazyNamespaceContentGate>
+  )
+}
+
+function ClaimsCard({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
   const mayOpen = can(useAccess(), 'warranty_claim.read')
   const claims = invoice.warranty_claims ?? []
-  if (claims.length === 0) return null
 
   const label = (claim: InvoiceClaim) =>
     `${warrantyClaimTypeLabel(claim.type)} · ${claim.external_reference ?? t('invoices.detail.warrantyClaims.noReference')}`

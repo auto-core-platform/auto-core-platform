@@ -9,6 +9,7 @@ import {
 } from './invoice-document-references.helpers.js';
 import { descriptionWithTaxReason } from './invoice-tax-reason.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
+import { warrantyClaimsSnapshot } from './invoice-warranty-claims.js';
 
 /** With the discount hidden the unit price is line net ÷ quantity, up to four decimals; the line total stays. */
 function printedPrice(
@@ -40,7 +41,6 @@ function printedPrice(
     line_discount_value: null,
   };
 }
-import { warrantyClaimsSnapshot } from './invoice-warranty-claims.js';
 
 export type InvoiceRenderOptions = {
   /**

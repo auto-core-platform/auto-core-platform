@@ -81,6 +81,11 @@ function claimInclude(tenantId: string) {
   } satisfies Prisma.WarrantyClaimInclude;
 }
 
+/** AUT-4228: the audit trail keeps the claim itself, not the invoices that name it. */
+function toClaimAuditState(row: WarrantyClaimRow) {
+  return toWarrantyClaimResponse({ ...row, invoice_items: undefined });
+}
+
 function toDecimalOrNull(value: number | null): Prisma.Decimal | null {
   return value === null ? null : new Prisma.Decimal(value);
 }
@@ -194,7 +199,7 @@ export class WarrantyClaimService {
         );
       }
 
-      const after = toWarrantyClaimResponse(
+      const after = toClaimAuditState(
         await this.loadClaimRow(tx, tenantId, orderId, created.id),
       );
       await this.auditService.recordTenantMutation(
@@ -224,7 +229,7 @@ export class WarrantyClaimService {
       // Lock first, then read: a concurrent save of the same claim waits here and then reads its result.
       await this.lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
-      const before = toWarrantyClaimResponse(current);
+      const before = toClaimAuditState(current);
 
       // Resolve every requested value up front, so the rules run before anything is written.
       const next = {
@@ -381,7 +386,7 @@ export class WarrantyClaimService {
         submitting,
       });
 
-      const after = toWarrantyClaimResponse(
+      const after = toClaimAuditState(
         await this.loadClaimRow(tx, tenantId, orderId, claimId),
       );
       const diff = diffWarrantyClaimSnapshots(before, after);
@@ -427,7 +432,7 @@ export class WarrantyClaimService {
           action: AuditLogAction.DELETE,
           actorUserId,
           source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          before: toWarrantyClaimResponse(current),
+          before: toClaimAuditState(current),
         },
         tx,
       );
