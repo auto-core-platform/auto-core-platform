@@ -883,6 +883,58 @@ describe('Receivables API (e2e)', () => {
       expect(await rowOf(invoice.id)).not.toHaveProperty('flag');
     });
 
+    it('replaces a block for another reason only after confirmation', async () => {
+      const invoice = await createInvoice();
+      const until = addDays(today, 60);
+      await prisma.invoiceDunningState.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          invoice_id: invoice.id,
+          blocked: true,
+          block_reason: 'OTHER',
+          block_until: new Date(until),
+        },
+      });
+      const block = () =>
+        prisma.invoiceDunningState.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+        });
+      const original = {
+        blocked: true,
+        block_reason: 'OTHER',
+        block_until: new Date(until),
+      };
+
+      const refused = await flag(invoice.id)
+        .send({ kind: 'INSTALMENT_AGREEMENT', until: addDays(today, 5) })
+        .expect(409);
+      expect(refused.body.code).toBe('RECEIVABLE_FLAG_BLOCK_EXISTS');
+      await unflag(invoice.id).expect(204);
+      expect(await block()).toMatchObject(original);
+
+      await flag(invoice.id)
+        .send({ kind: 'INSTALMENT_AGREEMENT', replaceBlock: true })
+        .expect(200);
+      expect(await block()).toMatchObject({
+        block_reason: 'INSTALMENT_AGREEMENT',
+        block_until: null,
+      });
+    });
+
+    it('marks over an expired block without confirmation', async () => {
+      const invoice = await createInvoice();
+      await prisma.invoiceDunningState.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          invoice_id: invoice.id,
+          blocked: true,
+          block_reason: 'OTHER',
+          block_until: new Date(addDays(today, -1)),
+        },
+      });
+      await flag(invoice.id).send({ kind: 'COMPLAINT' }).expect(200);
+    });
+
     it('answers 403 without the right and 404 for another tenant', async () => {
       const invoice = await createInvoice();
       await flag(invoice.id, sales).send({ kind: 'COMPLAINT' }).expect(403);

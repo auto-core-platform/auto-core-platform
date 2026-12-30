@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
   RECEIVABLE_FLAG_KINDS,
@@ -28,4 +34,12 @@ export class SetReceivableFlagDto {
   @IsOptional()
   @IsCalendarDate('DATE_INVALID')
   until?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Confirms that an active dunning block for another reason is replaced.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  replaceBlock?: boolean;
 }

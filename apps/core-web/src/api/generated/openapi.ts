@@ -24654,6 +24654,8 @@ export interface components {
             note?: string | null;
             /** @description Last day the mark holds (YYYY-MM-DD). */
             until?: string | null;
+            /** @description Confirms that an active dunning block for another reason is replaced. */
+            replaceBlock?: boolean;
         };
         DashboardRevenuePeriodDto: {
             from: string;

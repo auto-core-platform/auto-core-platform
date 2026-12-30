@@ -76234,6 +76234,10 @@
             "type": "string",
             "nullable": true,
             "description": "Last day the mark holds (YYYY-MM-DD)."
+          },
+          "replaceBlock": {
+            "type": "boolean",
+            "description": "Confirms that an active dunning block for another reason is replaced."
           }
         },
         "required": [

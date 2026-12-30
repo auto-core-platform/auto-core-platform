@@ -266,6 +266,11 @@
     "de": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
     "public": false
   },
+  "RECEIVABLE_FLAG_BLOCK_EXISTS": {
+    "en": "The invoice already has a dunning block for another reason.",
+    "de": "Die Rechnung hat schon eine Mahnsperre aus anderem Grund.",
+    "public": true
+  },
   "RECEIVABLE_FLAG_UNTIL_PAST": {
     "en": "The end date must not be in the past.",
     "de": "Das Enddatum darf nicht in der Vergangenheit liegen.",

@@ -14,12 +14,14 @@ import { RECEIVABLE_FLAG_KINDS, type ReceivableFlagKind } from '@/lib/receivable
 type Props = {
   row: ReceivableRow
   isSaving: boolean
+  /** Saving would replace a dunning block for another reason: ask first. */
+  blockExists: boolean
   onSave: (input: ReceivableFlagInput) => void
   onClear: () => void
   onClose: () => void
 }
 
-export function ReceivableFlagDialog({ row, isSaving, onSave, onClear, onClose }: Props) {
+export function ReceivableFlagDialog({ row, isSaving, blockExists, onSave, onClear, onClose }: Props) {
   const { t } = useTranslation('finance')
   const [kind, setKind] = useState<ReceivableFlagKind>(row.flag?.kind ?? 'COMPLAINT')
   const [note, setNote] = useState(row.flag?.note ?? '')
@@ -59,6 +61,11 @@ export function ReceivableFlagDialog({ row, isSaving, onSave, onClear, onClose }
             <Label htmlFor='receivable-flag-until'>{t('receivables.flag.until')}</Label>
             <DateField id='receivable-flag-until' value={until} onChange={setUntil} onInvalidChange={setInvalid} />
           </div>
+          {blockExists ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {t('receivables.flag.blockExists')}
+            </p>
+          ) : null}
         </div>
         <DialogFooter>
           {row.flag ? (
@@ -78,9 +85,9 @@ export function ReceivableFlagDialog({ row, isSaving, onSave, onClear, onClose }
             className='min-h-11'
             data-action-id={ENTITY_ACTION_IDS.receivableSetFlag}
             disabled={isSaving || invalid}
-            onClick={() => onSave({ kind, note: note.trim() || null, until: until || null })}
+            onClick={() => onSave({ kind, note: note.trim() || null, until: until || null, replaceBlock: blockExists || undefined })}
           >
-            {t('receivables.flag.save')}
+            {t(blockExists ? 'receivables.flag.replaceBlock' : 'receivables.flag.save')}
           </Button>
         </DialogFooter>
       </DialogContent>

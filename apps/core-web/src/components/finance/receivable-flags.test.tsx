@@ -91,6 +91,21 @@ describe('marking open items (AUT-4209)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
+  it('asks before replacing a dunning block for another reason', async () => {
+    state.fetch
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: 'RECEIVABLE_FLAG_BLOCK_EXISTS' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+    wrap(<Harness item={row()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'RE-1001 kennzeichnen' }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(copy.blockExists)
+    expect(state.error).not.toHaveBeenCalled()
+    expect(JSON.parse(state.fetch.mock.calls[0][1].body)).not.toHaveProperty('replaceBlock')
+    fireEvent.click(screen.getByRole('button', { name: copy.replaceBlock }))
+    await waitFor(() => expect(state.success).toHaveBeenCalledWith(copy.saved))
+    expect(JSON.parse(state.fetch.mock.calls[1][1].body)).toMatchObject({ replaceBlock: true })
+  })
+
   it('offers one Cmd+K entry per row, removing only for marked ones', () => {
     const [set, clear] = createReceivableFlagActions(i18n.getFixedT(null, 'finance'))
     const rows = [row(), { ...marked, id: 'bbbb-2' }]

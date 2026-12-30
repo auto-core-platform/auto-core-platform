@@ -2766,7 +2766,9 @@
       "kinds": {
         "COMPLAINT": "Strittig",
         "INSTALMENT_AGREEMENT": "Ratenzahlung"
-      }
+      },
+      "blockExists": "Andere Mahnsperre aktiv. Ersetzen? Sie endet dann mit dem Kennzeichen.",
+      "replaceBlock": "Sperre ersetzen"
     }
   },
   "customerCredit": {

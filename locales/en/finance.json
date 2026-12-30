@@ -2766,7 +2766,9 @@
       "kinds": {
         "COMPLAINT": "Disputed",
         "INSTALMENT_AGREEMENT": "Instalments"
-      }
+      },
+      "blockExists": "Another dunning block is active. Replace it? It then ends with the mark.",
+      "replaceBlock": "Replace block"
     }
   },
   "customerCredit": {
