@@ -1,4 +1,5 @@
 import type { CustomerTransferCandidate } from '@/api/useCustomerTransfer'
+import { roundCents } from '@/lib/money'
 import {
   amountBlocker,
   readAmountCents,
@@ -9,7 +10,7 @@ import {
 /** Typed share per invoice id; a missing or empty one books nothing on that invoice. */
 export type TransferShares = Record<string, string>
 
-const openCents = (candidate: CustomerTransferCandidate) => Math.round(Number(candidate.outstanding) * 100)
+const openCents = (candidate: CustomerTransferCandidate) => roundCents(Number(candidate.outstanding))
 
 const totalOpenCents = (candidates: CustomerTransferCandidate[]) =>
   candidates.reduce((sum, candidate) => sum + openCents(candidate), 0)

@@ -175,7 +175,7 @@ export function CustomerTransferDialog({ customer, onClose }: { customer: Paying
           <>
             <div className="flex items-center gap-1 text-sm text-muted-foreground">
               <span className="min-w-0 break-words">{customer.name}</span>
-              <InfoHint label={t('receivables.customerPayment.hintLabel')}>{t('receivables.customerPayment.hint')}</InfoHint>
+              <InfoHint label={t('receivables.customerPayment.hintLabel')}>{t('receivables.customerPayment.info')}</InfoHint>
             </div>
             <CustomerTransferBody key={customer.id} customerId={customer.id} onDone={onClose} />
           </>

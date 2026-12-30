@@ -2695,7 +2695,7 @@
       "retry": "Reload",
       "empty": "No open invoices at this location.",
       "hintLabel": "About the split",
-      "hint": "The oldest due date is proposed first. Only invoices of the active location count.",
+      "info": "The oldest due date is proposed first. Only invoices of the active location count.",
       "shares": "Split over invoices",
       "invoiceMeta": "Due {{date}} · Open {{amount}}",
       "distributed": "Split: {{sum}} of {{total}}",

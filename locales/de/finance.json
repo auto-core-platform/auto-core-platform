@@ -2695,7 +2695,7 @@
       "retry": "Erneut laden",
       "empty": "Keine offenen Rechnungen an diesem Standort.",
       "hintLabel": "Hinweis zur Verteilung",
-      "hint": "Vorgeschlagen wird die älteste Fälligkeit zuerst. Es zählen nur Rechnungen des aktiven Standorts.",
+      "info": "Vorgeschlagen wird die älteste Fälligkeit zuerst. Es zählen nur Rechnungen des aktiven Standorts.",
       "shares": "Verteilung auf Rechnungen",
       "invoiceMeta": "Fällig {{date}} · Offen {{amount}}",
       "distributed": "Verteilt: {{sum}} von {{total}}",

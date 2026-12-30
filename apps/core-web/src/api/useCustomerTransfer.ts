@@ -22,7 +22,7 @@ export function useCustomerTransferCandidates(customerId: string) {
   const digest = useScopeContextDigest()
   const ready = useScopeContextReady()
   return useQuery<CustomerTransferCandidate[]>({
-    queryKey: [...receivablesKeys.all, 'transfer-candidates', customerId, digest ?? 'default'],
+    queryKey: receivablesKeys.transferCandidates(customerId, digest),
     enabled: ready,
     refetchOnMount: 'always',
     queryFn: async ({ signal }) => {
