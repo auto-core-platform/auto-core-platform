@@ -79,6 +79,26 @@ describe('closingPayload', () => {
     expect(payload.head.last_transaction_export_id).toBe('movement-2');
   });
 
+  it('WHEN a movement has no document THEN the list of references is left out, because the provider refuses an empty one', () => {
+    const [first, second] = build([
+      movement(1),
+      movement(2, {
+        lines: [
+          {
+            ...movement(2).lines[0],
+            business_case: 'GELDTRANSIT',
+            invoice: null,
+          },
+        ],
+      }),
+    ]).transactions;
+
+    expect(first.head.references).toHaveLength(1);
+    expect(JSON.parse(JSON.stringify(second.head))).not.toHaveProperty(
+      'references',
+    );
+  });
+
   it('WHEN an expense carries 19 % THEN gross, net and VAT add up', () => {
     const [expense] = build([
       movement(1, {

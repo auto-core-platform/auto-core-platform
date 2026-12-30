@@ -1,3 +1,4 @@
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -217,6 +218,54 @@ describe('Workshop estimates (e2e)', () => {
       total_tax: '32.00',
       total_gross: '192.00',
     });
+  });
+
+  it('saves lines while a later task is in work without holding the order row meanwhile', async () => {
+    const { orderId } = await createOrderWithLabor(2, 80);
+    await addSecondLaborLine(orderId);
+    const tasks = await prisma.workshopTask.findMany({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+
+    // A mechanic action holds the later task, then takes the order row. The save locks all tasks of the order for the
+    // total cap. `NOWAIT` instead of a deadlock: it fails at once when the waiting save already holds the order row.
+    let pending: Promise<request.Response> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM workshop_tasks
+          WHERE tenant_id = ${tenantId} AND id = ${tasks[1].id}
+          FOR UPDATE`;
+        pending = api()
+          .patch(
+            `/api/workshop/orders/${orderId}/tasks/${tasks[0].id}/line-items`,
+          )
+          .set(adminAuth())
+          .send({
+            expectedLineItemsVersion: 1,
+            items: [
+              {
+                type: 'LABOR',
+                itemNo: 'LAB-OIL',
+                description: 'Ölwechsel',
+                qty: 3,
+                unitPrice: 80,
+              },
+            ],
+          })
+          .then((response) => response);
+        await waitForBlockedLock(basePrisma);
+        await tx.$queryRaw`
+          SELECT id FROM workshop_orders
+          WHERE tenant_id = ${tenantId} AND id = ${orderId}
+          FOR UPDATE NOWAIT`;
+      },
+      { timeout: 20_000 },
+    );
+
+    expect((await pending!).status).toBe(200);
   });
 
   it('emits an ESTIMATE realtime event with entityId and siteId on create, send and follow-up, without amounts (AUT-2530)', async () => {

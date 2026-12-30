@@ -21,6 +21,10 @@ import {
   RECEIVABLE_BUCKETS,
   type ReceivableBucket,
 } from './receivables-bucket.js';
+import {
+  RECEIVABLE_FLAG_KINDS,
+  type ReceivableFlagKind,
+} from './receivables-flag.js';
 import { MAX_DUNNING_LEVEL } from '../dunning/dunning.constants.js';
 import { ReceivableContactDto } from './receivable-contact.dto.js';
 
@@ -107,6 +111,15 @@ export class ReceivablesFilterQueryDto {
   search?: string;
 
   @ApiPropertyOptional({
+    enum: RECEIVABLE_FLAG_KINDS,
+    enumName: 'ReceivableFlagKind',
+    description: 'Only items marked as disputed or as instalments.',
+  })
+  @IsOptional()
+  @IsIn(RECEIVABLE_FLAG_KINDS)
+  flag?: ReceivableFlagKind;
+
+  @ApiPropertyOptional({
     minimum: 1,
     maximum: MAX_DUNNING_LEVEL,
     description: 'Dunning level; ignored while dunning is off.',
@@ -174,6 +187,17 @@ export class ListReceivablesQueryDto extends ReceivablesPagedQueryDto {
 
 export class ListReceivableCustomersQueryDto extends ReceivablesPagedQueryDto {}
 
+export class ReceivableFlagDto {
+  @ApiProperty({
+    enum: RECEIVABLE_FLAG_KINDS,
+    enumName: 'ReceivableFlagKind',
+  })
+  kind!: ReceivableFlagKind;
+  @ApiProperty({ type: String, nullable: true }) note!: string | null;
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-31' })
+  until!: string | null;
+}
+
 export class ReceivableRowDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ type: String, nullable: true }) invoiceNumber!: string | null;
@@ -213,6 +237,11 @@ export class ReceivableRowDto {
       'A cancelled order: this customer credit still has to be paid back.',
   })
   payoutOpen!: boolean;
+  @ApiPropertyOptional({
+    type: () => ReceivableFlagDto,
+    description: 'Active mark of the item; absent without one.',
+  })
+  flag?: ReceivableFlagDto;
   @ApiPropertyOptional({
     description:
       'Level of the last sent notice (0 = none); only while dunning is on.',
@@ -280,6 +309,11 @@ export class ReceivablesSummaryDto {
   referenceDate!: string;
   @ApiProperty({ example: '0.00' }) totalOutstanding!: string;
   @ApiProperty({ example: '0.00' }) totalOverdue!: string;
+  @ApiProperty({
+    example: '0.00',
+    description: 'Disputed share of the total outstanding amount.',
+  })
+  totalDisputed!: string;
   @ApiProperty({
     description: 'Open invoices only; credit rows are not counted.',
   })

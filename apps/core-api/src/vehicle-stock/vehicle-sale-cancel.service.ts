@@ -107,6 +107,8 @@ export class VehicleSaleCancelService {
     );
 
     const done = await this.prisma.$transaction(async (tx) => {
+      // Crediting a down payment takes the finance settings next. The weaker lock lets foreign key checks of
+      // inserts pass that already hold them.
       await lockSitesAndAssertActive(
         tx,
         tenantId,

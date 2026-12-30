@@ -33,6 +33,12 @@ When bank reconciliation is on for the tenant, **Match in bank reconciliation** 
 Credit notes and payments are not listed here as their own overdue documents. They reduce **Open**. A row is overdue only after its due date; otherwise **Days overdue** is a dash and the age is **Not due**.
 </Warning>
 
+## Disputed and instalments
+
+In the **Mark** column, **Mark** sets an item to **Disputed** or **Instalments**, optionally with a **Note** and **Valid until** (also via Ctrl+K). **Edit** changes or removes the mark. It lapses after its end date. The **Mark** filter shows only these items, **Of which disputed** names the disputed share of the open total.
+
+The mark is also a [dunning block](/en/workflows/dunning) of the invoice: the item is not dunned. It changes neither the open amount nor the due date. If the invoice already has a dunning block for another reason, the dialog asks before replacing it.
+
 ## One payment for several invoices
 
 When a customer transfers one amount for several invoices, choose **Record payment**: in the customer's row on the **Customers** tab, or above the list when it is filtered to one customer (also via Ctrl+K). Enter **Amount (EUR)**, **Date** and **Reference** once. ACP proposes the split, oldest due date first; you can change the shares. **Record** is available once the shares add up to the amount. All shares are booked or none. The invoices of the active location are offered. Reverse a single share on its invoice if needed.

@@ -12407,6 +12407,15 @@
             }
           },
           {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
             "name": "followUpDue",
             "required": false,
             "in": "query",
@@ -12605,6 +12614,15 @@
               "minimum": 1,
               "maximum": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
             }
           },
           {
@@ -12822,6 +12840,15 @@
               "minimum": 1,
               "maximum": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
             }
           },
           {
@@ -13087,6 +13114,15 @@
             }
           },
           {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
             "name": "followUpDue",
             "required": false,
             "in": "query",
@@ -13153,6 +13189,67 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/{invoiceId}/flag": {
+      "put": {
+        "operationId": "ReceivableFlagController_set",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReceivableFlagDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableFlagDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      },
+      "delete": {
+        "operationId": "ReceivableFlagController_clear",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -75941,6 +76038,39 @@
           "DAYS_91_PLUS"
         ]
       },
+      "ReceivableFlagKind": {
+        "type": "string",
+        "enum": [
+          "COMPLAINT",
+          "INSTALMENT_AGREEMENT"
+        ]
+      },
+      "ReceivableFlagDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31"
+          }
+        },
+        "required": [
+          "kind",
+          "note",
+          "until"
+        ]
+      },
       "ReceivableRowDto": {
         "type": "object",
         "properties": {
@@ -76050,6 +76180,14 @@
           "payoutOpen": {
             "type": "boolean",
             "description": "A cancelled order: this customer credit still has to be paid back."
+          },
+          "flag": {
+            "description": "Active mark of the item; absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagDto"
+              }
+            ]
           },
           "dunningLevel": {
             "type": "number",
@@ -76367,6 +76505,11 @@
             "type": "string",
             "example": "0.00"
           },
+          "totalDisputed": {
+            "type": "string",
+            "example": "0.00",
+            "description": "Disputed share of the total outstanding amount."
+          },
           "invoiceCount": {
             "type": "number",
             "description": "Open invoices only; credit rows are not counted."
@@ -76400,6 +76543,7 @@
           "referenceDate",
           "totalOutstanding",
           "totalOverdue",
+          "totalDisputed",
           "invoiceCount",
           "nonEurInvoiceCount",
           "totalCustomerCredit",
@@ -76575,6 +76719,35 @@
         },
         "required": [
           "method"
+        ]
+      },
+      "SetReceivableFlagDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day the mark holds (YYYY-MM-DD)."
+          },
+          "replaceBlock": {
+            "type": "boolean",
+            "description": "Confirms that an active dunning block for another reason is replaced."
+          }
+        },
+        "required": [
+          "kind"
         ]
       },
       "CustomerStatementEntryDto": {

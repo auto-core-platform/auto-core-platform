@@ -3,6 +3,7 @@ import {
   getSharedRuntimePool,
   releaseSharedRuntimePool,
   resetSharedRuntimePool,
+  sharedRuntimePoolStats,
 } from './shared-pg-pool.js';
 
 describe('getSharedRuntimePool', () => {
@@ -48,6 +49,20 @@ describe('getSharedRuntimePool', () => {
 
     await releaseSharedRuntimePool();
     expect(end).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the numbers without opening the pool or becoming an owner', async () => {
+    process.env.DATABASE_URL = 'postgresql://direct:5432/core';
+
+    expect(sharedRuntimePoolStats()).toBeUndefined();
+
+    const pool = getSharedRuntimePool();
+    const end = jest.spyOn(pool, 'end');
+    expect(sharedRuntimePoolStats()).toEqual({ total: 0, idle: 0, waiting: 0 });
+
+    await releaseSharedRuntimePool();
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(sharedRuntimePoolStats()).toBeUndefined();
   });
 });
 

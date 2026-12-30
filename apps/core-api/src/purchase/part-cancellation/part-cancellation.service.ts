@@ -35,10 +35,7 @@ import type {
 } from '../dto/part-cancellation.dto.js';
 import { loadSettings } from '../order-file/order-file.loader.js';
 import { deliverPurchaseEmail } from '../purchase-email.js';
-import {
-  lockPurchaseOrderHeader,
-  lockPurchaseOrderItems,
-} from '../purchase-lock.helpers.js';
+import { lockPurchaseOrderForChange } from '../purchase-order-locks.js';
 import { PURCHASE_ORDER_SEND_ERROR_CODES as SEND_CODES } from '../purchase-order-send.constants.js';
 import { removeOpenQuantity } from './part-cancellation.apply.js';
 import { removeDraftLine } from './part-cancellation.draft-lines.js';
@@ -504,8 +501,12 @@ export class PartCancellationService {
     scope: Scope,
     item: CancellationItem,
   ): Promise<CancellationItem> {
-    await lockPurchaseOrderHeader(tx, scope.tenantId, item.purchase_order_id);
-    await lockPurchaseOrderItems(tx, scope.tenantId, [item.id]);
+    await lockPurchaseOrderForChange(
+      tx,
+      scope.tenantId,
+      item.purchase_order_id,
+      [item.id],
+    );
     return this.item(tx, scope, item.id);
   }
 

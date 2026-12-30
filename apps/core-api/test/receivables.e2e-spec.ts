@@ -842,6 +842,155 @@ describe('Receivables API (e2e)', () => {
     await get('', { search: 'RE-SEARCH' }, sales).expect(403);
   });
 
+  describe('AUT-4209 mark as disputed or instalments', () => {
+    const flag = (id: string, auth = admin) =>
+      request(app.getHttpServer())
+        .put(`${BASE}/${id}/flag`)
+        .set('Authorization', auth);
+    const unflag = (id: string, auth = admin) =>
+      request(app.getHttpServer())
+        .delete(`${BASE}/${id}/flag`)
+        .set('Authorization', auth);
+    const rowOf = async (id: string) =>
+      (await rows()).find((row) => row.id === id);
+    const disputed = async () =>
+      Number((await get('/summary').expect(200)).body.totalDisputed);
+
+    beforeAll(async () => {
+      const { id } = await base.user.findUniqueOrThrow({
+        where: { firebaseUid: `e2e-accounting-${tenant.tenantId}` },
+        select: { id: true },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: id,
+          site_id: fixture.site.id,
+          is_active: true,
+        },
+      });
+    });
+
+    it('sets, lists, filters, sums and removes a mark while dunning is off', async () => {
+      const invoice = await createInvoice({ gross: 250, overdueDays: 10 });
+      const before = await disputed();
+      const until = addDays(today, 30);
+      const set = await flag(invoice.id, accounting)
+        .send({ kind: 'COMPLAINT', note: '  Lackschaden  ', until })
+        .expect(200);
+      expect(set.body).toEqual({
+        kind: 'COMPLAINT',
+        note: 'Lackschaden',
+        until,
+      });
+      expect(await rowOf(invoice.id)).toMatchObject({ flag: set.body });
+      const filtered = await rows({ flag: 'COMPLAINT' });
+      expect(filtered.map((row) => row.id)).toEqual([invoice.id]);
+      expect(await rows({ flag: 'INSTALMENT_AGREEMENT' })).toEqual([]);
+      expect((await disputed()) - before).toBe(250);
+
+      await unflag(invoice.id, accounting).expect(204);
+      expect(await rowOf(invoice.id)).not.toHaveProperty('flag');
+      expect(await rows({ flag: 'COMPLAINT' })).toEqual([]);
+      expect(await disputed()).toBe(before);
+      const audit = await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          entity_type: 'InvoiceDunningState',
+          source: 'finance.receivables.flag',
+        },
+      });
+      expect(audit).toHaveLength(2);
+      expect(JSON.stringify(audit)).not.toContain('Lackschaden');
+    });
+
+    it('does not count instalments as disputed and drops a mark after its end date', async () => {
+      const invoice = await createInvoice({ gross: 90 });
+      const before = await disputed();
+      await flag(invoice.id).send({ kind: 'INSTALMENT_AGREEMENT' }).expect(200);
+      expect(await disputed()).toBe(before);
+      await prisma.invoiceDunningState.updateMany({
+        where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+        data: { block_until: new Date(addDays(today, -1)) },
+      });
+      expect(await rowOf(invoice.id)).not.toHaveProperty('flag');
+    });
+
+    it('refuses a past end date and an unknown kind', async () => {
+      const invoice = await createInvoice();
+      const past = await flag(invoice.id)
+        .send({ kind: 'COMPLAINT', until: addDays(today, -1) })
+        .expect(422);
+      expect(past.body.code).toBe('RECEIVABLE_FLAG_UNTIL_PAST');
+      await flag(invoice.id).send({ kind: 'OTHER' }).expect(400);
+      await flag(invoice.id).send({}).expect(400);
+      expect(await rowOf(invoice.id)).not.toHaveProperty('flag');
+    });
+
+    it('replaces a block for another reason only after confirmation', async () => {
+      const invoice = await createInvoice();
+      const until = addDays(today, 60);
+      await prisma.invoiceDunningState.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          invoice_id: invoice.id,
+          blocked: true,
+          block_reason: 'OTHER',
+          block_until: new Date(until),
+        },
+      });
+      const block = () =>
+        prisma.invoiceDunningState.findFirstOrThrow({
+          where: { tenant_id: tenant.tenantId, invoice_id: invoice.id },
+        });
+      const original = {
+        blocked: true,
+        block_reason: 'OTHER',
+        block_until: new Date(until),
+      };
+
+      const refused = await flag(invoice.id)
+        .send({ kind: 'INSTALMENT_AGREEMENT', until: addDays(today, 5) })
+        .expect(409);
+      expect(refused.body.code).toBe('RECEIVABLE_FLAG_BLOCK_EXISTS');
+      await unflag(invoice.id).expect(204);
+      expect(await block()).toMatchObject(original);
+
+      await flag(invoice.id)
+        .send({ kind: 'INSTALMENT_AGREEMENT', replaceBlock: true })
+        .expect(200);
+      expect(await block()).toMatchObject({
+        block_reason: 'INSTALMENT_AGREEMENT',
+        block_until: null,
+      });
+    });
+
+    it('marks over an expired block without confirmation', async () => {
+      const invoice = await createInvoice();
+      await prisma.invoiceDunningState.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          invoice_id: invoice.id,
+          blocked: true,
+          block_reason: 'OTHER',
+          block_until: new Date(addDays(today, -1)),
+        },
+      });
+      await flag(invoice.id).send({ kind: 'COMPLAINT' }).expect(200);
+    });
+
+    it('answers 403 without the right and 404 for another tenant', async () => {
+      const invoice = await createInvoice();
+      await flag(invoice.id, sales).send({ kind: 'COMPLAINT' }).expect(403);
+      await unflag(invoice.id, sales).expect(403);
+      await flag(invoice.id, otherAdmin)
+        .send({ kind: 'COMPLAINT' })
+        .expect(404);
+      await unflag(invoice.id, otherAdmin).expect(404);
+      expect(await rowOf(invoice.id)).not.toHaveProperty('flag');
+    });
+  });
+
   describe('AUT-4207 collection calls', () => {
     const record = (
       customerId: string,

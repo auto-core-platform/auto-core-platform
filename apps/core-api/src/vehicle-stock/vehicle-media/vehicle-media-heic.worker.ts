@@ -18,7 +18,11 @@ type HeicDecodeModule = {
   default: { all: (input: { buffer: Uint8Array }) => Promise<HeicImage[]> };
 };
 
-export type HeicWorkerRequest = { bytes: Buffer; maxPixels: number };
+export type HeicWorkerRequest = {
+  bytes: Buffer;
+  maxPixels: number;
+  maxEdge: number;
+};
 export type HeicWorkerResponse =
   | { type: 'result'; bytes: Buffer }
   | { type: 'error'; reason: 'too_many_pixels' | 'unreadable' };
@@ -27,7 +31,11 @@ process.once('message', (message: HeicWorkerRequest) => {
   void convert(message);
 });
 
-async function convert({ bytes, maxPixels }: HeicWorkerRequest): Promise<void> {
+async function convert({
+  bytes,
+  maxPixels,
+  maxEdge,
+}: HeicWorkerRequest): Promise<void> {
   try {
     // Loaded here so the message listener above is registered without delay.
     const { default: decodeHeic } = (await import(
@@ -44,6 +52,12 @@ async function convert({ bytes, maxPixels }: HeicWorkerRequest): Promise<void> {
       limitInputPixels: maxPixels,
     })
       .removeAlpha()
+      .resize({
+        width: maxEdge,
+        height: maxEdge,
+        fit: 'inside',
+        withoutEnlargement: true,
+      })
       .jpeg({ quality: 92 })
       .toBuffer();
     send({ type: 'result', bytes: jpeg });

@@ -696,6 +696,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'ReceivableFlagController.set': op(
+    'finance.dunning.block.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership', 'business_state'],
+  ),
+  'ReceivableFlagController.clear': op(
+    'finance.dunning.block.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership', 'business_state'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,

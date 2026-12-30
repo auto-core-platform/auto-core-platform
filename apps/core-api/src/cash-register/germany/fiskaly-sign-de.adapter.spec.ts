@@ -74,6 +74,8 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         'PUT /tss/tss-1/client/client-1',
         'POST /tss/tss-1/admin/logout',
       ]);
+      // Without a body the provider refuses the logout and the admin session stays open.
+      expect(fake.calls.at(-1)?.body).toEqual({});
       expect(fake.tss.get('tss-1')?.state).toBe('INITIALIZED');
       expect(fake.clients.get('client-1')?.serial_number).toBe('ACP-synthetic');
       expect(keepAdminPuk).toHaveBeenCalledWith(SIGN_DE_SECRETS.adminPuk);
@@ -162,6 +164,12 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
     beforeEach(() => adapter.setUp(register, setup));
 
     const pin = SIGN_DE_SECRETS.adminPin;
+    /** The provider refuses a logout without a body, and the adapter hides that refusal. */
+    const expectLogout = () => {
+      expect(fake.requests().at(-1)).toBe('POST /tss/tss-1/admin/logout');
+      // Not `toMatchObject`: there `{}` also matches a missing body.
+      expect(fake.calls.at(-1)?.body).toEqual({});
+    };
 
     it('reads serial number and certification id of the TSS', async () => {
       await expect(adapter.readUnit(register)).resolves.toEqual({
@@ -172,6 +180,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
 
     it('deregisters the client once, also when repeated', async () => {
       await adapter.deregisterClient(register, pin);
+      expectLogout();
       fake.calls.length = 0;
       await adapter.deregisterClient(register, pin);
 
@@ -181,6 +190,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
 
     it('disables the TSS for good, also when repeated', async () => {
       await adapter.disableUnit(register, pin);
+      expectLogout();
       fake.calls.length = 0;
       await adapter.disableUnit(register, pin);
 
@@ -203,7 +213,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         adapter.disableUnit(register, 'wrong'),
       ).rejects.toMatchObject({ kind: 'rejected', step: 'disableUnit' });
 
-      expect(fake.requests().at(-1)).toBe('POST /tss/tss-1/admin/logout');
+      expectLogout();
     });
   });
 
@@ -255,6 +265,11 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         timestampFormat: 'unixTime',
       });
       expect(finished.endedAt).toBeInstanceOf(Date);
+      // The answers to the two PUTs are enough, nothing is read again.
+      expect(fake.requests()).toEqual([
+        `PUT ${TX}?tx_revision=1`,
+        `PUT ${TX}?tx_revision=2`,
+      ]);
     });
 
     it('cancels with revision 2', async () => {
@@ -263,7 +278,21 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
       const cancelled = await adapter.cancelTransaction(register, 'tx-1');
 
       expect(cancelled.state).toBe('CANCELLED');
-      expect(fake.calls.at(-1)?.path).toBe(`${TX}?tx_revision=2`);
+      expect(fake.calls.at(-1)).toMatchObject({
+        path: `${TX}?tx_revision=2`,
+        body: {
+          state: 'CANCELLED',
+          schema: {
+            standard_v1: {
+              receipt: {
+                receipt_type: 'ABORT',
+                amounts_per_vat_rate: [],
+                amounts_per_payment_type: [],
+              },
+            },
+          },
+        },
+      });
     });
 
     it('case 7: the same request sent twice makes one signature', async () => {

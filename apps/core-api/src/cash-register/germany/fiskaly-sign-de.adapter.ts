@@ -63,6 +63,11 @@ function text(value: unknown): string | null {
   return typeof value === 'string' && value ? value : null;
 }
 
+/** The contract names a string, but the answer to a PUT carries the counter as a number. */
+function counterText(value: unknown): string | null {
+  return typeof value === 'number' ? String(value) : text(value);
+}
+
 function object(value: unknown): Body {
   return value && typeof value === 'object' ? (value as Body) : {};
 }
@@ -112,7 +117,7 @@ function transaction(
   );
   const startedAt = seconds(answer.time_start);
   const value = text(signature.value);
-  const counter = text(signature.counter);
+  const counter = counterText(signature.counter);
   if (!id || !state || !startedAt || !value || !counter) {
     throw new TseProviderError('unavailable', step);
   }
@@ -151,6 +156,17 @@ function txPath(register: TseRegisterRef, id: string): string {
 function exportPath(register: TseRegisterRef, id: string): string {
   return `${tssPath(register)}/export/${encodeURIComponent(id)}`;
 }
+
+/** A cancelled transaction needs a process type as well: `AVBelegabbruch` without amounts. */
+const ABORTED_RECEIPT: Body = {
+  standard_v1: {
+    receipt: {
+      receipt_type: 'ABORT',
+      amounts_per_vat_rate: [],
+      amounts_per_payment_type: [],
+    },
+  },
+};
 
 function receiptSchema(amounts: TseAmounts): Body {
   return {
@@ -229,6 +245,7 @@ export class FiskalySignDeAdapter implements GermanTseProvider {
         register,
         'POST',
         `${tssPath(register)}/admin/logout`,
+        {},
       ).catch(() => undefined);
     }
   }
@@ -327,7 +344,7 @@ export class FiskalySignDeAdapter implements GermanTseProvider {
         register,
         'POST',
         `${tssPath(register)}/admin/logout`,
-        undefined,
+        {},
         step,
       ).catch(() => undefined);
     }
@@ -416,6 +433,7 @@ export class FiskalySignDeAdapter implements GermanTseProvider {
       register,
       transactionId,
       'CANCELLED',
+      ABORTED_RECEIPT,
     );
   }
 

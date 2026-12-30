@@ -137,6 +137,8 @@ export class DunningBlockService {
         blocked: true,
         block_reason: block.reason,
         block_until: block.blockUntil,
+        // AUT-4209: the note belongs to the block it was written for.
+        block_note: null,
       };
       const after = await tx.invoiceDunningState.upsert({
         where: { tenant_id_invoice_id: where },
@@ -163,7 +165,12 @@ export class DunningBlockService {
       // The row stays: it carries the dunning level.
       const after = await tx.invoiceDunningState.update({
         where: { id: before.id },
-        data: { blocked: false, block_reason: null, block_until: null },
+        data: {
+          blocked: false,
+          block_reason: null,
+          block_until: null,
+          block_note: null,
+        },
       });
       await this.record(tx, 'InvoiceDunningState', after.id, invoiceId, {
         action: AuditLogAction.UPDATE,

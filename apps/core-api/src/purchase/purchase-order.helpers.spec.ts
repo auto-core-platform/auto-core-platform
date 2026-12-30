@@ -504,6 +504,7 @@ describe('purchase-order.helpers', () => {
         deleteMany: jest.fn(),
       },
       purchaseOrderItem: {
+        findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn(),
       },
     };

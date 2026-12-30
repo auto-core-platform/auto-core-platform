@@ -12,8 +12,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { resolveCurrentUser } from '../../site/site.authorization.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { assertVendorActiveForOrdering } from '../purchase-order-guards.helpers.js';
-import { lockPurchaseOrderHeader } from '../purchase-lock.helpers.js';
-import { executeMarkAsSent } from '../purchase-order-mutation.helpers.js';
+import {
+  executeMarkAsSent,
+  lockPurchaseOrderForSending,
+} from '../purchase-order-mutation.helpers.js';
 import { ORDER_FILE_ERROR_CODES as CODES } from './order-file.constants.js';
 import {
   buildFile,
@@ -454,7 +456,8 @@ export class OrderFileService {
   ): Promise<T> {
     const { tenantId, siteId, userId } = await this.actor();
     return this.prisma.$transaction(async (tx) => {
-      await lockPurchaseOrderHeader(tx, tenantId, orderId);
+      // The last confirmed file marks the order as sent in this transaction.
+      await lockPurchaseOrderForSending(tx, tenantId, siteId, orderId);
       const state = await this.load(tx, tenantId, siteId, orderId);
       const group = this.openGroup(state, settingId);
       return change({ tx, tenantId, siteId, userId, state, group });

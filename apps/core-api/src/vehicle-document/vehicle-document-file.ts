@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { processUploadImage } from '../common/media/image-processing.js';
@@ -87,7 +88,8 @@ async function toJpeg(body: Buffer): Promise<Buffer> {
   const processed = await processUploadImage(pixels, {
     main: DEFAULT_VEHICLE_MEDIA_MAIN_LIMITS,
     limitInputPixels: VEHICLE_MEDIA_MAX_INPUT_PIXELS,
-  }).catch(() => {
+  }).catch((error: unknown) => {
+    if (error instanceof ServiceUnavailableException) throw error;
     throw vehiclePhotoUnreadable();
   });
   return processed.main.bytes;
