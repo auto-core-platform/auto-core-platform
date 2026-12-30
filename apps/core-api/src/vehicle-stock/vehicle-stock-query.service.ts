@@ -1047,9 +1047,14 @@ export class VehicleStockQueryService {
 
     const updated = isLocationChange
       ? await this.prisma.$transaction(async (tx) => {
-          // Finance settings before the site lock, as on every payment write.
+          // ADR-0023 order, as at invoice issue: site, then finance settings.
+          await lockSitesAndAssertActive(
+            tx,
+            tenantId,
+            [siteId],
+            'FOR NO KEY UPDATE',
+          );
           await lockForDeposit(tx, tenantId, dto);
-          await lockSitesAndAssertActive(tx, tenantId, [siteId]);
           const actorUserId = await applyReservation(tx);
           const result = await tx.vehicle.updateMany({
             where: {

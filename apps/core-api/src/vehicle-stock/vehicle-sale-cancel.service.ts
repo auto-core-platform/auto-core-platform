@@ -107,7 +107,12 @@ export class VehicleSaleCancelService {
     );
 
     const done = await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      await lockSitesAndAssertActive(
+        tx,
+        tenantId,
+        [siteId],
+        'FOR NO KEY UPDATE',
+      );
       const actorUserId = await findAuditActorId(
         tx,
         this.tenantContext,
