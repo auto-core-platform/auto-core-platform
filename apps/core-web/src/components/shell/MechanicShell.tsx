@@ -8,7 +8,7 @@ import { GlobalSearchHost } from '@/components/global-search/GlobalSearchHost'
 import { useGlobalSearchShortcut } from '@/hooks/useGlobalSearchShortcut'
 import { MechanicPhoneNav } from '@/components/navigation/MechanicPhoneNav'
 import { InstallAppButton } from '@/components/pwa/InstallAppButton'
-import { IosInstallHintGate } from '@/components/pwa/IosInstallHintGate'
+import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { Toaster } from '@/components/ui/sonner'
 import { ActiveSiteOutlet } from './ActiveSiteGate'
 import { MechanicOfflineNotice } from './MechanicOfflineNotice'
@@ -86,7 +86,7 @@ function MechanicShellFrame({ activeTenant, userEmail, onSignOut, children }: Me
       <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
       <TyreLabelScanHost />
       <MechanicPhoneNav onOpenSearch={() => setSearchOpen(true)} onSignOut={onSignOut} />
-      <IosInstallHintGate />
+      <IosInstallHint />
       <Toaster />
     </div>
   )

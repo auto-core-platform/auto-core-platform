@@ -35,7 +35,7 @@ import { useAuth } from '@/auth/AuthProvider'
 import { useClientSessionGeneration, useClientSessionResetting } from '@/auth/client-session-reset'
 import { isFirebaseEmailLinkSignInUrl } from '@/auth/landing-demo-email-link'
 import { AdminPhoneNav } from '@/components/navigation/AdminPhoneNav'
-import { IosInstallHintGate } from '@/components/pwa/IosInstallHintGate'
+import { IosInstallHint } from '@/components/pwa/IosInstallHint'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
 import { useRouteSidebarOpen } from '@/components/navigation/sidebar-state'
 import { GlobalSearchHost } from '@/components/global-search/GlobalSearchHost'
@@ -75,15 +75,11 @@ import { MechanicAccessDeniedPage, NotFoundPage } from '@/app/lazy-app-pages'
 import { GlobalShortcutLayer } from '@/features/shortcuts/GlobalShortcutLayer'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import LoginPage from '@/pages/LoginPage'
+import { PlatformOnlyShell } from '@/components/shell/PlatformOnlyShell'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
 const LandingDemoEmailLinkCompletionPage = React.lazy(
   () => import('@/pages/LandingDemoEmailLinkCompletionPage'),
-)
-const PlatformOnlyShell = React.lazy(() =>
-  import('@/components/shell/PlatformOnlyShell').then((m) => ({
-    default: m.PlatformOnlyShell,
-  })),
 )
 const CheckInOfflinePurgeDialog = React.lazy(() =>
   import('@/features/workshop/check-in/CheckInOfflinePurgeDialog').then((m) => ({
@@ -226,7 +222,7 @@ function AppShell({
               <StaffTaskDialogGate />
               <EntityActionConfirmHost />
               <SavedViewRenameHost />
-              <IosInstallHintGate />
+              <IosInstallHint />
               <UndoEligibleEntrySessionSync />
               <GlobalShortcutLayer userKey={effectiveUserKey} />
               <AppMain />
@@ -532,11 +528,7 @@ function AuthenticatedApp() {
 
   // A super admin whose tenants are all inactive has no tenant session, but must still reach the platform area.
   if (isTenantlessPlatformRequest(sessionQuery, location.pathname)) {
-    return (
-      <React.Suspense fallback={<PageLoader />}>
-        <PlatformOnlyShell signOutUser={signOutUser} />
-      </React.Suspense>
-    )
+    return <PlatformOnlyShell signOutUser={signOutUser} />
   }
 
   const sessionGate = resolveAuthenticatedSessionGate(sessionQuery, signOutUser)
