@@ -124710,6 +124710,21 @@
             "type": "string",
             "nullable": true
           },
+          "actorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff member who recorded the event."
+          },
+          "fromPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set left, e.g. \"RL-A · V-1\"."
+          },
+          "toPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set reached, or where it was inspected."
+          },
           "previousOwnerName": {
             "type": "string",
             "description": "OWNER_CHANGED only; omitted without customer.read."

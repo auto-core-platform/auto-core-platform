@@ -1766,6 +1766,63 @@ describe('Tyre storage (e2e)', () => {
     expect(checkInCount).toBe(2);
   });
 
+  it('AUT-4176: the history names person, places and km, and records a Fach changed under Bearbeiten', async () => {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { firstName: 'Lukas', lastName: 'Lager' },
+    });
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const createRes = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set(auth)
+      .send({ customerId, label: 'History', season: 'WINTER' })
+      .expect(201);
+    const setId = createRes.body.id;
+    await setAction(setId, 'check-in', {
+      locationId: storageLocationId,
+      binLabel: 'V-1',
+    }).expect(200);
+    await setAction(setId, 'move', {
+      locationId: storageLocation2Id,
+      binLabel: 'V-2',
+      odometer: 45300,
+    }).expect(200);
+    const patch = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/tyre-sets/${setId}`)
+        .set(auth)
+        .send(body)
+        .expect(200);
+    await patch({ binLabel: 'v-3' });
+    const res = await patch({ binLabel: 'V-3', label: 'History 2' });
+
+    const codes = await tenantPrisma.storageLocation.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: [storageLocationId, storageLocation2Id] },
+      },
+      select: { id: true, code: true },
+    });
+    const code = (id: string) => codes.find((row) => row.id === id)?.code;
+    const first = `${code(storageLocationId)} · V-1`;
+    const second = `${code(storageLocation2Id)} · V-2`;
+    const third = `${code(storageLocation2Id)} · V-3`;
+    expect(res.body.events).toHaveLength(3);
+    expect(res.body.events).toMatchObject([
+      { eventType: 'MOVED', fromPlace: second, toPlace: third },
+      {
+        eventType: 'MOVED',
+        fromPlace: first,
+        toPlace: second,
+        odometer: 45300,
+      },
+      { eventType: 'CHECK_IN', fromPlace: null, toPlace: first },
+    ]);
+    for (const event of res.body.events) {
+      expect(event.actorName).toBeTruthy();
+    }
+  });
+
   describe('one-transaction create (AUT-1128)', () => {
     const fourWheels = (extra: Record<string, unknown> = {}) =>
       (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({

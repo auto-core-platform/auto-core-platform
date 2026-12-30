@@ -258,6 +258,31 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByText('Rack checked')).toBeVisible()
   })
 
+  it('names places, person and km in one line per event (AUT-4176)', async () => {
+    const base = { occurredAt: '2026-10-01T10:00:00Z', note: null }
+    state.tyreSet.events = [
+      { ...base, id: 'e-move', eventType: 'MOVED', fromPlace: 'RL-A · V-1', toPlace: 'RL-B · V-2', actorName: 'Lukas', odometer: 45300 },
+      { ...base, id: 'e-in', eventType: 'CHECK_IN', toPlace: 'RL-A · V-1', actorName: 'Sara', odometer: null },
+      { ...base, id: 'e-out', eventType: 'CHECK_OUT', fromPlace: 'RL-B · V-2', actorName: null, odometer: 46000 },
+      { ...base, id: 'e-check', eventType: 'INSPECTED', toPlace: 'RL-A', actorName: 'Eva' },
+    ]
+    renderPage()
+    const lines = await screen.findAllByTestId('tyre-set-event-line')
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'von RL-A · V-1 nach RL-B · V-2, Lukas, 45.300 km',
+      'nach RL-A · V-1, Sara',
+      'von RL-B · V-2, 46.000 km',
+      'Platz RL-A, Eva',
+    ])
+  })
+
+  it('shows no event line when neither place, person nor km was recorded (AUT-4176)', async () => {
+    state.tyreSet.events = [{ id: 'e-1', eventType: 'OWNER_CHANGED', occurredAt: '2026-10-01T10:00:00Z', note: 'alt' }]
+    renderPage()
+    expect(await screen.findByText('alt')).toBeVisible()
+    expect(screen.queryByTestId('tyre-set-event-line')).not.toBeInTheDocument()
+  })
+
   it('renders tyre dimension and other fields containing slashes without HTML entity escaping (AUT-829)', async () => {
     state.tyreSet.dimension = '205/55 R16 91H'
     state.tyreSet.binLabel = 'RACK/B-1'
