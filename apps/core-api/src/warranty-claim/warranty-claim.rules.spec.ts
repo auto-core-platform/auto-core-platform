@@ -3,7 +3,11 @@ import {
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WarrantyClaimStatus } from '@prisma/client';
+import {
+  DiscountType,
+  Prisma,
+  WarrantyClaimStatus,
+} from '@prisma/client';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
   assertWarrantyClaimAccess,
