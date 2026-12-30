@@ -39469,6 +39469,10 @@ export interface components {
             prepared: boolean;
             /** @description Send back as expectedPreparedAt when unticking. */
             preparedAt?: string | null;
+            /** @description Reported issue and planned tasks of the appointment. */
+            occasion: string | null;
+            /** @description Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them. */
+            maybe: boolean;
         };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */

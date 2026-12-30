@@ -10,7 +10,7 @@ import { TyreOwnerWarning } from '@/features/tyre-storage/TyreOwnerWarning'
 import { useTyrePrepareList, type TyrePrepareItem } from '@/api/tyre-prepare'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { formatPrepareBin, prepareRowKey, sortPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
+import { formatPrepareBin, neededPrepareItems, prepareRowKey, sortPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
 import { PREPARE_PRINT_CSS } from '@/features/tyre-prepare/tyre-prepare-print-css'
 import { formatIsoDateOnly, formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
@@ -37,6 +37,7 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <td className={CELL}>{item.orderNumber}</td>
       <td className={CELL}>{item.plate ?? emDash}</td>
       <td className={CELL}>{item.customerName ?? emDash}</td>
+      <td className={CELL}>{item.occasion ?? emDash}</td>
       <td className={CELL}>
         {item.setLabel}
         <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
@@ -66,7 +67,7 @@ export default function TyrePreparePrintPage() {
   }, [])
   const [params] = useSearchParams()
   const { data, isLoading, isError } = useTyrePrepareList(params.get('date') ?? undefined)
-  const items = useMemo(() => sortPrepareItems(data?.items ?? [], 'bin'), [data])
+  const items = useMemo(() => sortPrepareItems(neededPrepareItems(data?.items ?? []), 'bin'), [data])
 
   if (isLoading) return <p className="p-8 text-muted-foreground">{t('tyreStorage.prepare.loading')}</p>
   if (isError || !data) return <p className="p-8 text-destructive">{t('tyreStorage.prepare.loadFailed')}</p>
@@ -91,7 +92,7 @@ export default function TyrePreparePrintPage() {
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                {(['time', 'bay', 'order', 'plate', 'customer', 'set', 'bin', 'condition', 'done'] as const).map((column) => (
+                {(['time', 'bay', 'order', 'plate', 'customer', 'occasion', 'set', 'bin', 'condition', 'done'] as const).map((column) => (
                   <th key={column} scope="col" className={CELL}>
                     {t(`tyreStorage.prepare.columns.${column}`)}
                   </th>
