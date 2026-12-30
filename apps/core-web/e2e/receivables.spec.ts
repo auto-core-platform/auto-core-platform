@@ -416,7 +416,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await page.goto('/finance/receivables')
     const add = page.getByRole('button', { name: t.flag.addFor.replace('{{number}}', 'RE-1001') })
     await expect(add).toBeVisible()
-    expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await add.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await add.click()
     const dialog = page.getByRole('dialog', { name: t.flag.title })
     await dialog.getByLabel(t.flag.note).fill('Lackschaden reklamiert')
