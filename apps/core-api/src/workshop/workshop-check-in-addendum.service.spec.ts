@@ -55,7 +55,11 @@ describe('WorkshopCheckInAddendumService', () => {
         () =>
           service.create(
             'order-1',
-            { id: '11111111-1111-4111-8111-111111111111', text: 'Scratch' },
+            {
+              id: '11111111-1111-4111-8111-111111111111',
+              text: 'Scratch',
+              acknowledgement_locale: 'de',
+            },
             { photos: [photo, photo] },
           ),
         (ms) => jest.advanceTimersByTime(ms),
