@@ -108,7 +108,7 @@ for (const { name, ...view } of [
     await expect(page.locator('#credit-note-date')).toHaveValue('22.09.2026')
     await expect(page.locator(`#credit-line-quantity-${PADS.id}`)).toHaveValue('1')
     await expectTotals(page)
-    if (view.width === 390) await expectWorkStartsHigh(page)
+    if (view.width === 390) await expectWorkStartsHigh(page, page.locator(`#credit-line-quantity-${PADS.id}`))
     expect(errors).toEqual([])
     await testInfo.attach(`credit-note-page-draft-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -125,6 +125,7 @@ for (const { name, ...view } of [
     await expectTotals(page)
     await testInfo.attach(`credit-note-page-issued-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' })
     if (view.width === 390) {
+      await expectWorkStartsHigh(page, page.getByText(PADS.description))
       await expect(record.facts.getByRole('term')).toHaveText([text.detail.customer, text.detail.originalInvoice])
       await record.showAllFacts()
       await expect(record.facts.getByRole('term')).toHaveText([text.detail.customer, text.detail.originalInvoice, deFinance.columns.date, deFinance.columns.reason])

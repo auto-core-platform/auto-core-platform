@@ -144,15 +144,18 @@ for (const { look, dark, rootFont, customer } of [
 }
 
 /** AUT-4781: a word wider than the space beside "Mehr" breaks instead of running under the button. */
-test('WHEN the customer name is one long word at 320px THEN it does not run under "Mehr"', async ({ page }, testInfo) => {
+test('WHEN the customer name is one long word at 320px THEN it does not run under "Mehr" or "Weniger"', async ({ page }, testInfo) => {
   await openPage(page, 320, 700, { ...base, customer: { ...base.customer, type: 'COMPANY', company_name: 'Kraftfahrzeughandelsgesellschaft mbH' } })
   const { facts } = new RecordPagePOM(page)
   // 12 px is the padding inside the button.
-  await expect.poll(async () => {
+  const underTheButton = async () => {
     const name = (await facts.getByRole('link').first().boundingBox())!
-    const more = (await facts.getByRole('button', { name: deCommon.recordPage.moreFacts }).boundingBox())!
-    return Math.round(name.x + name.width - more.x)
-  }).toBeLessThanOrEqual(12)
+    const toggle = (await facts.locator('button[aria-expanded]').boundingBox())!
+    return Math.round(name.x + name.width - toggle.x)
+  }
+  await expect.poll(underTheButton).toBeLessThanOrEqual(12)
+  await new RecordPagePOM(page).showAllFacts()
+  await expect.poll(underTheButton).toBeLessThanOrEqual(12)
   await expectNoPageScroll(page)
   await testInfo.attach('sales-order-phone-long-word-de-320', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 })
@@ -167,7 +170,7 @@ for (const width of [768, 390]) {
       return aside.y - (main.y + main.height)
     }).toBeGreaterThanOrEqual(0)
     await expectNoPageScroll(page)
-    if (width === 390) await expectWorkStartsHigh(page)
+    if (width === 390) await expectWorkStartsHigh(page, page.getByText(base.items[0].description))
     expect(problems).toEqual([])
     await testInfo.attach(`sales-order-page-invoiced-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })

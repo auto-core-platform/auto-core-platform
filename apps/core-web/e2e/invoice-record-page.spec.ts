@@ -119,7 +119,7 @@ for (const { width, dark } of [{ width: 1440, dark: true }, { width: 390, dark: 
     await expect(money.amount('Brutto')).toContainText(euro('352,58'))
     await expect(mainStep(page)).toHaveAttribute('data-action-id', 'invoice.send')
     await expectNoPageScroll(page)
-    if (width === 390) await expectWorkStartsHigh(page)
+    if (width === 390) await expectWorkStartsHigh(page, page.getByRole('table'))
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-page-two-rates-discount-${look}`, await picture(page))
   })

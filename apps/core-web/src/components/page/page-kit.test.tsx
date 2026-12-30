@@ -12,7 +12,10 @@ import { RecordTable, type RecordColumn } from './RecordTable'
 import { RecordTabs } from './RecordTabs'
 
 vi.mock('react-i18next', async (original) => ({ ...(await original<typeof import('react-i18next')>()), useTranslation: () => ({ t: (key: string) => key }) }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const step = (id: string, place: PageAction['place'], more: Partial<PageAction> = {}): PageAction => ({ id: `test.${id}`, label: id, icon: undefined, disabled: false, danger: false, run: vi.fn(), place, ...more })
 const back = { to: '/list', label: 'Zurück' }
@@ -61,7 +64,6 @@ describe('RecordPage', () => {
     expect(menu).toHaveTextContent('QR')
     fireEvent.click(within(within(menu).getByRole('group', { name: 'recordPage.documents' })).getByRole('menuitem'))
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
-    vi.unstubAllGlobals()
   })
 
   it('runs the main step with Ctrl+Enter', () => {

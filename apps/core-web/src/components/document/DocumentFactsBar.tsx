@@ -58,16 +58,16 @@ const LOOK = {
   },
 }
 
-/** The first row leaves room for the button. */
-const BESIDE_TOGGLE = 'group-first:pr-17'
+/** The first row leaves room for the button; "Weniger" is wider than "Mehr". */
+const BESIDE_TOGGLE = { closed: 'group-first:pr-17', open: 'group-first:pr-24' }
 
-function Fact({ fact, look, hidden, besideToggle }: { fact: DocumentFact; look: 'row' | 'phone'; hidden: boolean; besideToggle: boolean }) {
+function Fact({ fact, look, hidden, besideToggle }: { fact: DocumentFact; look: 'row' | 'phone'; hidden: boolean; besideToggle: keyof typeof BESIDE_TOGGLE | null }) {
   const place = LOOK[look]
   return (
     <div className={place.fact} hidden={hidden} data-testid={fact.testId}>
       <dt className={cn('text-muted-foreground', place.label)}>{fact.label}</dt>
       <dd className={cn('min-w-0 font-medium', place.content)}>
-        <div className={cn(place.value, besideToggle && BESIDE_TOGGLE)}>{fact.value}</div>
+        <div className={cn(place.value, besideToggle && BESIDE_TOGGLE[besideToggle])}>{fact.value}</div>
         {fact.detail ? (
           <span className={cn('font-normal text-muted-foreground [overflow-wrap:anywhere]', place.detail)}>
             {look === 'row' ? ' · ' : null}
@@ -106,7 +106,7 @@ export function DocumentFactsBar(props: DocumentFactsBarProps) {
     <div role="group" aria-label={label} data-testid="document-facts" className={cn('min-w-0 rounded-lg border bg-card text-sm', LOOK[look].frame, !phone && className)}>
       <dl id={id} className={LOOK[look].list}>
         {facts.map((fact) => (
-          <Fact key={fact.id} fact={all ? fact : { ...fact, detail: null }} look={look} hidden={!all && !fact.important} besideToggle={hasToggle} />
+          <Fact key={fact.id} fact={all ? fact : { ...fact, detail: null }} look={look} hidden={!all && !fact.important} besideToggle={hasToggle ? (open ? 'open' : 'closed') : null} />
         ))}
       </dl>
       {action ? <div className={LOOK[look].action} hidden={!all}>{action}</div> : null}

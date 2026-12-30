@@ -1093,7 +1093,7 @@ test.describe('Purchase order on one page', () => {
       await expect(side.getByTestId('purchase-order-history-entry')).toHaveCount(1);
       await expectNoPageScroll(page);
       if (width === 390) {
-        await expectWorkStartsHigh(page);
+        await expectWorkStartsHigh(page, page.getByText('Ölfilter'));
         await expect(new RecordPagePOM(page).facts.getByRole('term')).toHaveText([DE_FINANCE.purchaseOrders.detail.vendorCard, DE_FINANCE.purchaseOrders.delivery.date]);
       }
       await testInfo.attach(`purchase-order-page-de-${name}`, { body: await page.screenshot(), contentType: 'image/png' });

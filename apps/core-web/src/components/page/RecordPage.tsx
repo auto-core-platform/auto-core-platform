@@ -220,7 +220,7 @@ function RecordHeader(props: HeaderProps) {
 }
 
 /** The bar at the end of the window, also below a short document: 3rem app header, gap and breadcrumb stand above the page. A phone has no breadcrumb, but the navigation below. */
-const WITH_BAR = '-mb-4 min-h-[calc(100svh-3.5rem-var(--phone-nav-h))] sm:min-h-[calc(100svh-6.25rem-var(--phone-nav-h))] md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
+const WITH_BAR = '-mb-4 max-sm:min-h-[calc(100svh-3.5rem-var(--phone-nav-h))] md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
 
 function sidePanels(side: RecordPageProps['side']) {
   const panels = Array.isArray(side) ? (side as readonly ReactNode[]) : [side as ReactNode]

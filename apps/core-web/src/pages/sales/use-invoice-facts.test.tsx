@@ -47,6 +47,7 @@ const factLinks = () => screen.queryAllByRole('link').filter((link) => link.getA
 
 describe('invoice facts', () => {
   afterEach(() => {
+    vi.unstubAllGlobals()
     cleanup()
     mockPermissions = []
     mockOtherSite = false
@@ -96,7 +97,6 @@ describe('invoice facts', () => {
     fireEvent.click(facts.getByRole('button', { name: 'Mehr' }))
     expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'Auftrag', 'Fällig am'])
     expect(facts.getByText('+43 660 1234')).toBeInTheDocument()
-    vi.unstubAllGlobals()
   })
 
   it('AUT-2848: at another site the order number comes with the invoice and no order read is made', () => {
