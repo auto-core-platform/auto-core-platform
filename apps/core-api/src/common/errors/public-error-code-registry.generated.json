@@ -7205,6 +7205,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_COUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []

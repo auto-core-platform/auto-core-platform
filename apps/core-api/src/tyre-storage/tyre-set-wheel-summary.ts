@@ -76,7 +76,8 @@ export function mergeAxleValues(
 /**
  * Set-level descriptors derived from a measurement: brand, model and size come
  * from the front axle (FL, else FR), followed by the rear axle (RL, else RR)
- * where it differs; dot_codes holds every distinct DOT.
+ * where it differs; a rear pair has the rear value only. dot_codes holds every
+ * distinct DOT.
  */
 export function summarizeTyreSetWheels(
   wheels: readonly CreateTyreWheelDto[],
@@ -90,6 +91,7 @@ export function summarizeTyreSetWheels(
   const axles = (field: 'brand' | 'model' | 'size') => {
     const ahead = text(front?.[field]);
     const behind = text(rear?.[field]);
+    if (!front) return behind;
     return ahead && joinAxleValues(ahead, behind);
   };
   const brand = axles('brand');

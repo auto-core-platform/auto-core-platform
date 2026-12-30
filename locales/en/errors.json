@@ -1655,6 +1655,7 @@
     "TYRE_RECEIPT_LEGAL_TEXT_MISSING": "The legal texts for the storage receipt are not configured. Please contact support.",
     "TYRE_RECEIPT_SIGNATURE_INVALID": "The signature image is invalid. Please sign again.",
     "TYRE_SET_CODE_AMBIGUOUS": "This code matches several tire sets. Scan the label or enter the full ID.",
+    "TYRE_SET_COUNT_MISMATCH": "The number of wheels does not match the measured wheels.",
     "TYRE_SET_IDEMPOTENCY_CONFLICT": "This tire set was already saved with different data. Reload the page.",
     "TYRE_SET_LABEL_REQUIRED": "Enter a label for the tire set.",
     "TYRE_SET_LOCATION_REQUIRED": "Please choose a storage location.",

@@ -126370,7 +126370,8 @@
           },
           "tyreCount": {
             "type": "number",
-            "default": 4
+            "default": 4,
+            "description": "With `wheels`: must equal their number, which is also the default."
           },
           "rimType": {
             "allOf": [
@@ -126619,6 +126620,10 @@
       "TyreSetLocationActionDto": {
         "type": "object",
         "properties": {
+          "tyreCount": {
+            "type": "number",
+            "description": "CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels."
+          },
           "locationId": {
             "type": "string"
           },

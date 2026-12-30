@@ -26,7 +26,8 @@ export type AxleModes = { frontPerWheel: boolean; rearPerWheel: boolean; rearSep
 
 /** "Abweichend" and "Rad einzeln" are never stored: they follow from whether the wheel values differ. */
 export function deriveAxleModes(wheels: WheelValues[]): AxleModes {
-  const [fl, fr, rl, rr] = wheels
+  const at = (position: WheelValues['position']) => wheels.find((wheel) => wheel.position === position)
+  const [fl, fr, rl, rr] = [at('FL'), at('FR'), at('RL'), at('RR')]
   const rearPerWheel = !sameDetails(rl, rr)
   return {
     frontPerWheel: !sameDetails(fl, fr),

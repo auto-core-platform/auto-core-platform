@@ -143,6 +143,28 @@ describe('tyre check-in receipt document blocks', () => {
     expect(documentText(data({ set }), locale)).toContain(line);
   });
 
+  it.each([
+    ['de', 'Anzahl', 2],
+    ['de', 'Anzahl', 5],
+    ['en', 'Count', 2],
+    ['en', 'Count', 5],
+  ] as const)(
+    'prints the stored number of wheels (%s, %s %s)',
+    (locale, label, tyreCount) => {
+      const set = { ...data().set, tyreCount };
+      const { snapshot } = buildTyreReceiptDocument(
+        'tenant-a',
+        data({ set }),
+        { documentLocale: locale },
+      );
+      const rows = snapshot.blocks.flatMap((block) =>
+        block.type === 'fields' ? block.rows : [],
+      );
+
+      expect(rows).toContainEqual({ label, value: String(tyreCount) });
+    },
+  );
+
   it('never uses Lagerschein as title and shows no price', () => {
     const { snapshot } = buildTyreReceiptDocument('tenant-a', data(), {
       documentLocale: 'de',

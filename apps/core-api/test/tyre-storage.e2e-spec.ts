@@ -2086,6 +2086,62 @@ describe('Tyre storage (e2e)', () => {
       },
     );
 
+    const wheelsAt = (...positions: string[]) =>
+      positions.map((position) => ({ ...fourWheels()[0], position }));
+
+    it.each([
+      [['RL', 'RR']],
+      [['FL', 'FR', 'RL', 'RR', 'SPARE']],
+    ])(
+      'takes the number of wheels from the measured wheels %s',
+      async (positions) => {
+        const res = await postSet(
+          baseBody(`Count ${positions.length}`, {
+            wheels: wheelsAt(...positions),
+          }),
+        ).expect(201);
+        expect(res.body.tyreCount).toBe(positions.length);
+      },
+    );
+
+    it('refuses a number of wheels that differs from the measured wheels and writes nothing', async () => {
+      const before = await counts();
+      const res = await postSet(
+        baseBody('Count mismatch', {
+          tyreCount: 4,
+          wheels: wheelsAt('FL', 'FR'),
+        }),
+      ).expect(400);
+      expect(res.body.code).toBe('TYRE_SET_COUNT_MISMATCH');
+      expect(await counts()).toEqual(before);
+    });
+
+    it('changes the number of wheels with a matching CHECK_IN only', async () => {
+      const set = await postSet(
+        baseBody('Count check-in', { wheels: fourWheels() }),
+      ).expect(201);
+      const act = (action: string, body: object) =>
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${set.body.id}/${action}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body);
+      await act('check-out', {}).expect(200);
+
+      const refused = await act('check-in', {
+        locationId: storageLocationId,
+        tyreCount: 2,
+        wheels: fourWheels(),
+      }).expect(400);
+      expect(refused.body.code).toBe('TYRE_SET_COUNT_MISMATCH');
+
+      const stored = await act('check-in', {
+        locationId: storageLocationId,
+        tyreCount: 2,
+        wheels: wheelsAt('FL', 'FR'),
+      }).expect(200);
+      expect(stored.body.tyreCount).toBe(2);
+    });
+
     it('creates without wheels like before', async () => {
       const res = await postSet(baseBody('No wheels')).expect(201);
       expect(res.body.status).toBe('IN_STORAGE');

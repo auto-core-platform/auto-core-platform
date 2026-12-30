@@ -1244,7 +1244,8 @@
         "FL": "FL",
         "FR": "FR",
         "RL": "RL",
-        "RR": "RR"
+        "RR": "RR",
+        "SPARE": "Spare"
       },
       "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"

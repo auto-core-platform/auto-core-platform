@@ -22,7 +22,9 @@ export function useSeasonMismatchGate(form: RefObject<HTMLFormElement | null>, r
     const given = answer.current
     answer.current = null
     const season = payload.wheels[0]?.season
-    const wheels = season ? otherSeasonWheels(recorded?.wheels, season) : []
+    // A wheel that is not saved this time (two-wheel sets) is not asked about.
+    const saved = new Set(payload.wheels.map((wheel) => wheel.position))
+    const wheels = season ? otherSeasonWheels(recorded?.wheels.filter((wheel) => saved.has(wheel.position)), season) : []
     if (!season || wheels.length === 0) return payload
     if (!given) {
       setAsked({ wheels, season })

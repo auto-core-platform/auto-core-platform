@@ -1244,7 +1244,8 @@
         "FL": "VL",
         "FR": "VR",
         "RL": "HL",
-        "RR": "HR"
+        "RR": "HR",
+        "SPARE": "Reserve"
       },
       "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"

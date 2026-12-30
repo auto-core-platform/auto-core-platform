@@ -91,7 +91,11 @@ export class CreateTyreSetDto {
   @IsEnum(TyreSeason)
   season!: TyreSeason;
 
-  @ApiPropertyOptional({ default: 4 })
+  @ApiPropertyOptional({
+    default: 4,
+    description:
+      'With `wheels`: must equal their number, which is also the default.',
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -275,6 +279,16 @@ export class UpdateTyreSetDto {
 }
 
 export class TyreSetLocationActionDto {
+  @ApiPropertyOptional({
+    description:
+      'CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(6)
+  tyreCount?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

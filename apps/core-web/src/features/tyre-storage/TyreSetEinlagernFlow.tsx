@@ -14,6 +14,7 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { useTyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
+import { storedLayout } from '@/features/tyre-report/tyre-wheel-layout'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { isStorageStepValid, type EinlagernDraft } from './tyre-einlagern-model'
@@ -91,6 +92,7 @@ function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Pr
     mediaUrls: photos.mediaUrls,
     onSave: save,
     initial: prefill,
+    wheelLayout: storedLayout(existing?.tyreCount, existing?.latestMeasurement),
     season: draft.season || undefined,
     seasonRecord: existing?.latestMeasurement,
     seasonAskedElsewhere: true,

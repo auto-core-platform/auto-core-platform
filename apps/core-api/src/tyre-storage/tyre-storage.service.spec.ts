@@ -276,6 +276,37 @@ describe('TyreStorageService', () => {
     });
   });
 
+  describe('number of wheels (AUT-4180)', () => {
+    const measuredPair = (['RL', 'RR'] as const).map((position) => ({
+      position,
+      treadMiddleMm: 5,
+      season: 'WINTER' as const,
+    }));
+
+    it('refuses a number that differs from the measured wheels', async () => {
+      await expect(
+        service.create({
+          customerId,
+          label: 'Pair',
+          season: 'WINTER',
+          tyreCount: 4,
+          wheels: measuredPair,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_COUNT_MISMATCH' },
+      });
+      expect(mockPrisma.tyreSet.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps four as the default without measured wheels', async () => {
+      await service.create({ customerId, label: 'Plain', season: 'WINTER' });
+
+      expect(mockPrisma.tyreSet.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ tyre_count: 4 }),
+      });
+    });
+  });
+
   describe('coded 422 answers (AUT-2477)', () => {
     it('refuses a check-in without locationId with TYRE_SET_LOCATION_REQUIRED', async () => {
       await service.create({ customerId, label: 'No Fach', season: 'WINTER' });
