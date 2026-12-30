@@ -33,7 +33,10 @@ import {
   cashOf,
 } from '../movements/cash-balance.js';
 import { assertSettlementInvoiceSlice } from '../../settlement/settlement-snapshot.validation.js';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
+import {
+  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
+} from '../../site/document-retarget.helpers.js';
 import { CashActorService } from '../cash-actor.service.js';
 import { assertDayBeforeClosed, countRunning } from '../cash-day.js';
 import { CashAuthorizationService } from '../cash-authorization.service.js';
@@ -652,13 +655,15 @@ export class RegisterPaymentService {
     register: CashRegister,
     movement: CashMovement,
   ): Promise<CashMovementState> {
+    await lockSitesBeforeFinanceSettings(tx, actor.tenantId, [
+      register.site_id,
+    ]);
     await lockFinanceSettingsAndAssertOpen(
       tx,
       actor.tenantId,
       new Date(),
       register.legal_entity_id,
     );
-    await lockSitesAndAssertActive(tx, actor.tenantId, [register.site_id]);
     // A no-op write holds the row, so closing the dialog cannot cancel while money is booked.
     const held = await tx.cashMovement.updateMany({
       where: {

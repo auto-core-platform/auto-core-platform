@@ -24,7 +24,7 @@ import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import { QueryBuilder } from '../common/utils/query-builder.js';
 import {
   cappedVehicleListCount,
@@ -1047,13 +1047,7 @@ export class VehicleStockQueryService {
 
     const updated = isLocationChange
       ? await this.prisma.$transaction(async (tx) => {
-          // ADR-0023 order, as at invoice issue: site, then finance settings.
-          await lockSitesAndAssertActive(
-            tx,
-            tenantId,
-            [siteId],
-            'FOR NO KEY UPDATE',
-          );
+          await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
           await lockForDeposit(tx, tenantId, dto);
           const actorUserId = await applyReservation(tx);
           const result = await tx.vehicle.updateMany({

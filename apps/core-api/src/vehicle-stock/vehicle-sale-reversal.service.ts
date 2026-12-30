@@ -21,7 +21,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   assertPersistedSiteId,
-  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
 } from '../site/document-retarget.helpers.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -118,13 +118,7 @@ export class VehicleSaleReversalService {
       );
       const returnsCar =
         tradeInChoice === 'RETURN' && found.trade_in_purchase_id !== null;
-      // ADR-0023 order, as at invoice issue: site, then finance settings.
-      await lockSitesAndAssertActive(
-        tx,
-        tenantId,
-        [siteId],
-        'FOR NO KEY UPDATE',
-      );
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
       // A credit payout must not use the trade-in value meanwhile.
       if (returnsCar) await lockFinanceSettings(tx, tenantId);
       const current = await this.evaluate(tx, id, tenantId, siteIds);

@@ -174,3 +174,18 @@ export async function lockSitesAndAssertActive(
     throw new UnprocessableEntityException('Target site is inactive');
   }
 }
+
+/**
+ * The site step of the ADR-0023 lock order: legal entity, site, finance settings, source, invoice. Everything that
+ * issues, credits or settles takes it before `lockFinanceSettings`.
+ *
+ * `FOR NO KEY UPDATE`: number allocation holds the finance settings while its insert checks the site key. With
+ * `FOR UPDATE` that check would wait for a holder that itself waits for the finance settings.
+ */
+export async function lockSitesBeforeFinanceSettings(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteIds: string[],
+): Promise<void> {
+  await lockSitesAndAssertActive(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
+}
