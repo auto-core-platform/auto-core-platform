@@ -38,6 +38,7 @@ import { TyreDisposalCard } from '@/features/tyre-storage/disposal/TyreDisposalC
 import { TyreDisposeDialog } from '@/features/tyre-storage/disposal/TyreDisposeDialog'
 import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMenu'
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
+import { TyreSetEventLine } from '@/features/tyre-storage/TyreSetEventLine'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
@@ -316,6 +317,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
                   {formatDateTime(event.occurredAt)}
                 </span>
               </div>
+              <TyreSetEventLine event={event} />
               {event.note ? <p className="mt-2">{event.note}</p> : null}
               <OwnerChangeLine event={event} />
               {event.workshopOrderId ? (

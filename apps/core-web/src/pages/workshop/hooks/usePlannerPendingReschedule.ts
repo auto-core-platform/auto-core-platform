@@ -10,6 +10,7 @@ import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format/display'
+import { bayFitToastId } from '@/features/workshop/planner/planner-bay-fit'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
 import { missedPickup, storedWindow } from '@/components/workshop/planner/planner-extend'
 import {
@@ -73,6 +74,8 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       setPendingMoves((current) => new Set(current).add(orderId))
       return patchSlot(orderId, previous, moved, { ...bring, ...pickupUndoPayload(pickup) })
         .then(() => {
+          // AUT-4141: the warning was about the slot that is now taken back.
+          toast.dismiss(bayFitToastId(orderId))
           toast.success(t('planner.page.rescheduleUndone'))
           return null
         })

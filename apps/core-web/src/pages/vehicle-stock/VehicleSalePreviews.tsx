@@ -115,6 +115,13 @@ function TradeInPurchaseLink({ sale }: { sale: VehicleSale }) {
   )
 }
 
+/** The server sends null while the loan on the trade-in has no amount. */
+function TradeInAmountDue({ amount }: { amount: VehicleSale['amount_due_preview'] }) {
+  const { t } = useTranslation('vehicleStock')
+  if (amount === null) return t('sale.tradeIn.restUnknown')
+  return amount === undefined ? t('shared.emDash') : formatCurrency(amount)
+}
+
 /** The saved trade-in with its allowance and what the buyer still owes. */
 export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefined }) {
   const { t } = useTranslation('vehicleStock')
@@ -135,7 +142,7 @@ export function VehicleSaleTradeInSummary({ sale }: { sale: VehicleSale | undefi
       <div>
         <div className="text-xs text-muted-foreground">{t('sale.tradeIn.amountDue')}</div>
         <div className="font-medium">
-          {sale.amount_due_preview != null ? formatCurrency(sale.amount_due_preview) : t('shared.emDash')}
+          <TradeInAmountDue amount={sale.amount_due_preview} />
         </div>
       </div>
       <TradeInPurchaseLink sale={sale} />
@@ -152,6 +159,7 @@ export function VehicleSaleDepositNotice({ deposit }: { deposit: SaleDeposit | n
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm font-medium">
         <span>{t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })}</span>
         {deposit.rest === null ? null : <span>{t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })}</span>}
+        {deposit.restUnknown ? <span>{t('sale.deposit.restUnknown')}</span> : null}
       </div>
       {deposit.rest === null ? null : <p className="text-sm text-muted-foreground">{t('sale.deposit.creditedOnInvoice')}</p>}
     </div>

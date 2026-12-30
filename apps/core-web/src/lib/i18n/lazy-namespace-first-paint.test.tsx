@@ -20,12 +20,12 @@ import SettingsPage from '@/pages/SettingsPage'
 import VehicleStockList from '@/pages/vehicle-stock/VehicleStockList'
 import PurchaseBillsPage from '@/pages/purchase-bills/PurchaseBillsPage'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
-import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { CustomerContactCard } from '@/pages/customers/CustomerContactCard'
 import { VehicleInfoCard } from '@/pages/vehicles/VehicleInfoCard'
 import { WorkshopOrderTyreSetsEmbed } from '@/pages/workshop/WorkshopOrderDetails'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
+import { renderInvoicePayments } from '@/test/invoice-payments-on-page'
 import * as customersApi from '@/api/customers'
 import deInventory from '../../../../../locales/de/inventory.json'
 import deReports from '../../../../../locales/de/reports.json'
@@ -545,9 +545,10 @@ describe('lazy namespace first paint (AUT-945)', () => {
       isLoading: false,
     } as never)
 
-    render(<MemoryRouter><InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} /></MemoryRouter>)
-    expect(document.body.textContent).not.toMatch(/settlement\.fiscalOff/)
-    expect(await screen.findByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
+    renderInvoicePayments()
+    expect(document.body.textContent).not.toMatch(/settlement\./)
+    expect(await screen.findByRole('button', { name: deFinance.settlement.transfer.record })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/settlement\./)
   })
 
   describe('lazy namespace chunk load failure', () => {

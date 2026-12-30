@@ -973,6 +973,13 @@
         "WASH": "Wash bay"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} needs the alignment stand",
+      "LIFT": "{{type}} needs a lift",
+      "WASH": "{{type}} needs the wash bay",
+      "OTHER": "{{type}} needs a different bay",
+      "switch": "Switch to a suitable bay"
+    },
     "page": {
       "title": "Workshop Planner",
       "previous": "Previous",
@@ -1108,6 +1115,7 @@
       "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
+      "cancelAppointment": "Cancel appointment",
       "open": "Actions for {{orderNumber}}",
       "openOrder": "Open order",
       "changeMechanic": "Change mechanic",
@@ -5388,6 +5396,7 @@
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
       "missingBinReason": "Select a storage bin for staged parts.",
+      "callCustomer": "No confirmed email: call the customer",
       "notify": "Email cancellation to customer",
       "message": "Message (optional)",
       "loadingReason": "Loading …",

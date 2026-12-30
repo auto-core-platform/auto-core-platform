@@ -77,6 +77,55 @@ describe('Cancel mail for orders from an online booking (AUT-3784 e2e)', () => {
     return { orderId: (response.body as { orderId: string }).orderId, email };
   }
 
+  /** A planned appointment taken on the phone: no online request (AUT-4148). */
+  async function phoneOrder(
+    contactEmailOk: boolean,
+  ): Promise<{ orderId: string; email: string }> {
+    const orderId = randomUUID();
+    const email = `phone-${orderId}@example.com`;
+    slot += 1;
+    const start = new Date(Date.now() + (7 + slot) * DAY_MS);
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'PRIVATE',
+        first_name: 'Max',
+        last_name: `Telefon ${slot}`,
+        email,
+        contact_email_ok: contactEmailOk,
+        address_street: 'Teststraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        address_country: 'AT',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        vin: `VIN-4148-${orderId}`,
+      },
+    });
+    await prisma.workshopOrder.create({
+      data: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-4148-${slot}`,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        status: 'SCHEDULED',
+        bay_id: bayId,
+        scheduled_start_at: start,
+        scheduled_end_at: new Date(start.getTime() + HOUR_MS),
+      },
+    });
+    return { orderId, email };
+  }
+
   const preview = (orderId: string) =>
     request(app.getHttpServer())
       .get(`/api/workshop/orders/${orderId}/cancel-preview`)
@@ -199,6 +248,45 @@ describe('Cancel mail for orders from an online booking (AUT-3784 e2e)', () => {
       code: 'WORKSHOP_CANCEL_NOTICE_UNAVAILABLE',
     });
 
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+    });
+    expect(order.status).toBe('SCHEDULED');
+    expect(await cancelMails(orderId)).toHaveLength(0);
+  });
+
+  it('WHEN a phone appointment is cancelled with the box ticked THEN the customer of the order gets one mail', async () => {
+    const { orderId, email } = await phoneOrder(true);
+    const offered = await preview(orderId).expect(200);
+    expect(offered.body).toMatchObject({ customerNotice: { email } });
+
+    await cancel(orderId, {
+      notifyCustomer: true,
+      customerMessage: 'Wir melden uns.',
+    }).expect(200);
+
+    const mails = await cancelMails(orderId);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatchObject({
+      channel: 'EMAIL',
+      status: 'PENDING',
+      recipient_email: email,
+    });
+    expect(mails[0].subject).toContain('Terminabsage');
+    expect(mails[0].body).toContain('Wir melden uns.');
+  });
+
+  it('WHEN a phone appointment is cancelled without the box THEN no mail is queued', async () => {
+    const { orderId } = await phoneOrder(true);
+    await cancel(orderId, {}).expect(200);
+    expect(await cancelMails(orderId)).toHaveLength(0);
+  });
+
+  it('WHEN the address is not confirmed THEN the preview asks for a call and a requested mail refuses the cancel', async () => {
+    const { orderId } = await phoneOrder(false);
+    const offered = await preview(orderId).expect(200);
+    expect(offered.body).toMatchObject({ customerNotice: { email: null } });
+    await cancel(orderId, { notifyCustomer: true }).expect(422);
     const order = await prisma.workshopOrder.findFirstOrThrow({
       where: { id: orderId, tenant_id: tenantId },
     });

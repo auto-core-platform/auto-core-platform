@@ -22,6 +22,7 @@ import { PlannerAffectedFocusContext, PlannerAwayOrdersContext, PlannerHighlight
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
 import { PlannerMoveAppointmentProvider } from '@/components/workshop/planner/PlannerMoveAppointmentProvider'
+import { PlannerCancelAppointmentProvider } from '@/components/workshop/planner/PlannerCancelAppointmentProvider'
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
@@ -445,7 +446,9 @@ export default function WorkshopPlannerPage() {
   return (
     <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
       <PlannerMoveAppointmentProvider>
-        <WorkshopPlannerPageContent {...page} />
+        <PlannerCancelAppointmentProvider>
+          <WorkshopPlannerPageContent {...page} />
+        </PlannerCancelAppointmentProvider>
       </PlannerMoveAppointmentProvider>
     </PlannerRescheduleNoticeContext.Provider>
   )

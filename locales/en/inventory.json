@@ -1198,6 +1198,10 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "eventFromTo": "from {{from}} to {{to}}",
+      "eventFrom": "from {{from}}",
+      "eventTo": "to {{to}}",
+      "eventAt": "at {{place}}",
       "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",

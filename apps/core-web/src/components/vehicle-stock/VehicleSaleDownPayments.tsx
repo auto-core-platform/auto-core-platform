@@ -7,7 +7,7 @@ type VehicleSaleDownPaymentsProps = {
   /** Null until the draft is saved; there is nothing to ask a down payment for before that. */
   saleId: string | null | undefined
   isDraft: boolean
-  deposit: { rest: unknown; amount: unknown } | null | undefined
+  deposit: { rest: unknown; restUnknown?: boolean; amount: unknown } | null | undefined
   sale: { tax_case?: string } | undefined
 }
 
@@ -20,7 +20,7 @@ export function VehicleSaleDownPayments({ saleId, isDraft, deposit, sale }: Vehi
       source={{ vehicleSaleId: saleId }}
       canRequest={isDraft}
       blockedReason={isTaxFreeCase(sale?.tax_case as TaxCase | undefined) ? t('downPayments.taxFree') : undefined}
-      heldDeposit={deposit && deposit.rest !== null ? String(deposit.amount) : null}
+      heldDeposit={deposit && (deposit.rest !== null || deposit.restUnknown) ? String(deposit.amount) : null}
     />
   )
 }

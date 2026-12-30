@@ -226,7 +226,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
 
     const label = page.getByText(deSales.invoices.detail.date, { exact: true })
-    await expect(label.locator('xpath=following-sibling::div')).toHaveText(deSales.invoices.draft.setOnIssue)
+    await expect(label.locator('xpath=following-sibling::dd')).toHaveText(deSales.invoices.draft.setOnIssue)
     await expect(page.getByText(deSales.invoices.draft.setOnIssue, { exact: true })).toHaveCount(2)
     await label.scrollIntoViewIfNeeded()
     await testInfo.attach('invoice-detail-draft-date-set-on-issue-de-375', {
@@ -267,7 +267,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
 
       const label = page.getByText(copy.invoices.detail.supplyDate, { exact: true })
       await expect(label).toBeVisible()
-      await expect(label.locator('xpath=following-sibling::div')).toContainText(/28\..*–.*2\./)
+      await expect(label.locator('xpath=following-sibling::dd')).toContainText(/28\..*–.*2\./)
       await label.scrollIntoViewIfNeeded()
       await testInfo.attach(`invoice-detail-supply-period-${locale}-${width}`, {
         body: await page.screenshot(),

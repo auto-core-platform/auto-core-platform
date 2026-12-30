@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { useDunningBlock, useSaveDunningBlock, type DunningBlock, type DunningSubject } from '@/api/dunning'
+import { useSideButton } from '@/components/document/use-side-button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +14,7 @@ import { useStableRun } from '@/features/actions/use-stable-run'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
 import { BlockDialog } from './block-dialog'
 import { DunningNoticeList } from './notice-list'
 import { useDunningVisible } from './use-dunning-visible'
@@ -68,6 +70,7 @@ function useBlockActions(subject: DunningSubject, blocked: boolean) {
 function BlockControl({ subject }: { subject: DunningSubject }) {
   const { t } = useTranslation('finance')
   const block = useDunningBlock(subject, true)
+  const { isSide, button: sideButton } = useSideButton()
   const { button, editing, close } = useBlockActions(subject, block.data?.blocked === true)
 
   if (block.isPending) return <Skeleton className='h-5 w-40' />
@@ -79,9 +82,9 @@ function BlockControl({ subject }: { subject: DunningSubject }) {
     )
   }
   return (
-    <div className='flex flex-wrap items-center justify-between gap-2'>
+    <div className={cn('flex gap-2', isSide ? 'flex-col items-start' : 'flex-wrap items-center justify-between')}>
       <BlockState block={block.data} />
-      <RegistryActionButton className='min-h-11' variant='outline' {...button} />
+      <RegistryActionButton {...sideButton} variant='outline' {...button} />
       {editing ? <BlockDialog subject={subject} onClose={close} /> : null}
     </div>
   )

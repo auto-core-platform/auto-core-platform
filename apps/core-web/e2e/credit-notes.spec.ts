@@ -6,7 +6,6 @@ import { RecordPagePOM } from './pom/RecordPagePOM';
 import { mockCursorList } from './utils/cursor-list-mock';
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
 import { formatLocalDateInZone } from '../src/lib/format/timezone';
-import enSales from '../../../locales/en/sales.json' with { type: 'json' };
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' };
 import { DE_COMMON } from './helpers/de-common';
 import { DE_SALES } from './helpers/de-sales';
@@ -121,7 +120,7 @@ test.describe('Credit notes UI', () => {
       route.fulfill({ json: createMockInvoiceCreditContext() }),
     );
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toBeVisible();
+    await new RecordPagePOM(page).expectOffered('invoice.createCreditNote');
 
     await page.keyboard.press('ControlOrMeta+k');
     await expect(page.getByText('Aktueller Datensatz')).toBeVisible();
@@ -210,7 +209,7 @@ test.describe('Credit notes UI', () => {
         route.fulfill({ json: createMockInvoiceCreditContext() }),
       );
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+      await new RecordPagePOM(page).run('invoice.createCreditNote');
 
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate)).not.toHaveValue('');
@@ -239,7 +238,7 @@ test.describe('Credit notes UI', () => {
         route.fulfill({ json: createMockInvoiceCreditContext() }),
       );
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      await page.getByRole('button', { name: enSales.invoices.detail.creditNote }).click();
+      await new RecordPagePOM(page).run('invoice.createCreditNote');
 
       const dialog = page.getByRole('dialog');
       await expect(dialog.getByText(/^Correction for /)).toHaveCount(1);
@@ -263,7 +262,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await page.getByRole('combobox').click();
     await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
     await page.locator('table input').fill('0,25');
@@ -415,9 +414,9 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toBeVisible();
+    await new RecordPagePOM(page).expectOffered('invoice.createCreditNote');
     await expectNoCriticalA11yViolations(page);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Wrong quantity billed');
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
 
@@ -456,7 +455,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await page.getByRole('combobox').click();
     await page
       .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
@@ -543,7 +542,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toHaveCount(0);
+    await new RecordPagePOM(page).expectNotOffered('invoice.createCreditNote');
   });
 
   for (const scenario of [
@@ -562,12 +561,11 @@ test.describe('Credit notes UI', () => {
       );
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      const action = page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote, exact: true });
+      const invoicePage = new RecordPagePOM(page);
       if (scenario.visible) {
-        await expect(action).toBeVisible();
+        await expect(await invoicePage.step('invoice.createCreditNote')).toBeVisible();
       } else {
-        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-        await expect(action).toHaveCount(0);
+        await invoicePage.expectNotOffered('invoice.createCreditNote');
       }
       await testInfo.attach(`invoice-credit-note-action-${scenario.role.toLowerCase()}-de`, {
         body: await page.screenshot(),
@@ -612,7 +610,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Locked period attempt');
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
     await expect(page.getByText(deErrorCode('FISCAL_PERIOD_LOCKED'))).toBeVisible();
@@ -639,7 +637,7 @@ test.describe('Credit notes UI', () => {
         await route.fulfill({ json: createMockInvoiceCreditContext() });
       });
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+      await new RecordPagePOM(page).run('invoice.createCreditNote');
 
       const dialog = page.getByRole('dialog');
       const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
@@ -675,7 +673,7 @@ test.describe('Credit notes UI', () => {
       route.fulfill({ json: createMockInvoiceCreditContext() }),
     );
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
 
     const dateInput = page.getByRole('dialog').getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
     await expect(dateInput).toHaveValue(`${day}.${month}.${year}`);
@@ -808,7 +806,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await expect(
       page.getByText(DE_FINANCE.creditNotes.createDialog.marginSchemeHint),
     ).toBeVisible();
@@ -893,7 +891,7 @@ test.describe('Credit notes UI', () => {
       );
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
-      await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+      await new RecordPagePOM(page).run('invoice.createCreditNote');
       await page.getByRole('combobox').click();
       await page
         .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
@@ -1410,7 +1408,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toHaveCount(0);
+    await new RecordPagePOM(page).expectNotOffered('invoice.createCreditNote');
     await expect(page.getByText(DE_SALES.invoices.detail.creditNoteGuidance)).toBeVisible();
   });
 
@@ -2043,7 +2041,7 @@ test.describe('Credit note date when the browser day lags behind the site day', 
       route.fulfill({ json: createMockInvoiceCreditContext() }),
     );
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
 
     const dialog = page.getByRole('dialog');
     const dateInput = dialog.getByLabel(DE_FINANCE.creditNotes.createDialog.creditDate);
@@ -2096,7 +2094,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
     );
     const problems = watchForErrors(page);
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
 
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
@@ -2160,7 +2158,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
     );
     const problems = watchForErrors(page);
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
 
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Kulanz');
@@ -2203,7 +2201,7 @@ test.describe('Credit notes amount credit (AUT-1348)', () => {
 
   async function openAmountMode(page: Page) {
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
-    await page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote }).click();
+    await new RecordPagePOM(page).run('invoice.createCreditNote');
     await page.getByLabel(DE_FINANCE.columns.reason).fill('Kulanz wegen verspäteter Montage');
     await page.getByRole('combobox').first().click();
     await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modeAmount }).click();

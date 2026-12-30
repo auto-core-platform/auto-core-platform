@@ -45,6 +45,7 @@ export function useWorkshopPlannerQuery(viewMode: PlannerViewMode, options: { al
     queryRange: { from, to },
     setAnchorDate,
     loadedRange: { from, to },
+    isLoaded: Boolean(plannerData),
     shiftAnchor,
     isLoading,
     hasLoadError: isError && !plannerData,

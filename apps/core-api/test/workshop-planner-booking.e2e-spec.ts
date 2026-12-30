@@ -496,6 +496,77 @@ describe('Workshop planner booking (e2e)', () => {
     expect(res.body.unassignedTotal).toBeGreaterThanOrEqual(1);
   });
 
+  it('AUT-4141: the planner reports the bay kind the appointment type task of an order needs', async () => {
+    const type = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: `Achsvermessung ${Date.now()}`,
+        default_duration_minutes: 60,
+        required_bay_kind: 'ALIGNMENT',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Up',
+        year: 2021,
+        vin: `VIN-AUT4141-${Date.now()}`,
+      },
+    });
+    const start = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000);
+    start.setUTCHours(9, 0, 0, 0);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    // The task is what a booking with this type creates; the bay is no alignment stand.
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-AUT4141-${Date.now()}`,
+        status: 'SCHEDULED',
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+        bay_id: bayId,
+        scheduled_start_at: start,
+        scheduled_end_at: end,
+      },
+    });
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: type.name,
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: new Date(start.getTime() - 60 * 60 * 1000).toISOString(),
+        to: end.toISOString(),
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const rows = res.body.bookings as Array<{
+      orderId: string;
+      bayRequirement?: unknown;
+    }>;
+    expect(
+      rows.find((row) => row.orderId === order.id)?.bayRequirement,
+    ).toEqual({ kind: 'ALIGNMENT', typeName: type.name });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${order.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.bayRequirement).toEqual({
+      kind: 'ALIGNMENT',
+      typeName: type.name,
+    });
+  });
+
   it('flags a mechanic double booking on the planner without leaking other tenants or sites', async () => {
     const mechanic = await seedTestEmployee(prisma, {
       tenantId,

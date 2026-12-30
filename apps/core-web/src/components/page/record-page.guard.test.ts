@@ -15,7 +15,6 @@ const RECORD_PAGES_TO_CONVERT = [
   'pages/purchase-bills/PurchaseBillSummaryCard.tsx',
   'pages/purchase-orders/PurchaseOrderCreate.tsx',
   'pages/sales-orders/SalesOrderCreate.tsx',
-  'pages/sales/InvoiceDetailHeader.tsx',
   'pages/sales/InvoiceDraftHeader.tsx',
   'pages/sales/InvoiceDraftStatus.tsx',
   'pages/stock-transfers/StockTransferDetailHeader.tsx',

@@ -6,11 +6,15 @@ import { cn } from '@/lib/utils'
 export interface RecordColumn<Row> {
   id: string
   header: ReactNode
+  /** Name on a phone card, for a `header` that is more than text. */
+  label?: string
   cell: (row: Row) => ReactNode
   /** `number`: right-aligned, digits of equal width. `action`: a button of the row at its end; the header is only read out. */
   kind?: 'text' | 'number' | 'action'
   /** On a phone card: `title` and `amount` share the first line, `hidden` is left out, `input` opens the second line together with the button of the row, the rest follows with its label. */
   phone?: 'title' | 'amount' | 'input' | 'hidden'
+  /** False leaves the value out of the phone card of this row, e.g. the usual VAT rate. */
+  onPhone?: (row: Row) => boolean
 }
 
 export interface RecordGroup<Row> {
@@ -51,14 +55,22 @@ const PHONE = {
   rest: cn('order-7', LABELLED),
 }
 
+/** What stands before the value on a phone card. */
+function phoneLabel<Row>({ kind, label, header }: RecordColumn<Row>): string | undefined {
+  if (kind === 'action') return undefined
+  const text = label ?? header
+  return typeof text === 'string' ? `${text}:` : undefined
+}
+
 function Cell<Row>({ column, row, href }: { column: RecordColumn<Row>; row: Row; href: string | null }) {
   const isNumber = column.kind === 'number'
   const isAction = column.kind === 'action'
   const content = column.cell(row)
+  const place = column.onPhone?.(row) === false ? 'hidden' : (column.phone ?? 'rest')
   return (
     <td
-      data-label={typeof column.header === 'string' && !isAction ? `${column.header}:` : undefined}
-      className={cn(CELL, PHONE[column.phone ?? 'rest'], '@min-[40rem]/table:font-normal', isNumber && 'tabular-nums @min-[40rem]/table:text-right', column.phone === 'amount' && '@min-[40rem]/table:font-medium', isAction && 'order-5 -mr-3 ml-auto self-start @min-[40rem]/table:mr-0 @min-[40rem]/table:w-px @min-[40rem]/table:py-0')}
+      data-label={phoneLabel(column)}
+      className={cn(CELL, PHONE[place], '@min-[40rem]/table:font-normal', isNumber && 'tabular-nums @min-[40rem]/table:text-right', column.phone === 'amount' && '@min-[40rem]/table:font-medium', isAction && 'order-5 -mr-3 ml-auto self-start @min-[40rem]/table:mr-0 @min-[40rem]/table:w-px @min-[40rem]/table:py-0')}
     >
       {href ? <Link to={href} className={ROW_LINK}>{content}</Link> : content}
     </td>

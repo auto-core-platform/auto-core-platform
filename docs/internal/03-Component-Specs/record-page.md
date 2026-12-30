@@ -23,7 +23,7 @@ Every page that shows one record (order, invoice, customer, vehicle) has the sam
 | `RecordTable` | Read-only rows; the same definition gives the phone card |
 | `RecordTabs` | Parts that are not needed at the same time; the open tab is in the address |
 | `FactList` | Label and value inside a card |
-| `RecordState` | Loading, not found, failed with a second try |
+| `RecordState` | Loading, not found, failed with a second try. Without a network the first load shows the failure and goes on by itself once the network is back |
 
 ## Places of a step
 

@@ -13,7 +13,7 @@
     "markAsPaid": "Record payment",
     "markAsSent": "Mark as sent",
     "receiveGoods": "Receive goods",
-    "recordSettlement": "Record settlement",
+    "recordSettlement": "Record cash/card",
     "reconcile": "Reconcile",
     "add": "Add",
     "addLine": "Add line",
@@ -653,11 +653,11 @@
         "note": "The consideration is reduced by the amount shown. Adjust any input VAT deduction accordingly."
       }
     },
-    "title": "Settlement",
     "payments": {
+      "loadFailed": "Payments could not be loaded.",
+      "retry": "Load again",
       "title": "Payments",
       "sourceBank": "Bank reconciliation",
-      "booked": "Booked",
       "reversed": "Reversed",
       "sourceTradeIn": "Trade-in",
       "sourceTransfer": "Bank transfer (manual)",
@@ -676,8 +676,6 @@
     },
     "adminOnly": "Payment by cashier/admin",
     "fiscalOffNext": "Book via bank reconciliation",
-    "outstanding": "Outstanding: {{amount}}",
-    "nothingOutstanding": "Nothing outstanding",
     "openReceiptHint": "The same provider receipt id is read with GET before any new sign. Use Reconcile to finish this attempt.",
     "externalKasseHint": "ACP is not the Registrierkasse. Record the external Kasse receipt number (1–40) and date when you confirm settlement.",
     "receiptLabel": "Receipt {{number}}",
@@ -688,9 +686,7 @@
     "paymentBadge": "Payment {{status}}",
     "receiptBadge": "Receipt {{status}}",
     "methodLabel": "Payment method",
-    "methodBank": "Bank transfer",
-    "paymentDetails": "{{method}} · Receipt {{number}} of {{date}}",
-    "paymentDetailsNoReceipt": "{{method}}",
+    "receiptOf": "Receipt {{number}} of {{date}}",
     "recordedBy": "recorded by {{name}}",
     "methodCash": "Cash",
     "methodCard": "Card",
@@ -761,6 +757,7 @@
       }
     },
     "credit": {
+      "fromInvoice": "Credit from this invoice",
       "payoutAction": "Record payout",
       "offsetAction": "Offset against invoice",
       "payoutTitle": "Record payout",
