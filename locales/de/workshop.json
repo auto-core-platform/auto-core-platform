@@ -1236,6 +1236,32 @@
       "closed": "geschlossen",
       "cancel": "Abbrechen",
       "confirm": "Trotzdem planen"
+    },
+    "dayList": {
+      "open": "Tagesliste drucken",
+      "print": "Drucken",
+      "title": "Tagesliste",
+      "back": "Zum Planer",
+      "loading": "Tagesliste wird geladen…",
+      "empty": "Keine Termine an diesem Tag.",
+      "absent": "Abwesend: {{names}}",
+      "nobody": "niemand",
+      "sortLabel": "Sortierung",
+      "sortTime": "Nach Uhrzeit",
+      "sortMechanic": "Nach Mechaniker",
+      "overdue": "Überfällig",
+      "inShop": "In der Werkstatt",
+      "emDash": "—",
+      "columns": {
+        "time": "Uhrzeit",
+        "bay": "Arbeitsplatz",
+        "plate": "Kennzeichen",
+        "vehicle": "Auto",
+        "customer": "Kunde",
+        "concern": "Anlass",
+        "mechanic": "Mechaniker",
+        "pickup": "Abholzeit"
+      }
     }
   },
   "resumeWaitingTasks": {

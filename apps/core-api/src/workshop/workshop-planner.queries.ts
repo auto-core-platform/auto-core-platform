@@ -90,6 +90,35 @@ export function plannerUnassignedOrderFilter(
   };
 }
 
+/**
+ * The unassigned orders of one planner read. Normally the first `limit` of `plannerUnassignedOrderFilter`.
+ * The day list (AUT-4145) needs every appointment of the range, so it reads the orders with a slot there, uncapped.
+ */
+export function plannerUnassignedRead(
+  range: PlannerRange,
+  options: { allDated: boolean; limit: number },
+): {
+  filter: Pick<
+    Prisma.WorkshopOrderWhereInput,
+    'status' | 'bay_id' | 'OR' | 'scheduled_start_at'
+  >;
+  take: number | undefined;
+} {
+  const filter = plannerUnassignedOrderFilter(range);
+  if (!options.allDated) return { filter, take: options.limit };
+  return {
+    filter: {
+      ...filter,
+      scheduled_start_at: { lt: range.to },
+      OR: [
+        { scheduled_end_at: { gt: range.from } },
+        { scheduled_end_at: null, scheduled_start_at: { gte: range.from } },
+      ],
+    },
+    take: undefined,
+  };
+}
+
 /** Booked leave only, so cancelled leave never shows as away. */
 export function plannerLeaveFilter(bounds: {
   fromLocalDate: Date;

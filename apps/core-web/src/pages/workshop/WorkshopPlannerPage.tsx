@@ -28,6 +28,7 @@ import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/Planner
 import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
@@ -187,6 +188,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
+            <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
               label={t('planner.page.createOrder')}
