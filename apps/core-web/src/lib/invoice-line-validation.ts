@@ -1,8 +1,9 @@
+import { draftMoneyTotals, type DraftMoneyLine } from '@/lib/invoice-draft-money'
+import type { DraftDiscount } from '@/lib/invoice-discount'
+
 interface ValidatableLine {
   description: string
   quantity: number
-  unit_price: number
-  tax_rate: number
 }
 
 /** Rates used until the invoice reports its legal entity's rates (AT); the API is authoritative. */
@@ -24,7 +25,7 @@ export interface InvoiceLineErrors {
   price: boolean
 }
 
-type CheckedLine = Pick<ValidatableLine, 'description' | 'quantity'> & { unit_price?: number }
+type CheckedLine = ValidatableLine & { unit_price?: number }
 
 export function invoiceLineErrors(line: CheckedLine): InvoiceLineErrors {
   return {
@@ -47,10 +48,7 @@ export function invoiceLineHasError(
   )
 }
 
-export function invoiceTotalIsNegative(lines: ValidatableLine[]): boolean {
-  const total = lines.reduce(
-    (sum, line) => sum + line.quantity * line.unit_price * (1 + line.tax_rate / 100),
-    0,
-  )
-  return total < 0
+/** Counted in whole cents with all discounts, as the server does: lines that cancel each other out are 0, not below it. */
+export function invoiceTotalIsNegative(lines: readonly DraftMoneyLine[], discount?: DraftDiscount | null): boolean {
+  return draftMoneyTotals(lines, discount).grossCents < 0
 }

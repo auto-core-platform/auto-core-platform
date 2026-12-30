@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmptyValue } from '@/components/ui/empty-value'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { FactList } from './FactList'
+import type { PageTotals } from './live-totals'
 import { PageCard } from './PageCard'
 import { placePageActions, type PageAction } from './page-actions'
-import { RecordPage } from './RecordPage'
+import { RecordPage, type RecordPageProps } from './RecordPage'
 import { RecordState } from './RecordState'
 import { RecordTable, type RecordColumn } from './RecordTable'
 import { RecordTabs } from './RecordTabs'
@@ -34,19 +35,23 @@ describe('placePageActions', () => {
   })
 
   it('loses no main step beside an own main button', () => {
-    const placed = placePageActions([step('send', 'main')], true)
+    const placed = placePageActions([step('send', 'main')], { hasOwnMain: true })
     expect(placed.main).toBeUndefined()
     expect(placed.more.map((entry) => entry.label)).toEqual(['send'])
+  })
+
+  it.each([
+    ['there is room THEN the first step beside it gets the place and the second goes to "⋯"', true, [step('copy', 'beside'), step('pay', 'beside')], 'copy', ['pay']],
+    ['there is no room THEN every step beside it goes to "⋯", red ones last', false, [step('drop', 'beside', { danger: true }), step('copy', 'beside'), step('print', 'more')], undefined, ['copy', 'print', 'drop']],
+    ['there is no room but the step has another place THEN it is not repeated', false, [step('advance', 'beside'), step('advance', 'status')], undefined, []],
+  ] as const)('WHEN %s', (_name, hasBeside, actions, beside, more) => {
+    const placed = placePageActions(actions, { hasBeside })
+    expect(placed.beside?.label).toBe(beside)
+    expect(placed.more.map((entry) => entry.label)).toEqual(more)
   })
 })
 
 describe('RecordPage', () => {
-  it('shows the reason of a blocked main step and links it with the button', () => {
-    show(<RecordPage back={back} title="R-1" actions={[step('send', 'main', { disabled: true, reason: 'Adresse fehlt' })]}>x</RecordPage>)
-    expect(screen.getByRole('button', { name: 'send' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'send' })).toHaveAccessibleDescription('Adresse fehlt')
-  })
-
   it('AUT-4781: on a phone one menu holds every step but the main one, "Neu" and "Belege" under their names', async () => {
     vi.stubGlobal('innerWidth', 390)
     const print = vi.fn()
@@ -66,26 +71,127 @@ describe('RecordPage', () => {
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
   })
 
-  it('runs the main step with Ctrl+Enter', () => {
-    const run = vi.fn()
-    show(<RecordPage back={back} title="R-1" actions={[step('send', 'main', { run })]}>x</RecordPage>)
-    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
-    expect(run).toHaveBeenCalledTimes(1)
-  })
+  const amount = (id: string) => ({ id, label: id, text: '€ 1,00' })
+  const totals: PageTotals = { net: amount('Netto'), vat: [], gross: amount('Summe') }
+  type Blocked = Pick<PageAction, 'disabled' | 'pending' | 'reason'>
+  /** The main step at each of its places, with the same behaviour everywhere. */
+  const MAIN_PLACES: [string, (state: Partial<Blocked>, run?: () => void) => Partial<RecordPageProps>][] = [
+    ['in the title line', (state, run = vi.fn()) => ({ actions: [step('send', 'main', { run, ...state })] })],
+    ['in the bar', (state, run = vi.fn()) => ({ totals, actions: [step('send', 'main', { run, ...state })] })],
+    ['as an own button in the bar', ({ disabled, ...state }, run) => ({
+      totals,
+      mainAction: { ...state, button: (reasonId) => <button type="button" data-action-id="send" disabled={disabled} aria-describedby={reasonId} onClick={run}>send</button> },
+    })],
+  ]
 
-  it('saves unsaved input first when Ctrl+Enter meets a waiting main step, then runs it once', async () => {
+  const SAVES: { answer: string; save: () => Promise<boolean>; runs: number }[] = [
+    { answer: 'works', save: async () => true, runs: 1 },
+    { answer: 'is refused', save: async () => false, runs: 0 },
+    { answer: 'fails', save: () => Promise.reject(new Error('offline')), runs: 0 },
+  ]
+
+  it.each(MAIN_PLACES.flatMap(([name, props]) => SAVES.map((save) => ({ name, props, ...save }))))('WHEN Ctrl+Enter meets a waiting main step $name THEN it saves first and, when that $answer, runs $runs times', async ({ props, save: answer, runs }) => {
     const run = vi.fn()
-    const save = vi.fn().mockResolvedValue(true)
+    const save = vi.fn(answer)
     const page = (pending: boolean) => (
-      <MemoryRouter><RecordPage back={back} title="R-1" unsaved={() => save} actions={[step('send', 'main', { run, pending, disabled: pending })]}>x</RecordPage></MemoryRouter>
+      <MemoryRouter><RecordPage back={back} title="R-1" unsaved={() => save} {...props({ pending, disabled: pending }, run)}>x</RecordPage></MemoryRouter>
     )
     const { rerender } = render(page(true))
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
     fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
     expect(save).toHaveBeenCalledTimes(1)
     expect(run).not.toHaveBeenCalled()
     await act(async () => {})
     rerender(page(false))
+    expect(run).toHaveBeenCalledTimes(runs)
+  })
+
+  it.each(MAIN_PLACES)('WHEN Ctrl+Enter is pressed THEN the main step %s runs once', (_name, props) => {
+    const run = vi.fn()
+    show(<RecordPage back={back} title="R-1" {...props({}, run)}>x</RecordPage>)
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
     expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(MAIN_PLACES)('WHEN the main step %s is blocked THEN its reason stands below it and describes it', (_name, props) => {
+    show(<RecordPage back={back} title="R-1" {...props({ disabled: true, reason: 'Adresse fehlt' })}>x</RecordPage>)
+    const button = screen.getByRole('button', { name: 'send' })
+    const reason = screen.getByText('Adresse fehlt')
+    expect(button).toBeDisabled()
+    expect(reason.id).not.toBe('')
+    expect(button).toHaveAttribute('aria-describedby', reason.id)
+    expect(button.compareDocumentPosition(reason)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it.each(MAIN_PLACES)('WHEN the main step %s can run THEN nothing describes it', (_name, props) => {
+    show(<RecordPage back={back} title="R-1" {...props({})}>x</RecordPage>)
+    expect(screen.getByRole('button', { name: 'send' })).not.toHaveAttribute('aria-describedby')
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+  })
+
+  const bar = () => within(screen.getByTestId('document-totals'))
+  const blockedCopy = step('copy', 'beside', { disabled: true, reason: 'Teile fehlen', note: 'Teile fehlen' })
+
+  it('WHEN there is room THEN a step beside the main one is a quiet button left of it, and Ctrl+Enter runs only the main one', () => {
+    const copy = vi.fn()
+    const send = vi.fn()
+    show(<RecordPage back={back} title="R-1" totals={totals} actions={[step('send', 'main', { run: send }), step('copy', 'beside', { run: copy })]}>x</RecordPage>)
+    expect(bar().getAllByRole('button').map((button) => button.textContent)).toEqual(['copy', 'send'])
+    expect(bar().getByRole('button', { name: 'copy' })).not.toHaveClass('bg-primary')
+    expect(bar().getByRole('button', { name: 'send' })).toHaveClass('bg-primary')
+    expect(screen.queryByRole('button', { name: 'peek.moreActions' })).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(copy).not.toHaveBeenCalled()
+    fireEvent.click(bar().getByRole('button', { name: 'copy' }))
+    expect(copy).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['on a phone', 390, totals],
+    ['without a bar', 1440, undefined],
+  ])('WHEN there is no room for a step beside the main one (%s) THEN it stands in "⋯" with its reason', async (_name, width, amounts) => {
+    vi.stubGlobal('innerWidth', width)
+    show(<RecordPage back={back} title="R-1" totals={amounts} actions={[step('send', 'main'), blockedCopy]}>x</RecordPage>)
+    expect(screen.queryByRole('button', { name: 'copy' })).toBeNull()
+    expect(screen.queryByTestId('disabled-reason')).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: 'peek.moreActions' }), { key: 'Enter' })
+    const entry = await screen.findByRole('menuitem', { name: /copy/ })
+    expect(entry).toHaveAttribute('aria-disabled', 'true')
+    expect(entry).toHaveTextContent('Teile fehlen')
+  })
+
+  it('WHEN only the step beside the main one is blocked THEN the bar shows its reason and links it with that button', () => {
+    show(<RecordPage back={back} title="R-1" totals={totals} actions={[step('send', 'main'), blockedCopy]}>x</RecordPage>)
+    expect(bar().getByRole('button', { name: 'copy' })).toBeDisabled()
+    expect(bar().getByRole('button', { name: 'copy' })).toHaveAttribute('aria-describedby', bar().getByText('Teile fehlen').id)
+  })
+
+  it.each(MAIN_PLACES.slice(1))('WHEN only the step beside the main one is blocked THEN the main step %s is not described by that reason', (_name, props) => {
+    const { actions = [], ...rest } = props({})
+    show(<RecordPage back={back} title="R-1" {...rest} actions={[...actions, blockedCopy]}>x</RecordPage>)
+    expect(bar().getByRole('button', { name: 'send' })).toBeEnabled()
+    expect(bar().getByRole('button', { name: 'send' })).not.toHaveAccessibleDescription()
+  })
+
+  it('WHEN both steps of the bar are blocked THEN the reason of the main one shows, and it does not describe the other', () => {
+    show(<RecordPage back={back} title="R-1" totals={totals} actions={[step('send', 'main', { disabled: true, reason: 'Adresse fehlt' }), blockedCopy]}>x</RecordPage>)
+    expect(bar().getByRole('button', { name: 'send' })).toHaveAccessibleDescription('Adresse fehlt')
+    expect(bar().getByRole('button', { name: 'copy' })).not.toHaveAccessibleDescription('Adresse fehlt')
+  })
+
+  it.each([
+    ['no step at all', {}, [], null],
+    ['only a step beside it', { actions: [step('copy', 'beside')] }, ['copy'], null],
+    ['only a reason', { mainAction: { button: () => null, reason: 'Teile sind bestellt' } }, [], 'Teile sind bestellt'],
+  ] as [string, Partial<RecordPageProps>, string[], string | null][])('WHEN the bar has %s THEN it still shows the amounts, and Ctrl+Enter does nothing', (_name, props, buttons, reason) => {
+    show(<RecordPage back={back} title="R-1" totals={totals} {...props}>x</RecordPage>)
+    expect(bar().getAllByRole('term').map((term) => term.textContent)).toEqual(['Netto', 'Summe'])
+    expect(bar().queryAllByRole('button').map((button) => button.textContent)).toEqual(buttons)
+    expect(screen.queryByTestId('page-main-action')).toBeNull()
+    expect(bar().queryByTestId('disabled-reason')?.textContent ?? null).toBe(reason)
+    // Not taken over by the page: the key keeps its own meaning.
+    expect(fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })).toBe(true)
   })
 
   it('follows a main step that is a link once the unsaved input is saved', async () => {
@@ -150,21 +256,13 @@ describe('RecordPage', () => {
     expect(screen.getByTestId('main')).not.toHaveClass('border-0')
   })
 
-  it('puts the main step with its reason into the totals bar', () => {
-    const line = (id: string) => ({ id, label: id, text: '€ 1,00' })
-    const run = vi.fn()
-    const page = (action: PageAction) => <RecordPage back={back} title="R-1" actions={[action]} totals={{ net: line('Netto'), vat: [], gross: line('Summe') }}>x</RecordPage>
-    const { unmount } = show(page(step('send', 'main', { run })))
-    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
-    expect(run).toHaveBeenCalledTimes(1)
-    unmount()
-    show(page(step('send', 'main', { disabled: true, reason: 'Adresse fehlt' })))
-    expect(screen.getAllByRole('button', { name: 'send' })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'send' })).toHaveAccessibleDescription('Adresse fehlt')
+  it('puts the main step into the totals bar, once', () => {
+    show(<RecordPage back={back} title="R-1" totals={totals} actions={[step('send', 'main')]}>x</RecordPage>)
+    expect(screen.getAllByRole('button', { name: 'send' })).toEqual([bar().getByRole('button', { name: 'send' })])
   })
 
-  it('keeps a main step in "⋯" beside an own bar', async () => {
-    show(<RecordPage back={back} title="R-1" actions={[step('send', 'main')]} footer={<p>bar</p>}>x</RecordPage>)
+  it('keeps a main step in "⋯" beside an own main button', async () => {
+    show(<RecordPage back={back} title="R-1" actions={[step('send', 'main')]} totals="live" mainAction={{ button: () => <button type="button">own</button> }}>x</RecordPage>)
     fireEvent.keyDown(screen.getByRole('button', { name: 'peek.moreActions' }), { key: 'Enter' })
     expect(await screen.findByRole('menuitem', { name: 'send' })).toBeInTheDocument()
   })

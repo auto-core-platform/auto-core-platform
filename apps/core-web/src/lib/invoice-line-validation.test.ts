@@ -18,11 +18,25 @@ describe('invoice line validation', () => {
     expect(invoiceLineHasError({ description: 'A', quantity: 1, unit_price: Number.NaN })).toBe(true)
   })
 
-  it('detects a negative total only', () => {
-    const line = { description: 'A', quantity: 1, tax_rate: 20 }
-    expect(invoiceTotalIsNegative([{ ...line, unit_price: -50 }])).toBe(true)
-    expect(invoiceTotalIsNegative([{ ...line, unit_price: -50 }, { ...line, unit_price: 80 }])).toBe(false)
-    expect(invoiceTotalIsNegative([])).toBe(false)
+  it.each([
+    ['one line below zero', [-50], null, true],
+    ['a deduction smaller than the other line', [-50, 80], null, false],
+    ['lines that cancel each other out', [276.78, 20.08, -296.86], null, false],
+    ['one cent below zero', [276.78, 20.07, -296.86], null, true],
+    ['a discount on the whole invoice down to 0', [80], { type: 'PERCENTAGE' as const, value: 100 }, false],
+    ['no line', [], null, false],
+  ])('WHEN the draft has %s THEN the total is below zero: %#', (_case, prices, discount, isNegative) => {
+    const lines = prices.map((unit_price) => ({ quantity: 1, unit_price, tax_rate: 20 }))
+    expect(invoiceTotalIsNegative(lines, discount)).toBe(isNegative)
+  })
+
+  it('WHEN only the line discounts push the total below zero THEN it counts as below zero', () => {
+    const lines = [
+      { quantity: 1, unit_price: 100, tax_rate: 20, line_discount_type: 'PERCENTAGE' as const, line_discount_value: 50 },
+      { quantity: 1, unit_price: -60, tax_rate: 20 },
+    ]
+    expect(invoiceTotalIsNegative(lines)).toBe(true)
+    expect(invoiceTotalIsNegative(lines.map((line) => ({ ...line, line_discount_value: null })))).toBe(false)
   })
 
   it('validates against the rates of the legal entity and keeps a legacy rate visible', () => {

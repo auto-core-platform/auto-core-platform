@@ -78,7 +78,7 @@ test('WHEN an invoice is issued, sent and sent again at 375px THEN the history l
   await mockInvoice(page, keys)
 
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
-  await page.getByRole('button', { name: deSales.invoices.draft.finalize }).click()
+  await new RecordPagePOM(page).run('invoice.finalize')
   await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
 
   const history = page.getByTestId('invoice-delivery-history')

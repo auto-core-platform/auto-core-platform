@@ -190,7 +190,8 @@ test('WHEN a price is changed in the draft editor and "Vorschau" is opened (375p
 
   const price = page.locator('input[id$="-price"]').first()
   await price.fill('4711')
-  const button = page.getByRole('button', { name: copy.invoices.detail.preview, exact: true })
+  const button = await new RecordPagePOM(page).step('invoice.preview')
+  await expect(button).toHaveText(copy.invoices.detail.preview)
   await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
   await button.click()
 

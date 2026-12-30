@@ -3,6 +3,7 @@ import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -71,7 +72,7 @@ for (const [language, sales] of [
     )
 
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
-    await page.getByRole('button', { name: sales.invoices.draft.finalize }).click()
+    await new RecordPagePOM(page).run('invoice.finalize')
     await page.getByRole('alertdialog').getByRole('button', { name: sales.invoiceEditor.finalizeDialog.confirm }).click()
 
     const message = sales.finalize.mappingIncompleteLine.replace('{{line}}', '1').replace('{{taxRate}}', language === 'en' ? '10%' : '10 %')

@@ -20,9 +20,9 @@ export function SidePanel({ children }: { children: ReactNode }) {
 }
 
 /** A line that opens: what is needed now and then. */
-export function SideDetails({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
+export function SideDetails({ title, children, testId, defaultOpen }: { title: string; children: ReactNode; testId?: string; defaultOpen?: boolean }) {
   return (
-    <details className={cn('group text-sm', useContext(CardPlaceContext) === 'side' ? '' : 'rounded-xl border bg-card')} data-testid={testId}>
+    <details open={defaultOpen} className={cn('group text-sm', useContext(CardPlaceContext) === 'side' ? '' : 'rounded-xl border bg-card')} data-testid={testId}>
       <summary className="flex min-h-11 cursor-pointer select-none list-none items-center justify-between px-4 font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         {title}
         <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openInvoiceDraft } from './utils/invoice-draft'
+import { draftTitlePattern, openInvoiceDraft } from './utils/invoice-draft'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 
 /** AUT-3323: two sessions on one draft. A save on a stale version is refused and shown, nothing is overwritten. */
@@ -75,7 +76,7 @@ for (const [locale, width] of [['de', 375], ['en', 1280]] as const) {
     expect(server.statuses).toEqual([200, 409])
     expect(server.draft().items[0].description).toBe('Andere Person')
     const reload = notice.getByRole('button', { name: a.copy.invoices.draft.conflict.reload })
-    expect((await reload.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(reload)).toBeGreaterThanOrEqual(44)
     await testInfo.attach(`invoice-draft-conflict-${locale}-${width}`, { body: await a.page.screenshot(), contentType: 'image/png' })
 
     await reload.click()
@@ -92,7 +93,7 @@ for (const [locale, width] of [['de', 375], ['en', 1280]] as const) {
 
 test('WHEN I keep typing while my own save is still running THEN no conflict appears', async ({ page }, testInfo) => {
   const server = createDraftServer()
-  const { copy } = await openInvoiceDraft(page, 'de', server.draft())
+  await openInvoiceDraft(page, 'de', server.draft())
   await server.attach(page, 'Anna A', 1500)
 
   const firstSave = page.waitForRequest((request) => request.method() === 'PATCH')
@@ -103,6 +104,6 @@ test('WHEN I keep typing while my own save is still running THEN no conflict app
   await expect.poll(() => server.statuses, { timeout: 10_000 }).toEqual([200, 200])
   expect(server.draft().items[0].unit_price).toBe('52')
   await expect(page.getByTestId('invoice-draft-conflict')).toHaveCount(0)
-  await expect(page.getByText(copy.invoices.draft.title.replace('{{number}}', server.draft().draft_number))).toBeVisible()
+  await expect(page.getByRole('heading', { name: draftTitlePattern(server.draft().draft_number) })).toBeVisible()
   await testInfo.attach('invoice-draft-own-typing-no-conflict-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

@@ -9,7 +9,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
-import { cn } from '@/lib/utils'
+import { CardPlaceContext, cn } from '@/lib/utils'
 import { isTaxFreeCase, needsProof, needsVies, toSetTaxCase } from './tax-case-state'
 
 const CONTROL = cn(mobileNativeSelectClass, 'h-11 disabled:opacity-60')
@@ -36,7 +36,7 @@ function ViesFields({ view, disabled, save }: FieldsProps) {
   // A check counts only with result and date; an invalid one cannot be confirmed away.
   const unrecorded = view.viesResult !== 'INVALID' && !(view.viesResult && view.viesCheckedOn)
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className={cn('grid gap-2', React.useContext(CardPlaceContext) !== 'side' && 'sm:grid-cols-2')}>
       <label className="space-y-1 text-sm">
         <span>{t('taxCase.viesResult')}</span>
         <select
@@ -139,6 +139,7 @@ export function TaxCaseCard({
   const { mutate, isPending } = useSetTaxCase(target)
   const selectId = React.useId()
   const blockedReasonId = React.useId()
+  const isSide = React.useContext(CardPlaceContext) === 'side'
   if (!relevant || !view?.options) return null
 
   const save = (patch: Partial<SetTaxCase>) =>
@@ -150,12 +151,12 @@ export function TaxCaseCard({
   const selectedMissing = view.options.find((option) => option.taxCase === view.taxCase)?.missing ?? []
 
   return (
-    <section className="space-y-2 rounded-lg border p-3 sm:p-4" data-testid="tax-case-card">
+    <section className={cn('space-y-2', isSide ? 'px-4 pt-3 pb-1.5' : 'rounded-lg border p-3 sm:p-4')} data-testid="tax-case-card">
       <div className="flex items-center gap-2">
-        <label htmlFor={selectId} className="text-sm font-medium">{t('taxCase.title')}</label>
+        <label htmlFor={selectId} className={cn('text-sm', isSide ? 'font-semibold' : 'font-medium')}>{t('taxCase.title')}</label>
         <InfoHint label={t('taxCase.hintLabel')}>{t('taxCase.info')}</InfoHint>
       </div>
-      <select id={selectId} aria-describedby={disabledReasonDescribedBy(blockedReasonId, taxFreeBlockedReason)} className={cn(mobileNativeSelectClass, CONTROL)} disabled={locked} value={view.taxCase} onChange={(event) => save({ taxCase: event.target.value as TaxCase })}>
+      <select id={selectId} aria-describedby={disabledReasonDescribedBy(blockedReasonId, taxFreeBlockedReason)} className={cn(mobileNativeSelectClass, CONTROL, 'px-2')} disabled={locked} value={view.taxCase} onChange={(event) => save({ taxCase: event.target.value as TaxCase })}>
         {view.options.map((option) => (
           <option key={option.taxCase} value={option.taxCase} disabled={isOptionDisabled(option, view.taxCase, taxFreeBlockedReason)}>
             {label(option.taxCase)}

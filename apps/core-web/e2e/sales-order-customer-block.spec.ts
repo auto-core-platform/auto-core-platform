@@ -79,6 +79,9 @@ test.beforeEach(async ({ page }) => {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
 })
 
+/** The line under the main button of an order. */
+const reason = (page: Page) => page.getByTestId('document-totals').getByTestId('disabled-reason')
+
 test.describe('Sales order for a blocked customer (AUT-3361)', () => {
   test.use({ viewport: PHONE })
 
@@ -145,7 +148,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await page.goto(`/sales-orders/${ORDER_ID}`)
 
     await expect(page.getByTestId('sales-order-customer-block')).toContainText(REASON)
-    await expect(page.locator('#sales-order-main-action-reason')).toHaveText(deSales.orders.detail.createInvoiceBlocked)
+    await expect(reason(page)).toHaveText(deSales.orders.detail.createInvoiceBlocked)
     await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toHaveAccessibleDescription(
       deSales.orders.detail.createInvoiceBlocked,
     )
@@ -166,7 +169,7 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toBeEnabled()
     await expect(page.getByTestId('sales-order-customer-block')).toHaveCount(0)
-    await expect(page.locator('#sales-order-main-action-reason')).toHaveCount(0)
+    await expect(reason(page)).toHaveCount(0)
     expect(errors).toEqual([])
   })
 
