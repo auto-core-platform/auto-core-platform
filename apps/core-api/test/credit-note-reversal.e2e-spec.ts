@@ -15,6 +15,7 @@ import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
+import { sendWhileDunningHoldsSettings } from './helpers/invoice-lock-order.js';
 import { createRoleBearer, runInTestSession } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -181,6 +182,39 @@ describe('Credit note reversal (e2e)', () => {
     // The quantities are free again: the invoice can be credited correctly now.
     await issueFullCredit(invoice.id);
   });
+
+  it('issues and reverses a credit note while a dunning approval holds the finance settings', async () => {
+    const invoice = await suite.createInvoice();
+    const scope = {
+      prisma: suite.prisma,
+      tenantPrisma: suite.tenantPrisma,
+      tenantId: suite.tenant.tenantId,
+      invoiceId: invoice.id,
+    };
+    const draft = await as(suite.authToken)
+      .post(`/invoices/${invoice.id}/credit-notes`, {
+        date: (await invoiceRow(invoice.id)).date_day
+          .toISOString()
+          .slice(0, 10),
+        reason: 'Irrtum',
+        mode: 'FULL',
+      })
+      .expect(201);
+
+    const issued = await sendWhileDunningHoldsSettings(scope, () =>
+      as(suite.authToken).post(`/credit-notes/${draft.body.id}/finalize`, {
+        expectedVersion: draft.body.version,
+        idempotencyKey: randomUUID(),
+      }),
+    );
+    expect(issued.status).toBe(201);
+
+    const reversed = await sendWhileDunningHoldsSettings(scope, () =>
+      reverse(issued.body),
+    );
+    expect(reversed.status).toBe(201);
+    expect(reversed.body.status).toBe('REVERSED');
+  }, 45_000);
 
   it('says when the credit note is from an earlier month and dates the counter document today', async () => {
     const { credit } = await creditedInvoice();

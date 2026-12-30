@@ -7,6 +7,7 @@ import { loadAccountingExportCandidates } from '../src/finance/accounting-export
 import { allocationRulesForProfile } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileDunningHoldsSettings } from './helpers/invoice-lock-order.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 import {
   seedInvoiceReadyCustomer,
@@ -909,6 +910,18 @@ describe('Down payments (e2e)', () => {
         payoutOpen: true,
       });
     });
+
+    it('credits the down payment while a dunning approval holds the finance settings', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(false);
+
+      const cancelled = await sendWhileDunningHoldsSettings(
+        { prisma: basePrisma, tenantPrisma: prisma, tenantId, invoiceId },
+        () => cancelSale(saleId),
+      );
+
+      expect(cancelled.status).toBe(201);
+      expect(await creditNotesOf(invoiceId)).toHaveLength(1);
+    }, 30_000);
 
     it('sales staff cannot cancel an order whose down payment has to be credited', async () => {
       const { saleId, invoiceId } = await carSaleWithDownPayment(false);

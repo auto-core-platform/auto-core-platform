@@ -50,18 +50,17 @@ export class DownPaymentCancellationService {
     },
   ): Promise<string[]> {
     const { tenantId, resolution } = input;
-    const open = await tx.invoiceDownPayment.findMany({
-      where: openDownPaymentWhere(tenantId, input.source),
-      select: { id: true, invoice_id: true },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
-    if (open.length === 0) return [];
+    const found = await this.findOpen(tx, tenantId, input.source);
+    if (found.length === 0) return [];
     this.assertMayCredit();
 
-    // Row locks first: a payment booked meanwhile must not slip past the question.
-    for (const row of open) {
-      await this.creditNotes.lockOriginalInvoice(tx, tenantId, row.invoice_id);
-    }
+    // Locks first: a payment booked meanwhile must not slip past the question.
+    await this.creditNotes.lockForCredit(tx, tenantId, {
+      siteIds: found.flatMap((row) => row.invoice.site_id ?? []),
+      invoiceIds: found.map((row) => row.invoice_id),
+    });
+    // Read again: one of them may have been credited while this waited.
+    const open = await this.findOpen(tx, tenantId, input.source);
     const paid = await this.withMoney(
       tx,
       tenantId,
@@ -91,6 +90,22 @@ export class DownPaymentCancellationService {
       });
     }
     return creditNoteIds;
+  }
+
+  private findOpen(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    source: DownPaymentSource,
+  ) {
+    return tx.invoiceDownPayment.findMany({
+      where: openDownPaymentWhere(tenantId, source),
+      select: {
+        id: true,
+        invoice_id: true,
+        invoice: { select: { site_id: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
   }
 
   async requestPdfs(creditNoteIds: readonly string[]): Promise<void> {
