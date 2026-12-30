@@ -40,6 +40,7 @@ function printedPrice(
     line_discount_value: null,
   };
 }
+import { warrantyClaimsSnapshot } from './invoice-warranty-claims.js';
 
 export type InvoiceRenderOptions = {
   /**
@@ -93,6 +94,7 @@ export function toRenderableInvoiceSnapshot(
     ...(snapshot.payer_reference
       ? { payer_reference: snapshot.payer_reference }
       : {}),
+    ...warrantyClaimsSnapshot(snapshot.warranty_claims),
     ...pickDocumentReferences(snapshot),
     vehicle: snapshot.vehicle,
     items: snapshot.items.map((item) => {
@@ -115,6 +117,9 @@ export function toRenderableInvoiceSnapshot(
         ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
         ...(item.is_free_of_charge ? { is_free_of_charge: true } : {}),
         ...pickLineReferences(item),
+        ...(item.warranty_claim_id
+          ? { warranty_claim_id: item.warranty_claim_id }
+          : {}),
         ...(item.nova_details ? { nova_details: item.nova_details } : {}),
       };
     }),

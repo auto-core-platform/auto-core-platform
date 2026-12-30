@@ -63,6 +63,21 @@ function claimInclude(tenantId: string) {
       where: { tenant_id: tenantId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     },
+    // AUT-4228: the claim links to the invoices that carry it.
+    invoice_items: {
+      where: { tenant_id: tenantId },
+      select: {
+        invoice: {
+          select: {
+            id: true,
+            invoice_number: true,
+            draft_number: true,
+            status: true,
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    },
   } satisfies Prisma.WarrantyClaimInclude;
 }
 

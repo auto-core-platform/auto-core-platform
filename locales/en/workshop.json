@@ -1650,6 +1650,7 @@
       "reject": "Mark rejected"
     },
     "editor": {
+      "invoices": "Invoices",
       "statusSubmitted": "submitted externally",
       "statusApproved": "approved",
       "statusRejected": "rejected",

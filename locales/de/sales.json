@@ -115,6 +115,10 @@
       "downloadPdf": "PDF herunterladen",
       "pdfSuccess": "Rechnungs-PDF erfolgreich heruntergeladen",
       "pdfError": "Fehler beim Erstellen der Rechnungs-PDF",
+      "warrantyClaims": {
+        "title": "Garantieanträge",
+        "noReference": "ohne Herstellerreferenz"
+      },
       "relatedCreditNotes": "Zugehörige Gutschriften",
       "invoiceInfo": "Rechnungsdaten",
       "sideLabel": "Zahlung und weitere Angaben",

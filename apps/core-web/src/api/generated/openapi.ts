@@ -22475,6 +22475,14 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /** @enum {string} */
+        WarrantyClaimType: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+        InvoiceWarrantyClaimDto: {
+            id: string;
+            type: components["schemas"]["WarrantyClaimType"];
+            /** @description The manufacturer's reference, once entered. */
+            external_reference?: string;
+        };
         /**
          * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
          * @enum {string}
@@ -22598,6 +22606,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -22804,6 +22814,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -23016,6 +23028,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -33155,6 +33169,12 @@ export interface components {
              */
             netAmount: string;
         };
+        WarrantyClaimInvoiceResponseDto: {
+            id: string;
+            /** @description Invoice number, or the draft number until it is issued */
+            number: string;
+            status: components["schemas"]["InvoiceStatus"];
+        };
         WarrantyClaimResponseDto: {
             id: string;
             workshopOrderId: string;
@@ -33201,6 +33221,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["WarrantyClaimLineResponseDto"][];
+            /** @description AUT-4228: invoices whose lines carry this claim */
+            invoices?: components["schemas"]["WarrantyClaimInvoiceResponseDto"][];
         };
         WarrantyClaimListResponseDto: {
             data: components["schemas"]["WarrantyClaimResponseDto"][];

@@ -69087,6 +69087,37 @@
         ],
         "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on."
       },
+      "WarrantyClaimType": {
+        "type": "string",
+        "enum": [
+          "GARANTIE",
+          "KULANZ",
+          "GEWAEHRLEISTUNG"
+        ]
+      },
+      "InvoiceWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyClaimType"
+              }
+            ]
+          },
+          "external_reference": {
+            "type": "string",
+            "description": "The manufacturer's reference, once entered."
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      },
       "InvoicePaymentState": {
         "type": "string",
         "enum": [
@@ -69428,6 +69459,13 @@
             "type": "string",
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
+          },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
           },
           "date": {
             "format": "date-time",
@@ -69938,6 +69976,13 @@
             "type": "string",
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
+          },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
           },
           "date": {
             "format": "date-time",
@@ -70530,6 +70575,13 @@
             "type": "string",
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
+          },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
           },
           "date": {
             "format": "date-time",
@@ -104361,6 +104413,30 @@
           "netAmount"
         ]
       },
+      "WarrantyClaimInvoiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Invoice number, or the draft number until it is issued"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status"
+        ]
+      },
       "WarrantyClaimResponseDto": {
         "type": "object",
         "properties": {
@@ -104475,6 +104551,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WarrantyClaimLineResponseDto"
+            }
+          },
+          "invoices": {
+            "description": "AUT-4228: invoices whose lines carry this claim",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimInvoiceResponseDto"
             }
           }
         },

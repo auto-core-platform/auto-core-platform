@@ -115,6 +115,10 @@
       "downloadPdf": "Download PDF",
       "pdfSuccess": "Invoice PDF downloaded successfully",
       "pdfError": "Failed to generate invoice PDF",
+      "warrantyClaims": {
+        "title": "Warranty claims",
+        "noReference": "no manufacturer reference"
+      },
       "relatedCreditNotes": "Related Credit Notes",
       "invoiceInfo": "Invoice Info",
       "sideLabel": "Payment and further details",
