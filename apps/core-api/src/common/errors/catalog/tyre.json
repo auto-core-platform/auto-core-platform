@@ -39,6 +39,16 @@
     "de": "Die Widerspruchsfrist läuft noch.",
     "public": true
   },
+  "TYRE_BIN_OCCUPIED": {
+    "en": "Bin {{bin}} was just taken by {{occupant}}. {{freeBin}} is free.",
+    "de": "Fach {{bin}} ist gerade von {{occupant}} belegt. {{freeBin}} ist frei.",
+    "public": true,
+    "params": [
+      "bin",
+      "occupant",
+      "freeBin"
+    ]
+  },
   "TYRE_DISPOSE_ON_VEHICLE": {
     "en": "The set is on the vehicle and cannot be disposed of.",
     "de": "Der Satz ist am Fahrzeug und kann nicht entsorgt werden.",

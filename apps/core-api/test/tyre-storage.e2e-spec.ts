@@ -525,6 +525,59 @@ describe('Tyre storage (e2e)', () => {
       .expect(400);
   });
 
+  it('AUT-4187: the second save into a bin is asked, spellings match, the move suggestion skips the own bin', async () => {
+    const server = app.getHttpServer();
+    const create = (binLabel: string, extra: Record<string, unknown> = {}) =>
+      request(server)
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId,
+          locationId: storageLocation3Id,
+          label: `Bin ${binLabel}`,
+          season: 'WINTER',
+          binLabel,
+          ...extra,
+        });
+
+    const results = await Promise.all([create('Z-01'), create('Z-1')]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    const stored = results.find((res) => res.status === 201)!.body;
+    const refused = results.find((res) => res.status === 409)!.body;
+    expect(refused.code).toBe('TYRE_BIN_OCCUPIED');
+    expect(refused.params).toMatchObject({
+      occupant: 'Pilot Customer',
+      freeBin: expect.stringMatching(/^Z-0?2$/),
+    });
+
+    await create('z-01').expect(409);
+    await create('z-01', { confirmOccupiedBin: true }).expect(201);
+    const other = (await create('Z-02').expect(201)).body;
+
+    const move = (body: Record<string, unknown>) =>
+      request(server)
+        .post(`/api/tyre-sets/${other.id}/move`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ locationId: storageLocation3Id, ...body });
+    // The moved set still lies in Z-02, so that bin is not offered as free.
+    expect((await move({ binLabel: 'Z-1' }).expect(409)).body).toMatchObject({
+      code: 'TYRE_BIN_OCCUPIED',
+      params: { freeBin: expect.stringMatching(/^Z-0?3$/) },
+    });
+    expect((await move({ binLabel: 'z-2' }).expect(422)).body.code).toBe(
+      'TYRE_MOVE_DESTINATION_SAME',
+    );
+    await move({ binLabel: 'Z-1', confirmOccupiedBin: true }).expect(200);
+
+    const occupancy = await request(server)
+      .get('/api/tyre-sets/bin-occupancy')
+      .query({ locationId: storageLocation3Id, movingSetId: stored.id })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(occupancy.body.suggestedBinLabel).not.toMatch(/^Z-0?1$/);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -3752,7 +3805,10 @@ describe('Tyre storage (e2e)', () => {
           vehicleId,
           label,
           season: 'WINTER',
-          ...(locationId ? { locationId, binLabel: 'A3' } : {}),
+          // The fixtures of this block share a bin (AUT-4187).
+          ...(locationId
+            ? { locationId, binLabel: 'A3', confirmOccupiedBin: true }
+            : {}),
         })
         .expect(201);
       return res.body.id as string;
@@ -3815,6 +3871,7 @@ describe('Tyre storage (e2e)', () => {
         outgoingId,
         locationId: storageLocationId,
         binLabel: 'a3',
+        confirmOccupiedBin: true,
         odometer: 88000,
         newSet: newSet(),
       };
@@ -3846,6 +3903,7 @@ describe('Tyre storage (e2e)', () => {
         incomingId,
         locationId: storageLocation2Id,
         binLabel: 'B1',
+        confirmOccupiedBin: true,
         odometer: 88000,
       };
       await post(body).expect(200);

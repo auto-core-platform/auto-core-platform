@@ -10,7 +10,7 @@ import { useStorageFeeChoice } from './StorageFeeOption'
 import { outboundWarningNote } from './TyreOutboundWarningNotice'
 import { tyreOutboundWarning } from './tyre-outbound-warning'
 import { useBinOccupancyGate } from './use-bin-occupancy-gate'
-import { isOtherSetRefusal, useOtherSetConfirm } from './use-other-set-confirm'
+import { isConfirmRefusal, useOtherSetConfirm } from './use-other-set-confirm'
 import { readLastLocationId, newIdempotencyKey, seasonLabelKey, suggestLabel, writeLastLocationId } from './tyre-einlagern-model'
 import {
   buildSwapBody,
@@ -122,7 +122,7 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
   const run = async (measurement?: Measurement) => {
     if (swap.isPending || blockedReason) return
     const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee, confirmOtherOwner: checks.outgoingOwner.confirmed, confirmSeasonMismatch: confirmsSeasonMismatch(measurement?.wheels, checks.incoming?.season ?? draft.season) }
-    const body = buildSwapBody(draft, ctx, extras)
+    const body = { ...buildSwapBody(draft, ctx, extras), ...checks.bin.confirmation }
     const booked = await otherSet.runConfirmed((confirmation) =>
       swap.mutateAsync({ body: { ...body, ...confirmation }, idempotencyKey: idempotencyKey.current }))
     if (!booked) return
@@ -138,8 +138,8 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
 
   return {
     pending: swap.isPending,
-    // Asking about another assigned set is no lost answer: nothing was booked.
-    unconfirmed: swap.isError && !isOtherSetRefusal(swap.error),
+    // Asking back (other assigned set, taken bin) is no lost answer: nothing was booked.
+    unconfirmed: swap.isError && !isConfirmRefusal(swap.error),
     confirmDialog: otherSet.dialog,
     /** Throws, so the measurement form can mark the refused field. */
     book: async (measurement: Measurement) => {

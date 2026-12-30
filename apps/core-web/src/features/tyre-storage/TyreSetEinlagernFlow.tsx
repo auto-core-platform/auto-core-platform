@@ -85,7 +85,7 @@ function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Pr
   const blockedReason = useBlockedReason(invalidStep, draft, bin)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))
 
-  const save = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement') })
+  const { save, confirmDialog } = useEinlagernSave({ existing, draft, onClose: () => onOpenChange(false), onFail: () => setStep('measurement'), binConfirmation: bin.confirmation })
   const photos = useEinlagernPhotos()
   const measurement = useTyreMeasurementForm({
     onPhoto: photos.onPhoto,
@@ -126,6 +126,7 @@ function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Pr
           </form>
         </DialogContent>
       </Dialog>
+      {confirmDialog}
       <DiscardDialog open={discard.discardOpen} onKeep={discard.keepEditing} onDiscard={() => onOpenChange(false)} />
     </>
   )

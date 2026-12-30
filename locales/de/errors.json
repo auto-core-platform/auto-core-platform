@@ -1612,6 +1612,7 @@
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": "Nur eine manuell erfasste Überweisung kann hier storniert werden.",
     "TRANSFER_PAYMENT_PENDING": "Eine Zahlung dieser Rechnung ist noch offen.",
     "TRANSITION_2027_TOLERANCE": "Übergang 2027: Legacy-Toleranz −1/+4 Monate, spätes Ende maximal November 2027 (WKO §132 Abs 37 Z 3; WKO-Quelle, im Motor nicht gegen RIS verifiziert).",
+    "TYRE_BIN_OCCUPIED": "Fach {{bin}} ist gerade von {{occupant}} belegt. {{freeBin}} ist frei.",
     "TYRE_DISPOSAL_ALREADY_PENDING": "Der Satz ist bereits zur Entsorgung vorgemerkt.",
     "TYRE_DISPOSAL_CONFIRMATION_NOT_SENT": "Die Bestätigung an den Kunden wurde noch nicht versendet.",
     "TYRE_DISPOSAL_CONFIRMATION_UNREACHABLE": "Bestätigung per E-Mail nicht möglich. Bitte schriftliche Zustimmung einholen.",

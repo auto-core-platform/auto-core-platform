@@ -1482,6 +1482,7 @@
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
       "confirm": "Use anyway",
+      "takenTitle": "Bin taken",
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
     },

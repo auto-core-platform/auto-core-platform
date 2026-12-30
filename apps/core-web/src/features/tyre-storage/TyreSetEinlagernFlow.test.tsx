@@ -574,6 +574,42 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create.mock.calls[0][0].body).toMatchObject({ locationId: 'rack-2', binLabel: 'R-01' })
     })
 
+    it('asks when the server finds the bin taken meanwhile and repeats the create with the confirmation (AUT-4187)', async () => {
+      mocks.create.mockRejectedValueOnce({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+      const ask = await screen.findByRole('alertdialog', { name: occ.takenTitle })
+      expect(ask).toHaveTextContent('Fach R-01 ist gerade von Huber belegt. R-05 ist frei.')
+      expect(onOpenChange).not.toHaveBeenCalled()
+      fireEvent.click(within(ask).getByRole('button', { name: occ.confirm }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(e.success))
+      const [first, second] = mocks.create.mock.calls.map(([input]) => input)
+      expect(first.body).not.toHaveProperty('confirmOccupiedBin')
+      expect(second.body).toMatchObject({ binLabel: 'R-01', confirmOccupiedBin: true })
+      expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    })
+
+    it('stores nothing and keeps the flow open when the question is declined (AUT-4187)', async () => {
+      mocks.create.mockRejectedValue({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+      const ask = await screen.findByRole('alertdialog', { name: occ.takenTitle })
+      fireEvent.click(within(ask).getByRole('button', { name: 'Abbrechen' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getByLabelText(e.bin)).toHaveValue('R-01')
+    })
+
     it('sends nothing while the occupancy check of a just typed bin is still running', async () => {
       mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
       renderFlow({ customerId: 'cust-1' })

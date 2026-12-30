@@ -7025,6 +7025,14 @@
       "public": false,
       "params": []
     },
+    "TYRE_BIN_OCCUPIED": {
+      "public": true,
+      "params": [
+        "bin",
+        "occupant",
+        "freeBin"
+      ]
+    },
     "TYRE_DISPOSAL_ALREADY_PENDING": {
       "public": true,
       "params": []

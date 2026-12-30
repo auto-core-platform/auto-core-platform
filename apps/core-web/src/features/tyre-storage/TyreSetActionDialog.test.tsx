@@ -1,5 +1,5 @@
 import { MemoryRouter } from 'react-router-dom'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -7,8 +7,9 @@ import { TyreSetActionDialog } from './TyreSetActionDialog'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
 import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
-const { mutateAsync, occupancy, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
+const { mutateAsync, occupancyParams, occupancy, defaultLocations, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
+  occupancyParams: vi.fn(),
   occupancy: { current: { occupants: [] as Array<{ id: string; number: string; customerName: string }>, suggestedBinLabel: 'R-02' } },
   defaultLocations: [
     { id: 'rack-1', code: 'Rack 1', type: 'customer_storage' },
@@ -59,7 +60,10 @@ vi.mock('@/api/workshop', async (importOriginal) => {
 vi.mock('@/api/bays', () => ({ useBays }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSetAction: () => ({ mutateAsync, isPending: false }),
-  useTyreBinOccupancy: () => ({ data: occupancy.current }),
+  useTyreBinOccupancy: (params: unknown) => {
+    occupancyParams(params)
+    return { data: occupancy.current }
+  },
 }))
 registerGermanUiForTests()
 afterEach(() => {
@@ -381,7 +385,7 @@ describe('TyreSetActionDialog', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: occ.confirm }))
       fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
       await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
-      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'move', body: { locationId: 'rack-2', binLabel: 'R-01' } })
+      expect(mutateAsync.mock.calls[0][0]).toMatchObject({ id: 'set-1', action: 'move', body: { locationId: 'rack-2', binLabel: 'R-01', confirmOccupiedBin: true } })
     })
 
     it('keeps Bestätigen disabled while the check of a just typed bin is running', async () => {
@@ -414,6 +418,40 @@ describe('TyreSetActionDialog', () => {
       await screen.findByRole('checkbox', { name: occ.confirm })
       await waitFor(() => expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deInventory.tyreStorage.einlagern.reason.binOccupied))
       expect(mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('asks when the server finds the bin taken meanwhile and moves after "Trotzdem belegen" (AUT-4187)', async () => {
+      mutateAsync.mockRejectedValueOnce({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+      await moveTo('R-01')
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+
+      const ask = await screen.findByRole('alertdialog', { name: occ.takenTitle })
+      expect(ask).toHaveTextContent('Fach R-01 ist gerade von Huber belegt. R-05 ist frei.')
+      fireEvent.click(within(ask).getByRole('button', { name: occ.confirm }))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+      expect(mutateAsync.mock.calls[1][0].body).toMatchObject({ binLabel: 'R-01', confirmOccupiedBin: true })
+    })
+
+    it('treats another spelling of the own bin as the same bin (AUT-4187)', async () => {
+      render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" currentSet={{ binLabel: 'Z-01' }} />)
+      fireEvent.click(await screen.findByRole('combobox', { name: location }))
+      fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
+      fireEvent.change(screen.getByLabelText(binLabel), { target: { value: 'z-1' } })
+      expect(screen.getByText(deInventory.tyreStorage.actionDialog.sameBin)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Bestätigen' })).toBeDisabled()
+    })
+
+    it('offers no suggestion that is only another spelling of the typed bin (AUT-4187)', async () => {
+      occupancy.current = { occupants: [], suggestedBinLabel: 'Z-01' }
+      await moveTo('z-1')
+      expect(screen.queryByRole('button', { name: occ.suggest.replace('{{bin}}', 'Z-01') })).not.toBeInTheDocument()
+    })
+
+    it('asks for the suggestion of the moved set, so its own bin is not offered (AUT-4187)', async () => {
+      await moveTo('R-01')
+      await waitFor(() => expect(occupancyParams).toHaveBeenLastCalledWith(expect.objectContaining({ binLabel: 'R-01', movingSetId: 'set-1' })))
     })
 
     it('fills the suggested free bin and needs no confirmation for it', async () => {

@@ -5,7 +5,7 @@ import { fetchJsonWithAuth, throwApiResponseError } from './api-error'
 import { authSessionKeys } from './auth-session'
 import { i18n } from '@/lib/i18n'
 import { refreshInfiniteLists } from '@/lib/infinite-list-query'
-import { throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
 import { tyreOutboundKeys } from './tyre-outbound'
 import { tyrePrepareKeys } from './tyre-prepare'
@@ -21,7 +21,7 @@ export type TyreSetListResponse = {
 }
 
 export type TyreBinOccupancy = components['schemas']['TyreBinOccupancyResponseDto']
-export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string }
+export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string; movingSetId?: string }
 
 export const tyreStorageKeys = {
   all: ['tyre-sets'] as const,
@@ -43,8 +43,9 @@ export const tyreStorageKeys = {
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
   disposal: (id: string) => [...tyreStorageKeys.all, 'disposal', id] as const,
   search: (term: string) => [...tyreStorageKeys.all, 'search', term] as const,
+  binOccupancies: () => [...tyreStorageKeys.all, 'bin-occupancy'] as const,
   binOccupancy: (params: TyreBinOccupancyParams) =>
-    [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
+    [...tyreStorageKeys.binOccupancies(), params] as const,
 }
 
 export type TyreSetOffsetListParams = {
@@ -172,6 +173,12 @@ export function useSendTyreSwapReminders() {
   })
 }
 
+/** A save refused for a taken bin: the field behind the question then shows who holds it and which one is free. */
+function refreshTakenBin(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'TYRE_BIN_OCCUPIED') return
+  void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.binOccupancies() })
+}
+
 export function useCreateTyreSet() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -193,6 +200,7 @@ export function useCreateTyreSet() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       if (variables.body.wheels?.length) {
@@ -271,6 +279,7 @@ export function useTyreSetAction() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.detail(variables.id) })
@@ -331,6 +340,7 @@ export function useSwapTyreSets() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, { body }) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       invalidateAfterCheckOut(queryClient)
@@ -349,6 +359,7 @@ export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
   const query = new URLSearchParams({ locationId: params.locationId })
   if (params.binLabel) query.set('binLabel', params.binLabel)
   if (params.excludeSetId) query.set('excludeSetId', params.excludeSetId)
+  if (params.movingSetId) query.set('movingSetId', params.movingSetId)
   return useQuery<TyreBinOccupancy>({
     queryKey: tyreStorageKeys.binOccupancy(params),
     enabled: Boolean(params.locationId),
