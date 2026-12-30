@@ -204,9 +204,9 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
       .post(ROUTE)
       .set('Authorization', bearer)
       .field('legalEntityId', legalEntityId);
-    files.forEach((file, index) =>
-      upload.attach('files', file, `${index}.dat`),
-    );
+    for (const [index, file] of files.entries()) {
+      void upload.attach('files', file, `${index}.dat`);
+    }
     return upload;
   }
 
