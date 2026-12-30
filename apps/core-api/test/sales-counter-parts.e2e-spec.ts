@@ -4,6 +4,7 @@ import { NotificationEventType, TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import {
   activateTestSite,
   createRoleBearer,
@@ -359,6 +360,42 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
       `/purchase-orders/${ordered.body.purchaseOrderId}`,
     ).expect(404);
   });
+
+  it('WHEN the supplier order is sent while the clerk cancels the part THEN the clerk waits without holding the line', async () => {
+    const order = await confirmedOrder(mailCustomerId, 5);
+    const ordered = await call('post', '/counter-parts/supplier-orders')
+      .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    await call('post', `/sales-orders/${order.orderId}/cancel`)
+      .send({ reason: 'Kunde storniert' })
+      .expect(200);
+    const { cancellations } = await status(order.orderId);
+    const poItemId = cancellations[0].purchaseOrderItemId as string;
+
+    // Sending locks the header, then the lines. `NOWAIT` instead of a deadlock: it fails at once when the waiting
+    // clerk already holds the line.
+    let pending: Promise<request.Response> | undefined;
+    await tenantPrisma().$transaction(
+      async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM purchase_orders
+          WHERE tenant_id = ${tenant.tenantId} AND id = ${poId}
+          FOR UPDATE`;
+        pending = call('post', `/counter-parts/cancellations/${poItemId}`)
+          .send({ decision: 'CANCEL_ORDER' })
+          .then((response) => response);
+        await waitForBlockedLock(prisma);
+        await tx.$queryRaw`
+          SELECT id FROM purchase_order_items
+          WHERE tenant_id = ${tenant.tenantId} AND id = ${poItemId}
+          FOR UPDATE NOWAIT`;
+      },
+      { timeout: 20_000 },
+    );
+
+    expect((await pending!).status).toBe(204);
+  }, 30_000);
 
   it('WHEN an ordered line gets another article THEN the clerk is asked and the receipt reserves nothing', async () => {
     const other = await tenantPrisma().catalogItem.create({
