@@ -2394,6 +2394,8 @@ model InvoiceDunningState {
   blocked       Boolean             @default(false)
   block_reason  DunningBlockReason?
   block_until   DateTime?           @db.Date
+  /// AUT-4209: note of the "disputed" / "instalments" mark on an open item (reason COMPLAINT / INSTALMENT_AGREEMENT).
+  block_note    String?             @db.VarChar(500)
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 

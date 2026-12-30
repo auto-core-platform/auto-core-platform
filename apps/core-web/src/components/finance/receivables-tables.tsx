@@ -19,6 +19,7 @@ import { CustomerTransferDialog, type PayingCustomer } from './CustomerTransferD
 import { customerColumns, invoiceColumns } from './receivables-columns'
 import { ReceivableContactDialog } from './receivable-contact-dialog'
 import { useReceivableContact } from './use-receivable-contact'
+import { useReceivableFlags } from './use-receivable-flags'
 import { useCustomerPayment } from './use-customer-payment'
 import { useReceivablesScope } from './use-receivables-scope'
 
@@ -91,14 +92,16 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
   )
   const list = useReceivableInvoices(filter, sort)
   const dunning = useDunningVisible()
+  const flags = useReceivableFlags(list.rows)
   const scope = useReceivablesScope()
   const site = scope.sites.length > 0
   const company = scope.companies.length > 0
-  const columns = useMemo(() => invoiceColumns(t, { dunning, site, company }), [t, dunning, site, company])
+  const columns = useMemo(() => invoiceColumns(t, { dunning, site, company, onFlag: flags.onFlag }), [t, dunning, site, company, flags.onFlag])
   const customers = useMemo(() => filteredCustomer(filter.customerId, list.rows), [filter.customerId, list.rows])
   const payment = useCustomerPayment(customers)
   return (
     <div className='space-y-2'>
+      {flags.dialog}
       {customers.length > 0 ? (
         <div className='flex justify-end'>
           <CustomerPaymentButton customerId={customers[0].id} payment={payment} />

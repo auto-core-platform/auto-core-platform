@@ -9,6 +9,7 @@ import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { ReceivableFlagCell } from './receivable-flag-cell'
 import { ReceivableLastContact, ReceivableReachCell } from './receivable-contact-cells'
 
 const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
@@ -28,6 +29,18 @@ function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
     ),
   }
 }
+
+function flagColumn(t: TFunction<'finance'>, onFlag: InvoiceColumnOptions['onFlag']): ColumnDef<ReceivableRow> {
+  return {
+    id: 'flag',
+    enableSorting: false,
+    meta: { mobile: 'additional' },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.flag')} />,
+    cell: ({ row }) => <ReceivableFlagCell row={row.original} onFlag={onFlag} />,
+  }
+}
+
+type InvoiceColumnOptions = { dunning?: boolean; site?: boolean; company?: boolean; onFlag?: (row: ReceivableRow) => void }
 
 /** Off by default; the columns menu turns it on. */
 function optionalColumn(
@@ -57,7 +70,7 @@ function nameColumn(id: 'site' | 'company', title: string, name: (row: Receivabl
 
 export function invoiceColumns(
   t: TFunction<'finance'>,
-  options: { dunning?: boolean; site?: boolean; company?: boolean } = {},
+  options: InvoiceColumnOptions = {},
 ): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
@@ -141,6 +154,7 @@ export function invoiceColumns(
   // In front of the amount, which stays the last column.
   if (options.site) columns.splice(-1, 0, nameColumn('site', t('receivables.columns.site'), (row) => row.siteName))
   if (options.company) columns.splice(-1, 0, nameColumn('company', t('receivables.columns.company'), (row) => row.legalEntityName))
+  columns.splice(-1, 0, flagColumn(t, options.onFlag))
   if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
   return columns
 }
