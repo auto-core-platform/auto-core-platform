@@ -853,6 +853,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderRescheduleNoticeController.status': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderRescheduleNoticeController.preview': op(
     'workshop.order.update',
     BACK_OFFICE,

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import type { PlannerBooking } from '../src/api/workshop'
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay } from './utils/mock-factories'
@@ -71,6 +72,7 @@ async function openPlanner(page: Page) {
     Object.assign(booking, { bayId: body.bayId, scheduledStartAt: body.scheduledStartAt, scheduledEndAt: body.scheduledEndAt })
     return route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
   })
+  await mockRescheduleNoticeStatus(page, '0011')
   await page.addInitScript(() => {
     window.localStorage.setItem('workshop-planner-view', 'day')
     window.localStorage.setItem('acp:sidebar-collapsed', 'true')

@@ -18,6 +18,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
+import { evaluateOutboxContactPermission } from '../notifications/notification-outbox-contact-guard.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
@@ -27,7 +28,12 @@ import {
   resolveEstimateScope,
 } from './workshop-estimate-scope.js';
 import type { WorkshopAppointmentMailPreviewDto } from './dto/workshop-appointment-mail-preview.dto.js';
-import { buildRescheduleNoticeEmail } from './workshop-reschedule-notice.email.js';
+import type { WorkshopRescheduleNoticeStatusDto } from './dto/workshop-reschedule-notice.dto.js';
+import {
+  buildRescheduleNoticeEmail,
+  rescheduleNoticeEmailBlock,
+  type RescheduleNoticeEmailBlock,
+} from './workshop-reschedule-notice.email.js';
 import {
   RESCHEDULE_NOTICE_AUDIT_ENTITY,
   RESCHEDULE_NOTICE_AUDIT_SOURCE,
@@ -42,6 +48,9 @@ import { effectiveBringAt } from './workshop-bring-time.js';
 
 const ORDER_SELECT = {
   ...APPOINTMENT_ORDER_SELECT,
+  customer: {
+    select: { ...APPOINTMENT_ORDER_SELECT.customer.select, phone: true },
+  },
   scheduled_end_at: true,
   reschedule_notice_from_start_at: true,
 } satisfies Prisma.WorkshopOrderSelect;
@@ -160,6 +169,22 @@ export class WorkshopOrderRescheduleNoticeService {
     });
   }
 
+  /**
+   * What "Kunde informieren" shows before a choice (AUT-4147). Nothing left to tell is an answer here, not an
+   * error: the dialog then stays closed.
+   */
+  async status(orderId: string): Promise<WorkshopRescheduleNoticeStatusDto> {
+    assertBackOfficeRole(this.tenantContext, 'Reading a reschedule notice');
+    const scope = await resolveEstimateScope({
+      prisma: this.prisma,
+      tenantContext: this.tenantContext,
+      siteContext: this.siteContext,
+    });
+    return this.prisma.$transaction((tx) =>
+      readNoticeStatus(tx, scope, orderId),
+    );
+  }
+
   private async queueEmail(
     tx: Prisma.TransactionClient,
     input: {
@@ -226,6 +251,73 @@ export class WorkshopOrderRescheduleNoticeService {
   }
 }
 
+async function readNoticeStatus(
+  tx: Prisma.TransactionClient,
+  scope: { tenantId: string; siteId: string },
+  orderId: string,
+): Promise<WorkshopRescheduleNoticeStatusDto> {
+  let pending: Awaited<ReturnType<typeof findPendingNotice>>;
+  try {
+    pending = await findPendingNotice(tx, scope, orderId);
+  } catch (error) {
+    if (!(error instanceof ConflictException)) throw error;
+    return { pending: false };
+  }
+  return describePendingNotice(tx, scope, pending);
+}
+
+async function describePendingNotice(
+  tx: Prisma.TransactionClient,
+  scope: { tenantId: string; siteId: string },
+  pending: Awaited<ReturnType<typeof findPendingNotice>>,
+): Promise<WorkshopRescheduleNoticeStatusDto> {
+  const { order, previousStart, newStart } = pending;
+  const site = await loadNoticeSite(tx, scope);
+  const sellerEntity = site?.legal_entity ?? null;
+  return {
+    pending: true,
+    previousStartAt: previousStart.toISOString(),
+    newStartAt: newStart.toISOString(),
+    timeZone: site?.timezone ?? 'Europe/Vienna',
+    ...contactValues(order.customer),
+    emailBlock:
+      rescheduleNoticeEmailBlock(order, sellerEntity) ??
+      (await consentBlock(tx, scope.tenantId, order, sellerEntity!.id)),
+  };
+}
+
+function contactValues(customer: RescheduleOrder['customer']) {
+  return {
+    phone: customer?.phone?.trim() || null,
+    email: customer?.email?.trim() || null,
+  };
+}
+
+/** The same contact check the outbox runs when it queues the mail, without its audit row. */
+async function consentBlock(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  order: RescheduleOrder,
+  legalEntityId: string,
+): Promise<RescheduleNoticeEmailBlock | null> {
+  const permission = await evaluateOutboxContactPermission(tx, {
+    tenantId,
+    eventType: NotificationEventType.WORKSHOP_APPOINTMENT_RESCHEDULED,
+    occurrenceId: order.id,
+    channel: NotificationChannel.EMAIL,
+    recipientKind: NotificationRecipientKind.CUSTOMER,
+    recipientKey: `customer:${order.customer!.id}`,
+    consentPurpose: 'ORDER_COMMUNICATION',
+    controllerLegalEntityId: legalEntityId,
+  });
+  if (permission.action === 'allow') return null;
+  if (permission.reason === 'CONTACT_WITHDRAWN') return 'CONSENT_WITHDRAWN';
+  if (permission.reason === 'PROCESSING_RESTRICTED') {
+    return 'PROCESSING_RESTRICTED';
+  }
+  return 'NO_CONSENT';
+}
+
 /** The order with an open reschedule case; every other state ends here before any write. */
 async function findPendingNotice(
   tx: Prisma.TransactionClient,
@@ -260,13 +352,11 @@ async function findPendingNotice(
   return { order, previousStart, newStart };
 }
 
-/** The mail exactly as "E-Mail senden" queues it; the preview of the dialog reads it too (AUT-4132). */
-async function buildNoticeInTx(
+async function loadNoticeSite(
   tx: Prisma.TransactionClient,
   scope: { tenantId: string; siteId: string },
-  input: { order: RescheduleOrder; previousStart: Date; newStart: Date },
 ) {
-  const site = await tx.site.findFirst({
+  return tx.site.findFirst({
     where: { id: scope.siteId, tenant_id: scope.tenantId },
     select: {
       timezone: true,
@@ -276,6 +366,15 @@ async function buildNoticeInTx(
       legal_entity: true,
     },
   });
+}
+
+/** The mail exactly as "E-Mail senden" queues it; the preview of the dialog reads it too (AUT-4132). */
+async function buildNoticeInTx(
+  tx: Prisma.TransactionClient,
+  scope: { tenantId: string; siteId: string },
+  input: { order: RescheduleOrder; previousStart: Date; newStart: Date },
+) {
+  const site = await loadNoticeSite(tx, scope);
   const tenant = await tx.tenant.findFirst({
     where: { id: scope.tenantId },
     select: { default_locale: true },

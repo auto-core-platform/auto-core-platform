@@ -313,6 +313,44 @@ describe('Tyre storage receipt (e2e)', () => {
     }
   });
 
+  it('names a business customer as company with contact person on the receipt (AUT-4177)', async () => {
+    const company = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Leitner Bau GmbH',
+        first_name: 'Karin',
+        last_name: 'Leitner',
+      },
+    });
+    const created = await api()
+      .post('/api/tyre-sets')
+      .set(auth())
+      .send({
+        customerId: company.id,
+        locationId: rackId,
+        label: 'Company receipt',
+        season: 'WINTER',
+      })
+      .expect(201);
+    const event = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: created.body.id,
+        event_type: 'CHECK_IN',
+      },
+    });
+    const spy = jest.spyOn(app.get(TyreReceiptRenderer), 'render');
+    try {
+      await generate(created.body.id, event.id).expect(200);
+      expect(spy.mock.calls[0][1].customerName).toBe(
+        'Leitner Bau GmbH (Karin Leitner)',
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('generates a frozen PDF for a CHECK_IN and reprints the identical bytes', async () => {
     const { setId, eventId } = await checkedInSet('Frozen receipt');
     const first = await generate(setId, eventId).expect(200);

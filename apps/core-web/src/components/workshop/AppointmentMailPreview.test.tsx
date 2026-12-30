@@ -114,7 +114,7 @@ describe('AppointmentMailPreview (AUT-4132)', () => {
         onClose={vi.fn()}
       />,
     )
-    show()
+    fireEvent.click(await screen.findByRole('button', { name: /Mail anzeigen|Show email/ }))
     expect(await screen.findByTestId('appointment-mail-preview')).toHaveTextContent('W-10037T')
   })
 })

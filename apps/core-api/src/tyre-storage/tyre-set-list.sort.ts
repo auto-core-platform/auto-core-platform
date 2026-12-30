@@ -1,4 +1,8 @@
 import type { Prisma } from '@prisma/client';
+import {
+  customerNameWithContact,
+  type CustomerNameSource,
+} from '../common/format/customer-name.js';
 
 /** Columns the offset tyre-set list can sort by (whitelist; `updatedAt` is the default order). */
 export const TYRE_SET_LIST_SORT_FIELDS = [
@@ -31,11 +35,6 @@ function orderForField(
       return [{ label: dir }];
     case 'number':
       return [{ number: dir }];
-    case 'customerName':
-      return [
-        { customer: { last_name: dir } },
-        { customer: { first_name: dir } },
-      ];
     case 'vehiclePlate':
       return [{ vehicle: { plate: dir } }];
     case 'season':
@@ -50,6 +49,27 @@ function orderForField(
     default:
       return [{ updatedAt: dir }];
   }
+}
+
+const NAME_COLLATOR = new Intl.Collator('de');
+
+/**
+ * Set ids in the order of the displayed customer name (AUT-4177). Prisma cannot order by that composed name, so
+ * the list sorts the matching sets here and then reads one page.
+ */
+export function sortTyreSetIdsByCustomerName(
+  rows: ReadonlyArray<{ id: string; customer: CustomerNameSource }>,
+  direction: TyreSetListSortDirection = 'asc',
+): string[] {
+  const sign = direction === 'asc' ? 1 : -1;
+  return rows
+    .map((row) => ({ id: row.id, name: customerNameWithContact(row.customer) }))
+    .sort(
+      (a, b) =>
+        sign *
+        (NAME_COLLATOR.compare(a.name, b.name) || a.id.localeCompare(b.id)),
+    )
+    .map((row) => row.id);
 }
 
 /** Deterministic Prisma order for the list; unknown fields fall back to last changed first. */

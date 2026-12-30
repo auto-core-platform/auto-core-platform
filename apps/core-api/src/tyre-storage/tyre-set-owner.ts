@@ -2,7 +2,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import type { Prisma, TyreSet } from '@prisma/client';
 
 /** AUT-4161: who a set belongs to versus who it is handled for. */
@@ -139,12 +139,15 @@ export async function loadOwnerChangeNames(
     },
     select: {
       id: true,
+      type: true,
       first_name: true,
       last_name: true,
       company_name: true,
     },
   });
-  const names = new Map(customers.map((c) => [c.id, customerLabel(c)]));
+  const names = new Map(
+    customers.map((c) => [c.id, customerNameWithContact(c)]),
+  );
   return new Map(
     changes.map((event) => [
       event.id,

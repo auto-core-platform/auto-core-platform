@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  type CustomerType,
   type TyreMeasurementSource,
   type TyreSet,
   type TyreSetEvent,
@@ -60,7 +61,7 @@ import {
   normalizeBinLabel,
 } from './tyre-set-update.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
@@ -156,6 +157,7 @@ type EventTargetRequest = {
 
 type TyreSetWithRelations = TyreSet & {
   customer: {
+    type: CustomerType;
     first_name: string;
     last_name: string;
     company_name: string | null;
@@ -385,6 +387,7 @@ export class TyreStorageService {
               customer: {
                 select: {
                   id: true,
+                  type: canReadCustomer,
                   first_name: canReadCustomer,
                   last_name: canReadCustomer,
                   company_name: canReadCustomer,
@@ -408,7 +411,7 @@ export class TyreStorageService {
         number: row.number,
         ...(canReadCustomer
           ? {
-              customerName: customerLabel(row.customer),
+              customerName: customerNameWithContact(row.customer),
             }
           : {}),
       })),

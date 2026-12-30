@@ -87,4 +87,25 @@ test.describe('AUT-2107 tyre storage filter layout', () => {
     await testInfo.attach('aut-2107-filters-open-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors).toEqual([])
   })
+
+  test('WHEN the list opens at 768x1024 THEN plate, customer and bin show without sideways scroll and the column menu still works', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 768, height: 1024 })
+    await mockPage(page)
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    const row = page.locator('[data-table-row="true"]').first()
+    await expect(row).toBeVisible()
+    for (const column of ['vehiclePlate', 'customerName', 'binLabel']) {
+      const cell = row.locator(`[data-column-id="${column}"]`)
+      await expect(cell).toBeInViewport({ ratio: 1 })
+      expect(await cell.evaluate((node) => node.scrollWidth - node.clientWidth), column).toBeLessThanOrEqual(1)
+    }
+    await expect(row.locator('[data-column-id="season"]')).toHaveCount(0)
+    await testInfo.attach('aut-4174-tyre-list-de-768', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByTestId('data-table-toolbar-actions').getByRole('button', { name: 'Spalten' }).click()
+    await page.getByRole('menuitemcheckbox', { name: 'Saison' }).click()
+    await expect(row.locator('[data-column-id="season"]')).toHaveCount(1)
+    expect(flowErrors).toEqual([])
+  })
 })

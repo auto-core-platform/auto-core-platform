@@ -1180,6 +1180,24 @@
         "EMAIL": "E-Mail an den Kunden wird gesendet",
         "PHONE": "Anruf beim Kunden vermerkt",
         "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
+      },
+      "reached": "Erreicht",
+      "missed": "Nicht erreicht",
+      "missedKept": "Nicht erreicht: Hinweis bleibt offen",
+      "nothingToTell": "Nichts mehr zu melden",
+      "missing": {
+        "phone": "Keine Telefonnummer hinterlegt",
+        "email": "Keine E-Mail-Adresse hinterlegt"
+      },
+      "blocked": {
+        "NO_CUSTOMER": "Kein Kunde hinterlegt",
+        "NO_CONSENT": "Keine Zustimmung zu E-Mails",
+        "CONSENT_WITHDRAWN": "E-Mail-Zustimmung widerrufen",
+        "PROCESSING_RESTRICTED": "Datenverarbeitung ist eingeschränkt",
+        "NO_ADDRESS": "Keine E-Mail-Adresse hinterlegt",
+        "INVALID_ADDRESS": "E-Mail-Adresse ist ungültig",
+        "VEHICLE_INCOMPLETE": "Marke oder Modell des Fahrzeugs fehlt",
+        "WORKSHOP_INCOMPLETE": "Werkstattdaten sind unvollständig"
       }
     },
     "search": {

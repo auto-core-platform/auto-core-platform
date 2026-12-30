@@ -18,6 +18,8 @@ export const workshopKeys = {
     [...workshopKeys.orderCappedCounts(), filters] as const,
   /** AUT-4132: the mail text of a visit, by what it is built from. */
   appointmentMailPreview: (request: object) => [...workshopKeys.all, 'appointment-mail-preview', request] as const,
+  /** AUT-4147: what "Kunde informieren" shows before a choice; null while the dialog is closed. */
+  rescheduleNoticeStatus: (orderId: string | null) => [...workshopKeys.all, 'reschedule-notice-status', orderId] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   /** Under `pickList()`: a pick refreshes the staged boxes too (AUT-4092). */
   stagedBoxes: () => [...workshopKeys.pickList(), 'staged'] as const,
