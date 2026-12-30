@@ -6990,6 +6990,14 @@
       "public": true,
       "params": []
     },
+    "TRANSFER_ALLOCATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_ALLOCATION_SUM_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
       "public": true,
       "params": []

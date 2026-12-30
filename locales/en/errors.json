@@ -1604,6 +1604,8 @@
     "TRADE_IN_FIRST_REGISTRATION_INVALID": "The first registration of the trade-in cannot be in the future.",
     "TRADE_IN_VIN_IS_SOLD_VEHICLE": "The trade-in cannot be the vehicle being sold.",
     "TRANSCRIPT_EMPTY": "The recording did not contain recognizable speech.",
+    "TRANSFER_ALLOCATION_INVALID": "These invoices do not fit this payment. Reload and try again.",
+    "TRANSFER_ALLOCATION_SUM_MISMATCH": "The shares must add up to the amount.",
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": "Transfer amount exceeds outstanding.",
     "TRANSFER_AMOUNT_INVALID": "Transfer amount invalid.",
     "TRANSFER_DATE_IN_FUTURE": "Transfer date in future.",

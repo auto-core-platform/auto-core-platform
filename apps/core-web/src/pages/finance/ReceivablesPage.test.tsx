@@ -23,8 +23,13 @@ const session = vi.hoisted(() => ({
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/cursor-list-fetch', () => ({ fetchCursorListPage: vi.fn(), fetchCursorListCount: vi.fn() }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+// One object per role, as the real hook memoizes it: the customer columns are rebuilt when it changes.
+const accessByRole = vi.hoisted(() => new Map<string, unknown>())
 vi.mock('@/access/use-access', () => ({
-  useAccess: () => accessForRole(session.role),
+  useAccess: () => {
+    if (!accessByRole.has(session.role)) accessByRole.set(session.role, accessForRole(session.role))
+    return accessByRole.get(session.role)
+  },
   useRetryAccess: vi.fn(),
 }))
 vi.mock('@/api/auth-session', () => ({
@@ -334,5 +339,33 @@ describe('ReceivablesPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(screen.getByTestId('location')).not.toHaveTextContent('search=')
     expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
+  })
+})
+
+// AUT-4208: the payment is recorded at the customer, from the customer list or the list filtered to one.
+describe('ReceivablesPage customer payment', () => {
+  const action = deFinance.receivables.customerPayment.action
+
+  it('offers it per customer row without opening the row', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([{ customerId: CUSTOMER_ID, customerName: 'Muster GmbH', openTotal: '700.00', overdueTotal: '0.00', invoiceCount: 1 }]) as never,
+    )
+    renderPage('/finance/receivables?tab=customers')
+
+    fireEvent.click((await screen.findAllByRole('button', { name: action }))[0])
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Muster GmbH')).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('tab=customers')
+  })
+
+  it('offers it above the invoices of one customer, and not for the unfiltered list', async () => {
+    renderPage(`/finance/receivables?customerId=${CUSTOMER_ID}`)
+    expect(await screen.findByRole('button', { name: action })).toBeInTheDocument()
+    cleanup()
+
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByRole('button', { name: action })).not.toBeInTheDocument()
   })
 })

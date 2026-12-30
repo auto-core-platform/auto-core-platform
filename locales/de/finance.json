@@ -2687,6 +2687,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
+    "customerPayment": {
+      "action": "Zahlung erfassen",
+      "title": "Zahlung erfassen",
+      "loading": "Offene Rechnungen werden geladen …",
+      "loadFailed": "Offene Rechnungen konnten nicht geladen werden.",
+      "retry": "Erneut laden",
+      "empty": "Keine offenen Rechnungen an diesem Standort.",
+      "hintLabel": "Hinweis zur Verteilung",
+      "hint": "Vorgeschlagen wird die älteste Fälligkeit zuerst. Es zählen nur Rechnungen des aktiven Standorts.",
+      "shares": "Verteilung auf Rechnungen",
+      "invoiceMeta": "Fällig {{date}} · Offen {{amount}}",
+      "distributed": "Verteilt: {{sum}} von {{total}}",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountAboveOpen": "Betrag ist höher als alle offenen Rechnungen",
+        "shareFormat": "Anteil nicht erkannt, z. B. 1.200,00",
+        "shareTooHigh": "Anteil ist höher als der offene Rest",
+        "sum": "Anteile müssen dem Betrag entsprechen",
+        "reference": "Referenz eintragen"
+      }
+    },
     "draftNumber": "Ohne Nummer",
     "deposits": {
       "title": "Anzahlungen ohne Verkauf",

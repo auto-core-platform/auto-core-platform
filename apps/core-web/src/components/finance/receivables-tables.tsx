@@ -7,16 +7,25 @@ import { invoiceDetailQueryOptions } from '@/api/sales'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
+import { can } from '@/access/access'
 import { DataTable } from '@/components/data-table/DataTable'
 import type { DataTableInfiniteProps } from '@/components/data-table/data-table-props'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { useDunningVisible } from './dunning/use-dunning-visible'
+import { CustomerPaymentButton } from './customer-payment-button'
+import { CustomerTransferDialog, type PayingCustomer } from './CustomerTransferDialog'
 import { customerColumns, invoiceColumns } from './receivables-columns'
+import { useCustomerPayment } from './use-customer-payment'
 
 const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
+
+/** The one customer the list is filtered to, once a row names them. */
+function filteredCustomer(customerId: string | undefined, rows: ReadonlyArray<{ customerName: string }>): PayingCustomer[] {
+  return customerId && rows.length > 0 ? [{ id: customerId, name: rows[0].customerName }] : []
+}
 
 type ListQuery = {
   isPending: boolean
@@ -69,26 +78,36 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
   const list = useReceivableInvoices(filter, sort)
   const dunning = useDunningVisible()
   const columns = useMemo(() => invoiceColumns(t, { dunning }), [t, dunning])
+  const customers = useMemo(() => filteredCustomer(filter.customerId, list.rows), [filter.customerId, list.rows])
+  const payment = useCustomerPayment(customers)
   return (
-    <DataTable
-      columns={columns}
-      data={list.rows}
-      {...listTableProps(list.query, list.queryKey, list.rows.length, list.totalCount)}
-      saveViewTitle={t('receivables.saveViewTitle')}
-      enableCsvExport={false}
-      hideSearch
-      emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
-      rowBehaviour={{
-        onRowClick: (row) => navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.id)),
-        onRowPrefetch: (row) => {
-          if (!canOpenBackOfficeDetail(access)) return
-          scheduleDetailPrefetch(queryClient, invoiceDetailQueryOptions(row.id))
-        },
-      }}
-      {...tableState}
-      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
-      globalFilter=''
-    />
+    <div className='space-y-2'>
+      {customers.length > 0 ? (
+        <div className='flex justify-end'>
+          <CustomerPaymentButton customerId={customers[0].id} payment={payment} />
+        </div>
+      ) : null}
+      <CustomerTransferDialog customer={payment.paying} onClose={payment.close} />
+      <DataTable
+        columns={columns}
+        data={list.rows}
+        {...listTableProps(list.query, list.queryKey, list.rows.length, list.totalCount)}
+        saveViewTitle={t('receivables.saveViewTitle')}
+        enableCsvExport={false}
+        hideSearch
+        emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
+        rowBehaviour={{
+          onRowClick: (row) => navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.id)),
+          onRowPrefetch: (row) => {
+            if (!canOpenBackOfficeDetail(access)) return
+            scheduleDetailPrefetch(queryClient, invoiceDetailQueryOptions(row.id))
+          },
+        }}
+        {...tableState}
+        // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+        globalFilter=''
+      />
+    </div>
   )
 }
 
@@ -105,20 +124,33 @@ export function ReceivableCustomersTable({
     initialSorting: [{ id: 'openTotal', desc: true }],
   })
   const list = useReceivableCustomers(filter, queryParams.sortDirection)
-  const columns = useMemo(() => customerColumns(t), [t])
+  const customers = useMemo(() => list.rows.map((row) => ({ id: row.customerId, name: row.customerName })), [list.rows])
+  const { access, definitions, record, context, paying, close } = useCustomerPayment(customers)
+  const columns = useMemo(
+    () =>
+      customerColumns(t, (row) =>
+        can(access, 'invoice.transfer.record') ? (
+          <CustomerPaymentButton customerId={row.customerId} payment={{ access, definitions, record, context }} />
+        ) : null,
+      ),
+    [t, access, definitions, record, context],
+  )
   return (
-    <DataTable
-      columns={columns}
-      data={list.rows}
-      {...listTableProps(list.query, list.queryKey, list.rows.length)}
-      saveViewTitle={t('receivables.saveViewTitle')}
-      enableCsvExport={false}
-      hideSearch
-      emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
-      rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
-      {...tableState}
-      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
-      globalFilter=''
-    />
+    <>
+      <CustomerTransferDialog customer={paying} onClose={close} />
+      <DataTable
+        columns={columns}
+        data={list.rows}
+        {...listTableProps(list.query, list.queryKey, list.rows.length)}
+        saveViewTitle={t('receivables.saveViewTitle')}
+        enableCsvExport={false}
+        hideSearch
+        emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
+        rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
+        {...tableState}
+        // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+        globalFilter=''
+      />
+    </>
   )
 }
