@@ -1,9 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { assertTyreStorageRead } from './tyre-storage-access.js';
-import { parseTyreSetResolveInput } from './tyre-set-resolve.parser.js';
+import {
+  parseTyreSetResolveInput,
+  type TyreSetResolveTarget,
+} from './tyre-set-resolve.parser.js';
 
 export type TyreSetResolveResult = {
   id: string;
@@ -14,6 +18,17 @@ export type TyreSetResolveResult = {
 /** Same body for every miss, so nothing reveals whether a set exists elsewhere. */
 function notFound(): NotFoundException {
   return new NotFoundException({ code: 'TYRE_SET_NOT_FOUND' });
+}
+
+function targetWhere(target: TyreSetResolveTarget): Prisma.TyreSetWhereInput {
+  switch (target.kind) {
+    case 'id':
+      return { id: target.id };
+    case 'code':
+      return { id: { startsWith: target.prefix } };
+    case 'number':
+      return { number: target.number };
+  }
 }
 
 @Injectable()
@@ -42,9 +57,7 @@ export class TyreSetResolveService {
       where: {
         tenant_id: tenantId,
         site_id: { in: siteIds },
-        ...(target.kind === 'id'
-          ? { id: target.id }
-          : { id: { startsWith: target.prefix } }),
+        ...targetWhere(target),
       },
       select: { id: true, site_id: true, site: { select: { name: true } } },
       take: 2,

@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { draftTitlePattern } from './utils/invoice-draft'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -88,7 +89,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
 
     const pick = dialog.getByRole('button', { name: new RegExp(copy.invoices.picker.openDraft) })
     await expect(pick).toBeVisible()
-    expect((await pick.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await pick.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('invoice-order-picker-existing-draft-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await pick.click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-new\/edit/)
@@ -101,7 +102,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
     await expect(dialog.getByText(copy.invoices.picker.empty)).toBeVisible()
     const workshopLink = dialog.getByRole('link', { name: copy.invoices.picker.workshopLink })
     await expect(workshopLink).toBeVisible()
-    expect((await workshopLink.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await workshopLink.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('invoice-order-picker-empty-en-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -169,7 +170,7 @@ test.describe('Invoice order picker (AUT-1593)', () => {
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-free$/)
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: copy.invoices.detail.downloadPdf }).click()
+    await new RecordPagePOM(page).run('invoice.downloadPdf')
     expect((await download).suggestedFilename()).toBe('invoice_re_2026_0009.pdf')
     await expect(page.getByText(/FREE-1/)).toHaveCount(0)
     await testInfo.attach('free-invoice-issued-pdf-de-375', { body: await page.screenshot(), contentType: 'image/png' })

@@ -28,6 +28,8 @@ import {
   isDueForSwap,
 } from './tyre-storage-season.helpers.js';
 import { applyTyreSetEvent } from './tyre-set-event.helpers.js';
+import { loadTyreSetEventDetails } from './tyre-set-event-details.js';
+import { recordEditedBinChange } from './tyre-set-bin-change.js';
 import {
   hashTyreSetCreateRequest,
   normalizeIdempotencyKey,
@@ -455,15 +457,18 @@ export class TyreStorageService {
       /** The page loads consent data only for sets that have it (AUT-4168). */
       hasDisposalRecord: Boolean(row._count?.disposals),
     };
-    if (canReadCustomer && response.events) {
-      const names = await loadOwnerChangeNames(
-        this.prisma,
-        tenantId,
-        row.events ?? [],
-      );
+    if (response.events) {
+      const events = row.events ?? [];
+      const [details, names] = await Promise.all([
+        loadTyreSetEventDetails(this.prisma, { tenantId, siteId }, events),
+        canReadCustomer
+          ? loadOwnerChangeNames(this.prisma, tenantId, events)
+          : null,
+      ]);
       response.events = response.events.map((event) => ({
         ...event,
-        ...names.get(event.id),
+        ...details.get(event.id),
+        ...names?.get(event.id),
       }));
     }
     if (latestMeasurement) return response;
@@ -725,6 +730,14 @@ export class TyreStorageService {
           occurredAt: this.clock.now(),
         });
       }
+      await recordEditedBinChange(tx, {
+        tenantId,
+        siteId,
+        existing,
+        dto,
+        userId,
+        occurredAt: this.clock.now(),
+      });
       await tx.tyreSet.update({ where: { id }, data: update });
     });
 
@@ -1410,6 +1423,7 @@ function locationEventData(
     employee_id: dto.employeeId,
     created_by_user_id: draft.userId,
     bin_label: eventBinLabel(draft),
+    ...(draft.eventType === 'MOVED' ? { from_bin_label: set.bin_label } : {}),
   };
 }
 

@@ -102,6 +102,11 @@ describe('buildVehicleSaleConfirmSummary', () => {
     expect(text).toContain(deVehicleStock.sale.deposit.creditedOnInvoice)
     expect(buildVehicleSaleConfirmSummary(t, complete)).not.toContain('Anzahlung')
   })
+
+  it('names the missing loan amount in place of the rest after the deposit (AUT-4791)', () => {
+    const text = buildVehicleSaleConfirmSummary(t, { ...complete, deposit: { amount: 1000, rest: null, restUnknown: true } })
+    expect(text).toContain(deVehicleStock.sale.deposit.restUnknown)
+  })
 })
 
 describe('confirmedVehicleSale', () => {

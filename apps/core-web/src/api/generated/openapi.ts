@@ -15502,7 +15502,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve a scanned label URL, set UUID or 8-character code */
+        /** Resolve a scanned label URL, set UUID, set number or 8-character code */
         get: operations["TyreStorageController_resolve"];
         put?: never;
         post?: never;
@@ -28773,15 +28773,15 @@ export interface components {
             resolutionSource: "origin" | "default" | "none";
         };
         CancelWorkshopOrderCustomerNoticeDto: {
-            /** @description Address the confirmation was sent to. */
-            email: string;
+            /** @description Address the cancellation can be mailed to; null when the customer has to be called. */
+            email: string | null;
         };
         CancelWorkshopOrderPreviewResponseDto: {
             appointment: components["schemas"]["CancelWorkshopOrderPreviewAppointmentDto"] | null;
             estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
             reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
-            /** @description Set when the order has a confirmed online booking and a future appointment. */
+            /** @description Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
             /** @description Clocked minutes on the order, running times included. */
             trackedMinutes: number;
@@ -28809,7 +28809,7 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
-            /** @description Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written. */
+            /** @description Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written. */
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
@@ -32351,8 +32351,10 @@ export interface components {
             /** @enum {string|null} */
             blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
-            /** @description Still open on the invoice; null for a draft. */
+            /** @description Still open on the invoice; null for a draft or while the loan amount is missing. */
             open_amount: string | null;
+            /** @description The recorded loan of the trade-in car has no amount yet. */
+            loan_amount_missing: boolean;
             trade_in: components["schemas"]["TradeInFactsDto"] | null;
             revaluations: components["schemas"]["TradeInRevaluationDto"][];
         };
@@ -39431,6 +39433,12 @@ export interface components {
             toLocationId?: string | null;
             odometer?: number | null;
             note?: string | null;
+            /** @description Staff member who recorded the event. */
+            actorName?: string | null;
+            /** @description Rack and Fach the set left, e.g. "RL-A · V-1". */
+            fromPlace?: string | null;
+            /** @description Rack and Fach the set reached, or where it was inspected. */
+            toPlace?: string | null;
             /** @description OWNER_CHANGED only; omitted without customer.read. */
             previousOwnerName?: string;
             /** @description OWNER_CHANGED only; omitted without customer.read. */
@@ -71052,7 +71060,7 @@ export interface operations {
     TyreStorageController_resolve: {
         parameters: {
             query: {
-                /** @description Label URL (any origin), tyre set UUID or 8-character code */
+                /** @description Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code */
                 code: string;
             };
             header?: never;

@@ -47396,7 +47396,7 @@
             "name": "code",
             "required": true,
             "in": "query",
-            "description": "Label URL (any origin), tyre set UUID or 8-character code",
+            "description": "Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code",
             "schema": {
               "maxLength": 2048,
               "type": "string"
@@ -47415,7 +47415,7 @@
             }
           }
         },
-        "summary": "Resolve a scanned label URL, set UUID or 8-character code",
+        "summary": "Resolve a scanned label URL, set UUID, set number or 8-character code",
         "tags": [
           "tyre-sets"
         ]
@@ -89632,7 +89632,8 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "Address the confirmation was sent to."
+            "nullable": true,
+            "description": "Address the cancellation can be mailed to; null when the customer has to be called."
           }
         },
         "required": [
@@ -89671,7 +89672,7 @@
           },
           "customerNotice": {
             "nullable": true,
-            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "description": "Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer.",
             "type": "object",
             "allOf": [
               {
@@ -89748,7 +89749,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+            "description": "Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written."
           },
           "customerMessage": {
             "type": "string",
@@ -101522,7 +101523,11 @@
           "open_amount": {
             "type": "string",
             "nullable": true,
-            "description": "Still open on the invoice; null for a draft."
+            "description": "Still open on the invoice; null for a draft or while the loan amount is missing."
+          },
+          "loan_amount_missing": {
+            "type": "boolean",
+            "description": "The recorded loan of the trade-in car has no amount yet."
           },
           "trade_in": {
             "nullable": true,
@@ -101545,6 +101550,7 @@
           "blocked_code",
           "invoice_number",
           "open_amount",
+          "loan_amount_missing",
           "trade_in",
           "revaluations"
         ]
@@ -124845,6 +124851,21 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff member who recorded the event."
+          },
+          "fromPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set left, e.g. \"RL-A · V-1\"."
+          },
+          "toPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set reached, or where it was inspected."
           },
           "previousOwnerName": {
             "type": "string",

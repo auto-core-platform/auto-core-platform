@@ -253,6 +253,31 @@ export function createTyreSwapAction(
   }
 }
 
+export type TyreStoreActionRecord = { orderId: string; storable: boolean }
+export type TyreStoreActionContext = {
+  navigate: NavigateFunction
+  /** The open order page opens its dialog; without it (palette) the action opens the order with `?action=<id>`. */
+  page?: { openStore?: () => void }
+}
+
+/** "Räder einlagern" of an open work order: the first set of a vehicle has no other entry there (AUT-4183). */
+export function createTyreStoreAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreStoreActionRecord, TyreStoreActionContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetStoreForOrder,
+    kind: 'dialog',
+    label: t('tyreStorage.summary.storeWheels'),
+    icon: Plus,
+    isAllowed: canCreateTyreSet,
+    isEnabled: (record) => record.storable,
+    run: (record, context) => {
+      if (context.page?.openStore) context.page.openStore()
+      else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), ENTITY_ACTION_IDS.tyreSetStoreForOrder))
+    },
+  }
+}
+
 export type TyreOutboundActionRecord = { orderId: string; bookable: boolean }
 export type TyreOutboundActionContext = {
   navigate: NavigateFunction

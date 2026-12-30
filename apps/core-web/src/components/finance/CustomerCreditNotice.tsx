@@ -29,12 +29,18 @@ export function CustomerCreditNotice({ amount, className }: Props) {
 }
 
 function CustomerCreditNoticeLoaded({ amount, className }: Props) {
+  return (
+    <div className={['rounded-md border px-3 py-2 text-sm', className].filter(Boolean).join(' ')}>
+      <CustomerCreditLine amount={amount} />
+    </div>
+  )
+}
+
+/** The same without a frame, for the notices line of a page that has loaded the finance texts. */
+export function CustomerCreditLine({ amount }: Pick<Props, 'amount'>) {
   const { t } = useTranslation('finance')
   return (
-    <div
-      className={['flex items-center gap-2 rounded-md border px-3 py-2 text-sm', className].filter(Boolean).join(' ')}
-      data-testid='customer-credit-notice'
-    >
+    <div className='flex items-center gap-2' data-testid='customer-credit-notice'>
       <span className='font-medium'>{t('customerCredit.label')}</span>
       <span className='font-semibold tabular-nums'>{formatCurrency(parseCustomerCredit(amount))}</span>
       <InfoHint label={t('customerCredit.noteLabel')}>{t('customerCredit.note')}</InfoHint>

@@ -48,6 +48,7 @@ const base: TradeInValueState = {
   blocked_code: null,
   invoice_number: 'RE-2026-0001',
   open_amount: '17000.00',
+  loan_amount_missing: false,
   trade_in: tradeIn,
   revaluations: [],
 }
@@ -155,6 +156,19 @@ describe('TradeInValueCard', () => {
     expect(screen.getByTestId('trade-in-open-amount').textContent).toContain('18.200,00')
     fireEvent.click(button(/Aufstellung offener Betrag/))
     expect(api.downloadTradeInStatement).toHaveBeenCalledWith('sale-1', 'aufstellung-RE_2026_0001')
+  })
+
+  it('WHEN the loan amount is missing THEN no open amount and no statement are offered (AUT-4791)', () => {
+    show({
+      open_amount: null,
+      loan_amount_missing: true,
+      revaluations: [
+        { ...revaluation, status: 'APPLIED', signed: true, invoiced: true, applied_at: '2026-01-02T10:00:00.000Z' },
+      ],
+    })
+    expect(screen.getByText('Noch nicht bekannt: Kreditbetrag der Inzahlungnahme fehlt')).toBeTruthy()
+    expect(screen.queryByTestId('trade-in-open-amount')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Aufstellung offener Betrag/ })).toBeNull()
   })
 
   it('WHEN a value was agreed before the invoice THEN no statement is offered once it is issued', () => {

@@ -5,6 +5,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
 import { Card } from '@/components/ui/card'
+import { canCreateStaffTask } from '@/features/actions/action-role-predicates'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TaskCreateButtons } from './TaskCreateButtons'
 import { StaffTaskList } from './StaffTaskList'
@@ -28,8 +29,11 @@ function TaskEntries({ tasks, context }: Pick<ComponentProps<typeof StaffTaskLis
 
 function RecordTasksContent({ type, id, compact = false }: Props & { id: string }) {
   const { t } = useTranslation('tasks')
+  const access = useAccess()
   const { data, isError, refetch } = useRecordStaffTasks({ type, id }, true)
   const { context, dialogs } = useTaskRowActions(data?.data ?? NO_TASKS)
+  // Without tasks and without the right to add one, a side column would show only a title.
+  if (compact && data?.data.length === 0 && !canCreateStaffTask(access)) return null
   return (
     <Card>
       <SideCardHeader title={t('title')} compact={compact}>

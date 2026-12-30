@@ -11,6 +11,8 @@ function createDb(options: {
   startAt: Date | null;
   originRequestId?: string | null;
   requests?: Array<{ id: string; email: string } | null>;
+  status?: string;
+  customer?: { email: string; contact_email_ok: boolean } | null;
 }) {
   const findRequest = jest.fn().mockResolvedValue(null);
   for (const row of options.requests ?? []) {
@@ -21,6 +23,8 @@ function createDb(options: {
       findFirst: jest.fn().mockResolvedValue({
         scheduled_start_at: options.startAt,
         online_booking_request_id: options.originRequestId ?? null,
+        status: options.status ?? 'SCHEDULED',
+        customer: options.customer ?? null,
       }),
     },
     workshopBookingRequest: { findFirst: findRequest },
@@ -41,6 +45,7 @@ describe('findCancelNoticeRecipient (AUT-3784)', () => {
     await expect(
       findCancelNoticeRecipient(db as never, SCOPE),
     ).resolves.toEqual({
+      kind: 'BOOKING',
       requestId: 'req-1',
       email: 'kunde@example.com',
       startAt,
@@ -85,12 +90,59 @@ describe('findCancelNoticeRecipient (AUT-3784)', () => {
     expect(db.workshopBookingRequest.findFirst).not.toHaveBeenCalled();
   });
 
-  it('offers nothing for an order without an online request', async () => {
+  it('offers nothing for an order without an online request and customer', async () => {
     const db = createDb({ startAt: future() });
 
     await expect(
       findCancelNoticeRecipient(db as never, SCOPE),
     ).resolves.toBeNull();
+  });
+});
+
+describe('findCancelNoticeRecipient without online request (AUT-4148)', () => {
+  const customer = { email: ' max@example.com ', contact_email_ok: true };
+
+  it('names the confirmed address of the customer of a scheduled order', async () => {
+    const startAt = future();
+    const db = createDb({ startAt, customer });
+
+    await expect(
+      findCancelNoticeRecipient(db as never, SCOPE),
+    ).resolves.toEqual({
+      kind: 'CUSTOMER',
+      email: 'max@example.com',
+      startAt,
+    });
+  });
+
+  it('keeps the offer without an address when the email is not confirmed', async () => {
+    const db = createDb({
+      startAt: future(),
+      customer: { ...customer, contact_email_ok: false },
+    });
+
+    await expect(
+      findCancelNoticeRecipient(db as never, SCOPE),
+    ).resolves.toMatchObject({ kind: 'CUSTOMER', email: null });
+  });
+
+  it('offers nothing for a checked-in order', async () => {
+    const db = createDb({ startAt: future(), status: 'INTAKE', customer });
+
+    await expect(
+      findCancelNoticeRecipient(db as never, SCOPE),
+    ).resolves.toBeNull();
+  });
+
+  it('uses the status before the cancellation inside the cancel transaction', async () => {
+    const db = createDb({ startAt: future(), status: 'CANCELLED', customer });
+
+    await expect(
+      findCancelNoticeRecipient(db as never, {
+        ...SCOPE,
+        statusBefore: 'SCHEDULED',
+      }),
+    ).resolves.toMatchObject({ kind: 'CUSTOMER' });
   });
 });
 

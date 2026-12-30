@@ -1,6 +1,7 @@
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockInvoiceCreditContext, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
 import { trackErrors } from './utils/track-errors'
 import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handshake'
@@ -216,6 +217,7 @@ const recordPages = [
 
 /** "Änderungsverlauf" of a record page; the work order and, below sm (AUT-2492), the vehicle keep it in their "..." menu. */
 async function historyAction(page: Page, record: string, width: number) {
+  if (record === 'invoice') return new RecordPagePOM(page).step('invoice.auditHistory')
   if (record === 'workshop-order') return (await openOrderMenu(page)).getByRole('menuitem', { name: deCommon.actions.auditHistory })
   if (record !== 'vehicle' || width !== 375) return page.getByTestId('audit-history-link')
   await page.getByRole('button', { name: deVehicles.detail.moreActions }).click()
@@ -238,7 +240,7 @@ for (const width of [375, 1280] as const) {
         expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await link.scrollIntoViewIfNeeded()
         await testInfo.attach(`audit-history-${record.key}-action-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-        if (record.key === 'workshop-order') {
+        if (record.key === 'workshop-order' || record.key === 'invoice') {
           await link.click()
           await expect.poll(() => page.url()).toContain(record.href)
         } else {
@@ -263,7 +265,7 @@ for (const width of [375, 1280] as const) {
       await mockGet(page, `/api/invoices/${INVOICE_ID}/credit-notes`, createMockInvoiceCreditContext())
       await page.goto(invoice.path)
 
-      await page.getByTestId('audit-history-link').click()
+      await new RecordPagePOM(page).run('invoice.auditHistory')
 
       await expect(page).toHaveURL(/\/settings\/audit-logs/)
       await expect.poll(() => auditRequests.some((url) => url.searchParams.get('entityType') === 'Invoice' && url.searchParams.get('entityId') === INVOICE_ID)).toBe(true)

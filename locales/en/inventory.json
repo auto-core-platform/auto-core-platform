@@ -1198,6 +1198,10 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "eventFromTo": "from {{from}} to {{to}}",
+      "eventFrom": "from {{from}}",
+      "eventTo": "to {{to}}",
+      "eventAt": "at {{place}}",
       "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",
@@ -1297,6 +1301,7 @@
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
       "addSet": "Store tyre set",
+      "storeWheels": "Store wheels",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
     },
@@ -1356,7 +1361,7 @@
       "cameraDenied": "No camera access. Enter the code.",
       "cameraUnavailable": "No camera. Enter the code.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code or link",
+      "codePlaceholder": "e.g. TS-000036",
       "open": "Open",
       "close": "Close",
       "resolving": "Looking up…",

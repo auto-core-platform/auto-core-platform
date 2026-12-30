@@ -1198,6 +1198,10 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "eventFromTo": "von {{from}} nach {{to}}",
+      "eventFrom": "von {{from}}",
+      "eventTo": "nach {{to}}",
+      "eventAt": "Platz {{place}}",
       "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
@@ -1297,6 +1301,7 @@
       "loading": "Reifensätze werden geladen…",
       "empty": "Keine eingelagerten Reifensätze.",
       "addSet": "Reifensatz einlagern",
+      "storeWheels": "Räder einlagern",
       "edit": "Bearbeiten",
       "swapDate": "Wechsel {{date}}"
     },
@@ -1356,7 +1361,7 @@
       "cameraDenied": "Kein Kamerazugriff. Code eingeben.",
       "cameraUnavailable": "Keine Kamera. Code eingeben.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code oder Link",
+      "codePlaceholder": "z. B. TS-000036",
       "open": "Öffnen",
       "close": "Schließen",
       "resolving": "Suche…",

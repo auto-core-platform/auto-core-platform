@@ -9,6 +9,7 @@ import {
 import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
@@ -100,6 +101,7 @@ export class WorkshopIntakeService {
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
   private readonly vehicleDocuments?: VehicleDocumentService;
+  private readonly outbox?: NotificationOutboxService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -116,6 +118,7 @@ export class WorkshopIntakeService {
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
     @Optional() vehicleDocuments?: VehicleDocumentService,
+    @Optional() outbox?: NotificationOutboxService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -131,6 +134,7 @@ export class WorkshopIntakeService {
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
     this.vehicleDocuments = vehicleDocuments;
+    this.outbox = outbox;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -148,6 +152,7 @@ export class WorkshopIntakeService {
       estimateSignatures: this.estimateSignatures,
       bookingNotifications: this.bookingNotifications,
       vehicleDocuments: this.vehicleDocuments,
+      outbox: this.outbox,
     };
   }
 

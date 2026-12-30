@@ -13,18 +13,15 @@ export function TradeInStatement({
   saleId,
   invoiceNumber,
   openAmount,
+  loanAmountMissing,
 }: {
   saleId: string
   invoiceNumber: string
   openAmount: string | null
+  /** AUT-4791: then there is no open amount to show and no statement to print. */
+  loanAmountMissing: boolean
 }) {
   const { t } = useTranslation('vehicleStock')
-  const run = useCallback(() => {
-    downloadTradeInStatement(saleId, `aufstellung-${invoiceNumber.replace(/[^a-z0-9]/gi, '_')}`).catch((error) =>
-      toast.error(getErrorMessage(error, t('tradeInValue.downloadFailed'))),
-    )
-  }, [saleId, invoiceNumber, t])
-  const button = useTradeInAction(saleId, 'statement', true, run)
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
@@ -33,7 +30,23 @@ export function TradeInStatement({
           {t('tradeInValue.statement.openAmount', { invoice: invoiceNumber, amount: formatCurrency(openAmount) })}
         </p>
       )}
-      <RegistryActionButton {...button} className="min-h-11" />
+      {loanAmountMissing ? (
+        <p className="text-sm font-medium">{t('sale.tradeIn.restUnknown')}</p>
+      ) : (
+        <StatementButton saleId={saleId} invoiceNumber={invoiceNumber} />
+      )}
     </div>
   )
+}
+
+function StatementButton({ saleId, invoiceNumber }: { saleId: string; invoiceNumber: string }) {
+  const { t } = useTranslation('vehicleStock')
+  const run = useCallback(() => {
+    downloadTradeInStatement(saleId, `aufstellung-${invoiceNumber.replace(/[^a-z0-9]/gi, '_')}`).catch((error) =>
+      toast.error(getErrorMessage(error, t('tradeInValue.downloadFailed'))),
+    )
+  }, [saleId, invoiceNumber, t])
+  const button = useTradeInAction(saleId, 'statement', true, run)
+
+  return <RegistryActionButton {...button} className="min-h-11" />
 }
