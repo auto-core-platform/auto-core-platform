@@ -67,8 +67,17 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status })
 }
 
+/** Query key roots invalidated by the rendered page. */
+let invalidatedRoots: unknown[] = []
+
 function renderPage(path = '/workshop/tyre-storage/prepare') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  invalidatedRoots = []
+  const invalidate = client.invalidateQueries.bind(client)
+  vi.spyOn(client, 'invalidateQueries').mockImplementation((filters, options) => {
+    invalidatedRoots.push(filters?.queryKey?.[0])
+    return invalidate(filters, options)
+  })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -160,6 +169,8 @@ describe('TyrePreparePage', () => {
     await waitFor(() => expect(row.getByRole('button', { name: deInventory.tyreStorage.prepare.markPrepared })).toBeInTheDocument())
     const [url] = calls('DELETE')[0]
     expect(String(url)).toContain('expectedPreparedAt=2026-12-06T10%3A00%3A00.000Z')
+    // AUT-4198: tick and untick reload set page, search and list.
+    await waitFor(() => expect(invalidatedRoots.filter((root) => root === 'tyre-sets')).toHaveLength(2))
   })
 
   it('WHEN the tick fails THEN the row rolls back and an error toast shows', async () => {

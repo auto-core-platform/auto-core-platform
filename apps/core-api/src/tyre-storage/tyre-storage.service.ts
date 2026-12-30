@@ -90,6 +90,7 @@ import {
   loadReturnedToShelfAt,
   withPreparedSince,
 } from './tyre-set-staging.read.js';
+import { closePreparationsOnPlacing } from './tyre-set-staging.close.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import { suggestFreeBinLabel } from './tyre-bin-occupancy.js';
 import {
@@ -1063,6 +1064,13 @@ export class TyreStorageService {
       data: locationEventData(draft),
     });
     await this.writeEventMeasurement(tx, draft, event.id);
+    await closePreparationsOnPlacing(tx, {
+      tenantId,
+      tyreSetId: set.id,
+      eventType: draft.eventType,
+      userId: draft.userId,
+      at: this.clock.now(),
+    });
     await applyStorageFee(
       tx,
       { tenantId, siteId: draft.siteId, tyreSetId: set.id },

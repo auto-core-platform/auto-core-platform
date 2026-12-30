@@ -1344,6 +1344,7 @@
       "returnDone": "Erledigt",
       "returnCancelled": "Storniert",
       "returnMoved": "Verschoben",
+      "returnFinished": "Abgeschlossen",
       "returnSaved": "Zurückgestellt",
       "cmdReturned": "Zurück ins Regal erledigt",
       "columns": {

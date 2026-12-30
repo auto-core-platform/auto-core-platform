@@ -82,6 +82,7 @@ describe('TyreStorageService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       tyreSetPreparation: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
       },

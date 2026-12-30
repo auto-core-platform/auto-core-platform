@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma, TyreSet } from '@prisma/client';
 import type { UpdateTyreSetDto } from './dto/tyre-set.dto.js';
+import { closePreparationsOnPlacing } from './tyre-set-staging.close.js';
 import { normalizeBinLabel } from './tyre-set-update.js';
 
 /**
@@ -50,5 +51,12 @@ export async function recordEditedBinChange(
       bin_label: binLabel,
       created_by_user_id: input.userId,
     },
+  });
+  await closePreparationsOnPlacing(tx, {
+    tenantId,
+    tyreSetId: existing.id,
+    eventType: 'MOVED',
+    userId: input.userId,
+    at: input.occurredAt,
   });
 }

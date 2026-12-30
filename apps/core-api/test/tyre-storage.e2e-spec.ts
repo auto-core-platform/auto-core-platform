@@ -2800,7 +2800,7 @@ describe('Tyre storage (e2e)', () => {
       await update({ status: 'CANCELLED' });
       const cancelled = await entry();
       expect(cancelled).toMatchObject({ reason: 'CANCELLED' });
-      const other = await list({ date: MON }, otherAuthToken);
+      const other = await list({ date: MON }, otherAuthToken).expect(200);
       expect(JSON.stringify(other.body)).not.toContain(set);
       await asRole('ACCOUNTING', async () => {
         await done(cancelled.preparedAt).expect(403);
@@ -2816,6 +2816,35 @@ describe('Tyre storage (e2e)', () => {
       });
       expect(row.returned_at).not.toBeNull();
       expect(row.unprepared_by_user_id).toBe(userId);
+    });
+
+    it('AUT-4198: a finished order is listed, and placing the set closes its mark', async () => {
+      const vehicle = await createPlateSearchVehicle('W-PREP-DONE');
+      const set = await createStoredSet('Finished order', { vehicle });
+      const order = await createOrder({ vehicle });
+      await tick(set, order).expect(200);
+      await tenantPrisma.workshopOrder.update({
+        where: { id: order },
+        data: { status: 'COMPLETED' },
+      });
+
+      const res = await list({ date: MON }).expect(200);
+      expect(res.body.returns).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ tyreSetId: set, reason: 'FINISHED' }),
+        ]),
+      );
+
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${set}/check-out`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+        .expect(200);
+      const mark = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+        where: { tyre_set_id: set, workshop_order_id: order },
+      });
+      expect(mark.unprepared_at).not.toBeNull();
+      expect(mark.returned_at).toBeNull();
     });
 
     it('reads 50 rows with a constant number of statements', async () => {

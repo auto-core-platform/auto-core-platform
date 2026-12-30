@@ -11,6 +11,7 @@ import { tyreOutboundKeys } from './tyre-outbound'
 import { tyrePrepareKeys } from './tyre-prepare'
 import { workshopKeys } from './workshop'
 import type { CursorListQueryParams } from './cursor-list'
+import { TYRE_STORAGE_QUERY_ROOT } from './tyre-storage-query-root'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
@@ -24,7 +25,7 @@ export type TyreBinOccupancy = components['schemas']['TyreBinOccupancyResponseDt
 export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string }
 
 export const tyreStorageKeys = {
-  all: ['tyre-sets'] as const,
+  all: TYRE_STORAGE_QUERY_ROOT,
   lists: () => [...tyreStorageKeys.all, 'list'] as const,
   list: (params: Record<string, string | number | undefined>) =>
     [...tyreStorageKeys.lists(), params] as const,

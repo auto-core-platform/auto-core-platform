@@ -1344,6 +1344,7 @@
       "returnDone": "Done",
       "returnCancelled": "Cancelled",
       "returnMoved": "Moved",
+      "returnFinished": "Finished",
       "returnSaved": "Put back",
       "cmdReturned": "Back to the rack done",
       "columns": {

@@ -5,6 +5,7 @@ import { getErrorCode } from '@/lib/error-utils'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
 import type { CreateWorkshopOrderPayload, WorkshopOrder } from '../types'
+import { TYRE_PREPARE_QUERY_ROOT } from '../tyre-prepare-query-root'
 import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
 import { vehicleKeys } from '../vehicles'
 import { workshopKeys } from './keys'
@@ -22,6 +23,11 @@ export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
   const queryKey = ['vehicle-gewaehrleistung']
   queryClient.removeQueries({ queryKey, type: 'inactive' })
   void queryClient.invalidateQueries({ queryKey })
+}
+
+/** AUT-4198: a cancelled, stopped or moved order changes "Zurück ins Regal". */
+function refreshTyrePrepare(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: TYRE_PREPARE_QUERY_ROOT })
 }
 
 /**
@@ -176,6 +182,7 @@ export const useUpdateWorkshopOrder = () => {
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
       // A moved appointment changes the stand of a warranty-due case.
       dropGewaehrleistungDueLists(queryClient)
+      refreshTyrePrepare(queryClient)
       // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
       return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
@@ -321,6 +328,7 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
   queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
   queryClient.invalidateQueries({ queryKey: workshopKeys.capacityAll() })
+  refreshTyrePrepare(queryClient)
   dropGewaehrleistungDueLists(queryClient)
 }
 

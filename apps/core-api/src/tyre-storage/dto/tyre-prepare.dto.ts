@@ -136,7 +136,11 @@ export class TyrePrepareItemDto {
   maybe!: boolean;
 }
 
-export const TYRE_SHELF_RETURN_REASONS = ['CANCELLED', 'MOVED'] as const;
+export const TYRE_SHELF_RETURN_REASONS = [
+  'CANCELLED',
+  'MOVED',
+  'FINISHED',
+] as const;
 
 /** AUT-4198: prepared wheels that no order needs any more. */
 export class TyreShelfReturnDto {

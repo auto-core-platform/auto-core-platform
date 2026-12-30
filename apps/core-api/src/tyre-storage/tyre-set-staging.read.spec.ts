@@ -1,6 +1,7 @@
 import {
   loadShelfReturns,
   shelfReturnReason,
+  TYRE_SHELF_RETURN_MAX_ROWS,
   withPreparedSince,
 } from './tyre-set-staging.read.js';
 
@@ -36,10 +37,9 @@ function preparation(overrides: {
   };
 }
 
-function reader(rows: unknown[], events: unknown[] = []) {
+function reader(rows: unknown[]) {
   return {
     tyreSetPreparation: { findMany: jest.fn().mockResolvedValue(rows) },
-    tyreSetEvent: { findMany: jest.fn().mockResolvedValue(events) },
   };
 }
 
@@ -52,6 +52,8 @@ describe('shelfReturnReason (AUT-4198)', () => {
     ['SCHEDULED', new Date('2030-03-05T15:00:00Z'), null],
     ['INTAKE', new Date('2030-03-04T08:00:00Z'), null],
     ['IN_PROGRESS', new Date('2030-03-12T08:00:00Z'), null],
+    ['COMPLETED', PLANNED, 'FINISHED'],
+    ['INVOICED', PLANNED, 'FINISHED'],
   ] as const)('%s starting %s gives %s', (status, start, expected) => {
     expect(
       shelfReturnReason(PLANNED, { status, scheduled_start_at: start }, ZONE),
@@ -95,9 +97,6 @@ describe('loadShelfReturns (AUT-4198)', () => {
       unprepared_at: null,
       tyre_set: { tenant_id: 't1', status: 'IN_STORAGE' },
     });
-    expect(prisma.tyreSetEvent.findMany.mock.calls[0][0].where).toMatchObject({
-      tenant_id: 't1',
-    });
   });
 
   it('is empty without prepared sets', async () => {
@@ -117,15 +116,43 @@ describe('loadShelfReturns (AUT-4198)', () => {
     ).resolves.toEqual([]);
   });
 
-  it('leaves out a set that was checked in, out or moved after the tick', async () => {
+  it.each(['COMPLETED', 'INVOICED'])(
+    'lets no %s order hide the return of a later cancelled one',
+    async (status) => {
+      const prisma = reader([
+        preparation({ status }),
+        preparation({ orderId: 'order-2', status: 'CANCELLED' }),
+      ]);
+
+      await expect(
+        loadShelfReturns(prisma as never, SCOPE, ZONE),
+      ).resolves.toEqual([
+        expect.objectContaining({
+          workshopOrderId: 'order-2',
+          reason: 'CANCELLED',
+        }),
+      ]);
+    },
+  );
+
+  it('lists an order stopped with billed time (COMPLETED) with the set still stored', async () => {
+    const prisma = reader([preparation({ status: 'COMPLETED' })]);
+
+    await expect(
+      loadShelfReturns(prisma as never, SCOPE, ZONE),
+    ).resolves.toEqual([expect.objectContaining({ reason: 'FINISHED' })]);
+  });
+
+  it('caps the listed returns', async () => {
     const prisma = reader(
-      [preparation({})],
-      [{ tyre_set_id: 'set-1', createdAt: new Date('2030-03-04T15:00:00Z') }],
+      Array.from({ length: TYRE_SHELF_RETURN_MAX_ROWS + 1 }, (_, index) =>
+        preparation({ setId: `set-${index}` }),
+      ),
     );
 
     await expect(
       loadShelfReturns(prisma as never, SCOPE, ZONE),
-    ).resolves.toEqual([]);
+    ).resolves.toHaveLength(TYRE_SHELF_RETURN_MAX_ROWS);
   });
 });
 

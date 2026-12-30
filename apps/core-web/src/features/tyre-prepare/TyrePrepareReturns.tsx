@@ -19,6 +19,12 @@ type ReturnsProps = {
   pendingSetId: string | null
 }
 
+const REASON_KEYS = {
+  CANCELLED: 'tyreStorage.prepare.returnCancelled',
+  MOVED: 'tyreStorage.prepare.returnMoved',
+  FINISHED: 'tyreStorage.prepare.returnFinished',
+} as const
+
 const LINK_CLASS = 'inline-flex min-h-11 items-center underline-offset-2 hover:underline'
 
 /** Prepared wheels of cancelled or moved appointments, above the jobs of the day (AUT-4198). */
@@ -50,7 +56,7 @@ export function TyrePrepareReturns({ entries, selectedKey, onSelect, onDone, pen
               </p>
               <p className="flex flex-wrap items-center gap-x-2 text-sm">
                 <span className="font-medium">
-                  {t(entry.reason === 'MOVED' ? 'tyreStorage.prepare.returnMoved' : 'tyreStorage.prepare.returnCancelled')}
+                  {t(REASON_KEYS[entry.reason])}
                 </span>
                 <Link to={APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', entry.workshopOrderId)} className={LINK_CLASS}>
                   {entry.orderNumber}

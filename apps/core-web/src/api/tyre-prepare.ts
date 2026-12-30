@@ -4,6 +4,7 @@ import type { components } from '@/api/generated/openapi'
 import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
 import { useAuthSession } from './auth-session'
+import { TYRE_PREPARE_QUERY_ROOT } from './tyre-prepare-query-root'
 import { fetchWithAuth } from './client'
 import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
@@ -14,7 +15,7 @@ export type TyreShelfReturn = components['schemas']['TyreShelfReturnDto']
 type TyrePreparation = components['schemas']['TyrePreparationResponseDto']
 
 export const tyrePrepareKeys = {
-  all: ['tyre-prepare'] as const,
+  all: TYRE_PREPARE_QUERY_ROOT,
   list: (siteId: string | null, date: string | undefined) =>
     [...tyrePrepareKeys.all, 'list', siteId, date ?? 'default'] as const,
 }

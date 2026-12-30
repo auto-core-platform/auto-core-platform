@@ -4,23 +4,23 @@ import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type { TyreShelfReturnDto } from './dto/tyre-prepare.dto.js';
 import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
 
-type StagingReader = Pick<PrismaService, 'tyreSetPreparation' | 'tyreSetEvent'>;
+type StagingReader = Pick<PrismaService, 'tyreSetPreparation'>;
 
 type Scope = { tenantId: string; siteId: string };
 
-/** Booking one of these events after the tick means the wheels left the staging place. */
-const PLACING_EVENTS = ['CHECK_IN', 'CHECK_OUT', 'MOVED'] as const;
+/** Listed returns are capped like the jobs of the day. */
+export const TYRE_SHELF_RETURN_MAX_ROWS = 300;
 
 /**
- * Prepared marks whose wheels still stand at the staging place: not undone, the set is still booked as stored and
- * nothing placed it since the tick.
+ * Prepared marks whose wheels still stand at the staging place: not undone and the set is still booked as stored.
+ * A check-in, check-out or move closes the mark, so the history of earlier seasons is not read.
  */
 async function loadStaged(
   prisma: StagingReader,
   scope: Scope,
   setIds?: string[],
 ) {
-  const rows = await prisma.tyreSetPreparation.findMany({
+  return prisma.tyreSetPreparation.findMany({
     where: {
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
@@ -51,34 +51,20 @@ async function loadStaged(
     },
     orderBy: [{ prepared_at: 'asc' }, { id: 'asc' }],
   });
-  if (rows.length === 0) return rows;
-  const events = await prisma.tyreSetEvent.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      tyre_set_id: { in: rows.map((row) => row.tyre_set_id) },
-      event_type: { in: [...PLACING_EVENTS] },
-      createdAt: { gt: rows[0].prepared_at },
-    },
-    select: { tyre_set_id: true, createdAt: true },
-  });
-  return rows.filter(
-    (row) =>
-      !events.some(
-        (event) =>
-          event.tyre_set_id === row.tyre_set_id &&
-          event.createdAt > row.prepared_at,
-      ),
-  );
 }
 
-/** Why the prepared wheels are no longer needed: the order was cancelled or moved to a later day. */
+/** Why the prepared wheels are no longer needed: the order was cancelled, ended or moved to a later day. */
 export function shelfReturnReason(
   preparedFor: Date | null,
   order: { status: WorkshopOrderStatus; scheduled_start_at: Date | null },
   timeZone: string,
 ): TyreShelfReturnDto['reason'] | null {
   if (order.status === 'CANCELLED') return 'CANCELLED';
-  if (order.status !== 'SCHEDULED' && order.status !== 'INTAKE') return null;
+  // Still in storage although the order ended, e.g. declined or stopped with billed time.
+  if (order.status === 'COMPLETED' || order.status === 'INVOICED') {
+    return 'FINISHED';
+  }
+  if (order.status === 'IN_PROGRESS') return null;
   if (!preparedFor) return null;
   const start = order.scheduled_start_at;
   const later =
@@ -119,7 +105,9 @@ export async function loadShelfReturns(
       reason,
     });
   }
-  return [...due.values()].filter((entry) => !needed.has(entry.tyreSetId));
+  return [...due.values()]
+    .filter((entry) => !needed.has(entry.tyreSetId))
+    .slice(0, TYRE_SHELF_RETURN_MAX_ROWS);
 }
 
 /** Since when the wheels of each of these sets have been standing at the staging place. */

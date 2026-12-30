@@ -39701,7 +39701,7 @@ export interface components {
             /** @description Send back as expectedPreparedAt when done. */
             preparedAt: string;
             /** @enum {string} */
-            reason: "CANCELLED" | "MOVED";
+            reason: "CANCELLED" | "MOVED" | "FINISHED";
         };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */
