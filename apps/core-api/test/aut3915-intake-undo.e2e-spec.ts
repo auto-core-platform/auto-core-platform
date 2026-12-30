@@ -78,11 +78,11 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
     return { customer, vehicle, order };
   }
 
-  async function accept(
+  const checkIn = (
     a: Awaited<ReturnType<typeof newAppointment>>,
     extra: Record<string, unknown> = {},
-  ) {
-    await http()
+  ) =>
+    http()
       .post('/api/workshop/orders')
       .set('Authorization', auth())
       .send({
@@ -93,8 +93,78 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
         fuelLevel: 50,
         reportedIssue: 'Typed for the wrong car',
         ...extra,
-      })
-      .expect(201);
+      });
+
+  async function accept(...args: Parameters<typeof checkIn>) {
+    await checkIn(...args).expect(201);
+  }
+
+  /** A part of the appointment that is in stock and only reserved at check-in. */
+  async function addPlannedPart(orderId: string) {
+    const { tenantId, prisma } = tenant;
+    // Unique per attempt: the suite retries a failed test inside the same tenant.
+    const code = `AUT3915-${Date.now()}`;
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code,
+        name: code,
+        type: 'bin',
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: code,
+        name: 'Synthetic part',
+        cost_price: 4.5,
+        retail_price: 9.9,
+      },
+    });
+    const stock = await prisma.inventoryStock.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: item.id,
+        location_id: bin.id,
+        quantity_on_hand: 5,
+      },
+    });
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        title: 'Brakes',
+      },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        item_no: item.sku,
+        description: item.name,
+        catalog_item_id: item.id,
+        quantity: 2,
+        unit_price: 9.9,
+        part_execution_status: 'PENDING_PICK',
+        deferred_part_reservation: true,
+      },
+    });
+    const state = async () => ({
+      line: await prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { id: line.id, tenant_id: tenantId },
+      }),
+      reserved: Number(
+        (
+          await prisma.inventoryStock.findFirstOrThrow({
+            where: { id: stock.id, tenant_id: tenantId },
+          })
+        ).quantity_reserved,
+      ),
+    });
+    return { line, state };
   }
 
   const undo = (id: string, body: object = {}) =>
@@ -167,68 +237,7 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
   it('keeps a planned part through take-back and reserves it again', async () => {
     const appointment = await newAppointment();
     const { tenantId, prisma } = tenant;
-    // Unique per attempt: the suite retries a failed test inside the same tenant.
-    const code = `AUT3915-${Date.now()}`;
-    const bin = await prisma.storageLocation.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        code,
-        name: code,
-        type: 'bin',
-      },
-    });
-    const item = await prisma.catalogItem.create({
-      data: {
-        tenant_id: tenantId,
-        sku: code,
-        name: 'Synthetic part',
-        cost_price: 4.5,
-        retail_price: 9.9,
-      },
-    });
-    const stock = await prisma.inventoryStock.create({
-      data: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        catalog_item_id: item.id,
-        location_id: bin.id,
-        quantity_on_hand: 5,
-      },
-    });
-    const task = await prisma.workshopTask.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_order_id: appointment.order.id,
-        title: 'Brakes',
-      },
-    });
-    const line = await prisma.workshopTaskLineItem.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_task_id: task.id,
-        type: 'PART',
-        item_no: item.sku,
-        description: item.name,
-        catalog_item_id: item.id,
-        quantity: 2,
-        unit_price: 9.9,
-        part_execution_status: 'PENDING_PICK',
-        deferred_part_reservation: true,
-      },
-    });
-    const state = async () => ({
-      line: await prisma.workshopTaskLineItem.findFirstOrThrow({
-        where: { id: line.id, tenant_id: tenantId },
-      }),
-      reserved: Number(
-        (
-          await prisma.inventoryStock.findFirstOrThrow({
-            where: { id: stock.id, tenant_id: tenantId },
-          })
-        ).quantity_reserved,
-      ),
-    });
+    const { line, state } = await addPlannedPart(appointment.order.id);
 
     await accept(appointment);
     expect((await state()).reserved).toBe(2);
@@ -277,6 +286,26 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
 
     expect(response.status).toBe(200);
     expect((await reload(appointment.order.id)).status).toBe('SCHEDULED');
+  }, 30_000);
+
+  it('checks in with a planned part and waits for work on a task without holding site or order', async () => {
+    const { tenantId, prisma } = tenant;
+    const appointment = await newAppointment();
+    const { state } = await addPlannedPart(appointment.order.id);
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: appointment.order.id,
+      },
+      () => checkIn(appointment),
+    );
+
+    expect(response.status).toBe(201);
+    expect((await reload(appointment.order.id)).status).toBe('INTAKE');
+    expect((await state()).reserved).toBe(2);
   }, 30_000);
 
   it('names a taken bay, keeps the order accepted and takes a new time', async () => {

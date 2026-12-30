@@ -45,6 +45,7 @@ import {
   appendWorkshopOrderStatusChangedDomainEvent,
 } from './workshop-domain-event.helpers.js';
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { planNewOrderBringTime } from './workshop-bring-plan.js';
 import { captureIntakeSnapshot } from './workshop-intake-snapshot.js';
@@ -510,6 +511,18 @@ export async function executeCreateOrder(
     afterPromoteScheduledOrder,
   } = params;
 
+  if (!isScheduled) {
+    // The check-in reserves planned parts on tasks of the appointment, so they come before the site and the order row.
+    const appointment = await resolveScheduledOrderTarget(
+      tx,
+      tenantId,
+      siteId,
+      dto,
+    );
+    if (appointment) {
+      await lockAllTasksOfOrder(tx, { tenantId, orderId: appointment.id });
+    }
+  }
   await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.defaultCostBearer]);
 

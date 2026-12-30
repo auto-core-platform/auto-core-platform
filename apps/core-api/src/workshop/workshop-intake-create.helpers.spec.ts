@@ -516,6 +516,7 @@ describe('executeCreateWorkshopOrder taking over an appointment (AUT-4623)', () 
         findFirst: jest.fn().mockResolvedValue({ mileage: 100 }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
       workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
       customer: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopOrder: {
