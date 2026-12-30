@@ -64,6 +64,8 @@ function loadedSale(overrides: Partial<Record<string, unknown>> = {}) {
     vehicle_id: 'vehicle-1',
     customer_id: 'customer-1',
     margin_waived: false,
+    tax_case: 'DOMESTIC' as const,
+    lines: [],
     known_defects: null as string | null,
     shortening_reason: null as string | null,
     handover_items: null as string | null,
@@ -839,6 +841,8 @@ describe('VehicleSaleKaufvertragPdfService', () => {
             tax_mode: 'STANDARD',
             total_net: new Prisma.Decimal('15416.67'),
             total_tax: new Prisma.Decimal('3083.33'),
+            total_gross: new Prisma.Decimal('18500'),
+            tax_case: 'DOMESTIC',
           },
         }),
       );

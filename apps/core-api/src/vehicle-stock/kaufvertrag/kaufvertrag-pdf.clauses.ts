@@ -42,17 +42,31 @@ function loanExcess(tradeIn: KaufvertragContract['trade_in']): TypstBlock[] {
     : [];
 }
 
+/** A tax-free case has no VAT row; the margin scheme shows no tax figures at all. */
+function vatRows(vat: KaufvertragContract['vat']): [string, string][] {
+  if (!vat) return [];
+  const rows: [string, string][] = [['Nettobetrag', formatDeEuro(vat.net)]];
+  if (!vat.tax_free_note) {
+    rows.push([`Umsatzsteuer ${vat.rate} %`, formatDeEuro(vat.tax)]);
+  }
+  if (vat.rounding) rows.push(['Rundung', formatDeEuro(vat.rounding)]);
+  return rows;
+}
+
+/** Why no VAT is stated, in the words the invoice prints. */
+function taxNote({ vat, country }: KaufvertragContract): TypstBlock[] {
+  if (!vat) {
+    return [text(`${resolveMarginSchemeLegalNote(country)} ${VAT_NOT_SHOWN}`)];
+  }
+  return vat.tax_free_note ? [text(vat.tax_free_note)] : [];
+}
+
 function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
   const { contract, sale } = snapshot;
   const rows: [string, string][] = [
     ['Kaufpreis (brutto)', formatDeEuro(sale.sale_price_eur)],
   ];
-  if (contract.vat) {
-    rows.push(
-      ['Nettobetrag', formatDeEuro(contract.vat.net)],
-      [`Umsatzsteuer ${contract.vat.rate} %`, formatDeEuro(contract.vat.tax)],
-    );
-  }
+  rows.push(...vatRows(contract.vat));
   if (contract.trade_in) {
     rows.push([
       'Anrechnung Altfahrzeug',
@@ -87,13 +101,7 @@ function priceClause(snapshot: KaufvertragSnapshot): KaufvertragClause {
     blocks: [
       fields(rows),
       ...loanExcess(contract.trade_in),
-      ...(contract.vat
-        ? []
-        : [
-            text(
-              `${resolveMarginSchemeLegalNote(contract.country)} ${VAT_NOT_SHOWN}`,
-            ),
-          ]),
+      ...taxNote(contract),
       text(
         `Der Restbetrag ist zahlbar bei Übergabe, außer hier steht etwas anderes: ${contract.payment_terms ?? BLANK}`,
       ),
