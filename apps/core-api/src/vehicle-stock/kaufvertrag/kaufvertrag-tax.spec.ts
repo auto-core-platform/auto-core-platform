@@ -203,7 +203,7 @@ describe('Kaufvertrag tax figures (AUT-4789)', () => {
     const { vat } = await draftContract({
       ...draftSale({ price: '18000', margin: true }),
       margin_waived: true,
-    } as LoadedSale);
+    });
 
     expect(vat).toEqual({ rate: '20', net: '15000.00', tax: '3000.00' });
   });
