@@ -8527,6 +8527,8 @@ model NotificationOutbox {
   body                String?
   body_sha256         String?
   body_purged_at      DateTime?
+  /// AUT-4132: calendar file attached to an appointment mail; cleared with the body.
+  calendar_ics        String?
   payload             Json?
   status              NotificationOutboxStatus  @default(PENDING)
   attempts            Int                       @default(0)

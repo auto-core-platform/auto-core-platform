@@ -10,9 +10,9 @@ import { useSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { DownPaymentsCard } from '@/components/down-payments/DownPaymentsCard'
 import { RecordPage } from '@/components/page/RecordPage'
+import { RecordState } from '@/components/page/RecordState'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { canInvoiceSalesOrder, canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -23,6 +23,7 @@ import { PartSupplyProvider } from '@/features/part-supply/PartSupplyProvider'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorStatus } from '@/lib/error-utils'
 import { formatDate } from '@/lib/format'
 import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
@@ -37,7 +38,7 @@ import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
-import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice } from './SalesOrderLinesEditor'
+import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
 import { useSalesOrderNotices } from './use-sales-order-notices'
 import { SalesOrderParties } from './SalesOrderParties'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
@@ -66,7 +67,7 @@ function useSalesOrderDescription(order: SalesOrder): string {
 
 type LinesProps = {
   order: SalesOrder
-  onBlockedChange: (blocked: boolean) => void
+  onBlockedChange: (blocked: LinesBlock | null) => void
   saveSlot: HTMLElement | null
   renderTotals: (totals: SalesOrderTotals) => ReactNode
 }
@@ -225,14 +226,15 @@ function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIs
 
 function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
-  const { createInvoice, handingOffInvoice } = useSalesOrderActions()
-  const { editorBlocked, setEditorBlocked, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
+  const { createInvoice, advancing, busy } = useSalesOrderActions()
+  const { linesBlock, setLinesBlock, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
   // The line editor knows the live totals and the save state; it draws them at their place on the page.
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
   const [totalsSlot, setTotalsSlot] = useState<HTMLElement | null>(null)
   const isQuote = isSalesQuoteStatus(order.status)
-  const pending = handingOffInvoice || editorBlocked
+  const editorBlocked = linesBlock !== null
+  const pending = busy || editorBlocked
   const supply = useSalesOrderSupply(order)
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
@@ -251,6 +253,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
               preparedOrderId: supply.preparedOrderId,
               openDownPaymentId,
               pending,
+              linesBlock,
               confirming: confirmAndOrder.running,
               onCreateInvoice: createInvoiceAfterSave,
               onCreatePartialInvoice: createPartialInvoiceAfterSave,
@@ -266,6 +269,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
     next,
     checkout,
     pending,
+    busy: busy || confirmAndOrder.running,
+    advancing,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
     onCreatePartialInvoice: createPartialInvoiceAfterSave,
@@ -289,7 +294,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       >
         <SalesOrderItemsWithPicking
           order={order}
-          onBlockedChange={setEditorBlocked}
+          onBlockedChange={setLinesBlock}
           saveSlot={saveSlot}
           renderTotals={renderTotals}
         />
@@ -301,11 +306,16 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   )
 }
 
+/** A server error carries only a generic reason: the page says instead that the order could not be loaded. */
+function loadError(error: unknown): unknown {
+  return (getErrorStatus(error) ?? 0) >= 500 ? new Error() : error
+}
+
 export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
   const { id } = useParams<{ id: string }>()
-  const { data: order, isLoading } = useSalesOrder(id!, { live: true })
+  const { data: order, isLoading, isPending, error, refetch, isFetching } = useSalesOrder(id!, { live: true })
   useDocumentTitle(order?.order_number)
   usePageBreadcrumbs({
     listPath: APP_ROUTE_PATHS.salesOrders,
@@ -318,16 +328,18 @@ export default function SalesOrderDetail() {
   if (isLoading) {
     return <DetailSkeleton label={t('orders.detail.loading')} />
   }
-  if (!order) {
-    return (
-      <Empty>
-        <EmptyDescription>{t('orders.detail.notFound')}</EmptyDescription>
-      </Empty>
-    )
-  }
   return (
-    <PartSupplyProvider kind="sales" orderId={order.id}>
-      <SalesOrderDetailBody key={order.id} order={order} />
-    </PartSupplyProvider>
+    <RecordState
+      query={{ data: order, isPending, isFetching, error: loadError(error), refetch }}
+      back={{ to: APP_ROUTE_PATHS.salesOrders, label: t('orders.detail.backAria') }}
+      notFound={t('orders.detail.notFound')}
+      failed={t('orders.detail.loadFailed')}
+    >
+      {(loaded) => (
+        <PartSupplyProvider kind="sales" orderId={loaded.id}>
+          <SalesOrderDetailBody key={loaded.id} order={loaded} />
+        </PartSupplyProvider>
+      )}
+    </RecordState>
   )
 }

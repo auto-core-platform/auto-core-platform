@@ -91,6 +91,11 @@ test.describe('Blueprint: Workshop Planner', () => {
       })
     })
 
+    // AUT-4131: a chosen duration or type asks for the next free times.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/slots'), (route) =>
+      route.fulfill({ json: { timezone: planner.timezone, durationMinutes: 120, workdayMinutes: 570, slots: [], hasMore: false } }),
+    )
+
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -120,6 +125,11 @@ test.describe('Blueprint: Workshop Planner', () => {
         body: JSON.stringify({ mechanics: [], bays: planner.bays }),
       })
     })
+
+    // AUT-4142: the header search also asks for appointments outside the shown range; none by default.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/search'), (route) =>
+      route.fulfill({ json: { visibleOrderIds: [], hits: [], hasMore: false } }),
+    )
 
     await mockEmptyPayerProposal(page)
     // AUT-3682: the create sheet asks for the chosen vehicle's open notices; none unless a test overrides it.
@@ -392,6 +402,54 @@ test.describe('Blueprint: Workshop Planner', () => {
     await search.fill('zzz')
     await expect(page.getByTestId('planner-booking-search-count')).toHaveText(P.search.none)
     await testInfo.attach('aut-2082-search-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4142: WHEN March is shown THEN a January appointment is found, listed and jumped to at 375px', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    await mockShellRoutes(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const january: PlannerBooking = {
+      ...layoutBooking('0051', '2026-01-12', '07:00', '08:00'),
+      bayId: BAY_ID,
+      customer: { id: 'c-51', displayName: 'Lena Winkler' },
+      vehicle: { id: 'veh-51', make: 'VW', model: 'Golf', year: 2020, plate: 'W-10222T' },
+    }
+    await openLayout(page, 'week', [])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), async (route) => {
+      const from = new URL(route.request().url()).searchParams.get('from') ?? ''
+      await route.fulfill({ json: { ...mockPlanner, bays: [mockBay], bookings: from.startsWith('2026-01-1') ? [january] : [] } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner/search'), (route) => {
+      const inJanuary = (new URL(route.request().url()).searchParams.get('from') ?? '').startsWith('2026-01-1')
+      const hit = {
+        orderId: '0051',
+        orderNumber: january.orderNumber,
+        scheduledStartAt: january.scheduledStartAt,
+        customerName: 'Lena Winkler',
+        plate: 'W-10222T',
+        vehicleName: 'VW Golf',
+        reportedIssue: 'Bremsen quietschen',
+        onPlanner: true,
+      }
+      return route.fulfill({ json: { visibleOrderIds: inJanuary ? ['0051'] : [], hits: inJanuary ? [] : [hit], hasMore: false } })
+    })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-03-09')
+
+    await page.getByTestId('planner-booking-search').fill('winkler')
+    const hit = page.getByRole('link', { name: /12\.01\..*08:00, Lena Winkler, W-10222T/ })
+    await expect(hit).toBeInViewport({ ratio: 1 })
+    await expectNoPageOverflow(page)
+    await testInfo.attach('aut-4142-search-other-week-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await hit.click()
+
+    await expect(page).toHaveURL(/date=2026-01-12/)
+    const card = page.getByTestId('planner-booking-0051')
+    await expect(card).toBeInViewport()
+    await expect(card).toHaveClass(/ring-primary/)
+    await expect(page.getByTestId('planner-booking-search-hits')).toHaveCount(0)
+    await testInfo.attach('aut-4142-jumped-to-card-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(problems).toEqual([])
   })
 
   const overlapWarning = (orderId: string) => ({
@@ -1082,6 +1140,115 @@ test.describe('Blueprint: Workshop Planner', () => {
     await expect(page.getByRole('menuitem', { name: /bis betriebsschluss/i })).toHaveCount(0)
     expect(consoleErrors).toEqual([])
     await testInfo.attach('aut-2073-extend-menu-at-close-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  async function recordPatches(page: Page) {
+    const bodies: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/0011'), async (route) => {
+      if (route.request().method() === 'PATCH') bodies.push(route.request().postDataJSON())
+      await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+    })
+    return bodies
+  }
+
+  test('AUT-4140: WHEN a booking is extended into the mechanic\'s next order or past closing THEN the planner asks first at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    const lukas = { mechanicId: 'mech-1', mechanicName: 'Lukas' }
+    await openLayout(page, 'day', [
+      { ...layoutBooking('0011', monday, '06:00', '07:30'), ...lukas },
+      { ...layoutBooking('0012', monday, '07:45', '09:00'), ...lukas, bayId: BAY_ID },
+      layoutBooking('0013', monday, '13:00', '14:30'),
+    ])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: '+30 Min' }).click()
+    const mechanicDialog = page.getByTestId('planner-move-mechanic-dialog')
+    await expect(mechanicDialog).toContainText('WO-2026-0012')
+    expect(patches).toEqual([])
+    await testInfo.attach('aut-4140-extend-into-next-order-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await mechanicDialog.getByRole('button', { name: 'Trotzdem ändern' }).click()
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({ scheduledEndAt: `${monday}T08:00:00.000Z` })
+
+    await page.getByTestId('planner-extend-0013').click()
+    await page.getByRole('menuitem', { name: '+1 Std' }).click()
+    const hoursDialog = page.getByTestId('planner-outside-hours-dialog')
+    await expect(hoursDialog).toContainText('07:30–17:00')
+    await testInfo.attach('aut-4140-extend-past-close-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await hoursDialog.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(hoursDialog).toBeHidden()
+    expect(patches).toHaveLength(1)
+    expect(consoleErrors).toEqual([])
+  })
+
+  test('AUT-4140: WHEN a booking is shortened by 30 minutes THEN the end moves back and a missed pickup is named at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    // Pickup promised for 08:30 local, the shortened end is still 09:00 local.
+    await openLayout(page, 'day', [
+      { ...layoutBooking('0011', monday, '06:00', '07:30'), pickupPromisedAt: `${monday}T06:30:00.000Z` },
+    ])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: '−30 Min' }).click()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T07:00:00.000Z`,
+    })
+    const hint = page.locator('[data-sonner-toast][data-mounted="true"]').filter({ hasText: 'Ende liegt nach der zugesagten Abholung' })
+    await expect(hint).toContainText('17.08.2026, 08:30')
+    // Sonner fades the toast in: wait until it is fully opaque before the screenshot.
+    await expect.poll(() => hint.evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-shorten-pickup-hint-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4140: WHEN "Ende wählen" is opened THEN date and time of the end can be typed at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:30')])
+
+    await page.getByTestId('planner-extend-0011').click()
+    await page.getByRole('menuitem', { name: 'Ende wählen' }).click()
+
+    await expect(page.getByTestId('planner-end-dialog')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ende speichern' })).toBeDisabled()
+    await expect(page.getByTestId('disabled-reason')).toHaveText('Neues Ende wählen')
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-choose-end-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('AUT-4140: WHEN the right edge of a card is dragged on desktop THEN the end snaps to the dropped time', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const consoleErrors = collectBrowserErrors(page)
+    const patches = await recordPatches(page)
+    // Ends at 09:00 local, inside the 08:30 slot column.
+    await openLayout(page, 'day', [layoutBooking('0011', monday, '06:00', '07:00')])
+
+    const handle = page.getByTestId('planner-resize-0011')
+    await handle.click()
+    const from = (await handle.boundingBox())!
+    // The left edge of the slot column starting 08:30Z (10:30 local) is the new end.
+    const slot = (await page.getByTestId(`planner-slot-${secondBay.id}__${monday}T08:30:00.000Z`).boundingBox())!
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(slot.x + 2, from.y + from.height / 2, { steps: 5 })
+    await expect(handle).toContainText('bis 10:30')
+    await page.mouse.up()
+
+    await expect.poll(() => patches.length).toBe(1)
+    expect(patches[0]).toMatchObject({
+      scheduledStartAt: `${monday}T06:00:00.000Z`,
+      scheduledEndAt: `${monday}T08:30:00.000Z`,
+    })
+    await expect(page.getByText(/WO-2026-0011 verschoben:/)).toBeVisible()
+    expect(consoleErrors).toEqual([])
+    await testInfo.attach('aut-4140-edge-drag-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('AUT-2061: WHEN a week card is dropped on the closed Sunday THEN nothing moves and the closed-day hint shows', async ({ page }, testInfo) => {
@@ -2446,33 +2613,6 @@ test.describe('Blueprint: Workshop Planner', () => {
     await testInfo.attach('aut-2077-duration-full-day-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  for (const width of [1280, 375]) {
-    test(`AUT-2654: WHEN no start time is chosen THEN the locked duration buttons say why (${width})`, async ({ page }, testInfo) => {
-      await page.setViewportSize({ width, height: width === 375 ? 800 : 900 })
-      await openCreateWithVehicle(page, 'SALES', appointmentTypes)
-      const dialog = page.getByRole('dialog')
-      const reason = dialog.getByTestId('disabled-reason').filter({ hasText: P.createSheet.durationNeedsStart })
-      await expect(reason).toHaveCount(0)
-      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
-
-      await dialog.locator('#planner-start').fill('')
-      await dialog.locator('#planner-start-time').fill('')
-
-      await expect(reason).toHaveCount(1)
-      await expect(reason).toBeVisible()
-      for (const name of [P.createSheet.durationDay, P.createSheet.durationHours.replace('{{hours}}', '4')]) {
-        const button = page.getByRole('button', { name })
-        await expect(button).toBeDisabled()
-        await expect(button).toHaveAttribute('aria-describedby', 'planner-duration-reason')
-      }
-      await testInfo.attach(`aut-2654-duration-needs-start-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await fillPlannerWindow(dialog, 'start', '2026-08-21T09:30')
-      await expect(reason).toHaveCount(0)
-      await expect(page.getByRole('button', { name: P.createSheet.durationDay })).toBeEnabled()
-    })
-  }
-
   test('AUT-2077: WHEN the tenant has no appointment types THEN only the quick durations show', async ({ page }, testInfo) => {
     await openCreateWithVehicle(page, 'SALES', [])
     await expect(page.locator('#planner-appointment-type')).toHaveCount(0)
@@ -2842,7 +2982,7 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
 
     // Negative: whatever blocks the sheet, a disabled planner button always has a visible reason line.
-    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }) => {
+    test(`AUT-2480: no disabled planner button is without a reason line at ${width}px`, async ({ page }, testInfo) => {
       await mockShellRoutes(page)
       await page.setViewportSize({ width, height: 812 })
       await setupPlannerRoutes(page)
@@ -2851,9 +2991,9 @@ test.describe('Blueprint: Workshop Planner', () => {
       const submit = dialog.getByRole('button', { name: P.createSheet.createButton, exact: true }).filter({ visible: true })
       const reasons = dialog.getByTestId('disabled-reason').filter({ visible: true })
       await expectReasonUnderButton(submit, reasons.filter({ hasText: P.createSheet.reason.vehicle }), P.createSheet.reason.vehicle)
-      // One line for the submit button, one for the locked duration group (AUT-2654), none per button.
-      await expect(reasons).toHaveCount(2)
-      await expect(reasons.filter({ hasText: P.createSheet.durationNeedsStart })).toHaveCount(1)
+      // One line for the submit button, none for the duration buttons: they work without a date (AUT-4131).
+      await expect(reasons).toHaveCount(1)
+      await testInfo.attach(`aut-2480-planner-blank-reason-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

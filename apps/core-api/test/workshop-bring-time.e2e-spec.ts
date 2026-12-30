@@ -12,9 +12,11 @@ import {
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestTenant,
   resolveTestMainSiteId,
+  type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -28,6 +30,7 @@ describe('Workshop bring time (e2e)', () => {
   let tenantId: string;
   let siteId: string;
   let token: string;
+  let tenant: TestTenantResult;
   let bayIds: string[] = [];
   let weekOffset = 1;
 
@@ -47,8 +50,14 @@ describe('Workshop bring time (e2e)', () => {
   function at(date: string, time: string): string {
     const { year, month, day } = parseLocalDate(date);
     const [hour, minute] = time.split(':').map(Number);
-    return zonedWallClockToUtc(ZONE, year, month, day, hour, minute)
-      .toISOString();
+    return zonedWallClockToUtc(
+      ZONE,
+      year,
+      month,
+      day,
+      hour,
+      minute,
+    ).toISOString();
   }
 
   async function orderBody(
@@ -120,7 +129,7 @@ describe('Workshop bring time (e2e)', () => {
   beforeAll(async () => {
     app = await createE2eApp(undefined, { productionErrorFilter: true });
     basePrisma = app.get(PrismaService);
-    const tenant = await createTestTenant(basePrisma, 'aut-4622');
+    tenant = await createTestTenant(basePrisma, 'aut-4622');
     tenantId = tenant.tenantId;
     siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
@@ -156,6 +165,99 @@ describe('Workshop bring time (e2e)', () => {
     const res = await book(nextWednesday(), 0);
     expect(res.status).toBe(201);
     expect(res.body.bring_at).toBeNull();
+  });
+
+  it('previews exactly the mail that is sent, with a calendar file, for the back office only (AUT-4132)', async () => {
+    await configure('07:30', null);
+    // The "moved" mail needs complete seller details.
+    await prisma.legalEntity.updateMany({
+      where: { tenant_id: tenantId },
+      data: {
+        address_street: 'Hauptstraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        country_iso: 'AT',
+        vat_id: 'ATU12345678',
+        phone: '+43 1 234',
+        payment_terms_days: 14,
+        payment_terms_text: '14 Tage netto',
+      },
+    });
+    const date = nextWednesday();
+    const body = await orderBody(date, 3, '11:00', {
+      reportedIssue: 'Service',
+    });
+    const preview = (dto: Record<string, unknown>, headers = auth()) =>
+      api()
+        .post('/api/workshop/appointment-confirmation/preview')
+        .set(headers)
+        .send(dto);
+    const before = await preview({
+      vehicleId: body.vehicleId,
+      startAt: body.scheduledStartAt,
+      reportedIssue: 'Service',
+    });
+    expect(before.status).toBe(200);
+    expect(before.body.text).toContain('07:30 Uhr');
+    expect(before.body.text).toContain('Anlass: Service');
+
+    const res = await api().post('/api/workshop/orders').set(auth()).send(body);
+    expect(res.status).toBe(201);
+    const orderId = res.body.id as string;
+    const existing = await preview({
+      orderId,
+      startAt: body.scheduledStartAt,
+    });
+    await api()
+      .post(`/api/workshop/orders/${orderId}/appointment-confirmation`)
+      .set(auth());
+    const row = await prisma.notificationOutbox.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+    });
+    expect(existing.body).toEqual({ subject: row.subject, text: row.body });
+    expect(row.calendar_ics).toContain(`UID:workshop-${orderId}@autocore`);
+
+    const later = nextWednesday();
+    await api()
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(auth())
+      .send({
+        scheduledStartAt: at(later, '11:00'),
+        scheduledEndAt: at(later, '12:00'),
+      })
+      .expect(200);
+    const notice = `/api/workshop/orders/${orderId}/reschedule-notice`;
+    const moved = await api().get(`${notice}/preview`).set(auth());
+    expect(moved.status).toBe(200);
+    await api()
+      .post(notice)
+      .set(auth())
+      .send({ decision: 'EMAIL' })
+      .expect(204);
+    const sent = await prisma.notificationOutbox.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        event_type: 'WORKSHOP_APPOINTMENT_RESCHEDULED',
+      },
+    });
+    expect(moved.body).toEqual({ subject: sent.subject, text: sent.body });
+    expect(sent.calendar_ics).toContain(`UID:workshop-${orderId}@autocore`);
+
+    const mechanic = {
+      Authorization: await createSiteMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenant,
+        'TECH',
+        siteId,
+      ),
+    };
+    await preview(
+      { vehicleId: body.vehicleId, startAt: body.scheduledStartAt },
+      mechanic,
+    ).expect(403);
+    await api().get(`${notice}/preview`).set(mechanic).expect(403);
   });
 
   it('work at 11:00 with default 07:30: the mail says 07:30, the planner starts at 11:00', async () => {
@@ -267,7 +369,9 @@ describe('Workshop bring time (e2e)', () => {
     await configure(null, null);
     const date = nextWednesday();
     const evening = at(date, '00:00');
-    const dayBefore = new Date(Date.parse(evening) - 4 * 3600_000).toISOString();
+    const dayBefore = new Date(
+      Date.parse(evening) - 4 * 3600_000,
+    ).toISOString();
 
     const refused = await book(date, 0, '11:00', { bringAt: dayBefore });
     expect(refused.status).toBe(400);

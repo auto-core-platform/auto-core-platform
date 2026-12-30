@@ -6124,6 +6124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/planner/slots": {
         parameters: {
             query?: never;
@@ -7830,6 +7846,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderRescheduleNoticeController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -7840,6 +7872,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderRescheduleNoticeController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/appointment-confirmation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -26723,6 +26771,8 @@ export interface components {
             customerWaits?: boolean;
             /** @description Key drop (AUT-4622). */
             keyDrop?: boolean;
+            /** @description Pickup time promised to the customer; absent when none was promised. */
+            pickupPromisedAt?: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
             /** @description True while the appointment moved and the advisor has not yet decided how the customer is told (AUT-2078); absent otherwise. */
@@ -26810,6 +26860,25 @@ export interface components {
         IntakeDayResponseDto: {
             timezone: string;
             orders: components["schemas"]["IntakeDayOrderDto"][];
+        };
+        PlannerSearchHitDto: {
+            orderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            customerName?: string | null;
+            plate?: string | null;
+            vehicleName?: string | null;
+            reportedIssue?: string | null;
+            /** @description True when the order has a card on the planner (active and with a bay). */
+            onPlanner: boolean;
+        };
+        PlannerSearchResponseDto: {
+            /** @description Matching orders with a card in the shown range. */
+            visibleOrderIds: string[];
+            /** @description Matching appointments without a card in the shown range: next ones first, then past ones, newest first. */
+            hits: components["schemas"]["PlannerSearchHitDto"][];
+            /** @description More appointments match than are listed. */
+            hasMore: boolean;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -30315,12 +30384,31 @@ export interface components {
             /** @enum {string} */
             category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
         };
+        WorkshopAppointmentMailPreviewDto: {
+            subject: string | null;
+            /** @description The mail text as it will be sent; null when no mail can be built. */
+            text: string | null;
+        };
         RecordRescheduleNoticeDto: {
             /**
              * @description How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed.
              * @enum {string}
              */
             decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
+        };
+        PreviewAppointmentConfirmationDto: {
+            orderId?: string;
+            vehicleId?: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            bringAt?: string;
+            customerWaits?: boolean;
+            keyDrop?: boolean;
+            /** Format: date-time */
+            pickupPromisedAt?: string;
+            reportedIssue?: string;
+            appointmentTypeId?: string;
         };
         WorkshopAppointmentConfirmationDto: {
             /** @enum {string} */
@@ -53844,6 +53932,31 @@ export interface operations {
             };
         };
     };
+    WorkshopPlannerController_search: {
+        parameters: {
+            query: {
+                /** @description Start of the range the planner shows. */
+                from: string;
+                q: string;
+                /** @description End of the range the planner shows. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSearchResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopPlannerController_listNextSlots: {
         parameters: {
             query: {
@@ -56954,6 +57067,27 @@ export interface operations {
             };
         };
     };
+    WorkshopOrderRescheduleNoticeController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -56975,6 +57109,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopAppointmentConfirmationController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAppointmentConfirmationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
             };
         };
     };

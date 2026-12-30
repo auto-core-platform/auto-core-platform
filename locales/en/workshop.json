@@ -1080,8 +1080,14 @@
       "duration": "Duration",
       "durationHours": "{{hours}} h",
       "durationDay": "Full day",
-      "durationNeedsStart": "Choose a start time first.",
       "durationMinutes": "{{minutes}} min",
+      "suggestions": {
+        "title": "Next free times",
+        "loading": "Searching free times …",
+        "error": "Free times not loaded.",
+        "retry": "Search again",
+        "empty": "No free time found."
+      },
       "pickerlType": "§57a inspection",
       "pickerlOrderExists": "§57a order {{orderNumber}} already exists. Not saved.",
       "unknownBayTitle": "Bay not available",
@@ -1122,11 +1128,35 @@
       "undo": "Undo"
     },
     "extend": {
-      "trigger": "Change end of {{order}}",
+      "trigger": "Change duration of {{order}}",
       "plus30": "+30 min",
       "plus60": "+1 h",
       "untilClose": "Until closing",
-      "plusDay": "+1 day"
+      "plusDay": "+1 day",
+      "title": "Change duration",
+      "minus30": "−30 min",
+      "minus30_running": "−30 min (running)",
+      "minus30_overdue": "−30 min (overdue)",
+      "minus30_minimum": "−30 min (30 min minimum)",
+      "chooseEnd": "Choose end",
+      "endDate": "End date",
+      "endTime": "End time",
+      "save": "Save end",
+      "until": "until {{time}}",
+      "afterPickup": "End is after the promised pickup ({{time}}).",
+      "endReason": {
+        "missing": "Enter date and time",
+        "unchanged": "Pick a new end",
+        "tooShort": "At least 30 minutes",
+        "running": "Order is running: later end only"
+      }
+    },
+    "mailPreview": {
+      "show": "Show email",
+      "hide": "Hide email",
+      "loading": "Loading…",
+      "error": "Preview unavailable.",
+      "empty": "No email possible."
     },
     "rescheduleNotice": {
       "title": "Inform customer",
@@ -1147,11 +1177,16 @@
       }
     },
     "search": {
-      "placeholder": "Customer, plate, no.",
+      "placeholder": "Customer, plate, phone",
       "label": "Search bookings",
       "count_one": "{{count}} match",
       "count_other": "{{count}} matches",
-      "none": "No match"
+      "none": "No match",
+      "outside": "More appointments",
+      "opensOrder": "opens order",
+      "more": "More matches – refine search",
+      "searching": "Searching …",
+      "failed": "Only this view searched"
     },
     "peek": {
       "customer": "Customer",
@@ -1169,7 +1204,10 @@
       "change": "Change mechanic",
       "without": "Without mechanic",
       "anyway": "Move anyway",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "awayDescriptionDuration": "Change the duration of {{orderNumber}} anyway?",
+      "overlapDescriptionDuration": "Overlaps order {{other}}. Change the duration of {{orderNumber}} anyway?",
+      "anywayDuration": "Change anyway"
     },
     "rows": {
       "label": "Rows",
@@ -3723,8 +3761,11 @@
       "decisionRevokedUnsent": "Decision on version {{version}} withdrawn, new draft created",
       "decisionRevoked": "Decision withdrawn, version {{version}} awaits approval"
     },
-    "sendBlocked_one": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} line).",
-    "sendBlocked_other": "Customer send is blocked until zero-price lines and claimed fitment are resolved ({{count}} lines).",
+    "sendBlocked": "Not ready to send",
+    "blockerZeroPrice": "Price missing: {{name}}",
+    "blockerFitment": "Check fitment: {{name}}",
+    "blockerMore_one": "{{count}} more",
+    "blockerMore_other": "{{count}} more",
     "nextSteps": {
       "label": "Next steps",
       "planAppointment": "Plan appointment",

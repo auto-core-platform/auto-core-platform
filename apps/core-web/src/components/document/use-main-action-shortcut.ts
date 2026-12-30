@@ -55,7 +55,7 @@ export function useMainActionShortcut({ pending = false, unsaved }: MainActionSh
 
   useEffect(() => {
     if (pending || !waiting.current) return
-    const main = ref.current?.querySelector<HTMLElement>('button:not([disabled])')
+    const main = ref.current?.querySelector<HTMLElement>('button:not([disabled]), a[href]')
     const isSameStep = main?.dataset.actionId === waiting.current
     waiting.current = null
     if (main && isSameStep && !isOverlayOpen()) pressMain(main)

@@ -70,6 +70,13 @@ describe('customer and vehicle of a stored order (AUT-3376)', () => {
     expect(vehicleSelect()).toBeInTheDocument()
   })
 
+  it.each([['SALES', 2], ['TECH', 0]] as const)('as %s customer and vehicle are %i links', (role, count) => {
+    auth.role = role
+    renderParties(<SalesOrderParties order={order({ vehicle: golf, customer: { id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH' } })} />)
+    expect(screen.getByText('Muster GmbH')).toBeInTheDocument()
+    expect(screen.queryAllByRole('link')).toHaveLength(count)
+  })
+
   it('closes the fields without saving and puts the focus back on "Ändern"', () => {
     renderParties(<SalesOrderParties order={order()} />)
     fireEvent.click(changeButton()!)

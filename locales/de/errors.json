@@ -429,7 +429,7 @@
     "ESTIMATE_CUSTOMER_PROOF_INCOMPLETE": "Name und Bestätigung des Kunden gehören zusammen.",
     "ESTIMATE_CUSTOMER_REQUIRED": "Dem Auftrag ist noch kein Kunde zugeordnet.",
     "ESTIMATE_CUSTOMER_REVOCATION_REQUIRED": "Der Kunde hat selbst über den Link freigegeben. Bitte „Widerruf durch Kunde“ ankreuzen.",
-    "ESTIMATE_CUSTOMER_SEND_BLOCKED": "Der Kostenvoranschlag kann erst gesendet werden, wenn Nullpreis- und Passform-Zeilen geklärt sind.",
+    "ESTIMATE_CUSTOMER_SEND_BLOCKED": "Der Kostenvoranschlag kann erst gesendet werden, wenn jede Position einen Preis hat und die Passung geprüft ist.",
     "ESTIMATE_DECISION_CHANGED": "Die Entscheidung wurde gerade von jemand anderem geändert. Bitte den Auftrag neu laden.",
     "ESTIMATE_DECISION_CONFLICT": "Der Kostenvoranschlag wurde gerade geändert. Bitte laden Sie die Seite neu und versuchen Sie es erneut.",
     "ESTIMATE_DECISION_NOT_LATEST": "Es gibt eine neuere Version dieses Kostenvoranschlags. Die alte Entscheidung kann nicht mehr geändert werden.",

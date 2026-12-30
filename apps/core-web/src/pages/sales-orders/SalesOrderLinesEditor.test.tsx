@@ -221,6 +221,7 @@ describe('SalesOrderDetail clearing a just typed discount (AUT-3353)', () => {
 
     fireEvent.change(discountInput(), { target: { value: '150' } })
     await waitFor(() => expect(createInvoiceButton()).toBeDisabled(), wait)
+    await waitFor(() => expect(createInvoiceButton()).toHaveAccessibleDescription(deSales.orders.detail.next.reason.lines.invalid), wait)
 
     fireEvent.change(discountInput(), { target: { value: '' } })
     await waitFor(() => expect(createInvoiceButton()).toBeEnabled(), wait)

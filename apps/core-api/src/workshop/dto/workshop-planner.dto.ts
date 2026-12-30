@@ -226,6 +226,12 @@ export class PlannerBookingDto {
   @ApiPropertyOptional({ description: 'Key drop (AUT-4622).' })
   keyDrop?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Pickup time promised to the customer; absent when none was promised.',
+  })
+  pickupPromisedAt?: string;
+
   @ApiPropertyOptional({ type: PlannerCustomerDto, nullable: true })
   customer!: PlannerCustomerDto | null;
 
