@@ -8529,6 +8529,8 @@ model NotificationOutbox {
   body                String?
   body_sha256         String?
   body_purged_at      DateTime?
+  /// AUT-4132: calendar file attached to an appointment mail; cleared with the body.
+  calendar_ics        String?
   payload             Json?
   status              NotificationOutboxStatus  @default(PENDING)
   attempts            Int                       @default(0)
@@ -9573,6 +9575,8 @@ model WorkshopTaskLineItem {
   replaces_item_no          String?
   /// AUT-4581: list price of the replacement while the agreed customer price stayed.
   replacement_list_price    Decimal?                         @db.Decimal(10, 2)
+  /// AUT-4108: bin where the picker did not find the part; shown as the reason in the parts demand list.
+  pick_not_found_bin        String?
   quantity                  Decimal                          @db.Decimal(10, 3)
   unit_price                Decimal                          @db.Decimal(10, 2)
   gross_unit_price          Decimal?                         @db.Decimal(10, 2)

@@ -8,8 +8,9 @@ import {
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
+import { formatDateTime } from '@/lib/format/display'
 import { bayOccupiedMessage } from '@/features/workshop/planner/planner-bay-occupied'
-import { storedWindow } from '@/components/workshop/planner/planner-extend'
+import { missedPickup, storedWindow } from '@/components/workshop/planner/planner-extend'
 import {
   expectedSlotPayload,
   scheduleChangedMessage,
@@ -122,6 +123,12 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
             })
             if (onMoved) onMoved(move, saved)
             else move.announce()
+          }
+          const pickup = before && previous && missedPickup(before.pickupPromisedAt, previous, next)
+          if (pickup) {
+            toast.warning(
+              t('planner.extend.afterPickup', { time: formatDateTime(pickup, { timeZone: context.plannerTimezone }) }),
+            )
           }
           return true
         })

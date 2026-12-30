@@ -122,20 +122,33 @@ export interface TyreDisposalConfirmationInput extends CustomerMessageContext {
   contact: string | null;
 }
 
+/** What both appointment mails say about the visit (AUT-4132); a missing value leaves its line out. */
+export interface AppointmentMailDetails {
+  vehicleLabel: string;
+  plate: string | null;
+  reason: string | null;
+  address: string | null;
+  phone: string | null;
+}
+
 export interface AppointmentRescheduledInput extends CustomerMessageContext {
   orderNumber: string;
-  vehicleLabel: string;
-  /** The start the customer was told about. */
-  previousStart: Date;
-  /** The start the appointment moved to. */
-  newStart: Date;
+  details: AppointmentMailDetails;
+  /** The start the customer was told about, formatted in the site time zone. */
+  previousLabel: string;
+  /** The start the appointment moved to, formatted the same way. */
+  newLabel: string;
+  calendar: string;
 }
 
 export interface AppointmentConfirmationInput extends CustomerMessageContext {
   orderNumber: string;
-  vehicleLabel: string;
+  details: AppointmentMailDetails;
   /** The appointment start, already formatted in the site time zone (AUT-2079). */
   appointmentLabel: string;
+  /** Promised pickup, already formatted (AUT-4130). */
+  pickupLabel?: string;
+  calendar: string;
 }
 
 export interface PrivacyDeclarationSignatureLinkInput extends CustomerMessageContext {
@@ -469,30 +482,61 @@ export function renderAppointmentRescheduledEmail(
   const documentLocale = resolveDocumentLocale(input);
   const t = createEmailTranslator(documentLocale);
   const orderNumber = requiredText('orderNumber', input.orderNumber);
-  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
-  const previousStart = formatWorkshopEstimateValidUntil(
-    requiredInstant('previousStart', input.previousStart),
-  );
-  const newStart = formatWorkshopEstimateValidUntil(
-    requiredInstant('newStart', input.newStart),
-  );
+  const previousStart = requiredText('previousLabel', input.previousLabel);
+  const newStart = requiredText('newLabel', input.newLabel);
   const contactSentence = t('shared.contactSentence');
-  return draft(
-    input,
-    CUSTOMER_TEMPLATE_IDS.appointmentRescheduled,
-    documentLocale,
-    {
-      subject: t('customer.appointmentRescheduled.subject', { orderNumber }),
-      paragraphs: [
-        t('customer.appointmentRescheduled.body', {
-          vehicleLabel,
-          previousStart,
-          newStart,
-        }),
-        t('customer.appointmentRescheduled.footer', { contactSentence }),
-      ],
-    },
-  );
+  return {
+    ...draft(
+      input,
+      CUSTOMER_TEMPLATE_IDS.appointmentRescheduled,
+      documentLocale,
+      {
+        subject: t('customer.appointmentRescheduled.subject', { orderNumber }),
+        paragraphs: [
+          t('customer.appointmentRescheduled.body'),
+          appointmentBlock(t, input.details, [
+            t('customer.appointmentDetails.previous', { value: previousStart }),
+            t('customer.appointmentDetails.new', { value: newStart }),
+          ]),
+          ...workshopBlock(t, input),
+          t('customer.appointmentDetails.calendar'),
+          t('customer.appointmentRescheduled.footer', { contactSentence }),
+        ],
+      },
+    ),
+    calendar: input.calendar,
+  };
+}
+
+/** The time(s), vehicle, plate and reason, one per line. */
+function appointmentBlock(
+  t: ReturnType<typeof createEmailTranslator>,
+  details: AppointmentMailDetails,
+  timeLines: string[],
+): string {
+  const line = (key: 'vehicle' | 'plate' | 'reason', value: string | null) =>
+    value === null ? [] : [t(`customer.appointmentDetails.${key}`, { value })];
+  return [
+    ...timeLines,
+    ...line('vehicle', requiredText('vehicleLabel', details.vehicleLabel)),
+    ...line('plate', details.plate),
+    ...line('reason', details.reason),
+  ].join('\n');
+}
+
+/** Name, address and phone of the workshop as one paragraph. */
+function workshopBlock(
+  t: ReturnType<typeof createEmailTranslator>,
+  input: { senderName: string; details: AppointmentMailDetails },
+): string[] {
+  const { address, phone } = input.details;
+  return [
+    [
+      requiredText('senderName', input.senderName),
+      ...(address ? [address] : []),
+      ...(phone ? [t('customer.appointmentDetails.phone', { phone })] : []),
+    ].join('\n'),
+  ];
 }
 
 export function renderPickupDelayedEmail(
@@ -522,25 +566,38 @@ export function renderAppointmentConfirmationEmail(
   const documentLocale = resolveDocumentLocale(input);
   const t = createEmailTranslator(documentLocale);
   const orderNumber = requiredText('orderNumber', input.orderNumber);
-  const vehicleLabel = requiredText('vehicleLabel', input.vehicleLabel);
   const appointment = requiredText('appointmentLabel', input.appointmentLabel);
   const contactSentence = t('shared.contactSentence');
-  return draft(
-    input,
-    CUSTOMER_TEMPLATE_IDS.appointmentConfirmation,
-    documentLocale,
-    {
-      subject: t('customer.appointmentConfirmation.subject', { orderNumber }),
-      paragraphs: [
-        t('customer.appointmentConfirmation.body', {
-          vehicleLabel,
-          appointment,
-        }),
-        contactSentence,
-        t('customer.appointmentConfirmation.footer', { orderNumber }),
-      ],
-    },
-  );
+  return {
+    ...draft(
+      input,
+      CUSTOMER_TEMPLATE_IDS.appointmentConfirmation,
+      documentLocale,
+      {
+        subject: t('customer.appointmentConfirmation.subject', { orderNumber }),
+        paragraphs: [
+          t('customer.appointmentConfirmation.body'),
+          appointmentBlock(t, input.details, [
+            t('customer.appointmentDetails.appointment', {
+              value: appointment,
+            }),
+            ...(input.pickupLabel
+              ? [
+                  t('customer.appointmentConfirmation.pickup', {
+                    pickup: requiredText('pickupLabel', input.pickupLabel),
+                  }),
+                ]
+              : []),
+          ]),
+          ...workshopBlock(t, input),
+          t('customer.appointmentDetails.calendar'),
+          contactSentence,
+          t('customer.appointmentConfirmation.footer', { orderNumber }),
+        ],
+      },
+    ),
+    calendar: input.calendar,
+  };
 }
 
 /**

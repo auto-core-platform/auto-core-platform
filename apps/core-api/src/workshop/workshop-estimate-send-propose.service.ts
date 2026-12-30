@@ -485,7 +485,7 @@ export class WorkshopEstimateSendProposeService {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
         message:
-          'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+          'The estimate cannot be sent until every line has a price and fitment is checked.',
         blockers: sendBlockers,
       });
     }

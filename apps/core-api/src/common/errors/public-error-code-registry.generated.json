@@ -5104,6 +5104,10 @@
       "public": true,
       "params": []
     },
+    "PICK_NOT_FOUND_NOTHING_MISSING": {
+      "public": true,
+      "params": []
+    },
     "PICK_STOCK_SHORTAGE": {
       "public": true,
       "params": [

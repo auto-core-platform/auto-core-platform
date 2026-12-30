@@ -26,4 +26,9 @@ describe('planner-duration', () => {
     expect(activePreset(start, '2026-12-09T07:00:00.000Z', openings, [], 'Europe/Vienna')).toBe(30)
     expect(activePreset(start, '2026-12-09T09:00:00.000Z', openings, [], 'Europe/Vienna')).toBeNull()
   })
+
+  it('offers 1.5 h and 3 h as quick durations (AUT-4130)', () => {
+    expect(activePreset(start, '2026-12-09T08:00:00.000Z', openings, [], 'Europe/Vienna')).toBe(90)
+    expect(activePreset(start, '2026-12-09T09:30:00.000Z', openings, [], 'Europe/Vienna')).toBe(180)
+  })
 })

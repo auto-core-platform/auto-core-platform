@@ -407,6 +407,7 @@ export class OnlineBookingRetentionService {
         recipient_email: null,
         subject: null,
         body: null,
+        calendar_ics: null,
         body_sha256: null,
         payload: Prisma.DbNull,
         last_error_message: null,

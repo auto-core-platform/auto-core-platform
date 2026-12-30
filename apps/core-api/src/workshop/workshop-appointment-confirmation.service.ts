@@ -20,6 +20,12 @@ import { NotificationOutboxService } from '../notifications/notification-outbox.
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { WorkshopAppointmentConfirmationDto } from './dto/workshop-appointment-confirmation.dto.js';
 import { buildAppointmentConfirmationEmail } from './workshop-appointment-confirmation-email.js';
+import {
+  APPOINTMENT_ORDER_SELECT,
+  appointmentVisit,
+  loadAppointmentSeller,
+  pickupOfAppointment,
+} from './workshop-appointment-mail.load.js';
 import { effectiveBringAt } from './workshop-bring-time.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import {
@@ -27,33 +33,6 @@ import {
   resolveActorUserId,
   resolveEstimateScope,
 } from './workshop-estimate-scope.js';
-
-const CONFIRMATION_SELECT = {
-  id: true,
-  order_number: true,
-  status: true,
-  scheduled_start_at: true,
-  bring_at: true,
-  key_drop: true,
-  car_with_customer_since: true,
-  customer: {
-    select: {
-      id: true,
-      contact_email_ok: true,
-      email: true,
-      preferred_language: true,
-      first_name: true,
-      last_name: true,
-      type: true,
-      company_name: true,
-      salutation: true,
-      title: true,
-      title_suffix: true,
-      letter_salutation: true,
-    },
-  },
-  vehicle: { select: { make: true, model: true } },
-} as const;
 
 /**
  * Appointment confirmation to the customer of a scheduled order (AUT-2079). The advisor opts in when planning; the mail
@@ -106,15 +85,15 @@ export class WorkshopAppointmentConfirmationService {
     actorUserId: string,
   ): Promise<ConfirmationResult> {
     const order = await findScheduledOrder(tx, scope, orderId);
-    const seller = await loadSellerFacts(tx, scope);
+    const seller = await loadAppointmentSeller(tx, scope);
     if (!seller) return skipped('SELLER_INCOMPLETE');
     const built = buildAppointmentConfirmationEmail({
       customer: order.customer,
-      vehicle: order.vehicle,
-      sellerName: seller.name,
+      visit: appointmentVisit(order),
+      workshop: seller.workshop,
       orderNumber: order.order_number,
       startAt: effectiveBringAt(order),
-      keyDrop: order.key_drop,
+      pickupAt: pickupOfAppointment(order),
       timeZone: seller.timeZone,
       tenantDefaultLocale: seller.locale,
     });
@@ -167,7 +146,7 @@ async function findScheduledOrder(
 ) {
   const order = await tx.workshopOrder.findFirst({
     where: { id: orderId, tenant_id: scope.tenantId, site_id: scope.siteId },
-    select: CONFIRMATION_SELECT,
+    select: APPOINTMENT_ORDER_SELECT,
   });
   if (!order) throw new NotFoundException('Workshop order not found');
   // AUT-4621: the next visit of an order whose car is away is an appointment too.
@@ -180,28 +159,6 @@ async function findScheduledOrder(
     );
   }
   return { ...order, scheduled_start_at: order.scheduled_start_at };
-}
-
-/** Sender name, site time zone and mail language; null when the site has no named legal entity. */
-async function loadSellerFacts(tx: Prisma.TransactionClient, scope: Scope) {
-  const site = await tx.site.findFirst({
-    where: { id: scope.siteId, tenant_id: scope.tenantId },
-    select: {
-      timezone: true,
-      legal_entity: { select: { id: true, name: true } },
-    },
-  });
-  if (!site || site.legal_entity.name.trim() === '') return null;
-  const tenant = await tx.tenant.findFirst({
-    where: { id: scope.tenantId },
-    select: { default_locale: true },
-  });
-  return {
-    name: site.legal_entity.name,
-    legalEntityId: site.legal_entity.id,
-    timeZone: site.timezone,
-    locale: tenant?.default_locale ?? 'de',
-  };
 }
 
 type ConfirmationResult = {

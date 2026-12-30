@@ -74,6 +74,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopPlannerController.search': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
@@ -341,6 +346,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getStagedBoxes': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrderTasksController.getPickShortages': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -360,6 +370,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.pickParts': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.reportPickNotFound': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
     'site',
@@ -833,6 +849,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderRescheduleNoticeController.preview': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopAppointmentConfirmationController.preview': op(
+    'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',
     ['document_site'],

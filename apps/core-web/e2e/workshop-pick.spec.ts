@@ -1699,6 +1699,55 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     });
   });
 
+  test('WHEN the bin is empty THEN "Nicht gefunden" reports it and offers the other bin and ordering (AUT-4108)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = collectWorkshopFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const otherBin = { id: 'loc-bin-007', code: 'BIN-007', name: 'Fach 07', parentName: 'Regal A' };
+    const reports: unknown[] = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-lines/line-1/not-found$`),
+      async (route) => {
+        reports.push(route.request().postDataJSON());
+        await route.fulfill({
+          status: 201,
+          json: {
+            catalogItemId: 'catalog-oil-filter',
+            locationId: 'loc-bin-001',
+            expectedQuantity: '3',
+            countNumber: 'INV-2026-0007',
+            otherBins: [{ ...otherBin, available: '2' }],
+          },
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+    const action = drawer.getByRole('button', { name: PICK.notFound.action, exact: true });
+    await expect.poll(async () => Math.round((await action.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+
+    await action.click();
+    const dialog = page.getByRole('dialog', {
+      name: PICK.notFound.title.replace('{{itemNo}}', '06J-115-403-Q').replace('{{bin}}', 'Regal A · Fach 01'),
+    });
+    await expect(dialog.getByLabel(PICK.notFound.question)).toHaveValue('0');
+    await dialog.getByRole('button', { name: PICK.notFound.report, exact: true }).click();
+
+    await expect(dialog.getByText(PICK.notFound.reported.replace('{{count}}', 'INV-2026-0007'))).toBeVisible();
+    await expect(dialog.getByRole('link', { name: PICK.notFound.order, exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: PICK.notFound.useBin.replace('{{bin}}', 'Regal A · Fach 07').replace('{{qty}}', '2') }),
+    ).toBeVisible();
+    expect(reports).toEqual([{ locationId: 'loc-bin-001', countedQuantity: 0 }]);
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-not-found-reported-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test.describe('stock facts per line', () => {
     async function mockTwoLines(page: Page, secondLocation: unknown = null) {
       const secondStock = secondLocation ? { shortage: '0', available: '3' } : { shortage: '1', available: '0' };
@@ -2213,7 +2262,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
           ...mockedOrder,
           tasks: mockedOrder.tasks.map((task) => ({
             ...task,
-            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2 } : line)),
+            lineItems: task.lineItems.map((line) => (picked ? { ...line, pickedQty: 2, stagedQty: 2 } : line)),
           })),
         }),
       }),
@@ -2257,6 +2306,51 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(failedApi).toEqual([]);
   });
 
+  test('WHEN an order was staged THEN Bereitgelegt finds its box and opens the slip at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = trackFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await mockQueueOrders(page, []);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/pick-staged'), (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              orderId: mockedOrder.id,
+              orderNumber: mockedOrder.order_number,
+              toteCode: 'TOTE-001',
+              toteName: 'Staging Tote 001',
+              mechanicName: 'Max Mechaniker',
+              stagedAt: '2026-03-01T08:00:00.000Z',
+              stagedByName: 'Tina Teile',
+              overdue: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.getByRole('radio', { name: PICK.queue.view.staged }).click();
+    await page.getByRole('searchbox', { name: PICK.staged.search }).fill('tote-001');
+    const card = page.getByTestId('staged-box');
+    await expect(card).toContainText(mockedOrder.order_number);
+    await expect(card).toContainText(PICK.staged.overdue);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await testInfo.attach('pick-staged-boxes-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+
+    await card.getByRole('link', { name: PICK.drawer.printSlip }).click();
+
+    const slip = page.getByTestId('tote-slip');
+    await expect(slip).toContainText('TOTE-001 - Staging Tote 001');
+    await expect(slip).toContainText('Max Mechaniker');
+    await expect(slip).toContainText('Tina Teile');
+    expect(flowErrors.consoleErrors).toEqual([]);
+  });
+
   // AUT-4100: partial quantities and open parts; 12 positions fit on one A6 page, 15 continue with the order number.
   test('prints the tote slip with partial quantities on A6 and continues after 12 positions', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -2269,6 +2363,7 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
       description: `Bremsscheibe Vorderachse ${index}`,
       qty: 3,
       pickedQty: 1,
+      stagedQty: 1,
     });
     let positions = 15;
     await page.route(new RegExp(`.*/api/workshop/orders/${mockedOrder.id}(\\?.*)?$`), (route) =>

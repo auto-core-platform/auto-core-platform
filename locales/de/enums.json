@@ -93,6 +93,7 @@
     "REQUESTED": "Angefragt",
     "PENDING_PICK": "Zu kommissionieren",
     "STAGED": "Bereitgelegt",
+    "NOT_COLLECTED": "Nicht abgeholt",
     "CONSUMED": "Verbaut",
     "APPROVED": "Freigegeben",
     "SHIPPED": "Versendet",

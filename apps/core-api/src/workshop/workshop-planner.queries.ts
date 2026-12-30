@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 import type { PlannerRange } from './workshop-planner.window.js';
 
-const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
+export const PLANNER_ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
@@ -43,7 +43,7 @@ export function plannerOrderFilter(
   overdueAt?: Date,
 ): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
   return {
-    status: { in: ACTIVE_STATUSES },
+    status: { in: PLANNER_ACTIVE_STATUSES },
     bay_id: bayId ? bayId : { not: null },
     OR: [
       ...(overdueAt
@@ -77,7 +77,7 @@ export function plannerUnassignedOrderFilter(
   range: PlannerRange,
 ): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
   return {
-    status: { in: ACTIVE_STATUSES },
+    status: { in: PLANNER_ACTIVE_STATUSES },
     bay_id: null,
     OR: [
       {

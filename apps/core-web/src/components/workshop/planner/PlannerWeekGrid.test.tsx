@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PlannerBooking } from '@/api/workshop'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import deWorkshop from '../../../../../../locales/de/workshop.json'
+import { PlannerAffectedFocusContext } from './planner-pending-moves'
 import { PlannerWeekGrid } from './PlannerWeekGrid'
 
 function renderWeek(bookings: PlannerBooking[], overrides: Partial<ComponentProps<typeof PlannerWeekGrid>> = {}) {
@@ -212,5 +213,28 @@ describe('PlannerWeekGrid online requests (AUT-3812)', () => {
     renderWeek([], { onlineRequests: [{ ...request, bayId: 'bay-9' }] })
 
     expect(screen.queryByTestId('planner-online-request-req-1')).toBeNull()
+  })
+
+  it('brings an affected order out of the "+N" chip and marks a chip that still hides one (AUT-4138)', () => {
+    render(
+      <MemoryRouter>
+        <PlannerAffectedFocusContext.Provider value={new Set(['0003', '0004', '0005'])}>
+          <PlannerWeekGrid
+            bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+            dates={['2026-08-21']}
+            timezone="Europe/Vienna"
+            openings={[{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }]}
+            holidays={[]}
+            bookings={['0001', '0002', '0003', '0004', '0005'].map((id, index) => plannerBooking(id, `0${index + 5}:00`, `0${index + 5}:45`))}
+            onDayClick={() => undefined}
+            onShowDay={() => undefined}
+          />
+        </PlannerAffectedFocusContext.Provider>
+      </MemoryRouter>,
+    )
+    const cell = screen.getByTestId('planner-week-slot-bay-2__2026-08-21')
+    expect(within(cell).getAllByTestId(/^planner-booking-\d/).map((card) => card.dataset.testid))
+      .toEqual(['planner-booking-0003', 'planner-booking-0004'])
+    expect(within(cell).getByText('+3').getAttribute('data-affected')).toBe('true')
   })
 })

@@ -335,6 +335,7 @@
       },
       "loading": "Auftrag wird geladen…",
       "notFound": "Auftrag nicht gefunden",
+      "loadFailed": "Auftrag konnte nicht geladen werden",
       "breadcrumbFallback": "Kundenauftrag",
       "print": {
         "pickList": "Kommissionierschein drucken",
@@ -483,6 +484,11 @@
         "reason": {
           "noItems": "Erst Positionen erfassen",
           "partsMissing": "Es fehlen Teile",
+          "lines": {
+            "conflict": "Erst den Konflikt bei den Positionen lösen",
+            "failed": "Positionen sind nicht gespeichert",
+            "invalid": "Erst die Positionen korrigieren"
+          },
           "supplyUnknown": "Teilestand nicht geladen",
           "amountUnknown": "Offener Betrag nicht geladen",
           "notSent": "Bestellung ist noch nicht abgeschickt",

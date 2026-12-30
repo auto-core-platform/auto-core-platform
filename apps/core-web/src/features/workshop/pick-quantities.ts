@@ -13,6 +13,8 @@ import { getRequiredPartLines, type WorkshopRequiredPartLine } from './pick-util
 export interface WorkshopPickDrawerLine extends WorkshopRequiredPartLine {
   /** Already staged or consumed (AUT-2041). */
   pickedQuantity: number
+  /** Part of `pickedQuantity` already issued: "Entnommen", no longer in the box (AUT-4112). */
+  consumedQuantity: number
   /** Still to pick: required minus picked, never negative. */
   openQuantity: number
   /** Open minus the part bound to an order: what the pick accepts (AUT-2762). Equals `openQuantity` without orders. */
@@ -24,17 +26,20 @@ export function getPickDrawerLines(
   availability?: ReadonlyMap<string, WorkshopPickAvailabilityLine>,
 ): WorkshopPickDrawerLine[] {
   const pickedById = new Map<string, number>()
+  const consumedById = new Map<string, number>()
   for (const task of order?.tasks ?? []) {
     for (const lineItem of task.lineItems ?? []) {
       pickedById.set(lineItem.id, Math.max(0, Number(lineItem.pickedQty ?? 0) || 0))
+      consumedById.set(lineItem.id, Math.max(0, Number(lineItem.consumedQty ?? 0) || 0))
     }
   }
 
   return getRequiredPartLines(order).map((line) => {
     const pickedQuantity = pickedById.get(line.workshopTaskLineItemId) ?? 0
+    const consumedQuantity = consumedById.get(line.workshopTaskLineItemId) ?? 0
     const openQuantity = Math.max(0, line.requiredQuantity - pickedQuantity)
     const ordered = getOrderedQuantity(availability?.get(line.workshopTaskLineItemId))
-    return { ...line, pickedQuantity, openQuantity, displayOpenQuantity: Math.max(0, openQuantity - ordered) }
+    return { ...line, pickedQuantity, consumedQuantity, openQuantity, displayOpenQuantity: Math.max(0, openQuantity - ordered) }
   })
 }
 
@@ -43,6 +48,11 @@ export function getTotalOpenQuantity(lines: WorkshopPickDrawerLine[]): number {
 }
 
 const toThousandths = (value: number) => Math.round(value * 1000)
+
+/** What is still in the box: picked without the issued part. */
+export function getStagedQuantity(line: Pick<WorkshopPickDrawerLine, 'pickedQuantity' | 'consumedQuantity'>): number {
+  return Math.max(0, toThousandths(line.pickedQuantity) - toThousandths(line.consumedQuantity)) / 1000
+}
 
 /** Row error for a quantity above the open one (compared at the 3 decimals a pick allows); `available` offers the whole units still open, like the server. */
 function overOpenLineError(

@@ -22,6 +22,8 @@ import { useAccess } from '@/access/use-access'
 import { canManageWorkshopTasks } from '@/features/actions/action-role-predicates'
 import { OrderPriorityBadge } from '@/components/workshop/OrderPriorityBadge'
 import { PickQueueWhenFilter } from '@/features/workshop/components/PickQueueWhenFilter'
+import { PickQueueViews } from '@/features/workshop/components/PickQueueViewToggle'
+import { usePickQueueView } from '@/features/workshop/use-pick-queue-view'
 import { usePickBoxReturn } from '@/features/workshop/use-pick-box-return'
 import { usePickQueueWhen } from '@/features/workshop/use-pick-queue-when'
 import { pickQueueLoadState } from '@/features/workshop/pick-queue-load-state'
@@ -46,6 +48,7 @@ export default function WorkshopPickList() {
   const access = useAccess()
   const canPick = canManageWorkshopTasks(access)
   const drawer = usePickQueueDrawer()
+  const [view, setView] = usePickQueueView()
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { setPagination } = tableState
@@ -238,26 +241,28 @@ export default function WorkshopPickList() {
 
       <WorkshopPartRequestsPanel />
 
-      <PickQueueWhenFilter value={when} onChange={setWhen} />
+      <PickQueueViews view={view} onViewChange={setView}>
+        <PickQueueWhenFilter value={when} onChange={setWhen} />
 
-      {/* Search and filters take their own line, so the table buttons wrap below them instead of over them. */}
-      <div className='max-[1025px]:[&_[data-list-filter]]:basis-full'>
-        <DataTable
-          columns={columns}
-          data={rows}
-          listBelowWidth={LIST_BELOW_WIDTH}
-          saveViewTitle={t('pick.queue.saveViewTitle')}
-          pageCount={responseData?.meta?.pageCount ?? 1}
-          isLoading={isLoading}
-          {...pickQueueLoadState(t, pickList, when)}
-          searchPlaceholder={t('pick.queue.searchPlaceholder')}
-          rowBehaviour={{
-            // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
-            onRowClick: canPick ? drawer.openRow : undefined,
-          }}
-          {...tableState}
-        />
-      </div>
+        {/* Search and filters take their own line, so the table buttons wrap below them instead of over them. */}
+        <div className='max-[1025px]:[&_[data-list-filter]]:basis-full'>
+          <DataTable
+            columns={columns}
+            data={rows}
+            listBelowWidth={LIST_BELOW_WIDTH}
+            saveViewTitle={t('pick.queue.saveViewTitle')}
+            pageCount={responseData?.meta?.pageCount ?? 1}
+            isLoading={isLoading}
+            {...pickQueueLoadState(t, pickList, when)}
+            searchPlaceholder={t('pick.queue.searchPlaceholder')}
+            rowBehaviour={{
+              // Read-only roles cannot pick: no click target without a reaction (the drawer renders nothing for them).
+              onRowClick: canPick ? drawer.openRow : undefined,
+            }}
+            {...tableState}
+          />
+        </div>
+      </PickQueueViews>
 
       <WorkshopOrderPickDrawer
         open={drawer.isOpen}

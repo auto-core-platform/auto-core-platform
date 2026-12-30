@@ -44,7 +44,8 @@ function fakeTx(unitPrices: string[]) {
   return {
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(order) },
     site: { findFirst: jest.fn().mockResolvedValue(null) },
-    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) }, revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     $queryRaw: jest.fn().mockResolvedValue([]),
     workshopEstimateVersion: { updateMany: jest.fn(), update: jest.fn() },
   };
@@ -90,4 +91,41 @@ describe('buildEstimateSnapshotInTx total cap (AUT-2495)', () => {
       response: { code: 'ESTIMATE_CUSTOMER_REQUIRED' },
     });
   });
+});
+
+describe('buildEstimateSnapshotInTx send blockers (AUT-4774)', () => {
+  const blocked = [
+    ['a zero price', lineOf('L0', '0')],
+    [
+      'a fitment note',
+      { ...lineOf('L0', '10.00'), fitment_notes: 'Passt laut Kunde' },
+    ],
+  ] as const;
+  const build = (line: ReturnType<typeof lineOf>, mode: 'preview' | 'send') => {
+    const tx = fakeTx([]);
+    tx.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      customer: null,
+      tasks: [
+        { id: 'task-1', cost_bearer: CostBearer.CUSTOMER, line_items: [line] },
+      ],
+    });
+    return buildEstimateSnapshotInTx(tx as never, { scope, version, mode });
+  };
+
+  it.each(blocked)('refuses to send with %s', async (_reason, line) => {
+    await expect(build(line, 'send')).rejects.toMatchObject({
+      response: { code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED' },
+    });
+  });
+
+  it.each(blocked)(
+    'lets the preview pass with %s (it stops later on the missing customer)',
+    async (_reason, line) => {
+      await expect(build(line, 'preview')).rejects.toMatchObject({
+        response: { code: 'ESTIMATE_CUSTOMER_REQUIRED' },
+      });
+    },
+  );
 });

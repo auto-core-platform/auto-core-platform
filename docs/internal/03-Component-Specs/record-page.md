@@ -42,13 +42,15 @@ Flags of a step:
 | Flag | Use it when |
 |------|---------|
 | `loading` | The step runs right now |
-| `pending` | The button waits for unsaved input. Ctrl+K keeps the step, because its run saves first |
+| `pending` | The button waits for unsaved input. Ctrl+K keeps the step, because its run saves first. Not for a step that is running: that is `loading`, or `busy` for all steps |
 | `danger` | The step ends something, but the registry does not mark it `destructive` |
 | `reasonOnPage` | The user looks for the step: its reason stands below the buttons, not only in the menu |
 
 `side` as a list gives every entry its own panel. Keep an entry that is empty now as `null`, so the others keep what is typed in them.
 
-A step that both the page and the record search offer appears once in Ctrl+K: the page runs it.
+A step that both the page and the record search offer appears once in Ctrl+K: the page runs it. A step that is blocked on the page is blocked in Ctrl+K as well; a step the search knows itself stays visible there, greyed out.
+
+Pass `busy` to `useRecordActions` while one step of the record is running: until it is done no other step of the record starts, neither on the page nor in Ctrl+K, also none that only the search knows. A button outside the title line asks `useBlockedRecordActions`.
 
 ## Small options
 

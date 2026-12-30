@@ -138,7 +138,7 @@ function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKi
   const checkout = useSalesOrderCheckout(order, false)
   const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
   const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
-  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, ...invoicing })
+  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, busy: false, advancing: false, ...invoicing })
   return (
     <>
       <RecordPage back={{ to: '/sales-orders', label: 'back' }} title="SO" statusLabel="Status" actions={actions}>lines</RecordPage>
@@ -147,7 +147,7 @@ function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKi
         totals={{ summary: summarizeTax([{ net: 36, rate: 20 }]), subtotal: 36, discount: 0 }}
         actions={{
           next, checkout, ...invoicing, supply: { kind: 'available' }, outstanding: 'none', preparedOrderId: null,
-          openDownPaymentId: null, confirming: false, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
+          openDownPaymentId: null, confirming: false, linesBlock: null, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
         }}
       />
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />

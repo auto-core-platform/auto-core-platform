@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { enqueuePartsReadyNotices } from './workshop-pick-parts-ready.notification.js';
 import {
@@ -43,6 +44,8 @@ import {
 import { claimPickKey, rememberPickKey } from './workshop-pick-replay.js';
 import { lookupPickScanCode } from './workshop-pick-scan-lookup.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
+import { reportPickBinNotFound } from './workshop-pick-not-found.helpers.js';
+import type { ReportPickNotFoundDto } from './dto/pick-not-found.dto.js';
 import {
   calculatePickAvailability,
   findPickLineCoverage,
@@ -70,6 +73,7 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 import Decimal = Prisma.Decimal;
+import { loadStagedBoxes } from './workshop-pick-staged.js';
 import { loadOrderPartSuccessors } from './workshop-part-successors.js';
 
 export interface ValidateOrderStagingParams {
@@ -262,6 +266,7 @@ export class WorkshopPickPartsService {
     private readonly siteContext: SiteContextService,
     @Inject(PushNotifierService)
     private readonly pushNotifier: PushNotifierService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {
     void this.prisma;
     void this.ledgerService;
@@ -284,6 +289,17 @@ export class WorkshopPickPartsService {
     return { lines };
   }
 
+  /** AUT-4092: the boxes of the active site that still hold parts. */
+  async getStagedBoxes() {
+    return {
+      data: await loadStagedBoxes(
+        this.prisma,
+        await this.tenantContext.getTenantId(),
+        await this.siteContext.getSiteId(),
+      ),
+    };
+  }
+
   /** AUT-4058: successors of the superseded parts on the order, for the line and the pick drawer. */
   async getPartSuccessors(orderId: string) {
     return loadOrderPartSuccessors(
@@ -303,6 +319,35 @@ export class WorkshopPickPartsService {
       releaseOrderedLineReservations(tx, tenantId, siteId, orderId, lineId),
     );
     return { lineId, released: released.toString() };
+  }
+
+  /** "Nicht gefunden" (AUT-4108): the bin holds less than the system says. */
+  async reportNotFound(
+    orderId: string,
+    lineId: string,
+    dto: ReportPickNotFoundDto,
+  ) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Reporting a missing part');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const uid = this.tenantContext.getAuthenticatedUser()?.userId;
+    const user = uid
+      ? await this.prisma.user.findFirst({
+          where: { firebaseUid: uid },
+          select: { id: true },
+        })
+      : null;
+    return this.prisma.$transaction((tx) =>
+      reportPickBinNotFound(tx, this.atpService, this.audit, {
+        tenantId,
+        siteId,
+        orderId,
+        lineId,
+        locationId: dto.locationId,
+        countedQuantity: new Decimal(dto.countedQuantity),
+        userId: user?.id ?? null,
+      }),
+    );
   }
 
   /** Which of the given orders have a Fehlmenge at the active site (one request for a whole queue page). */
