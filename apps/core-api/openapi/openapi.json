@@ -13082,6 +13082,76 @@
         ]
       }
     },
+    "/api/finance/receivables/customers/{customerId}/statements": {
+      "get": {
+        "operationId": "CustomerStatementController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerStatementListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+      "get": {
+        "operationId": "CustomerStatementController_download",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/dashboard-revenue": {
       "get": {
         "operationId": "DashboardRevenueController_summary",
@@ -46851,6 +46921,72 @@
         ]
       }
     },
+    "/api/tyre-sets/elsewhere": {
+      "get": {
+        "operationId": "TyreStorageController_elsewhere",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "One set, for a link that was not found.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Same free text as the tyre storage list.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSeason"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSetStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetElsewhereResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where matching sets lie at the other sites of the caller",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/search": {
       "get": {
         "operationId": "TyreStorageController_search",
@@ -76141,6 +76277,41 @@
         },
         "required": [
           "method"
+        ]
+      },
+      "CustomerStatementEntryDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "example": "Kontoauszug-2026-12-30-Muster-GmbH.pdf"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "legalEntityName",
+          "filename"
+        ]
+      },
+      "CustomerStatementListDto": {
+        "type": "object",
+        "properties": {
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerStatementEntryDto"
+            }
+          }
+        },
+        "required": [
+          "statements"
         ]
       },
       "DashboardRevenuePeriodDto": {
@@ -125758,6 +125929,17 @@
           "setLabel": {
             "type": "string"
           },
+          "setNumber": {
+            "type": "string",
+            "example": "TS-000036"
+          },
+          "sizes": {
+            "description": "Tyre sizes of the set; two for mixed fitment (front first), empty when unknown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "season": {
             "allOf": [
               {
@@ -125827,6 +126009,8 @@
           "scheduledStartAt",
           "tyreSetId",
           "setLabel",
+          "setNumber",
+          "sizes",
           "season",
           "dotWarning",
           "setSource",
@@ -125866,6 +126050,66 @@
           "leadWorkingDays",
           "state",
           "items"
+        ]
+      },
+      "TyreSetElsewhereRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetStatus"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "siteName",
+          "status",
+          "locationCode",
+          "binLabel"
+        ]
+      },
+      "TyreSetElsewhereResponseDto": {
+        "type": "object",
+        "properties": {
+          "activeSiteName": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "description": "All matches; `data` holds the first few."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetElsewhereRowDto"
+            }
+          }
+        },
+        "required": [
+          "activeSiteName",
+          "total",
+          "data"
         ]
       },
       "TyreSetSearchHitDto": {
@@ -126243,6 +126487,10 @@
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
           },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
+          },
           "weightClass": {
             "type": "string",
             "enum": [
@@ -126346,6 +126594,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee for the removed set on workshopOrderId (needs a configured fee)."
+          },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores the removed set’s `wheels` although one of them has another season than the set."
           },
           "incomingId": {
             "type": "string"
@@ -126466,6 +126718,10 @@
             "items": {
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
+          },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
           },
           "weightClass": {
             "type": "string",

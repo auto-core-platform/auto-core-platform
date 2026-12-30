@@ -173,7 +173,7 @@ test.describe('Credit note phone card tap (AUT-2770)', () => {
     const box = (await card.boundingBox())!
     await page.touchscreen.tap(box.x + box.width - 12, box.y + box.height - 12)
     await expect(page).toHaveURL(/\/finance\/credit-notes\/cn-1$/)
-    await expect(page.getByText('CN-2026-0001').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'CN-2026-0001' })).toBeVisible()
     await attach(testInfo, 'credit-note-card-tap-de-390', page)
   })
 
@@ -181,7 +181,7 @@ test.describe('Credit note phone card tap (AUT-2770)', () => {
     const card = await openList(page)
     await card.getByRole('link', { name: 'RE-2026-0009' }).tap()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-9$/)
-    await expect(page.getByText('RE-2026-0009').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0009' })).toBeVisible()
     await attach(testInfo, 'credit-note-card-link-de-390', page)
   })
 })

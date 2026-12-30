@@ -4317,6 +4317,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/customers/{customerId}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerStatementController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerStatementController_download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dashboard-revenue": {
         parameters: {
             query?: never;
@@ -15411,6 +15443,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/elsewhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where matching sets lie at the other sites of the caller */
+        get: operations["TyreStorageController_elsewhere"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/search": {
         parameters: {
             query?: never;
@@ -24651,6 +24700,16 @@ export interface components {
         PayBackVehicleDepositDto: {
             /** @enum {string} */
             method: "BANK_TRANSFER" | "CASH";
+        };
+        CustomerStatementEntryDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** @example Kontoauszug-2026-12-30-Muster-GmbH.pdf */
+            filename: string;
+        };
+        CustomerStatementListDto: {
+            statements: components["schemas"]["CustomerStatementEntryDto"][];
         };
         DashboardRevenuePeriodDto: {
             from: string;
@@ -39691,6 +39750,10 @@ export interface components {
             otherOwner?: components["schemas"]["TyrePrepareOtherOwnerDto"];
             tyreSetId: string;
             setLabel: string;
+            /** @example TS-000036 */
+            setNumber: string;
+            /** @description Tyre sizes of the set; two for mixed fitment (front first), empty when unknown. */
+            sizes: string[];
             season: components["schemas"]["TyreSeason"];
             locationCode?: string | null;
             binLabel?: string | null;
@@ -39721,6 +39784,20 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreSetElsewhereRowDto: {
+            id: string;
+            label: string;
+            siteName: string;
+            status: components["schemas"]["TyreSetStatus"];
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetElsewhereResponseDto: {
+            activeSiteName: string;
+            /** @description All matches; `data` holds the first few. */
+            total: number;
+            data: components["schemas"]["TyreSetElsewhereRowDto"][];
         };
         TyreSetSearchHitDto: {
             id: string;
@@ -39828,6 +39905,8 @@ export interface components {
             plannedSwapOn?: string;
             /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the readings; defaults to UP_TO_3500_KG.
              * @enum {string}
@@ -39865,6 +39944,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             /** @description Puts the storage fee for the removed set on workshopOrderId (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Stores the removed set’s `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
@@ -39901,6 +39982,8 @@ export interface components {
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the recorded readings; defaults to UP_TO_3500_KG.
              * @enum {string}
@@ -50780,6 +50863,50 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    CustomerStatementController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerStatementListDto"];
+                };
+            };
+        };
+    };
+    CustomerStatementController_download: {
+        parameters: {
+            query?: {
+                legalEntityId?: string;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -70939,6 +71066,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_elsewhere: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description One set, for a link that was not found. */
+                id?: string;
+                /** @description Same free text as the tyre storage list. */
+                search?: string;
+                season?: components["schemas"]["TyreSeason"];
+                status?: components["schemas"]["TyreSetStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetElsewhereResponseDto"];
                 };
             };
         };

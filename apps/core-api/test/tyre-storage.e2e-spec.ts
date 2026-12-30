@@ -103,6 +103,52 @@ describe('Tyre storage (e2e)', () => {
     });
   }
 
+  it('AUT-4181: keeps both axles searchable and stores an off-season wheel only when confirmed', async () => {
+    const staggeredVehicleId = await createPlateSearchVehicle('W-4181MB');
+    const wheels = ['FL', 'FR', 'RL', 'RR'].map((position) => ({
+      position,
+      treadMiddleMm: 6,
+      season: position === 'RL' ? 'SUMMER' : 'WINTER',
+      brand: position.startsWith('R') ? 'Michelin' : 'Conti',
+      size: position.startsWith('R') ? '225/50 R17' : '205/55 R16',
+    }));
+    const body = {
+      customerId,
+      vehicleId: staggeredVehicleId,
+      locationId: storageLocationId,
+      label: 'Staggered winter set',
+      season: 'WINTER',
+      wheels,
+    };
+    const post = (payload: object) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(payload);
+
+    const refused = await post(body).expect(422);
+    expect(refused.body.code).toBe('TYRE_WHEEL_SEASON_MISMATCH');
+
+    const stored = await post({ ...body, confirmSeasonMismatch: true }).expect(
+      201,
+    );
+    expect(stored.body).toMatchObject({
+      brand: 'Conti · Michelin',
+      dimension: '205/55 R16 · 225/50 R17',
+    });
+
+    for (const search of ['225/50', 'Michelin']) {
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets')
+        .query({ search, pageSize: 100 })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.data.map((row: { id: string }) => row.id)).toContain(
+        stored.body.id,
+      );
+    }
+  });
+
   async function labelsForVehicleSearch(
     vehicleSearch: string,
   ): Promise<string[]> {
@@ -781,6 +827,45 @@ describe('Tyre storage (e2e)', () => {
         (row: { id: string }) => row.id === branchSet.id,
       ),
     ).toBe(false);
+  });
+
+  it('AUT-4189: names matches at other authorized sites only, never of another tenant, and refuses TECH', async () => {
+    const label = `Elsewhere ${randomUUID()}`;
+    const set = await createPlateSearchSet(vehicleId, branchSiteId, label);
+    const elsewhere = (query: object, token = authToken) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets/elsewhere')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`);
+
+    // No membership on the branch site yet: nothing is told about it.
+    await elsewhere({ search: label })
+      .expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ total: 0, data: [] }));
+
+    const membership = await tenantPrisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
+    });
+    try {
+      for (const query of [{ search: label }, { id: set.id }]) {
+        const res = await elsewhere(query).expect(200);
+        expect(res.body).toMatchObject({
+          total: 1,
+          data: [{ id: set.id, label, siteName: 'Branch site' }],
+        });
+      }
+      await elsewhere({ search: label }, otherAuthToken)
+        .expect(200)
+        .expect(({ body }) => expect(body.total).toBe(0));
+      await asTech(async () => {
+        await elsewhere({ search: label }).expect(403);
+      });
+    } finally {
+      await tenantPrisma.siteMembership.delete({
+        where: { id: membership.id },
+      });
+      await tenantPrisma.tyreSet.delete({ where: { id: set.id } });
+    }
   });
 
   it('lists ON_VEHICLE sets for the Am Fahrzeug filter including legacy RETURNED rows', async () => {
@@ -1876,9 +1961,9 @@ describe('Tyre storage (e2e)', () => {
         status: 'IN_STORAGE',
         locationId: storageLocationId,
         binLabel: 'A7',
-        brand: 'Front brand',
+        brand: 'Front brand · Rear brand',
         model: 'Alpin',
-        dimension: '225/45 R17',
+        dimension: '225/45 R17 · 245/40 R17',
       });
       expect(res.body.latestMeasurement.wheels).toHaveLength(4);
       const events = await tenantPrisma.tyreSetEvent.findMany({

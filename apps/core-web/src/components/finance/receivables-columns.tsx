@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
+import { CustomerStatementButton } from '@/components/finance/customer-statement'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
@@ -162,14 +163,17 @@ export function customerColumns(
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
     },
-  ]
-  if (renderActions) {
-    columns.push({
+    {
       id: 'actions',
       enableSorting: false,
       header: () => null,
-      cell: ({ row }) => renderActions(row.original),
-    })
-  }
+      cell: ({ row }) => (
+        <div className='flex flex-wrap justify-end gap-2'>
+          {renderActions?.(row.original)}
+          <CustomerStatementButton customerId={row.original.customerId} />
+        </div>
+      ),
+    },
+  ]
   return columns
 }

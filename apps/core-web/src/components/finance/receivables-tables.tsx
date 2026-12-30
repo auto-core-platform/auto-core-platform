@@ -23,8 +23,19 @@ const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
 
 /** The one customer the list is filtered to, once a row names them. */
-function filteredCustomer(customerId: string | undefined, rows: ReadonlyArray<{ customerName: string }>): PayingCustomer[] {
-  return customerId && rows.length > 0 ? [{ id: customerId, name: rows[0].customerName }] : []
+function filteredCustomer(
+  customerId: string | undefined,
+  rows: ReadonlyArray<{ customerId: string; customerName: string }>,
+): PayingCustomer[] {
+  // While a new filter loads, the list still shows the previous customer's rows.
+  const row = rows.find((candidate) => candidate.customerId === customerId)
+  return row ? [{ id: row.customerId, name: row.customerName }] : []
+}
+
+/** Filters that hide some open invoices of a listed customer; the statement still shows all of them. */
+function narrowsInvoices(filter: ReceivablesFilter): boolean {
+  // Customer and customer type only choose rows, never invoices of a row.
+  return hasReceivablesFilter({ ...filter, customerId: undefined, customerType: undefined })
 }
 
 type ListQuery = {
@@ -136,8 +147,9 @@ export function ReceivableCustomersTable({
     [t, access, definitions, record, context],
   )
   return (
-    <>
+    <div className='space-y-2'>
       <CustomerTransferDialog customer={paying} onClose={close} />
+      {narrowsInvoices(filter) ? <p className='text-sm text-muted-foreground'>{t('receivables.statement.allOpenNote')}</p> : null}
       <DataTable
         columns={columns}
         data={list.rows}
@@ -151,6 +163,6 @@ export function ReceivableCustomersTable({
         // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
         globalFilter=''
       />
-    </>
+    </div>
   )
 }

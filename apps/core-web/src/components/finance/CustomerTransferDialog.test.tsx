@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { i18n } from '@/lib/i18n'
+import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import enFinance from '../../../../../locales/en/finance.json'
 import { CustomerTransferDialog } from './CustomerTransferDialog'
@@ -112,7 +113,7 @@ describe('CustomerTransferDialog (AUT-4208)', () => {
     fill(reference(), 'Ref')
     fireEvent.click(submit())
 
-    await waitFor(() => expect(toasts.error).toHaveBeenCalled())
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(deErrors.codes.TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING))
     expect(onClose).not.toHaveBeenCalled()
     expect(shareField('RE-1001')).toHaveValue('10,00')
   })

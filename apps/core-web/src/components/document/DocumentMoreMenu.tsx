@@ -8,6 +8,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
@@ -96,6 +97,21 @@ function EntryList({ entries, onChoose }: { entries: MenuEntry[]; onChoose: (run
   ))
 }
 
+/** Entries under a heading of their own. */
+export type MenuGroup = { label: string; entries: MenuEntry[] }
+
+function Groups({ groups, line, onChoose }: { groups: readonly MenuGroup[]; line: boolean; onChoose: (run: (() => void) | null) => void }) {
+  return groups.map(({ label, entries }, index) => (
+    <Fragment key={label}>
+      {line || index > 0 ? <DropdownMenuSeparator /> : null}
+      <div role="group" aria-label={label}>
+        <DropdownMenuLabel>{label}</DropdownMenuLabel>
+        <EntryList entries={entries} onChoose={onChoose} />
+      </div>
+    </Fragment>
+  ))
+}
+
 /** Something above or below the entries, with a line between them. */
 function Beside({ line, above, children }: { line: boolean; above?: boolean; children?: ReactNode }) {
   if (!children) return null
@@ -112,8 +128,11 @@ export function DocumentMoreMenu({
   align = 'end',
   children,
   below,
+  groups = [],
 }: {
   entries: MenuEntry[]
+  /** Further entries under headings, after the others. */
+  groups?: readonly MenuGroup[]
   /** Translated name of the button; "Weitere Aktionen" without it. */
   label?: string
   /** Look of the button instead of "⋯", e.g. the status. */
@@ -128,7 +147,10 @@ export function DocumentMoreMenu({
   const { t } = useTranslation('common')
   const trigger = useRef<HTMLButtonElement>(null)
   const chosen = useRef<(() => void) | null>(null)
-  if (entries.length === 0 && !children && !below) return null
+  const shownGroups = groups.filter((group) => group.entries.length > 0)
+  const filled = entries.length + shownGroups.length > 0
+  if (!filled && !children && !below) return null
+  const choose = (run: (() => void) | null) => { chosen.current = run }
   const name = label ?? t('peek.moreActions')
 
   /** Runs the step from the button, not from the closing menu: its dialog then gives the focus back to the button. */
@@ -156,10 +178,11 @@ export function DocumentMoreMenu({
           {ownTrigger ?? <MoreHorizontal aria-hidden="true" />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} onCloseAutoFocus={runChosen}>
-        <Beside line={entries.length > 0} above>{children}</Beside>
-        <EntryList entries={entries} onChoose={(run) => { chosen.current = run }} />
-        <Beside line={entries.length > 0}>{below}</Beside>
+      <DropdownMenuContent align={align} className="max-h-(--radix-dropdown-menu-content-available-height) overflow-y-auto" onCloseAutoFocus={runChosen}>
+        <Beside line={filled} above>{children}</Beside>
+        <EntryList entries={entries} onChoose={choose} />
+        <Groups groups={shownGroups} line={entries.length > 0} onChoose={choose} />
+        <Beside line={filled}>{below}</Beside>
       </DropdownMenuContent>
     </DropdownMenu>
   )
