@@ -7,18 +7,22 @@ const CELL = 'border border-foreground px-2 py-1 text-left align-top'
 
 const COLUMNS = ['time', 'bay', 'plate', 'vehicle', 'customer', 'concern', 'mechanic', 'pickup'] as const
 
+/** A car on the floor without a slot has a synthetic window; an overdue one keeps its planned times. */
+function DayListTime({ row, date, timezone }: { row: PlannerDayListRow; date: string; timezone: string }) {
+  const { t } = useTranslation('workshop')
+  if (row.floor === 'inShop') return t('planner.dayList.inShop')
+  const slot = `${formatDayListTime(row.startIso, date, timezone)}–${formatDayListTime(row.endIso, date, timezone)}`
+  return row.floor === 'overdue' ? `${slot} · ${t('planner.dayList.overdue')}` : slot
+}
+
 function DayListRow({ row, date, timezone }: { row: PlannerDayListRow; date: string; timezone: string }) {
   const { t } = useTranslation('workshop')
   const emDash = t('planner.dayList.emDash')
-  const window = `${formatDayListTime(row.startIso, date, timezone)}–${formatDayListTime(row.endIso, date, timezone)}`
-  // A car on the floor without a slot has a synthetic window; an overdue one keeps its planned times.
-  const time =
-    row.floor === 'inShop'
-      ? t('planner.dayList.inShop')
-      : [window, row.floor ? t('planner.dayList.overdue') : null].filter(Boolean).join(' · ')
   return (
     <tr>
-      <td className={`${CELL} font-semibold`}>{time}</td>
+      <td className={`${CELL} font-semibold`}>
+        <DayListTime row={row} date={date} timezone={timezone} />
+      </td>
       <td className={CELL}>{row.bayName ?? emDash}</td>
       <td className={`${CELL} font-semibold whitespace-nowrap`}>{row.plate ?? emDash}</td>
       <td className={CELL}>{row.vehicle ?? emDash}</td>
