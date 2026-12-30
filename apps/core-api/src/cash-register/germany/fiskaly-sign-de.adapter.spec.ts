@@ -164,6 +164,12 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
     beforeEach(() => adapter.setUp(register, setup));
 
     const pin = SIGN_DE_SECRETS.adminPin;
+    /** The provider refuses a logout without a body, and the adapter hides that refusal. */
+    const expectLogout = () => {
+      expect(fake.requests().at(-1)).toBe('POST /tss/tss-1/admin/logout');
+      // Not `toMatchObject`: there `{}` also matches a missing body.
+      expect(fake.calls.at(-1)?.body).toEqual({});
+    };
 
     it('reads serial number and certification id of the TSS', async () => {
       await expect(adapter.readUnit(register)).resolves.toEqual({
@@ -174,6 +180,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
 
     it('deregisters the client once, also when repeated', async () => {
       await adapter.deregisterClient(register, pin);
+      expectLogout();
       fake.calls.length = 0;
       await adapter.deregisterClient(register, pin);
 
@@ -183,6 +190,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
 
     it('disables the TSS for good, also when repeated', async () => {
       await adapter.disableUnit(register, pin);
+      expectLogout();
       fake.calls.length = 0;
       await adapter.disableUnit(register, pin);
 
@@ -205,7 +213,7 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         adapter.disableUnit(register, 'wrong'),
       ).rejects.toMatchObject({ kind: 'rejected', step: 'disableUnit' });
 
-      expect(fake.requests().at(-1)).toBe('POST /tss/tss-1/admin/logout');
+      expectLogout();
     });
   });
 
@@ -276,7 +284,11 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
           state: 'CANCELLED',
           schema: {
             standard_v1: {
-              receipt: { receipt_type: 'ABORT', amounts_per_vat_rate: [] },
+              receipt: {
+                receipt_type: 'ABORT',
+                amounts_per_vat_rate: [],
+                amounts_per_payment_type: [],
+              },
             },
           },
         },

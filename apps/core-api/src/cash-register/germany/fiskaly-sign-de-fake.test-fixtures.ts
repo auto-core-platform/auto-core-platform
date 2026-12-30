@@ -72,9 +72,17 @@ export function createFakeSignDe() {
     revision: number,
     body: Row,
   ): Response {
+    // The real answer to a PUT carries the counter as a number, a GET as text.
+    const putAnswer = (row: Row) => {
+      const signature = row.signature as Row;
+      return answer(200, {
+        ...row,
+        signature: { ...signature, counter: Number(signature.counter) },
+      });
+    };
     const known = transactions.get(id);
     // The same revision again changes nothing: the stored answer is returned.
-    if (known && known.revision === revision) return answer(200, known);
+    if (known && known.revision === revision) return putAnswer(known);
     if (revision !== ((known?.revision as number | undefined) ?? 0) + 1) {
       return refusal(409, 'E_TX_UPSERT');
     }
@@ -108,14 +116,7 @@ export function createFakeSignDe() {
       ...(body.state === 'FINISHED' ? { qr_code_data: 'V0;synthetic' } : {}),
     });
     transactions.set(id, stored);
-    // The real answer to a PUT carries the counter as a number, a GET as text.
-    return answer(200, {
-      ...stored,
-      signature: {
-        ...(stored.signature as Row),
-        counter: state.signatureCounter,
-      },
-    });
+    return putAnswer(stored);
   }
 
   const notFound = (name: string) => refusal(404, name);

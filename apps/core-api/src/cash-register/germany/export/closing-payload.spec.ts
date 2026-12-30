@@ -157,16 +157,11 @@ describe('closingPayload', () => {
     for (const row of payload.transactions) {
       expect(row.data.amounts_per_vat_id).toEqual([perTransaction]);
     }
-    expect(payload.cash_statement.business_cases[0].amounts_per_vat_id).toEqual(
-      [
-        {
-          incl_vat: -20,
-          excl_vat: -16.8,
-          vat: -3.2,
-          vat_definition_export_id: 1,
-        },
-      ],
-    );
+    expect(
+      payload.cash_statement.business_cases[0].amounts_per_vat_id,
+    ).toEqual([
+      { incl_vat: -20, excl_vat: -16.8, vat: -3.2, vat_definition_export_id: 1 },
+    ]);
   });
 
   it('WHEN a payment is corrected THEN it is a Storno that refers to the original', () => {
