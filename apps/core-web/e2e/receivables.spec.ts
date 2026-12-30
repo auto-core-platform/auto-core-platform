@@ -136,13 +136,26 @@ async function mockReceivables(
   options: { rows?: Row[]; withCredit?: boolean; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
 ): Promise<Requests> {
   const requests: Requests = { list: [], summary: [], csv: [] }
+  const flags = new Map<string, { kind: string; note: string | null; until: string | null }>()
   if (options.handshakePost) await mockScopeContextHandshake(page, { onPost: options.handshakePost })
   else await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const source = options.rows ?? ROWS
   const ofCustomer = (params: URLSearchParams) =>
     source.filter((item) => !params.get('customerId') || item.customerId === params.get('customerId'))
-  const pick = (params: URLSearchParams) => (options.rows ? ofCustomer(params) : filtered(params, options.withCredit))
+  const pick = (params: URLSearchParams) =>
+    (options.rows ? ofCustomer(params) : filtered(params, options.withCredit))
+      .map((item) => ({ ...item, ...(flags.has(item.id) ? { flag: flags.get(item.id) } : {}) }))
+      .filter((item) => !params.get('flag') || flags.get(item.id)?.kind === params.get('flag'))
+  await page.route('**/api/finance/receivables/*/flag', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!
+    if (route.request().method() === 'DELETE') {
+      flags.delete(id)
+      return route.fulfill({ status: 204 })
+    }
+    flags.set(id, route.request().postDataJSON())
+    return route.fulfill(json(flags.get(id)))
+  })
   const page_ = (data: unknown[], url: URL, total?: number) => ({
     data,
     meta: {
@@ -169,7 +182,9 @@ async function mockReceivables(
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => {
     const url = new URL(route.request().url())
     requests.summary.push(url)
-    return route.fulfill(json(summaryOf(pick(url.searchParams))))
+    const rows = pick(url.searchParams)
+    const disputed = rows.filter((item) => flags.get(item.id)?.kind === 'COMPLAINT')
+    return route.fulfill(json({ ...summaryOf(rows), totalDisputed: sum(disputed) }))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) => route.fulfill(json({ items: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/export.csv'), (route) => {
@@ -393,6 +408,41 @@ test.describe('Receivables page (AUT-1076)', () => {
       await attach(page, testInfo, `receivables-credit-row-de-${width}`)
     })
   }
+
+  test('AUT-4209 WHEN an item is marked, filtered and unmarked THEN list and sums follow at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockReceivables(page)
+    const errors = collectFlowErrors(page)
+    await page.goto('/finance/receivables')
+    const add = page.getByRole('button', { name: t.flag.addFor.replace('{{number}}', 'RE-1001') })
+    await expect(add).toBeVisible()
+    expect((await add.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await add.click()
+    const dialog = page.getByRole('dialog', { name: t.flag.title })
+    await dialog.getByLabel(t.flag.note).fill('Lackschaden reklamiert')
+    await attach(page, testInfo, 'receivables-flag-dialog-de-375')
+    await dialog.getByRole('button', { name: t.flag.save }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Lackschaden reklamiert')).toBeVisible()
+    await expect(page.getByTestId('receivables-total-disputed')).toContainText('700,00')
+
+    await page.getByRole('combobox', { name: t.filters.flag }).click()
+    await page.getByRole('option', { name: t.flag.kinds.COMPLAINT }).click()
+    await expect(page).toHaveURL(/flag=COMPLAINT/)
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await page.getByText('Lackschaden reklamiert').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-flag-filtered-de-375')
+
+    await page.getByRole('button', { name: t.flag.editFor.replace('{{number}}', 'RE-1001') }).click()
+    await dialog.getByRole('button', { name: t.flag.clear }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(t.emptyFiltered)).toBeVisible()
+    await expect(page.getByTestId('receivables-total-disputed')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
 
   test('is usable at 390px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })

@@ -14,6 +14,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { useDunningVisible } from './dunning/use-dunning-visible'
 import { customerColumns, invoiceColumns } from './receivables-columns'
+import { useReceivableFlags } from './use-receivable-flags'
 
 const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
@@ -68,27 +69,31 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
   )
   const list = useReceivableInvoices(filter, sort)
   const dunning = useDunningVisible()
-  const columns = useMemo(() => invoiceColumns(t, { dunning }), [t, dunning])
+  const flags = useReceivableFlags(list.rows)
+  const columns = useMemo(() => invoiceColumns(t, { dunning, onFlag: flags.onFlag }), [t, dunning, flags.onFlag])
   return (
-    <DataTable
-      columns={columns}
-      data={list.rows}
-      {...listTableProps(list.query, list.queryKey, list.rows.length, list.totalCount)}
-      saveViewTitle={t('receivables.saveViewTitle')}
-      enableCsvExport={false}
-      hideSearch
-      emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
-      rowBehaviour={{
-        onRowClick: (row) => navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.id)),
-        onRowPrefetch: (row) => {
-          if (!canOpenBackOfficeDetail(access)) return
-          scheduleDetailPrefetch(queryClient, invoiceDetailQueryOptions(row.id))
-        },
-      }}
-      {...tableState}
-      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
-      globalFilter=''
-    />
+    <>
+      {flags.dialog}
+      <DataTable
+        columns={columns}
+        data={list.rows}
+        {...listTableProps(list.query, list.queryKey, list.rows.length, list.totalCount)}
+        saveViewTitle={t('receivables.saveViewTitle')}
+        enableCsvExport={false}
+        hideSearch
+        emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
+        rowBehaviour={{
+          onRowClick: (row) => navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', row.id)),
+          onRowPrefetch: (row) => {
+            if (!canOpenBackOfficeDetail(access)) return
+            scheduleDetailPrefetch(queryClient, invoiceDetailQueryOptions(row.id))
+          },
+        }}
+        {...tableState}
+        // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+        globalFilter=''
+      />
+    </>
   )
 }
 

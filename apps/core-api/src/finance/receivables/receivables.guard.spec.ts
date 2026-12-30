@@ -22,7 +22,9 @@ describe('receivables anti-criteria', () => {
 
   it('reads with typed Prisma only, no raw SQL and no lint suppression (AUT-65)', () => {
     for (const [, text] of sources) {
-      expect(text).not.toMatch(/\$queryRaw|\$executeRaw|Prisma\.sql|eslint-disable/);
+      expect(text).not.toMatch(
+        /\$queryRaw|\$executeRaw|Prisma\.sql|eslint-disable/,
+      );
     }
   });
 

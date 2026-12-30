@@ -4317,6 +4317,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/{invoiceId}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReceivableFlagController_set"];
+        post?: never;
+        delete: operations["ReceivableFlagController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/dashboard-revenue": {
         parameters: {
             query?: never;
@@ -24444,6 +24460,14 @@ export interface components {
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+        /** @enum {string} */
+        ReceivableFlagKind: "COMPLAINT" | "INSTALMENT_AGREEMENT";
+        ReceivableFlagDto: {
+            kind: components["schemas"]["ReceivableFlagKind"];
+            note: string | null;
+            /** @example 2026-12-31 */
+            until: string | null;
+        };
         ReceivableRowDto: {
             /** Format: uuid */
             id: string;
@@ -24488,6 +24512,8 @@ export interface components {
             customerCredit: string;
             /** @description A cancelled order: this customer credit still has to be paid back. */
             payoutOpen: boolean;
+            /** @description Active mark of the item; absent without one. */
+            flag?: components["schemas"]["ReceivableFlagDto"];
             /** @description Level of the last sent notice (0 = none); only while dunning is on. */
             dunningLevel?: number;
             /** @description Invoice or customer block is active; only while dunning is on. */
@@ -24555,6 +24581,11 @@ export interface components {
             totalOutstanding: string;
             /** @example 0.00 */
             totalOverdue: string;
+            /**
+             * @description Disputed share of the total outstanding amount.
+             * @example 0.00
+             */
+            totalDisputed: string;
             /** @description Open invoices only; credit rows are not counted. */
             invoiceCount: number;
             /** @description Invoices in other currencies, not summed. */
@@ -24617,6 +24648,12 @@ export interface components {
         PayBackVehicleDepositDto: {
             /** @enum {string} */
             method: "BANK_TRANSFER" | "CASH";
+        };
+        SetReceivableFlagDto: {
+            kind: components["schemas"]["ReceivableFlagKind"];
+            note?: string | null;
+            /** @description Last day the mark holds (YYYY-MM-DD). */
+            until?: string | null;
         };
         DashboardRevenuePeriodDto: {
             from: string;
@@ -50478,6 +50515,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50520,6 +50559,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50560,6 +50601,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50682,6 +50725,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50703,6 +50748,50 @@ export interface operations {
                 content: {
                     "text/csv": string;
                 };
+            };
+        };
+    };
+    ReceivableFlagController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReceivableFlagDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableFlagDto"];
+                };
+            };
+        };
+    };
+    ReceivableFlagController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

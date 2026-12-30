@@ -1,4 +1,5 @@
 import type { ReceivableBucket } from './receivables-bucket.js';
+import type { ReceivableFlagKind } from './receivables-flag.js';
 
 export type ReceivablesFilter = {
   legalEntityId?: string;
@@ -14,6 +15,8 @@ export type ReceivablesFilter = {
   customerType?: 'PRIVATE' | 'COMPANY';
   /** Invoice number, customer name or outstanding amount. */
   search?: string;
+  /** AUT-4209: only items marked as disputed or as instalments. */
+  flag?: ReceivableFlagKind;
   /** AUT-1085: only with dunning enabled; otherwise dropped. */
   dunningLevel?: number;
   dunningBlocked?: boolean;

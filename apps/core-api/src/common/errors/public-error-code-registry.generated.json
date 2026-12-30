@@ -5829,6 +5829,10 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLE_FLAG_UNTIL_PAST": {
+      "public": true,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []

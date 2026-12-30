@@ -2155,6 +2155,13 @@
       "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
     },
     {
+      "operationId": "finance.receivables.flag.save",
+      "owningHook": "useSaveReceivableFlag",
+      "sourceFile": "api/receivable-flag.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The mark stops dunning. The server checks role, site and end date; the list changes only after it stored it."
+    },
+    {
       "operationId": "register.payment.pay",
       "owningHook": "usePayRegisterPayment",
       "sourceFile": "api/register-payments.ts",

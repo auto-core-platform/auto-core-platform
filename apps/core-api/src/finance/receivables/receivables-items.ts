@@ -14,6 +14,7 @@ import {
 } from './receivables-bucket.js';
 import { filterByDunning } from './receivables-dunning.js';
 import type { ReceivablesFilter } from './receivables-filter.js';
+import { filterByFlag, type ReceivableFlag } from './receivables-flag.js';
 import { receivableSearchMatcher } from './receivables-search.js';
 
 const RECEIVABLES_TIME_ZONE = 'Europe/Vienna';
@@ -73,7 +74,10 @@ type InvoiceDisplay = {
 };
 
 export type OpenItem = OpenBalance &
-  InvoiceDisplay & { dunning?: { level: number; blocked: boolean } };
+  InvoiceDisplay & {
+    dunning?: { level: number; blocked: boolean };
+    flag?: ReceivableFlag;
+  };
 
 export type CustomerLabel = { name: string; type: string };
 
@@ -213,10 +217,17 @@ export async function loadOpenBalances(
   const hits = search
     ? await searchBalances(prisma, context.tenantId, balances, numbers, search)
     : balances;
-  return filterByDunning(
+  const marked = await filterByFlag(
     prisma,
     context.tenantId,
     hits,
+    context.filter.flag,
+    context.today,
+  );
+  return filterByDunning(
+    prisma,
+    context.tenantId,
+    marked,
     context.filter,
     context.today,
   );

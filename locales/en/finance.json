@@ -2637,7 +2637,8 @@
       "overdue": "Of which overdue",
       "nonEur": "{{count}} in other currency, not summed",
       "credit": "Customer credit",
-      "region": "Aging"
+      "region": "Aging",
+      "disputed": "Of which disputed"
     },
     "buckets": {
       "NOT_DUE": "Not due",
@@ -2664,7 +2665,9 @@
       "searchPlaceholder": "Number, customer or amount",
       "dunningLevel": "Dunning level",
       "allLevels": "All dunning levels",
-      "dunningBlocked": "Dunning block"
+      "dunningBlocked": "Dunning block",
+      "flag": "Mark",
+      "allFlags": "All marks"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2677,7 +2680,8 @@
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
       "bucket": "Age",
-      "dunning": "Dunning"
+      "dunning": "Dunning",
+      "flag": "Mark"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2742,6 +2746,27 @@
       "offsetDescription": "Offset {{amount}} of credit against this invoice.",
       "offsetDone": "Credit offset.",
       "offsetFailed": "Could not offset."
+    },
+    "flag": {
+      "title": "Mark item",
+      "kind": "Mark",
+      "note": "Note (optional)",
+      "until": "Valid until (optional)",
+      "untilDate": "until {{date}}",
+      "add": "Mark",
+      "edit": "Edit",
+      "addFor": "Mark {{number}}",
+      "editFor": "Edit mark of {{number}}",
+      "set": "Mark item",
+      "clear": "Remove mark",
+      "save": "Save",
+      "saved": "Mark saved",
+      "cleared": "Mark removed",
+      "saveFailed": "Mark not saved",
+      "kinds": {
+        "COMPLAINT": "Disputed",
+        "INSTALMENT_AGREEMENT": "Instalments"
+      }
     }
   },
   "customerCredit": {

@@ -10,6 +10,10 @@ export const RECEIVABLE_BUCKETS: readonly ReceivableBucket[] = [
   'DAYS_91_PLUS',
 ]
 
+export type ReceivableFlagKind = components['schemas']['ReceivableFlagKind']
+
+export const RECEIVABLE_FLAG_KINDS: readonly ReceivableFlagKind[] = ['COMPLAINT', 'INSTALMENT_AGREEMENT']
+
 export type ReceivablesTab = 'invoices' | 'customers'
 
 /** Filter of both tabs, header figures and CSV. Every field mirrors one API query parameter. */
@@ -28,6 +32,8 @@ export type ReceivablesFilter = {
   /** Only while dunning is on: the dunning level (1-5) and whether dunning is blocked. */
   dunningLevel?: number
   dunningBlocked?: boolean
+  /** Only items marked as disputed or as instalments. */
+  flag?: ReceivableFlagKind
 }
 
 export const DUNNING_FILTER_LEVELS = [1, 2, 3, 4, 5] as const
@@ -50,6 +56,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   return {
     dunningLevel: DUNNING_FILTER_LEVELS.find((level) => level === dunningLevel),
     dunningBlocked: params.get('dunningBlocked') === 'true' ? true : undefined,
+    flag: RECEIVABLE_FLAG_KINDS.find((value) => value === params.get('flag')),
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
     creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
@@ -62,7 +69,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked', 'flag'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -97,5 +104,6 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.search) search.set('search', filter.search)
   if (filter.dunningLevel) search.set('dunningLevel', String(filter.dunningLevel))
   if (filter.dunningBlocked) search.set('dunningBlocked', 'true')
+  if (filter.flag) search.set('flag', filter.flag)
   return search
 }

@@ -27,6 +27,7 @@ import {
   type ReceivablesQueryContext,
 } from './receivables-items.js';
 import { isDunningEnabled, loadDunningMarks } from './receivables-dunning.js';
+import { loadReceivableFlags } from './receivables-flag.js';
 import {
   decodeKeyset,
   itemSortValue,
@@ -42,6 +43,7 @@ import {
   aggregateByCustomer,
   listableBalances,
   summarizeBuckets,
+  sumOutstandingOf,
   type CustomerAggregate,
 } from './receivables-queries.js';
 import type {
@@ -94,6 +96,7 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
     overpayment: item.signedBalance.lt(0),
     customerCredit: money(Prisma.Decimal.max(0, item.signedBalance.negated())),
     payoutOpen: item.payoutOpen,
+    ...(item.flag ? { flag: item.flag } : {}),
     ...(item.dunning
       ? {
           dunningLevel: item.dunning.level,
@@ -158,6 +161,7 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     dueTo: query.dueTo,
     customerType: query.customerType,
     search: query.search?.trim() || undefined,
+    flag: query.flag,
     dunningLevel: query.dunningLevel,
     dunningBlocked: query.dunningBlocked || undefined,
   };
@@ -229,13 +233,16 @@ export class ReceivablesService {
     };
   }
 
-  /** Display rows; level and block only while dunning is on. */
+  /** Display rows with their mark; level and block only while dunning is on. */
   private async rowItems(
     scope: Scope,
     today: string,
     page: readonly OpenBalance[],
   ): Promise<OpenItem[]> {
-    const items = await withDisplay(this.prisma, scope.tenantId, page);
+    const flags = await loadReceivableFlags(this.prisma, scope.tenantId, today);
+    const items = (await withDisplay(this.prisma, scope.tenantId, page)).map(
+      (item) => ({ ...item, flag: flags.get(item.id) }),
+    );
     if (!scope.dunning) return items;
     const marks = await loadDunningMarks(
       this.prisma,
@@ -355,6 +362,14 @@ export class ReceivablesService {
       creditTotal,
       creditInvoiceCount,
     } = summarizeBuckets(balances);
+    const flags = await loadReceivableFlags(
+      this.prisma,
+      context.tenantId,
+      context.today,
+    );
+    const disputed = new Set(
+      [...flags].filter(([, f]) => f.kind === 'COMPLAINT').map(([id]) => id),
+    );
     const buckets = summaries.map((summary) => ({
       bucket: summary.bucket,
       invoiceCount: summary.invoiceCount,
@@ -369,6 +384,7 @@ export class ReceivablesService {
       referenceDate: context.today,
       totalOutstanding: money(sum(buckets)),
       totalOverdue: money(sum(buckets.filter((b) => b.bucket !== 'NOT_DUE'))),
+      totalDisputed: money(sumOutstandingOf(balances, disputed)),
       invoiceCount: buckets.reduce((acc, b) => acc + b.invoiceCount, 0),
       nonEurInvoiceCount: nonEur,
       totalCustomerCredit: money(creditTotal),

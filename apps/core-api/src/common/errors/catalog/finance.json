@@ -266,6 +266,11 @@
     "de": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
     "public": false
   },
+  "RECEIVABLE_FLAG_UNTIL_PAST": {
+    "en": "The end date must not be in the past.",
+    "de": "Das Enddatum darf nicht in der Vergangenheit liegen.",
+    "public": true
+  },
   "RECEIVABLES_EXPORT_TOO_LARGE": {
     "en": "The export has more than 50000 open items. Narrow the filters.",
     "de": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",

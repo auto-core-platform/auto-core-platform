@@ -7,6 +7,7 @@ import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { ReceivableFlagCell } from './receivable-flag-cell'
 
 const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
 
@@ -26,7 +27,19 @@ function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
   }
 }
 
-export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
+function flagColumn(t: TFunction<'finance'>, onFlag: InvoiceColumnOptions['onFlag']): ColumnDef<ReceivableRow> {
+  return {
+    id: 'flag',
+    enableSorting: false,
+    meta: { mobile: 'additional' },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.flag')} />,
+    cell: ({ row }) => <ReceivableFlagCell row={row.original} onFlag={onFlag} />,
+  }
+}
+
+type InvoiceColumnOptions = { dunning?: boolean; onFlag?: (row: ReceivableRow) => void }
+
+export function invoiceColumns(t: TFunction<'finance'>, options: InvoiceColumnOptions = {}): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
@@ -96,6 +109,7 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
   ]
   // In front of the amount, which stays the last column.
+  columns.splice(-1, 0, flagColumn(t, options.onFlag))
   if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
   return columns
 }
