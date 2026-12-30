@@ -2664,7 +2664,8 @@
       "searchPlaceholder": "Nummer, Kunde oder Betrag",
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
-      "dunningBlocked": "Mahnsperre"
+      "dunningBlocked": "Mahnsperre",
+      "followUpDue": "Wiedervorlage fällig"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2677,7 +2678,9 @@
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
-      "dunning": "Mahnung"
+      "dunning": "Mahnung",
+      "reach": "Kontakt",
+      "lastContact": "Letzter Kontakt"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2742,6 +2745,25 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
+    },
+    "contact": {
+      "record": "Kontakt erfassen",
+      "none": "Noch kein Kontakt",
+      "outcome": "Ergebnis",
+      "outcomePlaceholder": "Ergebnis wählen",
+      "outcomeRequired": "Bitte Ergebnis wählen.",
+      "note": "Notiz",
+      "followUpOn": "Wiedervorlage",
+      "followUpOnLine": "Wiedervorlage {{date}}",
+      "followUpPast": "Tag ab heute wählen.",
+      "saved": "Kontakt gespeichert",
+      "saveFailed": "Kontakt nicht gespeichert",
+      "outcomes": {
+        "REACHED": "Erreicht",
+        "NO_ANSWER": "Nicht erreicht",
+        "PAYMENT_PROMISED": "Zahlung zugesagt",
+        "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
+      }
     }
   },
   "customerCredit": {

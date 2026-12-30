@@ -8,6 +8,7 @@ import { i18n } from '@/lib/i18n'
 import { receivablesFilterQuery, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { fetchWithAuth } from './client'
 import { fetchCursorListPage } from './cursor-list-fetch'
+import { refreshReceivables } from './receivables-refresh'
 import type { components } from './generated/openapi'
 
 const RECEIVABLES_API = '/api/finance/receivables'
@@ -17,6 +18,7 @@ export type ReceivableRow = components['schemas']['ReceivableRowDto']
 export type ReceivableCustomerRow = components['schemas']['ReceivableCustomerRowDto']
 export type ReceivablesSummary = components['schemas']['ReceivablesSummaryDto']
 export type OpenVehicleDeposit = components['schemas']['OpenVehicleDepositDto']
+export type CollectionContactOutcome = components['schemas']['CollectionContactOutcome']
 
 export type ReceivablesSort = { field?: string; direction?: 'asc' | 'desc' }
 
@@ -198,6 +200,27 @@ export function usePayBackVehicleDeposit() {
       }
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: receivablesKeys.all }),
+  })
+}
+
+export type RecordCollectionContactInput = { customerId: string } & components['schemas']['RecordReceivableContactDto']
+
+/** Records a collection call; the lists are read anew so the row shows it. */
+export function useRecordCollectionContact() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...receivablesKeys.all, 'contacts'],
+    mutationFn: async ({ customerId, ...body }: RecordCollectionContactInput) => {
+      const response = await fetchWithAuth(`${RECEIVABLES_API}/customers/${customerId}/contacts`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:receivables.contact.saveFailed'))
+      }
+    },
+    onSuccess: () => refreshReceivables(queryClient),
   })
 }
 

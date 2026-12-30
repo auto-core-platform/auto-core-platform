@@ -77,6 +77,16 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
       >
         {t('receivables.filters.creditOnly')}
       </Button>
+      <Button
+        type='button'
+        variant={filter.followUpDue ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={Boolean(filter.followUpDue)}
+        data-action-exempt='ui-state'
+        onClick={() => patch({ followUpDue: filter.followUpDue ? undefined : true })}
+      >
+        {t('receivables.filters.followUpDue')}
+      </Button>
       <Select
         value={filter.customerType ?? ALL}
         onValueChange={(value) => patch({ customerType: value === 'PRIVATE' || value === 'COMPANY' ? value : undefined })}

@@ -266,6 +266,16 @@
     "de": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
     "public": false
   },
+  "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
+    "en": "Customer not found.",
+    "de": "Kunde nicht gefunden.",
+    "public": true
+  },
+  "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": {
+    "en": "Choose a follow-up day from today up to one year ahead.",
+    "de": "Bitte einen Tag von heute bis in einem Jahr wählen.",
+    "public": true
+  },
   "RECEIVABLES_EXPORT_TOO_LARGE": {
     "en": "The export has more than 50000 open items. Narrow the filters.",
     "de": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",

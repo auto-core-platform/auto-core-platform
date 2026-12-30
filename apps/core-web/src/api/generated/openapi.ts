@@ -4221,6 +4221,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/customers/{customerId}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceivablesController_recordContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/summary": {
         parameters: {
             query?: never;
@@ -24518,6 +24534,16 @@ export interface components {
             /** @example 0.00 */
             days91Plus: string;
         };
+        /** @enum {string} */
+        CollectionContactOutcome: "REACHED" | "NO_ANSWER" | "PAYMENT_PROMISED" | "INVOICE_NOT_RECEIVED";
+        ReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note: string | null;
+            /** Format: date */
+            followUpOn: string | null;
+            createdAt: string;
+            actorName: string | null;
+        };
         ReceivableCustomerRowDto: {
             /** Format: uuid */
             customerId: string;
@@ -24534,10 +24560,23 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableBucketAmountsDto"];
+            phone: string | null;
+            email: string | null;
+            lastContact: components["schemas"]["ReceivableContactDto"] | null;
         };
         ListReceivableCustomersResponseDto: {
             data: components["schemas"]["ReceivableCustomerRowDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note?: string;
+            /**
+             * Format: date
+             * @description Resubmission day (Vienna). Not in the past, at most one year ahead.
+             * @example 2026-12-28
+             */
+            followUpOn?: string;
         };
         ReceivableSummaryBucketDto: {
             bucket: components["schemas"]["ReceivableBucket"];
@@ -50478,6 +50517,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50520,6 +50561,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50546,6 +50589,31 @@ export interface operations {
             };
         };
     };
+    ReceivablesController_recordContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReceivableContactDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableContactDto"];
+                };
+            };
+        };
+    };
     ReceivablesController_summary: {
         parameters: {
             query?: {
@@ -50560,6 +50628,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50682,6 +50752,8 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;

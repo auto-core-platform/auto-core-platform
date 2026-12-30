@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
@@ -7,6 +8,7 @@ import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { ReceivableLastContact, ReceivableReachCell } from './receivable-contact-cells'
 
 const amount = (value: string, currency = 'EUR') => formatCurrency(Number(value), currency)
 
@@ -113,7 +115,36 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
   return <span className='font-medium'>{amount(row.outstanding, row.currency)}</span>
 }
 
-export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+/** Reach, latest call and "Kontakt erfassen" (AUT-4207). */
+function contactColumns(t: TFunction<'finance'>, action: (customerId: string) => ReactNode): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+  return [
+    {
+      id: 'reach',
+      enableSorting: false,
+      meta: { mobile: 'details' },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.reach')} />,
+      cell: ({ row }) => <ReceivableReachCell phone={row.original.phone} email={row.original.email} />,
+    },
+    {
+      id: 'lastContact',
+      enableSorting: false,
+      meta: { mobile: 'additional', mobileWide: true, label: t('receivables.columns.lastContact') },
+      header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.lastContact')} />,
+      cell: ({ row }) => <ReceivableLastContact contact={row.original.lastContact} />,
+    },
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: () => null,
+      cell: ({ row }) => action(row.original.customerId),
+    },
+  ]
+}
+
+export function customerColumns(
+  t: TFunction<'finance'>,
+  contactAction: (customerId: string) => ReactNode,
+): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
   return [
     {
       id: 'customer',
@@ -133,14 +164,14 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
     {
       id: 'invoiceCount',
       enableSorting: false,
-      meta: { mobile: 'details', numeric: true },
+      meta: { mobile: 'additional', numeric: true, label: t('receivables.columns.invoiceCount') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceCount')} />,
       cell: ({ row }) => <span>{row.original.invoiceCount}</span>,
     },
     {
       id: 'oldestDue',
       enableSorting: false,
-      meta: { mobile: 'additional' },
+      meta: { mobile: 'additional', label: t('receivables.columns.oldestDue') },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.oldestDue')} />,
       cell: ({ row }) => <span>{row.original.oldestDueDate ? formatDateShort(row.original.oldestDueDate) : '–'}</span>,
     },
@@ -158,5 +189,6 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
     },
+    ...contactColumns(t, contactAction),
   ]
 }

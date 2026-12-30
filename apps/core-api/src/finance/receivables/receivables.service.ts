@@ -26,6 +26,10 @@ import {
   type OpenItem,
   type ReceivablesQueryContext,
 } from './receivables-items.js';
+import {
+  loadCustomerReach,
+  type CustomerReach,
+} from './receivables-contacts.js';
 import { isDunningEnabled, loadDunningMarks } from './receivables-dunning.js';
 import {
   decodeKeyset,
@@ -106,6 +110,7 @@ function toRowDto(item: OpenItem): ReceivableRowDto {
 function toCustomerDto(
   row: CustomerAggregate,
   label: CustomerLabel | undefined,
+  reach: CustomerReach | undefined,
 ): ReceivableCustomerRowDto {
   return {
     customerId: row.id,
@@ -123,6 +128,9 @@ function toCustomerDto(
       days61To90: money(row.buckets.DAYS_61_90),
       days91Plus: money(row.buckets.DAYS_91_PLUS),
     },
+    phone: reach?.phone ?? null,
+    email: reach?.email ?? null,
+    lastContact: reach?.lastContact ?? null,
   };
 }
 
@@ -160,6 +168,7 @@ function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
     search: query.search?.trim() || undefined,
     dunningLevel: query.dunningLevel,
     dunningBlocked: query.dunningBlocked || undefined,
+    followUpDue: query.followUpDue || undefined,
   };
 }
 
@@ -332,13 +341,15 @@ export class ReceivablesService {
     } = splitPage(rows, limit, (last) =>
       nextCursor(binding, money(last.openTotal), last.id),
     );
-    const labels = await loadCustomerLabels(
-      this.prisma,
-      scope.tenantId,
-      page.map((row) => row.id),
-    );
+    const pageIds = page.map((row) => row.id);
+    const [labels, reach] = await Promise.all([
+      loadCustomerLabels(this.prisma, scope.tenantId, pageIds),
+      loadCustomerReach(this.prisma, scope.tenantId, pageIds),
+    ]);
     return {
-      data: page.map((row) => toCustomerDto(row, labels.get(row.id))),
+      data: page.map((row) =>
+        toCustomerDto(row, labels.get(row.id), reach.get(row.id)),
+      ),
       meta: { hasNextPage, limit, nextCursor: next },
     };
   }

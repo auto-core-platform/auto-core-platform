@@ -12407,6 +12407,15 @@
             }
           },
           {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -12597,6 +12606,15 @@
             }
           },
           {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -12674,6 +12692,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListReceivableCustomersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/contacts": {
+      "post": {
+        "operationId": "ReceivablesController_recordContact",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReceivableContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableContactDto"
                 }
               }
             }
@@ -12762,6 +12820,15 @@
               "minimum": 1,
               "maximum": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -13015,6 +13082,15 @@
               "minimum": 1,
               "maximum": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -75750,6 +75826,50 @@
           "days91Plus"
         ]
       },
+      "CollectionContactOutcome": {
+        "type": "string",
+        "enum": [
+          "REACHED",
+          "NO_ANSWER",
+          "PAYMENT_PROMISED",
+          "INVOICE_NOT_RECEIVED"
+        ]
+      },
+      "ReceivableContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionContactOutcome"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "followUpOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "outcome",
+          "note",
+          "followUpOn",
+          "createdAt",
+          "actorName"
+        ]
+      },
       "ReceivableCustomerRowDto": {
         "type": "object",
         "properties": {
@@ -75789,6 +75909,23 @@
           },
           "buckets": {
             "$ref": "#/components/schemas/ReceivableBucketAmountsDto"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastContact": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -75800,7 +75937,10 @@
           "oldestDueDate",
           "invoiceCount",
           "nonEurInvoiceCount",
-          "buckets"
+          "buckets",
+          "phone",
+          "email",
+          "lastContact"
         ]
       },
       "ListReceivableCustomersResponseDto": {
@@ -75819,6 +75959,31 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "RecordReceivableContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionContactOutcome"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "followUpOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-28",
+            "description": "Resubmission day (Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "ReceivableSummaryBucketDto": {

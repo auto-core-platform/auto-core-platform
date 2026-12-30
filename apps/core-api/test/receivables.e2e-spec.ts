@@ -792,4 +792,111 @@ describe('Receivables API (e2e)', () => {
     await get('', { search: 'x'.repeat(201) }).expect(400);
     await get('', { search: 'RE-SEARCH' }, sales).expect(403);
   });
+
+  describe('AUT-4207 collection calls', () => {
+    const record = (
+      customerId: string,
+      body: Record<string, unknown>,
+      auth = accounting,
+    ) =>
+      request(app.getHttpServer())
+        .post(`${BASE}/customers/${customerId}/contacts`)
+        .set('Authorization', auth)
+        .send(body);
+
+    const createDebtor = async (name: string) => {
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          type: 'COMPANY',
+          company_name: name,
+          first_name: 'Max',
+          last_name: 'Muster',
+          phone: '+43 660 1234567',
+          email: 'buchhaltung@example.com',
+        },
+      });
+      await createInvoice({ customerId: customer.id, overdueDays: 10 });
+      return customer.id;
+    };
+
+    const customerRow = async (
+      customerId: string,
+      query: Record<string, unknown> = {},
+    ) => {
+      const res = await get('/customers', { limit: 100, ...query }).expect(200);
+      return (res.body.data as Array<{ customerId: string }>).find(
+        (row) => row.customerId === customerId,
+      );
+    };
+
+    it('WHEN a call is recorded THEN the customer row shows phone, e-mail and that latest contact', async () => {
+      const customerId = await createDebtor('Anruf GmbH');
+      expect(await customerRow(customerId)).toMatchObject({
+        phone: '+43 660 1234567',
+        email: 'buchhaltung@example.com',
+        lastContact: null,
+      });
+
+      await record(customerId, { outcome: 'NO_ANSWER' }).expect(201);
+      await record(customerId, {
+        outcome: 'PAYMENT_PROMISED',
+        note: '  zahlt naechste Woche  ',
+        followUpOn: addDays(today, 7),
+      }).expect(201);
+
+      expect(await customerRow(customerId)).toMatchObject({
+        lastContact: {
+          outcome: 'PAYMENT_PROMISED',
+          note: 'zahlt naechste Woche',
+          followUpOn: addDays(today, 7),
+        },
+      });
+    });
+
+    it('WHEN followUpDue is set THEN only customers whose latest contact is due stay in both lists and the sum', async () => {
+      const due = await createDebtor('Faellig GmbH');
+      const later = await createDebtor('Spaeter GmbH');
+      const done = await createDebtor('Erledigt GmbH');
+      await record(due, { outcome: 'REACHED', followUpOn: today }).expect(201);
+      await record(later, {
+        outcome: 'REACHED',
+        followUpOn: addDays(today, 3),
+      }).expect(201);
+      await record(done, { outcome: 'REACHED', followUpOn: today }).expect(201);
+      // A newer call without a day closes the open resubmission.
+      await record(done, { outcome: 'REACHED' }).expect(201);
+
+      const query = { followUpDue: true, limit: 100 };
+      const customers = (await get('/customers', query).expect(200)).body
+        .data as Array<{ customerId: string }>;
+      expect(customers.map((row) => row.customerId)).toEqual([due]);
+      const invoices = await rows({ followUpDue: true });
+      expect(invoices.map((row) => row.customerId)).toEqual([due]);
+      const summary = await get('/summary', { followUpDue: true }).expect(200);
+      expect(summary.body.invoiceCount).toBe(1);
+    });
+
+    it('refuses a past day, an unknown or foreign customer and a role without finance access', async () => {
+      const customerId = await createDebtor('Grenze GmbH');
+
+      const past = await record(customerId, {
+        outcome: 'REACHED',
+        followUpOn: addDays(today, -1),
+      }).expect(400);
+      expect(past.body.code).toBe('RECEIVABLE_CONTACT_FOLLOW_UP_INVALID');
+      const unknown = await record(randomUUID(), {
+        outcome: 'REACHED',
+      }).expect(404);
+      expect(unknown.body.code).toBe('RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND');
+      await record(customerId, { outcome: 'REACHED' }, otherAdmin).expect(404);
+      await record(customerId, { outcome: 'REACHED' }, sales).expect(403);
+      await get('/customers', {}, sales).expect(403);
+      expect(
+        await prisma.customerCollectionContact.count({
+          where: { tenant_id: tenant.tenantId, customer_id: customerId },
+        }),
+      ).toBe(0);
+    });
+  });
 });

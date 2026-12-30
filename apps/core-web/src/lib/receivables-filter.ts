@@ -28,6 +28,8 @@ export type ReceivablesFilter = {
   /** Only while dunning is on: the dunning level (1-5) and whether dunning is blocked. */
   dunningLevel?: number
   dunningBlocked?: boolean
+  /** Only customers whose resubmission day is today or earlier. */
+  followUpDue?: boolean
 }
 
 export const DUNNING_FILTER_LEVELS = [1, 2, 3, 4, 5] as const
@@ -53,6 +55,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
     creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
+    followUpDue: params.get('followUpDue') === 'true' ? true : undefined,
     minOutstanding: minOutstanding && AMOUNT.test(minOutstanding) ? minOutstanding : undefined,
     dueFrom: dueFrom && DAY.test(dueFrom) ? dueFrom : undefined,
     dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
@@ -62,7 +65,7 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked', 'followUpDue'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -97,5 +100,6 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.search) search.set('search', filter.search)
   if (filter.dunningLevel) search.set('dunningLevel', String(filter.dunningLevel))
   if (filter.dunningBlocked) search.set('dunningBlocked', 'true')
+  if (filter.followUpDue) search.set('followUpDue', 'true')
   return search
 }

@@ -14,6 +14,8 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { useDunningVisible } from './dunning/use-dunning-visible'
 import { customerColumns, invoiceColumns } from './receivables-columns'
+import { ReceivableContactDialog } from './receivable-contact-dialog'
+import { useReceivableContact } from './use-receivable-contact'
 
 const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
@@ -105,8 +107,11 @@ export function ReceivableCustomersTable({
     initialSorting: [{ id: 'openTotal', desc: true }],
   })
   const list = useReceivableCustomers(filter, queryParams.sortDirection)
-  const columns = useMemo(() => customerColumns(t), [t])
+  const contact = useReceivableContact(list.rows)
+  const columns = useMemo(() => customerColumns(t, contact.button), [t, contact.button])
   return (
+    <>
+    <ReceivableContactDialog customer={contact.asked} onClose={contact.close} />
     <DataTable
       columns={columns}
       data={list.rows}
@@ -120,5 +125,6 @@ export function ReceivableCustomersTable({
       // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
       globalFilter=''
     />
+    </>
   )
 }

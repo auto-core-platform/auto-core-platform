@@ -1352,6 +1352,8 @@
     "RECEIPT_GENERAL_BIN_CONFLICT": "Der Platz-Code des allgemeinen Fachs ist bereits für einen anderen Lagerort vergeben. Bitte den Code des anderen Lagerorts ändern oder ein Ziellager wählen.",
     "RECEIPT_WAREHOUSE_REQUIRED": "Dieser Standort hat mehrere Lager. Bitte wählen Sie das Ziellager für den Wareneingang.",
     "RECEIVABLES_EXPORT_TOO_LARGE": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": "Kunde nicht gefunden.",
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": "Bitte einen Tag von heute bis in einem Jahr wählen.",
     "RECIPIENT_INVALID": "Der Empfänger ist keine einzelne einfache Adresse.",
     "RECIPIENT_MISSING": "Der Nachricht fehlt eine Empfängeradresse.",
     "REGISTER_CLOSING_CHANGED": "Der Kassenstand hat sich geändert. Bitte neu zählen.",

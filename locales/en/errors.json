@@ -1352,6 +1352,8 @@
     "RECEIPT_GENERAL_BIN_CONFLICT": "The code of the general bin is already used by another location. Please change the code of the other location or choose another warehouse.",
     "RECEIPT_WAREHOUSE_REQUIRED": "This site has several warehouses. Please choose the target warehouse for the goods receipt.",
     "RECEIVABLES_EXPORT_TOO_LARGE": "The export has more than 50000 open items. Narrow the filters.",
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": "Customer not found.",
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": "Choose a follow-up day from today up to one year ahead.",
     "RECIPIENT_INVALID": "The recipient is not one plain address",
     "RECIPIENT_MISSING": "The outbox row has no recipient address",
     "REGISTER_CLOSING_CHANGED": "The till has changed. Count again.",

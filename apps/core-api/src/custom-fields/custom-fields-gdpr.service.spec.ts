@@ -41,6 +41,7 @@ describe('CustomFieldsGdprService', () => {
         'customerPrivacyNoticeReceipt',
         'signatureRequest',
         'pickerlContactLog',
+        'customerCollectionContact',
         'pickerlHiddenVehicle',
         'registrationDocumentIntake',
         'notificationOutbox',

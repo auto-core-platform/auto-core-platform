@@ -5829,6 +5829,14 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": {
+      "public": true,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []

@@ -2664,7 +2664,8 @@
       "searchPlaceholder": "Number, customer or amount",
       "dunningLevel": "Dunning level",
       "allLevels": "All dunning levels",
-      "dunningBlocked": "Dunning block"
+      "dunningBlocked": "Dunning block",
+      "followUpDue": "Follow-up due"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2677,7 +2678,9 @@
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
       "bucket": "Age",
-      "dunning": "Dunning"
+      "dunning": "Dunning",
+      "reach": "Contact",
+      "lastContact": "Last contact"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2742,6 +2745,25 @@
       "offsetDescription": "Offset {{amount}} of credit against this invoice.",
       "offsetDone": "Credit offset.",
       "offsetFailed": "Could not offset."
+    },
+    "contact": {
+      "record": "Record contact",
+      "none": "No contact yet",
+      "outcome": "Result",
+      "outcomePlaceholder": "Select result",
+      "outcomeRequired": "Select a result.",
+      "note": "Note",
+      "followUpOn": "Follow-up",
+      "followUpOnLine": "Follow-up {{date}}",
+      "followUpPast": "Pick today or later.",
+      "saved": "Contact saved",
+      "saveFailed": "Contact not saved",
+      "outcomes": {
+        "REACHED": "Reached",
+        "NO_ANSWER": "No answer",
+        "PAYMENT_PROMISED": "Payment promised",
+        "INVOICE_NOT_RECEIVED": "Invoice not received"
+      }
     }
   },
   "customerCredit": {
