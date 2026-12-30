@@ -54,6 +54,7 @@ import {
   queryTyreSetsForList,
   tyreSetListInclude,
 } from './tyre-set-list.read.js';
+import { loadTyreSetIdsByCondition } from './tyre-set-condition.js';
 import {
   assertOtherOwnerConfirmed,
   loadOwnerChangeNames,
@@ -258,6 +259,12 @@ export class TyreStorageService {
       (row) => toTyreSetListRowDto(row, canReadCustomer),
       canReadCustomer,
       settings ? feeOpenPeriodClauses(settings, this.clock.now()) : null,
+      await loadTyreSetIdsByCondition(
+        this.prisma,
+        { tenantId, siteId },
+        query.condition,
+        this.clock.now(),
+      ),
     );
     const latest = await loadLatestTyreMeasurements(
       this.prisma,
@@ -759,6 +766,26 @@ export class TyreStorageService {
       this.tenantContext,
       ctx.tenantId,
     );
+  }
+
+  /** AUT-4196: the desk told the customer that the tyres need replacing. */
+  async markCustomerInformed(id: string) {
+    assertTyreStorageWrite(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const updated = await this.prisma.tyreSet.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { not: 'DISPOSED' },
+      },
+      data: { customer_informed_at: this.clock.now() },
+    });
+    if (updated.count === 0) {
+      throw new NotFoundException(`Tyre set ${id} not found`);
+    }
+    return this.findOne(id);
   }
 
   async update(id: string, dto: UpdateTyreSetDto) {

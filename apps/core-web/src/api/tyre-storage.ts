@@ -59,10 +59,25 @@ export type TyreSetOffsetListParams = {
   dueTo?: string
   /** Stored sets whose storage fee is not billed for the current season. */
   feeOpen?: 'true'
+  condition?: 'LOW_TREAD' | 'TOO_OLD'
   page?: number
   pageSize?: number
   sortField?: string
   sortDirection?: 'asc' | 'desc'
+}
+
+const TYRE_SET_FILTER_PARAMS = ['search', 'status', 'season', 'customerId', 'locationId', 'dueFrom', 'dueTo', 'feeOpen', 'condition', 'page', 'pageSize'] as const
+
+function tyreSetListQuery(params: TyreSetOffsetListParams): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const key of TYRE_SET_FILTER_PARAMS) {
+    if (params[key]) query.set(key, String(params[key]))
+  }
+  if (params.sortField) {
+    query.set('sortField', params.sortField)
+    query.set('sortDirection', params.sortDirection ?? 'asc')
+  }
+  return query
 }
 
 export function useTyreSets(
@@ -70,21 +85,7 @@ export function useTyreSets(
   /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
   options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
 ) {
-  const query = new URLSearchParams()
-  if (params.search) query.set('search', params.search)
-  if (params.status) query.set('status', params.status)
-  if (params.season) query.set('season', params.season)
-  if (params.customerId) query.set('customerId', params.customerId)
-  if (params.locationId) query.set('locationId', params.locationId)
-  if (params.dueFrom) query.set('dueFrom', params.dueFrom)
-  if (params.dueTo) query.set('dueTo', params.dueTo)
-  if (params.feeOpen) query.set('feeOpen', params.feeOpen)
-  if (params.page) query.set('page', String(params.page))
-  if (params.pageSize) query.set('pageSize', String(params.pageSize))
-  if (params.sortField) {
-    query.set('sortField', params.sortField)
-    query.set('sortDirection', params.sortDirection ?? 'asc')
-  }
+  const query = tyreSetListQuery(params)
   const scopeDigest = options?.scopeDigest
 
   return useQuery<TyreSetListResponse>({

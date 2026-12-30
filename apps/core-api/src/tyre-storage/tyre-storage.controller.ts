@@ -355,6 +355,17 @@ export class TyreStorageController {
     return this.tyreStorageService.checkIn(id, dto);
   }
 
+  @Post(':id/customer-informed')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Record that the customer was told the tyres need replacing (AUT-4196)',
+  })
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  markCustomerInformed(@Param('id') id: string) {
+    return this.tyreStorageService.markCustomerInformed(id);
+  }
+
   @Post(':id/storage-fee')
   @HttpCode(200)
   @ApiOperation({

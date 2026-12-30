@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
+vi.mock('@/api/tyre-storage-customer-informed', () => ({ useMarkCustomerInformed: () => ({ mutate: vi.fn(), isPending: false }) }))
 const { useElsewhere, retryElsewhere } = vi.hoisted(() => ({ useElsewhere: vi.fn(), retryElsewhere: vi.fn() }))
 vi.mock('@/api/tyre-storage-elsewhere', () => ({ useTyreSetsElsewhere: useElsewhere }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))

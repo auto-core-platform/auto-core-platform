@@ -47114,6 +47114,19 @@
         "operationId": "TyreStorageController_cappedCount",
         "parameters": [
           {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -47298,6 +47311,19 @@
       "get": {
         "operationId": "TyreStorageController_list",
         "parameters": [
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
           {
             "name": "cursor",
             "required": false,
@@ -47735,6 +47761,37 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/customer-informed": {
+      "post": {
+        "operationId": "TyreStorageController_markCustomerInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record that the customer was told the tyres need replacing (AUT-4196)",
         "tags": [
           "tyre-sets"
         ]
@@ -125681,6 +125738,12 @@
             "nullable": true,
             "format": "date-time",
             "description": "When the season-swap reminder was last mailed (AUT-2100)."
+          },
+          "customerInformedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the customer was last told that the tyres need replacing (AUT-4196)."
           },
           "binLabel": {
             "type": "string",

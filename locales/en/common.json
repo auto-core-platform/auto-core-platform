@@ -1029,5 +1029,14 @@
     "more_other": "Show {{count}} more notices",
     "less": "Show fewer notices",
     "details": "Details"
+  },
+  "tyreQuote": {
+    "note": "New tyres: {{season}}",
+    "noteWithSize": "New tyres: {{season}}, {{size}}",
+    "season": {
+      "WINTER": "Winter",
+      "SUMMER": "Summer",
+      "ALL_SEASON": "All-season"
+    }
   }
 }

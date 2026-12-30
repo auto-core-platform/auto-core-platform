@@ -1581,6 +1581,13 @@
       "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
+      "operationId": "tyreStorage.customerInformed",
+      "owningHook": "useMarkCustomerInformed",
+      "sourceFile": "api/tyre-storage-customer-informed.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the desk role, the site and that the set is not disposed, and stamps the date with its own clock."
+    },
+    {
       "operationId": "tyreStorage.updateSettings",
       "owningHook": "useUpdateTyreStorageSettings",
       "sourceFile": "api/tyre-storage.ts",

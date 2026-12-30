@@ -15610,6 +15610,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/{id}/customer-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the customer was told the tyres need replacing (AUT-4196) */
+        post: operations["TyreStorageController_markCustomerInformed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/{id}/storage-fee": {
         parameters: {
             query?: never;
@@ -39676,6 +39693,11 @@ export interface components {
              * @description When the season-swap reminder was last mailed (AUT-2100).
              */
             swapRemindedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the customer was last told that the tyres need replacing (AUT-4196).
+             */
+            customerInformedAt?: string | null;
             binLabel?: string | null;
             /**
              * @description Storage season the fee was put on an order for.
@@ -71214,6 +71236,8 @@ export interface operations {
     TyreStorageController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match. */
+                condition?: "LOW_TREAD" | "TOO_OLD";
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 customerId?: string;
@@ -71256,6 +71280,8 @@ export interface operations {
     TyreStorageController_list: {
         parameters: {
             query?: {
+                /** @description Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match. */
+                condition?: "LOW_TREAD" | "TOO_OLD";
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 customerId?: string;
@@ -71458,6 +71484,27 @@ export interface operations {
                 "application/json": components["schemas"]["TyreSetLocationActionDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_markCustomerInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

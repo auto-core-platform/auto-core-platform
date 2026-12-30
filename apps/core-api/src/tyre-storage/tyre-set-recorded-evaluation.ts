@@ -53,13 +53,24 @@ function usableDot(code: string | null, asOf: Date): string | null {
  * Wheels without a numeric depth are omitted; null when nothing is evaluable.
  */
 export async function evaluateRecordedTyreSet(
-  prisma: Pick<PrismaService, 'legalEntity' | 'tyreStorageSettings'>,
+  prisma: EvaluationContextReader,
   scope: { tenantId: string; siteId: string },
   row: RecordedEvaluationRow,
   asOf: Date,
 ): Promise<Record<string, TyreEvaluation> | null> {
+  if (recordedDepths(row).length === 0) return null;
+  const context = await loadRecordedEvaluationContext(prisma, scope, asOf);
+  return context ? evaluateRecordedDepths(row, context) : null;
+}
+
+type EvaluationContextReader = Pick<
+  PrismaService,
+  'legalEntity' | 'tyreStorageSettings'
+>;
+
+function recordedDepths(row: RecordedEvaluationRow) {
   const depths = (row.tread_depth_mm_json ?? {}) as Record<string, unknown>;
-  const entries = POSITIONS.flatMap((position) => {
+  return POSITIONS.flatMap((position) => {
     const value = depths[position];
     return typeof value === 'number' &&
       Number.isFinite(value) &&
@@ -68,7 +79,14 @@ export async function evaluateRecordedTyreSet(
       ? [{ position, value }]
       : [];
   });
-  if (entries.length === 0) return null;
+}
+
+/** Country and tenant thresholds; read once when many sets are evaluated. */
+export async function loadRecordedEvaluationContext(
+  prisma: EvaluationContextReader,
+  scope: { tenantId: string; siteId: string },
+  asOf: Date,
+) {
   const [legalEntity, settings] = await Promise.all([
     prisma.legalEntity.findFirst({
       where: {
@@ -85,20 +103,32 @@ export async function evaluateRecordedTyreSet(
   const overrides = validateTyreThresholdOverrides(
     settings?.recommendation_overrides ?? {},
   );
+  return {
+    country: legalEntity.country_iso,
+    weightClass: 'UP_TO_3500_KG' as const,
+    asOf,
+    overrides,
+  };
+}
+
+/** Null when the set has no usable depth. */
+export function evaluateRecordedDepths(
+  row: RecordedEvaluationRow,
+  context: NonNullable<
+    Awaited<ReturnType<typeof loadRecordedEvaluationContext>>
+  >,
+): Record<string, TyreEvaluation> | null {
+  const entries = recordedDepths(row);
+  if (entries.length === 0) return null;
   const result: Record<string, TyreEvaluation> = {};
   for (const { position, value } of entries) {
     result[position] = evaluateTyreWheel(
       {
         treadMiddleMm: value,
         season: row.season,
-        dot: usableDot(positionDotCode(row, position), asOf),
+        dot: usableDot(positionDotCode(row, position), context.asOf),
       },
-      {
-        country: legalEntity.country_iso,
-        weightClass: 'UP_TO_3500_KG',
-        asOf,
-        overrides,
-      },
+      context,
     );
   }
   return result;

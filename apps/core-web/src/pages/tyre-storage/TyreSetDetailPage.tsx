@@ -52,6 +52,8 @@ import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptA
 import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
 import { showsTimelineReceiptActions } from '@/features/tyre-storage/receipt/tyre-receipt-events'
 import { useTyreReceiptPage, type TyreReceiptPage } from '@/features/tyre-storage/receipt/use-tyre-receipt-page'
+import { TyreReplacementCard } from '@/features/tyre-storage/TyreReplacementCard'
+import { useCustomerInformedContext } from '@/features/tyre-storage/use-customer-informed'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -133,13 +135,17 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
   const [editAction, printTagAction, checkInAction, checkOutAction, moveAction, disposeAction] =
     detailActions
 
+  const { markInformed } = useCustomerInformedContext()
+  const navigate = useNavigate()
   const detailContext: TyreSetDetailActionContext = useMemo(
     () => ({
+      markInformed,
+      navigate,
       openEdit: () => setEditOpen(true),
       printTag: () => window.print(),
       openAction: (kind) => setAction(kind),
     }),
-    [setAction, setEditOpen],
+    [markInformed, navigate, setAction, setEditOpen],
   )
 
   usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, access, tyreSet.label)
@@ -488,6 +494,7 @@ function TyreSetDetailView({
       />
 
       <div className="flex flex-col gap-6">
+        <TyreReplacementCard tyreSet={tyreSet} />
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
