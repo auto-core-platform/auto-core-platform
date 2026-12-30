@@ -7,28 +7,35 @@ import { useAccess } from "@/access/use-access"
 
 import { useInvoice, useUpdateInvoice } from "@/api/sales"
 import { useSalesOrder } from "@/api/sales-orders"
+import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator"
+import { RecordPage } from "@/components/page/RecordPage"
+import { RecordState } from "@/components/page/RecordState"
+import { StatusBadge } from "@/components/status/StatusBadge"
 import { InvoiceFinalizeDialog } from "@/components/sales/InvoiceFinalizeDialog"
-import { InvoiceLineItemsTable } from "@/components/sales/InvoiceLineItemsTable"
 import { InvoicePartSearchDialog } from "@/components/sales/InvoicePartSearchDialog"
-import { DownPaymentsCard } from "@/components/down-payments/DownPaymentsCard"
 import { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { useDocumentTitle } from "@/hooks/useDocumentTitle"
+import { usePageBreadcrumbs } from "@/hooks/usePageBreadcrumbs"
+import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
 import { formatInvoiceNumber } from "@/lib/format/display"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
-import { getInvoiceDraftView } from "./invoice-draft-view"
+import { invoiceDraftView } from "./invoice-draft-view"
 import { canEditInvoiceDraft, canIssueInvoice } from "@/features/actions/action-role-predicates"
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
+import { useStableRun } from "@/features/actions/use-stable-run"
 import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
 import { useAuthSession } from "@/api/auth-session"
 import { InvoiceDraftConflictGuard } from "./InvoiceDraftConflictGuard"
-import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
-import { InvoiceEInvoiceCard } from "@/components/e-invoice/InvoiceEInvoiceCard"
-import { InvoiceDraftParties } from "./InvoiceDraftParties"
-import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
+import { InvoiceDraftContext, useInvoiceDraft } from "./invoice-draft-context"
+import { InvoiceDraftFacts } from "./InvoiceDraftFacts"
+import { InvoiceDraftLines } from "./InvoiceDraftLines"
+import { InvoiceDraftElsewhere } from "./InvoiceDraftElsewhere"
+import { InvoiceDraftCustomerNote, InvoiceDraftSide } from "./InvoiceDraftSide"
+import { useInvoiceDraftSteps, type InvoiceDraftStepState } from "./use-invoice-draft-steps"
 import { InvoicePreviewDialog } from "./InvoicePreviewDialog"
 import { useInvoiceDraftPreview } from "./useInvoiceDraftPreview"
-import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from "./InvoiceInternalNote"
+import { invoiceInternalNote } from "./InvoiceInternalNote"
 import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { useBeforeUnloadGuard } from "@/hooks/useBeforeUnloadGuard"
 import { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
@@ -39,43 +46,19 @@ import { unusualInvoiceDates } from "@/lib/invoice-date-plausibility"
 import { dueDatePayload } from "@/lib/invoice-due-date"
 import { supplyDatePayload } from "./invoice-draft-supply-dates"
 import { useInvoicePartSearch } from "./useInvoicePartSearch"
-import { InvoiceDraftTotals } from "./InvoiceDraftTotals"
-import { RecipientUidHint } from "@/components/sales/RecipientUidHint"
-import { TaxCaseCard } from "@/components/tax-case/TaxCaseCard"
 import type { Invoice } from "@/api/types"
 import { isFreeInvoice } from "./free-invoice"
-import { mayNeedTaxCase } from "@/components/tax-case/tax-case-state"
 
-/** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
-function DraftDownPayments({ invoice }: { invoice: Pick<Invoice, "sales_order" | "sales_order_id"> & { workshop_order_id?: string | null } }) {
-  // A free invoice has no order that could carry down payments (AUT-3333).
-  const source = invoice.sales_order_id && !isFreeInvoice(invoice)
-    ? { salesOrderId: invoice.sales_order_id }
-    : invoice.workshop_order_id
-      ? { workshopOrderId: invoice.workshop_order_id }
-      : null
-  return source ? <DownPaymentsCard source={source} canRequest={false} /> : null
-}
-
-/** The draft from the route, its linked sales order and the editor state. */
-function useInvoiceDraftRecord(invoiceId: string | undefined) {
-  const { data: invoice, isLoading, error } = useInvoice(invoiceId ?? "")
-  const linkedSalesOrderId = invoice?.sales_order_id ?? ""
-  const { data: linkedSalesOrder, isLoading: isLoadingLinkedSalesOrder } =
-    useSalesOrder(linkedSalesOrderId)
-  const editor = useInvoiceEditor()
-  const updateInvoiceMutation = useUpdateInvoice()
+/** The draft with its linked sales order and the editor state. */
+function useInvoiceDraftRecord(invoice: Invoice) {
+  const { data: order, isLoading } = useSalesOrder(invoice.sales_order_id ?? "")
+  const blocked = Boolean(invoice.sales_order_id) && isSalesOrderFinalizeBlocked(order?.status, isLoading)
   return {
-    invoice,
-    isLoading,
-    error,
-    editor,
-    updateInvoiceMutation,
-    salesOrderStatus: linkedSalesOrder?.status,
-    salesOrderNumber: linkedSalesOrder?.order_number,
-    salesOrderBlocksFinalize:
-      Boolean(invoice?.sales_order_id) &&
-      isSalesOrderFinalizeBlocked(linkedSalesOrder?.status, isLoadingLinkedSalesOrder),
+    editor: useInvoiceEditor(),
+    updateInvoiceMutation: useUpdateInvoice(),
+    orderNumber: order?.order_number,
+    /** The order is billed already, or not known yet. */
+    order: { blocked, loading: isLoading },
   }
 }
 
@@ -125,57 +108,86 @@ function useInvoiceDraftPayload(editor: DraftEditor, invoice: Parameters<typeof 
   return { draftNotesRef, buildPayload }
 }
 
-function useFinalizeParamOpen(state: Parameters<typeof canOpenInvoiceFinalize>[0], openDialog: () => void) {
+function useFinalizeParamOpen(canOpen: boolean, openDialog: () => void) {
   const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
-  useActionParamOpen(canOpenInvoiceFinalize(state) ? ENTITY_ACTION_IDS.invoiceFinalize : [], openDialog)
+  useActionParamOpen(canOpen ? ENTITY_ACTION_IDS.invoiceFinalize : [], openDialog)
   return finalizeParam
 }
 
-/** The editor card; without edit permission it shows a notice and disables every control (AUT-2380). */
-function DraftEditorFrame({ readOnly, children }: { readOnly: boolean; children: React.ReactNode }) {
+function DraftSaveState() {
+  return <DocumentSaveIndicator status={useInvoiceDraft().autosave.saveStatus} />
+}
+
+type FrameProps = InvoiceDraftStepState & { invoice: Invoice; orderNumber: string | undefined; readOnly: boolean }
+
+/** The page around the editor. It draws again when a step changes, not with every key press: what is typed reaches its parts by context. */
+const DraftFrame = React.memo(function DraftFrame({ invoice, orderNumber, readOnly, ...steps }: FrameProps) {
   const { t } = useTranslation("sales")
+  const actions = useInvoiceDraftSteps(invoice, steps)
   return (
-    <>
-      {readOnly && (
-        <p role="status" data-testid="invoice-draft-read-only" className="mb-4 text-sm text-muted-foreground">
-          {t("invoices.draft.readOnlyNotice")}
-        </p>
-      )}
-      <fieldset
-        disabled={readOnly}
-        className="@container max-w-5xl mx-auto min-w-0 bg-card shadow-sm border rounded-lg p-4 sm:p-8"
-      >
-        {children}
-      </fieldset>
-    </>
+    <RecordPage
+      back={useBack(invoice)}
+      title={formatInvoiceNumber(invoice)}
+      status={<StatusBadge status="DRAFT" />}
+      saveState={<DraftSaveState />}
+      actions={actions}
+      factsBar={<InvoiceDraftFacts orderNumber={orderNumber} />}
+      notices={readOnly ? [{ id: "read-only", tone: "info", content: <p role="status" data-testid="invoice-draft-read-only">{t("invoices.draft.readOnlyNotice")}</p> }] : []}
+      totals="live"
+      sideLabel={t("invoices.draft.sideLabel")}
+      side={<InvoiceDraftSide />}
+    >
+      <InvoiceDraftLines />
+      <InvoiceDraftCustomerNote />
+    </RecordPage>
   )
+})
+
+/** Back to the order the draft came from; a free invoice has none. */
+function useBack(invoice?: Invoice) {
+  const { t } = useTranslation("sales")
+  if (!invoice?.sales_order_id || isFreeInvoice(invoice)) return { to: APP_ROUTE_PATHS.salesInvoices, label: t("invoices.draft.backToListAria") }
+  return { to: APP_ROUTE_PATHS.salesOrderDetail.replace(":id", invoice.sales_order_id), label: t("invoices.draft.backToOrderAria") }
 }
 
 export default function InvoiceDraftEditPage() {
-  const { id: invoiceId } = useParams<{ id: string }>()
+  const { id = "" } = useParams<{ id: string }>()
+  React.useEffect(() => {
+    void ensureNamespaceLoaded("sales")
+  }, [])
   return (
-    <InvoiceDraftConflictGuard invoiceId={invoiceId ?? ""}>
-      <InvoiceDraftEditor invoiceId={invoiceId} />
+    <InvoiceDraftConflictGuard invoiceId={id}>
+      <InvoiceDraftRecord id={id} />
     </InvoiceDraftConflictGuard>
   )
 }
 
-function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
+/** Reads the draft inside the guard: after "reload" it is mounted again and only then asks the server again. */
+function InvoiceDraftRecord({ id }: { id: string }) {
   const { t } = useTranslation("sales")
+  const query = useInvoice(id)
+  const number = query.data ? formatInvoiceNumber(query.data) : undefined
+  useDocumentTitle(number)
+  usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.salesInvoices, currentLabel: number ?? t("shared.breadcrumbInvoice") })
+  return (
+    <RecordState query={query} back={useBack()} notFound={t("invoices.draft.notFound")} failedTitle={t("invoices.draft.loadFailed")}>
+      {(invoice) => <InvoiceDraftEditor key={invoice.id} invoice={invoice} />}
+    </RecordState>
+  )
+}
+
+function InvoiceDraftEditor({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation("sales")
+  const invoiceId = invoice.id
   const activeRole = useAuthSession().data?.activeRole
-  React.useEffect(() => {
-    void ensureNamespaceLoaded("sales")
-  }, [])
-  const record = useInvoiceDraftRecord(invoiceId)
-  useDocumentTitle(record.invoice ? formatInvoiceNumber(record.invoice) : undefined)
-  const { editor, updateInvoiceMutation } = record
+  const { editor, updateInvoiceMutation, orderNumber, order } = useInvoiceDraftRecord(invoice)
   const access = useAccess()
   const readOnly = !canEditInvoiceDraft(access)
-  const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, record.invoice)
+  const { draftNotesRef, buildPayload } = useInvoiceDraftPayload(editor, invoice)
   const { removeItemWithUndo, endUndos, hasPendingUndo } = useRemoveInvoiceLineWithUndo(editor)
   const autosave = useInvoiceDraftAutosave({
     invoiceId,
-    invoice: record.invoice,
+    invoice,
     editor,
     updateInvoiceMutation,
     buildPayload,
@@ -195,98 +207,42 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
   })
   const refusePreview = React.useCallback(() => toast.error(t("invoices.draft.previewUnsaved")), [t])
   const preview = useInvoiceDraftPreview(invoiceId, autosave.saveNow, refusePreview)
-  const partSearch = useInvoicePartSearch(
-    editor.updateItem,
-    editor.items,
-    editor.allowedTaxRates[0],
-    editor.customer?.id,
-  )
+  const partSearch = useInvoicePartSearch(editor.updateItem, editor.items, editor.allowedTaxRates[0], editor.customer?.id)
   useBeforeUnloadGuard(hasPendingUndo)
-  const draft = getInvoiceDraftView({
-    invoiceId,
-    invoice: record.invoice,
-    isLoading: record.isLoading,
-    error: record.error,
-  })
-  const finalizeParam = useFinalizeParamOpen({
-    isEditable: draft.view === "editable",
+  const isEditable = invoiceDraftView(invoice) === "editable"
+  const mayIssueNow = canOpenInvoiceFinalize({
+    isEditable,
     isValid: autosave.isValid,
-    salesOrderBlocksFinalize: record.salesOrderBlocksFinalize,
+    salesOrderBlocksFinalize: order.blocked,
     isFinalizeBusy: finalize.isFinalizeBusy,
     canOpenDetail: canIssueInvoice(access),
-  }, finalize.openDialog)
-  if (draft.view !== "editable") {
-    return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
-  }
+  })
+  const finalizeParam = useFinalizeParamOpen(mayIssueNow, finalize.openDialog)
+  const onIssue = useStableRun(() => {
+    if (mayIssueNow) finalizeParam.onOpenChange(true)
+  })
+  const onPreview = useStableRun(() => void preview.openPreview())
+  const onBeforeDiscard = useStableRun(autosave.clearPendingSave)
+  if (!isEditable) return <InvoiceDraftElsewhere invoice={invoice} back={{ to: APP_ROUTE_PATHS.salesInvoices, label: t("invoices.draft.backToListAria") }} />
 
+  const contentReason = invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)
+  const orderReason = order.blocked && !order.loading ? t("finalize.salesOrderBlocked") : null
   return (
-    <>
-      <InvoiceDraftHeader
-        invoice={draft.invoice}
-        salesOrderNumber={record.salesOrderNumber}
-        access={access}
-        saveStatus={autosave.saveStatus}
-        salesOrderStatus={record.salesOrderStatus}
-        salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
-        isValid={autosave.isValid}
-        blockReason={invoiceFinalizeBlockReason({ ...editor, hasInvalidDate: autosave.invalidDates.hasInvalid }, t)}
-        isFinalizeBusy={finalize.isFinalizeBusy}
-        onFinalize={() => finalizeParam.onOpenChange(true)}
-        onPreview={() => void preview.openPreview()}
+    <InvoiceDraftContext
+      value={{ invoice, editor, autosave, readOnly, buildPayload, draftNotesRef, onRemoveLine: removeItemWithUndo, onOpenPartSearch: partSearch.openPartSearch }}
+    >
+      <DraftFrame
+        invoice={invoice}
+        orderNumber={orderNumber}
+        readOnly={readOnly}
+        reason={orderReason ?? contentReason}
+        unknown={order.loading}
+        isIssuing={finalize.isFinalizeBusy}
         isPreviewBusy={preview.saving}
-        onBeforeDiscard={autosave.clearPendingSave}
+        onIssue={onIssue}
+        onPreview={onPreview}
+        onBeforeDiscard={onBeforeDiscard}
       />
-
-      <DraftEditorFrame readOnly={readOnly}>
-        <InvoiceDraftParties editor={editor} dates={autosave.invalidDates} orderedBy={draft.invoice.sales_order?.customer} />
-
-        <RecipientUidHint invoice={draft.invoice} customer={editor.customer} totals={editor.totals} />
-
-        <TaxCaseCard
-          target={{ kind: "invoice", id: draft.invoice.id }}
-          version={draft.invoice.updatedAt}
-          disabled={readOnly}
-          relevant={mayNeedTaxCase(draft.invoice.customer, draft.invoice.tax_case)}
-        />
-
-        <InvoiceEInvoiceCard invoiceId={draft.invoice.id} customerId={editor.customer?.id} />
-
-        <DraftDownPayments invoice={draft.invoice} />
-
-        <InvoiceLineItemsTable
-          items={editor.items}
-          allowedTaxRates={editor.allowedTaxRates}
-          onUpdateItem={editor.updateItem}
-          onRemoveItem={removeItemWithUndo}
-          onOpenPartSearch={partSearch.openPartSearch}
-          onAddItem={editor.addItem}
-          readOnly={readOnly}
-        />
-
-        <InvoiceInternalNote
-          kind="customer"
-          invoiceId={draft.invoice.id}
-          note={invoiceCustomerNote(draft.invoice)}
-          buildPayload={buildPayload}
-          draftNotesRef={draftNotesRef}
-          coverUnsaved={autosave.coverUnsaved}
-        />
-
-        <InvoiceInternalNote
-          invoiceId={draft.invoice.id}
-          note={invoiceInternalNote(draft.invoice)}
-          buildPayload={buildPayload}
-          coverUnsaved={autosave.coverUnsaved}
-        />
-
-        <InvoiceDraftTotals
-          invoice={draft.invoice}
-          totals={editor.totals}
-          globalDiscount={editor.globalDiscount}
-          discountBase={editor.discountBase}
-          onGlobalDiscountChange={editor.setGlobalDiscount}
-        />
-      </DraftEditorFrame>
 
       <InvoicePreviewDialog {...preview.dialogProps} />
 
@@ -317,6 +273,6 @@ function InvoiceDraftEditor({ invoiceId }: { invoiceId: string | undefined }) {
         items={partSearch.inventoryItems}
         onSelect={partSearch.handleSelectPart}
       />
-    </>
+    </InvoiceDraftContext>
   )
 }

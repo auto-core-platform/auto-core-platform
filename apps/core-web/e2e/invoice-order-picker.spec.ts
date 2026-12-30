@@ -71,14 +71,14 @@ async function openList(page: Page, locale: 'de' | 'en', orders: unknown[], orde
 test.describe('Invoice order picker (AUT-1593)', () => {
   test('WHEN "+ Rechnung" is clicked and an order picked THEN the draft opens in 3 clicks (de, 1280)', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    const { copy, dialog, problems } = await openList(page, 'de', [order('4')])
+    const { dialog, problems } = await openList(page, 'de', [order('4')])
 
     await expect(dialog.getByRole('button', { name: /SO-2026-4/ })).toBeVisible()
     await testInfo.attach('invoice-order-picker-list-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await dialog.getByRole('button', { name: /SO-2026-4/ }).click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-new\/edit/)
-    await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern() })).toBeVisible()
     await testInfo.attach('invoice-order-picker-draft-opened-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems).toEqual([])
   })
@@ -160,12 +160,12 @@ test.describe('Invoice order picker (AUT-1593)', () => {
     // Third click: "+ Rechnung", "Freie Rechnung", the customer.
     await pick.click()
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-free\/edit/)
-    await expect(page.getByRole('heading', { name: draftTitlePattern(copy, 'RE-D-9') })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern('RE-D-9') })).toBeVisible()
     await expect(page.getByText(/FREE-1/)).toHaveCount(0)
 
     await page.getByRole('button', { name: deSales.invoiceEditor.lineItemsTable.addLine }).click()
-    await page.getByRole('textbox', { name: deSales.invoiceEditor.lineItemsTable.description }).fill('Stellplatzmiete')
-    await page.getByRole('button', { name: copy.invoices.draft.finalize }).click()
+    await page.locator('#line-0-description').fill('Stellplatzmiete')
+    await new RecordPagePOM(page).run('invoice.finalize')
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.invoiceEditor.finalizeDialog.confirm }).click()
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-free$/)

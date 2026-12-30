@@ -1,0 +1,239 @@
+import { NotFoundException } from '@nestjs/common';
+import {
+  AuditActorType,
+  AuditLogAction,
+  InvoiceStatus,
+  PaymentMethod,
+  PaymentStatus,
+  Prisma,
+  VehicleSaleFinancingKind,
+} from '@prisma/client';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import {
+  bindStatusUpdateMany,
+  guardedStatusUpdate,
+} from '../common/utils/status-transition.js';
+import {
+  computeInvoiceBalance,
+  invoiceBalanceSelect,
+} from '../finance/receivables/invoice-balance.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import { assertSiteReadAccess } from '../site/site.authorization.js';
+import { SETTLEABLE_INVOICE_STATUSES } from './settlement.constants.js';
+import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
+import {
+  TRANSFER_ERROR_CODES,
+  transferBadRequest,
+  transferConflict,
+} from './transfer-payment.errors.js';
+
+export type FreshInvoice = Prisma.InvoiceGetPayload<{
+  select: ReturnType<typeof invoiceBalanceSelect> & {
+    status: true;
+    date: true;
+    date_day: true;
+    legal_entity_id: true;
+    site_id: true;
+  };
+}>;
+
+/** AUT-4600: only the invoice of a loan-financed vehicle sale has a part the bank pays. */
+async function isLoanInvoice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceId: string,
+  input: { fromFinancer?: boolean },
+): Promise<boolean> {
+  if (!input.fromFinancer) return false;
+  const loans = await tx.invoice.count({
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      vehicle_sale: {
+        is: { financing: { is: { kind: VehicleSaleFinancingKind.LOAN } } },
+      },
+    },
+  });
+  return loans > 0;
+}
+
+function transferPaymentPending() {
+  return transferConflict(
+    TRANSFER_ERROR_CODES.TRANSFER_PAYMENT_PENDING,
+    'A payment of this invoice is still open.',
+  );
+}
+
+/** Status gate shared by the pre-check and the re-check under the lock. */
+export function assertInvoiceOpen(status: InvoiceStatus) {
+  if (status === InvoiceStatus.PAID) {
+    throw transferConflict(
+      TRANSFER_ERROR_CODES.INVOICE_ALREADY_PAID,
+      'The invoice is already paid.',
+    );
+  }
+  if (!(SETTLEABLE_INVOICE_STATUSES as readonly string[]).includes(status)) {
+    throw transferConflict(
+      TRANSFER_ERROR_CODES.INVOICE_NOT_ISSUED,
+      'The invoice is not issued.',
+    );
+  }
+}
+
+function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
+  const balance = computeInvoiceBalance(invoice);
+  if (balance.pending.gt(0)) {
+    throw transferPaymentPending();
+  }
+  if (!amount.gt(0)) {
+    throw transferBadRequest(
+      TRANSFER_ERROR_CODES.TRANSFER_AMOUNT_INVALID,
+      'The amount must be greater than zero.',
+    );
+  }
+  if (amount.gt(balance.outstanding)) {
+    throw transferConflict(
+      TRANSFER_ERROR_CODES.TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING,
+      'The amount exceeds the open amount.',
+    );
+  }
+  return balance;
+}
+
+export async function resolveTransferScope(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  siteContext: SiteContextService,
+) {
+  const tenantId = await tenantContext.getTenantId();
+  const siteId = await siteContext.getSiteId();
+  await assertSiteReadAccess(prisma, tenantContext, tenantId, siteId);
+  return { tenantId, siteId };
+}
+
+export async function loadTransferInvoice(
+  db: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  siteId: string,
+  invoiceId: string,
+): Promise<FreshInvoice> {
+  const invoice = await db.invoice.findFirst({
+    where: { id: invoiceId, tenant_id: tenantId, site_id: siteId },
+    select: {
+      ...invoiceBalanceSelect(tenantId),
+      status: true,
+      date: true,
+      date_day: true,
+      legal_entity_id: true,
+      site_id: true,
+    },
+  });
+  if (!invoice) throw new NotFoundException('Invoice not found');
+  return invoice;
+}
+
+type TransferActor = {
+  tenantId: string;
+  userId: string;
+  userRole: string | null;
+};
+
+export async function auditTransferPayment(
+  tx: Prisma.TransactionClient,
+  actor: TransferActor,
+  paymentId: string,
+  action: AuditLogAction,
+  values: {
+    before: Prisma.InputJsonObject | null;
+    after: Prisma.InputJsonObject;
+  },
+) {
+  await tx.auditLog.create({
+    data: {
+      tenant_id: actor.tenantId,
+      entity_type: 'Payment',
+      entity_id: paymentId,
+      action,
+      actor_user_id: actor.userId,
+      actor_role: actor.userRole,
+      actor_type: AuditActorType.USER,
+      before: values.before ?? Prisma.JsonNull,
+      after: values.after,
+    },
+  });
+}
+
+export type TransferLine = TransferActor & {
+  siteId: string;
+  invoiceId: string;
+  amount: Prisma.Decimal;
+  idempotencyKey: string;
+  requestHash: string;
+  bookingDate: string;
+  reference: string;
+  fromFinancer?: boolean;
+  /** Throws to ask back before the line is written (unusual booking date). */
+  assertConfirmed?: (invoice: FreshInvoice) => void;
+};
+
+/**
+ * Books one manual transfer onto one invoice. The caller holds the finance settings and site locks, so the
+ * balance read here cannot change before the payment is written.
+ */
+export async function bookTransferLine(
+  tx: Prisma.TransactionClient,
+  line: TransferLine,
+): Promise<void> {
+  const { tenantId, siteId, invoiceId, amount } = line;
+  const fresh = await loadTransferInvoice(tx, tenantId, siteId, invoiceId);
+  assertInvoiceOpen(fresh.status);
+  const balance = assertTransferAmount(fresh, amount);
+  if (await hasUnfinishedPayment(tx, tenantId, invoiceId)) {
+    throw transferPaymentPending();
+  }
+  line.assertConfirmed?.(fresh);
+  const payment = await tx.payment.create({
+    data: {
+      tenant_id: tenantId,
+      invoice_id: invoiceId,
+      site_id: siteId,
+      legal_entity_id: fresh.legal_entity_id!,
+      recorded_by_user_id: line.userId,
+      status: PaymentStatus.SETTLED,
+      method: PaymentMethod.BANK_TRANSFER,
+      amount,
+      currency: 'EUR',
+      idempotency_key: line.idempotencyKey,
+      request_hash: line.requestHash,
+      from_financer: await isLoanInvoice(tx, tenantId, invoiceId, line),
+      transfer_date: new Date(line.bookingDate),
+      transfer_reference: line.reference,
+      // Status to restore when the transfer is reversed.
+      bank_reopen_status: fresh.status,
+    },
+  });
+  const remaining = balance.outstanding.minus(amount);
+  if (remaining.lte(0)) {
+    await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
+      id: invoiceId,
+      tenantId,
+      from: fresh.status,
+      to: InvoiceStatus.PAID,
+      conflictMessage: 'Invoice was already transitioned by another request',
+    });
+  }
+  await auditTransferPayment(tx, line, payment.id, AuditLogAction.CREATE, {
+    before: null,
+    after: {
+      invoice_id: invoiceId,
+      method: PaymentMethod.BANK_TRANSFER,
+      source: 'MANUAL_TRANSFER',
+      status: PaymentStatus.SETTLED,
+      amount: amount.toFixed(2),
+      transfer_date: line.bookingDate,
+      transfer_reference: line.reference,
+      outstanding_after: Prisma.Decimal.max(0, remaining).toFixed(2),
+    },
+  });
+}

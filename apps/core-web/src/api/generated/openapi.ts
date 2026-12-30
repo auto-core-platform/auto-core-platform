@@ -16285,6 +16285,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/customers/{customerId}/transfer-payments/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open invoices of a customer that a bank transfer can be split over (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CustomerTransferPaymentsController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customerId}/transfer-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record one bank transfer of a customer on several open invoices (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CustomerTransferPaymentsController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sites/{siteId}/cash-registers/{registerId}/outage-report": {
         parameters: {
             query?: never;
@@ -37062,6 +37096,11 @@ export interface components {
             bookable: boolean;
             /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
             parts: components["schemas"]["LeavePreviewPartDto"][];
+            /**
+             * @description First year of the range without any holiday at the charged site: holidays then count as leave.
+             * @example null
+             */
+            missingHolidayYear: number | null;
         };
         LeavePlannedOrderDto: {
             /** Format: uuid */
@@ -40646,6 +40685,50 @@ export interface components {
         CancelFiscalReceiptDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CustomerTransferCandidateDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** Format: date */
+            dueDate: string;
+            outstanding: string;
+        };
+        CustomerTransferCandidatesDto: {
+            /** @description Oldest due date first. */
+            items: components["schemas"]["CustomerTransferCandidateDto"][];
+        };
+        TransferAllocationDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+        };
+        RecordCustomerTransferDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+            /** @description Share per invoice; the shares add up to `amount`. */
+            allocations: components["schemas"]["TransferAllocationDto"][];
+            /** @description Book although the date raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
+        };
+        CustomerTransferResultDto: {
+            /** @description Invoices that got a payment. */
+            invoiceIds: string[];
         };
         RegisterOutageReportDto: {
             /** @description When it was reported by hand in FinanzOnline. Without it ACP reports through the provider. */
@@ -72590,6 +72673,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerTransferPaymentsController_candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerTransferCandidatesDto"];
+                };
+            };
+        };
+    };
+    CustomerTransferPaymentsController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCustomerTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerTransferResultDto"];
                 };
             };
         };

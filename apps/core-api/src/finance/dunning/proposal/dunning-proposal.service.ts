@@ -34,7 +34,10 @@ export class DunningProposalService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Read-only: computes the proposal for one legal entity on the Vienna reference day. Writes nothing. */
+  /**
+   * Read-only: computes the proposal for one legal entity on the Vienna reference day, limited to the caller's sites
+   * like the open items. Writes nothing.
+   */
   async propose(
     query: DunningProposalQueryDto,
     now: Date = new Date(),
@@ -45,6 +48,11 @@ export class DunningProposalService {
       select: { id: true },
     });
     if (!legalEntity) throw new NotFoundException();
+    const siteIds = await loadMemberSiteIds(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
 
     const today = viennaToday(now);
     const ctx = await loadDunningContext(this.prisma, tenantId, today);
@@ -56,6 +64,7 @@ export class DunningProposalService {
       tenantId,
       legalEntityId: legalEntity.id,
       today,
+      siteIds,
     });
     const { positions, missing } = evaluateInvoices(rows, ctx);
     const excludedInvoices = new Set(query.excludeInvoiceIds ?? []);
@@ -72,7 +81,7 @@ export class DunningProposalService {
     const customerIds = notices.map((notice) => notice.customerId);
     const [labels, credit] = await Promise.all([
       loadCustomerLabels(this.prisma, tenantId, customerIds),
-      this.customersWithCredit(tenantId, customerIds),
+      this.customersWithCredit(tenantId, siteIds, customerIds),
     ]);
     return {
       ...base,
@@ -159,12 +168,14 @@ export class DunningProposalService {
   /** Hint only: customers with an overpayment (negative signed balance); never offset. */
   private async customersWithCredit(
     tenantId: string,
+    siteIds: readonly string[],
     customerIds: readonly string[],
   ): Promise<Set<string>> {
     if (customerIds.length === 0) return new Set();
     const invoices = await this.prisma.invoice.findMany({
       where: {
         tenant_id: tenantId,
+        site_id: { in: [...siteIds] },
         customer_id: { in: [...customerIds] },
         status: { in: [...OPEN_CAPABLE, InvoiceStatus.PAID] },
       },

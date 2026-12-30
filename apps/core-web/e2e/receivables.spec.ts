@@ -356,6 +356,66 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page.getByText('RE-1001')).toHaveCount(0)
   })
 
+  test('WHEN one payment is recorded for three invoices of a customer THEN each balance drops by its share', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const rows: Row[] = [
+      row('inv-6', 'RE-2001', CUSTOMER_A, 'Muster GmbH', 'DAYS_91_PLUS', '300.00', 120),
+      row('inv-7', 'RE-2002', CUSTOMER_A, 'Muster GmbH', 'DAYS_31_60', '200.00', 40),
+      row('inv-8', 'RE-2003', CUSTOMER_A, 'Muster GmbH', 'DAYS_1_30', '100.00', 10),
+    ]
+    await mockReceivables(page, { rows })
+    const bodies: Array<{ amount: string; allocations: Array<{ invoiceId: string; amount: string }> }> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}/transfer-payments/candidates`), (route) =>
+      route.fulfill({
+        json: {
+          items: rows.map((item) => ({ invoiceId: item.id, invoiceNumber: item.invoiceNumber, dueDate: item.dueDate, outstanding: item.outstanding })),
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}/transfer-payments`), (route) => {
+      const body = route.request().postDataJSON() as (typeof bodies)[number]
+      bodies.push(body)
+      // The stand-in books the shares; like the API, its list then holds only what is still open.
+      for (const share of body.allocations) {
+        const index = rows.findIndex((candidate) => candidate.id === share.invoiceId)
+        const rest = Number(rows[index].outstanding) - Number(share.amount)
+        if (rest > 0) rows[index].outstanding = rest.toFixed(2)
+        else rows.splice(index, 1)
+      }
+      return route.fulfill({ status: 201, json: { invoiceIds: body.allocations.map((share) => share.invoiceId) } })
+    })
+
+    await page.goto(`/finance/receivables?customerId=${CUSTOMER_A}`)
+    await expect(page.getByText('RE-2001').first()).toBeVisible()
+    await page.getByRole('button', { name: t.customerPayment.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: deFinance.settlement.transfer.amount }).fill('550,00')
+    await dialog.getByRole('textbox', { name: deFinance.settlement.transfer.reference, exact: false }).fill('Sammelzahlung')
+    await expect(dialog.getByRole('textbox', { name: /RE-2001/ })).toHaveValue('300,00')
+    await expect(dialog.getByRole('textbox', { name: /RE-2002/ })).toHaveValue('200,00')
+    await expect(dialog.getByRole('textbox', { name: /RE-2003/ })).toHaveValue('50,00')
+    const submit = dialog.getByRole('button', { name: deFinance.settlement.transfer.submit })
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    const scroll = await dialog.evaluate((element) => ({ width: element.scrollWidth, client: element.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await attach(page, testInfo, 'receivables-customer-payment-dialog-de-375')
+
+    await submit.click()
+    await expect(dialog).toBeHidden()
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0].amount).toBe('550.00')
+    // THEN the two oldest are paid and gone, and the third keeps 50,00.
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('50,00')
+    await expect(page.getByText('RE-2001')).toHaveCount(0)
+    await expect(page.getByText('RE-2002')).toHaveCount(0)
+    await expect(page.getByText('RE-2003').first()).toBeVisible()
+    await page.getByText('RE-2003').first().scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'receivables-customer-payment-booked-de-375')
+  })
+
   test('downloads the statement of a customer from the customers tab on a phone', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockReceivables(page)

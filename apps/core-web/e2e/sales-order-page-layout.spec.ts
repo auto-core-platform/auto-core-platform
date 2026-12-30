@@ -10,6 +10,7 @@ import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import { expectBarButtonHeight } from './utils/bar-button'
 
 /** AUT-4719: the lines start high, the context stands beside them, and "⋯" holds every step but the next one. */
 
@@ -111,6 +112,7 @@ for (const { look, dark, rootFont, customer } of [
     await expect(recordPage.back).toHaveAttribute('href', '/sales-orders')
     const { facts } = recordPage
     await expect(facts.getByRole('term')).toHaveText([detail.customer, detail.vehicle])
+    if (rootFont === '16px') await expectBarButtonHeight(recordPage.mainAction)
     await expectNoPageScroll(page)
     expect(await controlsShorterThan44(recordPage.header)).toEqual([])
     expect(await controlsShorterThan44(facts)).toEqual([])
@@ -292,7 +294,7 @@ test('WHEN sending or rejecting a quote is called off THEN the focus returns to 
 
 test('WHEN the invoice is not possible yet THEN the reason is readable with the menu closed', async ({ page }, testInfo) => {
   await openPage(page, 390, 844, { ...base, items: [], total_amount: '0.00' })
-  await expect(page.locator('#sales-order-main-action-reason')).toHaveText(detail.next.reason.noItems)
+  await expect(page.getByTestId('document-totals').getByTestId('disabled-reason')).toHaveText(detail.next.reason.noItems)
   const recordPage = new RecordPagePOM(page)
   await recordPage.expectBlocked('salesOrder.createInvoice', detail.next.reason.noItems)
   await recordPage.step('salesOrder.cancel')
@@ -310,6 +312,7 @@ for (const { name, order } of [
     await openPage(page, 1440, 900, order)
     // At most one next step is filled; a cancelled order has none.
     await expect(filled(page)).toHaveCount(name === 'cancelled' ? 0 : 1)
+    if (name !== 'cancelled') await expectBarButtonHeight(new RecordPagePOM(page).mainAction)
     await expect(page.getByRole('button', { name: detail.partiesChange })).toHaveCount(name === 'quote' ? 1 : 0)
     if (name === 'cancelled') {
       await expect(async () => {

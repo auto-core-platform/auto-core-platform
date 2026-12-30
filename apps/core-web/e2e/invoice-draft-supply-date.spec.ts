@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
+import { heightOf } from './utils/height-of'
+import { openDraftFields, trackAutosave } from './utils/invoice-draft'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
@@ -78,6 +81,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
       const { patches, errors } = await mockDraftApi(page, locale)
       const copy = locale === 'de' ? deSales : enSales
       await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+      await openDraftFields(page, copy)
       const field = page.getByLabel(copy.invoices.draft.supplyDate, { exact: true })
 
       // Prefilled with the invoice date while nothing is stored.
@@ -87,12 +91,14 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
       expect(patches.at(-1)).toMatchObject({ supplyDateFrom: '2026-08-30', supplyDateTo: null })
 
       await page.reload()
-      await expect(page.getByLabel(copy.invoices.draft.supplyDate, { exact: true })).toHaveValue('30.08.2026')
-      if (width < 600) {
-        const box = (await page.getByLabel(copy.invoices.draft.supplyDate, { exact: true }).boundingBox())!
+      await openDraftFields(page, copy)
+      await expect(new RecordPagePOM(page).facts).toContainText('30.08.2026')
+      await expect(field).toHaveValue('30.08.2026')
+      await expect(async () => {
+        const box = (await field.boundingBox())!
         expect(box.x + box.width).toBeLessThanOrEqual(width)
-        expect(box.height).toBeGreaterThanOrEqual(44)
-      }
+        expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)
+      }).toPass({ timeout: 10_000 })
       expect(errors).toEqual([])
       await testInfo.attach(`invoice-draft-supply-date-saved-after-reload-${locale}-${width}`, {
         body: await page.screenshot(),
@@ -103,13 +109,18 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
 
   test('WHEN the supply end is before the start THEN an error shows and nothing is sent', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const autosaveDelayPassed = await trackAutosave(page)
     const { patches } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+    await openDraftFields(page, deSales)
 
     await page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true }).fill('20.09.2026')
 
     await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.supplyRangeInvalid })).toBeVisible()
-    await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+    await new RecordPagePOM(page).expectBlocked('invoice.finalize', deSales.invoices.draft.blockReason.supplyRange)
+    // Only here it can be put right, so the fields cannot be closed.
+    await expect(page.getByRole('button', { name: deSales.orders.detail.partiesClose, exact: true })).toBeDisabled()
+    await autosaveDelayPassed()
     expect(patches).toEqual([])
     await testInfo.attach('invoice-draft-supply-range-invalid-de-375', {
       body: await page.screenshot(),
@@ -119,8 +130,10 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
 
   test('WHEN the end is typed before the start THEN no request and no toast appear, and the corrected period is saved', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const autosaveDelayPassed = await trackAutosave(page)
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+    await openDraftFields(page, deSales)
 
     const from = page.getByLabel(deSales.invoices.draft.supplyDate, { exact: true })
     const to = page.getByLabel(deSales.invoices.draft.supplyDateTo, { exact: true })
@@ -131,7 +144,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await to.pressSequentially('01.11.2026')
 
     await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.supplyRangeInvalid })).toBeVisible()
-    await page.waitForTimeout(2000)
+    await autosaveDelayPassed()
     expect(patches.filter((patch) => patch.supplyDateTo === '2026-11-01')).toEqual([])
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     expect(errors).toEqual([])
@@ -148,15 +161,16 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
 
   test('WHEN the due date is before the issue day (today) THEN a field error shows, issuing is disabled with its reason and nothing is sent', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const autosaveDelayPassed = await trackAutosave(page)
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+    await openDraftFields(page, deSales)
 
     await page.getByLabel(deSales.invoices.draft.dueDate, { exact: true }).fill('01.09.2026')
 
     await expect(page.getByRole('alert').filter({ hasText: deSales.invoices.draft.dueBeforeInvoiceDate })).toBeVisible()
-    await expect(page.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
-    await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.invoices.draft.blockReason.dueBeforeDate)
-    await page.waitForTimeout(2000)
+    await new RecordPagePOM(page).expectBlocked('invoice.finalize', deSales.invoices.draft.blockReason.dueBeforeDate)
+    await autosaveDelayPassed()
     expect(patches.filter((patch) => 'dueDate' in patch)).toEqual([])
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
     expect(errors).toEqual([])
@@ -173,15 +187,17 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
       const copy = locale === 'de' ? deSales : enSales
       await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
 
-      await expect(page.getByTestId('invoice-draft-date')).toHaveText(copy.invoices.draft.setOnIssue)
+      const recordPage = new RecordPagePOM(page)
+      await expect(recordPage.facts).toContainText(copy.invoices.draft.dueByTerms)
+      await openDraftFields(page, copy)
+      await expect(page.getByTestId('invoice-draft-date')).toHaveText(`${copy.invoices.draft.invoiceDate}${copy.invoices.draft.setOnIssue}`)
       await expect(page.getByLabel(copy.invoices.draft.invoiceDate, { exact: true })).toHaveCount(0)
       const dueDate = page.getByLabel(copy.invoices.draft.dueDate, { exact: true })
       await expect(dueDate).toHaveValue('')
-      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
+      await expect(await recordPage.step('invoice.finalize')).toBeEnabled()
       const hint = page.getByRole('button', { name: copy.invoices.draft.dueDateHintLabel })
-      const box = (await hint.boundingBox())!
-      expect(box.height).toBeGreaterThanOrEqual(44)
-      expect(box.width).toBeGreaterThanOrEqual(44)
+      await expect.poll(heightOf(hint)).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => Math.round((await hint.boundingBox())?.width ?? 0)).toBeGreaterThanOrEqual(44)
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
       expect(patches.filter((patch) => 'dueDate' in patch)).toEqual([])
       expect(errors).toEqual([])
@@ -196,6 +212,7 @@ test.describe('Invoice draft supply date (AUT-1609)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { patches, errors } = await mockDraftApi(page, 'de')
     await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+    await openDraftFields(page, deSales)
     const dueDate = page.getByLabel(deSales.invoices.draft.dueDate, { exact: true })
 
     // Relative to the clock: a due date over a year ahead is refused (AUT-3328).

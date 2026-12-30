@@ -33,6 +33,10 @@ When bank reconciliation is on for the tenant, **Match in bank reconciliation** 
 Credit notes and payments are not listed here as their own overdue documents. They reduce **Open**. A row is overdue only after its due date; otherwise **Days overdue** is a dash and the age is **Not due**.
 </Warning>
 
+## One payment for several invoices
+
+When a customer transfers one amount for several invoices, choose **Record payment**: in the customer's row on the **Customers** tab, or above the list when it is filtered to one customer (also via Ctrl+K). Enter **Amount (EUR)**, **Date** and **Reference** once. ACP proposes the split, oldest due date first; you can change the shares. **Record** is available once the shares add up to the amount. All shares are booked or none. The invoices of the active location are offered. Reverse a single share on its invoice if needed.
+
 ## Customers
 
 Columns: **Customer**, **Invoices**, **Oldest due date**, **Overdue**, **Total open**.
