@@ -2626,6 +2626,12 @@
       "customers": "Kunden"
     },
     "export": "CSV exportieren",
+    "statement": {
+      "action": "Kontoauszug",
+      "failed": "Der Kontoauszug konnte nicht erstellt werden.",
+      "none": "Für diesen Kunden gibt es keinen Kontoauszug.",
+      "allOpenNote": "Kontoauszug enthält alle offenen Rechnungen."
+    },
     "exportFailed": "Export fehlgeschlagen.",
     "summaryFailed": "Summen konnten nicht geladen werden.",
     "bankLink": "Im Bankabgleich zuordnen",
@@ -2681,7 +2687,11 @@
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
       "dunning": "Mahnung",
-      "flag": "Kennzeichen"
+      "flag": "Kennzeichen",
+      "invoiceDate": "Rechnungsdatum",
+      "gross": "Rechnungsbetrag",
+      "paid": "Bezahlt",
+      "lastPaymentDate": "Letzte Zahlung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2769,7 +2779,8 @@
       },
       "blockExists": "Andere Mahnsperre aktiv. Ersetzen? Sie endet dann mit dem Kennzeichen.",
       "replaceBlock": "Sperre ersetzen"
-    }
+    },
+    "ofGross": "von {{amount}}"
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

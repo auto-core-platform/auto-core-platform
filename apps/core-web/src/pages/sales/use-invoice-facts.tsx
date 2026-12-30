@@ -56,17 +56,20 @@ function DueDate({ invoice }: { invoice: Invoice }) {
   return <span className={getInvoiceOverdueDays(invoice) > 0 ? 'text-destructive' : undefined}>{formatDateShort(invoice.due_date)}</span>
 }
 
-/** Who, which car, from which order, and until when. */
+/** Who, which car, from which order, and until when. On a phone the due date counts while money is open, the car afterwards. */
 export function useInvoiceFacts(invoice: Invoice, workshopOrderNumber: string | undefined): (PageFact | null)[] {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const order = useOriginOrder(invoice, workshopOrderNumber)
   const { vehicle } = invoice
+  const isOpen = isSettleableStatus(invoice.status) && Number(invoice.outstanding_amount ?? 0) > 0
   return [
     {
       id: 'customer',
       label: t('invoices.detail.customer'),
-      value: [invoiceCustomerName(invoice), invoice.customer.phone].filter(Boolean).join(' · '),
+      value: invoiceCustomerName(invoice),
+      detail: invoice.customer.phone,
+      important: true,
       to: can(access, 'customer.read') ? at(APP_ROUTE_PATHS.customerDetail, invoice.customer_id) : null,
     },
     vehicle
@@ -75,9 +78,10 @@ export function useInvoiceFacts(invoice: Invoice, workshopOrderNumber: string | 
           label: t('invoices.detail.vehicle'),
           value: [vehicle.plate, formatMakeModel(vehicle.make, vehicle.model)].filter(Boolean).join(' · '),
           to: can(access, 'vehicle.read') ? at(APP_ROUTE_PATHS.vehicleDetail, invoice.vehicle_id ?? vehicle.id) : null,
+          important: !isOpen,
         }
       : null,
     order,
-    { id: 'due', label: t('invoices.detail.dueDate'), value: <DueDate invoice={invoice} /> },
+    { id: 'due', label: t('invoices.detail.dueDate'), value: <DueDate invoice={invoice} />, important: isOpen },
   ]
 }

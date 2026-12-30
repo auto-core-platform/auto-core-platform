@@ -17,7 +17,13 @@ import { customerColumns, invoiceColumns } from './receivables-columns'
 import { useReceivableFlags } from './use-receivable-flags'
 
 const PAGE_SIZE = 50
-const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
+const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding', 'invoiceNumber', 'customer'])
+
+/** Filters that hide some open invoices of a listed customer; the statement still shows all of them. */
+function narrowsInvoices(filter: ReceivablesFilter): boolean {
+  // Customer and customer type only choose rows, never invoices of a row.
+  return hasReceivablesFilter({ ...filter, customerId: undefined, customerType: undefined })
+}
 
 type ListQuery = {
   isPending: boolean
@@ -112,18 +118,21 @@ export function ReceivableCustomersTable({
   const list = useReceivableCustomers(filter, queryParams.sortDirection)
   const columns = useMemo(() => customerColumns(t), [t])
   return (
-    <DataTable
-      columns={columns}
-      data={list.rows}
-      {...listTableProps(list.query, list.queryKey, list.rows.length)}
-      saveViewTitle={t('receivables.saveViewTitle')}
-      enableCsvExport={false}
-      hideSearch
-      emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
-      rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
-      {...tableState}
-      // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
-      globalFilter=''
-    />
+    <div className='space-y-2'>
+      {narrowsInvoices(filter) ? <p className='text-sm text-muted-foreground'>{t('receivables.statement.allOpenNote')}</p> : null}
+      <DataTable
+        columns={columns}
+        data={list.rows}
+        {...listTableProps(list.query, list.queryKey, list.rows.length)}
+        saveViewTitle={t('receivables.saveViewTitle')}
+        enableCsvExport={false}
+        hideSearch
+        emptyStateMessage={hasReceivablesFilter(filter) ? t('receivables.emptyFiltered') : t('receivables.empty')}
+        rowBehaviour={{ onRowClick: (row) => onOpenCustomerInvoices(row.customerId) }}
+        {...tableState}
+        // The URL `search` belongs to the page's search box; the table must not offer a second reset for it.
+        globalFilter=''
+      />
+    </div>
   )
 }

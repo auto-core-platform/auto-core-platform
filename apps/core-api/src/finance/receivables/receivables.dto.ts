@@ -161,7 +161,13 @@ class ReceivablesPagedQueryDto extends ReceivablesFilterQueryDto {
 
 export class ListReceivablesQueryDto extends ReceivablesPagedQueryDto {
   @ApiPropertyOptional({
-    enum: ['dueDate', 'daysOverdue', 'outstanding'],
+    enum: [
+      'dueDate',
+      'daysOverdue',
+      'outstanding',
+      'invoiceNumber',
+      'customer',
+    ],
     default: 'dueDate',
   })
   @IsOptional()

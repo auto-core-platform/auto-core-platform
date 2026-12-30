@@ -11,6 +11,8 @@ import { ReceivablesController } from './receivables/receivables.controller.js';
 import { ReceivablesService } from './receivables/receivables.service.js';
 import { ReceivableFlagController } from './receivables/receivable-flag.controller.js';
 import { ReceivableFlagService } from './receivables/receivable-flag.service.js';
+import { CustomerStatementController } from './receivables/statement/customer-statement.controller.js';
+import { CustomerStatementService } from './receivables/statement/customer-statement.service.js';
 import { VehicleDepositsService } from './receivables/vehicle-deposits.service.js';
 import { CustomerAdvancesService } from './receivables/customer-advances.service.js';
 import { DunningEnabledGuard } from './dunning/dunning-enabled.guard.js';
@@ -54,6 +56,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningNoticePdfController,
     ReceivablesController,
     ReceivableFlagController,
+    CustomerStatementController,
     DashboardRevenueController,
     PaymentJournalController,
     RecapitulativeStatementController,
@@ -72,6 +75,7 @@ import { DashboardRevenueService } from './dashboard-revenue/dashboard-revenue.s
     DunningEnabledGuard,
     ReceivablesService,
     ReceivableFlagService,
+    CustomerStatementService,
     VehicleDepositsService,
     CustomerAdvancesService,
     DashboardRevenueService,

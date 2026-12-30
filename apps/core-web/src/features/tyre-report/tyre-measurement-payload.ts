@@ -37,11 +37,16 @@ export function newWheel(position: Wheel['position'], initial?: Measurement): Wh
 }
 
 /** The set's season is inherited by every wheel; a caller can propose one (mounted set, else calendar), else the last measurement does. Without any, the form asks. */
-export function getInitialFormValues(initial?: Measurement, season?: Season, suggestedSeason?: Season): TyreMeasurementValues {
+export function getInitialFormValues(
+  initial?: Measurement,
+  season?: Season,
+  suggestedSeason?: Season,
+  positions: readonly Wheel['position'][] = POSITIONS,
+): TyreMeasurementValues {
   return {
     weightClass: initial?.weightClass ?? 'UP_TO_3500_KG',
     season: season ?? suggestedSeason ?? initial?.wheels[0]?.season ?? '',
-    wheels: POSITIONS.map((position) => newWheel(position, initial)),
+    wheels: positions.map((position) => newWheel(position, initial)),
   }
 }
 

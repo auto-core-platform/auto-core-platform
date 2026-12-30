@@ -263,7 +263,7 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
     await new RecordPagePOM(page).run('invoice.createCreditNote');
-    await page.getByRole('combobox').click();
+    await page.getByRole('dialog').getByRole('combobox').click();
     await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
     await page.locator('table input').fill('0,25');
 
@@ -456,7 +456,7 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
     await new RecordPagePOM(page).run('invoice.createCreditNote');
-    await page.getByRole('combobox').click();
+    await page.getByRole('dialog').getByRole('combobox').click();
     await page
       .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
       .click();
@@ -892,7 +892,7 @@ test.describe('Credit notes UI', () => {
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
       await new RecordPagePOM(page).run('invoice.createCreditNote');
-      await page.getByRole('combobox').click();
+      await page.getByRole('dialog').getByRole('combobox').click();
       await page
         .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
         .click();

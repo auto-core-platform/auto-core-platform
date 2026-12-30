@@ -166,6 +166,13 @@
     "pendingPhoto": "Please wait until the tyre photos have uploaded.",
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
     "includeSpare": "Record spare wheel",
+    "wheelCount": {
+      "label": "Number of wheels",
+      "option": "{{value}} wheels",
+      "axle": "Which axle",
+      "front": "Front",
+      "rear": "Rear"
+    },
     "invalidField": "Please check this value.",
     "treadRequired": "Enter tread depth",
     "treadNotNumber": "Enter a number, e.g. 6.5",
@@ -241,7 +248,12 @@
     "treadHigh": "Over 12 mm: please check",
     "unevenWear": "Uneven wear",
     "footnote": "Rated by the lowest measured tread depth per wheel.",
-    "changeDetails": "change"
+    "changeDetails": "change",
+    "seasonMismatch": {
+      "title": "Season differs",
+      "useSet": "Save as {{season}}",
+      "keep": "Keep wheel season"
+    }
   },
   "board": {
     "title": "Workshop Board",

@@ -4,6 +4,7 @@ import { useLayoutEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequirePermission } from '@/access/RequirePermission'
+import { formatDateShort } from '@/lib/format'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
@@ -192,6 +193,49 @@ describe('ReceivablesPage', () => {
     expect(credits[1]).not.toHaveTextContent('Auszahlung offen')
   })
 
+  it('AUT-4212 shows the invoice amount under a partly paid or credited open amount only', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        invoice('paid', { gross: '1200.00', paid: '500.00' }),
+        invoice('credited', { gross: '900.00', credited: '200.00' }),
+        invoice('unpaid', { gross: '700.00' }),
+      ]) as never,
+    )
+    renderPage()
+
+    const lines = await screen.findAllByTestId('receivable-of-gross')
+    expect(lines.map((line) => line.textContent?.replace(/\s/g, ' '))).toEqual(['von € 1.200,00', 'von € 900,00'])
+  })
+
+  it('AUT-4212 turns on invoice date, invoice amount, paid and last payment from the columns menu', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([invoice('a', { gross: '1200.00', paid: '500.00', lastPaymentDate: '2026-11-25' })]) as never,
+    )
+    renderPage()
+    await screen.findByText('RE-a')
+    const names = [t.columns.invoiceDate, t.columns.gross, t.columns.paid, t.columns.lastPaymentDate]
+    for (const name of names) expect(screen.queryByRole('columnheader', { name })).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: deCommon.dataTable.columns }), { button: 0 })
+    for (const name of names) fireEvent.click(await screen.findByRole('menuitemcheckbox', { name }))
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+
+    for (const name of names) expect(await screen.findByRole('columnheader', { name })).toBeInTheDocument()
+    expect(screen.getByText(formatDateShort('2026-11-02'))).toBeInTheDocument()
+    expect(screen.getByText(formatDateShort('2026-11-25'))).toBeInTheDocument()
+    expect(screen.getByText(/^€\s500,00$/)).toBeInTheDocument()
+  })
+
+  it.each([
+    { column: 'invoiceNumber' as const, sortField: 'invoiceNumber' },
+    { column: 'customer' as const, sortField: 'customer' },
+  ])('AUT-4212 asks the server to sort by $sortField when its header is clicked', async ({ column, sortField }) => {
+    renderPage()
+    await screen.findByText('RE-a')
+    fireEvent.click(screen.getByRole('button', { name: t.columns[column] }))
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(`sortField=${sortField}&sortDirection=asc`))
+  })
+
   it('shows the header figures from /summary, not the sum of the loaded rows', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify(summaryOf('99999.00', '88888.00', 40)))),
@@ -275,6 +319,20 @@ describe('ReceivablesPage', () => {
     await waitFor(() => expect(fetchCursorListPage).toHaveBeenCalledTimes(2))
     expect(vi.mocked(fetchCursorListPage).mock.calls[1][2]).toEqual({ expectedScopeDigest: 'tenant-b' })
     expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
+  })
+
+  it('AUT-4210 offers the statement per row of the customer tab and says it holds all open invoices', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        { customerId: CUSTOMER_ID, customerName: 'Muster GmbH', openTotal: '700.00', overdueTotal: '700.00', oldestDueDate: null, invoiceCount: 1 },
+      ]) as never,
+    )
+    renderPage('/finance/receivables?tab=customers')
+    expect(await screen.findByRole('button', { name: t.statement.action })).toBeInTheDocument()
+    expect(screen.queryByText(t.statement.allOpenNote)).not.toBeInTheDocument()
+    cleanup()
+    renderPage('/finance/receivables?tab=customers&overdueOnly=true')
+    expect(await screen.findByText(t.statement.allOpenNote)).toBeInTheDocument()
   })
 
   it('AUT-2932 writes the typed search into the URL, list, summary and CSV', async () => {

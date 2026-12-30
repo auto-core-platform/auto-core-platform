@@ -289,11 +289,11 @@ test.describe('Stored sales order as a compact table (AUT-3375)', () => {
     await testInfo.attach('sales-order-detail-table-de-768', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('WHEN an order opens at 390x844 THEN the lines stay cards below a spaced header', async ({ page }, testInfo) => {
+  test('WHEN an order opens at 390x844 THEN the lines stay cards below a compact header', async ({ page }, testInfo) => {
     const problems = trackErrors(page)
     await openEditableOrder(page, 390, 844)
     await expect(page.getByRole('columnheader', { name: deSales.orders.create.columns.price })).toBeHidden()
-    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(16)
+    await expect.poll(() => gapBelowHeader(page)).toBeGreaterThanOrEqual(12)
     await expectNoPageScroll(page)
     expect(problems).toEqual([])
     await testInfo.attach('sales-order-detail-cards-de-390', { body: await page.screenshot(), contentType: 'image/png' })
