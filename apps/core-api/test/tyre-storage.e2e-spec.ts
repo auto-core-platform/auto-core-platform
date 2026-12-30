@@ -1552,6 +1552,26 @@ describe('Tyre storage (e2e)', () => {
       '/api/tyre-sets?condition=TOO_OLD&search=Condition',
     ).expect(200);
     expect(old.body.data).toEqual([]);
+    // The web list pages by cursor and shows the capped count next to it.
+    const scopeContext = (
+      await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+        .expect(200)
+    ).body.scopeContext as string;
+    const scoped = (path: string) =>
+      get(path).set(SCOPE_CONTEXT_HEADER, scopeContext).expect(200);
+    const cursor = await scoped(
+      '/api/tyre-sets?condition=LOW_TREAD&search=Condition&pagination=cursor',
+    );
+    expect(cursor.body.data.map((row: { id: string }) => row.id)).toEqual([
+      worn.id,
+    ]);
+    const count = await scoped(
+      '/api/tyre-sets/capped-count?condition=LOW_TREAD&search=Condition',
+    );
+    expect(count.body).toMatchObject({ count: 1 });
     await get('/api/tyre-sets?condition=BROKEN').expect(400);
   });
 
