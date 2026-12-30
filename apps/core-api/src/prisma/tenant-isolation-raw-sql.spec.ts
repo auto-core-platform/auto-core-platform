@@ -188,7 +188,6 @@ const approvedRawSql: Record<string, string[]> = {
   'workshop/workshop-task.helpers.ts': [
     'lockWorkshopRows:$queryRaw',
     'lockWorkshopRows:$queryRaw',
-    'lockWorkshopRows:$queryRaw',
   ],
 };
 
