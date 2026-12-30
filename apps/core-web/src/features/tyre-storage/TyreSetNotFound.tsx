@@ -1,12 +1,11 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 import { useTyreSetsElsewhere } from '@/api/tyre-storage-elsewhere'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import { Button } from '@/components/ui/button'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { NotFoundCard } from '@/pages/not-found/NotFoundCard'
 
 import { elsewhereSetLabel } from './tyre-set-elsewhere-label'
 
@@ -23,14 +22,13 @@ export function TyreSetNotFound({ id }: { id: string }) {
   const [row] = data?.data ?? []
 
   return (
-    <div className="space-y-3">
-      <h1 className="text-xl font-semibold">
-        {row ? t('tyreStorage.notFound.otherSite', { site: row.siteName }) : t('tyreStorage.notFound.title')}
-      </h1>
-      {row ? <p className="break-words text-sm">{elsewhereSetLabel(row)}</p> : null}
-      <Button variant="outline" asChild className="min-h-11">
-        <Link to={APP_ROUTE_PATHS.tyreStorage}>{t('tyreStorage.notFound.back')}</Link>
-      </Button>
+    <div className="flex justify-center py-8">
+      <NotFoundCard
+        title={row ? t('tyreStorage.notFound.otherSite', { site: row.siteName }) : t('tyreStorage.notFound.title')}
+        description={row ? elsewhereSetLabel(row) : ''}
+        backTo={APP_ROUTE_PATHS.tyreStorage}
+        backLabel={t('tyreStorage.notFound.back')}
+      />
     </div>
   )
 }

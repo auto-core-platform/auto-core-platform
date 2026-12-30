@@ -107,7 +107,7 @@ describe('TyreSetDetailPage', () => {
     state.isError = true
     state.error = { status: 404 }
     renderPage()
-    expect(await screen.findByRole('heading', { name: deInventory.tyreStorage.notFound.title })).toBeInTheDocument()
+    expect(await screen.findByText(deInventory.tyreStorage.notFound.title)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: deInventory.tyreStorage.notFound.back })).toHaveAttribute('href', '/workshop/tyre-storage')
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
     expect(screen.queryByText(/Ein unerwarteter Fehler/)).not.toBeInTheDocument()
@@ -118,7 +118,7 @@ describe('TyreSetDetailPage', () => {
     state.error = { status: 404 }
     state.elsewhere = [{ id: 'set-1', label: 'Winterreifen Octavia', siteName: 'Wien', status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: '02' }]
     renderPage()
-    expect(await screen.findByRole('heading', { name: 'Dieser Satz liegt in Wien' })).toBeInTheDocument()
+    expect(await screen.findByText('Dieser Satz liegt in Wien')).toBeInTheDocument()
     expect(screen.getByText('Winterreifen Octavia, RL-A · 02')).toBeInTheDocument()
     expect(screen.queryByText(deInventory.tyreStorage.notFound.title)).not.toBeInTheDocument()
     expect(useElsewhere).toHaveBeenLastCalledWith({ id: 'set-1' })
@@ -129,7 +129,7 @@ describe('TyreSetDetailPage', () => {
     state.error = { status: 404 }
     state.role = 'TECH'
     renderPage()
-    expect(await screen.findByRole('heading', { name: deInventory.tyreStorage.notFound.title })).toBeInTheDocument()
+    expect(await screen.findByText(deInventory.tyreStorage.notFound.title)).toBeInTheDocument()
     expect(useElsewhere).toHaveBeenLastCalledWith(null)
   })
 

@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchJsonWithAuth } from './api-error'
-import { tyreStorageKeys } from './tyre-storage'
 
 export type TyreSetsElsewhere = components['schemas']['TyreSetElsewhereResponseDto']
 export type TyreSetElsewhereRow = components['schemas']['TyreSetElsewhereRowDto']
@@ -14,10 +13,15 @@ export type TyreSetsElsewhereParams = {
   status?: string
 }
 
+/** Under the `tyre-sets` prefix, so every tyre set change refreshes it too. */
+export const tyreSetsElsewhereKeys = {
+  lookup: (params: TyreSetsElsewhereParams | null) => ['tyre-sets', 'elsewhere', params] as const,
+}
+
 /** Where matching sets lie at the caller's other sites (AUT-4189); `null` asks nothing. */
 export function useTyreSetsElsewhere(params: TyreSetsElsewhereParams | null) {
   return useQuery<TyreSetsElsewhere>({
-    queryKey: [...tyreStorageKeys.all, 'elsewhere', params],
+    queryKey: tyreSetsElsewhereKeys.lookup(params),
     enabled: params !== null,
     queryFn: () => {
       const query = new URLSearchParams()

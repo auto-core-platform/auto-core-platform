@@ -453,6 +453,12 @@ function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
   )
 }
 
+/** A missing set is final (AUT-4189); every other failure can be tried again. */
+function TyreSetDetailFailure({ id, error, onRetry }: { id: string | undefined; error: unknown; onRetry: () => void }) {
+  if (id && normalizeApiError(error)?.status === 404) return <TyreSetNotFound id={id} />
+  return <TyreSetDetailLoadError onRetry={onRetry} />
+}
+
 type TyreSetDetailViewProps = {
   tyreSet: TyreSet
   siteName: string | undefined
@@ -558,8 +564,7 @@ export default function TyreSetDetailPage() {
     return <LocaleBundleLoadFailed onRetry={retryInventoryLocale} />
   }
   if (isLoading) return <TyreSetDetailLoading />
-  if (id && normalizeApiError(error)?.status === 404) return <TyreSetNotFound id={id} />
-  if (isError || !tyreSet) return <TyreSetDetailLoadError onRetry={() => void refetch()} />
+  if (isError || !tyreSet) return <TyreSetDetailFailure id={id} error={error} onRetry={() => void refetch()} />
 
   return (
     <TyreSetDetailView
