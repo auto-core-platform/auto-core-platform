@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { can } from '@/access/access'
+import { can, type Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useDownPayments, type DownPayment, type DownPaymentSource } from '@/api/down-payments'
 import { Badge } from '@/components/ui/badge'
@@ -100,9 +100,17 @@ function requestLook(label: string, compact: boolean) {
   return compact ? { ...COMPACT_REQUEST, 'aria-label': label, title: label } : { className: 'min-h-11' }
 }
 
-/** The reason line belongs to the button, so it shows only where the button does. */
-function useShownReason(hasButton: boolean, blockedReason: string | undefined) {
-  return { id: useId(), text: hasButton ? blockedReason : undefined }
+/** The request action, published to Cmd+K; its reason line shows only where the button does. */
+function useRequestAction(canRequest: boolean, blockedReason: string | undefined, access: Access) {
+  const { t } = useTranslation('sales')
+  const [open, setOpen] = useState(false)
+  const reasonId = useId()
+  const action = useMemo(() => createDownPaymentRequestAction(t, blockedReason), [t, blockedReason])
+  const published = useMemo(() => (canRequest ? [action] : []), [action, canRequest])
+  const context = useMemo(() => ({ openRequest: () => setOpen(true) }), [])
+  usePublishPageActions(published, NO_RECORD, context, access)
+  const reason = canRequest && action.isAllowed(access) ? blockedReason : undefined
+  return { action, context, open, setOpen, reasonId, reason }
 }
 
 function DownPaymentsContent({ source, canRequest, heldDeposit, blockedReason, compact = false }: DownPaymentsCardProps) {
@@ -110,12 +118,8 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, blockedReason, c
   const access = useAccess()
   const allowed = can(access, 'invoice.read')
   const { data, error } = useDownPayments(source, allowed)
-  const [open, setOpen] = useState(false)
-  const action = useMemo(() => createDownPaymentRequestAction(t, blockedReason), [t, blockedReason])
-  const published = useMemo(() => (canRequest ? [action] : []), [action, canRequest])
-  const context = useMemo(() => ({ openRequest: () => setOpen(true) }), [])
-  usePublishPageActions(published, NO_RECORD, context, access)
-  const reason = useShownReason(canRequest && action.isAllowed(access), blockedReason)
+  const request = useRequestAction(canRequest, blockedReason, access)
+  const { action } = request
 
   // Beside a document an empty card needs at least its button.
   const mayRequest = canRequest && (!compact || action.isAllowed(access))
@@ -129,20 +133,20 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, blockedReason, c
           <RegistryActionButton
             action={action}
             record={NO_RECORD}
-            runContext={context}
+            runContext={request.context}
             access={access}
             {...requestLook(action.label, compact)}
-            aria-describedby={disabledReasonDescribedBy(reason.id, reason.text)}
+            aria-describedby={disabledReasonDescribedBy(request.reasonId, request.reason)}
           />
         ) : null}
       </SideCardHeader>
       <SideCardContent compact={compact} empty={data?.length === 0} className="space-y-2">
-        <DisabledReason id={reason.id} reason={reason.text} />
+        <DisabledReason id={request.reasonId} reason={request.reason} />
         <DownPaymentList payments={data} error={error} />
       </SideCardContent>
       <DownPaymentDialog
-        open={open}
-        onClose={() => setOpen(false)}
+        open={request.open}
+        onClose={() => request.setOpen(false)}
         source={source}
         heldDeposit={heldDeposit}
       />
