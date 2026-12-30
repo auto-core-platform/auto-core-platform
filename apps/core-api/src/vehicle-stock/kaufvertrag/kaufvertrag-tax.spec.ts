@@ -199,6 +199,15 @@ describe('Kaufvertrag tax figures (AUT-4789)', () => {
     expect(text).toContain('Differenzbesteuerung');
   });
 
+  it('waived margin scheme: states the VAT on the whole price', async () => {
+    const { vat } = await draftContract({
+      ...draftSale({ price: '18000', margin: true }),
+      margin_waived: true,
+    } as LoadedSale);
+
+    expect(vat).toEqual({ rate: '20', net: '15000.00', tax: '3000.00' });
+  });
+
   it('reads the tax case and rounding from the invoice when nothing was frozen', async () => {
     const { vat } = await draftContract({
       ...draftSale({ price: '30000' }),
