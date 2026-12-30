@@ -21,6 +21,7 @@ import {
   assertOrderLineSumWithinCapAfterAdd,
   toCapAmounts,
 } from './workshop-line-total-cap.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import {
   findTaskAndAssertEditable,
@@ -73,6 +74,8 @@ export async function reorderWorkshopTasks(
     throw new NotFoundException(`Workshop order ${orderId} not found`);
   }
   assertOrderEditable(order);
+  // The updates below follow the requested order, other writers lock the tasks by id.
+  await lockAllTasksOfOrder(tx, scope);
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
     select: { id: true },
