@@ -138,7 +138,9 @@ test.describe('Invoice and bank transaction are linked (AUT-2931)', () => {
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
 
       const link = page.getByTestId('invoice-payment-row').getByRole('link', { name: 'Bankabgleich' })
-      await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+      await expect(link).toBeVisible()
+      // 44px for a finger, less for a mouse at the desk.
+      if (width === 375) await expect.poll(async () => Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await link.click()
 
       await expect(page).toHaveURL(/status=MATCHED&tx=tx-matched/)

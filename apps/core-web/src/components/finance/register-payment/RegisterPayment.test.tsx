@@ -4,14 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
-import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
-import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
+import { useRegisterPayments } from '@/api/register-payments'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../../locales/de/finance.json'
-import { InvoiceRegisterReceipts } from './InvoiceRegisterReceipts'
-import { RegisterPaymentButton } from './RegisterPaymentButton'
-import { useRegisterInvoice } from './use-register-invoice'
-import { RegisterPaymentsCard } from './RegisterPaymentsCard'
+import { InvoicePaymentsOnPage } from '@/test/invoice-payments-on-page'
+import { RegisterPaymentRows } from './RegisterPaymentRows'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/lib/open-document', () => ({
@@ -101,7 +98,7 @@ function renderUi(ui: React.ReactElement) {
 }
 
 async function openDialog() {
-  renderUi(<RegisterPaymentButton siteId="site-1" invoiceId="inv-1" access={accessForRole('OWNER')} />)
+  renderUi(<InvoicePage />)
   fireEvent.click(await screen.findByRole('button', { name: text.take }))
   return screen.findByRole('button', { name: text.pay })
 }
@@ -189,7 +186,7 @@ describe('Kassieren dialog (AUT-4489)', () => {
 
   it('shows an empty state without a register', async () => {
     server.options = { ...options, registers: [] }
-    renderUi(<RegisterPaymentButton siteId="site-1" invoiceId="inv-1" access={accessForRole('OWNER')} />)
+    renderUi(<InvoicePage />)
 
     fireEvent.click(await screen.findByRole('button', { name: text.take }))
 
@@ -198,22 +195,10 @@ describe('Kassieren dialog (AUT-4489)', () => {
   })
 })
 
-/** The invoice page: the header actions and the receipts card, the status following the open balance. */
+/** The payments of the invoice page, the status following the open balance. */
 function InvoicePage() {
-  const access = accessForRole(role)
-  const data = useInvoiceSettlement('inv-1').data
-  const open = useRegisterInvoice('site-1', 'inv-1', access, data).outstanding
-  return (
-    <>
-      <InvoiceSettlementActions
-        invoiceId="inv-1"
-        invoiceStatus={open === '0.00' ? 'PAID' : 'ISSUED'}
-        access={access}
-        siteId="site-1"
-      />
-      <InvoiceRegisterReceipts settlement={data} siteId="site-1" invoiceId="inv-1" />
-    </>
-  )
+  const open = useRegisterPayments('site-1', 'inv-1').data?.outstanding
+  return <InvoicePaymentsOnPage status={open === '0.00' ? 'PAID' : 'ISSUED'} siteId="site-1" />
 }
 
 describe('receipt step without a TSE signature', () => {
@@ -312,7 +297,7 @@ describe('register receipts of an invoice (AUT-4489)', () => {
     server.entries = [payment]
     renderUi(
       <>
-        <RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />
+        <RegisterPaymentRows siteId="site-1" invoiceId="inv-1" />
         <Palette />
       </>,
     )
@@ -328,7 +313,7 @@ describe('register receipts of an invoice (AUT-4489)', () => {
     server.entries = [payment, { ...payment, id: 'mov-0', number: 6 }]
     renderUi(
       <>
-        <RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />
+        <RegisterPaymentRows siteId="site-1" invoiceId="inv-1" />
         <Palette />
       </>,
     )
@@ -340,7 +325,7 @@ describe('register receipts of an invoice (AUT-4489)', () => {
   it('corrects an entry only with a reason', async () => {
     server.entries = [payment]
     server.paid = { ...payment, id: 'mov-2', number: 8, isCorrection: true }
-    renderUi(<RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />)
+    renderUi(<RegisterPaymentRows siteId="site-1" invoiceId="inv-1" />)
 
     fireEvent.click(await screen.findByRole('button', { name: text.correct }))
     const book = screen.getByRole('button', { name: text.confirmCorrect })
@@ -354,7 +339,7 @@ describe('register receipts of an invoice (AUT-4489)', () => {
 
   it('offers no second correction', async () => {
     server.entries = [{ ...payment, corrected: true }]
-    renderUi(<RegisterPaymentsCard siteId="site-1" invoiceId="inv-1" />)
+    renderUi(<RegisterPaymentRows siteId="site-1" invoiceId="inv-1" />)
 
     expect(await screen.findByText(new RegExp(text.list.corrected))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: text.correct })).not.toBeInTheDocument()

@@ -1,15 +1,17 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import InvoiceDetailPage from './InvoiceDetailPage'
 import { deSales } from '@/test/de-sales'
 import enSales from '../../../../../locales/en/sales.json' with { type: 'json' }
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { changeUiLanguage } from '@/lib/i18n'
-import { formatCurrency } from '@/lib/format'
+import { findPageStep, runPageStep } from '@/test/page-steps'
+import { formatCurrency, formatPercent } from '@/lib/format'
 import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import type { Invoice } from '@/api/types'
@@ -40,7 +42,7 @@ vi.mock('@/hooks/usePdfDownload', () => ({
   },
 }))
 
-vi.mock('@/api/sales')
+vi.mock('@/api/sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/sales')>()), useInvoice: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockActiveRole) }))
 vi.mock('@/api/useCreditNotes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/useCreditNotes')>()
@@ -70,11 +72,9 @@ vi.mock('@/api/sites', () => ({
   useMySites: () => ({ data: mockSites }),
   useSetActiveSite: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
 }))
-vi.mock('@/api/useInvoiceSettlement', () => ({
+vi.mock('@/api/useInvoiceSettlement', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/useInvoiceSettlement')>()),
   useInvoiceSettlement: (invoiceId: string | undefined) => mockUseInvoiceSettlement(invoiceId),
-  useRecordSettlement: () => ({ mutate: vi.fn(), isPending: false }),
-  useReconcileSettlement: () => ({ mutate: vi.fn(), isPending: false }),
-  useCancelFiscalReceipt: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -133,6 +133,11 @@ function makeCreditNote(
   }
 }
 
+function Address() {
+  const { pathname, search } = useLocation()
+  return <div>{pathname + search}</div>
+}
+
 function renderPage(invoice: Invoice) {
   asMock(salesApi.useInvoice).mockReturnValue({
     data: invoice,
@@ -147,6 +152,7 @@ function renderPage(invoice: Invoice) {
         <Routes>
           <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
           <Route path="/sales/invoices/:id/edit" element={<div>Draft editor</div>} />
+          <Route path="/settings/audit-logs" element={<Address />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -209,13 +215,11 @@ describe('InvoiceDetailPage download action', () => {
     })
     renderPage(invoice)
 
-    const downloadButton = screen.getByRole('button', { name: deSales.invoices.detail.downloadPdf })
-    expect(downloadButton).toBeInTheDocument()
-    expect(downloadButton).not.toBeDisabled()
+    expect(await findPageStep(ENTITY_ACTION_IDS.invoiceDownloadPdf)).not.toHaveAttribute('aria-disabled')
     expect(screen.queryByRole('button', { name: /print/i })).not.toBeInTheDocument()
 
-    fireEvent.click(downloadButton)
-    expect(mockDownload).toHaveBeenCalledTimes(1)
+    await runPageStep(ENTITY_ACTION_IDS.invoiceDownloadPdf)
+    await waitFor(() => expect(mockDownload).toHaveBeenCalledTimes(1))
 
     expect(capturedPdfConfig).toBeDefined()
     const resolvedPostUrl =
@@ -256,7 +260,7 @@ describe('InvoiceDetailPage download action', () => {
     expect(capturedPdfConfig?.messages?.generating).not.toBe('Generating PDF in the background...')
   })
 
-  it('renders disabled state with Generating... while downloading', () => {
+  it('renders disabled state with Generating... while downloading', async () => {
     mockIsLoading = true
     const invoice = makeInvoice({
       id: 'inv-123',
@@ -265,11 +269,9 @@ describe('InvoiceDetailPage download action', () => {
     })
     renderPage(invoice)
 
-    const generatingButton = screen.getByRole('button', {
-      name: new RegExp(deSales.invoices.detail.generatingPdf, 'i'),
-    })
-    expect(generatingButton).toBeInTheDocument()
-    expect(generatingButton).toBeDisabled()
+    const step = await findPageStep(ENTITY_ACTION_IDS.invoiceDownloadPdf)
+    expect(step).toHaveTextContent(deSales.invoices.detail.generatingPdf)
+    expect(step).toHaveAttribute('aria-disabled', 'true')
   })
 })
 
@@ -291,17 +293,15 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
     { role: 'ADMIN' as const, shown: true },
     { role: 'ACCOUNTING' as const, shown: false },
     { role: 'SALES' as const, shown: false },
-  ])('shows the change history link of the invoice for $role: $shown', ({ role, shown }) => {
+  ])('offers the change history of the invoice to $role: $shown', async ({ role, shown }) => {
     mockActiveRole = role
     renderPage(makeInvoice({ status: 'FINALIZED' }))
 
-    expect(screen.queryByTestId('audit-history-link') !== null).toBe(shown)
-    if (shown) {
-      expect(screen.getByTestId('audit-history-link')).toHaveAttribute(
-        'href',
-        '/settings/audit-logs?filter_entityType=Invoice&filter_entityId=inv-1',
-      )
-    }
+    const step = await findPageStep(ENTITY_ACTION_IDS.invoiceAuditHistory)
+    expect(step !== null).toBe(shown)
+    if (!step) return
+    fireEvent.click(step)
+    expect(await screen.findByText('/settings/audit-logs?filter_entityType=Invoice&filter_entityId=inv-1')).toBeInTheDocument()
   })
 
   it.each([
@@ -311,7 +311,7 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
     { role: 'TECH' as const, listShown: false, createShown: false },
   ])(
     'fetches the credit context with the invoice id for $role only when read-scoped',
-    ({ role, listShown, createShown }) => {
+    async ({ role, listShown, createShown }) => {
       mockActiveRole = role
       renderPage(makeInvoice({ status: 'FINALIZED' }))
 
@@ -329,14 +329,7 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
         expect(heading).not.toBeInTheDocument()
       }
 
-      const createButton = screen.queryByRole('button', {
-        name: deSales.invoices.detail.creditNote,
-      })
-      if (createShown) {
-        expect(createButton).toBeInTheDocument()
-      } else {
-        expect(createButton).not.toBeInTheDocument()
-      }
+      expect((await findPageStep(ENTITY_ACTION_IDS.invoiceCreateCreditNote)) !== null).toBe(createShown)
     },
   )
 })
@@ -373,7 +366,7 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
     )
 
     expect(screen.queryByText(deSales.invoices.detail.notFound)).not.toBeInTheDocument()
-    expect(await screen.findByText(deSales.invoices.detail.loading)).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveAttribute('aria-busy', 'true')
     expect(screen.queryByText(deSales.invoices.detail.notFound)).not.toBeInTheDocument()
   })
 
@@ -412,9 +405,7 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
         outstanding_amount: '70.00',
       }),
       expectedBadge: 'Teilweise bezahlt',
-      hasPaidRow: true,
-      expectedPaid: formatCurrency(50),
-      expectedOutstanding: formatCurrency(70),
+      expected: { gross: 120, paid: 50, outstanding: 70 },
     },
     {
       name: 'fully paid invoice',
@@ -426,9 +417,8 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
         outstanding_amount: '0.00',
       }),
       expectedBadge: null,
-      hasPaidRow: true,
-      expectedPaid: formatCurrency(120),
-      expectedOutstanding: formatCurrency(0),
+      // Gross says it all: nothing is open.
+      expected: { gross: 120, paid: 120 },
     },
     {
       name: 'unpaid invoice after credit note',
@@ -438,11 +428,10 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
         total_gross: '120.00',
         paid_amount: '0.00',
         outstanding_amount: '90.00',
+        credited_amount: '30.00',
       }),
       expectedBadge: null,
-      hasPaidRow: true,
-      expectedPaid: formatCurrency(0),
-      expectedOutstanding: formatCurrency(90),
+      expected: { gross: 120, credited: -30, outstanding: 90 },
     },
     {
       name: 'draft invoice omits paid and outstanding',
@@ -453,13 +442,11 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
         total_gross: '120.00',
       }),
       expectedBadge: null,
-      hasPaidRow: false,
-      expectedPaid: null,
-      expectedOutstanding: null,
+      expected: { gross: 120 },
     },
   ])(
     'renders paid/outstanding amounts and partial badge for $name',
-    ({ invoice, expectedBadge, hasPaidRow, expectedPaid, expectedOutstanding }) => {
+    ({ invoice, expectedBadge, expected }) => {
       asMock(salesApi.useInvoice).mockReturnValue({
         data: invoice,
         isLoading: false,
@@ -485,18 +472,19 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
         expect(screen.queryByText(deSales.invoices.paymentState.partiallyPaid)).not.toBeInTheDocument()
       }
 
-      const totalsContainer = screen.getAllByText(deSales.invoices.detail.totals.total).at(-1)!.parentElement!.parentElement!
-      if (hasPaidRow) {
-        const paidLabel = within(totalsContainer).getByText(deSales.invoices.detail.totals.paid)
-        const outstandingLabel = within(totalsContainer).getByText(deSales.invoices.detail.totals.outstanding)
-        expect(paidLabel.parentElement?.textContent).toContain(expectedPaid!)
-        expect(outstandingLabel.parentElement?.textContent).toContain(expectedOutstanding!)
-      } else {
-        expect(within(totalsContainer).queryByText(deSales.invoices.detail.totals.outstanding)).not.toBeInTheDocument()
+      const amounts: Partial<Record<string, number>> = expected
+      for (const line of ['gross', 'credited', 'paid', 'outstanding']) {
+        const shown = screen.queryByTestId(`invoice-total-${line}`)
+        const amount = amounts[line]
+        if (amount !== undefined) expect(shown?.querySelector('dd')?.textContent).toBe(formatCurrency(amount))
+        else expect(shown, line).not.toBeInTheDocument()
       }
     },
   )
 })
+
+/** Label and amount of a VAT rate in the totals bar. */
+const vatLine = (rate: string) => screen.getByTestId(`invoice-total-tax-${rate}`).textContent
 
 describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)', () => {
   beforeEach(async () => {
@@ -533,12 +521,9 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
     expect(screen.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeInTheDocument()
-    expect(screen.getByText('Umsatzsteuer-Aufschlüsselung')).toBeInTheDocument()
-    expect(screen.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s*3,01/)).toBeInTheDocument()
-    expect(screen.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s*6,01/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s*9,02/)).toBeInTheDocument()
+    expect(vatLine('10.00')).toMatch(/^USt 10 % \(Netto €\s30,12\)€\s3,01$/)
+    expect(vatLine('20.00')).toMatch(/^USt 20 % \(Netto €\s30,06\)€\s6,01$/)
+    expect(within(screen.getByTestId('invoice-amounts')).getByText(deSales.invoices.detail.totals.taxTotal).nextSibling).toHaveTextContent(/€\s*9,02/)
   })
 
   it('shows per-rate VAT breakdown and payment terms in EN', async () => {
@@ -562,9 +547,8 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     expect(screen.getByText('Payment terms')).toBeInTheDocument()
     expect(screen.getByText('Payable within 14 days.')).toBeInTheDocument()
-    expect(screen.getByText('VAT breakdown')).toBeInTheDocument()
-    expect(screen.getByText(/10% VAT \(net €\s*30,12\)/)).toBeInTheDocument()
-    expect(screen.getByText(/20% VAT \(net €\s*30,06\)/)).toBeInTheDocument()
+    expect(vatLine('10.00')).toMatch(/^VAT 10\s?% \(net €\s30,12\)€\s3,01$/)
+    expect(vatLine('20.00')).toMatch(/^VAT 20\s?% \(net €\s30,06\)€\s6,01$/)
   })
 
   // AUT-1094 S3 & Anti-criterion: uses frozen tax_breakdown from API, never recomputes from line items
@@ -586,8 +570,8 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     renderPage(invoice)
 
-    expect(screen.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s*6,00/)).toBeInTheDocument()
+    // One rate: its net amount is the net amount of the bar.
+    expect(vatLine('20.00')).toMatch(/^USt 20 %€\s6,00$/)
   })
 
   // AUT-1094 S4: draft workshop invoice shows per-rate VAT breakdown
@@ -608,9 +592,8 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     renderPage(invoice)
 
-    expect(screen.getByText('Umsatzsteuer-Aufschlüsselung')).toBeInTheDocument()
-    expect(screen.getByText(/€\s*3,01/)).toBeInTheDocument()
-    expect(screen.getByText(/€\s*6,01/)).toBeInTheDocument()
+    expect(vatLine('10.00')).toMatch(/€\s3,01$/)
+    expect(vatLine('20.00')).toMatch(/€\s6,01$/)
   })
 
   it('omits per-rate VAT breakdown for MARGIN_SCHEME invoices', () => {
@@ -625,7 +608,8 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     renderPage(invoice)
 
-    expect(screen.queryByText('Umsatzsteuer-Aufschlüsselung')).not.toBeInTheDocument()
+    expect(screen.getByTestId('invoice-total-gross')).toBeInTheDocument()
+    expect(screen.queryByTestId(/^invoice-total-tax/)).not.toBeInTheDocument()
   })
 
   it('hides the line VAT rate column for MARGIN_SCHEME invoices (AUT-1709)', () => {
@@ -640,7 +624,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
     )
 
     expect(screen.getByText('Volvo V60')).toBeInTheDocument()
-    expect(screen.queryByText('20%')).not.toBeInTheDocument()
+    expect(screen.queryByText(formatPercent(20))).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'USt.' })).not.toBeInTheDocument()
   })
 
@@ -652,46 +636,39 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       } as Partial<Invoice>),
     )
 
-    expect(screen.getByText('20%')).toBeInTheDocument()
+    expect(screen.getByText(formatPercent(20))).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: 'USt.' })).toBeInTheDocument()
   })
 
-  // AUT-1109: Positionen table shows scroll cue fades when columns overflow on narrow screens.
-  it('shows horizontal scroll cue fades on Positionen table when overflowing', () => {
-    const invoice = makeInvoice({
-      items: [
-        {
-          id: 'item-1',
-          description: 'Bremsscheiben vorne',
-          quantity: '2',
-          unit_price: '80.00',
-          line_discount_type: 'PERCENTAGE',
-          line_discount_value: '10',
-          tax_rate: 20,
-        },
-      ],
-    })
+  // AUT-1109: nothing of a line may be lost on a narrow screen. The lines turn into cards there instead of scrolling.
+  it('names every value of a line for the phone card', () => {
+    renderPage(
+      makeInvoice({
+        items: [
+          {
+            id: 'item-1',
+            description: 'Bremsscheiben vorne',
+            quantity: '2',
+            unit_price: '80.00',
+            line_discount_type: 'PERCENTAGE',
+            line_discount_value: '10',
+            tax_rate: 20,
+          },
+        ],
+      }),
+    )
 
-    renderPage(invoice)
-    const region = screen.getByRole('region', { name: 'Scrollbare Tabelle' })
-
-    act(() => {
-      Object.defineProperty(region, 'scrollWidth', { configurable: true, value: 537 })
-      Object.defineProperty(region, 'clientWidth', { configurable: true, value: 341 })
-      region.scrollLeft = 0
-      region.dispatchEvent(new Event('scroll'))
-    })
-
-    expect(screen.getByTestId('table-scroll-fade-right')).toBeInTheDocument()
-    expect(screen.queryByTestId('table-scroll-fade-left')).not.toBeInTheDocument()
-
-    act(() => {
-      region.scrollLeft = 196
-      region.dispatchEvent(new Event('scroll'))
-    })
-
-    expect(screen.getByTestId('table-scroll-fade-left')).toBeInTheDocument()
-    expect(screen.queryByTestId('table-scroll-fade-right')).not.toBeInTheDocument()
+    const columns = deSales.invoices.detail.columns
+    const cells = screen.getAllByRole('cell').map((cell) => [cell.getAttribute('data-label'), cell.textContent])
+    expect(cells).toEqual([
+      [`${columns.description}:`, 'Bremsscheiben vorne'],
+      [`${columns.qty}:`, '2'],
+      [`${columns.unitPrice}:`, formatCurrency(80)],
+      [`${columns.discount}:`, formatPercent(10)],
+      [`${columns.tax}:`, formatPercent(20)],
+      [`${columns.total}:`, formatCurrency(144)],
+    ])
+    expect(screen.queryByRole('region', { name: 'Scrollbare Tabelle' })).not.toBeInTheDocument()
   })
 })
 
@@ -727,10 +704,13 @@ describe('InvoiceDetailPage site gating (AUT-2848)', () => {
   })
 })
 
-describe('InvoiceDetailPage, money paid for the customer (AUT-4550)', () => {
+describe('InvoiceDetailPage, amounts without VAT (AUT-4550)', () => {
   afterEach(cleanup)
 
-  it('shows it on its own, not in the VAT table or the net amount', () => {
+  it.each([
+    ['money paid for the customer', 'pass_through_total', 'passThrough'],
+    ['the vehicle registration tax', 'nova_total', 'nova'],
+  ] as const)('shows %s on its own, not in the VAT table or the net amount', (_name, field, label) => {
     renderPage(
       makeInvoice({
         status: 'FINALIZED',
@@ -738,14 +718,14 @@ describe('InvoiceDetailPage, money paid for the customer (AUT-4550)', () => {
         total_tax: '1900.00',
         total_gross: '12080.00',
         tax_breakdown: [{ rate: '19.00', net: '10000.00', tax: '1900.00', gross: '11900.00' }],
-        pass_through_total: '180.00',
+        [field]: '180.00',
       }),
     )
 
     const totals = deSales.invoices.detail.totals
     const row = (label: string) => screen.getByText(label).parentElement?.textContent
     expect(row(totals.net)).toBe(`${totals.net}${formatCurrency(10000)}`)
-    expect(row(totals.passThrough)).toBe(`${totals.passThrough}${formatCurrency(180)}`)
+    expect(row(totals[label])).toBe(`${totals[label]}${formatCurrency(180)}`)
     expect(screen.queryByText(/^0 % USt/)).toBeNull()
   })
 })

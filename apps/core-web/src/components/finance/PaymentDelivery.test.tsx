@@ -6,8 +6,8 @@ import { toast } from 'sonner'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { renderInvoicePayments } from '@/test/invoice-payments-on-page'
 import deFinance from '../../../../../locales/de/finance.json'
-import { InvoiceSettlementActions } from './InvoiceSettlementActions'
 import { RecordTransferDialog } from './TransferPaymentDialogs'
 
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -17,6 +17,10 @@ vi.mock('@/api/client', async (importOriginal) => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() } }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('@/api/register-payments', () => ({ useRegisterPayments: () => ({ data: undefined }) }))
+vi.mock('@/api/useCustomerAdvances', () => ({
+  useAdvanceCandidates: () => ({ data: undefined }),
+  useOffsetCustomerAdvance: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useAuthSession: () => ({ data: { bankReconciliationEnabled: true } }),
@@ -89,7 +93,7 @@ const provide = (ui: React.ReactNode) => (
 )
 
 async function openCashForm() {
-  const view = render(provide(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />))
+  const view = renderInvoicePayments()
   const button = await screen.findByRole('button', { name: deFinance.actions.recordSettlement })
   await waitFor(() => expect(screen.getByRole('textbox', { name: deFinance.settlement.transfer.amount })).toHaveValue('84,00'))
   return { ...view, button }

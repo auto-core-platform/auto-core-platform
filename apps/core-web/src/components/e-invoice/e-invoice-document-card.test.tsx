@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import de from '../../../../../locales/de/common.json'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
+import { CardPlaceContext } from '@/lib/utils'
 import { EInvoiceDocumentCard } from './EInvoiceDocumentCard'
 
 registerGermanUiForTests()
@@ -51,12 +53,14 @@ const delivery = (state: string, ruleId: string | null) => ({
   created_at: new Date().toISOString(),
 })
 
-function renderCard(parent: 'invoices' | 'credit-notes' = 'invoices') {
+function renderCard(parent: 'invoices' | 'credit-notes' = 'invoices', place: React.ContextType<typeof CardPlaceContext> = 'page') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <EInvoiceDocumentCard parent={parent} id="d-1" number="RE-1" />
+        <CardPlaceContext value={place}>
+          <EInvoiceDocumentCard parent={parent} id="d-1" number="RE-1" />
+        </CardPlaceContext>
         <EntityActionConfirmHost />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -89,6 +93,22 @@ describe('EInvoiceDocumentCard (AUT-4300)', () => {
       expect.stringMatching(route),
     ])
     expect(triggerBlobDownload.mock.calls.map((args) => args[1])).toEqual(['RE-1.xml', 'RE-1.pdf'])
+  })
+
+  it.each([
+    ['side', SIDE_ACTION],
+    ['page', 'min-h-11'],
+  ] as const)('gives every button the size of its place (%s)', async (place, size) => {
+    fetchJsonWithAuth.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(status())
+    renderCard('credit-notes', place)
+    const retry = await screen.findByRole('button', { name: de.actions.retry })
+    expect(retry).toHaveClass(size)
+    fireEvent.click(retry)
+    await screen.findByRole('button', { name: copy.downloadXml })
+    for (const name of [copy.downloadXml, copy.downloadPdf, copy.send]) {
+      expect(screen.getByRole('button', { name })).toHaveClass(size)
+      expect(screen.getByRole('button', { name }).classList.contains('sm:pointer-fine:h-8')).toBe(place === 'side')
+    }
   })
 
   it('sends only after the confirmation and reuses the key when the answer was lost', async () => {

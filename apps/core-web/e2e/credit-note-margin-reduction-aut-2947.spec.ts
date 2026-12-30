@@ -2,14 +2,13 @@ import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { trackErrors } from './utils/track-errors'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
-import deSales from '../../../locales/de/sales.json' with { type: 'json' }
-import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 
 /** AUT-2947: a margin-scheme invoice can be corrected by a gross price reduction. */
 const INVOICE_ID = 'inv-2947'
@@ -98,8 +97,7 @@ async function openDialog(page: Page, lang: 'de' | 'en', width: number, rest = '
   // Console errors, page errors, failed requests and API answers >= 400, from the first navigation on.
   const errors = trackErrors(page)
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
-  const sales = lang === 'de' ? deSales : enSales
-  await page.getByRole('button', { name: sales.invoices.detail.creditNote }).click()
+  await new RecordPagePOM(page).run('invoice.createCreditNote')
   const finance = lang === 'de' ? deFinance : enFinance
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel(finance.columns.reason).fill(lang === 'de' ? 'Kratzer' : 'Scratch')

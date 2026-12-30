@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, renderHook, screen, within } from '@testing-library/react'
 import { accessForRole } from '@/access/test-access'
 import type { Access } from '@/access/access'
-import { MemoryRouter } from 'react-router-dom'
 import { todayInputValue } from '@/lib/date-utils'
-import { InvoicePaymentsCard } from './InvoicePaymentsCard'
+import { renderInvoicePayments } from '@/test/invoice-payments-on-page'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -15,10 +14,20 @@ const recordMutate = vi.hoisted(() => vi.fn())
 const reverseMutate = vi.hoisted(() => vi.fn())
 const reverseExternalMutate = vi.hoisted(() => vi.fn())
 let currentAccess: Access = accessForRole('OWNER')
+let currentSettlement: SettlementResponse | undefined
 
 let bankEnabled = true
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { bankReconciliationEnabled: bankEnabled } }),
+}))
+vi.mock('@/api/useInvoiceSettlement', async (original) => ({
+  ...(await original<typeof import('@/api/useInvoiceSettlement')>()),
+  useInvoiceSettlement: () => ({ data: currentSettlement, isLoading: false }),
+}))
+vi.mock('@/api/register-payments', () => ({ useRegisterPayments: () => ({ data: undefined }) }))
+vi.mock('@/api/useCustomerAdvances', () => ({
+  useAdvanceCandidates: () => ({ data: undefined }),
+  useOffsetCustomerAdvance: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => currentAccess }))
 vi.mock('@/api/useCreditMovements', () => ({
@@ -45,16 +54,18 @@ const withPayments = (bankPayments: BankPaymentHistoryItem[], outstanding?: stri
   invoiceId: 'inv-1', invoiceStatus: 'PAID', payment: null, bankPayments, outstanding,
 })
 
-const card = (settlement: SettlementResponse | undefined, invoiceStatus = 'PAID') =>
-  render(<InvoicePaymentsCard settlement={settlement} invoiceId="inv-1" invoiceStatus={invoiceStatus} />)
+const card = (settlement: SettlementResponse | undefined, invoiceStatus = 'PAID', mainId?: string) => {
+  currentSettlement = settlement
+  return renderInvoicePayments({ status: invoiceStatus, mainId })
+}
 
 const manual = (over: Partial<BankPaymentHistoryItem> = {}): BankPaymentHistoryItem => ({
   id: 'm1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '60.00', currency: 'EUR',
   bookingDate: '2026-12-14', reference: 'Überweisung 12/2026', manual: true, reversalReason: null, ...over,
 })
 
-describe('InvoicePaymentsCard (AUT-2633)', () => {
-  it('lists date, amount, source, internal reference and status per payment, reversed included', () => {
+describe('InvoicePaymentCard (AUT-2633)', () => {
+  it('lists date, amount, source and internal reference per payment and marks only the reversed one', () => {
     card(withPayments([
       { id: 'p1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '40.00', currency: 'EUR', bookingDate: '2026-12-01', reference: 'BNK-REF-1' },
       { id: 'p2', method: 'BANK_TRANSFER', status: 'REVERSED', amount: '80.00', currency: 'EUR', bookingDate: '2026-12-02', reference: 'BNK-REF-2' },
@@ -64,7 +75,8 @@ describe('InvoicePaymentsCard (AUT-2633)', () => {
     expect(rows).toHaveLength(2)
     expect(within(rows[0]).getByText('BNK-REF-1')).toBeInTheDocument()
     expect(within(rows[0]).getByText(deFinance.settlement.payments.sourceBank)).toBeInTheDocument()
-    expect(within(rows[0]).getByText(deFinance.settlement.payments.booked)).toBeInTheDocument()
+    expect(rows[0]).toHaveTextContent('01.12.2026')
+    expect(within(rows[0]).queryByText(deFinance.settlement.payments.reversed)).not.toBeInTheDocument()
     expect(within(rows[0]).getByText(/40,00/)).toBeInTheDocument()
     expect(within(rows[1]).getByText(deFinance.settlement.payments.reversed)).toBeInTheDocument()
     expect(screen.queryByTestId('reverse-transfer')).not.toBeInTheDocument()
@@ -87,6 +99,30 @@ describe('InvoicePaymentsCard (AUT-2633)', () => {
   it('renders no card without payments on a paid invoice', () => {
     const { container } = card(withPayments([]))
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('the card beside the main button of the page', () => {
+  it('leaves out the step of the main button and disappears when nothing else is left', () => {
+    bankEnabled = false
+    const { container } = card({ ...withPayments([], '100.00'), rksvMode: 'OFF' }, 'ISSUED', ENTITY_ACTION_IDS.invoiceRecordTransfer)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('keeps the way to the bank reconciliation', () => {
+    card({ ...withPayments([], '80.00'), rksvMode: 'OFF' }, 'ISSUED', ENTITY_ACTION_IDS.invoiceRecordTransfer)
+    expect(screen.getByRole('link', { name: deFinance.settlement.fiscalOffNext })).toHaveAttribute(
+      'href',
+      '/finance/bank-reconciliation?q=80%2C00',
+    )
+  })
+
+  it('shows the reference of a transfer next to the one who recorded it', () => {
+    card({
+      ...withPayments([manual()]),
+      payment: { id: 'm1', idempotencyKey: 'k', status: 'SETTLED', method: 'BANK_TRANSFER', amount: '60.00', currency: 'EUR', externalReceiptNumber: null, externalReceiptDate: null, recordedByName: 'Anna Berger', fiscalReceipts: [] },
+    })
+    expect(screen.getByTestId('settlement-payment-details')).toHaveTextContent('Überweisung 12/2026 · erfasst von Anna Berger')
   })
 })
 
@@ -120,6 +156,9 @@ describe('reservation deposit in the payments card (AUT-4444)', () => {
 })
 
 describe('manual transfer in the payments card (AUT-2640)', () => {
+  // The cash form beside it has an amount too.
+  const transferAmount = () => within(screen.getByRole('dialog')).getByLabelText(deFinance.settlement.transfer.amount)
+
   it('shows the source "Überweisung (manuell)" and the reversal reason of a reversed transfer', () => {
     card(withPayments([manual({ status: 'REVERSED', reversalReason: 'Falscher Betrag' })]), 'PAID')
     const [row] = screen.getAllByTestId('invoice-payment-row')
@@ -133,9 +172,9 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
     fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.transfer.record }))
     const submit = screen.getByRole('button', { name: deFinance.settlement.transfer.submit })
     expect(submit).toBeDisabled()
-    expect(screen.getByLabelText(deFinance.settlement.transfer.amount)).toHaveValue('100,00')
+    expect(transferAmount()).toHaveValue('100,00')
 
-    fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '60,00' } })
+    fireEvent.change(transferAmount(), { target: { value: '60,00' } })
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.reference)
     fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.reference), { target: { value: 'Überweisung' } })
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
@@ -147,11 +186,11 @@ describe('manual transfer in the payments card (AUT-2640)', () => {
   it('blocks an amount above the open rest', () => {
     card(withPayments([], '50.00'), 'ISSUED')
     fireEvent.click(screen.getByRole('button', { name: deFinance.settlement.transfer.record }))
-    fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '50,01' } })
+    fireEvent.change(transferAmount(), { target: { value: '50,01' } })
     fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.reference), { target: { value: 'x' } })
     expect(screen.getByRole('button', { name: deFinance.settlement.transfer.submit })).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amountTooHigh)
-    fireEvent.change(screen.getByLabelText(deFinance.settlement.transfer.amount), { target: { value: '50,0,0' } })
+    fireEvent.change(transferAmount(), { target: { value: '50,0,0' } })
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deFinance.settlement.transfer.disabled.amountFormat)
   })
 
@@ -203,15 +242,18 @@ describe('customer credit actions in the payments card (AUT-2945)', () => {
     card(withCredit('140.00'))
     expect(screen.getByRole('button', { name: deFinance.settlement.credit.payoutAction })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deFinance.settlement.credit.offsetAction })).toBeInTheDocument()
+    expect(screen.getByText(deFinance.settlement.credit.fromInvoice)).toBeInTheDocument()
+    expect(screen.getByTestId('invoice-payment-credit')).toHaveTextContent('140,00')
   })
 
-  it('shows no credit action without credit or without the right to record', () => {
+  it('shows nothing without credit, and the credit without its actions to a member who may not record', () => {
     const { container } = card(withCredit('0.00'))
     expect(container).toBeEmptyDOMElement()
     cleanup()
     currentAccess = accessForRole('TECH')
-    const second = card(withCredit('140.00'))
-    expect(second.container).toBeEmptyDOMElement()
+    card(withCredit('140.00'))
+    expect(screen.getByTestId('invoice-payment-credit')).toHaveTextContent('140,00')
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('labels payout and offset rows and offers the reversal on them', () => {
@@ -243,12 +285,7 @@ describe('link from a payment to its bank transaction (AUT-2931)', () => {
     id: 'p1', method: 'BANK_TRANSFER', status: 'SETTLED', amount: '40.00', currency: 'EUR', bookingDate: null,
     reference: 'A02', bankTransactionId: 't1', bankTransactionStatus: status,
   })
-  const renderLinked = (status: string) =>
-    render(
-      <MemoryRouter>
-        <InvoicePaymentsCard settlement={withPayments([linked(status)])} invoiceId="inv-1" invoiceStatus="PAID" />
-      </MemoryRouter>,
-    )
+  const renderLinked = (status: string) => card(withPayments([linked(status)]))
   const name = deFinance.settlement.payments.sourceBank
 
   it('opens the transaction on its tab', () => {
