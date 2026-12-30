@@ -363,6 +363,13 @@ describe('Catalog external search (e2e)', () => {
 
   it('waits for work on the order without holding the order row', async () => {
     const { vehicle, workshopOrder, task } = await createResolvedPeugeotOrder();
+    const laborCategory = await prisma.laborCategory.create({
+      data: {
+        tenant_id: tenantId,
+        name: `Lock order labor ${Date.now()}`,
+        default_hourly_rate: 80,
+      },
+    });
 
     const response = await sendWhileWorkHoldsTask(
       {
@@ -385,6 +392,7 @@ describe('Catalog external search (e2e)', () => {
               externalId: `LOCK-${randomUUID()}`,
               plannedHours: 1,
             }),
+            laborCategoryId: laborCategory.id,
           })
           .set('Authorization', `Bearer ${authToken}`),
     );

@@ -23,6 +23,7 @@ export async function sendWhileWorkHoldsTask(
   send: () => Test,
 ): Promise<Response> {
   let pending: Promise<Response> | undefined;
+  let answered: Response | undefined;
   await tenantPrisma.$transaction(
     async (tx) => {
       await tx.$queryRaw`
@@ -30,8 +31,14 @@ export async function sendWhileWorkHoldsTask(
         WHERE tenant_id = ${tenantId} AND workshop_order_id = ${workshopOrderId}
         ORDER BY id
         FOR UPDATE`;
-      pending = send().then((response) => response);
-      await waitForBlockedLock(prisma);
+      pending = send().then((response) => (answered = response));
+      await waitForBlockedLock(prisma).catch((error: unknown) => {
+        if (!answered) throw error;
+        // Without a wait the test shows nothing about the lock order.
+        throw new Error(
+          `answered ${answered.status} without waiting for the task: ${JSON.stringify(answered.body)}`,
+        );
+      });
       await tx.$queryRaw`
         SELECT site.id FROM sites AS site
         JOIN workshop_orders AS order_row

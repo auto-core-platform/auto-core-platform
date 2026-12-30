@@ -337,6 +337,7 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
       },
       () =>
         receipt({
+          deliveryNoteNumber: 'LS-LOCK-1',
           workshopOrderId: jobId,
           lines: [{ catalogItemId: part.id, quantity: 1 }],
         }),
