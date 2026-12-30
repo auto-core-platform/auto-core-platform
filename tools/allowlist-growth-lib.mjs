@@ -27,6 +27,17 @@ export const GROWTH_ALLOWLISTS = [
     },
   },
   {
+    id: 'money-rounding-baseline',
+    file: 'tools/money-rounding-baseline.json',
+    // AUT-4788: the guard introduces its baseline with the existing places; afterwards it only shrinks.
+    allowNewFile: true,
+    identities(text) {
+      return Object.entries(JSON.parse(text).files).flatMap(([file, counts]) =>
+        Object.entries(counts).flatMap(([kind, count]) => Array(count).fill(`${file}:${kind}`)),
+      )
+    },
+  },
+  {
     id: 'system-prisma-delegates',
     file: 'apps/core-api/src/prisma/system-prisma.types.ts',
     identities: extractSystemPrismaDelegates,
@@ -62,19 +73,19 @@ function resolveIdentities(identities, text) {
   return { values, unparseable: false }
 }
 
-function compareAllowlistEntry({ id, file, identities, readBase, readHead }) {
+function compareAllowlistEntry({ id, file, identities, allowNewFile, readBase, readHead }) {
   const headText = readHead(file)
   const baseText = readBase(file)
   if (headText === undefined && baseText === undefined) return { id, file, status: 'ok', growth: [] }
   if (headText === undefined) return { id, file, status: 'removed', growth: [] }
-  if (baseText === undefined) return compareNewAllowlistFile({ id, file, identities, headText })
+  if (baseText === undefined) return compareNewAllowlistFile({ id, file, identities, allowNewFile, headText })
   return compareExistingAllowlistFile({ id, file, identities, baseText, headText })
 }
 
-function compareNewAllowlistFile({ id, file, identities, headText }) {
+function compareNewAllowlistFile({ id, file, identities, allowNewFile, headText }) {
   const headList = resolveIdentities(identities, headText)
   if (headList.unparseable) return { id, file, status: 'unparseable', growth: [] }
-  const growth = [...headList.values].sort()
+  const growth = allowNewFile ? [] : [...headList.values].sort()
   return {
     id,
     file,
