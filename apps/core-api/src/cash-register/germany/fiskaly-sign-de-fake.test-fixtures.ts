@@ -78,6 +78,10 @@ export function createFakeSignDe() {
     if (revision !== ((known?.revision as number | undefined) ?? 0) + 1) {
       return refusal(409, 'E_TX_UPSERT');
     }
+    // Seen in the real test environment: also a cancelled transaction needs a process type.
+    if (body.state !== 'ACTIVE' && !body.schema) {
+      return refusal(409, 'E_TX_NO_TYPE_DEFINED');
+    }
     state.signatureCounter += 1;
     const stored = resource('TRANSACTION', id, {
       number: 1,
@@ -104,7 +108,14 @@ export function createFakeSignDe() {
       ...(body.state === 'FINISHED' ? { qr_code_data: 'V0;synthetic' } : {}),
     });
     transactions.set(id, stored);
-    return answer(200, stored);
+    // The real answer to a PUT carries the counter as a number, a GET as text.
+    return answer(200, {
+      ...stored,
+      signature: {
+        ...(stored.signature as Row),
+        counter: state.signatureCounter,
+      },
+    });
   }
 
   const notFound = (name: string) => refusal(404, name);
@@ -131,7 +142,13 @@ export function createFakeSignDe() {
   }
 
   /** The PIN change, the admin login and the logout. */
-  function adminRoute(method: string, action: string, body: Row): Response {
+  function adminRoute(
+    method: string,
+    action: string,
+    body: Row,
+    hasBody: boolean,
+  ): Response {
+    if (!hasBody) return refusal(400, 'E_FAILED_SCHEMA_VALIDATION');
     const wrong =
       (method === 'PATCH' && body.admin_puk !== SIGN_DE_SECRETS.adminPuk) ||
       (action === 'auth' &&
@@ -185,11 +202,12 @@ export function createFakeSignDe() {
     path: string,
     query: URLSearchParams,
     body: Row,
+    hasBody: boolean,
   ): Response {
     const [, tssId, kind, id, tail] =
       /^\/tss\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/.exec(path) ??
       [];
-    if (kind === 'admin') return adminRoute(method, id, body);
+    if (kind === 'admin') return adminRoute(method, id, body, hasBody);
     if (kind === 'client') return clientRoute(method, tssId, id, body);
     if (kind === 'export') return exportRoute(method, id, tail);
     if (kind !== 'tx') return tssRoute(method, tssId, body);
@@ -231,6 +249,7 @@ export function createFakeSignDe() {
       path,
       url.searchParams,
       call.body ?? {},
+      call.body !== undefined,
     );
     if (matches(state.loseAnswerTo)) {
       state.loseAnswerTo = null;

@@ -79,6 +79,26 @@ describe('closingPayload', () => {
     expect(payload.head.last_transaction_export_id).toBe('movement-2');
   });
 
+  it('WHEN a movement has no document THEN the list of references is left out, because the provider refuses an empty one', () => {
+    const [first, second] = build([
+      movement(1),
+      movement(2, {
+        lines: [
+          {
+            ...movement(2).lines[0],
+            business_case: 'GELDTRANSIT',
+            invoice: null,
+          },
+        ],
+      }),
+    ]).transactions;
+
+    expect(first.head.references).toHaveLength(1);
+    expect(JSON.parse(JSON.stringify(second.head))).not.toHaveProperty(
+      'references',
+    );
+  });
+
   it('WHEN an expense carries 19 % THEN gross, net and VAT add up', () => {
     const [expense] = build([
       movement(1, {
@@ -137,11 +157,16 @@ describe('closingPayload', () => {
     for (const row of payload.transactions) {
       expect(row.data.amounts_per_vat_id).toEqual([perTransaction]);
     }
-    expect(
-      payload.cash_statement.business_cases[0].amounts_per_vat_id,
-    ).toEqual([
-      { incl_vat: -20, excl_vat: -16.8, vat: -3.2, vat_definition_export_id: 1 },
-    ]);
+    expect(payload.cash_statement.business_cases[0].amounts_per_vat_id).toEqual(
+      [
+        {
+          incl_vat: -20,
+          excl_vat: -16.8,
+          vat: -3.2,
+          vat_definition_export_id: 1,
+        },
+      ],
+    );
   });
 
   it('WHEN a payment is corrected THEN it is a Storno that refers to the original', () => {

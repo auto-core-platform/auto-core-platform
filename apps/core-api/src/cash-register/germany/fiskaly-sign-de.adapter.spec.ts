@@ -74,6 +74,8 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         'PUT /tss/tss-1/client/client-1',
         'POST /tss/tss-1/admin/logout',
       ]);
+      // Without a body the provider refuses the logout and the admin session stays open.
+      expect(fake.calls.at(-1)?.body).toEqual({});
       expect(fake.tss.get('tss-1')?.state).toBe('INITIALIZED');
       expect(fake.clients.get('client-1')?.serial_number).toBe('ACP-synthetic');
       expect(keepAdminPuk).toHaveBeenCalledWith(SIGN_DE_SECRETS.adminPuk);
@@ -255,6 +257,11 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
         timestampFormat: 'unixTime',
       });
       expect(finished.endedAt).toBeInstanceOf(Date);
+      // The answers to the two PUTs are enough, nothing is read again.
+      expect(fake.requests()).toEqual([
+        `PUT ${TX}?tx_revision=1`,
+        `PUT ${TX}?tx_revision=2`,
+      ]);
     });
 
     it('cancels with revision 2', async () => {
@@ -263,7 +270,17 @@ describe('FiskalySignDeAdapter (AUT-4492)', () => {
       const cancelled = await adapter.cancelTransaction(register, 'tx-1');
 
       expect(cancelled.state).toBe('CANCELLED');
-      expect(fake.calls.at(-1)?.path).toBe(`${TX}?tx_revision=2`);
+      expect(fake.calls.at(-1)).toMatchObject({
+        path: `${TX}?tx_revision=2`,
+        body: {
+          state: 'CANCELLED',
+          schema: {
+            standard_v1: {
+              receipt: { receipt_type: 'ABORT', amounts_per_vat_rate: [] },
+            },
+          },
+        },
+      });
     });
 
     it('case 7: the same request sent twice makes one signature', async () => {
