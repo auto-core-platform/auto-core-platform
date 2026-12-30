@@ -565,6 +565,15 @@ export class TyreSetResponseDto {
   })
   swapRemindedAt?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When the customer was last told that the tyres need replacing (AUT-4196).',
+  })
+  customerInformedAt?: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: String })
   binLabel!: string | null;
 
@@ -581,6 +590,23 @@ export class TyreSetResponseDto {
       'A fee billed now is due: for the current stay of a stored set, else for a check-in today.',
   })
   storageFeeOpen?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description:
+      'The wheels of this stored set have stood at the staging place since then (AUT-4198).',
+  })
+  preparedSince?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'Set detail only: when the wheels were last put back on the shelf.',
+  })
+  returnedToShelfAt?: string | null;
 
   @ApiPropertyOptional({ type: [TyreSetEventResponseDto] })
   events?: TyreSetEventResponseDto[];

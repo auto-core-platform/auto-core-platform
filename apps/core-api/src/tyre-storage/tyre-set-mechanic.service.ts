@@ -11,6 +11,7 @@ import type {
 } from './dto/tyre-set-mechanic.dto.js';
 import { assertTyreStorageRead } from './tyre-storage-access.js';
 import { tyreSetNumberFilter } from './tyre-set-list.query.js';
+import { loadPreparedSince } from './tyre-set-staging.read.js';
 
 export const TYRE_SET_SEARCH_LIMIT = 25;
 
@@ -59,7 +60,10 @@ function exactWhere(term: string): Prisma.TyreSetWhereInput[] {
   ];
 }
 
-function toSearchHit(row: HitRow): TyreSetSearchHitDto {
+function toSearchHit(
+  row: HitRow,
+  preparedSince: Map<string, string>,
+): TyreSetSearchHitDto {
   const stored = row.status === 'IN_STORAGE';
   return {
     id: row.id,
@@ -69,6 +73,7 @@ function toSearchHit(row: HitRow): TyreSetSearchHitDto {
     vehiclePlate: row.vehicle?.plate ?? null,
     locationCode: stored ? (row.location?.code ?? null) : null,
     binLabel: stored ? row.bin_label : null,
+    preparedSince: preparedSince.get(row.id) ?? null,
   };
 }
 
@@ -99,8 +104,14 @@ export class TyreSetMechanicService {
       Math.max(TYRE_SET_SEARCH_LIMIT + 1 - exact.length, 0),
     );
     const rows = [...exact, ...partial];
+    const hits = rows.slice(0, TYRE_SET_SEARCH_LIMIT);
+    const preparedSince = await loadPreparedSince(
+      this.prisma,
+      { tenantId: scope.tenant_id, siteId: scope.site_id },
+      hits.filter((row) => row.status === 'IN_STORAGE').map((row) => row.id),
+    );
     return {
-      data: rows.slice(0, TYRE_SET_SEARCH_LIMIT).map(toSearchHit),
+      data: hits.map((row) => toSearchHit(row, preparedSince)),
       hasMore: rows.length > TYRE_SET_SEARCH_LIMIT,
     };
   }

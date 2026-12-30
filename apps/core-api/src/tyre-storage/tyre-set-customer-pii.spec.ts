@@ -185,6 +185,9 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findMany: jest.fn().mockResolvedValue([]),
         },
+        tyreSetPreparation: {
+          updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        },
         tyreSetDisposal: {
           updateMany: jest.fn().mockResolvedValue({ count: 0 }),
         },
@@ -209,6 +212,10 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
           findFirst: jest.fn().mockResolvedValue(found),
           findMany: jest.fn().mockResolvedValue(rows),
           count: jest.fn().mockResolvedValue(1),
+        },
+        tyreSetPreparation: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
         },
         tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
         $transaction: jest.fn(async (ops: unknown) =>
@@ -463,6 +470,10 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
         ),
       } as never;
       const prisma = {
+        tyreSetPreparation: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
         tyreMeasurement: { groupBy: jest.fn().mockResolvedValue([]) },
         tyreStorageSettings: { findFirst: jest.fn().mockResolvedValue(null) },
       } as never;

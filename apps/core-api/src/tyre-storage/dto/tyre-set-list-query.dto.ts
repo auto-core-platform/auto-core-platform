@@ -14,6 +14,10 @@ import {
   Min,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
+import {
+  TYRE_SET_CONDITIONS,
+  type TyreSetCondition,
+} from '../tyre-set-condition.js';
 import { TYRE_SET_LIST_SORT_FIELDS } from '../tyre-set-list.sort.js';
 
 export class TyreSetListQueryDto {
@@ -73,6 +77,15 @@ export class TyreSetListQueryDto {
   )
   @IsBoolean()
   feeOpen?: boolean;
+
+  @ApiPropertyOptional({
+    enum: TYRE_SET_CONDITIONS,
+    description:
+      'Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.',
+  })
+  @IsOptional()
+  @IsIn(TYRE_SET_CONDITIONS)
+  condition?: TyreSetCondition;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -33,6 +33,8 @@ function renderFilters(overrides: Partial<React.ComponentProps<typeof TyreStorag
       onDueToChange={vi.fn()}
       fee={TYRE_STORAGE_FILTER_ALL}
       onFeeChange={vi.fn()}
+      condition={TYRE_STORAGE_FILTER_ALL}
+      onConditionChange={vi.fn()}
       storageLocations={[
         { id: 'loc-1', code: 'QA1130R-R01', name: 'QA1130R Regal 01', type: 'customer_storage' },
       ]}
@@ -42,6 +44,22 @@ function renderFilters(overrides: Partial<React.ComponentProps<typeof TyreStorag
 }
 
 describe('TyreStorageListFilters', () => {
+  it('AUT-4196: offers the tread and age filters and reports the pick', async () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })
+    const onConditionChange = vi.fn()
+    renderFilters({ onConditionChange })
+    fireEvent.pointerDown(screen.getByTestId('tyre-condition-filter'), { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: deInventory.tyreStorage.list.filters.tooOld })).toBeInTheDocument()
+    fireEvent.click(within(listbox).getByRole('option', { name: deInventory.tyreStorage.list.filters.lowTread }))
+    expect(onConditionChange).toHaveBeenCalledWith('LOW_TREAD')
+  })
+
   // AUT-1122 scenario 5
   it('shows code · name in the Lagerort filter options', async () => {
     Object.assign(Element.prototype, {

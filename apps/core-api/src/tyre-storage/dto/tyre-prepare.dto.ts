@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TyreSeason } from '@prisma/client';
 import {
   IsDateString,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -145,6 +146,42 @@ export class TyrePrepareItemDto {
   maybe!: boolean;
 }
 
+export const TYRE_SHELF_RETURN_REASONS = [
+  'CANCELLED',
+  'MOVED',
+  'FINISHED',
+] as const;
+
+/** AUT-4198: prepared wheels that no order needs any more. */
+export class TyreShelfReturnDto {
+  @ApiProperty()
+  tyreSetId!: string;
+
+  @ApiProperty()
+  workshopOrderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  plate!: string | null;
+
+  @ApiProperty()
+  setLabel!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  locationCode!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  binLabel!: string | null;
+
+  @ApiProperty({ description: 'Send back as expectedPreparedAt when done.' })
+  preparedAt!: string;
+
+  @ApiProperty({ enum: TYRE_SHELF_RETURN_REASONS })
+  reason!: (typeof TYRE_SHELF_RETURN_REASONS)[number];
+}
+
 export class TyrePrepareListResponseDto {
   @ApiProperty({ example: '2026-12-07' })
   targetDate!: string;
@@ -157,6 +194,12 @@ export class TyrePrepareListResponseDto {
 
   @ApiProperty({ type: [TyrePrepareItemDto] })
   items!: TyrePrepareItemDto[];
+
+  @ApiProperty({
+    type: [TyreShelfReturnDto],
+    description: 'Prepared wheels to put back, independent of the target day.',
+  })
+  returns!: TyreShelfReturnDto[];
 }
 
 export class TyrePrepareTickDto {
@@ -175,6 +218,14 @@ export class TyrePrepareUntickQueryDto {
   @ApiProperty({ description: 'preparedAt as returned by the list.' })
   @IsDateString()
   expectedPreparedAt!: string;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: 'The wheels are back on the shelf; recorded on the set.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  returned?: 'true';
 }
 
 export class TyrePreparationResponseDto {

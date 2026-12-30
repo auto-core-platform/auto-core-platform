@@ -2671,7 +2671,11 @@
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
       "dunningBlocked": "Mahnsperre",
-      "followUpDue": "Wiedervorlage fällig"
+      "followUpDue": "Wiedervorlage fällig",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2687,6 +2691,8 @@
       "dunning": "Mahnung",
       "reach": "Kontakt",
       "lastContact": "Letzter Kontakt",
+      "site": "Standort",
+      "company": "Firma",
       "invoiceDate": "Rechnungsdatum",
       "gross": "Rechnungsbetrag",
       "paid": "Bezahlt",

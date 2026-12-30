@@ -34,6 +34,7 @@ export type TyreSetListFilters = Pick<
   | 'dueFrom'
   | 'dueTo'
   | 'feeOpen'
+  | 'condition'
 >;
 
 export type TyreSetCursorQuery = TyreSetListFilters & {
@@ -88,6 +89,7 @@ export function tyreSetListFilterContext(query: TyreSetListFilters) {
     dueFrom: query.dueFrom ?? '',
     dueTo: query.dueTo ?? '',
     ...(query.feeOpen ? { feeOpen: true } : {}),
+    ...(query.condition ? { condition: query.condition } : {}),
   };
 }
 
@@ -97,6 +99,13 @@ export function buildTyreSetCursorWhere(
   siteId: string,
   query: TyreSetListFilters,
   feeOpenClauses?: TyreSetFeeOpenClauses,
+  conditionIds?: string[] | null,
 ): Prisma.TyreSetWhereInput {
-  return buildTyreSetListWhere(tenantId, siteId, query, feeOpenClauses);
+  return buildTyreSetListWhere(
+    tenantId,
+    siteId,
+    query,
+    feeOpenClauses,
+    conditionIds,
+  );
 }

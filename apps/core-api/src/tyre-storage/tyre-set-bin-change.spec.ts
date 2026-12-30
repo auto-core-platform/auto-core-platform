@@ -15,9 +15,16 @@ function setup(updatedCount = 1) {
   const create = jest
     .fn<(args: unknown) => Promise<unknown>>()
     .mockResolvedValue({});
+  const closeMarks = jest
+    .fn<(args: unknown) => Promise<unknown>>()
+    .mockResolvedValue({ count: 1 });
   const run = (binLabel: string | null | undefined, existing: object = {}) =>
     recordEditedBinChange(
-      { tyreSet: { updateMany }, tyreSetEvent: { create } } as any,
+      {
+        tyreSet: { updateMany },
+        tyreSetEvent: { create },
+        tyreSetPreparation: { updateMany: closeMarks },
+      } as any,
       {
         tenantId: 'tenant-1',
         siteId: 'site-1',
@@ -27,14 +34,16 @@ function setup(updatedCount = 1) {
         occurredAt: new Date(),
       },
     );
-  return { run, create };
+  return { run, create, closeMarks };
 }
 
 describe('recordEditedBinChange', () => {
   it('records a move inside the rack with the old and the new Fach', async () => {
-    const { run, create } = setup();
+    const { run, create, closeMarks } = setup();
 
     await run(' v-2 ');
+
+    expect(closeMarks).toHaveBeenCalledTimes(1);
 
     expect(create).toHaveBeenCalledWith({
       data: expect.objectContaining({

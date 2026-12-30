@@ -27,6 +27,7 @@ Customer-owned wheel/tyre sets tracked per site with storage location, season, c
 - `POST /api/tyre-sets/swap` (Räderwechsel on a work order: check-out of the stored set and check-in or create of the removed one in one transaction, both or nothing; `Idempotency-Key` makes a repeat safe)
 - `POST /api/tyre-sets/:id/inspect` (condition record without changing status/location)
 - Disposal (AUT-4168, see below): `POST :id/dispose`, `GET :id/disposal`, `POST :id/disposal/complete|objection|revert`, `POST :id/documents`.
+- Worn or old tyres (AUT-4196): `?condition=LOW_TREAD|TOO_OLD` filters the offset and cursor list and the capped count, judged like the set page (latest measurement, else recorded depths; disposed sets never match). `POST /api/tyre-sets/:id/customer-informed` (desk roles) stores `customerInformedAt`; an owner change clears it.
 - `GET /api/tyre-sets/due-for-swap` and `GET /api/tyre-sets/due-for-swap/export` (CSV, no messaging)
 - `GET/PUT /api/tyre-sets/settings`
 - Set detail and list rows include `latestMeasurement` (wheels, frozen evaluation, `worstStatus`) when tread evidence exists.

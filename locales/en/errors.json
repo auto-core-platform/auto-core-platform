@@ -926,6 +926,7 @@
     "LEASE_EXPIRED": "Lease expired.",
     "LEAVE_BEFORE_HIRE_DATE": "Leave cannot start before the hire date ({{hiredOn}}).",
     "LEAVE_CANCELLED_NOT_EDITABLE": "Cancelled leave cannot be edited.",
+    "LEAVE_CANCEL_OFFICE_ONLY": "Only the office can cancel this absence.",
     "LEAVE_CARRYOVER_YEAR_INVALID": "Carry-over is only possible for this or last year.",
     "LEAVE_END_BEFORE_START": "The end is before the start.",
     "LEAVE_FORFEIT_ALREADY_REVERTED": "This strike was already undone.",
