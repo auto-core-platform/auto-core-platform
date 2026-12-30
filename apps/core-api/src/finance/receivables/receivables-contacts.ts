@@ -71,11 +71,7 @@ async function latestContacts(
         customer_id: { in: customerIds.slice(i, i + ID_CHUNK) },
       },
       distinct: ['customer_id'],
-      orderBy: [
-        { customer_id: 'asc' },
-        { created_at: 'desc' },
-        { id: 'desc' },
-      ],
+      orderBy: [{ customer_id: 'asc' }, { created_at: 'desc' }, { id: 'desc' }],
       select: receivableContactSelect,
     });
     for (const row of rows) {

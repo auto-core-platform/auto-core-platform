@@ -307,7 +307,9 @@ test.describe('Receivables page (AUT-1076)', () => {
     const rows = ids.map((id, index) => row(`inv-${index}`, `RE-200${index}`, id, names[index], 'DAYS_1_30', '100.00', 5))
     await mockReceivables(page, { rows })
     const contacts = new Map<string, Record<string, unknown>>()
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(new Date())
+    // A fixed browser clock: the dialog and the mock then agree on "today" at any time of day.
+    const today = '2026-12-07'
+    await page.clock.setFixedTime(new Date(`${today}T10:00:00.000Z`))
     await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/customers'), (route) => {
       const onlyDue = new URL(route.request().url()).searchParams.get('followUpDue') === 'true'
       const data = customersOf(rows)
@@ -324,7 +326,7 @@ test.describe('Receivables page (AUT-1076)', () => {
         outcome: body.outcome,
         note: body.note ?? null,
         followUpOn: body.followUpOn ?? null,
-        createdAt: new Date().toISOString(),
+        createdAt: `${today}T10:00:00.000Z`,
         actorName: 'Anna Huber',
       })
       return route.fulfill({ status: 201, json: contacts.get(customerId) })
