@@ -67,6 +67,20 @@ The search returned 93 matching lines in 60 files. The first table groups all li
 | `src/workshop/workshop-register-lock.ts:21` (bound use 29) | `$executeRaw` | Serialize register intake | tenant key |
 | `src/workshop/workshop-task.helpers.ts:505,521` | `$queryRaw` | Lock tasks using order ownership or generic rows | T + S through order, T for generic lock |
 
+### Statements on the `pg` driver
+
+These calls bypass Prisma and its tenant extension. The CI allowlist records them as `query`. It leaves out `ctx.query(ctx.args)`, the continuation of a Prisma extension in `src/prisma/prisma-audit.extension.ts`.
+
+```sh
+rg --no-ignore -n -g '!*.spec.ts' '\.query\s*(<[^>]*>)?\(' src
+```
+
+| File and line | Purpose | Scope or lock material |
+|---|---|---|
+| `src/domain-event-store/domain-event-visibility.ts:144` | Read visible domain events in stream order | T. S only when the caller passes `siteIds` (member feed); service jobs read all sites of the tenant |
+| `src/scheduler/cron-job-advisory-lock.ts:22` | Try the advisory lock of a scheduled job | job key |
+| `src/scheduler/cron-job-advisory-lock.ts:34` | Release the advisory lock of a scheduled job | job key |
+
 ### Other matches
 
 - `src/agent-proposal/agent-proposal.spec.support.ts:47` (test double)
@@ -85,7 +99,7 @@ The search returned 93 matching lines in 60 files. The first table groups all li
 The [system client runbook](system-prisma-allowlist.md) governs delegate access. This index separates the 54 files with constructor injection from helpers that receive a client, provider registrations, test support and incidental references. Each file appears once. The constructor lines locate the dependencies.
 
 ```sh
-rg --no-ignore -n -g '!*.spec.ts' 'SystemPrismaService|systemPrisma' src
+rg --no-ignore -n -g '!*.spec.ts' 'SystemPrisma(Service|Client|TransactionClient)|systemPrisma' src
 ```
 
 | File and representative line | Use | Purpose |
@@ -101,6 +115,7 @@ rg --no-ignore -n -g '!*.spec.ts' 'SystemPrismaService|systemPrisma' src
 | `src/cash-register/germany/export/german-export.job.ts:17` | Constructor | Schedule German register exports |
 | `src/cash-register/payment/register-recovery.service.ts:46` | Constructor | Coordinate register recovery |
 | `src/common/services/site-context.service.ts:14` | Constructor | Validate session and explicit site memberships |
+| `src/common/services/user-active-tenant.ts:20` | Helper | Write the user's active tenant and site together |
 | `src/customer-consent/customer-consent-retention.service.ts:22` | Constructor | Run consent retention per tenant |
 | `src/customer-consent/customer-consent.module.ts:33` | Module | Register the system client for consent |
 | `src/customer-consent/customer-consent.service.ts:77` | Constructor | Resolve unsubscribe tokens |
@@ -135,6 +150,7 @@ rg --no-ignore -n -g '!*.spec.ts' 'SystemPrismaService|systemPrisma' src
 | `src/online-booking/online-booking-retention.service.ts:92` | Constructor | Coordinate booking retention |
 | `src/online-booking/public-online-booking.lookup.ts:29` | Constructor | Resolve the public booking site and booking settings |
 | `src/pdf-worker/worker-prisma.module.ts:23` | Module | Provide the worker's system client |
+| `src/permissions/shadow-backfill.ts:36` | Helper | Backfill shadow roles for every tenant (script) |
 | `src/platform-admin/platform-admin.service.ts:78` | Constructor | Administer platform tenants and memberships |
 | `src/platform-admin/platform-tenant-onboarding.ts:28` | Helper | Load onboarding and owner data for platform administration |
 | `src/prisma/prisma.module.ts:22` | Module | Provide the API's system client |
@@ -156,8 +172,12 @@ rg --no-ignore -n -g '!*.spec.ts' 'SystemPrismaService|systemPrisma' src
 | `src/signature/signature-evidence-retention.service.ts:49` | Constructor | Coordinate signature evidence retention |
 | `src/signature/signature-reconcile.service.ts:39` | Constructor | Coordinate signature reconciliation |
 | `src/signature/signature-sync.service.ts:41` | Constructor | Coordinate signature synchronization |
+| `src/site/site-removal.guard.ts:19` | Helper | Check the remaining sites of a member before removal |
+| `src/site/site-restore.ts:4` | Helper | Restore the last active site after a tenant switch |
 | `src/stock-transfer/stock-transfer-reservation-expiry.service.ts:20` | Constructor | Expire stock transfer reservations per tenant |
+| `src/tenant-member/tenant-member.invite.ts:6` | Helper | Find or link the user of an invitation |
 | `src/tenant-member/tenant-member.service.ts:134` | Constructor | Manage membership and active tenant transitions |
+| `src/tenant-member/tenant-member.sites.ts:5` | Helper | Replace the site memberships of a member |
 | `src/vehicle/listing-export/autoscout24-dms/autoscout24-dms-deactivation-retry.service.ts:19` | Constructor | Retry listing deactivation per tenant |
 | `src/workshop-command/workshop-command-session-retention.service.ts:20` | Constructor | Apply workshop command session retention |
 | `src/workshop/public-estimate-approval/public-estimate-approval.lookup.ts:21` | Constructor | Resolve a public estimate approval token |

@@ -23,6 +23,9 @@ const approvedRawSql: Record<string, string[]> = {
     'appendInTx:boundExecuteRaw',
     'boundExecuteRaw:$executeRaw',
   ],
+  'domain-event-store/domain-event-visibility.ts': [
+    'queryVisibleDomainEvents:query',
+  ],
   'finance/fiscal-lock.helpers.ts': ['lockFinanceSettings:$queryRaw'],
   'hr/hr-attendance-lock.ts': [
     'lockAttendanceOfEvent:$executeRaw',
@@ -136,6 +139,10 @@ const approvedRawSql: Record<string, string[]> = {
     'postgresRunInSavepoint:executeRawUnsafe',
   ],
   'sales/helpers/invoice-inventory.helpers.ts': ['lockSaleStockRows:$queryRaw'],
+  'scheduler/cron-job-advisory-lock.ts': [
+    'releaseCronJobAdvisoryLockOnClient:query',
+    'tryAcquireCronJobAdvisoryLockOnClient:query',
+  ],
   'settlement/settlement.service.ts': ['lockFiscalRegister:$queryRaw'],
   'site/document-retarget.helpers.ts': ['lockSites:$queryRaw'],
   'site/site-default-mark.ts': [
@@ -184,13 +191,37 @@ const approvedRawSql: Record<string, string[]> = {
   ],
 };
 
-const rawMethod = /^\$(?:query|execute)Raw(?:Unsafe)?$/;
+const rawMethod = /^\$(?:query|execute)Raw(?:Unsafe|Typed)?$/;
 const boundMethod = /^(?:bound)?(?:query|execute)Raw(?:Unsafe)?$/i;
+
+function accessedName(node: ts.Node): string {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  return ts.isElementAccessExpression(node) &&
+    ts.isStringLiteralLike(node.argumentExpression)
+    ? node.argumentExpression.text
+    : '';
+}
+
+// `pool.query(...)` and `pool.query.bind(pool)` on a pg pool or client bypass Prisma.
+// `ctx.query(ctx.args)` is the continuation of a Prisma extension, not a statement.
+function isDriverQuery(node: ts.CallExpression, source: ts.SourceFile) {
+  let target: ts.Expression = node.expression;
+  if (
+    accessedName(target) === 'bind' &&
+    ts.isPropertyAccessExpression(target)
+  ) {
+    target = target.expression;
+  }
+  return (
+    accessedName(target) === 'query' &&
+    node.getText(source) !== 'ctx.query(ctx.args)'
+  );
+}
 
 // Match access to Prisma's raw API, including references saved for later use.
 // Also count individual statements through the repository's bound helpers.
 function rawSqlSites(file: string, text: string): string[] {
-  if (!/(query|execute)Raw/i.test(text)) return [];
+  if (!/(query|execute)Raw|\bquery\b/i.test(text)) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
   const sites: string[] = [];
   function visit(node: ts.Node, owner: string): void {
@@ -198,17 +229,13 @@ function rawSqlSites(file: string, text: string): string[] {
     if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node)) {
       owner = node.name?.getText(source) ?? owner;
     }
-    const key = ts.isPropertyAccessExpression(node)
-      ? node.name.text
-      : ts.isElementAccessExpression(node) &&
-          ts.isStringLiteralLike(node.argumentExpression)
-        ? node.argumentExpression.text
-        : ts.isBindingElement(node)
-          ? (node.propertyName ?? node.name)
-              .getText(source)
-              .replace(/['"]/g, '')
-          : '';
+    const key = ts.isBindingElement(node)
+      ? (node.propertyName ?? node.name).getText(source).replace(/['"]/g, '')
+      : accessedName(node);
     if (rawMethod.test(key)) sites.push(owner + ':' + key);
+    if (ts.isCallExpression(node) && isDriverQuery(node, source)) {
+      sites.push(owner + ':query');
+    }
     const callee = ts.isTaggedTemplateExpression(node)
       ? node.tag
       : ts.isCallExpression(node)
@@ -289,6 +316,12 @@ describe('Tenant Isolation Raw SQL Audit', () => {
       '  tx.$queryRawUnsafe(sql);',
       '  const { $executeRawUnsafe: runSql } = tx;',
       '}',
+      'async function runDriver(client: PoolClient) {',
+      "  await this.prisma.pool.query('SELECT 4');",
+      "  await client['query']<Row>(sql, values);",
+      '  const send = client.query.bind(client);',
+      '  return ctx.query(ctx.args) ?? request.query.page;',
+      '}',
     ].join('\n');
     expect(rawSqlSites('example.ts', example)).toEqual([
       'run:$executeRaw',
@@ -297,6 +330,9 @@ describe('Tenant Isolation Raw SQL Audit', () => {
       'run:$queryRaw',
       'run:$queryRawUnsafe',
       'run:executeRaw',
+      'runDriver:query',
+      'runDriver:query',
+      'runDriver:query',
     ]);
   });
 

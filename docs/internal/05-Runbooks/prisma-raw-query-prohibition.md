@@ -123,7 +123,7 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 The [access inventory](prisma-access-inventory.md#raw-sql) records the current sites, including inherited bracket bindings and the purchase savepoint adapter. Existing entries are limited to those uses. The binding style does not establish a precedent for new calls.
 
-`apps/core-api/src/prisma/tenant-isolation-raw-sql.spec.ts` checks the TypeScript syntax tree against `approvedRawSql` by source file, enclosing function, operation and count. It covers direct and literal bracket access, destructuring, and calls through the current named binding helpers. It includes fixture helpers in the inventory. The separate tenant check still runs on application sources.
+`apps/core-api/src/prisma/tenant-isolation-raw-sql.spec.ts` checks the TypeScript syntax tree against `approvedRawSql` by source file, nearest enclosing named function or method, operation and count. It covers direct and literal bracket access, destructuring, calls through the current named binding helpers, and `query` calls on a `pg` pool or client. It includes fixture helpers in the inventory. The separate tenant check still runs on application sources.
 
 For a new exception, document the reason, the owning ticket, the scope of each table read or write and the value bindings here. Obtain explicit review of the exception and the corresponding test entry in the same PR. Remove obsolete entries when deleting a call. A matching inventory does not validate the SQL text, trace arbitrary aliases or establish site authorization.
 

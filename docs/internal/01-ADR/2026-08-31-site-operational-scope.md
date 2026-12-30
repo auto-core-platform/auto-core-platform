@@ -129,7 +129,7 @@ A switch broadcasts `site_context_updated` to the user's sockets in this tenant.
 
 - Every operational path must remember `siteContext.getSiteId()`. Tests and review rules have to catch omissions; the ORM will not. Site-owned creates also recheck `Site.is_active` under a site-row lock so deactivation cannot race a new document.
 - Existing tenants need an expand/backfill/validate/contract migration before `NOT NULL`.
-- Socket.IO gains site rooms plus user-room `site_context_updated` / `site_access_scope_updated` on `user_{firebaseUid}`; transfer fan-out is two site rooms and member user rooms resolved via `User.firebaseUid`.
+- Socket.IO gains site rooms plus user-room `site_context_updated` / `site_access_scope_updated` on `user_{firebaseUid}`; transfer updates go to the user rooms of the members of both sites, resolved via `User.firebaseUid`.
 - The four live `active_tenant_id` writers (`switchTenant`, `ensureActiveMembership`, invite auto-assign, `syncUserClaims`) must clear `active_site_id` in the same write via the shared helper.
 
 ### Neutral
