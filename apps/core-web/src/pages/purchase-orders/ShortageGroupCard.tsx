@@ -101,11 +101,23 @@ function ShortageRow({
       )}
       <div className="text-sm tabular-nums">
         {t('shortages.missing', { quantity: formatQuantity(Number(shortage.shortageQuantity)) })}
+        <ShortageNotFoundNote bin={shortage.notFoundBin} />
       </div>
       {orderable ? (
         <ShortageUnitCostField shortage={shortage} required={selected} value={unitCost} onChange={onUnitCost} />
       ) : null}
     </li>
+  )
+}
+
+/** Why a line that should be in stock is in the demand list (AUT-4108). */
+function ShortageNotFoundNote({ bin }: { bin: string | null | undefined }) {
+  const { t } = useTranslation('finance')
+  if (!bin) return null
+  return (
+    <div className="text-muted-foreground" data-testid="shortage-not-found">
+      {t('shortages.notFound', { bin })}
+    </div>
   )
 }
 

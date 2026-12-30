@@ -18893,6 +18893,18 @@
         "operationId": "WorkshopController_getPlanner",
         "parameters": [
           {
+            "name": "allDatedUnassigned",
+            "required": false,
+            "in": "query",
+            "description": "Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -18973,6 +18985,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IntakeDayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/planner/search": {
+      "get": {
+        "operationId": "WorkshopPlannerController_search",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Start of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "End of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerSearchResponseDto"
                 }
               }
             }
@@ -21433,6 +21498,55 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/not-found": {
+      "post": {
+        "operationId": "WorkshopController_reportPickNotFound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPickNotFoundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickNotFoundResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-box-returned": {
       "post": {
         "operationId": "WorkshopController_confirmPickBoxReturned",
@@ -21697,6 +21811,120 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+      "post": {
+        "operationId": "WorkshopController_setLineFreeOfCharge",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopLineFreeOfChargeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+      "post": {
+        "operationId": "WorkshopController_confirmLineFitment",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWorkshopLineFitmentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -63899,6 +64127,12 @@
           "description": {
             "type": "string"
           },
+          "notFoundBin": {
+            "type": "string",
+            "nullable": true,
+            "example": "Fach 05",
+            "description": "Bin where the picker did not find the part (AUT-4108)."
+          },
           "lineQuantity": {
             "type": "string",
             "example": "4.000"
@@ -64035,6 +64269,7 @@
           "workshopTaskLineItemId",
           "itemNo",
           "description",
+          "notFoundBin",
           "lineQuantity",
           "consumedQuantity",
           "activeCommitment",
@@ -83258,6 +83493,32 @@
           "vehicle"
         ]
       },
+      "PlannerMechanicDayDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Site-local date (YYYY-MM-DD)."
+          },
+          "freeMinutes": {
+            "type": "number",
+            "description": "Free minutes, the same figure as on the capacity grid."
+          },
+          "orderCount": {
+            "type": "number",
+            "description": "Orders counted against that day."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "date",
+          "freeMinutes",
+          "orderCount"
+        ]
+      },
       "PlannerOnlineRequestDto": {
         "type": "object",
         "properties": {
@@ -83354,6 +83615,10 @@
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
           }
         },
         "required": [
@@ -83404,6 +83669,13 @@
               "$ref": "#/components/schemas/PlannerBookingDto"
             }
           },
+          "mechanicDays": {
+            "description": "Per mechanic of the site and local date of the range, independent of the bay filter.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicDayDto"
+            }
+          },
           "onlineRequests": {
             "type": "array",
             "items": {
@@ -83431,6 +83703,7 @@
           "holidays",
           "employeesAway",
           "bookings",
+          "mechanicDays",
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
@@ -83498,6 +83771,74 @@
         "required": [
           "timezone",
           "orders"
+        ]
+      },
+      "PlannerSearchHitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "onPlanner": {
+            "type": "boolean",
+            "description": "True when the order has a card on the planner (active and with a bay)."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "onPlanner"
+        ]
+      },
+      "PlannerSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "visibleOrderIds": {
+            "description": "Matching orders with a card in the shown range.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hits": {
+            "description": "Matching appointments without a card in the shown range: next ones first, then past ones, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerSearchHitDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More appointments match than are listed."
+          }
+        },
+        "required": [
+          "visibleOrderIds",
+          "hits",
+          "hasMore"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -87061,6 +87402,19 @@
             "type": "boolean",
             "description": "LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit."
           },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "The line is given away on purpose."
+          },
+          "fitmentNotes": {
+            "type": "string",
+            "description": "Fitment note of the parts catalog."
+          },
+          "fitmentConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the fitment note was confirmed as checked."
+          },
           "standardTimeSource": {
             "type": "string",
             "enum": [
@@ -90245,6 +90599,93 @@
           "released"
         ]
       },
+      "ReportPickNotFoundDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the picker looked into."
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many are really there."
+          }
+        },
+        "required": [
+          "locationId",
+          "countedQuantity"
+        ]
+      },
+      "PickNotFoundBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "available"
+        ]
+      },
+      "PickNotFoundResponseDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedQuantity": {
+            "type": "string",
+            "example": "3",
+            "description": "On-hand quantity of the bin at the time of the report."
+          },
+          "countNumber": {
+            "type": "string",
+            "example": "INV-2026-0007",
+            "description": "Stock count that holds the bin for a recount."
+          },
+          "otherBins": {
+            "description": "Other bins of the site with free stock of the article.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickNotFoundBinDto"
+            }
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "locationId",
+          "expectedQuantity",
+          "countNumber",
+          "otherBins"
+        ]
+      },
       "WorkshopStagingToteDto": {
         "type": "object",
         "properties": {
@@ -90470,6 +90911,30 @@
         },
         "required": [
           "lineIds"
+        ]
+      },
+      "SetWorkshopLineFreeOfChargeDto": {
+        "type": "object",
+        "properties": {
+          "freeOfCharge": {
+            "type": "boolean",
+            "description": "true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing."
+          }
+        },
+        "required": [
+          "freeOfCharge"
+        ]
+      },
+      "ConfirmWorkshopLineFitmentDto": {
+        "type": "object",
+        "properties": {
+          "itemNo": {
+            "type": "string",
+            "description": "Part number the user saw; refused when it changed meanwhile."
+          }
+        },
+        "required": [
+          "itemNo"
         ]
       },
       "WorkshopPriceDecisionDto": {
@@ -90992,6 +91457,10 @@
           "isFixedPrice": {
             "type": "boolean",
             "description": "LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it."
+          },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route."
           },
           "catalogItemId": {
             "type": "string",
@@ -125128,6 +125597,15 @@
             "type": "string",
             "nullable": true,
             "description": "Send back as expectedPreparedAt when unticking."
+          },
+          "occasion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reported issue and planned tasks of the appointment."
+          },
+          "maybe": {
+            "type": "boolean",
+            "description": "Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them."
           }
         },
         "required": [
@@ -125141,7 +125619,9 @@
           "setSource",
           "needsSetChoice",
           "setAssignable",
-          "prepared"
+          "prepared",
+          "occasion",
+          "maybe"
         ]
       },
       "TyrePrepareListResponseDto": {

@@ -2811,7 +2811,8 @@
       "quantity": "Quantity",
       "quantityLine": "Quantity {{item}}",
       "quantityReason": "Enter a quantity"
-    }
+    },
+    "notFound": "Not found in {{bin}}"
   },
   "vendorCredit": {
     "title": "Credit notes",

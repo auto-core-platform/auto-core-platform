@@ -11,7 +11,6 @@ import {
   formatEur,
   isWarrantyClaimContentEditable,
   isWarrantyClaimMetadataEditable,
-  lineNetCents,
   linesClaimedElsewhere,
   parseClaimedAmount,
   selectedNetCents,
@@ -194,11 +193,22 @@ describe("warranty claim form helpers", () => {
   });
 
   describe("line amounts", () => {
+    const netOfOrderLine = (line: Record<string, unknown>) =>
+      buildClaimLineRows([{ title: "Task", lineItems: [{ id: "line", ...line }] }] as unknown as WorkshopTask[], [])[0]
+        .netCents;
+
     it("rounds a line to whole cents half up, without float error", () => {
-      expect(lineNetCents(1.5, 9.99)).toBe(1499)
-      expect(lineNetCents(1.005, 1)).toBe(101)
-      expect(lineNetCents(1.333, 10)).toBe(1333)
-      expect(lineNetCents(2.5, 100)).toBe(25000)
+      expect(netOfOrderLine({ qty: 1.5, unitPrice: 9.99 })).toBe(1499);
+      expect(netOfOrderLine({ qty: 1.005, unitPrice: 1 })).toBe(101);
+      expect(netOfOrderLine({ qty: 1.333, unitPrice: 10 })).toBe(1333);
+    });
+
+    it.each([
+      ["a percent discount", { lineDiscountPercent: 10 }, 18000],
+      ["a flat discount", { lineDiscountAmount: 15 }, 18500],
+      ["no discount", {}, 20000],
+    ])("takes an order line with %s at its net", (_name, discount, cents) => {
+      expect(netOfOrderLine({ qty: 2, unitPrice: 100, ...discount })).toBe(cents);
     });
 
     it("reads API amounts into cents", () => {

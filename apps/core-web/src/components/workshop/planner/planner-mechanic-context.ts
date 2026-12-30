@@ -6,8 +6,7 @@ import type { PlannerBooking } from '@/api/workshop'
 export type PlannerMechanicContextValue = {
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
-  openings: components['schemas']['WorkshopOpeningHourDto'][]
-  holidays: components['schemas']['PlannerHolidayDto'][]
+  mechanicDays: components['schemas']['PlannerMechanicDayDto'][]
   timezone: string
 }
 

@@ -234,6 +234,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     loaner_booking: loanerBookingQuery.isLoading,
     loaner_history: false,
     pick_tote_slip: false,
+    planner_day_list: false,
     booking_request: isLoadingBookingRequests,
     credit_note: creditNoteQuery.isLoading,
     credit_note_request: false,

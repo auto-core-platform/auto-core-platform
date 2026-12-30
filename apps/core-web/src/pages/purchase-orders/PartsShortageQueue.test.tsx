@@ -83,6 +83,7 @@ const brakePads: PartsShortage = {
   workshopTaskLineItemId: 'line-1',
   itemNo: 'BP-1',
   description: 'Bremsbeläge vorne',
+  notFoundBin: null,
   lineQuantity: '1',
   consumedQuantity: '0',
   activeCommitment: '0',
@@ -273,6 +274,12 @@ describe('PartsShortageQueue', () => {
     setShortages({ data: [brakePads] })
     renderPage('/?tab=refill')
     expect(screen.getByTestId('refill-queue')).toBeInTheDocument()
+  })
+
+  it('WHEN a part was not found in its bin THEN the demand line says so (AUT-4108)', () => {
+    setShortages({ data: [{ ...brakePads, notFoundBin: 'Fach 05' }] })
+    renderPage()
+    expect(screen.getByTestId('shortage-not-found')).toHaveTextContent('Nicht gefunden in Fach 05')
   })
 
   it('blocks ordering while a unit cost is invalid', async () => {

@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 import type { PlannerRange } from './workshop-planner.window.js';
 
-const ACTIVE_STATUSES: WorkshopOrderStatus[] = [
+export const PLANNER_ACTIVE_STATUSES: WorkshopOrderStatus[] = [
   WorkshopOrderStatus.SCHEDULED,
   WorkshopOrderStatus.INTAKE,
   WorkshopOrderStatus.IN_PROGRESS,
@@ -43,7 +43,7 @@ export function plannerOrderFilter(
   overdueAt?: Date,
 ): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
   return {
-    status: { in: ACTIVE_STATUSES },
+    status: { in: PLANNER_ACTIVE_STATUSES },
     bay_id: bayId ? bayId : { not: null },
     OR: [
       ...(overdueAt
@@ -77,7 +77,7 @@ export function plannerUnassignedOrderFilter(
   range: PlannerRange,
 ): Pick<Prisma.WorkshopOrderWhereInput, 'status' | 'bay_id' | 'OR'> {
   return {
-    status: { in: ACTIVE_STATUSES },
+    status: { in: PLANNER_ACTIVE_STATUSES },
     bay_id: null,
     OR: [
       {
@@ -87,6 +87,35 @@ export function plannerUnassignedOrderFilter(
       { scheduled_start_at: null },
       { scheduled_end_at: null },
     ],
+  };
+}
+
+/**
+ * The unassigned orders of one planner read. Normally the first `limit` of `plannerUnassignedOrderFilter`.
+ * The day list (AUT-4145) needs every appointment of the range, so it reads the orders with a slot there, uncapped.
+ */
+export function plannerUnassignedRead(
+  range: PlannerRange,
+  options: { allDated: boolean; limit: number },
+): {
+  filter: Pick<
+    Prisma.WorkshopOrderWhereInput,
+    'status' | 'bay_id' | 'OR' | 'scheduled_start_at'
+  >;
+  take: number | undefined;
+} {
+  const filter = plannerUnassignedOrderFilter(range);
+  if (!options.allDated) return { filter, take: options.limit };
+  return {
+    filter: {
+      ...filter,
+      scheduled_start_at: { lt: range.to },
+      OR: [
+        { scheduled_end_at: { gt: range.from } },
+        { scheduled_end_at: null, scheduled_start_at: { gte: range.from } },
+      ],
+    },
+    take: undefined,
   };
 }
 

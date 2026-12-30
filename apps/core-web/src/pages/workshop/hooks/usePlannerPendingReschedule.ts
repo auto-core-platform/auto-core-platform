@@ -5,6 +5,7 @@ import {
   type PlannerMove,
   type SavedTimes,
 } from '@/components/workshop/planner/planner-reschedule-notice'
+import { pickupUndoPayload, type PickupChange } from '@/components/workshop/planner/planner-pickup-offer'
 import type { TFunction } from 'i18next'
 import { useUpdateWorkshopOrder, type PlannerBooking } from '@/api/workshop'
 import { getPermissionAwareErrorMessage } from '@/lib/error-utils'
@@ -42,7 +43,13 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
   const [pendingMoves, setPendingMoves] = React.useState<ReadonlySet<string>>(new Set())
 
   const patchSlot = React.useCallback(
-    (orderId: string, slot: Slot, seen: SeenSlot | undefined, bring?: ReturnType<typeof bringBeforeMove>) =>
+    (
+      orderId: string,
+      slot: Slot,
+      seen: SeenSlot | undefined,
+      /** Undo only: the bring time and, when it was moved along, the pickup promise as they were. */
+      restore?: ReturnType<typeof bringBeforeMove> & ReturnType<typeof pickupUndoPayload>,
+    ) =>
       // mutateAsync, not mutate's callbacks: those only fire for the latest call of a hook instance.
       updateOrder.mutateAsync({
         id: orderId,
@@ -50,15 +57,21 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
         scheduledStartAt: slot.startIso,
         scheduledEndAt: slot.endIso,
         ...expectedSlotPayload(seen),
-        ...bring,
+        ...restore,
       }),
     [updateOrder],
   )
 
   const undoReschedule = React.useCallback(
-    (orderId: string, previous: Slot, moved: Slot, bring: ReturnType<typeof bringBeforeMove>): Promise<string | null> => {
+    (
+      orderId: string,
+      previous: Slot,
+      moved: Slot,
+      bring: ReturnType<typeof bringBeforeMove>,
+      pickup?: PickupChange,
+    ): Promise<string | null> => {
       setPendingMoves((current) => new Set(current).add(orderId))
-      return patchSlot(orderId, previous, moved, bring)
+      return patchSlot(orderId, previous, moved, { ...bring, ...pickupUndoPayload(pickup) })
         .then(() => {
           toast.success(t('planner.page.rescheduleUndone'))
           return null
@@ -86,8 +99,11 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
       bayId: string,
       startIso: string,
       durationMs: number,
-      /** Takes over the "moved" toast: the caller shows it via `move.announce()` once it is reachable. */
-      onMoved?: (move: PlannerMove, saved?: SavedTimes) => void,
+      /**
+       * Takes over the "moved" toast: the caller shows it via `move.announce()` once it is reachable. Returns true
+       * when it opened "Kunde informieren", which names a missed pickup itself (AUT-4146).
+       */
+      onMoved?: (move: PlannerMove, saved?: SavedTimes) => boolean | void,
       /** What the user saw when they started the change, if a dialog came in between (AUT-4121). */
       seen?: SeenSlot,
     ): Promise<boolean> => {
@@ -111,6 +127,7 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
           const message = orderNumber
             ? t('planner.page.rescheduled', { orderNumber, target })
             : t('planner.page.rescheduledNoNumber', { target })
+          let noticeOpened = false
           if (!before || !previous) {
             toast.success(message)
           } else {
@@ -119,13 +136,13 @@ export function usePlannerPendingReschedule(t: TFunction<'workshop'>, context: R
               undoLabel: t('planner.page.undo'),
               previousLabel: slotLabel(previous, context),
               nextLabel: target,
-              revert: () => undoReschedule(orderId, previous, next, bringBeforeMove(before)),
+              revert: (pickup) => undoReschedule(orderId, previous, next, bringBeforeMove(before), pickup),
             })
-            if (onMoved) onMoved(move, saved)
+            if (onMoved) noticeOpened = onMoved(move, saved) === true
             else move.announce()
           }
           const pickup = before && previous && missedPickup(before.pickupPromisedAt, previous, next)
-          if (pickup) {
+          if (pickup && !noticeOpened) {
             toast.warning(
               t('planner.extend.afterPickup', { time: formatDateTime(pickup, { timeZone: context.plannerTimezone }) }),
             )

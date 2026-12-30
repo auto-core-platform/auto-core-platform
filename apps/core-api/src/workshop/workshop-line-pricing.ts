@@ -36,6 +36,7 @@ const isPart = (item: SubmittedLineItem) =>
 
 const wantsServerPrice = (item: SubmittedLineItem) =>
   !item.id &&
+  !item.isFreeOfCharge &&
   isPart(item) &&
   !!item.catalogItemId &&
   !!item.priceSource &&
@@ -143,6 +144,7 @@ const isNewHourlyLabor = (item: SubmittedLineItem) =>
   resolveWorkshopLineItemType(item.type) === WorkshopLineItemType.LABOR &&
   !item.priceSource &&
   !item.isFixedPrice &&
+  !item.isFreeOfCharge &&
   !item.standardFeeId;
 
 /**
