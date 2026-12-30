@@ -94,6 +94,62 @@ describe('single slot', () => {
     ).rejects.toThrow('broken file');
     await expect(run('heic', async () => 'next')).resolves.toBe('next');
   });
+
+  describe('shared wait', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    /** Lets `run` wait `ms` for another task and then run for `taskMs`. */
+    async function waitAndRun(
+      { run }: ReturnType<typeof slot>,
+      ms: number,
+      taskMs = 0,
+    ) {
+      const other = deferred();
+      const running = run('heic', () => other.promise);
+      const waited = run('photo', async () => {
+        jest.advanceTimersByTime(taskMs);
+        return 'decoded';
+      });
+      waited.catch(() => undefined);
+      jest.advanceTimersByTime(ms);
+      other.resolve();
+      await running;
+      return waited;
+    }
+
+    it('adds up the waits of one request, but not the time of its own tasks', async () => {
+      const single = slot(1, 100);
+      const answers = single.shareWait(async () => [
+        await waitAndRun(single, 60, 500),
+        await waitAndRun(single, 30),
+        await waitAndRun(single, 20).catch((error: Error) => error.message),
+      ]);
+
+      await expect(answers).resolves.toEqual(['decoded', 'decoded', 'busy']);
+    });
+
+    it('still runs a task at once when the limit is used up and the slot is free', async () => {
+      const single = slot(1, 100);
+      const answer = single.shareWait(async () => {
+        await expect(waitAndRun(single, 100)).rejects.toThrow('busy');
+        await expect(waitAndRun(single, 0)).rejects.toThrow('busy');
+        return single.run('photo', async () => 'free');
+      });
+
+      await expect(answer).resolves.toBe('free');
+    });
+
+    it('gives each wait its own limit without it', async () => {
+      const single = slot(1, 100);
+      await expect(waitAndRun(single, 60)).resolves.toBe('decoded');
+      await expect(waitAndRun(single, 60)).resolves.toBe('decoded');
+    });
+  });
 });
 
 describe('withImageDecodeSlot', () => {

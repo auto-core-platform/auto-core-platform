@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { ServiceUnavailableException } from '@nestjs/common';
 import sharp from 'sharp';
 
@@ -14,6 +15,7 @@ export function createSingleSlot<Kind extends string>({
   type Waiter = { kind: Kind; grant: () => void };
   let running = false;
   const waiting: Waiter[] = [];
+  const sharedWait = new AsyncLocalStorage<{ leftMs: number }>();
 
   const acquire = (kind: Kind): Promise<void> => {
     if (!running) {
@@ -22,18 +24,23 @@ export function createSingleSlot<Kind extends string>({
     }
     const sameKind = waiting.filter((waiter) => waiter.kind === kind).length;
     if (sameKind >= maxWaiting[kind]) return Promise.reject(busyError());
+    const budget = sharedWait.getStore() ?? { leftMs: maxWaitMs };
+    if (budget.leftMs <= 0) return Promise.reject(busyError());
+    const waitingSince = performance.now();
     return new Promise((resolve, reject) => {
       const waiter: Waiter = {
         kind,
         grant: () => {
           clearTimeout(timeout);
+          budget.leftMs -= performance.now() - waitingSince;
           resolve();
         },
       };
       const timeout = setTimeout(() => {
         waiting.splice(waiting.indexOf(waiter), 1);
+        budget.leftMs = 0;
         reject(busyError());
-      }, maxWaitMs);
+      }, budget.leftMs);
       waiting.push(waiter);
     });
   };
@@ -46,6 +53,9 @@ export function createSingleSlot<Kind extends string>({
 
   return {
     waitingCount: (): number => waiting.length,
+    /** All waits inside `work` together get one wait limit, for a request with several pictures. */
+    shareWait: <T>(work: () => Promise<T>): Promise<T> =>
+      sharedWait.run({ leftMs: maxWaitMs }, work),
     async run<T>(kind: Kind, task: () => Promise<T>): Promise<T> {
       await acquire(kind);
       try {
@@ -59,7 +69,10 @@ export function createSingleSlot<Kind extends string>({
 
 /** Waiting requests keep their upload in memory, so the line is short. */
 export const IMAGE_DECODE_MAX_WAITING = { heic: 4, photo: 8 };
-/** Firebase Hosting ends a request after 60 s: this wait plus a HEIC conversion of up to 30 s stays below it. */
+/**
+ * Firebase Hosting ends a request after 60 s: this wait plus a HEIC conversion of up to 30 s stays below it.
+ * A request with several pictures needs `shareWait`, otherwise each picture may wait this long.
+ */
 const MAX_WAIT_MS = 25_000;
 /** Smaller photos, such as those the browser has already reduced, never wait behind a HEIC conversion. */
 export const LARGE_IMAGE_PIXELS = 8_000_000;
