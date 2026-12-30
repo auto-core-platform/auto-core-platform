@@ -262,6 +262,20 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-tenant-switch-de-1280')
   })
 
+  test('WHEN an invoice is partly paid THEN the phone list shows the invoice amount under the open amount', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const partlyPaid = { ...row('inv-9', 'RE-1009', CUSTOMER_A, 'Muster GmbH', 'DAYS_1_30', '700.00', 12), gross: '1200.00', paid: '500.00' }
+    await mockReceivables(page, { rows: [partlyPaid] })
+    await page.goto('/finance/receivables')
+    const ofGross = page.getByTestId('receivable-of-gross')
+    await ofGross.scrollIntoViewIfNeeded()
+    await expect(ofGross).toContainText('1.200,00')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await attach(page, testInfo, 'receivables-partial-payment-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('the CSV download carries the active filter', async ({ page }, testInfo) => {
     const requests = await mockReceivables(page)
     await page.goto('/finance/receivables?bucket=DAYS_1_30')

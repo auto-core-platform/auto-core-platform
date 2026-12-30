@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import type { OpenBalance } from './receivables-items.js';
+import type { CustomerLabel, OpenBalance } from './receivables-items.js';
 import { listCursorSortUnsupportedException } from '../../common/list-cursor/index.js';
 import {
   encodeListCursor,
@@ -12,7 +12,16 @@ import {
 } from '../../common/list-cursor/list-cursor.constants.js';
 import { hashListFilterContext } from '../../common/list-cursor/list-cursor.filter-hash.js';
 
-type ReceivablesSortField = 'dueDate' | 'daysOverdue' | 'outstanding';
+const SORT_FIELDS = [
+  'dueDate',
+  'daysOverdue',
+  'outstanding',
+  'invoiceNumber',
+  'customer',
+] as const;
+type ReceivablesSortField = (typeof SORT_FIELDS)[number];
+/** How the sort values of a field compare. */
+export type KeysetKind = 'date' | 'amount' | 'text';
 export type SortDirection = 'asc' | 'desc';
 
 export type ReceivablesSort = {
@@ -22,27 +31,35 @@ export type ReceivablesSort = {
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const AMOUNT_PATTERN = /^-?\d+(\.\d+)?$/;
+/** Shape of a cursor's sort value; a name or number can be any text. */
+const VALUE_PATTERNS = {
+  date: DAY_PATTERN,
+  amount: AMOUNT_PATTERN,
+  text: /^[\s\S]*$/,
+};
 
 /** "Days overdue" sorts on the due day: most overdue first means earliest due day first. */
 export function resolveReceivablesSort(
   field: string | undefined,
   direction: SortDirection | undefined,
 ): ReceivablesSort {
-  const resolved = field ?? 'dueDate';
-  if (
-    resolved !== 'dueDate' &&
-    resolved !== 'daysOverdue' &&
-    resolved !== 'outstanding'
-  ) {
+  const resolved = SORT_FIELDS.find((known) => known === (field ?? 'dueDate'));
+  if (!resolved) {
     throw listCursorSortUnsupportedException();
   }
+  const ascending = resolved === 'dueDate' || sortKind(resolved) === 'text';
   return {
     field: resolved,
-    direction: direction ?? (resolved === 'dueDate' ? 'asc' : 'desc'),
+    direction: direction ?? (ascending ? 'asc' : 'desc'),
   };
 }
 
-/** Direction on the physical sort value (`dueDay` or `outstanding`). */
+export function sortKind(field: ReceivablesSortField): KeysetKind {
+  if (field === 'outstanding') return 'amount';
+  return field === 'invoiceNumber' || field === 'customer' ? 'text' : 'date';
+}
+
+/** Direction on the physical sort value: "days overdue" runs against the due day. */
 export function physicalDirection(sort: ReceivablesSort): SortDirection {
   if (sort.field !== 'daysOverdue') return sort.direction;
   return sort.direction === 'desc' ? 'asc' : 'desc';
@@ -54,25 +71,38 @@ export type KeysetPosition = { value: string; id: string };
 export function itemSortValue(
   sort: ReceivablesSort,
   item: OpenBalance,
+  customers?: ReadonlyMap<string, CustomerLabel>,
 ): string {
-  return sort.field === 'outstanding'
-    ? item.outstanding.toFixed(2)
-    : item.dueDay;
+  if (sort.field === 'outstanding') return item.outstanding.toFixed(2);
+  if (sort.field === 'invoiceNumber') return item.invoiceNumber ?? '';
+  if (sort.field === 'customer') {
+    return customers?.get(item.customerId)?.name ?? '';
+  }
+  return item.dueDay;
 }
 
 const compareText = (left: string, right: string): number =>
   left === right ? 0 : left < right ? -1 : 1;
 
-/** Compares two keyset positions; amounts compare as decimals, days as `YYYY-MM-DD` strings. */
+/** German order: umlauts beside their base letter, digit runs by value (RE-9 before RE-10). */
+const textCollator = new Intl.Collator('de-AT', { numeric: true });
+
+const compareValue: Record<
+  KeysetKind,
+  (left: string, right: string) => number
+> = {
+  amount: (left, right) => new Prisma.Decimal(left).cmp(right),
+  date: compareText,
+  text: (left, right) => textCollator.compare(left, right),
+};
+
+/** Compares two keyset positions by their value, then by id. */
 export function compareKeyset(
-  kind: 'date' | 'amount',
+  kind: KeysetKind,
   left: KeysetPosition,
   right: KeysetPosition,
 ): number {
-  const byValue =
-    kind === 'amount'
-      ? new Prisma.Decimal(left.value).cmp(right.value)
-      : compareText(left.value, right.value);
+  const byValue = compareValue[kind](left.value, right.value);
   return byValue !== 0 ? byValue : compareText(left.id, right.id);
 }
 
@@ -80,7 +110,7 @@ export function compareKeyset(
 export function keysetPage<T>(
   rows: readonly T[],
   position: (row: T) => KeysetPosition,
-  kind: 'date' | 'amount',
+  kind: KeysetKind,
   direction: SortDirection,
   after: KeysetPosition | null,
   take: number,
@@ -110,7 +140,7 @@ export type CursorBinding = {
 export function decodeKeyset(
   cursor: string | undefined,
   binding: CursorBinding,
-  kind: 'date' | 'amount',
+  kind: KeysetKind,
 ): KeysetPosition | null {
   const decoded = parseListCursorParam(cursor, {
     endpoint: binding.endpoint,
@@ -122,10 +152,7 @@ export function decodeKeyset(
   });
   if (!decoded) return null;
   const value = decoded.sv;
-  if (
-    typeof value !== 'string' ||
-    !(kind === 'date' ? DAY_PATTERN : AMOUNT_PATTERN).test(value)
-  ) {
+  if (typeof value !== 'string' || !VALUE_PATTERNS[kind].test(value)) {
     throw listCursorInvalidException();
   }
   return { value, id: decoded.id };

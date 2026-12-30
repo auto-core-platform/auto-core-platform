@@ -47,6 +47,7 @@ export type OpenBalance = {
   dueDay: string;
   currency: string;
   customerId: string;
+  invoiceNumber: string | null;
   gross: Prisma.Decimal;
   credited: Prisma.Decimal;
   paid: Prisma.Decimal;
@@ -59,7 +60,6 @@ export type OpenBalance = {
 
 /** Phase 2: display fields, loaded only for the rows that are returned. */
 type InvoiceDisplay = {
-  invoiceNumber: string | null;
   invoiceDay: string;
   customerName: string;
   customerType: string;
@@ -189,7 +189,6 @@ export async function loadOpenBalances(
   });
   const checks = balanceChecks(context.filter, context.today);
   const balances: OpenBalance[] = [];
-  const numbers = new Map<string, string | null>();
   for (const invoice of invoices) {
     const balance = computeInvoiceBalance(invoice);
     const dueDay = viennaDay(invoice.due_date);
@@ -200,18 +199,18 @@ export async function loadOpenBalances(
       dueDay,
       currency: invoice.currency ?? 'EUR',
       customerId: invoice.customer_id,
+      invoiceNumber: invoice.invoice_number,
       ...balance,
       daysOverdue: overdueDays,
       bucket: bucketForDaysOverdue(overdueDays),
     };
     if (checks.every((check) => check(item))) {
       balances.push(item);
-      numbers.set(item.id, invoice.invoice_number);
     }
   }
   const { search } = context.filter;
   const hits = search
-    ? await searchBalances(prisma, context.tenantId, balances, numbers, search)
+    ? await searchBalances(prisma, context.tenantId, balances, search)
     : balances;
   return filterByDunning(
     prisma,
@@ -227,7 +226,6 @@ async function searchBalances(
   prisma: PrismaService,
   tenantId: string,
   balances: readonly OpenBalance[],
-  numbers: ReadonlyMap<string, string | null>,
   search: string,
 ): Promise<OpenBalance[]> {
   const customers = await loadCustomerLabels(prisma, tenantId, [
@@ -236,7 +234,7 @@ async function searchBalances(
   const matches = receivableSearchMatcher(search);
   return balances.filter((balance) =>
     matches({
-      invoiceNumber: numbers.get(balance.id) ?? null,
+      invoiceNumber: balance.invoiceNumber,
       customerName: customers.get(balance.customerId)?.name ?? '',
       outstanding: balance.outstanding,
     }),
@@ -405,7 +403,6 @@ export async function withDisplay(
       where: { tenant_id: tenantId, id: { in: chunk } },
       select: {
         id: true,
-        invoice_number: true,
         date_day: true,
         legal_entity_id: true,
         site_id: true,
@@ -415,7 +412,6 @@ export async function withDisplay(
     });
     for (const invoice of invoices) {
       headers.set(invoice.id, {
-        invoiceNumber: invoice.invoice_number,
         invoiceDay: utcDay(invoice.date_day),
         legalEntityId: invoice.legal_entity_id,
         legalEntityName: invoice.legal_entity?.name ?? null,

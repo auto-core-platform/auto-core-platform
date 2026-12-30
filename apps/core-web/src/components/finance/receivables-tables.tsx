@@ -16,7 +16,7 @@ import { useDunningVisible } from './dunning/use-dunning-visible'
 import { customerColumns, invoiceColumns } from './receivables-columns'
 
 const PAGE_SIZE = 50
-const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
+const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding', 'invoiceNumber', 'customer'])
 
 /** Filters that hide some open invoices of a listed customer; the statement still shows all of them. */
 function narrowsInvoices(filter: ReceivablesFilter): boolean {
