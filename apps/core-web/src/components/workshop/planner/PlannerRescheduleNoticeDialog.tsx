@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Mail, Phone, BellOff, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -36,6 +36,31 @@ function MoveSummary({ move }: { move: PlannerMove }) {
       <p>{t('planner.rescheduleNotice.before', { slot: move.previousLabel })}</p>
       <p>{t('planner.rescheduleNotice.after', { slot: move.nextLabel })}</p>
     </div>
+  )
+}
+
+/** Order number and, when known, the customer of the moved appointment. */
+function TargetLine({ target }: { target: RescheduleNoticeTarget | null }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <p className="text-sm font-medium" data-testid="planner-reschedule-notice-target">
+      {target?.customerName
+        ? t('planner.rescheduleNotice.targetNamed', {
+            orderNumber: target.orderNumber,
+            customer: target.customerName,
+          })
+        : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
+    </p>
+  )
+}
+
+/** What depends on the order behind the dialog; keyed by it, so the next move starts fresh. */
+function OrderExtras(props: ComponentProps<typeof PlannerPickupOffer>) {
+  return (
+    <>
+      <PlannerPickupOffer {...props} />
+      <AppointmentMailPreview request={{ kind: 'reschedule', orderId: props.target.orderId }} />
+    </>
   )
 }
 
@@ -107,14 +132,7 @@ export function PlannerRescheduleNoticeDialog({
       <DialogContent aria-describedby={undefined} data-testid="planner-reschedule-notice-dialog">
         <DialogHeader>
           <DialogTitle>{t('planner.rescheduleNotice.title')}</DialogTitle>
-          <p className="text-sm font-medium" data-testid="planner-reschedule-notice-target">
-            {target?.customerName
-              ? t('planner.rescheduleNotice.targetNamed', {
-                  orderNumber: target.orderNumber,
-                  customer: target.customerName,
-                })
-              : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
-          </p>
+          <TargetLine target={target} />
           {move ? <MoveSummary move={move} /> : null}
         </DialogHeader>
         {error ? (
@@ -122,20 +140,7 @@ export function PlannerRescheduleNoticeDialog({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
-        {target ? (
-          <>
-            <PlannerPickupOffer
-              key={target.orderId}
-              target={target}
-              disabled={busy}
-              onSaving={setSavingPickup}
-            />
-            <AppointmentMailPreview
-              key={`preview-${target.orderId}`}
-              request={{ kind: 'reschedule', orderId: target.orderId }}
-            />
-          </>
-        ) : null}
+        {target ? <OrderExtras key={target.orderId} target={target} disabled={busy} onSaving={setSavingPickup} /> : null}
         <div className="flex flex-col gap-2">
           {OPTIONS.map(({ decision, icon: Icon, labelKey }) => (
             <Button
