@@ -398,6 +398,27 @@ export class TyreSetEventResponseDto {
   note!: string | null;
 
   @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Staff member who recorded the event.',
+  })
+  actorName?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Rack and Fach the set left, e.g. "RL-A · V-1".',
+  })
+  fromPlace?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Rack and Fach the set reached, or where it was inspected.',
+  })
+  toPlace?: string | null;
+
+  @ApiPropertyOptional({
     type: String,
     description: 'OWNER_CHANGED only; omitted without customer.read.',
   })

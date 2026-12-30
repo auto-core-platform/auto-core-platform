@@ -9288,6 +9288,8 @@ model TyreSetEvent {
   to_customer_id      String?
   /// Fach at event time (never the set's current value).
   bin_label                  String?
+  /// AUT-4176 MOVED only: the Fach the set left.
+  from_bin_label             String?
   /// Frozen Einlagerungsschein PDF (CHECK_IN only), set once on first generate.
   receipt_pdf_storage_bucket String?
   receipt_pdf_storage_key    String?

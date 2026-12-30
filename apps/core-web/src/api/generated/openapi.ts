@@ -39431,6 +39431,12 @@ export interface components {
             toLocationId?: string | null;
             odometer?: number | null;
             note?: string | null;
+            /** @description Staff member who recorded the event. */
+            actorName?: string | null;
+            /** @description Rack and Fach the set left, e.g. "RL-A · V-1". */
+            fromPlace?: string | null;
+            /** @description Rack and Fach the set reached, or where it was inspected. */
+            toPlace?: string | null;
             /** @description OWNER_CHANGED only; omitted without customer.read. */
             previousOwnerName?: string;
             /** @description OWNER_CHANGED only; omitted without customer.read. */

@@ -1198,6 +1198,10 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "eventFromTo": "von {{from}} nach {{to}}",
+      "eventFrom": "von {{from}}",
+      "eventTo": "nach {{to}}",
+      "eventAt": "Platz {{place}}",
       "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
