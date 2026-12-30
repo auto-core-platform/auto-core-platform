@@ -5833,6 +5833,14 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLES_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []
@@ -6994,6 +7002,14 @@
       "public": true,
       "params": []
     },
+    "TRANSFER_ALLOCATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_ALLOCATION_SUM_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
       "public": true,
       "params": []
@@ -7020,6 +7036,14 @@
     "TRANSITION_2027_TOLERANCE": {
       "public": false,
       "params": []
+    },
+    "TYRE_BIN_OCCUPIED": {
+      "public": true,
+      "params": [
+        "bin",
+        "occupant",
+        "freeBin"
+      ]
     },
     "TYRE_DISPOSAL_ALREADY_PENDING": {
       "public": true,
@@ -7198,6 +7222,10 @@
       "params": []
     },
     "TYRE_SET_CODE_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_COUNT_MISMATCH": {
       "public": true,
       "params": []
     },

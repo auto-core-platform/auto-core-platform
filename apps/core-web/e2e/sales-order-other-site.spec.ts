@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -72,7 +73,7 @@ for (const viewport of [
     const option = page.getByRole('option', { name: /AF-1006-BOS/ })
     await expect(option).toContainText('12 verfügbar')
     await expect(option).toContainText('WH-VIE-01-BIN-01')
-    expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(option)).toBeGreaterThanOrEqual(44)
     expect(inventoryReads).toEqual([])
     await testInfo.attach(`sales-order-other-site-part-search-de-${viewport.width}`, {
       body: await page.screenshot(),

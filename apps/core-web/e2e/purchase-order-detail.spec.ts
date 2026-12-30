@@ -18,6 +18,7 @@ import {
 import { mockDeliveryTargets } from "./utils/mock-delivery-targets";
 import { heightOf } from "./utils/height-of";
 import { RecordPagePOM } from "./pom/RecordPagePOM";
+import { expectBarButtonHeight } from './utils/bar-button';
 
 test.beforeEach(async ({ page }) => mockDeliveryTargets(page));
 
@@ -1084,7 +1085,9 @@ test.describe('Purchase order on one page', () => {
 
       await expect(page.getByRole('heading', { name: 'PO-2026-0815', exact: true })).toBeVisible();
       await expect(page.locator('html')).toHaveClass(dark ? /dark/ : /^(?!.*dark)/);
-      await expect(new RecordPagePOM(page).mainAction).toHaveText(DE_FINANCE.actions.receiveGoods);
+      const { mainAction } = new RecordPagePOM(page);
+      await expect(mainAction).toHaveText(DE_FINANCE.actions.receiveGoods);
+      await expectBarButtonHeight(mainAction, { twoLinesOnPhone: true });
       await expect(page.getByTestId('po-vendor-link')).toHaveAttribute('href', `/vendors/${vendor.id}`);
       await expect(page.getByTestId('po-total-net')).toContainText('221,00');
       await expect(page.getByTestId('po-open-value')).toContainText('75,00');

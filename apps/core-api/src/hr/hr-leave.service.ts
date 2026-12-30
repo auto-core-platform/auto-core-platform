@@ -312,6 +312,7 @@ export class HrLeaveService {
     const country = await loadLeaveCountry(this.prisma, tenantId);
 
     const parts: LeavePreviewPartDto[] = [];
+    let missingHolidayYear: number | null = null;
     for (const range of ranges) {
       const counted = await this.workdayService.countChargeable(
         tenantId,
@@ -322,6 +323,7 @@ export class HrLeaveService {
         calendar.openingHours,
         calendar.holidays,
       );
+      missingHolidayYear ??= counted.missingHolidayYear;
       if (counted.minutes === 0) continue;
       const { workdays } = counted;
       const minutes = applyDayPart(counted.minutes, dayPart);
@@ -388,6 +390,7 @@ export class HrLeaveService {
       minutesCharged: parts.reduce((sum, part) => sum + part.minutesCharged, 0),
       bookable: parts.length > 0 && parts.every((part) => part.bookable),
       parts,
+      missingHolidayYear,
     };
   }
 

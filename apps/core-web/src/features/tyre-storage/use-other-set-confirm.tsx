@@ -11,22 +11,34 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { getErrorCode } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 
-const OTHER_SET_ASSIGNED = 'TYRE_OUTBOUND_OTHER_SET_ASSIGNED'
+/** Refusals the member may overrule, with the flag that overrules each. Nothing was booked. */
+const CONFIRMABLE = {
+  TYRE_OUTBOUND_OTHER_SET_ASSIGNED: 'confirmOtherSet',
+  TYRE_BIN_OCCUPIED: 'confirmOccupiedBin',
+} as const
 
-/** The server refused a check-out because another set is assigned to the order; nothing was booked. */
-export function isOtherSetRefusal(error: unknown): boolean {
-  return getErrorCode(error) === OTHER_SET_ASSIGNED
+type Confirmation = Partial<Record<(typeof CONFIRMABLE)[keyof typeof CONFIRMABLE], true>>
+
+function confirmationFlag(error: unknown) {
+  const code = getErrorCode(error)
+  return code && code in CONFIRMABLE ? CONFIRMABLE[code as keyof typeof CONFIRMABLE] : null
+}
+
+export function isConfirmRefusal(error: unknown): boolean {
+  return confirmationFlag(error) !== null
 }
 
 /**
- * Check-out of another than the assigned set (AUT-4162): the server refuses, the member is asked, and a yes
- * repeats the request with `confirmOtherSet`.
+ * The server refuses a check-out of another than the assigned set (AUT-4162) and a save into an occupied bin
+ * (AUT-4187): the member is asked, and a yes repeats the request with the confirmation.
  */
 export function useOtherSetConfirm() {
   const { t } = useTranslation(['inventory', 'common'])
   const [open, setOpen] = useState(false)
+  /** `null`: the question about the other set; a text: the bin that was taken. */
+  const [binTaken, setBinTaken] = useState<string | null>(null)
   const answerRef = useRef<((confirmed: boolean) => void) | null>(null)
 
   const answer = (confirmed: boolean) => {
@@ -35,33 +47,42 @@ export function useOtherSetConfirm() {
     setOpen(false)
   }
 
+  const ask = (error: unknown, flag: keyof Confirmation) => {
+    const bin = flag === 'confirmOccupiedBin'
+    setBinTaken(bin ? getErrorMessage(error, t('inventory:tyreStorage.binOccupancy.takenTitle')) : null)
+    setOpen(true)
+    return new Promise<boolean>((resolve) => {
+      answerRef.current = resolve
+    })
+  }
+
   /** `false`: the member said no and nothing was booked. */
-  const runConfirmed = async (run: (confirmation: { confirmOtherSet?: true }) => Promise<unknown>): Promise<boolean> => {
-    try {
-      await run({})
-    } catch (error) {
-      if (!isOtherSetRefusal(error)) throw error
-      setOpen(true)
-      const confirmed = await new Promise<boolean>((resolve) => {
-        answerRef.current = resolve
-      })
-      if (!confirmed) return false
-      await run({ confirmOtherSet: true })
+  const runConfirmed = async (run: (confirmation: Confirmation) => Promise<unknown>): Promise<boolean> => {
+    let confirmation: Confirmation = {}
+    for (;;) {
+      try {
+        await run(confirmation)
+        return true
+      } catch (error) {
+        const flag = confirmationFlag(error)
+        if (!flag || confirmation[flag]) throw error
+        if (!(await ask(error, flag))) return false
+        confirmation = { ...confirmation, [flag]: true }
+      }
     }
-    return true
   }
 
   const dialog = (
     <AlertDialog open={open} onOpenChange={(next) => { if (!next) answer(false) }}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t('inventory:tyreStorage.otherSet.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('inventory:tyreStorage.otherSet.body')}</AlertDialogDescription>
+          <AlertDialogTitle>{t(binTaken ? 'inventory:tyreStorage.binOccupancy.takenTitle' : 'inventory:tyreStorage.otherSet.title')}</AlertDialogTitle>
+          <AlertDialogDescription>{binTaken ?? t('inventory:tyreStorage.otherSet.body')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11">{t('common:actions.cancel')}</AlertDialogCancel>
           <AlertDialogAction className="min-h-11" onClick={() => answer(true)}>
-            {t('inventory:tyreStorage.otherSet.confirm')}
+            {t(binTaken ? 'inventory:tyreStorage.binOccupancy.confirm' : 'inventory:tyreStorage.otherSet.confirm')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

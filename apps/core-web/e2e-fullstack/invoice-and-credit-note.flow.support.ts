@@ -86,11 +86,14 @@ export async function finalizeSalesInvoiceFromOrder(
   await expect(async () => {
     expect(new URL(page.url()).pathname).toBe(editPath)
     await expect(
-      page.getByRole('heading', { name: DE_FULLSTACK_SALES.invoiceDraftTitle }),
+      page.getByRole('heading', { level: 1, name: /^RE-D-/ }),
     ).toBeVisible()
   }).toPass({ timeout: 120_000 })
 
-  const finalizeButton = page.getByRole('button', { name: DE_FULLSTACK_SALES.finalize, exact: true })
+  const draftPage = new RecordPagePOM(page)
+  await draftPage.expectOffered('invoice.preview')
+  await draftPage.expectOffered('invoice.discardDraft')
+  const finalizeButton = await draftPage.step('invoice.finalize')
   await expect(finalizeButton).toBeVisible({ timeout: 60_000 })
   await expect(finalizeButton).toBeEnabled({ timeout: 120_000 })
   await scanA11y(page, 'sales-invoice-draft-edit')
@@ -102,7 +105,7 @@ export async function finalizeSalesInvoiceFromOrder(
     .click()
 
   await expect(page).toHaveURL(/\/sales\/invoices\/[0-9a-f-]+$/)
-  const invoiceHeading = page.getByRole('heading', { name: /^RE-/ })
+  const invoiceHeading = page.getByRole('heading', { level: 1, name: /^RE-(?!D-)/ })
   await expect(invoiceHeading).toBeVisible()
   await scanA11y(page, 'sales-invoice-detail')
   const invoiceNumber = (await invoiceHeading.textContent())?.trim() ?? ''

@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { can, canAny } from '@/access/access'
@@ -33,6 +32,7 @@ import {
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
 } from './sales-order-detail-sections'
+import { saveOfUnsavedOrder } from './sales-order-edit-flush'
 import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
@@ -43,7 +43,7 @@ import { useSalesOrderNotices } from './use-sales-order-notices'
 import { SalesOrderParties } from './SalesOrderParties'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { SalesOrderSiteBadge } from './SalesOrderSiteBadge'
-import { SalesOrderTotalsBar, type SalesOrderTotals } from './SalesOrderTotalsBar'
+import { SalesOrderLiveTotals, useSalesOrderMainAction, type SalesOrderTotals } from './SalesOrderTotalsBar'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderSteps } from './use-sales-order-steps'
@@ -229,9 +229,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { createInvoice, advancing, busy } = useSalesOrderActions()
   const { linesBlock, setLinesBlock, createInvoiceAfterSave, createPartialInvoiceAfterSave } =
     useSalesOrderInvoiceAfterSave(createInvoice)
-  // The line editor knows the live totals and the save state; it draws them at their place on the page.
+  // The line editor knows the save state; it draws it at its place in the title line.
   const [saveSlot, setSaveSlot] = useState<HTMLElement | null>(null)
-  const [totalsSlot, setTotalsSlot] = useState<HTMLElement | null>(null)
   const isQuote = isSalesQuoteStatus(order.status)
   const editorBlocked = linesBlock !== null
   const pending = busy || editorBlocked
@@ -239,31 +238,20 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
 
-  const renderTotals = (totals: SalesOrderTotals) =>
-    totalsSlot
-      ? createPortal(
-          <SalesOrderTotalsBar
-            order={order}
-            totals={totals}
-            actions={{
-              next,
-              checkout,
-              supply: supply.supply,
-              outstanding,
-              preparedOrderId: supply.preparedOrderId,
-              openDownPaymentId,
-              pending,
-              linesBlock,
-              confirming: confirmAndOrder.running,
-              onCreateInvoice: createInvoiceAfterSave,
-              onCreatePartialInvoice: createPartialInvoiceAfterSave,
-              onOrderParts: ordering.openDialog,
-              onConfirmAndOrder: confirmAndOrder.run,
-            }}
-          />,
-          totalsSlot,
-        )
-      : null
+  const mainAction = useSalesOrderMainAction(order, {
+    next,
+    checkout,
+    supply: supply.supply,
+    preparedOrderId: supply.preparedOrderId,
+    openDownPaymentId,
+    pending,
+    linesBlock,
+    confirming: confirmAndOrder.running,
+    onCreateInvoice: createInvoiceAfterSave,
+    onOrderParts: ordering.openDialog,
+    onConfirmAndOrder: confirmAndOrder.run,
+  })
+  const renderTotals = (totals: SalesOrderTotals) => <SalesOrderLiveTotals order={order} totals={totals} outstanding={outstanding} />
 
   const { dialog, ...steps } = useSalesOrderSteps(order, {
     next,
@@ -289,8 +277,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
         notices={notices}
         sideLabel={t('orders.detail.asideAria')}
         side={side}
-        // `contents`: the bar sticks to the page, not to this element.
-        footer={<div ref={setTotalsSlot} className="contents" />}
+        totals="live"
+        mainAction={mainAction}
+        unsaved={() => saveOfUnsavedOrder(order.id)}
       >
         <SalesOrderItemsWithPicking
           order={order}

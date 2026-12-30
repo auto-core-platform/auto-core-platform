@@ -91,6 +91,8 @@ describe('Tyre storage receipt (e2e)', () => {
       .send({
         locationId: rackId,
         binLabel,
+        // The fixtures share a bin (AUT-4187).
+        confirmOccupiedBin: true,
         odometer: 45210,
         note: 'Kratzer an Felge',
         wheels: (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
@@ -405,7 +407,7 @@ describe('Tyre storage receipt (e2e)', () => {
     await api()
       .post(`/api/tyre-sets/${setId}/move`)
       .set(auth())
-      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .send({ locationId: rack2Id, binLabel: 'z-1', confirmOccupiedBin: true })
       .expect(200);
     const after = await download(setId, eventId).expect(200);
     expect((after.body as Buffer).equals(before.body as Buffer)).toBe(true);
@@ -602,7 +604,7 @@ describe('Tyre storage receipt (e2e)', () => {
     await api()
       .post(`/api/tyre-sets/${setId}/move`)
       .set(auth())
-      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .send({ locationId: rack2Id, binLabel: 'z-1', confirmOccupiedBin: true })
       .expect(200);
     const renderer = app.get(TyreReceiptRenderer);
     const spy = jest.spyOn(renderer, 'render');

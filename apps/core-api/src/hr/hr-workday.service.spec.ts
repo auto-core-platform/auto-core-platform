@@ -369,7 +369,40 @@ describe('HrWorkdayService', () => {
         hours,
         [christmas],
       );
-      expect(withHoliday).toEqual({ minutes: 8 * 540, workdays: 8 });
+      expect(withHoliday).toEqual({
+        minutes: 8 * 540,
+        workdays: 8,
+        missingHolidayYear: null,
+      });
+
+      const without = await service.countChargeable(
+        't1',
+        'emp-1',
+        '2026-12-21',
+        '2026-12-31',
+        'Europe/Vienna',
+        hours,
+        [],
+      );
+      expect(without.missingHolidayYear).toBe(2026);
+
+      // New Year: 2027 has no holiday, unless one repeats annually.
+      const overNewYear = async (holidays: WorkshopHoliday[]) =>
+        (
+          await service.countChargeable(
+            't1',
+            'emp-1',
+            '2026-12-28',
+            '2027-01-08',
+            'Europe/Vienna',
+            hours,
+            holidays,
+          )
+        ).missingHolidayYear;
+      expect(await overNewYear([christmas])).toBe(2027);
+      expect(
+        await overNewYear([{ ...christmas, repeats_annually: true }]),
+      ).toBeNull();
     });
 
     it('charges a short holiday with reduced hours as full schedule minutes', async () => {
@@ -511,6 +544,7 @@ describe('HrWorkdayService', () => {
         expect(result).toEqual({
           minutes: expectedWorkdays * 540,
           workdays: expectedWorkdays,
+          missingHolidayYear: 2027,
         });
       },
     );
@@ -534,7 +568,11 @@ describe('HrWorkdayService', () => {
         [],
       );
 
-      expect(result).toEqual({ minutes: 5 * 540, workdays: 5 });
+      expect(result).toEqual({
+        minutes: 5 * 540,
+        workdays: 5,
+        missingHolidayYear: 2027,
+      });
       expect(mockPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
         where: { tenant_id: 't1', site_id: { in: ['site-graz'] } },
         orderBy: { weekday: 'asc' },
@@ -593,7 +631,11 @@ describe('HrWorkdayService', () => {
         [],
       );
 
-      expect(result).toEqual({ minutes: 4 * 540, workdays: 4 });
+      expect(result).toEqual({
+        minutes: 4 * 540,
+        workdays: 4,
+        missingHolidayYear: 2027,
+      });
       expect(mockPrisma.workshopOpeningHour.findMany).not.toHaveBeenCalled();
     });
   });
@@ -656,7 +698,11 @@ describe('HrWorkdayService', () => {
       );
 
       // Mon 05.04. is NOT closed in Wien, Tue 06.04. IS closed in Wien -> 4 workdays (4 * 540 = 2160)
-      expect(result).toEqual({ minutes: 4 * 540, workdays: 4 });
+      expect(result).toEqual({
+        minutes: 4 * 540,
+        workdays: 4,
+        missingHolidayYear: null,
+      });
       expect(mockPrisma.workshopOpeningHour.findMany).toHaveBeenCalledWith({
         where: { tenant_id: 't1', site_id: { in: ['site-wien'] } },
         orderBy: { weekday: 'asc' },
@@ -711,7 +757,11 @@ describe('HrWorkdayService', () => {
       // Wed 07.04 (Graz, open) -> +540
       // Thu 08.04 (Graz, holiday) -> 0
       // Fri 09.04 (Graz, closed weekday) -> 0
-      expect(result).toEqual({ minutes: 2 * 540, workdays: 2 });
+      expect(result).toEqual({
+        minutes: 2 * 540,
+        workdays: 2,
+        missingHolidayYear: null,
+      });
     });
   });
 });

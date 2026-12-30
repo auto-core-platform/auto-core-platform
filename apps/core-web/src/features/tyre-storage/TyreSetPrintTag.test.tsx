@@ -202,6 +202,16 @@ describe('TyreSetPrintTag per wheel (AUT-2109)', () => {
     expect(all.map((label) => within(label).getByTestId('tyre-label-wheel').textContent)).toEqual(['Rad 1/2', 'Rad 2/2'])
   })
 
+  it.each([
+    [['RL', 'RR'], ['HL', 'HR']],
+    [['FL', 'FR', 'RL', 'RR', 'SPARE'], ['VL', 'VR', 'HL', 'HR', 'Reserve']],
+  ] as const)('prints one label per measured wheel %s', (positions, printed) => {
+    const wheels = positions.map((position) => ({ ...goodMeasurement.wheels[0], position }))
+    const all = labels({ ...baseSet, tyreCount: positions.length, latestMeasurement: { ...goodMeasurement, wheels } })
+
+    expect(all.map((label) => within(label).getByTestId('tyre-label-wheel').textContent)).toEqual(printed)
+  })
+
   it('omits the dimension row without a dimension and still prints one label for a zero count', () => {
     const all = labels({ ...baseSet, dimension: null, tyreCount: 0 })
 

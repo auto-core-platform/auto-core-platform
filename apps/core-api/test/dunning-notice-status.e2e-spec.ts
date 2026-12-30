@@ -28,6 +28,7 @@ describe('Dunning notice status and level progression (e2e)', () => {
   let prisma: PrismaService;
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let tenantId: string;
+  let ownerUid: string;
   let admin: string;
   let accounting: string;
   let sales: string;
@@ -93,10 +94,14 @@ describe('Dunning notice status and level progression (e2e)', () => {
     ).notices[0];
 
   const proposedLevel = async (invoiceId: string, now = new Date()) => {
-    const proposal = await runWithTenantContext(tenantId, () =>
-      app
-        .get(DunningProposalService)
-        .propose({ legalEntityId: fixture.ownership.legal_entity_id }, now),
+    // The proposal is limited to the sites of the signed-in member.
+    const proposal = await runWithTenantContext(
+      tenantId,
+      () =>
+        app
+          .get(DunningProposalService)
+          .propose({ legalEntityId: fixture.ownership.legal_entity_id }, now),
+      { userId: ownerUid },
     );
     return proposal.notices
       .flatMap((notice) => notice.positions)
@@ -146,6 +151,7 @@ describe('Dunning notice status and level progression (e2e)', () => {
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'dunning-status');
     tenantId = tenant.tenantId;
+    ownerUid = tenant.firebaseUid;
     prisma = createTenantAwarePrisma(base, tenantId);
     fixture = await bankFixture(prisma, tenantId);
     const auth = app.get(AuthService);
