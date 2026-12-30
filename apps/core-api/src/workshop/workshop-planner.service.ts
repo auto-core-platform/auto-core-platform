@@ -29,6 +29,7 @@ import type {
 import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
+import { findBayBoundTypes } from './workshop-planner.bay-requirement.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
@@ -203,7 +204,6 @@ export class WorkshopPlannerService {
               vehicle: true,
               mechanic: true,
               loaner_bookings: loanerBookings,
-              tasks: plannerTasks(tenantId),
             },
             orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
             take: PLANNER_UNASSIGNED_LIMIT,
@@ -211,15 +211,7 @@ export class WorkshopPlannerService {
       query.bayId
         ? Promise.resolve(0)
         : this.prisma.workshopOrder.count({ where: unassignedWhere }),
-      this.prisma.workshopAppointmentType.findMany({
-        where: {
-          tenant_id: tenantId,
-          is_active: true,
-          required_bay_kind: { not: null },
-        },
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { name: true, seed_key: true, required_bay_kind: true },
-      }),
+      findBayBoundTypes(this.prisma, tenantId),
     ]);
 
     const bays = await this.withRetiredBays(

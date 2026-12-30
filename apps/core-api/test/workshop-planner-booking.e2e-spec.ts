@@ -556,6 +556,15 @@ describe('Workshop planner booking (e2e)', () => {
     expect(
       rows.find((row) => row.orderId === order.id)?.bayRequirement,
     ).toEqual({ kind: 'ALIGNMENT', typeName: type.name });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${order.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.bayRequirement).toEqual({
+      kind: 'ALIGNMENT',
+      typeName: type.name,
+    });
   });
 
   it('flags a mechanic double booking on the planner without leaking other tenants or sites', async () => {

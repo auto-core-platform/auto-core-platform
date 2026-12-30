@@ -26824,8 +26824,6 @@ export interface components {
             /** @description True while the customer has the car although the order stays open (AUT-4621); absent otherwise. */
             carWithCustomer?: boolean;
             reportedIssue?: string;
-            /** @description Bay kind the appointment type of the order needs (AUT-4141); absent without one. */
-            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             /** @description A loaner car is booked for the order. */
             loanerCar?: boolean;
         };
@@ -28203,6 +28201,8 @@ export interface components {
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             id: string;
+            /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
+            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";

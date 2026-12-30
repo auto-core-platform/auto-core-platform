@@ -408,7 +408,7 @@ describe('WorkshopPlannerService', () => {
         required_bay_kind: 'ALIGNMENT',
       },
     ]);
-    const order = (id: string, bayId: string | null, title: string) => ({
+    const order = (id: string, bayId: string, title: string) => ({
       id,
       order_number: id,
       status: WorkshopOrderStatus.SCHEDULED,
@@ -432,8 +432,7 @@ describe('WorkshopPlannerService', () => {
         order('wo-align', 'bay-1', 'achsvermessung '),
         order('wo-other', 'bay-1', 'Ölwechsel'),
       ])
-      .mockResolvedValueOnce([order('wo-open', null, 'Achsvermessung')]);
-    mockPrisma.workshopOrder.count.mockResolvedValue(1);
+      .mockResolvedValueOnce([]);
 
     const result = await service.getPlanner({
       from: '2026-10-26T00:00:00.000Z',
@@ -443,7 +442,6 @@ describe('WorkshopPlannerService', () => {
     const requirement = { kind: 'ALIGNMENT', typeName: 'Achsvermessung' };
     expect(result.bookings[0]?.bayRequirement).toEqual(requirement);
     expect(result.bookings[1]).not.toHaveProperty('bayRequirement');
-    expect(result.unassignedOrders?.[0]?.bayRequirement).toEqual(requirement);
     expect(mockPrisma.workshopAppointmentType.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {

@@ -1,6 +1,7 @@
 import { BayKind } from '@prisma/client';
 import {
   bayRequirementOf,
+  loadBayRequirement,
   withBayRequirements,
   type BayBoundType,
 } from './workshop-planner.bay-requirement.js';
@@ -46,6 +47,20 @@ describe('bayRequirementOf (AUT-4141)', () => {
       ),
     ).toBeUndefined();
     expect(bayRequirementOf([{ title: 'Ölwechsel' }], types)).toBeUndefined();
+  });
+
+  it('loads the types only for an order that has tasks', async () => {
+    const findMany = jest.fn().mockResolvedValue(types);
+    const db = { workshopAppointmentType: { findMany } } as never;
+
+    await expect(loadBayRequirement(db, 't', [])).resolves.toBeUndefined();
+    expect(findMany).not.toHaveBeenCalled();
+    await expect(
+      loadBayRequirement(db, 't', [{ title: 'Achsvermessung' }]),
+    ).resolves.toEqual({
+      kind: BayKind.ALIGNMENT,
+      typeName: 'Achsvermessung',
+    });
   });
 
   it('leaves rows untouched without types that need a kind', () => {

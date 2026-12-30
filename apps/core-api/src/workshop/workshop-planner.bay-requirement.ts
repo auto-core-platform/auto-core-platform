@@ -1,4 +1,4 @@
-import { BayKind } from '@prisma/client';
+import { BayKind, type Prisma } from '@prisma/client';
 import type { APPOINTMENT_TYPE_SEEDS } from '../online-booking/online-booking.constants.js';
 
 const INSPECTION_57A_KEY =
@@ -49,6 +49,31 @@ export function bayRequirementOf(
     if (type) return { kind, typeName: type.name };
   }
   return undefined;
+}
+
+type Db = Pick<Prisma.TransactionClient, 'workshopAppointmentType'>;
+
+/** The tenant's active appointment types that need a bay kind. */
+export function findBayBoundTypes(db: Db, tenantId: string) {
+  return db.workshopAppointmentType.findMany({
+    where: {
+      tenant_id: tenantId,
+      is_active: true,
+      required_bay_kind: { not: null },
+    },
+    orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+    select: { name: true, seed_key: true, required_bay_kind: true },
+  });
+}
+
+/** The bay requirement of one order, for its detail: the create sheet schedules it from there. */
+export async function loadBayRequirement(
+  db: Db,
+  tenantId: string,
+  tasks: RequirementTask[],
+): Promise<BayRequirement | undefined> {
+  if (tasks.length === 0) return undefined;
+  return bayRequirementOf(tasks, await findBayBoundTypes(db, tenantId));
 }
 
 /** Adds `bayRequirement` to planner rows whose order needs a bay kind; all others stay as they are. */

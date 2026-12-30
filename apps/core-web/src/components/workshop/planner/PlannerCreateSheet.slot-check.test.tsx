@@ -175,12 +175,15 @@ describe('PlannerCreateSheet vehicle with an open order (AUT-4395)', () => {
 
 describe('PlannerCreateSheet on a bay the order cannot use (AUT-4141)', () => {
   const requirement = { kind: 'ALIGNMENT' as const, typeName: 'Achsvermessung' }
+  const scheduling = (order: Record<string, unknown>) =>
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: { id: 'order-1', ...order }, isLoading: false } as never)
 
   beforeEach(mockSheetApi)
   afterEach(cleanup)
 
   it('WHEN an order needing the alignment stand is scheduled on a lift THEN it warns, offers the stand and still saves', () => {
-    renderSheet('ready', { ...PREFILL, orderId: 'order-1', bayRequirement: requirement })
+    scheduling({ bayRequirement: requirement })
+    renderSheet('ready', { ...PREFILL, orderId: 'order-1' })
 
     expect(screen.getByTestId('planner-bay-fit')).toHaveTextContent('Achsvermessung braucht den Achsmessstand')
     for (const button of screen.getAllByRole('button', { name: copy.scheduleButton })) expect(button).toBeEnabled()
@@ -190,7 +193,23 @@ describe('PlannerCreateSheet on a bay the order cannot use (AUT-4141)', () => {
     expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
   })
 
+  it('WHEN "Termin planen" opens the sheet with only vehicle and order THEN it warns before a bay is chosen', () => {
+    scheduling({
+      bayRequirement: requirement,
+      scheduled_start_at: PREFILL.scheduledStartAt,
+      scheduled_end_at: PREFILL.scheduledEndAt,
+    })
+    renderSheet('ready', { vehicleId: 'veh-1', orderId: 'order-1' })
+
+    expect(screen.getByTestId('planner-bay-fit')).toHaveTextContent('Achsvermessung braucht den Achsmessstand')
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.planner.bayFit.switch }))
+
+    expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()
+  })
+
   it('WHEN the order needs no bay kind THEN the sheet shows no warning', () => {
+    scheduling({})
     renderSheet('ready', { ...PREFILL, orderId: 'order-1' })
 
     expect(screen.queryByTestId('planner-bay-fit')).not.toBeInTheDocument()

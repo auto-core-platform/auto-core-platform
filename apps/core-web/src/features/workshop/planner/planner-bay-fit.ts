@@ -16,11 +16,17 @@ function typeBayRequirement(
 
 /** What the create sheet needs: the order to schedule carries it, a new order takes it from the chosen type. */
 export function sheetBayRequirement(
-  order: { orderId?: string; bayRequirement?: BayRequirement } | null,
+  scheduledOrderId: string | undefined,
+  order: { bayRequirement?: BayRequirement } | undefined,
   types: AppointmentType[],
   typeId: string,
 ): BayRequirement | undefined {
-  return order?.orderId ? order.bayRequirement : typeBayRequirement(types.find((type) => type.id === typeId))
+  return scheduledOrderId ? order?.bayRequirement : typeBayRequirement(types.find((type) => type.id === typeId))
+}
+
+/** One warning toast per order, so any way of correcting the slot can remove it. */
+export function bayFitToastId(orderId: string): string {
+  return `planner-bay-fit-${orderId}`
 }
 
 export function fitsBayRequirement(requirement: BayRequirement, bayId: string, bays: PlannerBayLike[]): boolean {

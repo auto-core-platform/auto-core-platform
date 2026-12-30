@@ -19,7 +19,7 @@ import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/p
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
 import { PlannerBayFitNote } from '@/components/workshop/planner/PlannerBayFitNote'
-import { sheetBayRequirement, type BayRequirement } from '@/features/workshop/planner/planner-bay-fit'
+import { sheetBayRequirement } from '@/features/workshop/planner/planner-bay-fit'
 import {
   isRunningOnSite,
   isTimeLockedOrder,
@@ -76,8 +76,6 @@ export type PlannerCreatePrefill = {
   orderId?: string
   /** A §57a appointment: the order gets the inspection task and the planner returns to the list. */
   pickerlPlan?: PickerlPlan
-  /** Bay kind the order to schedule needs. */
-  bayRequirement?: BayRequirement
   /** Open campaign or recall the sheet was opened for; pre-checked to become a task of the new order. */
   noticeId?: string
 }
@@ -294,7 +292,7 @@ export function PlannerCreateSheet({
           />
 
           <PlannerBayFitNote
-            requirement={sheetBayRequirement(prefill, typeSelection.types, typeSelection.typeId)}
+            requirement={sheetBayRequirement(scheduledOrderId, scheduledOrder, typeSelection.types, typeSelection.typeId)}
             bayId={bayId}
             bays={bays}
             bookings={slotDays.bookings}

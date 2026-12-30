@@ -332,13 +332,6 @@ export class PlannerUnassignedOrderDto {
   @ApiPropertyOptional({ type: String })
   reportedIssue?: string;
 
-  @ApiPropertyOptional({
-    type: PlannerBayRequirementDto,
-    description:
-      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
-  })
-  bayRequirement?: PlannerBayRequirementDto;
-
   @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
   loanerCar?: boolean;
 }

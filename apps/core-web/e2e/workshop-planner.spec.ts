@@ -2643,6 +2643,7 @@ test.describe('Blueprint: Workshop Planner', () => {
 
     await switchButton.click()
     await expect(note).toHaveCount(0)
+    await expect(page.getByRole('dialog').getByRole('combobox').filter({ hasText: alignmentBay.name })).toBeVisible()
     expect(problems).toEqual([])
   })
 

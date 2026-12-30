@@ -34,9 +34,10 @@ describe('findFreeFittingBay (AUT-4141)', () => {
 
   it('takes the requirement from the order to schedule, else from the chosen type', () => {
     const types = [{ id: 't', name: 'Achsvermessung', requiredBayKind: 'ALIGNMENT' }, { id: 'u', name: 'Service' }] as never
-    expect(sheetBayRequirement(null, types, 't')).toEqual(query.requirement)
-    expect(sheetBayRequirement(null, types, 'u')).toBeUndefined()
-    expect(sheetBayRequirement({ orderId: 'o' }, types, 't')).toBeUndefined()
-    expect(sheetBayRequirement({ orderId: 'o', bayRequirement: query.requirement }, types, '')).toEqual(query.requirement)
+    const order = { bayRequirement: query.requirement }
+    expect(sheetBayRequirement(undefined, undefined, types, 't')).toEqual(query.requirement)
+    expect(sheetBayRequirement(undefined, undefined, types, 'u')).toBeUndefined()
+    expect(sheetBayRequirement('o', {}, types, 't')).toBeUndefined()
+    expect(sheetBayRequirement('o', order, types, '')).toEqual(query.requirement)
   })
 })

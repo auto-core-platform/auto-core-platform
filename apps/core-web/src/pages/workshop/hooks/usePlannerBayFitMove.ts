@@ -2,7 +2,13 @@ import * as React from 'react'
 import { toast } from 'sonner'
 import type { TFunction } from 'i18next'
 import type { PlannerBooking, PlannerGridResponse } from '@/api/workshop'
-import { bayFitMessage, findFreeFittingBay, fitsBayRequirement } from '@/features/workshop/planner/planner-bay-fit'
+import { storedWindow } from '@/components/workshop/planner/planner-extend'
+import {
+  bayFitMessage,
+  bayFitToastId,
+  findFreeFittingBay,
+  fitsBayRequirement,
+} from '@/features/workshop/planner/planner-bay-fit'
 import type { PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import type { SeenSlot } from '@/features/workshop/planner/planner-schedule-changed'
 
@@ -20,6 +26,60 @@ type Context = {
   onlineRequests: PlannerGridResponse['onlineRequests']
 }
 
+type Slot = { bayId: string; startIso: string; endIso: string }
+
+/** A shown warning: the slot it is about, the one before the drop, and whether the planner has shown the former. */
+type Warning = { slot: Slot; before: Slot; seen: boolean }
+
+function sameSlot(a: Slot, b: Slot): boolean {
+  return (
+    a.bayId === b.bayId &&
+    Date.parse(a.startIso) === Date.parse(b.startIso) &&
+    Date.parse(a.endIso) === Date.parse(b.endIso)
+  )
+}
+
+function slotOf(booking: PlannerBooking): Slot {
+  return { bayId: booking.bayId, ...storedWindow(booking) }
+}
+
+/**
+ * Removes warnings the planner no longer backs: the order was moved on by any other way (undo, "Termin
+ * verschieben", someone else). Until the reload shows the dropped slot, the slot from before the drop is expected.
+ */
+function useStaleWarningDismiss(bookings: PlannerBooking[]) {
+  const warnings = React.useRef(new Map<string, Warning>())
+
+  const dismiss = React.useCallback((orderId: string) => {
+    if (warnings.current.delete(orderId)) toast.dismiss(bayFitToastId(orderId))
+  }, [])
+
+  React.useEffect(() => {
+    for (const [orderId, warning] of warnings.current) {
+      const booking = bookings.find((row) => row.orderId === orderId)
+      if (!booking) continue
+      const current = slotOf(booking)
+      if (sameSlot(current, warning.slot)) warnings.current.set(orderId, { ...warning, seen: true })
+      else if (warning.seen || !sameSlot(current, warning.before)) dismiss(orderId)
+    }
+  }, [bookings, dismiss])
+
+  // The toast never times out: it must not outlive the planner that knows whether it still applies.
+  React.useEffect(() => {
+    const shown = warnings.current
+    return () => {
+      for (const orderId of shown.keys()) toast.dismiss(bayFitToastId(orderId))
+      shown.clear()
+    }
+  }, [])
+
+  const track = React.useCallback((orderId: string, slot: Slot, before: Slot) => {
+    warnings.current.set(orderId, { slot, before, seen: false })
+  }, [])
+
+  return { track, dismiss }
+}
+
 /**
  * AUT-4141: after a drag onto a bay that cannot do the order's appointment type, the move stays saved and a warning
  * offers one click to a free bay that can.
@@ -28,26 +88,26 @@ export function usePlannerBayFitMove(context: Context, t: TFunction<'workshop'>,
   // The toast action is clicked later: it must see the planner as it is then, not as it was at the drop.
   const latest = React.useRef<{ context: Context; move: Move }>({ context, move: performReschedule })
 
-  const warned = React.useRef(new Set<string>())
+  const { track, dismiss } = useStaleWarningDismiss(context.bookings)
 
   const move = React.useCallback<Move>(
     async (orderId, bayId, startIso, durationMs, seen) => {
+      const booking = latest.current.context.bookings.find((row) => row.orderId === orderId)
+      const before = booking && slotOf(booking)
       const moved = await performReschedule(orderId, bayId, startIso, durationMs, seen)
       if (!moved) return moved
       const { bookings, bays, onlineRequests } = latest.current.context
-      const booking = bookings.find((row) => row.orderId === orderId)
       const requirement = booking?.bayRequirement
-      const id = `planner-bay-fit-${orderId}`
-      if (!requirement || fitsBayRequirement(requirement, bayId, bays)) {
-        if (warned.current.delete(id)) toast.dismiss(id)
+      if (!requirement || !before || fitsBayRequirement(requirement, bayId, bays)) {
+        dismiss(orderId)
         return moved
       }
       const startAt = new Date(startIso).toISOString()
       const endAt = new Date(Date.parse(startIso) + durationMs).toISOString()
       const free = findFreeFittingBay({ requirement, bays, bookings, onlineRequests, startAt, endAt, ignoreOrderId: orderId })
-      warned.current.add(id)
+      track(orderId, { bayId, startIso: startAt, endIso: endAt }, before)
       toast.warning(bayFitMessage(requirement, t), {
-        id,
+        id: bayFitToastId(orderId),
         description: booking.orderNumber,
         duration: Infinity,
         closeButton: true,
@@ -61,7 +121,7 @@ export function usePlannerBayFitMove(context: Context, t: TFunction<'workshop'>,
       })
       return moved
     },
-    [performReschedule, t],
+    [performReschedule, t, track, dismiss],
   )
 
   React.useEffect(() => {

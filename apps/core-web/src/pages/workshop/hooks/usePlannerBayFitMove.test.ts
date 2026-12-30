@@ -6,8 +6,11 @@ import type { TFunction } from 'i18next'
 import { i18n } from '@/lib/i18n'
 import { plannerBooking } from '@/test/planner-booking.fixture'
 import { usePlannerBayFitMove } from './usePlannerBayFitMove'
+import { usePlannerPendingReschedule } from './usePlannerPendingReschedule'
 
-vi.mock('sonner', () => ({ toast: { warning: vi.fn(), dismiss: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { warning: vi.fn(), success: vi.fn(), error: vi.fn(), dismiss: vi.fn() } }))
+const mutateAsync = vi.fn(() => Promise.resolve({}))
+vi.mock('@/api/workshop', () => ({ useUpdateWorkshopOrder: () => ({ mutateAsync }) }))
 
 const bays = [
   { id: 'lift', name: 'Bühne 1', kind: 'LIFT' },
@@ -27,9 +30,12 @@ function setup({ moved = true, bookings = [booking] } = {}) {
   const perform = vi.fn(() => Promise.resolve(moved))
   const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
   const context = { bookings, bays, onlineRequests: [] }
-  const { result } = renderHook(() => usePlannerBayFitMove(context, t, perform))
+  const { result, rerender, unmount } = renderHook((props) => usePlannerBayFitMove(props, t, perform), {
+    initialProps: context,
+  })
   const drop = (bayId: string) => act(async () => void (await result.current('0001', bayId, START, HOUR)))
-  return { perform, drop }
+  const reload = (bayId: string) => rerender({ ...context, bookings: [{ ...booking, bayId }] })
+  return { perform, drop, reload, unmount }
 }
 
 describe('usePlannerBayFitMove (AUT-4141)', () => {
@@ -69,5 +75,42 @@ describe('usePlannerBayFitMove (AUT-4141)', () => {
     await setup({ moved: false }).drop('lift')
 
     expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('WHEN the drop is undone THEN the warning is removed', async () => {
+    const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
+    const context = { bookings: [booking], bays, onlineRequests: [], plannerTimezone: 'Europe/Vienna' }
+    const { result } = renderHook(() => {
+      const { performReschedule } = usePlannerPendingReschedule(t, context)
+      return usePlannerBayFitMove(context, t, (id, bay, start, duration, seen) => performReschedule(id, bay, start, duration, undefined, seen))
+    })
+    await act(async () => void (await result.current('0001', 'lift', START, HOUR)))
+    expect(toast.dismiss).not.toHaveBeenCalled()
+    const moved = vi.mocked(toast.success).mock.calls[0]![1] as Options
+
+    await act(async () => moved.action!.onClick())
+
+    expect(toast.dismiss).toHaveBeenCalledWith('planner-bay-fit-0001')
+  })
+
+  it('WHEN the order is moved on by another way THEN the reloaded planner removes the warning', async () => {
+    const { drop, reload } = setup()
+    await drop('lift')
+
+    // The reload first shows the dropped slot, then the one "Termin verschieben" saved.
+    reload('lift')
+    expect(toast.dismiss).not.toHaveBeenCalled()
+    reload('align')
+
+    expect(toast.dismiss).toHaveBeenCalledWith('planner-bay-fit-0001')
+  })
+
+  it('WHEN the planner is left THEN no warning stays behind', async () => {
+    const { drop, unmount } = setup()
+    await drop('lift')
+
+    unmount()
+
+    expect(toast.dismiss).toHaveBeenCalledWith('planner-bay-fit-0001')
   })
 })

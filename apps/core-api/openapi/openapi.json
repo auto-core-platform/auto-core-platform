@@ -83441,14 +83441,6 @@
           "reportedIssue": {
             "type": "string"
           },
-          "bayRequirement": {
-            "description": "Bay kind the appointment type of the order needs (AUT-4141); absent without one.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/PlannerBayRequirementDto"
-              }
-            ]
-          },
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
@@ -87787,6 +87779,14 @@
           },
           "id": {
             "type": "string"
+          },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); order detail only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
           },
           "order_number": {
             "type": "string"

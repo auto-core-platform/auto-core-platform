@@ -115,11 +115,7 @@ export function buildPlannerGrid(
       ),
     ),
     onlineRequests: input.holds.map(toOnlineRequest),
-    unassignedOrders: withBayRequirements(
-      buildUnassignedOrders(input.unassignedOrders ?? []),
-      input.unassignedOrders ?? [],
-      input.appointmentTypes,
-    ),
+    unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),
     unassignedTotal: input.unassignedTotal ?? 0,
   };
 }
