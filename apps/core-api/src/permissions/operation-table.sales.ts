@@ -732,6 +732,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'CustomerStatementController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'CustomerStatementController.download': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'RecapitulativeStatementController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,

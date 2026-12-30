@@ -336,6 +336,26 @@ test.describe('Reifenlager', () => {
     }
   })
 
+  test('WHEN a search finds nothing here THEN the match at the other site is named on a phone (AUT-4189)', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const hit = { id: 'set-wien', label: 'Winterreifen Octavia', siteName: 'Wien', status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: '02' }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/elsewhere'), (route) =>
+      route.fulfill({ json: { activeSiteName: 'Graz', total: 1, data: [hit] } }),
+    )
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin).fill('Gruber')
+    const hint = page.getByTestId('tyre-sets-elsewhere')
+    await expect(hint).toContainText('1 Satz in Wien: Winterreifen Octavia, RL-A · 02')
+    await expectNoPageScroll(page)
+    await testInfo.attach('tyre-search-other-site-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors).toEqual([])
+  })
+
   test('due view keeps plate, customer and Regal apart on a tablet (AUT-4173)', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const errors: string[] = []
@@ -1494,6 +1514,9 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     for (const path of ['/api/me/sites', '/api/saved-views', '/api/bays']) {
       await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: [] }))
     }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/elsewhere'), (route) =>
+      route.fulfill({ json: { activeSiteName: 'Graz', total: 0, data: [] } }),
+    )
     const consoleErrors: string[] = []
     const pageErrors: string[] = []
     const failedResponses: string[] = []

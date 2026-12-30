@@ -1247,7 +1247,8 @@
         "FL": "FL",
         "FR": "FR",
         "RL": "RL",
-        "RR": "RR"
+        "RR": "RR",
+        "SPARE": "Spare"
       },
       "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"
@@ -1483,6 +1484,7 @@
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
       "confirm": "Use anyway",
+      "takenTitle": "Bin taken",
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
     },
@@ -1614,6 +1616,19 @@
       "markInformed": "Customer informed",
       "informedOn": "Customer informed on {{date}}",
       "informFailed": "Saving failed"
+    },
+    "elsewhere": {
+      "noneHere": "No match in {{site}}.",
+      "single": "1 set in {{site}}: {{set}}",
+      "many_one": "{{count}} set at other sites:",
+      "many_other": "{{count}} sets at other sites:",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more"
+    },
+    "notFound": {
+      "title": "This tyre set does not exist (any more)",
+      "otherSite": "This set is in {{site}}",
+      "back": "To tyre storage"
     },
     "axle": {
       "front": "FA {{value}}",

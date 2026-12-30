@@ -1247,7 +1247,8 @@
         "FL": "VL",
         "FR": "VR",
         "RL": "HL",
-        "RR": "HR"
+        "RR": "HR",
+        "SPARE": "Reserve"
       },
       "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"
@@ -1483,6 +1484,7 @@
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
       "confirm": "Trotzdem belegen",
+      "takenTitle": "Fach belegt",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
@@ -1614,6 +1616,19 @@
       "markInformed": "Kunde informiert",
       "informedOn": "Kunde informiert am {{date}}",
       "informFailed": "Speichern fehlgeschlagen"
+    },
+    "elsewhere": {
+      "noneHere": "Kein Treffer in {{site}}.",
+      "single": "1 Satz in {{site}}: {{set}}",
+      "many_one": "{{count}} Satz an anderen Standorten:",
+      "many_other": "{{count}} Sätze an anderen Standorten:",
+      "more_one": "+{{count}} weiterer",
+      "more_other": "+{{count}} weitere"
+    },
+    "notFound": {
+      "title": "Diesen Reifensatz gibt es nicht (mehr)",
+      "otherSite": "Dieser Satz liegt in {{site}}",
+      "back": "Zum Reifenlager"
     },
     "axle": {
       "front": "VA {{value}}",

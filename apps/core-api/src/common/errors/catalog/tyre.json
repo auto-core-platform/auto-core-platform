@@ -39,6 +39,16 @@
     "de": "Die Widerspruchsfrist läuft noch.",
     "public": true
   },
+  "TYRE_BIN_OCCUPIED": {
+    "en": "Bin {{bin}} was just taken by {{occupant}}. {{freeBin}} is free.",
+    "de": "Fach {{bin}} ist gerade von {{occupant}} belegt. {{freeBin}} ist frei.",
+    "public": true,
+    "params": [
+      "bin",
+      "occupant",
+      "freeBin"
+    ]
+  },
   "TYRE_DISPOSE_ON_VEHICLE": {
     "en": "The set is on the vehicle and cannot be disposed of.",
     "de": "Der Satz ist am Fahrzeug und kann nicht entsorgt werden.",
@@ -224,6 +234,11 @@
   "TYRE_SET_CODE_AMBIGUOUS": {
     "en": "This code matches several tire sets. Scan the label or enter the full ID.",
     "de": "Dieser Code passt zu mehreren Reifensätzen. Bitte scannen Sie das Etikett oder geben Sie die vollständige ID ein.",
+    "public": true
+  },
+  "TYRE_SET_COUNT_MISMATCH": {
+    "en": "The number of wheels does not match the measured wheels.",
+    "de": "Die Anzahl Räder passt nicht zu den gemessenen Rädern.",
     "public": true
   },
   "TYRE_SET_IDEMPOTENCY_CONFLICT": {

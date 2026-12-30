@@ -2626,6 +2626,12 @@
       "customers": "Customers"
     },
     "export": "Download CSV",
+    "statement": {
+      "action": "Statement",
+      "failed": "The statement could not be created.",
+      "none": "There is no statement for this customer.",
+      "allOpenNote": "Statements include all open invoices."
+    },
     "exportFailed": "Export failed.",
     "summaryFailed": "Totals could not be loaded.",
     "bankLink": "Match in bank reconciliation",
@@ -2677,7 +2683,11 @@
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
       "bucket": "Age",
-      "dunning": "Dunning"
+      "dunning": "Dunning",
+      "invoiceDate": "Invoice date",
+      "gross": "Invoice amount",
+      "paid": "Paid",
+      "lastPaymentDate": "Last payment"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2742,7 +2752,8 @@
       "offsetDescription": "Offset {{amount}} of credit against this invoice.",
       "offsetDone": "Credit offset.",
       "offsetFailed": "Could not offset."
-    }
+    },
+    "ofGross": "of {{amount}}"
   },
   "customerCredit": {
     "label": "Customer credit",

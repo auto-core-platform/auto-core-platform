@@ -1436,6 +1436,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.elsewhere': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.binOccupancy': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

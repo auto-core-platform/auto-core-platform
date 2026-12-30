@@ -102,7 +102,7 @@ export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measur
       vehicleId: ctx.vehicleId,
       label: draft.label.trim(),
       season: draft.season as Season,
-      tyreCount: 4,
+      tyreCount: measurement?.wheels.length ?? 4,
     },
   }
 }

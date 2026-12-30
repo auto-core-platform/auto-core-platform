@@ -46,6 +46,8 @@ function readFiltersFromSearchParams(searchParams: URLSearchParams) {
 
 function withFilterParam(prev: URLSearchParams, key: string, value: string | undefined): URLSearchParams {
   const next = new URLSearchParams(prev)
+  // A changed search or filter starts on page 1 again (AUT-4189).
+  next.delete('page')
   if (!value || value === TYRE_STORAGE_FILTER_ALL) {
     next.delete(key)
   } else {

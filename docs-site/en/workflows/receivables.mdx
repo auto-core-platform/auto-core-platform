@@ -19,7 +19,7 @@ description: "See open invoices by due date, filter them, and export CSV."
 
 ## Invoices
 
-Columns: **Invoice** (a draft without a number: **No number**), **Due**, **Customer**, **Open**, **Days overdue**, **Age**. Flags: **Payment under review**, **Overpayment**.
+Columns: **Invoice** (a draft without a number: **No number**), **Due**, **Customer**, **Open**, **Days overdue**, **Age**. Flags: **Payment under review**, **Overpayment**. A partly paid or credited invoice shows its invoice amount under **Open** (**of …**). **Columns** can turn on **Invoice date**, **Invoice amount**, **Paid** and **Last payment**. In the table, the headers also sort by **Invoice** and **Customer**.
 
 Search box **Number, customer or amount**: finds the invoice number, the customer name or the exact open amount (e.g. **1.889,28**). Totals, lists and CSV follow the search.
 
@@ -38,6 +38,12 @@ Credit notes and payments are not listed here as their own overdue documents. Th
 Columns: **Customer**, **Invoices**, **Oldest due date**, **Overdue**, **Total open**.
 
 On the customer card the badge shows **Open** and, when something is overdue, **of which overdue** — visible with the same receivables access.
+
+## Account statement
+
+**Statement** on the **Customers** tab or on the customer record downloads the PDF (on the record also via Ctrl+K). It shows the letterhead, date, all open invoices with due date and part payments, credit balance, total and bank details. With several legal entities you get one PDF each. ACP sends nothing to the customer.
+
+List filters do not shorten the statement. If the legal entity has no IBAN, add it first. The credit balance is not deducted from the total.
 
 ## Deposits without a sale
 

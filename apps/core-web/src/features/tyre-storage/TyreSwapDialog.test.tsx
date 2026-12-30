@@ -93,4 +93,21 @@ describe('TyreSwapDialog', () => {
     expect(body.weightClass).toBe('OVER_3500_KG')
     expect(body.wheels.map((wheel: { size: string }) => wheel.size)).toEqual(['215/45 R17', '215/45 R17', '255/40 R17', '255/40 R17'])
   })
+
+  it('asks when the bin was taken meanwhile and books the swap with the confirmation (AUT-4187)', async () => {
+    mutateAsync.mockRejectedValueOnce({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+    renderDialog()
+    const measure = screen.getByRole('checkbox', { name: swap.measure })
+    if (measure.getAttribute('aria-checked') === 'true') fireEvent.click(measure)
+    await waitFor(() => expect(submitButton()).toBeEnabled())
+    fireEvent.click(submitButton())
+
+    const ask = await screen.findByRole('alertdialog', { name: deInventory.tyreStorage.binOccupancy.takenTitle })
+    expect(ask).toHaveTextContent('Fach R-01 ist gerade von Huber belegt. R-05 ist frei.')
+    fireEvent.click(within(ask).getByRole('button', { name: deInventory.tyreStorage.binOccupancy.confirm }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(2))
+    expect(mutateAsync.mock.calls[1][0].body).toMatchObject({ confirmOccupiedBin: true })
+    expect(mutateAsync.mock.calls[1][0].idempotencyKey).toBe(mutateAsync.mock.calls[0][0].idempotencyKey)
+  })
 })
