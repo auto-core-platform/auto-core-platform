@@ -20,10 +20,14 @@ type Move = (
   seen?: SeenSlot,
 ) => Promise<boolean>
 
+type Range = { from: string; to: string }
+
 type Context = {
   bookings: PlannerBooking[]
   bays: PlannerBayLike[]
   onlineRequests: PlannerGridResponse['onlineRequests']
+  /** The range the bookings were loaded for; null while they are not. */
+  loadedRange: Range | null
 }
 
 type Slot = { bayId: string; startIso: string; endIso: string }
@@ -43,11 +47,16 @@ function slotOf(booking: PlannerBooking): Slot {
   return { bayId: booking.bayId, ...storedWindow(booking) }
 }
 
+/** As the planner query selects bookings: any overlap with the range. */
+function inRange(slot: Slot, range: Range): boolean {
+  return Date.parse(slot.startIso) < Date.parse(range.to) && Date.parse(slot.endIso) > Date.parse(range.from)
+}
+
 /**
  * Removes warnings the planner no longer backs: the order was moved on by any other way (undo, "Termin
- * verschieben", someone else). Until the reload shows the dropped slot, the slot from before the drop is expected.
+ * verschieben", someone else) or is gone from the loaded days it was warned on. Until the reload shows the dropped slot, the slot from before the drop is expected.
  */
-function useStaleWarningDismiss(bookings: PlannerBooking[]) {
+function useStaleWarningDismiss(bookings: PlannerBooking[], loadedRange: Range | null) {
   const warnings = React.useRef(new Map<string, Warning>())
 
   const dismiss = React.useCallback((orderId: string) => {
@@ -57,12 +66,16 @@ function useStaleWarningDismiss(bookings: PlannerBooking[]) {
   React.useEffect(() => {
     for (const [orderId, warning] of warnings.current) {
       const booking = bookings.find((row) => row.orderId === orderId)
-      if (!booking) continue
+      if (!booking) {
+        // Moved to another day or cancelled. Another or a loading range says nothing about the order.
+        if (loadedRange && inRange(warning.slot, loadedRange)) dismiss(orderId)
+        continue
+      }
       const current = slotOf(booking)
       if (sameSlot(current, warning.slot)) warnings.current.set(orderId, { ...warning, seen: true })
       else if (warning.seen || !sameSlot(current, warning.before)) dismiss(orderId)
     }
-  }, [bookings, dismiss])
+  }, [bookings, loadedRange, dismiss])
 
   // The toast never times out: it must not outlive the planner that knows whether it still applies.
   React.useEffect(() => {
@@ -88,7 +101,7 @@ export function usePlannerBayFitMove(context: Context, t: TFunction<'workshop'>,
   // The toast action is clicked later: it must see the planner as it is then, not as it was at the drop.
   const latest = React.useRef<{ context: Context; move: Move }>({ context, move: performReschedule })
 
-  const { track, dismiss } = useStaleWarningDismiss(context.bookings)
+  const { track, dismiss } = useStaleWarningDismiss(context.bookings, context.loadedRange)
 
   const move = React.useCallback<Move>(
     async (orderId, bayId, startIso, durationMs, seen) => {

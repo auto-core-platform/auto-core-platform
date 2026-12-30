@@ -34,8 +34,13 @@ export function useWorkshopPlannerPage() {
   })
 
   const bayFitContext = React.useMemo(
-    () => ({ bookings: query.bookings, bays: query.bays, onlineRequests: query.onlineRequests }),
-    [query.bookings, query.bays, query.onlineRequests],
+    () => ({
+      bookings: query.bookings,
+      bays: query.bays,
+      onlineRequests: query.onlineRequests,
+      loadedRange: query.isLoaded ? { from: query.queryRange.from, to: query.queryRange.to } : null,
+    }),
+    [query.bookings, query.bays, query.onlineRequests, query.isLoaded, query.queryRange.from, query.queryRange.to],
   )
   const performDrop = usePlannerBayFitMove(bayFitContext, t, rescheduleNotice.performRescheduleWithNotice)
 

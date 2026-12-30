@@ -22,6 +22,8 @@ const booking = plannerBooking('0001', '08:00', '09:00', {
 })
 const START = new Date(booking.scheduledStartAt).toISOString()
 const HOUR = 3_600_000
+const shownDay = { from: new Date(Date.parse(START) - HOUR).toISOString(), to: new Date(Date.parse(START) + 4 * HOUR).toISOString() }
+const nextDay = { from: shownDay.to, to: new Date(Date.parse(shownDay.to) + 24 * HOUR).toISOString() }
 
 type Options = { action?: { label: string; onClick: () => void } }
 const lastOptions = () => vi.mocked(toast.warning).mock.calls.at(-1)![1] as Options
@@ -29,13 +31,14 @@ const lastOptions = () => vi.mocked(toast.warning).mock.calls.at(-1)![1] as Opti
 function setup({ moved = true, bookings = [booking] } = {}) {
   const perform = vi.fn(() => Promise.resolve(moved))
   const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
-  const context = { bookings, bays, onlineRequests: [] }
+  const context = { bookings, bays, onlineRequests: [], loadedRange: shownDay as typeof shownDay | null }
   const { result, rerender, unmount } = renderHook((props) => usePlannerBayFitMove(props, t, perform), {
     initialProps: context,
   })
   const drop = (bayId: string) => act(async () => void (await result.current('0001', bayId, START, HOUR)))
   const reload = (bayId: string) => rerender({ ...context, bookings: [{ ...booking, bayId }] })
-  return { perform, drop, reload, unmount }
+  const show = (loadedRange: typeof shownDay | null) => rerender({ ...context, bookings: [], loadedRange })
+  return { perform, drop, reload, show, unmount }
 }
 
 describe('usePlannerBayFitMove (AUT-4141)', () => {
@@ -79,7 +82,7 @@ describe('usePlannerBayFitMove (AUT-4141)', () => {
 
   it('WHEN the drop is undone THEN the warning is removed', async () => {
     const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
-    const context = { bookings: [booking], bays, onlineRequests: [], plannerTimezone: 'Europe/Vienna' }
+    const context = { bookings: [booking], bays, onlineRequests: [], loadedRange: shownDay, plannerTimezone: 'Europe/Vienna' }
     const { result } = renderHook(() => {
       const { performReschedule } = usePlannerPendingReschedule(t, context)
       return usePlannerBayFitMove(context, t, (id, bay, start, duration, seen) => performReschedule(id, bay, start, duration, undefined, seen))
@@ -103,6 +106,26 @@ describe('usePlannerBayFitMove (AUT-4141)', () => {
     reload('align')
 
     expect(toast.dismiss).toHaveBeenCalledWith('planner-bay-fit-0001')
+  })
+
+  it('WHEN the order is gone from the reloaded day it was warned on THEN the warning is removed', async () => {
+    const { drop, show } = setup()
+    await drop('lift')
+
+    // "Termin verschieben" to tomorrow, or a cancellation: today no longer has the order.
+    show(shownDay)
+
+    expect(toast.dismiss).toHaveBeenCalledWith('planner-bay-fit-0001')
+  })
+
+  it('WHEN another day is shown or loading THEN the warning stays', async () => {
+    const { drop, show } = setup()
+    await drop('lift')
+
+    show(null)
+    show(nextDay)
+
+    expect(toast.dismiss).not.toHaveBeenCalled()
   })
 
   it('WHEN the planner is left THEN no warning stays behind', async () => {
