@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { fillImageDecodeSlot } from '../common/media/image-decode-slot.spec.support.js';
 import {
   processCheckInMediaBytes,
   validateCheckInMediaUploadRequest,
@@ -27,6 +28,19 @@ describe('check-in photo processing', () => {
     const result = await processCheckInMediaBytes(await upload(8064, 6048));
     const stored = await sharp(result.bytes).metadata();
     expect([stored.width, stored.height]).toEqual([2048, 1536]);
+  });
+
+  it('keeps the 503 when other photos are being processed', async () => {
+    const photo = await upload(4000, 3000);
+    const release = fillImageDecodeSlot();
+    try {
+      await expect(processCheckInMediaBytes(photo)).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'VEHICLE_PHOTO_BUSY' },
+      });
+    } finally {
+      await release();
+    }
   });
 
   it('still rejects an image beyond the pixel limit with its code', async () => {

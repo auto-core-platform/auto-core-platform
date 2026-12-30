@@ -7,6 +7,10 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { SiteContextService } from '../../site/site-context.service.js';
 import { exifHasGpsIfd } from '../../common/media/exif-has-gps-ifd.js';
 import {
+  fillImageDecodeSlot,
+  largePhoto,
+} from '../../common/media/image-decode-slot.spec.support.js';
+import {
   VEHICLE_MEDIA_STORAGE,
   type VehicleMediaStorage,
 } from './vehicle-media.storage.js';
@@ -320,6 +324,22 @@ describe('VehicleMediaService', () => {
       isCover: true,
     });
   }, 30_000);
+
+  it('keeps the 503 when other photos are being processed', async () => {
+    const photo = await largePhoto();
+    const release = fillImageDecodeSlot();
+    try {
+      await expect(
+        service.upload(vehicleId, uploadOf(photo)),
+      ).rejects.toMatchObject({
+        status: 503,
+        response: { code: 'VEHICLE_PHOTO_BUSY' },
+      });
+    } finally {
+      await release();
+    }
+    expect(storage.storeProcessedObject).not.toHaveBeenCalled();
+  });
 
   it('reports a damaged HEIC file as unreadable', async () => {
     const damaged = (await readFile(heicFixture)).subarray(0, 40);

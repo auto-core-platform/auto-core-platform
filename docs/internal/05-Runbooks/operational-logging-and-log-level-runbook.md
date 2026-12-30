@@ -158,3 +158,25 @@ All operational logs are emitted as structured JSON objects for indexing in plat
   "userId": "user-uuid"
 }
 ```
+
+### Runtime Memory and Waiting Lines
+
+`core-api` and the PDF worker write `runtime_start` once after the start and `runtime_metrics` at most once a minute while requests are open:
+
+```json
+{"type":"runtime_start","node":"v26.15.1","modulesLoadedMs":9000,"appCreatedMs":15000,"listeningMs":16000,"rssMb":480,"heapUsedMb":210,"externalMb":30,"heapLimitMb":1024,"containerLimitMb":2048}
+{"type":"runtime_metrics","windowMs":60012,"activeMs":18340,"requests":143,"maxInFlight":7,"rssMb":512,"rssPeakSinceStartMb":620,"heapUsedPeakMb":301,"externalMb":44,"loopDelayP95Ms":3,"loopDelayMaxMs":145,"poolTotal":10,"poolIdle":0,"poolMaxWaiting":4,"imageSlotMaxWaiting":2}
+```
+
+The numbers are examples, not measurements.
+
+- The start phases count from the process start. `containerLimitMb` of 0 or a huge number means that Node sees no container limit.
+- `rssPeakSinceStartMb` covers the Node process only. HEIC conversion and Typst run in child processes; for the whole container use the Cloud Run metric `container/memory/utilizations`.
+- `heapUsedPeakMb` includes memory that is not collected yet, so it is an upper bound. Set a heap limit only from values under real traffic.
+- `poolMaxWaiting` above 0 means requests waited for a database connection (pool of 10).
+- `imageSlotMaxWaiting` counts HEIC conversions and photos above 8 megapixels that waited for the one image slot.
+- Only time with open HTTP requests is sampled, because Cloud Run throttles the CPU otherwise. Socket.IO connections do not count. The last window of an instance is lost.
+
+```powershell
+gcloud logging read 'textPayload:"runtime_metrics" OR textPayload:"runtime_start"' --project=auto-core-platform-vande --freshness=1d --format='value(timestamp,textPayload)'
+```

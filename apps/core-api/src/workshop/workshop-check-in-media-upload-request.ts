@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { WorkshopMediaPurpose } from '@prisma/client';
@@ -116,7 +117,9 @@ async function processPhoto(
       limitInputPixels: CHECK_IN_PHOTO_LIMIT_INPUT_PIXELS,
     });
     return { bytes: processed.main.bytes, mimeType: 'image/jpeg' };
-  } catch {
+  } catch (error) {
+    // The offline queue drops a photo for good on CHECK_IN_MEDIA_INVALID, but repeats a 503.
+    if (error instanceof ServiceUnavailableException) throw error;
     throw invalidMedia('Check-in photo could not be processed.');
   }
 }

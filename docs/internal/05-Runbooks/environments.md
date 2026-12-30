@@ -71,10 +71,13 @@ substitutions. Its `_DATABASE_SECRET: DATABASE_URL_UAT` declaration is
 intentional and explicit; it must not be described as a production database.
 
 `infra/` is the checked-in Terraform recovery/reference definition for the
-Cloud Run `core-api` service. It captures the service settings currently
-passed by `gcloud run deploy`: 1 CPU, 512 MiB, concurrency 40, one minimum
-instance, five maximum instances, continuous CPU, public invocation, runtime
-environment variables, and GSM secret references. Use the environment
+Cloud Run `core-api` service. It captures the service settings
+passed by `gcloud run deploy`: 1 CPU, 2 GiB, concurrency 40, five maximum
+instances, public invocation, runtime environment variables, and GSM secret
+references. Zero minimum instances and CPU throttling come from the tfvars
+examples; the variable defaults are one instance and continuous CPU. Change
+the memory in `cloudbuild.yaml`, `cloudbuild.staging.yaml` and
+`infra/main.tf` together. Use the environment
 tfvars examples to diff or recreate a service without console clickops.
 
 **Startup probe (core-api):** `core-api` needs on the order of 20 seconds to

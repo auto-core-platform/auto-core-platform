@@ -3,6 +3,7 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import sharp from 'sharp';
+import { withImageDecodeSlot } from '../common/media/image-decode-slot.js';
 import { convertHeicToJpeg } from '../vehicle-stock/vehicle-media/vehicle-media-heic.js';
 import {
   assertPurchaseDocument,
@@ -72,6 +73,10 @@ async function toPage(body: Buffer): Promise<PdfPageImage> {
       throw error;
     });
   }
+  return withImageDecodeSlot(source, () => decodePage(source));
+}
+
+async function decodePage(source: Buffer): Promise<PdfPageImage> {
   try {
     const { data, info } = await sharp(source, {
       limitInputPixels: PAGE_MAX_INPUT_PIXELS,
