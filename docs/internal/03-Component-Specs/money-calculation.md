@@ -55,4 +55,6 @@ These follow another rule and keep their own function:
 
 The existing places are listed per file in `tools/money-rounding-baseline.json`. The list only gets shorter: after you
 replace a place, run `npm run money-rounding:baseline` and commit the result. CI also compares the list with `main`.
-A new justified exception that the check reports needs a reviewed change of the list, with the reason in the PR.
+The list cannot grow: CI rejects a higher count, also under the new path of a moved or renamed file. So replace the own
+roundings of a file you move. A new justified exception needs a reviewed change of the check itself
+(`tools/money-rounding-lib.mjs`), with the reason in the PR.

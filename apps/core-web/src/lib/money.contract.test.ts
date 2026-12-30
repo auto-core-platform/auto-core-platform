@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import CONTRACT from '../../../core-api/src/invoices/money.contract.json'
 import {
   computeMoneyTotals,
+  lineNetBeforeGlobalDiscount,
   roundedLineNet,
+  roundMoney,
   sumRoundedLineNets,
   type MoneyGlobalDiscount,
   type MoneyLineInput,
@@ -33,6 +35,27 @@ describe('money contract (web side, same file as the server)', () => {
     expect(totals.netCents / 100).toBe(fixture.net)
     expect((totals.grossCents - totals.netCents - totals.taxCents) / 100).toBe(fixture.rounding)
     expect(totals.grossCents / 100).toBe(fixture.gross)
+  })
+
+  it.each(FIXTURES)('one line net for every function: $name', (fixture) => {
+    expect(fixture.lines.map((line) => roundMoney(lineNetBeforeGlobalDiscount(line)))).toEqual(
+      fixture.lines.map(roundedLineNet),
+    )
+  })
+
+  it('previews a line percentage over 100 as 100', () => {
+    const line: MoneyLineInput = {
+      id: 'a',
+      quantity: 1,
+      unitPrice: 100,
+      taxRate: 20,
+      discountType: 'PERCENTAGE',
+      discountValue: 101,
+    }
+
+    expect(lineNetBeforeGlobalDiscount(line)).toBe(0)
+    expect(roundedLineNet(line)).toBe(0)
+    expect(computeMoneyTotals([line]).grossCents).toBe(0)
   })
 
   it.each(FIXTURES.filter((fixture) => !fixture.documentDiscount))('rounded line net and their sum: $name', (fixture) => {

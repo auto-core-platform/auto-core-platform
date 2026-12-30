@@ -17,7 +17,8 @@ function clean(value: number): number {
 export function roundCents(amount: number): number {
   if (!Number.isFinite(amount)) return 0
   const cents = clean(amount * 100)
-  return cents < 0 ? -Math.round(-cents) : Math.round(cents)
+  // `|| 0`: a tiny negative amount gives 0, not -0 (shown as "-0,00").
+  return (cents < 0 ? -Math.round(-cents) : Math.round(cents)) || 0
 }
 
 /** Rounds an amount in euros to two decimals, half up. */
@@ -99,8 +100,9 @@ function discountUnits(
 ): bigint {
   // AUT-4378: a deduction (negative) has nothing to discount.
   if (base <= 0n || !type || value === null || value === undefined || !(value > 0)) return 0n
-  // As on the server: a fixed amount stops at the line, a percentage is rounded to cents and not capped.
-  if (type === 'PERCENTAGE') return percentOfUnits(base, value)
+  // As on the server: a fixed amount stops at the line, a percentage is rounded to cents even past the line.
+  // Over 100 % cannot be saved; while it is typed the preview shows it as 100 %.
+  if (type === 'PERCENTAGE') return percentOfUnits(base, Math.min(value, 100))
   const flat = toUnits(value)
   return flat < base ? flat : base
 }
@@ -118,8 +120,8 @@ function lineNetUnits(line: MoneyLineInput): bigint {
 /** Line net after the line discount, not yet rounded and before the global discount. */
 export function lineNetBeforeGlobalDiscount(line: MoneyLineInput): number {
   const units = lineNetUnits(line)
-  // A percentage rounded up to the cent can pass a tiny line by less than half a cent; do not show that as negative.
-  return units < 0n && line.quantity * line.unitPrice > 0 ? 0 : fromUnits(units)
+  // Less than half a cent below zero rounds to 0 everywhere; do not let it show as "-0,00".
+  return units < 0n && -units * 2n < UNITS_PER_CENT ? 0 : fromUnits(units)
 }
 
 /** Line net after the line discount, rounded half up to cents. Callers do not round it again. */
