@@ -439,16 +439,19 @@ for (const locale of ['de'] as const) {
       await setupWorkshopOrdersForSaveView(page)
     })
 
-    test('help names the same save action as the button', async ({ page }) => {
+    test('help names the same save action as the button', async ({ page }, testInfo) => {
       await page.setViewportSize({ width: 1400, height: 900 })
       await new AutoCorePage(page, '').navigate('/workshop/orders?search=Service')
       await openListMenu(page)
       const save = page.getByRole('button', { name: saveName })
       await expect(save).toBeVisible()
       await expect(save).toContainText(common.savedViews.saveButton)
+      // Radix shows a tooltip on focus only when the last input was the keyboard; the menu was opened by click.
+      await page.keyboard.press('Shift')
       await save.focus()
       const hint = page.getByRole('tooltip')
       await expect(hint).toHaveText(common.savedViews.saveHint)
+      await testInfo.attach('save-view-hint', { body: await page.screenshot(), contentType: 'image/png' })
       await expect(hint).not.toContainText(/filter/i)
       expect(common.savedViews.title).toBe(common.savedViews.saveButton)
       expect(nav.favorites.empty).toContain(common.savedViews.saveButton)
