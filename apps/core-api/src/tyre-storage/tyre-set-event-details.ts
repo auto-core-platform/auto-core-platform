@@ -45,7 +45,8 @@ function eventPlaces(event: TyreSetEvent): { from: Place; to: Place } {
     case 'DISPOSED':
       return { from: left, to: NOWHERE };
     case 'INSPECTED':
-      return { from: NOWHERE, to: left };
+      // Outside a rack the copied Fach is the one the set left at check-out, not where it is.
+      return { from: NOWHERE, to: event.from_location_id ? left : NOWHERE };
     case 'OWNER_CHANGED':
       return { from: NOWHERE, to: NOWHERE };
     default:

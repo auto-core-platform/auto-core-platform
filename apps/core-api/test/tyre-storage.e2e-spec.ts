@@ -1819,7 +1819,7 @@ describe('Tyre storage (e2e)', () => {
       { eventType: 'CHECK_IN', fromPlace: null, toPlace: first },
     ]);
     for (const event of res.body.events) {
-      expect(event.actorName).toBeTruthy();
+      expect(event.actorName).toBe('Lukas Lager');
     }
   });
 

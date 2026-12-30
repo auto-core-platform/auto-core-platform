@@ -51,6 +51,10 @@ describe('loadTyreSetEventDetails', () => {
       event('out', 'CHECK_OUT'),
       event('gone', 'DISPOSED'),
       event('seen', 'INSPECTED'),
+      event('seenOutside', 'INSPECTED', {
+        from_location_id: null,
+        to_location_id: null,
+      }),
       event('owner', 'OWNER_CHANGED', { created_by_user_id: null }),
     ]);
 
@@ -73,6 +77,10 @@ describe('loadTyreSetEventDetails', () => {
     expect(details.get('seen')).toMatchObject({
       fromPlace: null,
       toPlace: 'RL-A · V-2',
+    });
+    expect(details.get('seenOutside')).toMatchObject({
+      fromPlace: null,
+      toPlace: null,
     });
     expect(details.get('owner')).toEqual({
       actorName: null,
