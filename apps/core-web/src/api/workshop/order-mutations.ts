@@ -5,7 +5,6 @@ import { getErrorCode } from '@/lib/error-utils'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { fetchWithAuth } from '../client'
 import type { CreateWorkshopOrderPayload, WorkshopOrder } from '../types'
-import { TYRE_PREPARE_QUERY_ROOT } from '../tyre-prepare-query-root'
 import { VEHICLE_NOTICES_QUERY_ROOT } from '../vehicle-notice-query-root'
 import { vehicleKeys } from '../vehicles'
 import { workshopKeys } from './keys'
@@ -25,9 +24,13 @@ export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey })
 }
 
-/** AUT-4198: a cancelled, stopped or moved order changes "Zurück ins Regal". */
+/**
+ * AUT-4198: a cancelled, stopped or moved order changes "Zurück ins Regal". The key is the root of `tyrePrepareKeys`,
+ * spelled out: importing `../tyre-prepare` here would add startup chunks.
+ */
 function refreshTyrePrepare(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: TYRE_PREPARE_QUERY_ROOT })
+  const queryKey = ['tyre-prepare']
+  void queryClient.invalidateQueries({ queryKey })
 }
 
 /**
