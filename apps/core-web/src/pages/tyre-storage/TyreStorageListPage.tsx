@@ -14,13 +14,12 @@ import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFl
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { useTyreFeeColumn } from '@/features/tyre-storage/use-tyre-fee-column'
-import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
+import { useTyreStorageListColumns } from '@/features/tyre-storage/use-tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
   tyreStorageExportFailedMessage,
 } from '@/features/tyre-storage/tyre-storage-list-export'
 import { DataTable } from '@/components/data-table/DataTable'
-import { useIsTablet } from '@/components/data-table/use-tablet-column-visibility'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
@@ -32,7 +31,6 @@ export default function TyreStorageListPage() {
   }, [])
 
   const navigate = useNavigate()
-  const emDash = t('shared.emDash')
   const {
     search,
     setSearch,
@@ -66,11 +64,7 @@ export default function TyreStorageListPage() {
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
-  const tablet = useIsTablet()
-  const columns = useMemo(
-    () => createTyreStorageListColumns({ t, emDash, viewMode, tablet, feeCell: feeColumn.feeCell }),
-    [emDash, viewMode, t, tablet, feeColumn.feeCell],
-  )
+  const columns = useTyreStorageListColumns(viewMode, feeColumn.feeCell)
 
   const exportDueCsv = useCallback(async () => {
     await exportDueTyreSetsCsv(
