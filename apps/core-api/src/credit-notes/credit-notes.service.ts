@@ -33,7 +33,10 @@ import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
-import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
+import {
+  lockFinanceSettings,
+  lockFinanceSettingsAndAssertOpen,
+} from '../finance/fiscal-lock.helpers.js';
 import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
 import type {
   InvoiceSnapshotV2,
@@ -962,11 +965,10 @@ export class CreditNotesService {
     preflight: EInvoicePreflight | null,
   ) {
     const { id, tenant_id: tenantId } = creditNote;
-    await this.lockOriginalInvoice(
-      tx,
-      tenantId,
-      creditNote.original_invoice_id,
-    );
+    await this.lockForCredit(tx, tenantId, {
+      siteIds: [creditNote.site_id],
+      invoiceIds: [creditNote.original_invoice_id],
+    });
 
     const invoice = await tx.invoice.findFirstOrThrow({
       where: { id: creditNote.original_invoice_id, tenant_id: tenantId },
@@ -980,7 +982,6 @@ export class CreditNotesService {
     if (originalSnapshot.down_payment) {
       await assertDownPaymentNotDeducted(tx, tenantId, invoice.id);
     }
-    await lockSitesAndAssertActive(tx, tenantId, [creditNote.site_id]);
     const siteTimeZone = await resolveSiteTimeZone(
       tx,
       tenantId,
@@ -1816,8 +1817,30 @@ export class CreditNotesService {
     return linesByInvoice;
   }
 
-  /** Public for the reversal (AUT-2954), which serializes on the same invoice. */
-  async lockOriginalInvoice(
+  /**
+   * ADR-0023 lock order: site, finance settings, invoices. Dunning, payments and invoice issue hold the finance
+   * settings before an invoice row, so an invoice locked first could deadlock with them. Everything the credit
+   * depends on is read after this. Public for the reversal (AUT-2954) and the order cancellation (AUT-4689).
+   */
+  async lockForCredit(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    rows: { siteIds: string[]; invoiceIds: string[] },
+  ): Promise<void> {
+    // The weaker lock lets foreign key checks of inserts pass that already hold the finance settings.
+    await lockSitesAndAssertActive(
+      tx,
+      tenantId,
+      rows.siteIds,
+      'FOR NO KEY UPDATE',
+    );
+    await lockFinanceSettings(tx, tenantId);
+    for (const invoiceId of [...rows.invoiceIds].sort()) {
+      await this.lockOriginalInvoice(tx, tenantId, invoiceId);
+    }
+  }
+
+  private async lockOriginalInvoice(
     tx: Prisma.TransactionClient,
     tenantId: string,
     invoiceId: string,
