@@ -15411,6 +15411,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/elsewhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where matching sets lie at the other sites of the caller */
+        get: operations["TyreStorageController_elsewhere"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/search": {
         parameters: {
             query?: never;
@@ -39679,6 +39696,20 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+        };
+        TyreSetElsewhereRowDto: {
+            id: string;
+            label: string;
+            siteName: string;
+            status: components["schemas"]["TyreSetStatus"];
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetElsewhereResponseDto: {
+            activeSiteName: string;
+            /** @description All matches; `data` holds the first few. */
+            total: number;
+            data: components["schemas"]["TyreSetElsewhereRowDto"][];
         };
         TyreSetSearchHitDto: {
             id: string;
@@ -70853,6 +70884,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetListEnvelopeDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_elsewhere: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description One set, for a link that was not found. */
+                id?: string;
+                /** @description Same free text as the tyre storage list. */
+                search?: string;
+                season?: components["schemas"]["TyreSeason"];
+                status?: components["schemas"]["TyreSetStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetElsewhereResponseDto"];
                 };
             };
         };

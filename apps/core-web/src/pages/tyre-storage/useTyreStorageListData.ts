@@ -7,6 +7,7 @@ import { useTyreSetListState } from '@/api/tyre-storage-list'
 import {
   buildTyreSetListParams,
   filterCustomerStorageLocations,
+  tyreSetElsewhereParams,
   tyreStoragePageSizeOptions,
   type TyreStorageListFilterState,
 } from '@/features/tyre-storage/tyre-storage-list-model'
@@ -14,6 +15,11 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { TyreStorageListViewMode } from '@/features/tyre-storage/tyre-storage-list-constants'
 
 const NO_ROWS: TyreSet[] = []
+
+function isUnsettled(tableProps: object): boolean {
+  const { isError, isFetching } = tableProps as { isError?: boolean; isFetching?: boolean }
+  return Boolean(isError || isFetching)
+}
 
 type ListDataInput = TyreStorageListFilterState & {
   viewMode: TyreStorageListViewMode
@@ -51,7 +57,11 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
   const isLoading = isDue ? dueLoading : Boolean(list.tableProps.isLoading)
   const pageSizeOptions = tyreStoragePageSizeOptions(filters.viewMode)
 
+  // Only a list that answered with nothing: a pending or failed one says nothing about this site.
+  const searchedEmpty = !isDue && !isLoading && rows.length === 0 && !isUnsettled(list.tableProps)
+
   return {
+    elsewhereParams: searchedEmpty ? tyreSetElsewhereParams(listParams) : null,
     storageLocations,
     rows,
     isLoading,

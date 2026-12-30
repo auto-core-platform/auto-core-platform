@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
-import { fetchJsonWithAuth } from './api-error'
+import { fetchJsonWithAuth, throwApiResponseError } from './api-error'
 import { authSessionKeys } from './auth-session'
 import { i18n } from '@/lib/i18n'
 import { refreshInfiniteLists } from '@/lib/infinite-list-query'
@@ -109,7 +109,7 @@ export function useTyreSet(id: string | undefined) {
     enabled: Boolean(id),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/tyre-sets/${id}`)
-      if (!response.ok) throw new Error('Failed to load tyre set')
+      if (!response.ok) await throwApiResponseError(response, 'Failed to load tyre set')
       return response.json()
     },
   })

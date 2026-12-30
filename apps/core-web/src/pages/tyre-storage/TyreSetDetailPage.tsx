@@ -8,6 +8,7 @@ import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
+import { normalizeApiError } from '@/api/api-error'
 import { useAccess } from '@/access/use-access'
 import { useMySites, type MeSite } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -40,6 +41,7 @@ import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMen
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
+import { TyreSetNotFound } from '@/features/tyre-storage/TyreSetNotFound'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
@@ -526,7 +528,7 @@ export default function TyreSetDetailPage() {
   const { status: inventoryLocaleStatus, retry: retryInventoryLocale } =
     useLazyNamespaceBundleReady(['inventory'])
   const { id } = useParams<{ id: string }>()
-  const { data: tyreSet, isLoading, isError, refetch } = useTyreSet(id)
+  const { data: tyreSet, isLoading, isError, error, refetch } = useTyreSet(id)
   const [action, setAction] = useState<ActionKind | null>(null)
   const [editOpen, setEditOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -556,6 +558,7 @@ export default function TyreSetDetailPage() {
     return <LocaleBundleLoadFailed onRetry={retryInventoryLocale} />
   }
   if (isLoading) return <TyreSetDetailLoading />
+  if (id && normalizeApiError(error)?.status === 404) return <TyreSetNotFound id={id} />
   if (isError || !tyreSet) return <TyreSetDetailLoadError onRetry={() => void refetch()} />
 
   return (

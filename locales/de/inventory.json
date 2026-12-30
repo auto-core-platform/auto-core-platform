@@ -1582,6 +1582,19 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "elsewhere": {
+      "noneHere": "Kein Treffer in {{site}}.",
+      "single": "1 Satz in {{site}}: {{set}}",
+      "many_one": "{{count}} Satz an anderen Standorten:",
+      "many_other": "{{count}} Sätze an anderen Standorten:",
+      "more_one": "+{{count}} weiterer",
+      "more_other": "+{{count}} weitere"
+    },
+    "notFound": {
+      "title": "Diesen Reifensatz gibt es nicht (mehr)",
+      "otherSite": "Dieser Satz liegt in {{site}}",
+      "back": "Zum Reifenlager"
     }
   },
   "unit": {
