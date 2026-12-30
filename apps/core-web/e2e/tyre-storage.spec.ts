@@ -336,6 +336,73 @@ test.describe('Reifenlager', () => {
     }
   })
 
+  test('due view keeps plate, customer and Regal apart on a tablet (AUT-4173)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const customerName = 'Maximiliane Oberhauser-Steinberger'
+    const row = {
+      ...mockTyreSet,
+      id: 'set-tablet',
+      label: 'Winterräder 17 Zoll',
+      vehiclePlate: 'W-10037T',
+      locationCode: 'RL-A',
+      binLabel: 'M-403',
+      customerName,
+      customerEmail: 'maximiliane.oberhauser-steinberger@example.test',
+      nextWorkshopOrder: { id: 'order-tablet', orderNumber: 'WO-2026-0074', scheduledStartAt: '2026-12-01T08:00:00.000Z' },
+      latestMeasurement: { worstStatus: 'URGENT' },
+    }
+    await page.clock.setFixedTime(new Date('2026-11-30T09:00:00.000Z'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ json: { data: [row] } }),
+    )
+
+    const layouts = [
+      { shot: 'tablet-de-768', width: 768, height: 1024, collapsed: true, oneRow: false },
+      { shot: 'tablet-de-1024', width: 1024, height: 768, collapsed: false, oneRow: false },
+      { shot: 'tablet-rail-de-1024', width: 1024, height: 768, collapsed: true, oneRow: false },
+      { shot: 'one-row-de-1440', width: 1440, height: 900, collapsed: false, oneRow: true },
+    ]
+    for (const { shot, width, height, collapsed, oneRow } of layouts) {
+      // Init scripts run in the order added, so the latest sidebar choice wins.
+      await page.addInitScript((value) => window.localStorage.setItem('acp:sidebar-collapsed', value), String(collapsed))
+      await page.setViewportSize({ width, height })
+      await corePage.navigate('/workshop/tyre-storage?view=due')
+      const item = page.getByRole('listitem').filter({ hasText: customerName })
+      const plate = item.getByRole('link', { name: 'W-10037T' })
+      const customer = item.getByText(customerName)
+      const place = item.getByText('RL-A · M-403')
+      await expect(place).toBeVisible()
+      await waitForRouteFade(page)
+      const [plateBox, customerBox, placeBox, phoneBox] = await Promise.all(
+        [plate, customer, place, item.getByRole('link', { name: '+43123456789' })].map(async (target) => {
+          const box = await target.boundingBox()
+          expect(box).not.toBeNull()
+          return box!
+        }),
+      )
+      // Name block left of the Regal; the phone is below it on two lines, beside it on one row.
+      expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(customerBox.x + customerBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(phoneBox.y >= customerBox.y + customerBox.height).toBe(!oneRow)
+      if (oneRow) expect(phoneBox.x).toBeGreaterThanOrEqual(placeBox.x + placeBox.width)
+      expect(plateBox.height).toBe(44)
+      expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await customer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await testInfo.attach(`tyre-due-${shot}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    }
+    expect(errors).toEqual([])
+  })
+
   test.describe('season-swap reminder from the due view (AUT-2100)', () => {
     const reminder = DE_INVENTORY.tyreStorage.list.due.reminder
 
