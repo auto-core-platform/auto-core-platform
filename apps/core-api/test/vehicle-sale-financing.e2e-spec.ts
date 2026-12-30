@@ -492,7 +492,14 @@ describe('Vehicle sale financing (e2e)', () => {
     });
   });
 
-  async function saleWithTradeInLoan(vin: string, amount?: number) {
+  const putLoan = (purchaseId: string, amount?: number) =>
+    http()
+      .put(`/api/vehicle-purchases/${purchaseId}/loan`)
+      .set('Authorization', owner)
+      .send({ bank: 'Demo Autobank', contract_number: 'KR-1', amount })
+      .expect(200);
+
+  async function saleWithTradeIn(vin: string) {
     const saleId = await draftSale(await stockVehicle(), 30000);
     const tradeIn = await http()
       .put(`/api/vehicle-sales/${saleId}/trade-in`)
@@ -507,14 +514,16 @@ describe('Vehicle sale financing (e2e)', () => {
         allowance: 10000,
       })
       .expect(200);
-    await http()
-      .put(
-        `/api/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/loan`,
-      )
-      .set('Authorization', owner)
-      .send({ bank: 'Demo Autobank', contract_number: 'KR-1', amount })
-      .expect(200);
     await putFinancing(saleId, loan()).expect(200);
+    return {
+      saleId,
+      purchaseId: tradeIn.body.trade_in_purchase.id as string,
+    };
+  }
+
+  async function saleWithTradeInLoan(vin: string, amount?: number) {
+    const { saleId, purchaseId } = await saleWithTradeIn(vin);
+    await putLoan(purchaseId, amount);
     return saleId;
   }
 
@@ -536,6 +545,18 @@ describe('Vehicle sale financing (e2e)', () => {
     expect(await getSale(saleId)).toMatchObject({
       amount_due_preview: null,
       financing: { customer_open: null, bank_open: null },
+    });
+  });
+
+  it('AUT-4791: keeps only the bank part when a loan without amount is recorded after the invoice', async () => {
+    const { saleId, purchaseId } = await saleWithTradeIn('TMBFNTRADE0000004');
+    await finalize(saleId);
+
+    await putLoan(purchaseId);
+
+    expect(await getSale(saleId)).toMatchObject({
+      amount_due_preview: null,
+      financing: { customer_open: null, bank_open: '20000.00' },
     });
   });
 

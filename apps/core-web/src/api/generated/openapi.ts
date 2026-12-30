@@ -32309,8 +32309,10 @@ export interface components {
             /** @enum {string|null} */
             blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
-            /** @description Still open on the invoice; null for a draft. */
+            /** @description Still open on the invoice; null for a draft or while the loan amount is missing. */
             open_amount: string | null;
+            /** @description The recorded loan of the trade-in car has no amount yet. */
+            loan_amount_missing: boolean;
             trade_in: components["schemas"]["TradeInFactsDto"] | null;
             revaluations: components["schemas"]["TradeInRevaluationDto"][];
         };

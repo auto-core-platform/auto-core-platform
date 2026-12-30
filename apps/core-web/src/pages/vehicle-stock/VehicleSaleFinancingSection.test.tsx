@@ -115,6 +115,14 @@ describe('VehicleSaleFinancingSection', () => {
     expect(open.textContent).not.toMatch(/\d/)
   })
 
+  it('keeps the bank payment on an invoiced sale while the customer rest is unknown (AUT-4791)', () => {
+    renderSection(sale({ ...loan, customer_open: null, bank_open: '20000.00' }, 'INVOICED'))
+
+    expect(screen.getByTestId('vehicle-sale-financing-open')).toHaveTextContent(de.openUnknown)
+    fireEvent.click(button(de.recordBankPayment))
+    expect(screen.getByTestId('bank-payment')).toHaveTextContent('20000 from bank')
+  })
+
   it('shows accounting no way to change it, and nothing for own money', () => {
     session.role = 'ACCOUNTING'
     renderSection(sale(null))

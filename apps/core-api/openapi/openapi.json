@@ -101402,7 +101402,11 @@
           "open_amount": {
             "type": "string",
             "nullable": true,
-            "description": "Still open on the invoice; null for a draft."
+            "description": "Still open on the invoice; null for a draft or while the loan amount is missing."
+          },
+          "loan_amount_missing": {
+            "type": "boolean",
+            "description": "The recorded loan of the trade-in car has no amount yet."
           },
           "trade_in": {
             "nullable": true,
@@ -101425,6 +101429,7 @@
           "blocked_code",
           "invoice_number",
           "open_amount",
+          "loan_amount_missing",
           "trade_in",
           "revaluations"
         ]

@@ -596,7 +596,7 @@ describe('VehicleSaleService characterization', () => {
       expect(ledger.listForVehicle).toHaveBeenCalledWith(vehicleId);
     });
 
-    const financedSale = (overrides: Record<string, unknown> = {}) => {
+    const financedSale = () => {
       prisma.vehicleSale.findFirst.mockResolvedValue({
         ...saleFixture({
           sale_price: new Prisma.Decimal(30000),
@@ -608,7 +608,6 @@ describe('VehicleSaleService characterization', () => {
             planned_handover_on: null,
             approval_valid_until: null,
           },
-          ...overrides,
         }),
       });
       prisma.vehiclePurchase.findFirst.mockResolvedValue(
