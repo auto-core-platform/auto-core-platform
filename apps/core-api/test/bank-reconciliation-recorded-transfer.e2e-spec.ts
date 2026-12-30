@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import { startBankApp } from './support/bank-recorded-transfer-app.js';
 import type { bankFixture } from './support/bank-reconciliation-fixture.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -121,6 +122,34 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
       ).status,
     ).toBe('PAID');
   });
+
+  it('confirms and links while an invoice is issued at the same site', async () => {
+    const scope = {
+      prisma: base,
+      tenantPrisma: prisma,
+      tenantId: fixture.ownership.tenant_id,
+      siteId: fixture.site.id,
+    };
+    const matched = await fixture.invoice('RE-LINK-1006');
+    const credit = await fixture.transfer('RE-LINK-1006');
+    const confirmed = await sendWhileIssueHoldsSite(scope, () =>
+      confirm(credit.id, matched.id),
+    );
+    expect(confirmed.status).toBe(200);
+    expect(await payments(matched.id)).toHaveLength(1);
+
+    const recordedInvoice = await fixture.invoice('RE-LINK-1007');
+    const recordedCredit = await fixture.transfer('RE-LINK-1007');
+    await record(recordedInvoice.id, '120.00');
+    const [recorded] = await payments(recordedInvoice.id);
+    const linked = await sendWhileIssueHoldsSite(scope, () =>
+      link(recordedCredit.id, recorded.id),
+    );
+    expect(linked.status).toBe(200);
+    expect((await payments(recordedInvoice.id))[0].bank_transaction_id).toBe(
+      recordedCredit.id,
+    );
+  }, 45_000);
 
   it('asks for a deliberate decision before a second payment of the same amount', async () => {
     const invoice = await fixture.invoice('RE-LINK-1002', 300);

@@ -25,7 +25,10 @@ import { loadLegalEntityLockDate } from '../finance/legal-entity-finance-setting
 import { resolveReversalDay } from '../finance/reversal-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasUnfinishedPayment } from '../settlement/settlement-provider.helpers.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import {
+  lockSites,
+  lockSitesBeforeFinanceSettings,
+} from '../site/document-retarget.helpers.js';
 import {
   bankVersionOf,
   type BankTransactionActionDto,
@@ -339,6 +342,31 @@ async function correctionBookingDay(
     : null;
 }
 
+/** The site of an issued invoice or a booked payment never changes, so it can be read before the locks. */
+async function invoiceSiteIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoiceIds: string[],
+): Promise<string[]> {
+  const invoices = await tx.invoice.findMany({
+    where: { tenant_id: tenantId, id: { in: invoiceIds } },
+    select: { site_id: true },
+  });
+  return invoices.flatMap(({ site_id }) => site_id ?? []);
+}
+
+async function paymentSiteIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  paymentId: string,
+): Promise<string[]> {
+  const payments = await tx.payment.findMany({
+    where: { tenant_id: tenantId, id: paymentId },
+    select: { site_id: true },
+  });
+  return payments.map(({ site_id }) => site_id);
+}
+
 /**
  * Asserts the booking day of new allocations is open: `day` is the statement day, or the correction day (AUT-4612),
  * which `bookedOn` then stores on the payment.
@@ -630,7 +658,16 @@ export class BankAllocationService {
     dto: ConfirmBankTransactionDto,
   ): Promise<BankTransactionActionDto> {
     const command = confirmCommand(dto);
-    return this.runAction(id, (context) => this.allocate(context, command));
+    return this.runAction(
+      id,
+      (context) => this.allocate(context, command),
+      (tx, tenantId) =>
+        invoiceSiteIds(
+          tx,
+          tenantId,
+          command.allocations.map(({ invoiceId }) => invoiceId),
+        ),
+    );
   }
 
   undo(
@@ -677,7 +714,11 @@ export class BankAllocationService {
 
   /** AUT-2913: connect a transfer recorded by hand to this statement line; nothing is booked again. */
   link(id: string, dto: LinkBankPaymentDto): Promise<BankTransactionActionDto> {
-    return this.runAction(id, (context) => this.linkRecorded(context, dto));
+    return this.runAction(
+      id,
+      (context) => this.linkRecorded(context, dto),
+      (tx, tenantId) => paymentSiteIds(tx, tenantId, dto.paymentId),
+    );
   }
 
   ignore(
@@ -922,9 +963,23 @@ export class BankAllocationService {
   private async runAction<T = BankTransactionActionDto>(
     id: string,
     action: (context: ActionContext) => Promise<T>,
+    /** Sites whose payments the action writes; locked before the finance settings, like every payment. */
+    siteIdsOf?: (
+      tx: Prisma.TransactionClient,
+      tenantId: string,
+    ) => Promise<string[]>,
   ): Promise<T> {
     const tenantId = await this.tenantContext.getTenantId();
     return this.prisma.$transaction(async (tx) => {
+      // Only the lock: access, state and active site are checked by the action, under both locks.
+      if (siteIdsOf) {
+        await lockSites(
+          tx,
+          tenantId,
+          await siteIdsOf(tx, tenantId),
+          'FOR NO KEY UPDATE',
+        );
+      }
       await lockFinanceSettings(tx, tenantId);
       const settings = await tx.financeSettings.findFirst({
         where: { tenant_id: tenantId },
@@ -979,7 +1034,8 @@ export class BankAllocationService {
       },
       invoices,
     );
-    await lockSitesAndAssertActive(
+    // Held since the start of the action; asserts that the sites are active.
+    await lockSitesBeforeFinanceSettings(
       tx,
       access.tenantId,
       invoices.map(({ site_id }) => site_id!),
@@ -1098,7 +1154,10 @@ export class BankAllocationService {
       transfer.legal_entity_id,
       transfer.booking_date,
     );
-    await lockSitesAndAssertActive(tx, access.tenantId, [payment.site_id]);
+    // Held since the start of the action; asserts that the site is active.
+    await lockSitesBeforeFinanceSettings(tx, access.tenantId, [
+      payment.site_id,
+    ]);
     const linked = await tx.payment.updateMany({
       where: {
         id: payment.id,

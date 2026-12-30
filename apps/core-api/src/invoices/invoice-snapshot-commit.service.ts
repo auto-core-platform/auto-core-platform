@@ -18,7 +18,7 @@ import {
 import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
 import {
   lockLegalEntityAndAssertActive,
-  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
 } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -185,7 +185,9 @@ export class InvoiceSnapshotCommitService {
       tenantId,
       sourceOwnership.legalEntityId,
     );
-    await lockSitesAndAssertActive(tx, tenantId, [sourceOwnership.siteId]);
+    await lockSitesBeforeFinanceSettings(tx, tenantId, [
+      sourceOwnership.siteId,
+    ]);
     const effectiveDate = await lockFinanceSettingsAndAssertOpen(
       tx,
       tenantId,
