@@ -26,8 +26,8 @@ import { normalizeMatchVatId } from '../customer/customer-match.util.js';
 import {
   findCompanyIdentityMatch,
   findIntakeCustomerMatch,
-  intakeCustomerName,
 } from './workshop-intake-customer-match.helpers.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import { createIntakeCustomer } from './workshop-intake-customer-create.helpers.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
 import { lockRegisterIntake } from './workshop-register-lock.js';
@@ -293,7 +293,7 @@ function matchConflict(
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
     candidateCustomerId: customer.id,
-    candidateName: intakeCustomerName(customer),
+    candidateName: customerNameWithContact(customer),
     // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
     ...(emailMatch ? { candidateEmailMatch: true } : {}),
     ...(customer.phone ? { candidatePhone: customer.phone } : {}),
@@ -437,7 +437,9 @@ export async function assertIntakeVinFreeOrConfirmed(
     plate: existing.plate ?? '',
     make: existing.make,
     model: existing.model,
-    ownerName: existing.customer ? intakeCustomerName(existing.customer) : '',
+    ownerName: existing.customer
+      ? customerNameWithContact(existing.customer)
+      : '',
     ownerCustomerId: existing.customer?.id ?? '',
   });
 }

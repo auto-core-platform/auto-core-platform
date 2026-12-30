@@ -33,24 +33,6 @@ const MATCH_SELECT = {
   phone: true,
 } as const;
 
-/**
- * How a conflict names a customer: a business customer as "Firma (Ansprechperson)", as in the intake dialog
- * (AUT-3687); everyone else by the person name.
- */
-export function intakeCustomerName(customer: {
-  type?: string | null;
-  first_name: string;
-  last_name: string;
-  company_name: string | null;
-}): string {
-  const person = `${customer.first_name} ${customer.last_name}`.trim();
-  const company = customer.company_name ?? '';
-  if (customer.type !== 'COMPANY' || !company) {
-    return person || company;
-  }
-  return person && person !== company ? `${company} (${person})` : company;
-}
-
 interface MatchProbe {
   customerType?: string;
   companyName?: string;
