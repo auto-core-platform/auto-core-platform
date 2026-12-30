@@ -169,6 +169,14 @@ function compareFractions(a: Fraction, b: Fraction): number {
   return difference > 0n ? 1 : -1
 }
 
+/** The whole document discount in units; 0 when there is none to give. */
+function documentDiscountUnits(subtotal: bigint, global: MoneyGlobalDiscount | undefined): bigint {
+  if (!global?.type || global.value === null || global.value === undefined || subtotal <= 0n) return 0n
+  if (global.type === 'PERCENTAGE') return percentOfUnits(subtotal, global.value)
+  const flat = toUnits(global.value)
+  return flat < subtotal ? flat : subtotal
+}
+
 /** Splits the global discount over the lines by share; leftover cents go to the largest remainders. */
 function allocateGlobalDiscount(
   lines: MoneyLineInput[],
@@ -176,12 +184,8 @@ function allocateGlobalDiscount(
   global: MoneyGlobalDiscount | undefined,
 ): bigint[] {
   const subtotal = preDiscount.reduce((sum, amount) => sum + amount, 0n)
-  if (!global?.type || global.value === null || global.value === undefined || subtotal <= 0n) {
-    return preDiscount
-  }
-  const flat = toUnits(global.value)
-  const total =
-    global.type === 'PERCENTAGE' ? percentOfUnits(subtotal, global.value) : flat < subtotal ? flat : subtotal
+  const total = documentDiscountUnits(subtotal, global)
+  if (total === 0n) return preDiscount
   const shares = preDiscount.map((amount, index) => ({
     index,
     ...splitShare(discountShare(amount, subtotal, total)),
