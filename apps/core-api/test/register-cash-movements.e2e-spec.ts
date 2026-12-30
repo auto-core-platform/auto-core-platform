@@ -13,6 +13,7 @@ import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import {
   createRegisterTse,
   deleteRegisterData,
@@ -215,6 +216,27 @@ describe('German register cash movements (e2e)', () => {
 
     expect((await book()).safeBalance).toBe('190.00');
   });
+
+  it('WHEN an invoice is issued at the same site THEN the safe count waits for it and is stored', async () => {
+    const { safeBalance } = await book();
+
+    const response = await sendWhileIssueHoldsSite(
+      {
+        prisma: suite.prisma,
+        tenantPrisma: suite.tenantPrisma,
+        tenantId: suite.tenant.tenantId,
+        siteId: suite.siteId,
+      },
+      () =>
+        post('/safe/counts', {
+          idempotencyKey: randomUUID(),
+          counted: safeBalance,
+        }),
+    );
+
+    expect(response.status).toBe(204);
+    expect((await book()).safeBalance).toBe(safeBalance);
+  }, 30_000);
 
   it('WHEN money moves to another till THEN two linked movements are signed', async () => {
     const res = await transfer('OUT', 'REGISTER', '50.00', {
