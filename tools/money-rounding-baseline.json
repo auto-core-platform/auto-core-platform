@@ -193,7 +193,7 @@
       "mathRound": 1
     },
     "apps/core-web/src/features/workshop/warranty-claims/warranty-claim-form.ts": {
-      "mathRound": 2,
+      "mathRound": 1,
       "helper": 1
     },
     "apps/core-web/src/lib/credit-note-amounts.ts": {
