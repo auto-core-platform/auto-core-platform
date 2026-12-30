@@ -81,6 +81,38 @@ export async function lockWorkshopTaskLineItems(
   await lockTenantRows(tx, 'workshop_task_line_items', tenantId, lineIds);
 }
 
+/**
+ * Locks everything that releasing several reservations in one transaction touches, in the global order. Each release
+ * locks its own task, line and reservation; one after the other that is no order, and a purchase order change that
+ * holds one of the reservations and waits for another closes the cycle. A single release needs no lock before it.
+ */
+export async function lockReservationsForRelease(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  reservations: ReadonlyArray<{
+    id: string;
+    workshop_task_line_item_id: string;
+    workshop_task_line_item: { workshop_task_id: string };
+  }>,
+): Promise<void> {
+  if (reservations.length < 2) return;
+  await lockWorkshopTasks(
+    tx,
+    tenantId,
+    reservations.map((row) => row.workshop_task_line_item.workshop_task_id),
+  );
+  await lockWorkshopTaskLineItems(
+    tx,
+    tenantId,
+    reservations.map((row) => row.workshop_task_line_item_id),
+  );
+  await lockPartsReservations(
+    tx,
+    tenantId,
+    reservations.map((row) => row.id),
+  );
+}
+
 export async function lockPurchaseOrderHeader(
   tx: Prisma.TransactionClient,
   tenantId: string,

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import { sendWhileReceiptHoldsReservation } from './helpers/purchase-lock-order.js';
 import { createRoleBearer, teardownTestSuite } from './helpers/role-session.js';
 import {
@@ -635,6 +636,78 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
         .send({})
         .expect(403);
     }
+  });
+
+  it('WHEN a job with two parts on one order is cancelled THEN it waits for the first reservation without holding the second', async () => {
+    const [first, second] = [await part(), await part()];
+    const created = await job(first.id, 1);
+    const { workshop_task_id: taskId } =
+      await db().workshopTaskLineItem.findFirstOrThrow({
+        where: { id: created.lineId },
+      });
+    const secondLine = await db().workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_task_id: taskId,
+        type: 'PART',
+        part_execution_status: 'PENDING_PICK',
+        item_no: 'KIT-B',
+        description: 'Flywheel',
+        quantity: 1,
+        unit_price: 20,
+        catalog_item_id: second.id,
+      },
+    });
+    const lineIds = [created.lineId, secondLine.id];
+    await call('post', '/parts-requisitions/order')
+      .send({
+        vendorId,
+        items: lineIds.map((id) => ({
+          workshopTaskLineItemId: id,
+          quantity: 1,
+          unitCost: 10,
+        })),
+      })
+      .expect(201);
+    const [low, high] = await db().partsReservation.findMany({
+      where: { workshop_task_line_item_id: { in: lineIds } },
+      orderBy: { id: 'asc' },
+    });
+    // Rewritten rows move behind the others, so an unsorted read returns the lower id last.
+    await db().workshopTaskLineItem.update({
+      where: { id: low.workshop_task_line_item_id },
+      data: { description: 'Moved' },
+    });
+    await db().partsReservation.update({
+      where: { id: low.id },
+      data: { updatedAt: new Date() },
+    });
+
+    // A purchase order change locks the reservations by id. `NOWAIT` fails at once when the job already holds the other.
+    let pending: Promise<request.Response> | undefined;
+    await db().$transaction(
+      async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM parts_reservations
+          WHERE tenant_id = ${tenant.tenantId} AND id = ${low.id}
+          FOR UPDATE`;
+        pending = call('post', `/workshop/orders/${created.orderId}/cancel`)
+          .send({ reason: 'DUPLICATE' })
+          .then((response) => response);
+        await waitForBlockedLock(prisma);
+        await tx.$queryRaw`
+          SELECT id FROM parts_reservations
+          WHERE tenant_id = ${tenant.tenantId} AND id = ${high.id}
+          FOR UPDATE NOWAIT`;
+      },
+      { timeout: 20_000 },
+    );
+
+    expect((await pending!).status).toBe(200);
+    const order = await db().workshopOrder.findFirstOrThrow({
+      where: { id: created.orderId },
+    });
+    expect(order.status).toBe('CANCELLED');
   });
 
   describe('while a receipt or a job cancellation holds the reservation of the line', () => {

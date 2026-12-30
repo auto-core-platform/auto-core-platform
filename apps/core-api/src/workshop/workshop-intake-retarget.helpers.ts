@@ -16,6 +16,7 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import {
   assertActiveTargetSiteMembership,
@@ -140,13 +141,12 @@ async function resolveReturnLocationForStagedReservation(
   });
 }
 
-/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
-export async function releaseActiveOrderReservations(
-  params: ReleaseActiveOrderReservationsParams,
-): Promise<void> {
-  const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
-    params;
-  const reservations = await tx.partsReservation.findMany({
+function findActiveOrderReservations(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+) {
+  return tx.partsReservation.findMany({
     where: {
       tenant_id: tenantId,
       status: {
@@ -164,9 +164,27 @@ export async function releaseActiveOrderReservations(
       id: true,
       quantity_staged: true,
       location_id: true,
-      workshop_task_line_item: { select: { catalog_item_id: true } },
+      workshop_task_line_item_id: true,
+      workshop_task_line_item: {
+        select: { catalog_item_id: true, workshop_task_id: true },
+      },
     },
   });
+}
+
+/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
+export async function releaseActiveOrderReservations(
+  params: ReleaseActiveOrderReservationsParams,
+): Promise<void> {
+  const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
+    params;
+  await lockReservationsForRelease(
+    tx,
+    tenantId,
+    await findActiveOrderReservations(tx, tenantId, orderId),
+  );
+  // Read after the locks: a purchase order change may have ended a reservation while this waited.
+  const reservations = await findActiveOrderReservations(tx, tenantId, orderId);
 
   for (const reservation of reservations) {
     const staged = new Prisma.Decimal(reservation.quantity_staged ?? 0);
