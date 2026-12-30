@@ -64,6 +64,62 @@ describe('Typst toolchain pinning', () => {
     expect(existsSync(join(home, 'typst'))).toBe(false);
   });
 
+  /** Runs the installer with a `fetch` that gives these answers in turn: a status, or 0 for a lost connection. The pauses are skipped. */
+  const installWithAnswers = (...answers: number[]) => {
+    const preload = `import { syncBuiltinESMExports } from 'node:module';
+      import timers from 'node:timers/promises';
+      timers.setTimeout = async () => undefined;
+      syncBuiltinESMExports();
+      const answers = ${JSON.stringify(answers)};
+      globalThis.fetch = async () => {
+        const status = answers.shift();
+        if (!status) throw new TypeError('fetch failed');
+        return new Response('manipulated', { status });
+      };`;
+    return run(
+      process.execPath,
+      [
+        '--import',
+        `data:text/javascript,${encodeURIComponent(preload)}`,
+        'scripts/install-typst.mjs',
+        '--home',
+        join(directory, 'home'),
+      ],
+      { cwd: appRoot },
+    );
+  };
+
+  it('downloads again after a lost connection and still checks the digest', async () => {
+    await expect(installWithAnswers(0, 200)).rejects.toMatchObject({
+      stderr: expect.stringMatching(
+        /fetch failed, next try[^]*SHA-256 does not match the pin/,
+      ),
+    });
+  });
+
+  it.each([408, 429, 503])(
+    'downloads again after status %i, but not when the file is missing',
+    async (status) => {
+      await expect(installWithAnswers(status, 404, 200)).rejects.toMatchObject({
+        stderr: expect.stringMatching(
+          new RegExp(
+            `status ${status}, next try[^]*Typst download failed with status 404`,
+          ),
+        ),
+      });
+    },
+  );
+
+  it('gives up after the fourth try, with growing pauses in between', async () => {
+    await expect(
+      installWithAnswers(0, 503, 503, 502, 200),
+    ).rejects.toMatchObject({
+      stderr: expect.stringMatching(
+        /in 1000 ms[^]*in 4000 ms[^]*in 10000 ms[^]*Typst download failed with status 502/,
+      ),
+    });
+  });
+
   it.each(['fonts/NotoSans-Regular.ttf', 'icc/srgb-v4.icc'])(
     'refuses to start with a changed %s',
     async (file) => {
