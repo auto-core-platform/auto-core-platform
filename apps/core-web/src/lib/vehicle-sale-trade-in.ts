@@ -177,7 +177,11 @@ function isActualValueValid(text: string | undefined, allowance: number): boolea
   return /^\d+(\.\d{1,2})?$/.test(text.trim()) && value > 0 && value <= allowance
 }
 
-/** AUT-4601: with a loan only the buyer's part of the trade-in value comes off the price. */
-export function tradeInCredit(allowance: number, bankAmount: string | null | undefined): number {
-  return bankAmount ? Math.max(allowance - Number(bankAmount), 0) : allowance
+/**
+ * AUT-4601: with a loan only the buyer's part of the trade-in value comes off the price.
+ * `bankAmount`: undefined without a loan, null while the loan amount is unknown, and then so is the credit.
+ */
+export function tradeInCredit(allowance: number, bankAmount: string | null | undefined): number | null {
+  if (bankAmount === null) return null
+  return bankAmount === undefined ? allowance : Math.max(allowance - Number(bankAmount), 0)
 }

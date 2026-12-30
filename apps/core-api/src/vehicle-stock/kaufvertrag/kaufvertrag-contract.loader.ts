@@ -4,7 +4,7 @@ import {
   VehicleSaleStatus,
   Prisma,
 } from '@prisma/client';
-import { splitLoan } from '../loan/vehicle-loan.split.js';
+import { creditAfterLoan, splitLoan } from '../loan/vehicle-loan.split.js';
 import { privatePartyId } from '../financing/vehicle-sale-financing.rules.js';
 import { computeGewaehrleistung } from '../gewaehrleistung/compute-gewaehrleistung.js';
 import { saleReservationDeposit } from '../vehicle-reservation.js';
@@ -113,7 +113,7 @@ async function loadTradeIn(
   // Same split as the invoice: only a recorded loan lowers the credit.
   const split = splitLoan(value, { loan });
   return {
-    credit: split ? split.bankAmount && split.customerShare : value,
+    credit: creditAfterLoan(value, split),
     facts: {
       payoff: split ? payoffFacts(value, split) : null,
       make: purchase.make,

@@ -457,6 +457,7 @@
     "viewStock": "View stock",
     "deposit": {
       "rest": "Remaining {{amount}}",
+      "restUnknown": "Rest not known yet: trade-in loan amount missing",
       "creditedOnInvoice": "Credited on the invoice."
     },
     "buyerBlocked": "Customer blocked",
@@ -537,6 +538,7 @@
       "allowance": "Trade-in allowance",
       "amountDue": "Amount due after trade-in",
       "amountDueLabel": "Amount due after trade-in:",
+      "restUnknown": "Not known yet: trade-in loan amount missing",
       "hintSaveFirst": "Save the sale first.",
       "hintSaveFirstAria": "Trade-in hint",
       "allowanceLabel": "Allowance (EUR)",
@@ -648,6 +650,7 @@
       "contractLine": "Contract {{number}}",
       "validUntilLine": "Approval valid until {{date}}",
       "openLine": "Open: customer {{customer}} · bank {{bank}}",
+      "openUnknown": "Open: not known yet, trade-in loan amount missing",
       "refused": "The financing was refused.",
       "expiresBeforeHandover": "The approval ends before the planned handover.",
       "otherBank": "Other bank",

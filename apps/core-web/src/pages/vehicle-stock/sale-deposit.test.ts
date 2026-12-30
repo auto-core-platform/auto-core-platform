@@ -37,6 +37,11 @@ describe('saleDeposit (AUT-3575)', () => {
     expect(saleDeposit({ ...input, sale: invoiced, vehicle: unreserved })).toEqual({ amount: 1000, rest: 10000 })
   })
 
+  it.each(['DRAFT', 'INVOICED'])('names no rest on a %s sale while the trade-in loan amount is unknown (AUT-4791)', (status) => {
+    const unknown = sale({ status, reservation_deposit: '1000.00', trade_in_loan: { bank_amount: null, customer_share: '0.00', customer_owes: '0.00' } })
+    expect(saleDeposit({ ...input, sale: unknown, vehicle: unreserved })).toEqual({ amount: 1000, rest: null, restUnknown: true })
+  })
+
   it.each(['CANCELLED', 'REVERSED'])('shows only the amount on a %s sale', (status) => {
     const closed = sale({ status, reservation_deposit: '1000.00' })
     expect(saleDeposit({ ...input, sale: closed, vehicle: unreserved })).toEqual({ amount: 1000, rest: null })

@@ -191,7 +191,8 @@ describe('tradeInCredit (AUT-4601)', () => {
   it.each([
     [15000, '9000.00', 6000],
     [9000, '11000.00', 0],
-    [15000, null, 15000],
+    [15000, undefined, 15000],
+    [15000, null, null],
   ])('takes %s with a loan of %s off the price as %s', (allowance, bank, credit) => {
     expect(tradeInCredit(allowance, bank)).toBe(credit)
   })
