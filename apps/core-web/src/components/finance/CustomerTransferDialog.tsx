@@ -19,6 +19,7 @@ import {
   toAllocations,
   type TransferShares,
 } from './customer-transfer-form'
+import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
 import { TransferAmountField, TransferReferenceField } from './transfer-fields'
 import { readAmountCents } from './transfer-payment-form'
@@ -29,6 +30,8 @@ export type PayingCustomer = { id: string; name: string }
 type FieldsProps = {
   candidates: CustomerTransferCandidate[]
   customerId: string
+  held: boolean
+  onHold: (held: boolean) => void
   onDone: () => void
 }
 
@@ -66,7 +69,7 @@ function ShareRow({
   )
 }
 
-function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps) {
+function CustomerTransferFields({ candidates, customerId, held, onHold, onDone }: FieldsProps) {
   const { t } = useTranslation('finance')
   const reasonId = useId()
   const today = todayInputValue()
@@ -77,10 +80,13 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
   const [typedShares, setShares] = useState<TransferShares | null>(null)
   const shares = typedShares ?? allocateOldestFirst(amount, candidates)
   const blocker = customerTransferBlocker({ date, amount, reference, shares }, today, candidates)
-  const reason = blocker ? t(`receivables.customerPayment.disabled.${blocker}`) : null
-  const booking = useCustomerTransferBooking(customerId, onDone)
+  const booking = useCustomerTransferBooking(customerId, onHold, onDone)
+  // An unresolved transfer is sent again as it was, whatever the form would say about it now.
+  const blocked = booking.unresolved ? null : blocker
+  const reason = blocked ? t(`receivables.customerPayment.disabled.${blocked}`) : null
 
   const submit = () => {
+    if (booking.unresolved) return booking.book(booking.unresolved)
     if (blocker) return
     booking.book({
       bookingDate: date,
@@ -92,7 +98,7 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
 
   return (
     <>
-      <div className="space-y-3">
+      <fieldset className="min-w-0 space-y-3" disabled={held}>
         <TransferAmountField
           value={amount}
           onChange={(value) => {
@@ -121,12 +127,13 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
             total: formatCurrency((readAmountCents(amount) ?? 0) / 100),
           })}
         </p>
-      </div>
+      </fieldset>
+      <PaymentDeliveryNotice phase={booking.phase} onCancel={booking.cancelQueued} />
       <DialogFooter className="max-sm:flex-col max-sm:items-stretch">
         <div className="flex flex-col gap-1 sm:items-end">
           <Button
             className="min-h-11"
-            disabled={Boolean(blocker) || booking.isPending}
+            disabled={Boolean(blocked) || booking.isPending}
             aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
             onClick={guardDateSave(submit)}
             data-action-id="receivables.recordCustomerPayment"
@@ -144,7 +151,20 @@ function CustomerTransferFields({ candidates, customerId, onDone }: FieldsProps)
 function CustomerTransferBody({ customerId, onDone }: { customerId: string; onDone: () => void }) {
   const { t } = useTranslation('finance')
   const { data, isError, refetch } = useCustomerTransferCandidates(customerId)
-  if (data?.length) return <CustomerTransferFields candidates={data} customerId={customerId} onDone={onDone} />
+  // The invoices as they were sent: a refetch during an unresolved transfer must not move the split.
+  const [held, setHeld] = useState<CustomerTransferCandidate[] | null>(null)
+  const candidates = held ?? data
+  if (candidates?.length) {
+    return (
+      <CustomerTransferFields
+        candidates={candidates}
+        customerId={customerId}
+        held={held !== null}
+        onHold={(hold) => setHeld(hold ? candidates : null)}
+        onDone={onDone}
+      />
+    )
+  }
   if (isError) {
     return (
       <div className="space-y-2">

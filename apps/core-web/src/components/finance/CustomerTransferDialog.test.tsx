@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
@@ -157,5 +157,89 @@ describe('CustomerTransferDialog (AUT-4208)', () => {
     open()
     expect(await screen.findByRole('heading', { name: enFinance.receivables.customerPayment.title })).toBeInTheDocument()
     expect(await screen.findByText(enFinance.receivables.customerPayment.disabled.amount)).toBeInTheDocument()
+  })
+})
+
+describe('CustomerTransferDialog over a bad network (AUT-4208, AUT-3340)', () => {
+  const { delivery, errors } = deFinance.settlement
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'))
+  /** The key the server stores on the first invoice's payment once it booked. */
+  let bookedKey: string | null
+
+  /** After a booking the server's list holds only what is still open. */
+  function server(post: (call: number) => Promise<Response>, books: boolean, readable = true) {
+    let calls = 0
+    vi.mocked(fetchWithAuth).mockImplementation((url, init) => {
+      if (init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)) as { idempotencyKey: string; allocations: Array<{ invoiceId: string }> }
+        if (books) bookedKey = `${body.idempotencyKey}:${body.allocations[0].invoiceId}`
+        return post(calls++)
+      }
+      if (String(url).endsWith('/settlement')) {
+        return readable ? json({ payment: bookedKey ? { idempotencyKey: bookedKey, status: 'SETTLED' } : null }) : lost()
+      }
+      return json({ items: bookedKey ? [{ ...items[1], outstanding: '30.00' }] : items })
+    })
+  }
+
+  async function send() {
+    const onClose = open()
+    fill(await amountField(), '120,00')
+    fill(reference(), 'Ref')
+    fireEvent.click(submit())
+    return onClose
+  }
+
+  beforeEach(() => {
+    bookedKey = null
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    ['the reply is lost', lost],
+    ['a gateway answers instead of the API', () => json({}, 502)],
+  ])('WHEN %s after booking THEN success is shown, the dialog closes and nothing is sent again', async (_case, reply) => {
+    server(reply, true)
+    const onClose = await send()
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(toasts.success).toHaveBeenCalledWith(delivery.confirmed)
+    expect(toasts.error).not.toHaveBeenCalled()
+    expect(posts()).toHaveLength(1)
+  })
+
+  it.each([
+    ['the request never arrived', true, errors.notBooked],
+    ['the state cannot be read', false, errors.stateUnknown],
+  ])('WHEN %s THEN it says so, locks the split and sends the same request again', async (_case, readable, message) => {
+    server((call) => (call === 0 ? lost() : json({ invoiceIds: ['a', 'b'] }, 201)), false, readable)
+    const onClose = await send()
+
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(message))
+    expect(toasts.success).not.toHaveBeenCalled()
+    expect(shareField('RE-1001')).toBeDisabled()
+    await waitFor(() => expect(submit()).toBeEnabled())
+    fireEvent.click(submit())
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(posts()).toHaveLength(2)
+    expect(posts()[1].body).toEqual(posts()[0].body)
+  })
+
+  it('WHEN offline THEN the notice shows and the transfer is sent once when the network is back', async () => {
+    server(() => json({ invoiceIds: ['a', 'b'] }, 201), false)
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const onClose = await send()
+
+    expect(await screen.findByText(delivery.offline)).toBeInTheDocument()
+    expect(posts()).toHaveLength(0)
+    online.mockReturnValue(true)
+    await act(async () => {
+      window.dispatchEvent(new Event('online'))
+    })
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(posts()).toHaveLength(1)
   })
 })
