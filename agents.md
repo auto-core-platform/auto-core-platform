@@ -22,7 +22,7 @@ Lint, typecheck/build, related unit tests and only new or changed e2e specs; ful
 - First, after `npm ci` or a change in `prisma/schema.prisma`: `npm exec --workspace=core-api -- prisma generate`
 - One unit test file: `npm test --workspace=core-api -- src/health.controller.spec.ts` or `npm test --workspace=core-web -- src/agents-md.test.ts`
 - Lint touched files: `npm exec --workspace=core-api -- eslint <files>` (same with `core-web`)
-- Types: `npm run typecheck:spec --workspace=core-api` (specs) and `npm run build --workspace=core-api`; `npm run build --workspace=core-web`
+- Types: `npm run typecheck:spec --workspace=core-api` (specs) and `npm run build --workspace=core-api`; `npm run typecheck --workspace=core-web` (3 GB, one run at a time; never `npx tsc`, it starts TypeScript 5.9)
 - Texts: `npm run i18n:check`
 - One UI e2e spec: `npm run build:e2e --workspace=core-web && npm run build:pwa --workspace=core-web`, then `npm exec --workspace=core-web -- playwright test e2e/<name>.spec.ts`
 
