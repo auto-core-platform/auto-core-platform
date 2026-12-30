@@ -178,7 +178,9 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
       found: unknown = row(),
     ) {
       const tx = {
-        $executeRaw: jest.fn().mockResolvedValue(0),
+        storageLocation: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
         tyreSet: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
           findMany: jest.fn().mockResolvedValue([]),

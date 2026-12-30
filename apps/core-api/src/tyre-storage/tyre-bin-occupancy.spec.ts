@@ -68,7 +68,11 @@ describe('assertBinFree (AUT-4187)', () => {
 
   function tx(used: string[]) {
     return {
-      $executeRaw: jest.fn<() => Promise<number>>().mockResolvedValue(0),
+      storageLocation: {
+        updateMany: jest
+          .fn<(args: unknown) => Promise<unknown>>()
+          .mockResolvedValue({ count: 1 }),
+      },
       tyreSet: {
         findMany: jest
           .fn<() => Promise<unknown>>()
@@ -91,7 +95,10 @@ describe('assertBinFree (AUT-4187)', () => {
         params: { bin: 'Z-1', occupant: 'Anna Huber', freeBin: 'Z-02' },
       },
     });
-    expect(client.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(client.storageLocation.updateMany).toHaveBeenCalledWith({
+      where: { id: 'rack', tenant_id: 'tenant', site_id: 'site' },
+      data: { site_id: 'site' },
+    });
     expect(client.tyreSet.findFirst.mock.calls[0][0].where).toEqual({
       tenant_id: 'tenant',
       site_id: 'site',
@@ -125,6 +132,6 @@ describe('assertBinFree (AUT-4187)', () => {
   it('does nothing without a bin', async () => {
     const client = tx(['Z-01']);
     await assertBinFree(client as never, { ...placement, binLabel: null });
-    expect(client.$executeRaw).not.toHaveBeenCalled();
+    expect(client.storageLocation.updateMany).not.toHaveBeenCalled();
   });
 });

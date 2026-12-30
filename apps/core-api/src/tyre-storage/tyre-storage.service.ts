@@ -620,7 +620,8 @@ export class TyreStorageService {
     const canReadCustomer = await this.canReadCustomer();
 
     return async (tx) => {
-      // Before the number is allocated, so every writer locks in the same order.
+      // Site, rack, then number: every writer locks in this order.
+      if (measured) await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       await assertBinFree(tx, {
         tenantId,
         siteId,

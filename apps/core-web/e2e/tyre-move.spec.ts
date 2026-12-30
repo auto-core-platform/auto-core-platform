@@ -149,7 +149,7 @@ test.describe('AUT-4187: Fach inzwischen belegt', () => {
     await expect(ask).toContainText('Huber')
     await expect(ask).toContainText('C-05 ist frei.')
     const proceed = ask.getByRole('button', { name: DE_INVENTORY.tyreStorage.binOccupancy.confirm })
-    expect((await proceed.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await proceed.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await testInfo.attach('aut-4187-move-bin-taken-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     await proceed.click()
 

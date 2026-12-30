@@ -25,9 +25,7 @@ describe('AUT-1199 tyre set number migration', () => {
 
   it('enforces NOT NULL and a unique number per tenant after the backfill', () => {
     const backfill = migrationSql.indexOf('UPDATE "tyre_sets"');
-    const notNull = migrationSql.indexOf(
-      'ALTER COLUMN "number" SET NOT NULL',
-    );
+    const notNull = migrationSql.indexOf('ALTER COLUMN "number" SET NOT NULL');
     expect(backfill).toBeGreaterThan(-1);
     expect(notNull).toBeGreaterThan(backfill);
     expect(migrationSql).toMatch(

@@ -56,6 +56,7 @@ describe('TyreStorageService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
       storageLocation: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findFirst: jest.fn().mockResolvedValue({
           id: locationId,
           site_id: siteId,
@@ -78,7 +79,6 @@ describe('TyreStorageService', () => {
           summer_swap_day: 15,
         }),
       },
-      $executeRaw: jest.fn().mockResolvedValue(0),
       tyreSetDisposal: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },

@@ -29,19 +29,36 @@ describe('TyreStorageController mechanic access', () => {
     'move',
   ] as const)('permits mechanics to %s', (method) => {
     expect(
-      Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),
+      Reflect.getMetadata(
+        MECHANIC_ACCESSIBLE_KEY,
+        TyreStorageController.prototype[method],
+      ),
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'dispose', 'getDisposal', 'completeDisposal', 'objectDisposal', 'revertDisposal', 'uploadDocument', 'updateSettings', 'list'] as const)(
-    'keeps %s restricted to office sessions',
-    (method) => {
-      expect(
-        Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),
-      ).toBeUndefined();
-      expect(Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController)).toBeUndefined();
-    },
-  );
+  it.each([
+    'create',
+    'update',
+    'remove',
+    'dispose',
+    'getDisposal',
+    'completeDisposal',
+    'objectDisposal',
+    'revertDisposal',
+    'uploadDocument',
+    'updateSettings',
+    'list',
+  ] as const)('keeps %s restricted to office sessions', (method) => {
+    expect(
+      Reflect.getMetadata(
+        MECHANIC_ACCESSIBLE_KEY,
+        TyreStorageController.prototype[method],
+      ),
+    ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController),
+    ).toBeUndefined();
+  });
 });
 
 describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {

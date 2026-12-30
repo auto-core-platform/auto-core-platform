@@ -91,8 +91,8 @@ export type BinPlacement = {
 };
 
 /**
- * Re-checks the bin inside the write transaction. The advisory lock makes a second
- * save into the same bin wait until the first has committed, so it sees that set.
+ * Re-checks the bin inside the write transaction. Writing the rack row first locks it, so a
+ * second save into the rack waits until the first has committed and then sees that set.
  */
 export async function assertBinFree(
   tx: Prisma.TransactionClient,
@@ -100,8 +100,10 @@ export async function assertBinFree(
 ): Promise<void> {
   const { tenantId, siteId, locationId, binLabel, setId } = placement;
   if (!locationId || !binLabel) return;
-  const lock = `tyre_bin:${tenantId}:${siteId}:${locationId}:${binKey(binLabel)}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}::text, 0))`;
+  await tx.storageLocation.updateMany({
+    where: { id: locationId, tenant_id: tenantId, site_id: siteId },
+    data: { site_id: siteId },
+  });
   if (placement.confirmed) return;
   const inRack = {
     tenant_id: tenantId,
