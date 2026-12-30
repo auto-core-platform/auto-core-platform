@@ -62,25 +62,26 @@ function DueRow({ row, select }: { row: TyreSet; select: RowSelect | null }) {
 
   return (
     // Sized by the list, not the viewport (the sidebar takes width): stacked, then two lines, then one row.
+    // One row starts above a touch tablet's list (about 930px); there the contact wraps before the name shrinks away.
     <li className="flex flex-col gap-1 rounded-md border p-3 @lg:flex-row @lg:items-center @lg:gap-4">
       {select ? <RowSelectCell select={select} name={row.vehiclePlate ?? row.label} /> : null}
-      <div className="flex min-w-0 flex-1 flex-col gap-1 @4xl:flex-row @4xl:items-center @4xl:gap-4">
-        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 @4xl:contents">
-          <div className="min-w-0 @4xl:flex-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 @min-[70rem]:flex-row @min-[70rem]:items-center @min-[70rem]:gap-4">
+        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4 @min-[70rem]:contents">
+          <div className="min-w-0 @min-[70rem]:min-w-56 @min-[70rem]:flex-1">
             <Link
               to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)}
               className={`${LINK_CLASS} font-medium`}
             >
               {row.vehiclePlate ?? row.label}
             </Link>
-            <p className="break-words text-sm text-muted-foreground @4xl:truncate">
+            <p className="break-words text-sm text-muted-foreground">
               {row.customerName ?? emDash} · {row.label}
             </p>
           </div>
-          <p className="text-sm">{formatTyreSetRackAndBin(row, emDash)}</p>
+          <p className="text-sm @min-[70rem]:shrink-0">{formatTyreSetRackAndBin(row, emDash)}</p>
         </div>
-        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @4xl:contents">
-          <div className="flex flex-wrap items-center gap-2 text-sm @4xl:justify-end">
+        <div className="flex min-w-0 flex-col gap-1 @lg:flex-row @lg:flex-wrap @lg:items-center @lg:gap-x-4 @min-[70rem]:contents">
+          <div className="flex flex-wrap items-center gap-2 text-sm @min-[70rem]:justify-end">
             <span>{when}</span>
             {row.swapRemindedAt ? <RemindedBadge remindedAt={row.swapRemindedAt} /> : null}
             {urgency ? (

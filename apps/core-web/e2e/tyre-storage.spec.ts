@@ -337,6 +337,7 @@ test.describe('Reifenlager', () => {
   })
 
   test('due view keeps plate, customer and Regal apart on a tablet (AUT-4173)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
     const errors: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
@@ -362,7 +363,15 @@ test.describe('Reifenlager', () => {
       route.fulfill({ json: { data: [row] } }),
     )
 
-    for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+    const layouts = [
+      { name: 'tyre-due-tablet-de-768', width: 768, height: 1024, collapsed: true, oneRow: false },
+      { name: 'tyre-due-tablet-de-1024', width: 1024, height: 768, collapsed: false, oneRow: false },
+      { name: 'tyre-due-tablet-rail-de-1024', width: 1024, height: 768, collapsed: true, oneRow: false },
+      { name: 'tyre-due-one-row-de-1440', width: 1440, height: 900, collapsed: false, oneRow: true },
+    ]
+    for (const { name, width, height, collapsed, oneRow } of layouts) {
+      // Init scripts run in the order added, so the latest sidebar choice wins.
+      await page.addInitScript((value) => window.localStorage.setItem('acp:sidebar-collapsed', value), String(collapsed))
       await page.setViewportSize({ width, height })
       await corePage.navigate('/workshop/tyre-storage?view=due')
       const item = page.getByRole('listitem').filter({ hasText: customerName })
@@ -378,14 +387,15 @@ test.describe('Reifenlager', () => {
           return box!
         }),
       )
-      // Top line: name block left of the Regal; bottom line: phone below it.
+      // Name block left of the Regal; the phone is below it on two lines, beside it on one row.
       expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(placeBox.x)
       expect(customerBox.x + customerBox.width).toBeLessThanOrEqual(placeBox.x)
-      expect(phoneBox.y).toBeGreaterThanOrEqual(customerBox.y + customerBox.height)
+      expect(phoneBox.y >= customerBox.y + customerBox.height).toBe(!oneRow)
+      if (oneRow) expect(phoneBox.x).toBeGreaterThanOrEqual(placeBox.x + placeBox.width)
       expect(plateBox.height).toBe(44)
       expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
       expect(await customer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
-      await testInfo.attach(`tyre-due-tablet-de-${width}`, {
+      await testInfo.attach(name, {
         body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
