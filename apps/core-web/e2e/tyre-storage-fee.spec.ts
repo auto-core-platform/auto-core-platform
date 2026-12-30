@@ -37,7 +37,7 @@ const baseSet = {
   locationCode: 'RACK-A',
   plannedSwapOn: '2027-03-01',
   binLabel: 'R3-F2-07',
-  latestMeasurement: measurement,
+  latestMeasurement: { ...measurement, wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: 'WINTER' })) },
 }
 const unbilledSet = { ...baseSet, id: 'set-open', number: 'TS-000101', label: 'Winter offen', vehiclePlate: 'W-OPEN-1', storageFeePeriod: null, storageFeeOpen: true }
 const billedSet = { ...baseSet, id: 'set-billed', number: 'TS-000102', label: 'Winter berechnet', vehiclePlate: 'W-PAID-2', storageFeePeriod: '2026-W', storageFeeOpen: false }
