@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
@@ -25,7 +24,6 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import {
   parseTransferAmount,
-  TRANSFER_REFERENCE_MAX_LENGTH,
   transferAmountPrefill,
   transferBlocker,
 } from './transfer-payment-form'
@@ -35,6 +33,7 @@ import { guardDateSave } from '@/components/ui/date-guard'
 import { getFieldIssueMessage } from '@/api/api-error'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { PaymentWarningDialog } from './PaymentWarningDialog'
+import { TransferAmountField, TransferReferenceField } from './transfer-fields'
 import { useTransferBooking } from './useTransferBooking'
 import { PaymentDeliveryNotice } from './PaymentDeliveryNotice'
 
@@ -50,7 +49,7 @@ type RecordProps = {
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
 export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
   const { t } = useTranslation('finance')
-  const ids = { amount: useId(), reference: useId(), reason: useId(), dateError: useId() }
+  const ids = { reason: useId(), dateError: useId() }
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [typedAmount, setAmount] = useState<string | null>(null)
@@ -88,32 +87,8 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
             <DateField value={date} onChange={setDate} maxDate={today} {...fieldInvalidProps(ids.dateError, dateError)} />
             <FieldError id={ids.dateError} message={dateError} />
           </div>
-          <div className="space-y-1">
-            <Label htmlFor={ids.amount} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.amount')}</Label>
-            <Input
-              id={ids.amount}
-              className="min-h-11"
-              inputMode="decimal"
-              aria-required
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              onFocus={(event) => event.currentTarget.select()}
-            />
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-1">
-              <Label htmlFor={ids.reference} className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.reference')}</Label>
-              <InfoHint label={t('settlement.transfer.hintLabel')}>{t('settlement.transfer.referenceHint')}</InfoHint>
-            </div>
-            <Input
-              id={ids.reference}
-              className="min-h-11"
-              maxLength={TRANSFER_REFERENCE_MAX_LENGTH}
-              aria-required
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-            />
-          </div>
+          <TransferAmountField value={amount} onChange={setAmount} onFocus={(event) => event.currentTarget.select()} />
+          <TransferReferenceField value={reference} onChange={setReference} />
         </div>
         <PaymentDeliveryNotice phase={booking.phase} onCancel={booking.cancelQueued} />
         <DialogFooter className="max-sm:flex-col max-sm:items-stretch">

@@ -35,6 +35,8 @@ export const receivablesKeys = {
   oldestOpen: (limit: number, digest: string | undefined) => [...receivablesKeys.all, 'oldest-open', limit, digest ?? 'default'] as const,
   openAdvances: () => [...receivablesKeys.all, 'advances'] as const,
   advanceCandidates: (invoiceId: string) => [...receivablesKeys.all, 'advance-candidates', invoiceId] as const,
+  transferCandidates: (customerId: string, digest: string | undefined) =>
+    [...receivablesKeys.all, 'transfer-candidates', customerId, digest ?? 'default'] as const,
   openDeposits: (digest: string | undefined) => [...receivablesKeys.all, 'deposits', digest ?? 'default'] as const,
   /** Dunning notices due today: under the receivables root, so a recorded payment refreshes them. */
   dunningDue: (digest: string | undefined) => [...receivablesKeys.all, 'dunning-due', digest ?? 'default'] as const,

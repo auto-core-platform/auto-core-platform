@@ -156,8 +156,8 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
   )
 }
 
-/** Reach, latest call (AUT-4207) and the row actions: "Kontakt erfassen" and "Kontoauszug" (AUT-4210). */
-function contactColumns(t: TFunction<'finance'>, action: (customer: ReceivableCustomerRow) => ReactNode): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+/** Reach, latest call (AUT-4207). */
+function contactColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
   return [
     {
       id: 'reach',
@@ -173,25 +173,14 @@ function contactColumns(t: TFunction<'finance'>, action: (customer: ReceivableCu
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.lastContact')} />,
       cell: ({ row }) => <ReceivableLastContact contact={row.original.lastContact} />,
     },
-    {
-      id: 'actions',
-      enableSorting: false,
-      header: () => null,
-      cell: ({ row }) => (
-        <div className='flex flex-wrap items-center justify-end gap-2'>
-          {action(row.original)}
-          <CustomerStatementButton customerId={row.original.customerId} />
-        </div>
-      ),
-    },
   ]
 }
 
 export function customerColumns(
   t: TFunction<'finance'>,
-  contactAction: (customer: ReceivableCustomerRow) => ReactNode,
+  renderActions?: (row: ReceivableCustomerRow) => ReactNode,
 ): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
-  return [
+  const columns: ColumnDef<ReceivableCustomerRow & { id: string }>[] = [
     {
       id: 'customer',
       enableSorting: false,
@@ -235,6 +224,18 @@ export function customerColumns(
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
     },
-    ...contactColumns(t, contactAction),
+    ...contactColumns(t),
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: () => null,
+      cell: ({ row }) => (
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          {renderActions?.(row.original)}
+          <CustomerStatementButton customerId={row.original.customerId} />
+        </div>
+      ),
+    },
   ]
+  return columns
 }

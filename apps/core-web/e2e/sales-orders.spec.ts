@@ -15,7 +15,6 @@ import { heightOf } from './utils/height-of'
 import { settledBoxes } from './utils/settled-boxes'
 import { pageOverflow } from './utils/phone-layout'
 import { expectPaletteActions } from './utils/palette'
-import { draftTitlePattern } from './utils/invoice-draft'
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -1215,9 +1214,12 @@ test.describe('Sales order line discount (AUT-1624)', () => {
     await page.getByRole('alertdialog').getByRole('button', { name: deSales.orders.detail.createInvoice }).click()
 
     await expect(page).toHaveURL(/\/sales\/invoices\/inv-disc-1\/edit/)
-    await expect(page.getByRole('heading', { name: draftTitlePattern(deSales) })).toBeVisible()
-    await expect(page.getByTestId('invoice-line-discount-0')).toContainText('10 %')
-    await expect(page.getByText('90,00').first()).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: draft.draft_number })).toBeVisible()
+    const lines = page.getByRole('table', { name: deSales.invoiceEditor.lineItemsTable.tableAria })
+    await expect(lines.locator('#line-0-discount')).toHaveValue('10,00')
+    await expect(lines.getByRole('combobox', { name: deSales.invoiceEditor.lineItemsTable.discountTypeAria.replace('{{index}}', '1') })).toHaveValue('PERCENTAGE')
+    await expect(lines.getByText('90,00', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('document-total-gross')).toContainText('108,00')
     expect(errors, 'console, page and API errors').toEqual([])
     await testInfo.attach('sales-order-invoice-draft-line-discount-de-375', {
       body: await page.screenshot({ fullPage: true }),
