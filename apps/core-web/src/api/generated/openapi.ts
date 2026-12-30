@@ -20604,6 +20604,12 @@ export interface components {
              */
             cancelledOn?: string;
         };
+        UnbilledReceiptDeliveryDto: {
+            /** @example 2026-11-28 */
+            receivedOn: string;
+            deliveryNoteNumber: string | null;
+            quantity: number;
+        };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
             purchaseOrderId: string;
@@ -20614,6 +20620,8 @@ export interface components {
             catalogItemName: string;
             quantityReceived: number;
             quantityInvoiced: number;
+            /** @description Billed without the lines of the bill being edited. */
+            quantityBilledElsewhere: number;
             quantityPending: number;
             /** @description Ordered, not yet delivered and not billed (bill before goods). */
             quantityAwaited: number;
@@ -20623,6 +20631,8 @@ export interface components {
             priceEstimated: boolean;
             /** @description Delivery note numbers of the receipts of this line. */
             deliveryNoteNumbers: string[];
+            /** @description Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here. */
+            deliveries: components["schemas"]["UnbilledReceiptDeliveryDto"][];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };

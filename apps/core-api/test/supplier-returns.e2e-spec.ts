@@ -271,6 +271,49 @@ describe('Returns to the supplier (AUT-3298, e2e)', () => {
     expect(row.status).toBe('PARTIAL');
   });
 
+  it('WHEN complained units count as received THEN the supplier bill offers them with the day of their receipt (AUT-4880)', async () => {
+    const unbilled = async (itemId: string) => {
+      const response = await call(
+        'get',
+        `/vendors/${vendorId}/unbilled-receipts`,
+      ).expect(200);
+      return (response.body as Array<{ purchaseOrderItemId: string }>).find(
+        (row) => row.purchaseOrderItemId === itemId,
+      );
+    };
+    const po = await order(10);
+    const delivery = {
+      receivedOn: daysAgo(3),
+      deliveryNoteNumber: 'LS-4880-C',
+    };
+    await call('post', `/purchase-orders/${po.poId}/receive`)
+      .send({
+        ...delivery,
+        items: [{ itemId: po.itemId, quantity: 7 }],
+        complaints: [{ itemId: po.itemId, quantity: 2, reason: 'DAMAGED' }],
+      })
+      .expect(201);
+    expect(await unbilled(po.itemId)).toMatchObject({
+      quantityReceived: 9,
+      quantityPending: 9,
+      deliveryNoteNumbers: ['LS-4880-C'],
+      deliveries: [{ ...delivery, quantity: 9 }],
+    });
+
+    // Kept open: counted only once the complaint is withdrawn.
+    const open = await receiveDamaged(true);
+    expect(await unbilled(open.itemId)).toMatchObject({
+      quantityReceived: 3,
+      deliveries: [{ quantity: 3 }],
+    });
+    const complaint = await returnFor(open.poId);
+    await call('post', `/supplier-returns/${complaint.id}/cancel`).expect(200);
+    expect(await unbilled(open.itemId)).toMatchObject({
+      quantityReceived: 4,
+      deliveries: [{ quantity: 4 }],
+    });
+  });
+
   it('WHEN a wrong part arrives THEN it is listed with number or free text and nothing is stocked', async () => {
     const po = await order(1);
 

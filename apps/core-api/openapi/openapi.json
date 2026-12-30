@@ -62517,6 +62517,27 @@
           "reason"
         ]
       },
+      "UnbilledReceiptDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-11-28"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "receivedOn",
+          "deliveryNoteNumber",
+          "quantity"
+        ]
+      },
       "UnbilledReceiptItemDto": {
         "type": "object",
         "properties": {
@@ -62546,6 +62567,10 @@
           "quantityInvoiced": {
             "type": "number"
           },
+          "quantityBilledElsewhere": {
+            "type": "number",
+            "description": "Billed without the lines of the bill being edited."
+          },
           "quantityPending": {
             "type": "number"
           },
@@ -62569,6 +62594,13 @@
               "type": "string"
             }
           },
+          "deliveries": {
+            "description": "Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnbilledReceiptDeliveryDto"
+            }
+          },
           "unit": {
             "type": "string",
             "description": "Catalog unit of the item (pcs, l, m, kg, set)"
@@ -62583,11 +62615,13 @@
           "catalogItemName",
           "quantityReceived",
           "quantityInvoiced",
+          "quantityBilledElsewhere",
           "quantityPending",
           "quantityAwaited",
           "lastUnitCost",
           "priceEstimated",
           "deliveryNoteNumbers",
+          "deliveries",
           "unit"
         ]
       },

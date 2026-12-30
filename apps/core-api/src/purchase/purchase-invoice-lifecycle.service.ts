@@ -13,6 +13,7 @@ import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   assertPurchaseInvoiceTotalPositive,
+  billTransaction,
   normalizeVendorInvoiceNumber,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
@@ -85,6 +86,11 @@ async function releaseOrderQuantities(
     released_quantity?: Prisma.Decimal;
   }>,
 ): Promise<void> {
+  await lockPurchaseOrderItems(
+    tx,
+    tenantId,
+    lines.flatMap((line) => line.purchase_order_item_id ?? []),
+  );
   await chunkedPromiseAll(
     lines.filter((l) => l.purchase_order_item_id),
     async (line) =>
@@ -157,7 +163,7 @@ export class PurchaseInvoiceLifecycleService {
     userId?: string,
     now: Date = new Date(),
   ): Promise<{ success: boolean }> {
-    return this.prisma.$transaction(async (tx) => {
+    return billTransaction(this.prisma, async (tx) => {
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
         where: { id, tenant_id: tenantId },
@@ -246,7 +252,7 @@ export class PurchaseInvoiceLifecycleService {
         'A reason is required to cancel a bill.',
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -353,7 +359,7 @@ export class PurchaseInvoiceLifecycleService {
         'A reason is required to return a bill.',
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -416,7 +422,7 @@ export class PurchaseInvoiceLifecycleService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -520,7 +526,7 @@ export class PurchaseInvoiceLifecycleService {
   }
 
   async remove(tenantId: string, id: string): Promise<{ success: boolean }> {
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       // Atomic status enforcement: "touch" the invoice to ensure it's DRAFT and lock it
       const lockResult = await tx.purchaseInvoice.updateMany({
         where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
@@ -539,22 +545,7 @@ export class PurchaseInvoiceLifecycleService {
       });
 
       if (!invoice) throw new NotFoundException('Invoice not found');
-      const linesToDecrement = invoice.lines.filter(
-        (l) => l.purchase_order_item_id,
-      );
-      await chunkedPromiseAll(linesToDecrement, async (line) => {
-        return tx.purchaseOrderItem.updateMany({
-          where: {
-            id: line.purchase_order_item_id as string,
-            tenant_id: tenantId,
-          },
-          data: {
-            quantity_invoiced: {
-              decrement: line.quantity,
-            },
-          },
-        });
-      });
+      await releaseOrderQuantities(tx, tenantId, invoice.lines);
 
       // Atomic delete check
       const result = await tx.purchaseInvoice.deleteMany({

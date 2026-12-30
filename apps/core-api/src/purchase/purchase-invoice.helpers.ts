@@ -13,6 +13,14 @@ import { SALES_ORDER_ALLOWED_TAX_RATES_BY_COUNTRY } from '../sales/helpers/sales
 
 import Decimal = Prisma.Decimal;
 
+/** A collective bill with hundreds of lines takes longer than the 5 s default of an interactive transaction. */
+export function billTransaction<T>(
+  prisma: PrismaService,
+  run: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(run, { timeout: 60_000, maxWait: 10_000 });
+}
+
 export type PoItemWithOrderVendor = {
   id: string;
   purchase_order: {

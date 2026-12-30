@@ -16,7 +16,9 @@ const receipt = {
   catalogItemName: 'Ölfilter',
   quantityReceived: 6,
   quantityInvoiced: 0,
+  quantityBilledElsewhere: 0,
   quantityPending: 6,
+  deliveries: [{ receivedOn: '2026-11-28', deliveryNoteNumber: null, quantity: 6 }],
   lastUnitCost: 17,
   unit: 'pcs',
 }
@@ -28,6 +30,7 @@ const oilReceipt = {
   catalogItemName: 'Motoröl',
   quantityReceived: 20,
   quantityPending: 20,
+  deliveries: [{ receivedOn: '2026-11-28', deliveryNoteNumber: null, quantity: 20 }],
   lastUnitCost: 8,
   unit: 'l',
 }
@@ -147,3 +150,58 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('Collective bill for deliveries up to a day (AUT-4880, 375px)', () => {
+  test('WHEN a day is typed and everything is taken with the keyboard THEN only the goods delivered up to it are on the bill', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackFlowErrors(page)
+    const inBothMonths = {
+      ...receipt,
+      quantityReceived: 10,
+      quantityPending: 10,
+      deliveryNoteNumbers: ['LS-1128', 'LS-1203'],
+      deliveries: [
+        { receivedOn: '2026-11-28', deliveryNoteNumber: 'LS-1128', quantity: 6 },
+        { receivedOn: '2026-12-03', deliveryNoteNumber: 'LS-1203', quantity: 4 },
+      ],
+    }
+    const order = (number: string, deliveries: unknown[]) => ({
+      ...receipt,
+      purchaseOrderItemId: `poi-${number}`,
+      purchaseOrderId: `po-${number}`,
+      purchaseOrderNumber: number,
+      deliveries,
+    })
+    await mockVendor(page, [
+      inBothMonths,
+      order('PO-2026-0003', [{ receivedOn: '2026-12-03', deliveryNoteNumber: null, quantity: 6 }]),
+      order('PO-2026-0004', []),
+    ])
+    await open(page)
+    const until = page.getByRole('textbox', { name: 'Lieferungen bis' })
+    const takeAll = page.getByRole('button', { name: 'Alle übernehmen', exact: true })
+    // The form puts the focus into its first empty field once it is ready.
+    await expect(page.locator('#vendorInvoiceNumber')).toBeFocused()
+    await expect(until).toBeVisible()
+
+    await until.focus()
+    await page.keyboard.type('30112026')
+    await expect(page.getByText('Bestellung PO-2026-0003')).toBeHidden()
+    await expect(page.getByText('Lieferdatum unbekannt')).toBeVisible()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(takeAll).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    await expect(page.getByText('1 Position · in dieser Rechnung: 6 Stk.')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: /PO-2026-0004/ })).not.toBeChecked()
+    await expect(takeAll).toBeDisabled()
+    await expect(page.getByText('Keine weitere Lieferung mit Datum zu übernehmen.')).toBeVisible()
+    await expect(page.getByTestId('bill-receipt-sum')).toContainText('122,40')
+    await expect(page.getByTestId('bill-receipt-sum')).toBeInViewport()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('bill-receipts-delivered-until-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+    expect(errors.failedResponses).toEqual([])
+    expect(errors.consoleErrors).toEqual([])
+  })
+})

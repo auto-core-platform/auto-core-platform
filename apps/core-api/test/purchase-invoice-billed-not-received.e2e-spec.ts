@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import {
   createPurchaseBillE2e,
@@ -96,9 +97,11 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     (await auth(api().get(`/api/purchase-invoices/${billId}`)).expect(200))
       .body;
 
-  const unbilled = async (itemId: string) => {
+  const unbilled = async (itemId: string, invoiceId?: string) => {
     const response = await auth(
-      api().get(`/api/vendors/${vendorId}/unbilled-receipts`),
+      api()
+        .get(`/api/vendors/${vendorId}/unbilled-receipts`)
+        .query({ invoiceId }),
     ).expect(200);
     return (response.body as Array<{ purchaseOrderItemId: string }>).find(
       (row) => row.purchaseOrderItemId === itemId,
@@ -444,4 +447,155 @@ describe('Supplier bill for more than was delivered (e2e, AUT-4594)', () => {
     });
     expect(await unbilled(itemId)).toMatchObject({ quantityPending: 6 });
   });
+
+  const daysAgo = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+
+  const receiveOn = (
+    orderId: string,
+    items: Array<{ itemId: string; quantity: number }>,
+    receivedOn: string,
+    deliveryNoteNumber?: string,
+  ) =>
+    auth(api().post(`/api/purchase-orders/${orderId}/receive`))
+      .send({ items, receivedOn, deliveryNoteNumber })
+      .expect(201);
+
+  it('WHEN two deliveries arrived on different days THEN each is listed with its day, and a saved draft does not count its own lines (AUT-4880)', async () => {
+    const { orderId, itemId } = await orderTenFilters();
+    // Booked in the wrong order: the list is sorted by delivery day.
+    await receiveOn(orderId, [{ itemId, quantity: 4 }], daysAgo(5));
+    await receiveOn(
+      orderId,
+      [{ itemId, quantity: 6 }],
+      daysAgo(10),
+      'LS-4880-1',
+    );
+    const deliveries = [
+      {
+        receivedOn: daysAgo(10),
+        deliveryNoteNumber: 'LS-4880-1',
+        quantity: 6,
+      },
+      { receivedOn: daysAgo(5), deliveryNoteNumber: null, quantity: 4 },
+    ];
+    expect(await unbilled(itemId)).toMatchObject({
+      quantityPending: 10,
+      quantityBilledElsewhere: 0,
+      deliveries,
+    });
+
+    const billId = await draftBill(itemId, 6);
+
+    expect(await unbilled(itemId)).toMatchObject({
+      quantityPending: 4,
+      quantityBilledElsewhere: 6,
+      deliveries,
+    });
+    expect(await unbilled(itemId, billId)).toMatchObject({
+      quantityPending: 10,
+      quantityBilledElsewhere: 0,
+      deliveries,
+    });
+  });
+
+  /** 60 sent orders of 5 lines each, 2 pieces per line at 10.00, all delivered. */
+  async function deliverSixtyOrders() {
+    const { id: siteId } = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+    });
+    const orderIds = Array.from({ length: 60 }, () => randomUUID());
+    const lines = orderIds.flatMap((orderId, order) =>
+      Array.from({ length: 5 }, (_, line) => ({
+        id: randomUUID(),
+        orderId,
+        catalogItemId: randomUUID(),
+        name: `Part ${order}-${line}`,
+        lineNo: line,
+      })),
+    );
+    await prisma.catalogItem.createMany({
+      data: lines.map((line) => ({
+        id: line.catalogItemId,
+        tenant_id: tenantId,
+        sku: `BULK-${line.name}`,
+        name: line.name,
+        cost_price: 10,
+        retail_price: 20,
+      })),
+    });
+    await prisma.purchaseOrder.createMany({
+      data: orderIds.map((id, order) => ({
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        vendor_id: vendorId,
+        status: 'SENT' as const,
+        order_number: `PO-BULK-${order}`,
+      })),
+    });
+    await prisma.purchaseOrderItem.createMany({
+      data: lines.map((line) => ({
+        id: line.id,
+        tenant_id: tenantId,
+        purchase_order_id: line.orderId,
+        catalog_item_id: line.catalogItemId,
+        line_no: line.lineNo,
+        quantity: 2,
+        unit_cost: 10,
+      })),
+    });
+    for (const orderId of orderIds) {
+      await receiveOn(
+        orderId,
+        lines
+          .filter((line) => line.orderId === orderId)
+          .map((line) => ({ itemId: line.id, quantity: 2 })),
+        daysAgo(5),
+      );
+    }
+    return lines;
+  }
+
+  it('WHEN one bill covers 300 lines of 60 orders THEN it is saved, changed and posted (AUT-4880)', async () => {
+    const lines = await deliverSixtyOrders();
+    const itemIds = lines.map((line) => line.id);
+    const bill = (quantity: number) => ({
+      vendorId,
+      vendorInvoiceNumber: 'RE-4880-300',
+      invoiceDate: today(),
+      dueDate: today(),
+      // Long texts make the request larger than the 100 KB default; 9.00 instead of 10.00 changes the stock value.
+      items: lines.map((line) => ({
+        purchaseOrderItemId: line.id,
+        description: line.name.padEnd(400, '.'),
+        quantity,
+        unitPrice: 9,
+        taxRate: 20,
+      })),
+    });
+    const invoiced = async () => {
+      const { _sum } = await prisma.purchaseOrderItem.aggregate({
+        where: { tenant_id: tenantId, id: { in: itemIds } },
+        _sum: { quantity_invoiced: true },
+      });
+      return Number(_sum.quantity_invoiced);
+    };
+
+    const created = await auth(api().post('/api/purchase-invoices'))
+      .send(bill(1))
+      .expect(201);
+    const billId = created.body.id as string;
+    expect(await invoiced()).toBe(300);
+
+    await auth(api().patch(`/api/purchase-invoices/${billId}`))
+      .send(bill(2))
+      .expect(200);
+    expect(await invoiced()).toBe(600);
+
+    const posted = await post(billId).expect(200);
+    expect(posted.body.status).toBe('POSTED');
+    expect(posted.body.lines).toHaveLength(300);
+    expect(Number(posted.body.total_amount)).toBe(6480);
+  }, 240_000);
 });
