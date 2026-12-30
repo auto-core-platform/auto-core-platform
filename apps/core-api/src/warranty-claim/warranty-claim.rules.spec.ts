@@ -172,6 +172,21 @@ describe('warranty claim rules', () => {
       ).toBe('0.30');
     });
 
+    it.each([
+      ['a percent discount', '10', DiscountType.PERCENTAGE, '180.00'],
+      ['a flat discount', '15', DiscountType.FLAT_AMOUNT, '185.00'],
+      ['no discount', null, null, '200.00'],
+    ])('stores a line with %s at its net', (_name, value, type, net) => {
+      expect(
+        computeLineNetAmount(
+          new Prisma.Decimal('2'),
+          new Prisma.Decimal('100.00'),
+          value === null ? null : new Prisma.Decimal(value),
+          type,
+        ).toFixed(2),
+      ).toBe(net);
+    });
+
     it('parses a real calendar day and rejects impossible ones', () => {
       expect(parseWarrantyClaimDay('2026-02-28').toISOString()).toBe(
         '2026-02-28T00:00:00.000Z',
