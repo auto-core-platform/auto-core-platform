@@ -77,6 +77,7 @@ async function mockCommon(page: Page, settings: Record<string, unknown>) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => json(route, []))
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/bin-occupancy'), (route) => json(route, { occupants: [], suggestedBinLabel: 'R-01' }))
   await page.route(/\/api\/tyre-sets\/[^/]+\/tyre-measurements\/media/, (route) => json(route, { data: [] }))
+  await page.route(/\/api\/workshop\/orders\/[^/]+\/vat-rates$/, (route) => json(route, { PART: '20.00', LABOR: '20.00', FEE: '20.00' }))
 }
 
 async function mockReturnedSetWithOrder(page: Page) {
@@ -167,7 +168,7 @@ test.describe('AUT-2099: Einlagerungsgebühr', () => {
       const checkIns = await mockReturnedSetWithOrder(page)
       const dialog = await startReEinlagern(page)
 
-      const fee = dialog.getByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })
+      const fee = dialog.getByRole('checkbox', { name: /Einlagerungsgebühr.*54,00 inkl\. MwSt\. \(€\s45,00 netto\)/ })
       await expect(fee).toBeChecked()
       expect((await fee.locator('xpath=ancestor::label[1]').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
       await expectNoPageScroll(page)
@@ -381,6 +382,7 @@ test.describe('AUT-4159: Einlagerungsgebühr nachverrechnen', () => {
       await expect.poll(async () => Math.round((await open.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
       await open.click()
       const dialog = page.getByRole('dialog', { name: FEE.bill })
+      await expect(dialog).toContainText(/45,00 netto/)
       await expect(dialog.getByRole('button', { name: FEE.submit, exact: true })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(FEE.orderReason)
       await expect(dialog.getByRole('link', { name: FEE.newOrder })).toHaveAttribute('href', /\/workshop\/intake\?vehicleId=veh-1/)
@@ -393,6 +395,9 @@ test.describe('AUT-4159: Einlagerungsgebühr nachverrechnen', () => {
       await testInfo.attach(`aut-4159-bill-fee-dialog-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await chooseOrder(page, dialog)
+      await expect(dialog).toContainText(/54,00 inkl\. MwSt\. \(€\s45,00 netto\)/)
+      await expectNoPageScroll(page)
+      await testInfo.attach(`aut-4195-bill-fee-gross-net-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await dialog.getByRole('button', { name: FEE.submit, exact: true }).click()
       await expect(dialog).toBeHidden()
       await expect(open).toHaveCount(0)

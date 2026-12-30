@@ -62,6 +62,7 @@ vi.mock('@/api/locations', () => ({
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
   useWorkshopOrders: () => ({ data: { data: mocks.orders }, isLoading: false }),
+  useWorkshopOrderVatRates: (orderId: string | undefined) => ({ data: orderId ? { FEE: '20.00' } : undefined }),
 }))
 vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => <div data-testid="customer-search" /> }))
@@ -421,7 +422,7 @@ describe('TyreSetEinlagernFlow', () => {
       mocks.orders = [order]
       renderFlow({ existing: storedSet })
       await pickOrderAndSave()
-      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })).toBeChecked()
+      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*54,00 inkl\. MwSt\. \(€\s45,00 netto\)/ })).toBeChecked()
       fillTreads('5')
       fireEvent.click(screen.getByRole('button', { name: e.submit }))
       await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))

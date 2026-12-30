@@ -1459,7 +1459,23 @@
       "submit": "Bill",
       "orderReason": "Choose an order.",
       "billed": "Fee billed",
-      "failed": "Fee not billed"
+      "failed": "Fee not billed",
+      "amountNet": "{{net}} net",
+      "amountGross": "{{gross}} incl. VAT ({{net}} net)",
+      "line": {
+        "task": "Tyre storage",
+        "description": "Storage of {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "summer wheels",
+          "WINTER": "winter wheels",
+          "ALL_SEASON": "all-season wheels"
+        },
+        "period": {
+          "S": "summer {{year}}",
+          "W": "winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",

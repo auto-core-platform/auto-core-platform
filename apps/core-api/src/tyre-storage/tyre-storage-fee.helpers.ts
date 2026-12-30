@@ -7,10 +7,12 @@ import {
   Prisma,
   WorkshopLineItemType,
   WorkshopOrderStatus,
+  type TyreSeason,
   type TyreSetStatus,
   type TyreStorageSettings,
 } from '@prisma/client';
 import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.types.js';
+import { storageFeeTexts } from './tyre-storage-fee-texts.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
 
@@ -21,7 +23,6 @@ type FeePeriodSettings = TyreSwapSettingsSlice &
 const CHECK_IN_LEAD_DAYS = 30;
 
 export const STORAGE_FEE_ITEM_NO = 'EINL';
-export const STORAGE_FEE_DEFAULT_DESCRIPTION = 'Reifeneinlagerung';
 
 export type StorageFeePlan = {
   orderId: string;
@@ -29,7 +30,8 @@ export type StorageFeePlan = {
   settings: FeePeriodSettings;
   asOf: Date;
   cents: number;
-  description: string;
+  /** Own position text from the settings; null takes the default text. */
+  customText: string | null;
 };
 
 type FeeSettingsSlice = Pick<
@@ -253,9 +255,7 @@ export function planStorageFee(params: {
     settings,
     asOf,
     cents: settings.storage_fee_cents,
-    description:
-      settings.storage_fee_description?.trim() ||
-      STORAGE_FEE_DEFAULT_DESCRIPTION,
+    customText: settings.storage_fee_description?.trim() || null,
   };
 }
 
@@ -288,7 +288,7 @@ export async function findOrCreateStorageFeeTask(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
-  ownTaskTitle: string = STORAGE_FEE_DEFAULT_DESCRIPTION,
+  ownTaskTitle: string,
 ): Promise<{ id: string }> {
   const tasks = await tx.workshopTask.findMany({
     where: { tenant_id: tenantId, workshop_order_id: orderId },
@@ -320,13 +320,13 @@ export async function findOrCreateStorageFeeTask(
 
 /**
  * Locks the set row, so parallel requests (double click) queue here, and refuses a second valid fee
- * for the stay or a set that is not in storage. Returns the season to bill.
+ * for the stay or a set that is not in storage. Returns the period to bill and the season of the set.
  */
 async function claimStorageFee(
   tx: Prisma.TransactionClient,
   scope: { tenantId: string; siteId: string; tyreSetId: string },
   { settings, asOf }: StorageFeePlan,
-): Promise<string> {
+): Promise<{ period: string; season: TyreSeason }> {
   const where = {
     id: scope.tyreSetId,
     tenant_id: scope.tenantId,
@@ -337,6 +337,7 @@ async function claimStorageFee(
     where,
     select: {
       status: true,
+      season: true,
       stored_since: true,
       storage_fee_period: true,
       storage_fee_line: STORAGE_FEE_LINE_SELECT,
@@ -353,7 +354,7 @@ async function claimStorageFee(
         'The storage fee of this tyre set is already billed for this season.',
     });
   }
-  return period;
+  return { period, season: set.season };
 }
 
 /** Puts the fee on the order as a FEE line paid by the customer and remembers season and line on the set. No plan, no change. */
@@ -364,7 +365,7 @@ export async function applyStorageFee(
 ): Promise<void> {
   if (!plan) return;
   const { tenantId, siteId, tyreSetId } = scope;
-  const period = await claimStorageFee(tx, scope, plan);
+  const { period, season } = await claimStorageFee(tx, scope, plan);
   const order = await tx.workshopOrder.findFirst({
     where: { id: plan.orderId, tenant_id: tenantId, site_id: siteId },
     select: { status: true },
@@ -377,7 +378,22 @@ export async function applyStorageFee(
   ) {
     throw new UnprocessableEntityException({ code: 'TYRE_FEE_ORDER_NOT_OPEN' });
   }
-  const task = await findOrCreateStorageFeeTask(tx, tenantId, plan.orderId);
+  const tenant = await tx.tenant.findUnique({
+    where: { id: tenantId },
+    select: { default_locale: true },
+  });
+  const { taskTitle, description } = storageFeeTexts({
+    language: tenant?.default_locale,
+    customText: plan.customText,
+    season,
+    period,
+  });
+  const task = await findOrCreateStorageFeeTask(
+    tx,
+    tenantId,
+    plan.orderId,
+    taskTitle,
+  );
   // The fee is a line change: an editor still holding the old version must get the conflict, not drop the line.
   await tx.workshopTask.updateMany({
     where: {
@@ -398,7 +414,7 @@ export async function applyStorageFee(
       workshop_task_id: task.id,
       type: WorkshopLineItemType.FEE,
       item_no: STORAGE_FEE_ITEM_NO,
-      description: plan.description,
+      description,
       quantity: new Prisma.Decimal(1),
       unit_price: new Prisma.Decimal(plan.cents).div(100),
     },
