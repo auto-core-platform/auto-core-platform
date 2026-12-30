@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { throwApiResponseError } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
+import { workshopKeys } from '@/api/workshop/keys'
 import type { components } from '@/api/generated/openapi'
 
 export type RescheduleNoticeDecision = components['schemas']['RecordRescheduleNoticeDto']['decision']
@@ -40,7 +41,7 @@ async function fetchRescheduleNoticeStatus(orderId: string): Promise<RescheduleN
 /** Never cached: whether there is still something to tell changes with every move (AUT-4147). */
 export function useRescheduleNoticeStatus(orderId: string | null) {
   return useQuery({
-    queryKey: [...workshopRescheduleNoticeKey, 'status', orderId],
+    queryKey: workshopKeys.rescheduleNoticeStatus(orderId),
     queryFn: () => fetchRescheduleNoticeStatus(orderId!),
     enabled: orderId !== null,
     gcTime: 0,
