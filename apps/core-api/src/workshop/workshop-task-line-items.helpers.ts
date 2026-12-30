@@ -3,6 +3,7 @@ import {
   ConflictException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { dropDetachedDraftLines } from '../purchase/part-cancellation/part-cancellation.draft-lines.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -538,6 +539,22 @@ export async function releaseDeletedLineReservations(
 
   const release = ctx.releaseReservation;
   if (release) {
+    await lockReservationsForRelease(
+      ctx.tx,
+      ctx.tenantId,
+      activeReservations.flatMap((reservation) =>
+        reservation.id
+          ? [
+              {
+                id: reservation.id,
+                workshop_task_line_item_id:
+                  reservation.workshop_task_line_item_id,
+                workshop_task_line_item: { workshop_task_id: ctx.taskId },
+              },
+            ]
+          : [],
+      ),
+    );
     for (const reservation of activeReservations) {
       if (reservation.id) {
         await release(

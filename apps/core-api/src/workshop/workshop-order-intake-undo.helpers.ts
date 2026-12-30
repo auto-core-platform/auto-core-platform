@@ -20,6 +20,7 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { parseAppointmentSlot } from './workshop-schedule.service.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
@@ -174,8 +175,13 @@ async function releaseIntakeReservations(
         in: snapshot.deferredLines.map((line) => line.id),
       },
     },
-    select: { id: true, workshop_task_line_item_id: true },
+    select: {
+      id: true,
+      workshop_task_line_item_id: true,
+      workshop_task_line_item: { select: { workshop_task_id: true } },
+    },
   });
+  await lockReservationsForRelease(tx, tenantId, reservations);
   for (const reservation of reservations) {
     await services.partsRequisitionService.releaseReservation(
       reservation.id,
