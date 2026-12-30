@@ -26,6 +26,7 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from '../invoices/shop-supplies.helpers.js';
+import { partFitmentNote } from './workshop-line-mark-fields.js';
 
 /** One priced line as it appears on the estimate. Money fields are strings with two decimals. */
 export type WorkshopEstimateLine = {
@@ -46,6 +47,8 @@ export type WorkshopEstimateLine = {
   discount_gross?: string;
   /** AUT-4352: the line is a fixed price; absent otherwise. */
   is_fixed_price?: boolean;
+  /** AUT-4775: the line is given away; absent otherwise. */
+  is_free_of_charge?: boolean;
   tax_rate: string;
   net: string;
   tax: string;
@@ -70,6 +73,10 @@ export type EstimateSourceLine = {
   package_version_id: string | null;
   /** AUT-4352: the line is the operation's fixed price; 0 then means free of charge. */
   is_fixed_price?: boolean;
+  /** AUT-4775: true = given away; false = the mark was removed. */
+  free_of_charge?: boolean | null;
+  /** AUT-4775: set once somebody checked that the part fits. */
+  fitment_confirmed_at?: Date | null;
   /** AUT-640: null/omitted = the task's cost bearer. */
   cost_bearer?: CostBearer | null;
   customer_share_pct?: Prisma.Decimal | null;
@@ -104,6 +111,17 @@ function customerShareOfTaskLines(
     const { customer } = splitGoodwillLine(line);
     return customer ? [customer] : [];
   });
+}
+
+/**
+ * AUT-4352: a free operation is priced 0 on purpose, and so is a line marked free (AUT-4775). A removed mark
+ * makes the price count as missing again, also on a fixed-price line.
+ */
+function isZeroOnPurpose(line: EstimateSourceLine): boolean {
+  return (
+    line.free_of_charge === true ||
+    (line.free_of_charge !== false && !!line.is_fixed_price)
+  );
 }
 
 /**
@@ -170,7 +188,14 @@ function optionalLinePrices(line: EstimateSourceLine) {
     Number(line.line_discount_value)
       ? { discount_percent: moneyString(line.line_discount_value) }
       : {}),
+    ...lineMarks(line),
+  };
+}
+
+function lineMarks(line: EstimateSourceLine) {
+  return {
     ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
+    ...(line.free_of_charge ? { is_free_of_charge: true } : {}),
   };
 }
 
@@ -341,7 +366,7 @@ function legacyEstimateLines(
       description: line.description,
       quantity: quantityString(quantity),
       unit_price: moneyString(unitPrice),
-      ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
+      ...lineMarks(line),
       tax_rate: moneyString(rate),
       net: moneyString(net),
       tax: moneyString(tax),
@@ -363,10 +388,9 @@ export function collectEstimateCustomerSendBlockers(
 ): EstimateCustomerSendBlocker[] {
   const blockers: EstimateCustomerSendBlocker[] = [];
   for (const line of sources) {
-    // AUT-4352: a free operation is priced 0 on purpose.
     if (
       toMoney(line.unit_price).isZero() &&
-      !line.is_fixed_price &&
+      !isZeroOnPurpose(line) &&
       !isPackageTextLine(line)
     ) {
       blockers.push({
@@ -377,8 +401,7 @@ export function collectEstimateCustomerSendBlockers(
       });
       continue;
     }
-    const fitmentNotes = line.fitment_notes?.trim() ?? '';
-    if (fitmentNotes.length > 0) {
+    if (partFitmentNote(line) && !line.fitment_confirmed_at) {
       blockers.push({
         code: 'CLAIMED_FITMENT',
         source_line_id: line.id,

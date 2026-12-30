@@ -100,6 +100,7 @@ export async function loadPricedTask(
           linked_line_id: true,
           line_kind: true,
           is_fixed_price: true,
+          free_of_charge: true,
           cost_bearer: true,
           customer_share_pct: true,
           part_execution_status: true,

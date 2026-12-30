@@ -157,6 +157,10 @@ describe('WorkshopPlannerPage', () => {
     })
 
     updateMutate.mockResolvedValue({})
+    ;(workshopApi.usePlannerAppointmentSearch as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: undefined,
+      isError: false,
+    })
     ;(workshopApi.useUpdateWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
       mutateAsync: updateMutate,
     })

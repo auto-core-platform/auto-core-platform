@@ -74,6 +74,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopPlannerController.search': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
@@ -370,6 +375,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderTasksController.reportPickNotFound': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrderTasksController.confirmPickBoxReturned': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -502,6 +513,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopOrderTasksController.replaceTaskLineItems': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.setLineFreeOfCharge': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.confirmLineFitment': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
     'site',

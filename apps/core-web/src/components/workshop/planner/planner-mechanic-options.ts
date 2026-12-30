@@ -20,10 +20,8 @@ export function buildContextMechanicOptions(
     mechanics: (resources?.mechanics ?? [])
       .filter((mechanic) => mechanic.isActive)
       .map(({ id, name }) => ({ id, name })),
-    bookings: context.bookings,
+    mechanicDays: context.mechanicDays,
     employeesAway: context.employeesAway,
-    openings: context.openings,
-    holidays: context.holidays,
     timezone: context.timezone,
     date,
     slot,

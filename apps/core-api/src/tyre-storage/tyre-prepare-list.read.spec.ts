@@ -72,6 +72,7 @@ describe('loadPrepareRows customer name (AUT-2493)', () => {
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const swap = {
     summer_swap_month: 3,
@@ -175,6 +176,7 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
         groupBy: jest.fn().mockResolvedValue([]),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      workshopAppointmentType: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const rows = await loadPrepareRows(
       prisma as never,
@@ -253,5 +255,116 @@ describe('loadPrepareRows outgoing set (AUT-4162)', () => {
     await expect(
       load({ stored: [set('old')], assigned: 'new' }),
     ).resolves.toEqual([['old', 'SEASON', true]]);
+  });
+});
+
+describe('loadPrepareRows main list or maybe (AUT-4163)', () => {
+  async function load(input: {
+    issue?: string;
+    taskTitles?: string[];
+    assigned?: boolean;
+    linked?: boolean;
+    prepared?: boolean;
+  }) {
+    const prisma = {
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'order-1',
+            order_number: 'WO-1',
+            vehicle_id: 'veh-1',
+            scheduled_start_at: new Date('2030-12-05T08:00:00Z'),
+            bay: null,
+            customer: null,
+            vehicle: null,
+            reported_issue: input.issue ?? null,
+            tasks: (input.taskTitles ?? []).map((title) => ({
+              title,
+              customer_declined_at: null,
+            })),
+          },
+        ]),
+      },
+      tyreSet: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'set-1',
+            vehicle_id: 'veh-1',
+            label: 'Sommer',
+            season: 'SUMMER',
+            bin_label: null,
+            location: null,
+          },
+        ]),
+      },
+      tyreSetOutboundAssignment: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue(
+            input.assigned
+              ? [{ workshop_order_id: 'order-1', tyre_set_id: 'set-1' }]
+              : [],
+          ),
+      },
+      tyreSetEvent: {
+        findMany: jest.fn(async ({ where }) =>
+          !where.event_type && input.linked
+            ? [{ workshop_order_id: 'order-1', tyre_set_id: 'set-1' }]
+            : [],
+        ),
+      },
+      tyreSetPreparation: {
+        findMany: jest.fn().mockResolvedValue(
+          input.prepared
+            ? [
+                {
+                  workshop_order_id: 'order-1',
+                  tyre_set_id: 'set-1',
+                  prepared_at: new Date(0),
+                },
+              ]
+            : [],
+        ),
+      },
+      tyreMeasurement: {
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      workshopAppointmentType: {
+        findFirst: jest.fn().mockResolvedValue({ name: 'Saisonwechsel' }),
+      },
+    };
+    const rows = await loadPrepareRows(
+      prisma as never,
+      { tenantId: 't1', siteId: 's1' },
+      {
+        targetDate: '2030-12-05',
+        timeZone: 'Europe/Vienna',
+        swap: SWAP,
+        canReadCustomer: false,
+      },
+    );
+    expect(prisma.workshopAppointmentType.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenant_id: 't1', seed_key: 'tyre_change' },
+      }),
+    );
+    return rows.items.map(({ maybe, occasion }) => ({ maybe, occasion }));
+  }
+
+  it('WHEN only an oil service is booked THEN the set is a maybe and the row names the occasion', async () => {
+    await expect(load({ issue: 'Ölservice' })).resolves.toEqual([
+      { maybe: true, occasion: 'Ölservice' },
+    ]);
+  });
+
+  it.each([
+    ['the tyre change type', { taskTitles: ['Saisonwechsel'] }],
+    ['a free-text wheel change', { issue: 'Radwechsel' }],
+    ['an assigned set', { issue: 'Ölservice', assigned: true }],
+    ['a set linked to the order', { issue: 'Ölservice', linked: true }],
+    ['an already prepared set', { issue: 'Ölservice', prepared: true }],
+  ])('keeps %s in the main list', async (_case, input) => {
+    await expect(load(input)).resolves.toMatchObject([{ maybe: false }]);
   });
 });

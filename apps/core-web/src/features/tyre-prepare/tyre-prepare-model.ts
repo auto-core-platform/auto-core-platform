@@ -41,6 +41,11 @@ export function sortPrepareItems(items: readonly TyrePrepareItem[], sort: Prepar
   })
 }
 
+/** Rows somebody has to fetch; `maybe` rows are stored wheels of a visit without a tyre reason (AUT-4163). */
+export function neededPrepareItems(items: readonly TyrePrepareItem[]): TyrePrepareItem[] {
+  return items.filter((item) => !item.maybe)
+}
+
 export function countOpen(items: readonly TyrePrepareItem[]): number {
   return items.filter((item) => !item.prepared).length
 }

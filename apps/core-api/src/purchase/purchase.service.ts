@@ -1,4 +1,5 @@
 import type { ReceiptIntake } from './supplier-return/supplier-return-receipt.service.js';
+import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
@@ -71,6 +72,12 @@ export class PurchaseService {
     executionContext?: Record<string, unknown>,
   ): Promise<PurchaseProposeDraftResult> {
     return this.proposeDraft.applyDraft(input, executionContext);
+  }
+
+  buildProposedPurchaseOrderPolicyContext(
+    input: unknown,
+  ): Promise<AgentPolicyEvaluateContext> {
+    return this.proposeDraft.buildPolicyContext(input);
   }
 
   buildProposedPurchaseOrderExecutionContext(): Promise<

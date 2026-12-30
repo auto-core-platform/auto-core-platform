@@ -161,6 +161,38 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
     );
   });
 
+  it.each([
+    ['after the appointment end', '2026-12-09T15:00:00.000Z', true],
+    ['before the appointment end', '2026-12-08T15:00:00.000Z', false],
+  ])(
+    'names a promised pickup %s in the email only when it holds (AUT-4146)',
+    async (_label, pickup, named) => {
+      const { service, outbox, tx } = build({
+        order: pendingOrder({
+          scheduled_end_at: new Date('2026-12-09T09:00:00.000Z'),
+          pickup_promised_at: new Date(pickup),
+        }),
+      });
+
+      await service.record(ORDER, 'EMAIL');
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: ORDER, tenant_id: TENANT, site_id: SITE },
+          select: expect.objectContaining({
+            scheduled_end_at: true,
+            pickup_promised_at: true,
+          }),
+        }),
+      );
+      const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+        unknown,
+        { email: { text: string } },
+      ];
+      expect(input.email.text.includes('Abholung zugesagt')).toBe(named);
+    },
+  );
+
   it.each(['PHONE', 'NOT_NEEDED'] as const)(
     'records %s in the audit log without an outbox row',
     async (decision) => {

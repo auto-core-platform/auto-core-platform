@@ -91,6 +91,7 @@ export const APP_ROUTE_PATHS = {
   workshopPickToteSlip: '/workshop/pick-list/:orderId/tote-slip',
   workshopBoard: '/workshop/board',
   workshopPlanner: '/workshop/planner',
+  workshopPlannerDayList: '/workshop/planner/day-list',
   workshopCapacity: '/workshop/capacity',
   workshopBookingRequests: '/workshop/booking-requests',
   workshopLoanerVehicles: '/workshop/loaner-vehicles',

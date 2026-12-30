@@ -61,6 +61,7 @@ export async function fetchShortages(
       item_no: true,
       description: true,
       quantity: true,
+      pick_not_found_bin: true,
       catalog_item_id: true,
       catalog_item: {
         select: {

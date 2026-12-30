@@ -24,6 +24,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'pick_tote_slip'; id: string }
   /** The booking request list: page-level accept and reject actions (the id stays empty). */
   | { entity: 'booking_request' | 'loaner_history'; id: string }
+  /** The printable day list of the planner: prints like its page button (the id stays empty). */
+  | { entity: 'planner_day_list'; id: string }
   | { entity: 'vehicle_stock'; id: string }
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
@@ -79,7 +81,7 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
    * Page-level records have no id in their path, and request rows are resolved as focused rows. Excluding them
    * also keeps the union small enough to assign.
    */
-  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history' | 'credit_note_request'>
+  entity: Exclude<GlobalSearchRecordRef['entity'], 'booking_request' | 'loaner_history' | 'credit_note_request' | 'planner_day_list'>
   reservedSegments?: ReadonlySet<string>
 }> = [
   { path: APP_ROUTE_PATHS.workshopLoanerBookingPrint, entity: 'loaner_booking' },
@@ -150,6 +152,10 @@ export function parseGlobalSearchRecordRef(
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerWhoHad, end: true }, pathname)) {
     return { entity: 'loaner_history', id: '' }
+  }
+
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopPlannerDayList, end: true }, pathname)) {
+    return { entity: 'planner_day_list', id: '' }
   }
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopBookingRequests, end: true }, pathname)) {

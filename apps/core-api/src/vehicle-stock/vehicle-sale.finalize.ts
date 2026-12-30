@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   InvoiceStatus,
+  InvoiceTaxCase,
   InvoiceTaxMode,
   Prisma,
   VehicleSaleStatus,
@@ -18,6 +19,7 @@ import {
   type VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import { deductibleInputVat, vatInGross } from './vehicle-tax.js';
+import { computeStandardInvoiceTotals } from '../invoices/invoice-snapshot-v2.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity.util.js';
@@ -208,6 +210,14 @@ export async function assignInvoiceNumber(
   return invoiceNumber;
 }
 
+/** AUT-3330: a tax-free case bills the agreed price without VAT; margin sales cannot take one. */
+function standardSaleTaxRate(
+  taxRate: Prisma.Decimal,
+  taxCase: InvoiceTaxCase | null,
+): Prisma.Decimal {
+  return isTaxFreeCase(taxCase) ? new Prisma.Decimal(0) : taxRate;
+}
+
 /**
  * Figures of the sale: purchase price, net cost basis, VAT (on the margin, or on the whole price for a
  * standard-VAT sale), net amount and the margin snapshot.
@@ -229,11 +239,9 @@ export function buildFinalizeFigures(
   }
   const inputVat = deductibleInputVat(purchasePrice, tax.basis, taxRate);
   const basis = costBasisOfCurrentCycle(entries).sub(inputVat);
-  // AUT-3330: a tax-free case bills the agreed price without VAT; margin sales cannot take one.
-  const salesTaxRate =
-    tax.standard && isTaxFreeCase(sale.tax_case)
-      ? new Prisma.Decimal(0)
-      : taxRate;
+  const salesTaxRate = tax.standard
+    ? standardSaleTaxRate(taxRate, sale.tax_case)
+    : taxRate;
   const vat = tax.standard
     ? vatInGross(sale.sale_price, salesTaxRate)
     : marginVatGross(
@@ -304,6 +312,57 @@ export function standardSaleNet(input: {
   return totals.totalGross.sub(nonRevenueTotal).eq(input.salePrice)
     ? totals.totalNet.sub(nonRevenueTotal)
     : undefined;
+}
+
+/**
+ * AUT-4789: rate, net, VAT and rounding the invoice of a standard-VAT sale states for the whole price,
+ * before any down payment is deducted. Net is without money paid for the customer and NoVA.
+ */
+export function standardSaleAmounts(input: {
+  salePrice: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+  taxCase: InvoiceTaxCase | null;
+  lines: readonly SaleLine[];
+}) {
+  const { salePrice, lines } = input;
+  const taxRate = standardSaleTaxRate(input.taxRate, input.taxCase);
+  if (extraLines(lines).length > 0) {
+    const { totals, nonRevenueTotal } = buildSaleLineInvoice({
+      lines,
+      vehicleDescription: '',
+      taxRate,
+      groups: {},
+    });
+    return {
+      taxRate,
+      net: totals.totalNet.sub(nonRevenueTotal),
+      tax: totals.totalTax,
+      rounding: totals.roundingAmount,
+    };
+  }
+  const totals = computeStandardInvoiceTotals(
+    standardSaleLines({
+      description: '',
+      net: salePrice.sub(vatInGross(salePrice, taxRate)),
+      gross: salePrice,
+      taxRate,
+      revenueGroup: null,
+    }).map((line) => ({
+      id: '0',
+      quantity: line.quantity,
+      unitPrice: line.unit_price,
+      grossUnitPrice: line.gross_unit_price,
+      taxRate: line.tax_rate,
+      lineDiscountType: null,
+      lineDiscountValue: null,
+    })),
+  );
+  return {
+    taxRate,
+    net: totals.totalNet,
+    tax: totals.totalTax,
+    rounding: totals.roundingAmount,
+  };
 }
 
 /**

@@ -3,7 +3,11 @@ import {
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WarrantyClaimStatus } from '@prisma/client';
+import {
+  DiscountType,
+  Prisma,
+  WarrantyClaimStatus,
+} from '@prisma/client';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
   assertWarrantyClaimAccess,
@@ -170,6 +174,21 @@ describe('warranty claim rules', () => {
           new Prisma.Decimal('0.10'),
         ).toFixed(2),
       ).toBe('0.30');
+    });
+
+    it.each([
+      ['a percent discount', '10', DiscountType.PERCENTAGE, '180.00'],
+      ['a flat discount', '15', DiscountType.FLAT_AMOUNT, '185.00'],
+      ['no discount', null, null, '200.00'],
+    ])('stores a line with %s at its net', (_name, value, type, net) => {
+      expect(
+        computeLineNetAmount(
+          new Prisma.Decimal('2'),
+          new Prisma.Decimal('100.00'),
+          value === null ? null : new Prisma.Decimal(value),
+          type,
+        ).toFixed(2),
+      ).toBe(net);
     });
 
     it('parses a real calendar day and rejects impossible ones', () => {

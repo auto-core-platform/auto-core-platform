@@ -112,7 +112,7 @@ function LineDiscount({ percent, amount }: { percent?: string; amount?: string }
 function LineRow({ line, showGross, declined }: { line: Line; showGross: boolean; declined: boolean }) {
   const { t } = useTranslation('workshop')
   const quantity = () => {
-    if (line.is_fixed_price) {
+    if (line.is_fixed_price && !line.is_free_of_charge) {
       const label = Number(line.unit_price) === 0 ? 'publicEstimateApproval.lineFreeOfCharge' : 'publicEstimateApproval.lineFixedPrice'
       return `${formatQuantity(line.quantity)} (${t(label)})`
     }
@@ -125,11 +125,15 @@ function LineRow({ line, showGross, declined }: { line: Line; showGross: boolean
       <div className='min-w-0'>
         <p className='break-words font-medium'>{line.description}</p>
         <p className='text-xs text-slate-500'>
-          {showGross ? quantity() : `${quantity()} × ${formatCurrency(Number(line.unit_price))} ${t('publicEstimateApproval.net')}`}
+          {showGross || line.is_free_of_charge
+            ? quantity()
+            : `${quantity()} × ${formatCurrency(Number(line.unit_price))} ${t('publicEstimateApproval.net')}`}
         </p>
         <LineDiscount percent={line.discount_percent} amount={line.discount_amount} />
       </div>
-      <span className='shrink-0 tabular-nums'>{formatCurrency(Number(showGross ? line.gross : line.net))}</span>
+      <span className='shrink-0 tabular-nums'>
+        {line.is_free_of_charge ? t('publicEstimateApproval.lineFree') : formatCurrency(Number(showGross ? line.gross : line.net))}
+      </span>
     </div>
   )
 }
