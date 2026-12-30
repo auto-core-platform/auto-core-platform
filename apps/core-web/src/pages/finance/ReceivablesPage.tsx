@@ -6,13 +6,13 @@ import { useReceivablesSummary } from '@/api/receivables'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { OpenCustomerAdvances } from '@/components/finance/open-customer-advances'
 import { OpenVehicleDeposits } from '@/components/finance/open-vehicle-deposits'
 import { ReceivablesExportButton } from '@/components/finance/receivables-export'
 import { ReceivablesFilterBar } from '@/components/finance/receivables-filter-bar'
+import { ReceivablesScopeNote } from '@/components/finance/receivables-scope-filters'
 import { ReceivablesSummaryHeader } from '@/components/finance/receivables-summary'
 import { ReceivableCustomersTable, ReceivableInvoicesTable } from '@/components/finance/receivables-tables'
 import { useDataTableUrl } from '@/hooks/use-data-table-url'
@@ -84,8 +84,7 @@ export default function ReceivablesPage() {
         description={
           <>
             {summary.data ? <p>{t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) })}</p> : null}
-            {/* A site or company filter narrows the sums, so "all sites" would be wrong then. */}
-            {filter.siteId || filter.legalEntityId ? null : <ListSiteScopeNote />}
+            <ReceivablesScopeNote filter={filter} />
           </>
         }
         actions={

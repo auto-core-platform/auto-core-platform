@@ -40,16 +40,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const matching = (value: string | null, pattern: RegExp) => (value && pattern.test(value) ? value : undefined)
+
 /** Reads the filter from the URL; a hand-edited value the API would refuse is dropped. */
 export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilter {
   const bucket = params.get('bucket')
   const customerType = params.get('customerType')
-  const minOutstanding = params.get('minOutstanding')
-  const dueFrom = params.get('dueFrom')
-  const dueTo = params.get('dueTo')
-  const customerId = params.get('customerId')
-  const siteId = params.get('siteId')
-  const legalEntityId = params.get('legalEntityId')
   const dunningLevel = Number(params.get('dunningLevel'))
   return {
     dunningLevel: DUNNING_FILTER_LEVELS.find((level) => level === dunningLevel),
@@ -57,13 +53,13 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
     creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
-    minOutstanding: minOutstanding && AMOUNT.test(minOutstanding) ? minOutstanding : undefined,
-    dueFrom: dueFrom && DAY.test(dueFrom) ? dueFrom : undefined,
-    dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
+    minOutstanding: matching(params.get('minOutstanding'), AMOUNT),
+    dueFrom: matching(params.get('dueFrom'), DAY),
+    dueTo: matching(params.get('dueTo'), DAY),
     customerType: customerType === 'PRIVATE' || customerType === 'COMPANY' ? customerType : undefined,
-    customerId: customerId && UUID.test(customerId) ? customerId : undefined,
-    siteId: siteId && UUID.test(siteId) ? siteId : undefined,
-    legalEntityId: legalEntityId && UUID.test(legalEntityId) ? legalEntityId : undefined,
+    customerId: matching(params.get('customerId'), UUID),
+    siteId: matching(params.get('siteId'), UUID),
+    legalEntityId: matching(params.get('legalEntityId'), UUID),
     search: params.get('search')?.trim().slice(0, RECEIVABLES_SEARCH_MAX_LENGTH) || undefined,
   }
 }

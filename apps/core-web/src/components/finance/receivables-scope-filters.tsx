@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { ReceivablesFilter } from '@/lib/receivables-filter'
 import { useReceivablesScope, type ScopeOption } from './use-receivables-scope'
@@ -64,4 +65,9 @@ export function ReceivablesScopeFilters({
       />
     </>
   )
+}
+
+/** "All sites" above the sums; a site or company filter narrows them, so the note is left out then. */
+export function ReceivablesScopeNote({ filter }: { filter: ReceivablesFilter }) {
+  return filter.siteId || filter.legalEntityId ? null : <ListSiteScopeNote />
 }

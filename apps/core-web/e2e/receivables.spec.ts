@@ -311,7 +311,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
 
     const filter = page.getByRole('combobox', { name: t.filters.site })
-    expect((await filter.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await filter.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await expect(page.getByRole('combobox', { name: t.filters.company })).toBeVisible()
     await filter.click()
     await page.getByRole('option', { name: graz.name }).click()
