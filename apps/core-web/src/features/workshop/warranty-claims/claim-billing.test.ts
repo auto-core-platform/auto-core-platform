@@ -209,3 +209,22 @@ describe('payer prompt data (AUT-4204)', () => {
     expect(claimOutcome({ status: 'DRAFT', decisionOutcome: null })).toBeNull()
   })
 })
+
+describe('line discounts (AUT-4792)', () => {
+  it.each([
+    ['a percent discount', { lineDiscountPercent: 10 }, 18000],
+    ['a flat discount', { lineDiscountAmount: 15 }, 18500],
+    ['no discount', {}, 20000],
+  ])('warns and prompts for the payer with the net of a line with %s', (_name, discount, cents) => {
+    const line = { qty: 2, unitPrice: 100, ...discount }
+    const discounted = task('t1', 'CUSTOMER', [
+      { id: 'pump', ...line },
+      { id: 'extra', ...line },
+    ])
+
+    expect(issues([discounted], [claim({})])).toEqual([expect.objectContaining({ amountCents: cents })])
+    expect(claimedTasks(claim({}), [discounted], true)).toEqual([
+      expect.objectContaining({ claimedCents: cents, otherCents: cents }),
+    ])
+  })
+})
