@@ -9,6 +9,7 @@ import type {
   PlannerEmployeeAwayDto,
   PlannerGridResponseDto,
   PlannerHolidayDto,
+  PlannerMechanicDayDto,
   PlannerOnlineRequestDto,
   PlannerTyreSetDto,
 } from './dto/workshop-planner.dto.js';
@@ -63,6 +64,7 @@ export type PlannerGridInput = {
   /** Verified online holds in the range; shown as "online request" blocks. */
   holds: BookingHoldWindow[];
   todayWindow: TimeWindow;
+  mechanicDays?: PlannerMechanicDayDto[];
   /** Request time; decides which floor orders are overdue. */
   now?: Date;
   /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
@@ -104,6 +106,7 @@ export function buildPlannerGrid(
         range,
       ),
     ),
+    mechanicDays: input.mechanicDays ?? [],
     onlineRequests: input.holds.map(toOnlineRequest),
     unassignedOrders: buildUnassignedOrders(input.unassignedOrders ?? []),
     unassignedTotal: input.unassignedTotal ?? 0,

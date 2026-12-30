@@ -83367,6 +83367,32 @@
           "vehicle"
         ]
       },
+      "PlannerMechanicDayDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Site-local date (YYYY-MM-DD)."
+          },
+          "freeMinutes": {
+            "type": "number",
+            "description": "Free minutes, the same figure as on the capacity grid."
+          },
+          "orderCount": {
+            "type": "number",
+            "description": "Orders counted against that day."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "date",
+          "freeMinutes",
+          "orderCount"
+        ]
+      },
       "PlannerOnlineRequestDto": {
         "type": "object",
         "properties": {
@@ -83513,6 +83539,13 @@
               "$ref": "#/components/schemas/PlannerBookingDto"
             }
           },
+          "mechanicDays": {
+            "description": "Per mechanic of the site and local date of the range, independent of the bay filter.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicDayDto"
+            }
+          },
           "onlineRequests": {
             "type": "array",
             "items": {
@@ -83540,6 +83573,7 @@
           "holidays",
           "employeesAway",
           "bookings",
+          "mechanicDays",
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
