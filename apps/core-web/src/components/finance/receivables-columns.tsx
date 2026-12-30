@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
+import { CustomerStatementButton } from '@/components/finance/customer-statement'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
@@ -157,6 +158,12 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
       meta: { mobile: 'trailing', numeric: true },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
+    },
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: () => null,
+      cell: ({ row }) => <CustomerStatementButton customerId={row.original.customerId} />,
     },
   ]
 }

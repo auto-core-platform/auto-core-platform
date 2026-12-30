@@ -13082,6 +13082,76 @@
         ]
       }
     },
+    "/api/finance/receivables/customers/{customerId}/statements": {
+      "get": {
+        "operationId": "CustomerStatementController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerStatementListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+      "get": {
+        "operationId": "CustomerStatementController_download",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/dashboard-revenue": {
       "get": {
         "operationId": "DashboardRevenueController_summary",
@@ -76069,6 +76139,41 @@
         },
         "required": [
           "method"
+        ]
+      },
+      "CustomerStatementEntryDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "example": "Kontoauszug-2026-12-30-Muster-GmbH.pdf"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "legalEntityName",
+          "filename"
+        ]
+      },
+      "CustomerStatementListDto": {
+        "type": "object",
+        "properties": {
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerStatementEntryDto"
+            }
+          }
+        },
+        "required": [
+          "statements"
         ]
       },
       "DashboardRevenuePeriodDto": {
