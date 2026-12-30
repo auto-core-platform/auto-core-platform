@@ -37,7 +37,7 @@ export type LineInput = {
   taxCode?: PurchaseTaxCode;
   exportTaxRate?: number | null;
   costType?: PurchaseCostType | null;
-  eInvoiceLineNo?: number;
+  eInvoiceLineNo?: number | null;
   assignmentOpen?: boolean;
 };
 

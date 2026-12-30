@@ -34,11 +34,13 @@ export class SupplierEInvoiceListQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(2000)
   cursor?: string;
 
   @ApiPropertyOptional({ description: 'Default 50, at most 100.' })
   @IsOptional()
   @IsString()
+  @MaxLength(10)
   limit?: string;
 }
 

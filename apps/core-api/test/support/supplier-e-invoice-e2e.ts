@@ -63,12 +63,14 @@ export async function createSupplierEInvoiceApp() {
   const gcs = createFakeGcs();
   const storage = new PdfStorage();
   Object.assign(storage, { storage: gcs });
-  const app = await createE2eApp((builder) =>
-    builder
-      .overrideProvider(SupplierEInvoiceValidator)
-      .useValue(validator)
-      .overrideProvider(PdfStorage)
-      .useValue(storage),
+  const app = await createE2eApp(
+    (builder) =>
+      builder
+        .overrideProvider(SupplierEInvoiceValidator)
+        .useValue(validator)
+        .overrideProvider(PdfStorage)
+        .useValue(storage),
+    { productionErrorFilter: true },
   );
   const restoreEnv = () => {
     for (const [name, value] of before) {

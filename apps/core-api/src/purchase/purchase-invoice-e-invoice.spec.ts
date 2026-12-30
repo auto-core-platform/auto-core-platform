@@ -349,7 +349,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
   it('copyAsDraft claims the e-invoice again for the company that received it', async () => {
     const create = jest
       .spyOn(service, 'create')
-      .mockResolvedValue({ id: 'inv-2' } as never);
+      .mockResolvedValue({ id: 'inv-2' });
     const source = bill({
       status: PurchaseInvoiceStatus.CANCELLED,
       reversals: [],

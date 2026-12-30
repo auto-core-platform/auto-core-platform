@@ -219,6 +219,7 @@ async function loadKnownNumbers(
   { tenantId, vendorId }: MatchScope,
 ): Promise<Pick<MatchPool, 'knownOrderNumbers' | 'knownDeliveryNotes'>> {
   const [orders, receipts] = await Promise.all([
+    // site-scope-exempt: numbers only, so that a text naming an order of another site stays open (AUT-4302)
     db.purchaseOrder.findMany({
       where: { tenant_id: tenantId, vendor_id: vendorId },
       select: ORDER_NUMBERS_SELECT,
