@@ -198,7 +198,9 @@ describe('PlannerRescheduleNoticeDialog: promised pickup (AUT-4146)', () => {
   afterEach(cleanup)
 
   it('names the old promise, takes the new one over with one click and remembers it for undo', async () => {
-    renderDialog(vi.fn(), new QueryClient(), moved)
+    const client = new QueryClient()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    renderDialog(vi.fn(), client, moved)
 
     const offer = await screen.findByTestId('planner-pickup-offer')
     expect(offer).toHaveTextContent(/26\.02\.2026, 16:00.*03\.03\.2026, 16:00/)
@@ -215,6 +217,7 @@ describe('PlannerRescheduleNoticeDialog: promised pickup (AUT-4146)', () => {
       adopted: '2026-03-03T15:00:00.000Z',
     })
     expect(screen.queryByTestId('planner-pickup-offer')).toBeNull()
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['workshop', 'appointment-mail-preview'] })
   })
 
   it('keeps the question and shows the reason when the save is refused', async () => {
