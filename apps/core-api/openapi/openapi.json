@@ -49827,6 +49827,78 @@
         ]
       }
     },
+    "/api/customers/{customerId}/transfer-payments/candidates": {
+      "get": {
+        "operationId": "CustomerTransferPaymentsController_candidates",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerTransferCandidatesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open invoices of a customer that a bank transfer can be split over (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CustomerTransferPayments"
+        ]
+      }
+    },
+    "/api/customers/{customerId}/transfer-payments": {
+      "post": {
+        "operationId": "CustomerTransferPaymentsController_record",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCustomerTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerTransferResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record one bank transfer of a customer on several open invoices (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CustomerTransferPayments"
+        ]
+      }
+    },
     "/api/sites/{siteId}/cash-registers/{registerId}/outage-report": {
       "post": {
         "operationId": "CashRegisterController_reportRegisterOutage",
@@ -117699,13 +117771,20 @@
             "items": {
               "$ref": "#/components/schemas/LeavePreviewPartDto"
             }
+          },
+          "missingHolidayYear": {
+            "type": "number",
+            "nullable": true,
+            "description": "First year of the range without any holiday at the charged site: holidays then count as leave.",
+            "example": null
           }
         },
         "required": [
           "workdays",
           "minutesCharged",
           "bookable",
-          "parts"
+          "parts",
+          "missingHolidayYear"
         ]
       },
       "LeavePlannedOrderDto": {
@@ -128621,6 +128700,121 @@
         },
         "required": [
           "idempotencyKey"
+        ]
+      },
+      "CustomerTransferCandidateDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "outstanding": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "dueDate",
+          "outstanding"
+        ]
+      },
+      "CustomerTransferCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Oldest due date first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerTransferCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TransferAllocationDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount"
+        ]
+      },
+      "RecordCustomerTransferDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          },
+          "allocations": {
+            "description": "Share per invoice; the shares add up to `amount`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferAllocationDto"
+            }
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the date raised PAYMENT_CONFIRMATION_REQUIRED."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference",
+          "allocations"
+        ]
+      },
+      "CustomerTransferResultDto": {
+        "type": "object",
+        "properties": {
+          "invoiceIds": {
+            "description": "Invoices that got a payment.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceIds"
         ]
       },
       "RegisterOutageReportDto": {

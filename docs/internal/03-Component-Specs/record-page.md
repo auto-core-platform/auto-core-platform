@@ -30,6 +30,7 @@ Every page that shows one record (order, invoice, customer, vehicle) has the sam
 | `place` | Where it appears |
 |------|---------|
 | `main` | The one button that comes next. A second one moves to "⋯" |
+| `beside` | The one outline button left of the main button in the bar. On a phone, and for a second one, "⋯"; a step that also has another place is not repeated there |
 | `status` | Menu behind the status badge |
 | `documents` | Menu "Belege": print, preview, send. A single document is a button with its own name. `documentsExtra` stands below the entries (scanner code) |
 | `new` | Menu "Neu": starts another record from this one |
@@ -43,6 +44,7 @@ Flags of a step:
 |------|---------|
 | `loading` | The step runs right now |
 | `pending` | The button waits for unsaved input. Ctrl+K keeps the step, because its run saves first. Not for a step that is running: that is `loading`, or `busy` for all steps |
+| `unknown` | It is not known yet whether the step may run, e.g. another record still loads: the button waits without a reason, and Ctrl+K leaves the step out |
 | `danger` | The step ends something, but the registry does not mark it `destructive` |
 | `reasonOnPage` | The user looks for the step: its reason stands below the buttons, not only in the menu |
 
@@ -57,6 +59,7 @@ Pass `busy` to `useRecordActions` while one step of the record is running: until
 | Option | Use it for |
 |------|---------|
 | `totals` without `gross` and `vat` | A document that knows only net (purchase order): net is the large amount |
+| `totals="live"` | An editor that knows its amounts only while the user types; it calls `useReportTotals` |
 | `onPhone` on a line in `totals.leading` | An amount that stays visible in the one-row bar of a phone |
 | `PageCard` `flush` | Content that brings its own padding, e.g. a line editor |
 | `PageCard` `empty` | Nothing to show: the title line with its action stays; in the side panel a card without an action disappears |
@@ -100,9 +103,9 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
 
 On a phone (below 640 px) the head is one row: way back, title, status and one "⋯" menu that also holds "Neu" and "Belege". The breadcrumb is hidden. Mark the facts that are needed all the time with `important` (customer, vehicle, due date; two, at most three): only they stay visible there, the others and every `detail` open with "Mehr". Without a marked fact all of them show.
 
-Slots for special cases: `mainAction` (own main button, e.g. a split button), `factsBar` (facts edited in place), `noticeDetails` (the notices in full), `unsaved` (Ctrl+Enter saves first).
+Slots for special cases: `mainAction` (own main button with its reason, e.g. a split button), `factsBar` (facts edited in place), `noticeDetails` (the notices in full), `unsaved` (Ctrl+Enter saves first).
 
-Editable line grids, dialogs and print sheets stay outside the kit. An editor passes its lines as children and its own bar as `footer`.
+Editable line grids, dialogs and print sheets stay outside the kit. An editor passes its lines as children, sets `totals="live"` on the page and hands over its amounts with `useReportTotals` while the user types: only the bar draws again. No page builds a bar, a portal for it or a Ctrl+Enter for the main step of its own.
 
 ## Rules
 

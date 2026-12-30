@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Printer, Send, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, FileCheck, Plus, Printer, Send, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -249,6 +249,7 @@ export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefini
     id: ENTITY_ACTION_IDS.invoiceFinalize,
     kind: 'dialog',
     label: t('invoices.draft.finalize'),
+    icon: FileCheck,
     isAllowed: (access) => canOpenBackOfficeDetail(access) && canIssueInvoice(access),
     isEnabled: (invoice) => invoice.status === 'DRAFT',
     run: (_invoice, { openFinalize }) => openFinalize(),

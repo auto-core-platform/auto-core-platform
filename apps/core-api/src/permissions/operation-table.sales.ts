@@ -458,6 +458,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'CustomerTransferPaymentsController.candidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CustomerTransferPaymentsController.record': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
     ADMINS_ACCOUNTING,

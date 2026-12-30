@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
@@ -168,8 +169,11 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
   )
 }
 
-export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
-  return [
+export function customerColumns(
+  t: TFunction<'finance'>,
+  renderActions?: (row: ReceivableCustomerRow) => ReactNode,
+): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
+  const columns: ColumnDef<ReceivableCustomerRow & { id: string }>[] = [
     {
       id: 'customer',
       enableSorting: false,
@@ -217,7 +221,13 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
       id: 'actions',
       enableSorting: false,
       header: () => null,
-      cell: ({ row }) => <CustomerStatementButton customerId={row.original.customerId} />,
+      cell: ({ row }) => (
+        <div className='flex flex-wrap justify-end gap-2'>
+          {renderActions?.(row.original)}
+          <CustomerStatementButton customerId={row.original.customerId} />
+        </div>
+      ),
     },
   ]
+  return columns
 }

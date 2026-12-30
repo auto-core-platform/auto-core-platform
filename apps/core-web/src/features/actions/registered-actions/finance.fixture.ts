@@ -31,6 +31,7 @@ import { createGrossProfitExportAction } from '../gross-profit-actions'
 import { createVehicleDepositPayBackAction } from '../vehicle-deposit-actions'
 import { createAdvanceOffsetAction, createCustomerAdvancePayBackAction } from '../customer-advance-actions'
 import { createCustomerStatementAction, createReceivablesExportAction } from '../receivables-actions'
+import { createCustomerPaymentAction } from '../customer-payment-actions'
 import { createDunningActions } from '../dunning-actions'
 import { createReceivableFlagActions } from '../receivable-flag-actions'
 import { createRecapitulativeStatementExportAction } from '../recapitulative-statement-actions'
@@ -63,6 +64,7 @@ export const registeredFinanceActions = () => [
   createCustomerAdvancePayBackAction(t),
   createAdvanceOffsetAction(t),
   createReceivablesExportAction(t),
+  createCustomerPaymentAction(t),
   createCustomerStatementAction(t),
   ...Object.values(createDunningActions(t)),
   ...createReceivableFlagActions(t),

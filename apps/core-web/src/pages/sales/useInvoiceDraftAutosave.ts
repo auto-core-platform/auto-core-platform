@@ -7,7 +7,7 @@ import { useDebouncedAutoSave } from "@/hooks/useDebouncedAutoSave"
 import { useInvalidDateFields } from "@/hooks/useInvalidDateFields"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
 import { dueDatePayload } from "@/lib/invoice-due-date"
-import { invoiceLineHasError, invoiceTotalIsNegative } from "@/lib/invoice-line-validation"
+import { invoiceLineHasError } from "@/lib/invoice-line-validation"
 import { globalDiscountPayload, invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 import { draftSupplyDates, supplyDatePayload } from "./invoice-draft-supply-dates"
 import { DRAFT_DATE_FIELDS } from "./invoice-draft-date-fields"
@@ -17,19 +17,12 @@ type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
 
 // Stable identity on purpose: `useDebouncedAutoSave` keeps `shouldSave` in its callback
 // dependencies, so a per-render closure would re-arm the debounce timer on every render.
+// A total below zero never gets here: `isValid` of the editor knows all discounts, the payload does not.
 function shouldSaveDraft(payload: CreateInvoicePayload, allowedTaxRates: readonly number[]) {
   return Boolean(
     payload.customerId &&
       payload.items.length > 0 &&
-      payload.items.every((item) => !invoiceLineHasError({ ...item, unit_price: item.unitPrice, tax_rate: item.taxRate }, allowedTaxRates)) &&
-      !invoiceTotalIsNegative(
-        payload.items.map((item) => ({
-          description: item.description,
-          quantity: item.quantity,
-          unit_price: item.unitPrice,
-          tax_rate: item.taxRate,
-        })),
-      ),
+      payload.items.every((item) => !invoiceLineHasError({ ...item, unit_price: item.unitPrice, tax_rate: item.taxRate }, allowedTaxRates)),
   )
 }
 
@@ -69,7 +62,7 @@ interface UseInvoiceDraftAutosaveOptions {
 
 /**
  * Loads the saved draft into the editor, then saves edits to it.
- * Returns the save status and the controls that finalize uses.
+ * Returns the save status, whether the editor shows the draft yet (`isLoaded`), and the controls that finalize uses.
  */
 export function useInvoiceDraftAutosave({
   invoiceId,
@@ -92,11 +85,13 @@ export function useInvoiceDraftAutosave({
    */
   const sendingNowRef = React.useRef<string | null>(null)
   const hydratedRef = React.useRef(false)
+  const [isLoaded, setLoaded] = React.useState(false)
   /** Inputs as loaded (payload plus the dates the payload does not carry); an invalid state only counts after they change. */
   const loadedInputsRef = React.useRef<string | null>(null)
   const updateMutationRef = React.useRef(updateInvoiceMutation)
 
-  React.useEffect(() => {
+  // Layout effects: the page never paints the empty editor before the loaded draft.
+  React.useLayoutEffect(() => {
     hydratedRef.current = false
     lastSavedRef.current = null
     loadedInputsRef.current = null
@@ -107,7 +102,7 @@ export function useInvoiceDraftAutosave({
     updateMutationRef.current = updateInvoiceMutation
   })
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!invoice || hydratedRef.current) return
     const items = invoice.items.map((item) => ({
       tempId: item.id,
@@ -155,6 +150,7 @@ export function useInvoiceDraftAutosave({
         })
       : null
     hydratedRef.current = true
+    setLoaded(true)
   }, [invoice, editor, draftNotesRef])
 
   const saveDraft = React.useCallback(
@@ -266,5 +262,5 @@ export function useInvoiceDraftAutosave({
     }
   }, [conflict, enabled, isValid, blocked, endPause, buildPayload, holdSave, flush, invoiceId])
 
-  return { saveStatus, saveNow, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked }
+  return { saveStatus, saveNow, clearPendingSave, abortInFlightSave, coverUnsaved, invalidDates, isValid: isValid && !blocked, isLoaded }
 }

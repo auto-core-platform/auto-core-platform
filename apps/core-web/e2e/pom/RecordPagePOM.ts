@@ -29,7 +29,8 @@ export class RecordPagePOM {
 
   /** On a phone only the important facts stand there; "Mehr" opens the others. A wide screen has no such button. */
   async showAllFacts() {
-    const more = this.facts.locator('button[aria-expanded="false"]')
+    // "Ändern" has the state too, but controls no list.
+    const more = this.facts.locator('button[aria-controls][aria-expanded="false"]')
     await more.click()
     await expect(more).toHaveCount(0)
   }

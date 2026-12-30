@@ -29,6 +29,15 @@
     "gross": 0.54
   },
   {
+    "name": "half a cent in the line and the VAT added from rounded amounts (AUT-4439)",
+    "lines": [{ "id": "a", "quantity": 1.5, "unitPrice": 3.63, "taxRate": 19 }],
+    "lineNets": [5.45],
+    "net": 5.45,
+    "vat": [{ "rate": 19, "net": 5.45, "tax": 1.04 }],
+    "rounding": 0,
+    "gross": 6.49
+  },
+  {
     "name": "three decimal quantities",
     "lines": [
       { "id": "a", "quantity": 0.333, "unitPrice": 100, "taxRate": 20 },
