@@ -311,9 +311,9 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
       open_amount: null,
       loan_amount_missing: true,
     });
-    const statement = await get(`${valuePath(sold.saleId)}/statement`).expect(
-      422,
-    );
+    const statement = await get(
+      `${valuePath(sold.saleId)}/statement/pdf`,
+    ).expect(422);
     expect(statement.body.code).toBe(
       'VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN',
     );
