@@ -11,12 +11,10 @@ const SRC = join(__dirname, '..', '..')
 const RECORD_PAGES_TO_CONVERT = [
   'features/purchase-bills/components/PurchaseBillPageHeader.tsx',
   'pages/customers/CustomerDetail.tsx',
-  'pages/finance/credit-note-detail-page-content.tsx',
   'pages/inventory-counts/InventoryCountDetail.tsx',
   'pages/purchase-bills/PurchaseBillSummaryCard.tsx',
   'pages/purchase-orders/PurchaseOrderCreate.tsx',
   'pages/sales-orders/SalesOrderCreate.tsx',
-  'pages/sales/InvoiceDetailHeader.tsx',
   'pages/sales/InvoiceDraftHeader.tsx',
   'pages/sales/InvoiceDraftStatus.tsx',
   'pages/stock-transfers/StockTransferDetailHeader.tsx',

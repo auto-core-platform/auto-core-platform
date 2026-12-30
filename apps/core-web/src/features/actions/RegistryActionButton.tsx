@@ -29,7 +29,7 @@ function ActionButtonIcon<TRecord, TRunContext>({
   }
   return (
     <Icon
-      className={cn('mr-2 h-4 w-4 shrink-0', iconClassName, loading && 'animate-spin')}
+      className={cn('h-4 w-4 shrink-0', iconClassName, loading && 'animate-spin')}
       aria-hidden="true"
     />
   )
@@ -46,7 +46,7 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   label?: string
   /** Page icon when it differs from the registry icon (e.g. a close button of the same toggle action). */
   icon?: LucideIcon
-  /** Page icon size/spacing when it differs from the default `mr-2 h-4 w-4`, so the button keeps its width. */
+  /** Page icon look when it differs from the default `h-4 w-4`. The button itself keeps the distance to the text. */
   iconClassName?: string
   showIcon?: boolean
   /** Shows a spinner and disables the button while an async action is in flight. */

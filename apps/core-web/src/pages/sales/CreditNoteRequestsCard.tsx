@@ -2,8 +2,8 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { CreditNoteRequest } from '@/api/credit-note-requests'
 import { CreditNoteRequestSummary } from '@/components/finance/credit-note-request-summary'
+import { PageCard } from '@/components/page/PageCard'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency } from '@/lib/utils'
 
@@ -22,7 +22,7 @@ function RequestRow({ request }: { request: CreditNoteRequest }) {
   const { t } = useTranslation('finance')
   const state = requestState(request)
   return (
-    <li className="flex flex-col gap-2 rounded-md border px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+    <li className="space-y-1 py-2 first:pt-0 last:pb-0">
       <div className="min-w-0 space-y-1">
         <CreditNoteRequestSummary request={request} />
         {request.rejectionReason ? (
@@ -37,7 +37,7 @@ function RequestRow({ request }: { request: CreditNoteRequest }) {
           </Link>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+      <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium">{formatCurrency(Number(request.totalGross))}</span>
         <StatusBadge status={state.tone} label={t(`creditNotes.requests.status.${state.key}`)} />
       </div>
@@ -50,17 +50,12 @@ export function CreditNoteRequestsCard({ requests = [] }: { requests?: CreditNot
   const { t } = useTranslation('finance')
   if (requests.length === 0) return null
   return (
-    <Card data-testid="invoice-credit-note-requests">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('creditNotes.requests.cardTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul className="space-y-3">
-          {requests.map((request) => (
-            <RequestRow key={request.id} request={request} />
-          ))}
-        </ul>
-      </CardContent>
-    </Card>
+    <PageCard title={t('creditNotes.requests.cardTitle')} testId="invoice-credit-note-requests">
+      <ul className="divide-y">
+        {requests.map((request) => (
+          <RequestRow key={request.id} request={request} />
+        ))}
+      </ul>
+    </PageCard>
   )
 }

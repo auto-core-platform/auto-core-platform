@@ -8,6 +8,7 @@ import {
   VehiclePurchaseTaxBasis,
   VehicleSaleStatus,
 } from '@prisma/client';
+import { creditAfterLoan, splitLoan } from '../loan/vehicle-loan.split.js';
 
 export const TRADE_IN_REVALUATION_ERRORS = {
   CAR_SOLD: 'VEHICLE_TRADE_IN_CAR_SOLD',
@@ -115,13 +116,26 @@ export function loanSplit(
 ) {
   const open =
     purchase.loan ?? (purchase.loan_open ? declared(purchase) : null);
-  if (!open?.amount) return null;
+  const split = splitLoan(value, { loan: open });
+  if (!open || !split?.bankAmount) return null;
   return {
     bank: open.bank,
-    loan_amount: open.amount.toFixed(2),
-    to_bank: Prisma.Decimal.min(open.amount, value).toFixed(2),
-    remainder: value.sub(open.amount).toFixed(2),
+    loan_amount: split.bankAmount.toFixed(2),
+    to_bank: value.sub(split.customerShare).toFixed(2),
+    remainder: split.customerShare.sub(split.customerOwes).toFixed(2),
   };
+}
+
+/** AUT-4791: a recorded loan without an amount leaves the rest to pay unknown. */
+export function loanAmountMissing(
+  purchase: {
+    purchase_price: Prisma.Decimal;
+    loan: { amount: Prisma.Decimal | null } | null;
+  } | null,
+): boolean {
+  if (!purchase) return false;
+  const { purchase_price: value, loan } = purchase;
+  return creditAfterLoan(value, splitLoan(value, { loan })) === null;
 }
 
 function declared(purchase: {

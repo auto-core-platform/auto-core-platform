@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -12,6 +13,7 @@ const INVOICE_ID = 'inv-2946'
 const NOTE_ID = 'cn-2946'
 const ITEM_ID = 'item-2946'
 const SALE_ID = 'sale-2946'
+const TAKE_BACK = 'vehicleSale.reverse'
 const LINES = [{ originalItemId: ITEM_ID, remainingQuantity: '0.000', remainingNet: '0.00', remainingTax: '0.00', remainingGross: '0.00' }]
 
 const invoice = {
@@ -29,7 +31,7 @@ const invoice = {
   workshop_order_id: null,
   sales_order_id: null,
   customer: { id: 'cust-2946', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', company_name: null, email: null, phone: null },
-  items: [{ id: ITEM_ID, description: 'Peugeot 3008', quantity: '1', unit_price: '19900', tax_rate: '0', line_discount_type: null, line_discount_value: null, line_total: '19900', revenue_group_name: 'Vehicles' }],
+  items: [{ id: ITEM_ID, description: 'Peugeot 3008', quantity: '1', unit_price: '16583.33', tax_rate: '20', line_discount_type: null, line_discount_value: null, line_total: '16583.33', revenue_group_name: 'Vehicles' }],
 }
 
 const reversalStatus = (over: Record<string, unknown> = {}) => ({
@@ -115,9 +117,10 @@ for (const width of [1280, 375]) {
 
     const box = page.getByTestId('credit-note-vehicle-return-hint')
     await expect(box).toContainText('VS-2026-0001')
-    const button = page.getByRole('button', { name: h.action })
-    await expect(button).toBeVisible()
-    expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+    const record = new RecordPagePOM(page)
+    const button = await record.step(TAKE_BACK)
+    await expect(button).toHaveText(h.action)
+    if (width < 640) expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     await testInfo.attach(`vehicle-return-offered-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -128,7 +131,7 @@ for (const width of [1280, 375]) {
 
     await page.getByRole('button', { name: h.confirm }).click()
     await expect(page.getByTestId('credit-note-vehicle-return-done')).toContainText('VS-2026-0001')
-    await expect(page.getByRole('button', { name: h.action })).toHaveCount(0)
+    await record.expectNotOffered(TAKE_BACK)
     expect(reverseCalls).toBe(1)
     await testInfo.attach(`vehicle-return-done-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -143,7 +146,7 @@ test('WHEN the sale had a trade-in THEN the take-back dialog asks what happens t
     return route.fulfill({ json: reversalStatus({ status: 'REVERSED', eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_NOT_INVOICED' }) })
   })
   const h = deFinance.creditNotes.detail.vehicleReturn
-  await page.getByRole('button', { name: h.action }).click()
+  await new RecordPagePOM(page).run(TAKE_BACK)
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('radio', { name: h.tradeIn.keep })).toBeChecked()
   await expect(dialog.getByRole('radio', { name: h.tradeIn.return })).toBeDisabled()
@@ -161,7 +164,7 @@ test('WHEN the sale had a trade-in THEN the take-back dialog asks what happens t
 test('WHEN the vehicle was sold again THEN the action is blocked (EN)', async ({ page }, testInfo) => {
   await open(page, 'en', 375, { current: reversalStatus({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD' }) })
   await expect(page.getByTestId('credit-note-vehicle-return-blocked')).toHaveText(enFinance.creditNotes.detail.vehicleReturn.blocked.VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD)
-  await expect(page.getByRole('button', { name: enFinance.creditNotes.detail.vehicleReturn.action })).toHaveCount(0)
+  await new RecordPagePOM(page).expectNotOffered(TAKE_BACK)
   const box = page.getByTestId('credit-note-vehicle-return-hint')
   await showMidScreen(page, box)
   await testInfo.attach('vehicle-return-blocked-resold-en-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -171,7 +174,7 @@ test('WHEN ACCOUNTING opens a fully credited sale THEN the hint names sales and 
   await open(page, 'de', 375, { current: reversalStatus() }, 'ACCOUNTING')
   const h = deFinance.creditNotes.detail.vehicleReturn
   await expect(page.getByTestId('credit-note-vehicle-return-readonly')).toHaveText(h.readOnly)
-  await expect(page.getByRole('button', { name: h.action })).toHaveCount(0)
+  await new RecordPagePOM(page).expectNotOffered(TAKE_BACK)
   const box = page.getByTestId('credit-note-vehicle-return-hint')
   await showMidScreen(page, box)
   await testInfo.attach('vehicle-return-readonly-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -182,9 +185,11 @@ test('WHEN the reversal request fails THEN a translated error toast shows and th
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicle-sales/${SALE_ID}/reverse`), (route) =>
     route.fulfill({ status: 409, json: { code: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD', message: 'x' } }),
   )
-  await page.getByRole('button', { name: deFinance.creditNotes.detail.vehicleReturn.action }).click()
+  const record = new RecordPagePOM(page)
+  await record.run(TAKE_BACK)
   await page.getByRole('button', { name: deFinance.creditNotes.detail.vehicleReturn.confirm }).click()
   await expect(page.getByText('Das Fahrzeug gehört nicht mehr der Käuferin oder dem Käufer oder wurde weiterverkauft.').first()).toBeVisible()
   await expect(page.locator('body')).not.toContainText('VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD')
   await testInfo.attach('vehicle-return-error-toast-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await record.expectOffered(TAKE_BACK)
 })

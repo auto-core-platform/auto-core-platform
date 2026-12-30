@@ -21,6 +21,7 @@ import { TyreSetFormDialog } from './TyreSetFormDialog'
 import { tyreOwnerNotice } from './tyre-owner'
 import { TyreOwnerWarning } from './TyreOwnerWarning'
 import { TyreOutboundAssignment } from './TyreOutboundAssignment'
+import { TyreStoreAction } from './TyreStoreAction'
 import { TyreSwapAction } from './TyreSwapAction'
 import type { SwapOrder } from './use-tyre-swap'
 
@@ -28,7 +29,7 @@ type Props = {
   vehicleId?: string
   customerId?: string
   readOnly?: boolean
-  /** One line of the order page; without a stored set there is none. */
+  /** One line of the order page; a locked order without a set has none. */
   asRow?: boolean
   /** Work order of the Räderwechsel; set only while the order is open. */
   swapOrder?: SwapOrder
@@ -118,17 +119,25 @@ function TyreSetChips({ sets, readOnly = false, nameOtherOwner = false, setEditS
   )
 }
 
-/** One line of the order page; the sets are only looked at there. */
+/** One line of the order page; the sets are only looked at there. Without a stored set it offers "Räder einlagern". */
 function TyreSetsRow({ sets, swapOrder }: { sets: TyreSet[]; swapOrder?: SwapOrder }) {
   const { t } = useTranslation('inventory')
+  const canStore = canCreateTyreSet(useAccess()) && Boolean(swapOrder?.storable)
+  if (sets.length === 0 && !canStore) return null
+  const hasStoredSet = sets.some((set) => set.status === 'IN_STORAGE')
   return (
     <DocumentRow
       title={t('tyreStorage.summary.title')}
       info={<TyreSetChips sets={sets} readOnly setEditSet={() => undefined} />}
-      action={<TyreSwapAction order={swapOrder} sets={sets} />}
+      action={
+        <>
+          <TyreSwapAction order={swapOrder} sets={sets} />
+          <TyreStoreAction order={swapOrder} hasStoredSet={hasStoredSet} />
+        </>
+      }
       testId="order-tyre-storage-row"
     >
-      {swapOrder ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
+      {swapOrder && sets.length > 0 ? <TyreOutboundAssignment order={swapOrder} sets={sets} /> : null}
     </DocumentRow>
   )
 }
@@ -144,6 +153,7 @@ function usePermittedTyreSets(vehicleId: string | undefined, customerId: string 
   const { data, isLoading } = vehicleId ? byVehicle : byCustomer
   return {
     sets: data?.data ?? [],
+    loaded: Boolean(data),
     isLoading,
     hiddenWithoutRead: customerMode ? !canReadCustomerSets : !canReadVehicleSets,
   }
@@ -156,11 +166,12 @@ export function TyreSetsSummary({ asRow = false, ...props }: Props) {
   }, [])
 
   const { vehicleId, customerId, swapOrder } = props
-  const { sets, isLoading, hiddenWithoutRead } = usePermittedTyreSets(vehicleId, customerId)
+  const { sets, loaded, isLoading, hiddenWithoutRead } = usePermittedTyreSets(vehicleId, customerId)
 
   if (!vehicleId && !customerId) return null
   if (hiddenWithoutRead) return null
-  if (asRow) return sets.length > 0 ? <TyreSetsRow sets={sets} swapOrder={swapOrder} /> : null
+  // Until the sets are known, neither button of the row is right.
+  if (asRow) return loaded ? <TyreSetsRow sets={sets} swapOrder={swapOrder} /> : null
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.loading')}</p>
   }

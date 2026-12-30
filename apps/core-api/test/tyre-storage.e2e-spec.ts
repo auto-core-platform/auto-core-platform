@@ -103,6 +103,52 @@ describe('Tyre storage (e2e)', () => {
     });
   }
 
+  it('AUT-4181: keeps both axles searchable and stores an off-season wheel only when confirmed', async () => {
+    const staggeredVehicleId = await createPlateSearchVehicle('W-4181MB');
+    const wheels = ['FL', 'FR', 'RL', 'RR'].map((position) => ({
+      position,
+      treadMiddleMm: 6,
+      season: position === 'RL' ? 'SUMMER' : 'WINTER',
+      brand: position.startsWith('R') ? 'Michelin' : 'Conti',
+      size: position.startsWith('R') ? '225/50 R17' : '205/55 R16',
+    }));
+    const body = {
+      customerId,
+      vehicleId: staggeredVehicleId,
+      locationId: storageLocationId,
+      label: 'Staggered winter set',
+      season: 'WINTER',
+      wheels,
+    };
+    const post = (payload: object) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(payload);
+
+    const refused = await post(body).expect(422);
+    expect(refused.body.code).toBe('TYRE_WHEEL_SEASON_MISMATCH');
+
+    const stored = await post({ ...body, confirmSeasonMismatch: true }).expect(
+      201,
+    );
+    expect(stored.body).toMatchObject({
+      brand: 'Conti · Michelin',
+      dimension: '205/55 R16 · 225/50 R17',
+    });
+
+    for (const search of ['225/50', 'Michelin']) {
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets')
+        .query({ search, pageSize: 100 })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.data.map((row: { id: string }) => row.id)).toContain(
+        stored.body.id,
+      );
+    }
+  });
+
   async function labelsForVehicleSearch(
     vehicleSearch: string,
   ): Promise<string[]> {
@@ -1805,6 +1851,63 @@ describe('Tyre storage (e2e)', () => {
     expect(checkInCount).toBe(2);
   });
 
+  it('AUT-4176: the history names person, places and km, and records a Fach changed under Bearbeiten', async () => {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { firstName: 'Lukas', lastName: 'Lager' },
+    });
+    const auth = { Authorization: `Bearer ${authToken}` };
+    const createRes = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set(auth)
+      .send({ customerId, label: 'History', season: 'WINTER' })
+      .expect(201);
+    const setId = createRes.body.id;
+    await setAction(setId, 'check-in', {
+      locationId: storageLocationId,
+      binLabel: 'V-1',
+    }).expect(200);
+    await setAction(setId, 'move', {
+      locationId: storageLocation2Id,
+      binLabel: 'V-2',
+      odometer: 45300,
+    }).expect(200);
+    const patch = (body: object) =>
+      request(app.getHttpServer())
+        .patch(`/api/tyre-sets/${setId}`)
+        .set(auth)
+        .send(body)
+        .expect(200);
+    await patch({ binLabel: 'v-3' });
+    const res = await patch({ binLabel: 'V-3', label: 'History 2' });
+
+    const codes = await tenantPrisma.storageLocation.findMany({
+      where: {
+        tenant_id: tenantId,
+        id: { in: [storageLocationId, storageLocation2Id] },
+      },
+      select: { id: true, code: true },
+    });
+    const code = (id: string) => codes.find((row) => row.id === id)?.code;
+    const first = `${code(storageLocationId)} · V-1`;
+    const second = `${code(storageLocation2Id)} · V-2`;
+    const third = `${code(storageLocation2Id)} · V-3`;
+    expect(res.body.events).toHaveLength(3);
+    expect(res.body.events).toMatchObject([
+      { eventType: 'MOVED', fromPlace: second, toPlace: third },
+      {
+        eventType: 'MOVED',
+        fromPlace: first,
+        toPlace: second,
+        odometer: 45300,
+      },
+      { eventType: 'CHECK_IN', fromPlace: null, toPlace: first },
+    ]);
+    for (const event of res.body.events) {
+      expect(event.actorName).toBe('Lukas Lager');
+    }
+  });
+
   describe('one-transaction create (AUT-1128)', () => {
     const fourWheels = (extra: Record<string, unknown> = {}) =>
       (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
@@ -1858,9 +1961,9 @@ describe('Tyre storage (e2e)', () => {
         status: 'IN_STORAGE',
         locationId: storageLocationId,
         binLabel: 'A7',
-        brand: 'Front brand',
+        brand: 'Front brand · Rear brand',
         model: 'Alpin',
-        dimension: '225/45 R17',
+        dimension: '225/45 R17 · 245/40 R17',
       });
       expect(res.body.latestMeasurement.wheels).toHaveLength(4);
       const events = await tenantPrisma.tyreSetEvent.findMany({
@@ -2070,11 +2173,12 @@ describe('Tyre storage (e2e)', () => {
       label: string,
       setSiteId: string,
       id: string = randomUUID(),
+      number: string = testTyreSetNumber(),
     ) =>
       tenantPrisma.tyreSet.create({
         data: {
           id,
-          number: testTyreSetNumber(),
+          number,
           tenant_id: tenantId,
           customer_id: customerId,
           site_id: setSiteId,
@@ -2143,6 +2247,25 @@ describe('Tyre storage (e2e)', () => {
       }
     });
 
+    it('WHEN the set number is typed THEN TS-, short and bare forms resolve it and Cmd+K finds the code', async () => {
+      const set = await createSet(
+        'Resolve numbered',
+        siteId,
+        randomUUID(),
+        'TS-900036',
+      );
+      for (const code of ['TS-900036', 'ts900036', '900036']) {
+        const res = await resolve(code).expect(200);
+        expect(res.body.id).toBe(set.id);
+      }
+      const search = await request(app.getHttpServer())
+        .get('/api/search')
+        .query({ q: set.id.slice(0, 8).toUpperCase() })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(JSON.stringify(search.body)).toContain(set.id);
+    });
+
     it("answers 404 with one identical body for another tenant's set and an unauthorised site", async () => {
       const hidden = await createSet('Resolve hidden', branchSiteId);
       const missing = await resolve(randomUUID()).expect(404);
@@ -2155,14 +2278,21 @@ describe('Tyre storage (e2e)', () => {
     });
 
     it('resolves a set on another site the caller is authorised for', async () => {
-      const branchSet = await createSet('Resolve branch', branchSiteId);
+      const branchSet = await createSet(
+        'Resolve branch',
+        branchSiteId,
+        randomUUID(),
+        'TS-900037',
+      );
       await tenantPrisma.siteMembership.create({
         data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
       });
       try {
-        const res = await resolve(branchSet.id).expect(200);
-        expect(res.body.siteId).toBe(branchSiteId);
-        expect(res.body.siteName).toBe('Branch site');
+        for (const code of [branchSet.id, 'TS-900037']) {
+          const res = await resolve(code).expect(200);
+          expect(res.body.siteId).toBe(branchSiteId);
+          expect(res.body.siteName).toBe('Branch site');
+        }
       } finally {
         await tenantPrisma.siteMembership.deleteMany({
           where: {
@@ -3071,8 +3201,17 @@ describe('Tyre storage (e2e)', () => {
       expect(lines).toHaveLength(1);
       expect(lines[0]).toMatchObject({
         type: 'FEE',
-        description: 'Einlagerung Winterräder',
+        description: expect.stringMatching(
+          /^Einlagerung Winterräder, Sommer \d{4}$/,
+        ),
       });
+      // AUT-4195: the order had no task, so the fee brought its own.
+      expect(
+        await tenantPrisma.workshopTask.findMany({
+          where: { tenant_id: tenantId, workshop_order_id: order.id },
+          select: { title: true },
+        }),
+      ).toEqual([{ title: 'Reifeneinlagerung' }]);
       expect(Number(lines[0].unit_price)).toBe(45);
       expect(Number(lines[0].quantity)).toBe(1);
       expect(await feeOpenIds()).not.toContain(setId);

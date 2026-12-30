@@ -263,6 +263,68 @@ describe('TyreSetsSummary Räderwechsel (AUT-2097)', () => {
   })
 })
 
+describe('TyreSetsSummary order row: Räder einlagern (AUT-4183)', () => {
+  const order = { id: 'order-1', customerId: 'cust-1', vehicleId: 'veh-1', odometer: 88000, storable: true }
+  const store = () => screen.queryByRole('button', { name: deInventory.tyreStorage.summary.storeWheels })
+  const serve = (data: object[]) => mocks.fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data }) })
+  const renderRow = (swapOrder: object = order, search = '') => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    return render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/start${search}`]}>
+          <TyreSetsSummary vehicleId="veh-1" readOnly asRow swapOrder={swapOrder as never} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 100))
+
+  it('offers Räder einlagern on an open order without any set and opens the dialog for customer and vehicle', async () => {
+    serve([])
+    renderRow()
+    fireEvent.click(await screen.findByRole('button', { name: deInventory.tyreStorage.summary.storeWheels }))
+    expect(screen.getByTestId('einlagern-flow')).toHaveAttribute('data-customer-id', 'cust-1')
+    expect(screen.getByTestId('einlagern-flow')).toHaveAttribute('data-vehicle-id', 'veh-1')
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('offers it beside a set that is on the vehicle, and Räderwechsel instead once one is stored', async () => {
+    serve([summerSet])
+    const { unmount } = renderRow()
+    expect(await screen.findByRole('button', { name: deInventory.tyreStorage.summary.storeWheels })).toBeInTheDocument()
+    unmount()
+    serve([winterSet])
+    renderRow()
+    await screen.findByRole('button', { name: deInventory.tyreStorage.swap.open })
+    expect(store()).toBeNull()
+  })
+
+  it('opens the dialog from ?action=tyreSet.storeForOrder (Cmd+K)', async () => {
+    serve([])
+    renderRow(order, '?action=tyreSet.storeForOrder')
+    expect(await screen.findByTestId('einlagern-flow')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['a completed or billed order', 'ADMIN', { ...order, storable: false }],
+    ['TECH', 'TECH', order],
+    ['ACCOUNTING', 'ACCOUNTING', order],
+  ] as const)('shows no empty row for %s', async (_name, role, swapOrder) => {
+    mocks.role = role
+    serve([])
+    renderRow(swapOrder)
+    await settled()
+    expect(screen.queryByTestId('order-tyre-storage-row')).not.toBeInTheDocument()
+  })
+
+  it('shows no button while the sets are unknown (loading or failed)', async () => {
+    mocks.fetchWithAuth.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    renderRow()
+    await settled()
+    expect(store()).toBeNull()
+  })
+})
+
 describe('TyreSetsSummary other owner (AUT-3638)', () => {
   const previousSet = { ...winterSet, customerName: 'Johanna Huber', otherHolder: true }
   const serve = (set: object) => mocks.fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [set] }) })

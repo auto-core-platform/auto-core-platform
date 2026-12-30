@@ -77,7 +77,7 @@ function ManualCodeForm({ disabled, focusOnMount, onSubmit }: { disabled: boolea
       <Input
         id={inputId}
         ref={inputRef}
-        className="min-h-11 flex-1 font-mono uppercase text-base"
+        className="min-h-11 flex-1 font-mono uppercase text-base placeholder:normal-case"
         value={value}
         maxLength={64}
         autoComplete="off"

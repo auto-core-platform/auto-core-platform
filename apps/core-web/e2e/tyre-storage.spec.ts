@@ -753,6 +753,45 @@ test.describe('Reifenlager', () => {
     expect(flowErrors).toEqual([])
   })
 
+  test('AUT-4181: WHEN a set with a staggered fitment and a summer wheel is stored again THEN both axles show and the dialog asks before saving', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    const checkIns = await mockBinCheckIn(page, { occupied: false })
+    for (const [path, body] of [['/api/me/sites', []], ['/api/saved-views', []], ['/api/tyre-sets/settings', {}], ['/api/tyre-sets/by-vehicle/veh-1', { data: [] }], ['/api/tyre-sets/tyre-set-1/tyre-measurements/media', []]] as const) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+    }
+    const staggered = {
+      ...mockTyreSet,
+      status: 'RETURNED',
+      locationId: null,
+      brand: 'Conti · Michelin',
+      dimension: '205/55 R16 · 225/50 R17',
+      latestMeasurement: {
+        ...measurement,
+        wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: wheel.position === 'RL' ? 'SUMMER' : 'WINTER' })),
+      },
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) => route.fulfill({ json: staggered }))
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByTestId('tyre-set-axle-spec')).toHaveText('VA Conti 205/55 R16 · HA Michelin 225/50 R17')
+    await expect(page.getByTestId('tyre-set-season-mismatch')).toBeVisible()
+    await expectNoPageScroll(page)
+
+    const dialog = await openReEinlagernWithBin(page, 'R-07')
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    const question = page.getByRole('alertdialog', { name: deWorkshop.tyreReport.seasonMismatch.title })
+    await expect(question).toBeVisible()
+    expect(checkIns).toHaveLength(0)
+    await testInfo.attach('aut-4181-season-mismatch-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await question.getByRole('button', { name: deWorkshop.tyreReport.seasonMismatch.keep }).click()
+    await expect.poll(() => checkIns.length).toBe(1)
+    expect(checkIns[0]).toMatchObject({ confirmSeasonMismatch: true })
+    expect(flowErrors).toEqual([])
+  })
+
   test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
     let checkedIn = false

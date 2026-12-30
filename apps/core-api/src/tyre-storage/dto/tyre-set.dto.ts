@@ -160,6 +160,14 @@ export class CreateTyreSetDto {
   wheels?: CreateTyreWheelDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
+
+  @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
     description: 'Weight class for the readings; defaults to UP_TO_3500_KG.',
   })
@@ -313,6 +321,14 @@ export class TyreSetLocationActionDto {
   wheels?: CreateTyreWheelDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
+
+  @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
     description:
       'Weight class for the recorded readings; defaults to UP_TO_3500_KG.',
@@ -396,6 +412,27 @@ export class TyreSetEventResponseDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   note!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Staff member who recorded the event.',
+  })
+  actorName?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Rack and Fach the set left, e.g. "RL-A · V-1".',
+  })
+  fromPlace?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Rack and Fach the set reached, or where it was inspected.',
+  })
+  toPlace?: string | null;
 
   @ApiPropertyOptional({
     type: String,

@@ -1,8 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Access } from '@/access/access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import InvoiceDetailPage from './InvoiceDetailPage'
@@ -10,7 +9,10 @@ import { deSales } from '@/test/de-sales'
 import * as salesApi from '@/api/sales'
 import type { Invoice, InvoiceItem } from '@/api/types'
 import { formatCurrency } from '@/lib/utils'
-import { formatDateShort } from '@/lib/format'
+import { formatDateShort, formatPercent } from '@/lib/format'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import deFinance from '../../../../../locales/de/finance.json'
+import { findPageStep, runPageStep } from '@/test/page-steps'
 
 const detail = deSales.invoices.detail
 
@@ -25,7 +27,7 @@ const settlementArgs: (string | undefined)[] = []
 vi.mock('@/hooks/usePdfDownload', () => ({
   usePdfDownload: () => ({ download: vi.fn(), isLoading: false, isDownloading: false }),
 }))
-vi.mock('@/api/sales')
+vi.mock('@/api/sales', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/sales')>()), useInvoice: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockRole) }))
 vi.mock('@/api/useCreditNotes', () => ({
   useInvoiceCreditContext: (invoiceId: string) => {
@@ -42,21 +44,12 @@ vi.mock('@/api/workshop', () => ({
 vi.mock('@/api/invoices', () => ({
   fetchInvoicePdfGenerationError: vi.fn().mockResolvedValue(null),
 }))
-vi.mock('@/api/useInvoiceSettlement', () => ({
+vi.mock('@/api/useInvoiceSettlement', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/useInvoiceSettlement')>()),
   useInvoiceSettlement: (invoiceId?: string) => {
     settlementArgs.push(invoiceId)
     return { data: mockSettlement }
   },
-}))
-vi.mock('@/components/finance/InvoiceSettlementActions', () => ({
-  InvoiceSettlementActions: (props: { access: Access }) => (
-    <div data-testid="settlement-actions">{JSON.stringify({ ...props, access: props.access.permissionsVersion })}</div>
-  ),
-}))
-vi.mock('@/components/finance/InvoiceSettlementPanel', () => ({
-  InvoiceSettlementPanel: (props: object) => (
-    <div data-testid="settlement-panel">{JSON.stringify(props)}</div>
-  ),
 }))
 vi.mock('@/components/finance/create-credit-note-dialog-content', () => ({
   CreateCreditNoteDialog: (props: {
@@ -132,6 +125,7 @@ function makeCreditNote(overrides: Record<string, unknown> = {}) {
 function setInvoiceQuery(query: { data?: Invoice; isLoading?: boolean; isError?: boolean; error?: unknown }) {
   asMock(salesApi.useInvoice).mockReturnValue({
     data: undefined,
+    isPending: Boolean(query.isLoading),
     isLoading: false,
     isError: false,
     error: null,
@@ -154,15 +148,22 @@ function renderPage(invoice?: Invoice) {
   )
 }
 
-function totalsValue(label: string) {
-  return screen.getByText(label, { selector: 'span' }).nextSibling
+/** The amount of a line of the totals bar. */
+function totalsValue(id: 'net' | 'tax' | 'gross') {
+  return screen.getByTestId(`invoice-total-${id}`).querySelector('dd')?.textContent
 }
 
+/** The value behind a label of a card. */
+function factValue(card: string, label: string) {
+  return within(screen.getByTestId(card)).getByText(label).nextSibling?.textContent
+}
+
+/** Every row under the column titles, the heading of a group with its sum included. */
 function bodyRows() {
-  const [, body] = screen.getAllByRole('rowgroup')
-  return within(body)
-    .getAllByRole('row')
-    .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
+  const [, ...bodies] = within(screen.getByRole('table')).getAllByRole('rowgroup')
+  return bodies.flatMap((body) =>
+    [...body.querySelectorAll('tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent)),
+  )
 }
 
 beforeEach(() => {
@@ -181,17 +182,15 @@ afterEach(() => {
 })
 
 describe('InvoiceDetailPage characterization: tables (AUT-659)', () => {
-  // Regression guard: every table of the invoice detail must come from the ui/table primitives (scroll region).
-  it('WHEN the invoice detail renders THEN no raw table remains and all lines are still shown', () => {
+  // Regression guard: the lines come from the table of the page kit, which turns into cards instead of scrolling sideways.
+  it('WHEN the invoice detail renders THEN there is one table with all lines, inside its own frame', () => {
     const { container } = renderPage(
       makeInvoice({ items: [makeItem({ id: 'a', description: 'Labour' }), makeItem({ id: 'b', description: 'Oil filter' })] }),
     )
 
     const tables = [...container.querySelectorAll('table')]
-    expect(tables.length).toBeGreaterThan(0)
-    for (const table of tables) {
-      expect(table.closest('[role="region"]'), 'table outside the ui/table scroll region').not.toBeNull()
-    }
+    expect(tables).toHaveLength(1)
+    expect(tables[0].parentElement).toHaveClass('@container/table', 'overflow-hidden')
     expect(screen.getByText('Labour')).toBeInTheDocument()
     expect(screen.getByText('Oil filter')).toBeInTheDocument()
   })
@@ -202,7 +201,7 @@ describe('InvoiceDetailPage characterization: load states', () => {
   it('WHEN the invoice detail is loading THEN a Skeleton is shown instead of the loading text', async () => {
     setInvoiceQuery({ isLoading: true })
     const { container } = renderPage()
-    expect(await screen.findByRole('status')).toHaveTextContent(detail.loading)
+    expect(await screen.findByRole('status')).toHaveAttribute('aria-busy', 'true')
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
   })
@@ -216,7 +215,7 @@ describe('InvoiceDetailPage characterization: load states', () => {
   it('shows the load-failed fallback for other errors', () => {
     setInvoiceQuery({ isError: true, error: 'boom' })
     renderPage()
-    expect(screen.getByText(deSales.errors.loadFailed)).toBeInTheDocument()
+    expect(screen.getByText(detail.loadFailed)).toBeInTheDocument()
     expect(screen.queryByText(detail.notFound)).not.toBeInTheDocument()
   })
 
@@ -240,7 +239,8 @@ describe('InvoiceDetailPage characterization: header and info', () => {
     expect(screen.getByText(detail.invoiceInfo)).toBeInTheDocument()
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     // Invoice date and, without stored supply dates, the supply date fallback.
-    expect(screen.getAllByText(formatDateShort('2026-01-15T00:00:00.000Z'))).toHaveLength(2)
+    expect(factValue('invoice-data', detail.date)).toBe('15.01.2026')
+    expect(factValue('invoice-data', detail.supplyDate)).toBe('15.01.2026')
     expect(screen.getByText(formatDateShort('2026-01-29T00:00:00.000Z'))).toBeInTheDocument()
   })
 
@@ -251,15 +251,17 @@ describe('InvoiceDetailPage characterization: header and info', () => {
         supply_date_to: '2026-01-09T00:00:00.000Z',
       }),
     )
-    expect(screen.getByText(detail.supplyDate)).toBeInTheDocument()
-    expect(
-      screen.getByText(`${formatDateShort('2026-01-02T00:00:00.000Z')} – ${formatDateShort('2026-01-09T00:00:00.000Z')}`),
-    ).toBeInTheDocument()
+    expect(factValue('invoice-data', detail.supplyDate)).toBe('02.01. – 09.01.2026')
+  })
+
+  it('names both years of a supply period over New Year', () => {
+    renderPage(makeInvoice({ supply_date_from: '2025-12-29T00:00:00.000Z', supply_date_to: '2026-01-09T00:00:00.000Z' }))
+    expect(factValue('invoice-data', detail.supplyDate)).toBe('29.12.2025 – 09.01.2026')
   })
 
   it('shows a single stored supply date once', () => {
     renderPage(makeInvoice({ supply_date_from: '2026-01-02T00:00:00.000Z', supply_date_to: '2026-01-02T00:00:00.000Z' }))
-    expect(screen.getByText(formatDateShort('2026-01-02T00:00:00.000Z'))).toBeInTheDocument()
+    expect(factValue('invoice-data', detail.supplyDate)).toBe('02.01.2026')
   })
 
   it('names a company by its company name', () => {
@@ -282,8 +284,10 @@ describe('InvoiceDetailPage characterization: header and info', () => {
   })
 })
 
+const CREATE_CREDIT_NOTE = ENTITY_ACTION_IDS.invoiceCreateCreditNote
+
 describe('InvoiceDetailPage characterization: credit notes', () => {
-  it('lets an owner open the credit note dialog and navigates to the created note', () => {
+  it('lets an owner open the credit note dialog and navigates to the created note', async () => {
     renderPage(makeInvoice())
     expect(creditContextArgs.every((arg) => arg === 'inv-1')).toBe(true)
     const dialog = screen.getByTestId('credit-note-dialog')
@@ -291,46 +295,46 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
     expect(dialog).toHaveAttribute('data-invoice', 'inv-1')
     expect(screen.queryByText(detail.creditNoteGuidance)).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: detail.creditNote }))
-    expect(screen.getByTestId('credit-note-dialog')).toHaveAttribute('data-open', 'true')
+    await runPageStep(CREATE_CREDIT_NOTE)
+    await waitFor(() => expect(screen.getByTestId('credit-note-dialog')).toHaveAttribute('data-open', 'true'))
 
     fireEvent.click(screen.getByRole('button', { name: 'stub-created' }))
     expect(screen.getByText('Credit note page')).toBeInTheDocument()
   })
 
-  it.each(['ISSUED', 'PAID'] as const)('offers a credit note on a %s invoice', (status) => {
+  it.each(['ISSUED', 'PAID'] as const)('offers a credit note on a %s invoice', async (status) => {
     renderPage(makeInvoice({ status }))
-    expect(screen.getByRole('button', { name: detail.creditNote })).toBeInTheDocument()
+    expect(await findPageStep(CREATE_CREDIT_NOTE)).toBeInTheDocument()
   })
 
-  it('shows guidance instead of the action to a role that cannot manage credit notes', () => {
+  it('shows guidance instead of the action to a role that cannot manage credit notes', async () => {
     mockRole = null
     renderPage(makeInvoice())
     expect(creditContextArgs.every((arg) => arg === '')).toBe(true)
     expect(screen.getByText(detail.creditNoteGuidance)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: detail.creditNote })).not.toBeInTheDocument()
+    expect(await findPageStep(CREATE_CREDIT_NOTE)).toBeNull()
     expect(screen.queryByTestId('credit-note-dialog')).not.toBeInTheDocument()
   })
 
-  it('offers neither action nor guidance on a non-eligible invoice', () => {
+  it('offers neither action nor guidance on a non-eligible invoice', async () => {
     mockRole = null
     renderPage(makeInvoice({ status: 'DRAFT' }))
     expect(screen.queryByText(detail.creditNoteGuidance)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: detail.creditNote })).not.toBeInTheDocument()
+    expect(await findPageStep(CREATE_CREDIT_NOTE)).toBeNull()
   })
 
-  it('hides the action and shows the coverage badge on a fully credited invoice', () => {
+  it('hides the action and shows the coverage badge on a fully credited invoice', async () => {
     mockCreditContext = { creditNotes: [], remainingLines: [], coverageStatus: 'FULLY_CREDITED' }
     renderPage(makeInvoice())
     expect(screen.getByText(detail.creditFully)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: detail.creditNote })).not.toBeInTheDocument()
+    expect(await findPageStep(CREATE_CREDIT_NOTE)).toBeNull()
   })
 
-  it('keeps the action and shows the partial badge on a partially credited invoice', () => {
+  it('keeps the action and shows the partial badge on a partially credited invoice', async () => {
     mockCreditContext = { creditNotes: [], remainingLines: [], coverageStatus: 'PARTIALLY_CREDITED' }
     renderPage(makeInvoice())
     expect(screen.getByText(detail.creditPartially)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: detail.creditNote })).toBeInTheDocument()
+    expect(await findPageStep(CREATE_CREDIT_NOTE)).toBeInTheDocument()
   })
 
   it('shows no coverage badge and no related card without credit notes', () => {
@@ -366,50 +370,53 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
 })
 
 describe('InvoiceDetailPage characterization: settlement', () => {
-  it.each(['ISSUED', 'PAID'] as const)('shows settlement actions and panel on a %s workshop invoice', (status) => {
-    mockSettlement = { payment: { id: 'pay-1' }, rksvMode: 'ACTIVE', siteTimezone: 'Europe/Vienna' }
-    mockRole = null
-    renderPage(makeInvoice({ status, workshop_order_id: 'wo-1' }))
-    expect(settlementArgs.every((arg) => arg === 'inv-1')).toBe(true)
-    expect(JSON.parse(screen.getByTestId('settlement-actions').textContent ?? '')).toEqual({
-      invoiceId: 'inv-1',
-      invoiceStatus: status,
-      access: accessForRole(mockRole).permissionsVersion,
-      siteId: null,
-    })
-    expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '')).toEqual({
-      outstanding: 120,
-      payment: { id: 'pay-1' },
-      rksvMode: 'ACTIVE',
-      siteTimezone: 'Europe/Vienna',
-    })
-  })
+  const card = () => screen.getByTestId('invoice-payment-card')
+  const cashAmount = () => within(card()).getByLabelText(deFinance.settlement.transfer.amount)
+  const paid = { id: 'pay-1', idempotencyKey: 'k', status: 'SETTLED', method: 'CASH', amount: '120.00', currency: 'EUR', externalReceiptNumber: 'K-1', externalReceiptDate: '2026-01-15', fiscalReceipts: [] }
 
-  it('passes the API outstanding amount (not the invoice gross) to the settlement panel after a partial credit note', () => {
-    mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '100.00' }
-    mockRole = null
+  it('offers cash and card on an issued workshop invoice', () => {
+    mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', siteTimezone: 'Europe/Vienna', outstanding: '120.00' }
     renderPage(makeInvoice({ status: 'ISSUED', workshop_order_id: 'wo-1' }))
-    expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '').outstanding).toBe(100)
+    expect(settlementArgs.every((arg) => arg === 'inv-1')).toBe(true)
+    expect(cashAmount()).toHaveValue('120,00')
   })
 
-  it('hides settlement on a draft invoice', () => {
+  it('shows the payment of a paid workshop invoice', () => {
+    mockSettlement = {
+      payment: paid,
+      bankPayments: [{ id: 'pay-1', method: 'CASH', status: 'SETTLED', amount: '120.00', currency: 'EUR', bookingDate: '2026-01-15', reference: null, manual: false }],
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE', siteTimezone: 'Europe/Vienna', outstanding: '0.00',
+    }
+    renderPage(makeInvoice({ status: 'PAID', workshop_order_id: 'wo-1' }))
+    expect(settlementArgs.every((arg) => arg === 'inv-1')).toBe(true)
+    expect(within(card()).getByTestId('settlement-payment-details')).toHaveTextContent('Kassenbeleg K-1 vom 15.01.2026')
+    expect(within(card()).queryByLabelText(deFinance.settlement.transfer.amount)).not.toBeInTheDocument()
+  })
+
+  it('fills in the API outstanding amount (not the invoice gross) after a partial credit note', () => {
+    mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '100.00' }
+    renderPage(makeInvoice({ status: 'ISSUED', workshop_order_id: 'wo-1' }))
+    expect(cashAmount()).toHaveValue('100,00')
+  })
+
+  it('hides the payment card on a draft invoice', () => {
+    mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '120.00' }
     renderPage(makeInvoice({ status: 'DRAFT', workshop_order_id: 'wo-1' }))
-    expect(screen.queryByTestId('settlement-actions')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('settlement-panel')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('invoice-payment-card')).not.toBeInTheDocument()
   })
 
-  it('shows settlement actions on a finalized invoice without a workshop order (sales order, counter sale)', () => {
-    mockSettlement = { payment: null, rksvMode: 'ACTIVE', siteTimezone: 'Europe/Vienna' }
+  it('offers cash and card on a finalized invoice without a workshop order (sales order, counter sale)', () => {
+    mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', siteTimezone: 'Europe/Vienna', outstanding: '120.00' }
     renderPage(makeInvoice({ status: 'FINALIZED', workshop_order_id: null, sales_order_id: 'so-1' }))
-    expect(screen.getByTestId('settlement-actions')).toBeInTheDocument()
-    expect(screen.getByTestId('settlement-panel')).toBeInTheDocument()
+    expect(cashAmount()).toHaveValue('120,00')
   })
 })
 
 describe('InvoiceDetailPage characterization: line items', () => {
-  it('shows the empty row without items', () => {
+  it('says that there are no lines', () => {
     renderPage(makeInvoice({ workshop_order_id: 'wo-1' }))
-    expect(bodyRows()).toEqual([[detail.noLineItems]])
+    expect(screen.getByText(detail.noLineItems)).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('renders each line with quantity, remaining, price, discount, tax and net', () => {
@@ -432,12 +439,12 @@ describe('InvoiceDetailPage characterization: line items', () => {
     )
     expect(workshopOrderArgs.every((arg) => arg === '')).toBe(true)
     expect(bodyRows()).toEqual([
-      ['Plain', '2', '1,5', formatCurrency(10), '—', '20%', formatCurrency(20)],
-      ['Percent', '1,5', '—', formatCurrency(100), '12.5%', '10%', formatCurrency(131.25)],
-      ['Capped', '1', '—', formatCurrency(40), '100%', '0%', formatCurrency(0)],
-      ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, '20%', formatCurrency(35)],
-      ['Zero', '1', '—', formatCurrency(40), '—', '20%', formatCurrency(40)],
-      ['Broken', '0', '—', formatCurrency(0), '—', '20%', formatCurrency(0)],
+      ['Plain', '2', '1,5 ', formatCurrency(10), '—', formatPercent(20), formatCurrency(20)],
+      ['Percent', '1,5', '—', formatCurrency(100), formatPercent(12.5), formatPercent(10), formatCurrency(131.25)],
+      ['Capped', '1', '—', formatCurrency(40), formatPercent(100), formatPercent(0), formatCurrency(0)],
+      ['Flat', '1', '—', formatCurrency(40), `-${formatCurrency(5)}`, formatPercent(20), formatCurrency(35)],
+      ['Zero', '1', '—', formatCurrency(40), '—', formatPercent(20), formatCurrency(40)],
+      ['Broken', '0', '—', formatCurrency(0), '—', formatPercent(20), formatCurrency(0)],
     ])
   })
 })
@@ -450,22 +457,20 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
     makeItem({ id: 'd', description: 'Wiper', quantity: '1', unit_price: '15' }),
   ]
 
-  // Regression: the task-group rows were a text row while the workshop order loaded.
-  it('asks for the workshop order and shows skeleton rows while it loads', async () => {
+  // Regression: the lines were a text while the workshop order loaded.
+  it('asks for the workshop order and shows a skeleton while it loads', () => {
     mockWorkshop = { data: undefined, isLoading: true, error: null }
     const { container } = renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems }))
     expect(workshopOrderArgs.every((arg) => arg === 'wo-1')).toBe(true)
-    await screen.findByRole('status')
-    expect(container.querySelectorAll('tbody .animate-pulse').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('shows a failure row and the ungrouped lines when the workshop order fails', () => {
+  it('shows a notice and the ungrouped lines when the workshop order fails', () => {
     mockWorkshop = { data: undefined, isLoading: false, error: new Error('nope') }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(0, 1) }))
-    expect(bodyRows()).toEqual([
-      [detail.taskGroupsFailed],
-      ['Labour', '2', '—', formatCurrency(50), '—', '20%', formatCurrency(100)],
-    ])
+    expect(screen.getByText(detail.taskGroupsFailed)).toBeInTheDocument()
+    expect(bodyRows()).toEqual([['Labour', '2', formatCurrency(50), formatPercent(20), formatCurrency(100)]])
   })
 
   it('groups lines under matching tasks, once per line, and collects leftovers', () => {
@@ -491,46 +496,46 @@ describe('InvoiceDetailPage characterization: workshop task groups', () => {
     }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems }))
     expect(bodyRows()).toEqual([
-      ['Aufgabe: Service'],
-      ['Labour', '2', '—', formatCurrency(50), '—', '20%', formatCurrency(100)],
-      ['Oil', '1', '—', formatCurrency(20), '—', '20%', formatCurrency(20)],
-      [detail.taskSubtotal, formatCurrency(120)],
-      ['Aufgabe: Second oil'],
-      ['Oil', '1', '—', formatCurrency(20), '—', '20%', formatCurrency(20)],
-      [detail.taskSubtotal, formatCurrency(20)],
-      [`Aufgabe: ${detail.additionalItems}`],
-      ['Wiper', '1', '—', formatCurrency(15), '—', '20%', formatCurrency(15)],
-      [detail.taskSubtotal, formatCurrency(15)],
+      ['Service', formatCurrency(120)],
+      ['Labour', '2', formatCurrency(50), formatPercent(20), formatCurrency(100)],
+      ['Oil', '1', formatCurrency(20), formatPercent(20), formatCurrency(20)],
+      ['Second oil', formatCurrency(20)],
+      ['Oil', '1', formatCurrency(20), formatPercent(20), formatCurrency(20)],
+      [detail.additionalItems, formatCurrency(15)],
+      ['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)],
     ])
+    expect(screen.getByLabelText(`${detail.taskSubtotal}: ${formatCurrency(120)}`, { normalizer: (text) => text })).toBeInTheDocument()
   })
 
-  it('puts every line under additional items when tasks exist but none match', () => {
+  it('names the only task without a sum, which would repeat the total', () => {
+    mockWorkshop = {
+      isLoading: false,
+      error: null,
+      data: { id: 'wo-1', tasks: [{ id: 't1', title: 'Service', lineItems: [{ description: 'Wiper', qty: 1, unitPrice: 15 }] }] },
+    }
+    renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
+    expect(bodyRows()).toEqual([['Service'], ['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
+  })
+
+  it('needs no heading when tasks exist but none match', () => {
     mockWorkshop = {
       isLoading: false,
       error: null,
       data: { id: 'wo-1', tasks: [{ id: 't1', title: 'Other', lineItems: [{ description: 'X', qty: 1, unitPrice: 1 }] }] },
     }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()).toEqual([
-      [`Aufgabe: ${detail.additionalItems}`],
-      ['Wiper', '1', '—', formatCurrency(15), '—', '20%', formatCurrency(15)],
-      [detail.taskSubtotal, formatCurrency(15)],
-    ])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 
-  it('falls back to one workshop group when the order has no tasks', () => {
+  it('needs no heading when the order has no tasks', () => {
     mockWorkshop = { isLoading: false, error: null, data: { id: 'wo-1', tasks: [] } }
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()).toEqual([
-      [`Aufgabe: ${detail.workshopTasks}`],
-      ['Wiper', '1', '—', formatCurrency(15), '—', '20%', formatCurrency(15)],
-      [detail.taskSubtotal, formatCurrency(15)],
-    ])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 
-  it('falls back to one workshop group when the order has no data', () => {
+  it('needs no heading when the order has no data', () => {
     renderPage(makeInvoice({ workshop_order_id: 'wo-1', items: workshopItems.slice(3) }))
-    expect(bodyRows()[0]).toEqual([`Aufgabe: ${detail.workshopTasks}`])
+    expect(bodyRows()).toEqual([['Wiper', '1', formatCurrency(15), formatPercent(20), formatCurrency(15)]])
   })
 })
 
@@ -548,10 +553,10 @@ describe('InvoiceDetailPage characterization: totals', () => {
         ],
       }),
     )
-    expect(totalsValue(detail.totals.net)?.textContent).toBe(formatCurrency(80))
-    expect(totalsValue(detail.totals.tax)?.textContent).toBe(formatCurrency(16))
-    expect(totalsValue(detail.totals.totalSavings)?.textContent).toBe(`-${formatCurrency(15)}`)
-    expect(totalsValue(detail.totals.total)?.textContent).toBe(formatCurrency(96))
+    expect(totalsValue('net')).toBe(formatCurrency(80))
+    expect(totalsValue('tax')).toBe(formatCurrency(16))
+    expect(factValue('invoice-data', detail.totals.totalSavings)).toBe(formatCurrency(-15))
+    expect(totalsValue('gross')).toBe(formatCurrency(96))
   })
 
   const discounted = (rates: { rate: string; amount: string }[]) =>
@@ -580,19 +585,17 @@ describe('InvoiceDetailPage characterization: totals', () => {
     renderPage(discounted([{ rate: '20.00', amount: '33.33' }]))
 
     expect(bodyRows()[0].at(-1)).toBe(formatCurrency(75))
-    expect(totalsValue(detail.totals.subtotal)?.textContent).toBe(formatCurrency(521.03))
-    expect(totalsValue(detail.totals.invoiceDiscount)?.textContent).toBe(formatCurrency(-33.33))
-    expect(totalsValue(detail.totals.net)?.textContent).toBe(formatCurrency(487.7))
+    expect(factValue('invoice-amounts', detail.totals.subtotal)).toBe(formatCurrency(521.03))
+    expect(factValue('invoice-amounts', detail.totals.invoiceDiscount)).toBe(formatCurrency(-33.33))
+    expect(totalsValue('net')).toBe(formatCurrency(487.7))
     expect(screen.queryByText(detail.totals.totalSavings)).not.toBeInTheDocument()
   })
 
-  it('WHEN the invoice discount spans two VAT rates THEN each VAT row names its share (AUT-3334)', () => {
+  it('WHEN the invoice discount spans two VAT rates THEN the share of each rate is named (AUT-3334)', () => {
     renderPage(discounted([{ rate: '10.00', amount: '28.53' }, { rate: '20.00', amount: '4.80' }]))
 
-    const rows = screen.getAllByText(/% USt \(Netto/).map((row) => row.textContent?.replace(/\s/g, ' '))
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toContain(`Rabatt ${formatCurrency(-28.53).replace(/\s/g, ' ')}`)
-    expect(rows[1]).toContain(`Rabatt ${formatCurrency(-4.8).replace(/\s/g, ' ')}`)
+    expect(factValue('invoice-amounts', 'davon auf 10 % USt')).toBe(formatCurrency(-28.53))
+    expect(factValue('invoice-amounts', 'davon auf 20 % USt')).toBe(formatCurrency(-4.8))
   })
 
   it('counts a global percentage discount on the subtotal after line discounts', () => {
@@ -603,7 +606,7 @@ describe('InvoiceDetailPage characterization: totals', () => {
         items: [makeItem({ quantity: '1', unit_price: '100', net_amount: '40.00', line_discount_type: 'FLAT_AMOUNT', line_discount_value: '20' })],
       }),
     )
-    expect(totalsValue(detail.totals.totalSavings)?.textContent).toBe(`-${formatCurrency(60)}`)
+    expect(factValue('invoice-data', detail.totals.totalSavings)).toBe(formatCurrency(-60))
   })
 
   it('hides savings without discounts', () => {
@@ -622,14 +625,14 @@ describe('InvoiceDetailPage characterization: totals', () => {
         items: [makeItem()],
       }),
     )
-    expect(totalsValue(detail.totals.total)?.textContent).toBe(formatCurrency(120))
+    expect(totalsValue('gross')).toBe(formatCurrency(120))
     expect(screen.getByText('Differenzbesteuerung')).toBeInTheDocument()
     expect(screen.queryByText(detail.totals.net)).not.toBeInTheDocument()
     expect(screen.queryByText(detail.totals.totalSavings)).not.toBeInTheDocument()
   })
 
-  it('shows no legal note paragraph for a margin-scheme invoice without one', () => {
-    const { container } = renderPage(makeInvoice({ tax_mode: 'MARGIN_SCHEME', items: [makeItem()] }))
-    expect(container.querySelector('p.text-xs')).toBeNull()
+  it('shows no card for the legal note of a margin-scheme invoice without one', () => {
+    renderPage(makeInvoice({ tax_mode: 'MARGIN_SCHEME', items: [makeItem()] }))
+    expect(screen.queryByTestId('invoice-amounts')).not.toBeInTheDocument()
   })
 })

@@ -144,6 +144,25 @@ describe('TyreLabelScannerSheet (AUT-1136)', () => {
     expect(mocks.resolve).toHaveBeenCalledWith('3f2a9c1e')
   })
 
+  it.each(['TS-000036', '36', '038AB8D5'])('sends the typed number "%s" and opens the set', async (typed) => {
+    mockCamera('denied')
+    mocks.resolve.mockResolvedValue({ id: SET_ID, siteId: 'site-a', siteName: 'Wien' })
+    renderSheet()
+
+    fireEvent.change(await screen.findByLabelText('Code'), { target: { value: typed } })
+    fireEvent.click(screen.getByRole('button', { name: 'Öffnen' }))
+
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(SET_ID))
+    expect(mocks.resolve).toHaveBeenCalledWith(typed)
+  })
+
+  it('names an example number in the code field', async () => {
+    mockCamera('denied')
+    renderSheet()
+
+    expect(await screen.findByLabelText('Code')).toHaveAttribute('placeholder', 'z. B. TS-000036')
+  })
+
   it('shows a not-found message for an unknown code and stays on the page', async () => {
     mockCamera('denied')
     mocks.resolve.mockRejectedValue(Object.assign(new Error('x'), { status: 404, data: { code: 'TYRE_SET_NOT_FOUND' } }))

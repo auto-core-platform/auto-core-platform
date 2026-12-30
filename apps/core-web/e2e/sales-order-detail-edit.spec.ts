@@ -1,5 +1,6 @@
 import { test, expect, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
@@ -390,7 +391,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
     await page.getByTestId('down-payments').getByRole('link', { name: downPayment.number }).click()
-    await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+    await new InvoicePaymentPOM(page).record.click()
     await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
 
     await page.goto(`/sales/invoices/${draft.id}/edit`)

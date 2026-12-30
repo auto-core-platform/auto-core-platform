@@ -281,7 +281,8 @@ export class TyreStorageController {
   @MechanicAccessible()
   @UseGuards(TyreSetResolveThrottlerGuard)
   @ApiOperation({
-    summary: 'Resolve a scanned label URL, set UUID or 8-character code',
+    summary:
+      'Resolve a scanned label URL, set UUID, set number or 8-character code',
   })
   @ApiOkResponse({ type: TyreSetResolveResponseDto })
   resolve(@Query() query: TyreSetResolveQueryDto) {

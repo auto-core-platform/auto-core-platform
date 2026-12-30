@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
@@ -49,6 +50,8 @@ type InvoiceScenario = {
   permissions?: string[]
   /** Customer credit of this invoice (AUT-2945). */
   invoiceCredit?: string
+  /** Amounts of the invoice as the server answers them, where the 120.00 of the default do not fit. */
+  amounts?: Partial<Record<'total_net' | 'total_tax' | 'total_gross' | 'paid_amount' | 'outstanding_amount', string>>
 }
 
 async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', permissions: string[], width = 1280, rksvMode = 'REQUIRED_EXTERNAL_KASSE', payment: unknown = null, scenario: InvoiceScenario = {}) {
@@ -91,7 +94,7 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
   await mockScopeContextHandshake(page)
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
-  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, { ...invoice, status })
+  await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, { ...invoice, status, ...scenario.amounts })
   // outstanding differs from total_gross, so a visible "80,00" can only come from the settlement response.
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
@@ -124,9 +127,12 @@ async function openInvoice(page: Page, role: 'ACCOUNTING' | 'SALES' | 'ADMIN', p
 
 test.describe('Invoice settlement as ACCOUNTING (AUT-1603)', () => {
   test('WHEN ACCOUNTING opens an invoice THEN the Zahlungsstand shows from the settlement and no request fails', async ({ page }, testInfo) => {
-    const { errors, settlementRequests } = await openInvoice(page, 'ACCOUNTING', ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read'])
-    await expect(page.getByText('Abrechnung', { exact: true })).toBeVisible()
-    await expect(page.getByText('Offen: € 80,00')).toBeVisible()
+    const { errors, settlementRequests } = await openInvoice(page, 'ACCOUNTING', ['invoice.read', 'invoice.settlement.read', 'customer.read', 'credit_note.read'], 1280, 'REQUIRED_EXTERNAL_KASSE', null, {
+      bankPayments: [bankPayment('b1', '40.00', '2026-12-01', 'BNK-REF-040')],
+    })
+    const payment = new InvoicePaymentPOM(page)
+    await expect(payment.rows).toContainText(/€\s40,00/)
+    await expect(payment.rows).toContainText('BNK-REF-040')
     await page.waitForLoadState('networkidle')
 
     expect(settlementRequests.length).toBeGreaterThan(0)
@@ -146,9 +152,8 @@ test.describe('Invoice settlement as SALES (AUT-1353)', () => {
       await page.waitForLoadState('networkidle')
 
       expect(settlementRequests).toEqual([])
-      await expect(page.getByText('Offen: € 80,00')).toHaveCount(0)
+      await expect(new InvoicePaymentPOM(page).card).toHaveCount(0)
       await expect(page.getByText('Zahlung durch Kassa/Admin')).toBeVisible()
-      await expect(page.getByRole('button', { name: 'Abrechnung erfassen' })).toHaveCount(0)
       expect(errors, 'console errors and failed API responses').toEqual([])
 
       await testInfo.attach(`aut-1353-sales-no-settlement-request-de-${width}`, {
@@ -159,12 +164,15 @@ test.describe('Invoice settlement as SALES (AUT-1353)', () => {
   }
 })
 
+/** With the right to record a transfer the page offers that step instead of the line. */
+const WITHOUT_TRANSFER = rolePermissions.ADMIN.filter((permission) => permission !== 'invoice.transfer.record')
+
 test.describe('Fiscal settlement off as ADMIN (AUT-1601)', () => {
   for (const width of [1280, 375]) {
     test(`WHEN an admin opens an issued invoice with rksvMode OFF at ${width}px THEN exactly one bank line shows, without the word Fiskalisierung`, async ({ page }, testInfo) => {
       const { errors } = await openInvoice(
         page, 'ADMIN',
-        rolePermissions.ADMIN,
+        WITHOUT_TRANSFER,
         width, 'OFF',
       )
       await expect(page.getByText('Zahlung über Bankabgleich', { exact: true })).toHaveCount(1)
@@ -186,7 +194,7 @@ test.describe('Fiscal settlement off in English (AUT-2548)', () => {
   for (const width of [1280, 375]) {
     test(`WHEN the UI is English and an admin opens an issued invoice with rksvMode OFF at ${width}px THEN one English bank line shows and no fiscal wording`, async ({ page }, testInfo) => {
       await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
-      const { errors } = await openInvoice(page, 'ADMIN', rolePermissions.ADMIN, width, 'OFF')
+      const { errors } = await openInvoice(page, 'ADMIN', WITHOUT_TRANSFER, width, 'OFF')
       await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toHaveCount(1)
       await expect(page.getByText('Payment via bank reconciliation', { exact: true })).toBeVisible()
       await expect(page.getByText(/fiscal/i)).toHaveCount(0)
@@ -294,13 +302,15 @@ test.describe('Paid invoice shows no payment block (AUT-2633)', () => {
       const valid = { ...settledCardPayment, id: 'pay-valid', method: 'BANK_TRANSFER', amount: '60.00', externalReceiptNumber: null, externalReceiptDate: null }
       await openInvoice(page, 'ADMIN', rolePermissions.ADMIN as string[], width, 'REQUIRED_EXTERNAL_KASSE', valid, {
         status: 'ISSUED', outstanding: '312.18', bankEnabled: true,
+        amounts: { total_net: '310.15', total_tax: '62.03', total_gross: '372.18', paid_amount: '60.00', outstanding_amount: '312.18' },
         bankPayments: [
           bankPayment('b1', '60.00', '2026-12-01', 'BNK-REF-060'),
           bankPayment('b2', '312.18', '2026-12-02', 'BNK-REF-312', 'REVERSED'),
           { id: 'c1', method: 'CASH', status: 'REVERSED', amount: '120.00', currency: 'EUR', bookingDate: null, reference: null },
         ],
       })
-      await expect(page.getByText('Offen: € 312,18')).toBeVisible()
+      await expect(page.getByTestId('invoice-total-outstanding')).toContainText(/€\s312,18/)
+      await expect(page.getByLabel('Betrag (EUR)')).toHaveValue('312,18')
       const rows = page.getByTestId('invoice-payment-row')
       await expect(rows).toHaveCount(3)
       await expect(rows.nth(0)).toContainText('60,00')
@@ -355,7 +365,8 @@ test.describe('Bank reconciliation link by role (AUT-2633)', () => {
       const link = page.getByRole('link', { name: BANK_LINK })
       await expect(link).toBeVisible()
       await expect(link).toHaveAttribute('href', '/finance/bank-reconciliation?q=120%2C00')
-      expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      // 44px for a finger, less for a mouse at the desk.
+      if (width === 375) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`aut-2633-accounting-bank-link-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
@@ -405,7 +416,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '80.00', width, permissions: TRANSFER_PERMISSIONS })
       const posts = await mockTransferApi(page, { outstanding: '20.00', bankPayments: [manualTransfer()] })
 
-      await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+      await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('Offen: € 80,00')).toBeVisible()
       await expect(dialog.getByRole('button', { name: 'Erfassen' })).toBeDisabled()
@@ -424,7 +435,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       await expect(row).toHaveCount(1)
       await expect(row).toContainText('Überweisung (manuell)')
       await expect(row).toContainText('60,00')
-      await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+      await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
       await expect(page.getByRole('dialog').getByText('Offen: € 20,00')).toBeVisible()
       expect(posts).toHaveLength(1)
       expect(posts[0].body).toMatchObject({ bookingDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), amount: '60.00', reference: 'Überweisung 12/2026' })
@@ -436,7 +447,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
 
   test('WHEN the amount is above the open rest THEN the button stays disabled with a reason', async ({ page }, testInfo) => {
     await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '80.00', permissions: TRANSFER_PERMISSIONS })
-    await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+    await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Betrag (EUR)').fill('80,01')
     await dialog.getByLabel('Referenz', { exact: true }).fill('x')
@@ -462,7 +473,7 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toContainText('Storniert')
       await expect(row).toContainText('Grund: Falscher Betrag')
-      await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+      await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
       await expect(page.getByRole('dialog').getByText('Offen: € 80,00')).toBeVisible()
       await page.keyboard.press('Escape')
       expect(posts[0].url).toContain('/transfer-payments/mt1/reverse')
@@ -485,22 +496,25 @@ test.describe('Manual bank transfer without statement (AUT-2640)', () => {
   test('WHEN a SALES user opens an open invoice THEN there is no transfer action and no reverse button', async ({ page }, testInfo) => {
     await open(page, 'SALES', { status: 'ISSUED', outstanding: '80.00', bankPayments: [manualTransfer()] })
     await expect(page.getByText('Zahlung durch Kassa/Admin')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+    await expect(new InvoicePaymentPOM(page).step('invoice.recordTransfer')).toHaveCount(0)
     await expect(page.getByTestId('reverse-transfer')).toHaveCount(0)
     await testInfo.attach('aut-2640-transfer-sales-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('WHEN the invoice is paid THEN there is no transfer action', async ({ page }, testInfo) => {
     await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, bankPayments: [manualTransfer()] })
-    await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+    await expect(new InvoicePaymentPOM(page).step('invoice.recordTransfer')).toHaveCount(0)
     await testInfo.attach('aut-2640-transfer-paid-no-action-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
 test.describe('Transfer amount input (AUT-3321)', () => {
   const openDialog = async (page: Page, width?: number) => {
-    await open(page, 'ACCOUNTING', { status: 'ISSUED', outstanding: '1200.00', width, permissions: TRANSFER_PERMISSIONS })
-    await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+    await open(page, 'ACCOUNTING', {
+      status: 'ISSUED', outstanding: '1200.00', width, permissions: TRANSFER_PERMISSIONS,
+      amounts: { total_net: '1000.00', total_tax: '200.00', total_gross: '1200.00' },
+    })
+    await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
     return page.getByRole('dialog')
   }
 
@@ -572,7 +586,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       const { errors } = await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', width, permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
       const posts = await mockCreditApi(page, { bankPayments: [creditRow('CREDIT_REFUND', '-140.00', 'Rückzahlung 12/2026')] })
 
-      await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+      await new InvoicePaymentPOM(page).step('invoice.payoutCredit').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByText('Guthaben: € 140,00')).toBeVisible()
       await expect(dialog.getByLabel('Betrag (EUR)')).toHaveValue('140.00')
@@ -588,7 +602,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toHaveCount(1)
       await expect(row).toContainText('Auszahlung Guthaben')
-      await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toHaveCount(0)
+      await expect(new InvoicePaymentPOM(page).step('invoice.payoutCredit')).toHaveCount(0)
       expect(posts).toHaveLength(1)
       expect(posts[0].url).toContain('/credit-payouts')
       expect(posts[0].body).toMatchObject({ amount: '140.00', reference: 'Rückzahlung 12/2026', payoutWay: 'BANK_TRANSFER' })
@@ -599,7 +613,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
 
   test('WHEN the amount is above the credit THEN the payout button stays disabled with a reason', async ({ page }, testInfo) => {
     await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
-    await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+    await new InvoicePaymentPOM(page).step('invoice.payoutCredit').click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Betrag (EUR)').fill('140,01')
     await dialog.getByLabel('Referenz', { exact: true }).fill('x')
@@ -613,7 +627,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
     await page.route(new RegExp(CREDIT_ROUTE), (route) =>
       route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ code: 'CREDIT_NOT_AVAILABLE', message: 'The invoice has no customer credit.' }) }),
     )
-    await page.getByRole('button', { name: 'Auszahlung erfassen' }).click()
+    await new InvoicePaymentPOM(page).step('invoice.payoutCredit').click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Referenz', { exact: true }).fill('Rückzahlung')
     await dialog.getByLabel(PAYOUT_WAY).selectOption('BANK_TRANSFER')
@@ -631,7 +645,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       await mockJson(page, CANDIDATES_ROUTE, [candidate])
       const posts = await mockCreditApi(page, { bankPayments: [creditRow('CREDIT_OFFSET', '-90.00', 'RE-2026-0100')] })
 
-      await page.getByRole('button', { name: 'Mit Rechnung verrechnen' }).click()
+      await new InvoicePaymentPOM(page).step('invoice.offsetCredit').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.getByRole('button', { name: 'Verrechnen' })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText('Offene Rechnung wählen')
@@ -653,7 +667,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
   test('WHEN the customer has no other open invoice THEN the offset dialog says so', async ({ page }, testInfo) => {
     await open(page, 'ACCOUNTING', { status: 'PAID', outstanding: '0.00', permissions: TRANSFER_PERMISSIONS, invoiceCredit: '140.00' })
     await mockJson(page, CANDIDATES_ROUTE, [])
-    await page.getByRole('button', { name: 'Mit Rechnung verrechnen' }).click()
+    await new InvoicePaymentPOM(page).step('invoice.offsetCredit').click()
     await expect(page.getByTestId('credit-no-targets')).toHaveText('Keine offene Rechnung dieses Kunden.')
     await expect(page.getByRole('dialog').getByLabel('Offene Rechnung')).toHaveCount(0)
     await expect(page.getByRole('dialog').getByRole('button', { name: 'Verrechnen' })).toHaveCount(0)
@@ -676,7 +690,7 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toContainText('Storniert')
       await expect(row).toContainText('Grund: Falscher Betrag')
-      await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toBeVisible()
+      await expect(new InvoicePaymentPOM(page).step('invoice.payoutCredit')).toBeVisible()
       expect(posts[0].url).toContain('/credit-movements/cm1/reverse')
       expect(posts[0].body).toEqual({ reason: 'Falscher Betrag' })
       await testInfo.attach(`aut-2945-credit-reversed-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -686,8 +700,8 @@ test.describe('Customer credit payout and offset (AUT-2945)', () => {
 
   test('WHEN SALES (no transfer right) opens an invoice with credit THEN no payout or offset action shows', async ({ page }, testInfo) => {
     await open(page, 'SALES', { status: 'PAID', outstanding: '0.00', permissions: ['invoice.read', 'customer.read'], invoiceCredit: '140.00' })
-    await expect(page.getByRole('button', { name: 'Auszahlung erfassen' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Mit Rechnung verrechnen' })).toHaveCount(0)
+    await expect(new InvoicePaymentPOM(page).step('invoice.payoutCredit')).toHaveCount(0)
+    await expect(new InvoicePaymentPOM(page).step('invoice.offsetCredit')).toHaveCount(0)
     await testInfo.attach('aut-2945-credit-actions-hidden-sales-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
@@ -755,7 +769,7 @@ async function mockExternalApi(page: Page) {
 
 async function recordCash(page: Page, number: string) {
   await page.getByLabel('Externe Belegnr.').fill(number)
-  await page.getByRole('button', { name: 'Abrechnung erfassen' }).click()
+  await new InvoicePaymentPOM(page).record.click()
 }
 
 test.describe('Storno of external cash payments (AUT-3319)', () => {
@@ -782,7 +796,7 @@ test.describe('Storno of external cash payments (AUT-3319)', () => {
       const row = page.getByTestId('invoice-payment-row')
       await expect(row).toContainText('Storniert')
       await expect(row).toContainText('Grund: Falsche Rechnung · Storniert von Anna Admin')
-      await expect(page.getByText('Offen: € 120,00')).toBeVisible()
+      await expect(page.getByLabel('Betrag (EUR)')).toHaveValue('120,00')
       expect(posts[1].url).toContain('/settlement/1/reverse')
       expect(posts[1].body).toEqual({ reason: 'Falsche Rechnung' })
       // Toasts would cover the payment rows.
@@ -856,7 +870,7 @@ test.describe('Sales member with the payment right (AUT-3326)', () => {
         })
 
         const methodSelect = page.getByRole('combobox', { name: 'Zahlungsart' })
-        const record = page.getByRole('button', { name: 'Abrechnung erfassen' })
+        const record = new InvoicePaymentPOM(page).record
         await expect(record).toBeVisible()
         if (width === 375) {
           expect((await record.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
@@ -872,7 +886,7 @@ test.describe('Sales member with the payment right (AUT-3326)', () => {
         await expect(page.getByText('erfasst von Anna Berger')).toBeVisible()
         await expect(record).toHaveCount(0)
         await expect(page.getByRole('button', { name: 'Fiskalbeleg stornieren' })).toHaveCount(0)
-        await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+        await expect(new InvoicePaymentPOM(page).step('invoice.recordTransfer')).toHaveCount(0)
         expect(posts).toHaveLength(1)
         expect(posts[0]).toMatchObject({ method })
         expect(errors, 'console errors and failed API responses').toEqual([])

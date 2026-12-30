@@ -457,6 +457,7 @@
     "viewStock": "Bestand anzeigen",
     "deposit": {
       "rest": "Rest {{amount}}",
+      "restUnknown": "Rest noch nicht bekannt: Kreditbetrag der Inzahlungnahme fehlt",
       "creditedOnInvoice": "Wird auf der Rechnung angerechnet."
     },
     "buyerBlocked": "Kunde gesperrt",
@@ -537,6 +538,7 @@
       "allowance": "Inzahlungnahme-Betrag",
       "amountDue": "Fälliger Betrag nach Inzahlungnahme",
       "amountDueLabel": "Fälliger Betrag nach Inzahlungnahme:",
+      "restUnknown": "Noch nicht bekannt: Kreditbetrag der Inzahlungnahme fehlt",
       "hintSaveFirst": "Speichern Sie den Verkauf zuerst.",
       "hintSaveFirstAria": "Hinweis zur Inzahlungnahme",
       "allowanceLabel": "Anrechnung (EUR)",
@@ -648,6 +650,7 @@
       "contractLine": "Vertrag {{number}}",
       "validUntilLine": "Zusage gültig bis {{date}}",
       "openLine": "Offen: Kunde {{customer}} · Bank {{bank}}",
+      "openUnknown": "Offen: noch nicht bekannt, Kreditbetrag der Inzahlungnahme fehlt",
       "refused": "Die Finanzierung wurde abgelehnt.",
       "expiresBeforeHandover": "Die Zusage endet vor der geplanten Übergabe.",
       "otherBank": "Andere Bank",

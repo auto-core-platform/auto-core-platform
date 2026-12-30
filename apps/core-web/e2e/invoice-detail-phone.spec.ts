@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
-import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
@@ -78,7 +79,7 @@ async function openInvoice(
 
 test.describe('Invoice detail header on a phone (AUT-777)', () => {
   for (const width of [375] as const) {
-    test(`${width}px: number on one line, actions stacked inside the screen, German breadcrumb`, async ({ page }) => {
+    test(`${width}px: number on one line, steps inside the screen, German breadcrumb`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await openInvoice(page)
 
@@ -86,20 +87,22 @@ test.describe('Invoice detail header on a phone (AUT-777)', () => {
       const lineHeight = await title.evaluate((node) => parseFloat(getComputedStyle(node).lineHeight))
       expect((await title.boundingBox())!.height).toBeLessThanOrEqual(lineHeight + 1)
 
-      const record = page.getByRole('button', { name: 'Abrechnung erfassen' })
-      const pdf = page.getByRole('button', { name: 'PDF herunterladen' })
-      await expect(record).toBeVisible()
-      for (const button of [record, pdf]) {
-        const box = (await button.boundingBox())!
-        expect(box.x).toBeGreaterThanOrEqual(0)
-        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      const invoicePage = new RecordPagePOM(page)
+      const record = new InvoicePaymentPOM(page).record
+      const documents = await invoicePage.opener('invoice.downloadPdf')
+      const pdf = await invoicePage.step('invoice.downloadPdf')
+      for (const button of [record, documents, pdf]) {
+        await expect(async () => {
+          const box = (await button.boundingBox())!
+          expect(box.x).toBeGreaterThanOrEqual(0)
+          expect(box.x + box.width).toBeLessThanOrEqual(width)
+          expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)
+        }).toPass({ timeout: 10_000 })
       }
-      const recordBox = (await record.boundingBox())!
-      const pdfBox = (await pdf.boundingBox())!
-      expect(pdfBox.y).toBeGreaterThanOrEqual(recordBox.y + recordBox.height)
+      await invoicePage.close()
 
       await expectNoPageScroll(page)
-      expect(await controlsShorterThan44(page.getByRole('main').locator('div.mb-8').first())).toEqual([])
+      expect(await controlsShorterThan44(invoicePage.header)).toEqual([])
 
       await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Verkaufsrechnungen' })).toBeVisible()
       await expect(page).toHaveTitle('RE-2026-0008 - Verkaufsrechnungen - Auto Core')
@@ -155,7 +158,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
         route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
       await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
-        json(route, settled ? { ...invoice, status: 'PAID' } : invoice),
+        json(route, settled ? { ...invoice, status: 'PAID', paid_amount: '120.00', outstanding_amount: '0.00' } : invoice),
       )
       await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/settlement`), (route) => {
         if (route.request().method() === 'POST') {
@@ -181,12 +184,13 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
       await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0008' })).toBeVisible()
-      await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+      const payment = new InvoicePaymentPOM(page)
+      await payment.record.click()
 
       await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
-      await expect(page.getByText('Zahlung Abgerechnet')).toBeVisible()
-      await expect(page.getByText('Offen: € 120,00')).toHaveCount(0)
-      await expect(page.getByRole('button', { name: deFinance.actions.recordSettlement })).toHaveCount(0)
+      await expect(page.getByTestId('settlement-payment-details')).toContainText('Bar')
+      await expect(payment.amount('Offen')).toHaveCount(0)
+      await expect(payment.record).toHaveCount(0)
       await testInfo.attach(`aut-1600-sales-order-paid-de-${viewport.width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -208,7 +212,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
 
 // AUT-1069: after a finalized partial credit note the settlement card shows what is still collectable.
 test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
-  test('WHEN a partial credit note leaves 100,00 outstanding on a 120,00 invoice at 1280px and 375px THEN the card shows Offen: € 100,00 and the settle button fits', async ({
+  test('WHEN a partial credit note leaves 100,00 outstanding on a 120,00 invoice at 1280px and 375px THEN the bar shows Offen € 100,00 and the settle button fits', async ({
     page,
   }, testInfo) => {
     for (const viewport of [
@@ -217,10 +221,12 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
     ]) {
       await test.step(`AUT-1069 Offen € 100,00 and settle button fit at ${viewport.width}px`, async () => {
         await page.setViewportSize(viewport)
-        await openInvoice(page, { outstanding: '100.00' })
+        await openInvoice(page, { outstanding: '100.00' }, { ...issuedInvoice, paid_amount: '0.00', credited_amount: '20.00', outstanding_amount: '100.00' })
 
-        await expect(page.getByText('Offen: € 100,00')).toBeVisible()
-        const record = page.getByRole('button', { name: deFinance.actions.recordSettlement })
+        const payment = new InvoicePaymentPOM(page)
+        await expect(payment.amount('Offen')).toContainText(/€\s100,00/)
+        await expect(page.getByLabel('Betrag (EUR)')).toHaveValue('100,00')
+        const record = payment.record
         await expect(record).toBeVisible()
         const box = (await record.boundingBox())!
         expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
@@ -235,14 +241,16 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
     }
   })
 
-  test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and a short label is shown', { tag: ['@golden-invoice'] }, async ({
+  test('WHEN a full credit note leaves nothing outstanding THEN the settle button is gone and the bar shows Offen € 0,00', { tag: ['@golden-invoice'] }, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await openInvoice(page, { outstanding: '0.00' })
+    await openInvoice(page, { outstanding: '0.00' }, { ...issuedInvoice, paid_amount: '0.00', credited_amount: '120.00', outstanding_amount: '0.00' })
 
-    await expect(page.getByText(deFinance.settlement.nothingOutstanding)).toBeVisible()
-    await expect(page.getByRole('button', { name: deFinance.actions.recordSettlement })).toHaveCount(0)
+    const payment = new InvoicePaymentPOM(page)
+    await expect(payment.amount('Offen')).toContainText(/€\s0,00/)
+    await expect(payment.record).toHaveCount(0)
+    await testInfo.attach('settlement-nothing-outstanding-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
 
@@ -287,13 +295,10 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
     })
 
     const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
-    // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
-    const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
-    // "Offen" is also the status badge, so only the totals row with an amount counts.
-    const outstandingRow = page
-      .getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
-      .locator('..')
-      .filter({ hasText: /€/ })
+    // In the bar at the end; on a phone the bar has room for the open amount only.
+    const payment = new InvoicePaymentPOM(page)
+    const paidRow = payment.amount(deSales.invoices.detail.totals.paid)
+    const outstandingRow = payment.amount(deSales.invoices.detail.totals.outstanding)
     const subjects = [badge, paidRow, outstandingRow]
 
     await page.setViewportSize({ width: 1280, height: 800 })
@@ -404,17 +409,13 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
         await page.goto(`/sales/invoices/${INVOICE_ID}`)
         await expect(page.getByText(deSales.invoices.detail.paymentTerms)).toBeVisible()
         await expect(page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeVisible()
-        await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
-        await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
-        await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
+        const payment = new InvoicePaymentPOM(page)
+        await expect(payment.amount(/^USt 10\s%/)).toHaveText(/\(Netto €\s30,12\).*€\s3,01$/)
+        await expect(payment.amount(/^USt 20\s%/)).toHaveText(/\(Netto €\s30,06\).*€\s6,01$/)
         await expectNoPageScroll(page)
 
-        await scrollSubjectsIntoView(page, [
-          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-          page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
-        ])
         await testInfo.attach(`invoice-detail-vat-terms-de-${viewport.width}`, {
-          body: await page.screenshot(),
+          body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',
         })
       })
@@ -445,17 +446,13 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
       await test.step(`AUT-1094 draft per-rate VAT block at ${viewport.width}px`, async () => {
         await page.setViewportSize(viewport)
         await page.goto(`/sales/invoices/${INVOICE_ID}`)
-        await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
-        await expect(page.getByText(/€\s*3,01/)).toBeVisible()
-        await expect(page.getByText(/€\s*6,01/)).toBeVisible()
+        const payment = new InvoicePaymentPOM(page)
+        await expect(payment.amount(/^USt 10\s%/)).toContainText(/€\s3,01$/)
+        await expect(payment.amount(/^USt 20\s%/)).toContainText(/€\s6,01$/)
         await expectNoPageScroll(page)
 
-        await scrollSubjectsIntoView(page, [
-          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-          page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
-        ])
         await testInfo.attach(`invoice-detail-draft-vat-de-${viewport.width}`, {
-          body: await page.screenshot(),
+          body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',
         })
       })
@@ -492,20 +489,16 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
       await test.step(`AUT-1094 frozen pre-AUT-1087 VAT buckets at ${viewport.width}px`, async () => {
         await page.setViewportSize(viewport)
         await page.goto(`/sales/invoices/${INVOICE_ID}`)
-        await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
-        await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
-        await expect(page.getByText(/€\s*3,00/)).toBeVisible()
-        await expect(page.getByText(/€\s*6,00/)).toBeVisible()
-        await expect(page.getByText(/€\s*9,00/)).toBeVisible()
+        const payment = new InvoicePaymentPOM(page)
+        await expect(payment.amount(/^USt 10\s%/)).toHaveText(/\(Netto €\s30,12\).*€\s3,00$/)
+        await expect(payment.amount(/^USt 20\s%/)).toHaveText(/\(Netto €\s30,06\).*€\s6,00$/)
+        await expect(payment.amount(deSales.invoices.detail.totals.taxTotal)).toContainText(/€\s9,00$/)
         await expect(page.getByText(/€\s*3,01/)).toHaveCount(0)
         await expect(page.getByText(/€\s*6,01/)).toHaveCount(0)
         await expectNoPageScroll(page)
 
-        await scrollSubjectsIntoView(page, [
-          page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
-        ])
         await testInfo.attach(`invoice-detail-frozen-vat-de-${viewport.width}`, {
-          body: await page.screenshot(),
+          body: await page.screenshot({ fullPage: true }),
           contentType: 'image/png',
         })
       })
@@ -534,7 +527,7 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
   }
 
   for (const width of [375] as const) {
-    test(`WHEN invoice detail is opened at ${width}px THEN Rabatt, USt and Summe are reachable via obvious inner scroll without page overflow`, async ({
+    test(`WHEN invoice detail is opened at ${width}px THEN Rabatt, USt and Summe are readable without any scroll to the side`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
@@ -559,12 +552,11 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
       })
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`)
-      // AUT-2549: below 640px the lines are a list: Rabatt and Summe are visible without any inner scroll.
-      const line = page.getByTestId('invoice-phone-line')
-      await expect(line).toContainText('Bremsscheiben & Beläge vorne komplett')
-      await expect(page.getByRole('table')).toHaveCount(0)
-      await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0)
-      await expect(line).toContainText(deSales.invoices.detail.columns.discount)
+      // AUT-2549: on a phone each line is a card; its values carry the column names.
+      const line = page.getByRole('row').filter({ hasText: 'Bremsscheiben & Beläge vorne komplett' })
+      for (const name of [deSales.invoices.detail.columns.discount, deSales.invoices.detail.columns.tax]) {
+        await expect(line.locator(`[data-label="${name}:"]`)).toBeInViewport({ ratio: 1 })
+      }
       await line.scrollIntoViewIfNeeded()
       await expect(line.getByText(/€\s*144,00/)).toBeInViewport()
       await expectNoPageScroll(page)
@@ -601,26 +593,24 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
     })
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
-    const region = page.getByRole('region', { name: deCommon.dataTable.scrollRegion })
-    await expect(region).toBeVisible()
-    await expect(region.getByText('Bremsscheiben & Beläge vorne komplett')).toBeVisible()
+    const table = page.getByRole('table', { name: deSales.invoices.detail.lineItems })
+    await expect(table.getByText('Bremsscheiben & Beläge vorne komplett')).toBeVisible()
 
     for (const columnHeader of [
       deSales.invoices.detail.columns.description,
       deSales.invoices.detail.columns.qty,
-      deSales.invoices.detail.columns.remaining,
       deSales.invoices.detail.columns.unitPrice,
       deSales.invoices.detail.columns.discount,
       deSales.invoices.detail.columns.tax,
       deSales.invoices.detail.columns.total,
     ]) {
-      await expect(region.getByRole('columnheader', { name: columnHeader })).toBeInViewport()
+      await expect(table.getByRole('columnheader', { name: columnHeader })).toBeInViewport()
     }
-    await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0)
-    await expect(page.getByTestId('table-scroll-fade-left')).toHaveCount(0)
+    // Nothing was credited, so there is no rest to credit.
+    await expect(table.getByRole('columnheader', { name: deSales.invoices.detail.columns.remaining })).toHaveCount(0)
     await expectNoPageScroll(page)
 
-    await region.scrollIntoViewIfNeeded()
+    await table.scrollIntoViewIfNeeded()
     await testInfo.attach('invoice-detail-positionen-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -697,8 +687,8 @@ test.describe('Invoice detail linked records (AUT-1598)', () => {
     await expect(page.getByText(linkNames.vehicle)).toBeVisible()
     await expect(page.getByRole('link', { name: linkNames.customer })).toHaveCount(0)
     await expect(page.getByRole('link', { name: linkNames.vehicle })).toHaveCount(0)
-    const infoCard = page.getByText(linkNames.customer).locator('../..')
-    await expect(infoCard.getByText(deSales.invoices.detail.workshopOrder, { exact: true })).toHaveCount(0)
+    await expect(page.getByText(linkNames.order)).toHaveCount(0)
+    await expect(page.getByText(deSales.invoices.detail.order, { exact: true })).toHaveCount(0)
     expect(errors).toEqual([])
     await testInfo.attach('invoice-detail-links-no-access-de-375', {
       body: await page.screenshot({ fullPage: true }),
@@ -731,7 +721,7 @@ test.describe('Invoice PDF toast language (AUT-1604)', () => {
     })
     await openInvoice(page)
 
-    await page.getByRole('button', { name: deSales.invoices.detail.downloadPdf }).click()
+    await new RecordPagePOM(page).run('invoice.downloadPdf')
 
     const loadingToast = page.locator('[data-sonner-toast]').filter({ hasText: deCommon.pdf.preparing })
     await expect(loadingToast).toBeVisible()
@@ -785,10 +775,9 @@ test.describe('Invoice detail margin scheme lines (AUT-1709)', () => {
           ],
         })
 
-        // AUT-2549: the phone list replaces the table below 640px; both show no VAT rate for margin-scheme lines.
-        const lines = viewport.width < 640 ? page.getByTestId('invoice-phone-line') : page.getByRole('table')
+        const lines = page.getByRole('table', { name: deSales.invoices.detail.lineItems })
         await expect(lines.getByText('2021 Volvo V60')).toBeVisible()
-        await expect(lines.getByText('20%')).toHaveCount(0)
+        await expect(lines.getByText(/^20\s?%$/)).toHaveCount(0)
         await expect(page.getByRole('columnheader', { name: 'USt.' })).toHaveCount(0)
         await expect(page.getByText('Differenzbesteuerung gemäß § 24 UStG 1994')).toBeVisible()
         expect(errors).toEqual([])
@@ -857,10 +846,6 @@ test.describe('Invoice detail overdue (AUT-1587)', () => {
 
     await expect(page.getByText('Rechnungsdaten')).toBeVisible()
     await expect(page.getByText(/Überfällig/)).toHaveCount(0)
-    // The screenshot must show the due-date value, not only its label: the row below it ("Leistungsdatum") has to be fully on screen.
-    const rowBelowDueDate = page.getByText(deSales.invoices.detail.supplyDate, { exact: true })
-    await rowBelowDueDate.scrollIntoViewIfNeeded()
-    await expect(rowBelowDueDate).toBeInViewport({ ratio: 1 })
     await expect(page.getByText(deSales.invoices.detail.dueDate, { exact: true })).toBeInViewport({ ratio: 1 })
     await testInfo.attach('aut-1587-invoice-detail-not-overdue-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])

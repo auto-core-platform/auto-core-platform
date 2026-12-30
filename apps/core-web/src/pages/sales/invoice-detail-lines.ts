@@ -1,6 +1,7 @@
 import type { Invoice, InvoiceItem, WorkshopTask } from '@/api/types'
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
+import { formatPercent } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 
 export interface InvoiceLineSummary {
@@ -12,6 +13,8 @@ export interface InvoiceLineSummary {
 interface TaskRenderGroup {
   key: string
   title: string
+  /** A task of the order, not a collection of other lines. */
+  isTask?: boolean
   lines: InvoiceLineSummary[]
 }
 
@@ -22,16 +25,6 @@ export function toNumber(value: unknown) {
 
 function buildLineSignature(description: string, quantity: unknown, unitPrice: unknown) {
   return `${description.trim().toLowerCase()}|${toNumber(quantity).toFixed(4)}|${toNumber(unitPrice).toFixed(4)}`
-}
-
-export function formatNumber(value: number) {
-  if (Number.isInteger(value)) return String(value)
-  return value.toFixed(2).replace(/\.?0+$/, '')
-}
-
-function formatDiscountPercent(value: number) {
-  if (Number.isInteger(value)) return `${value}%`
-  return `${value.toFixed(2).replace(/\.?0+$/, '')}%`
 }
 
 function buildTaskGroups(
@@ -76,6 +69,7 @@ function buildTaskGroups(
       groups.push({
         key: task.id,
         title: task.title,
+        isTask: true,
         lines: matched,
       })
     }
@@ -102,7 +96,7 @@ export function formatLineDiscount(summary: InvoiceLineSummary) {
 
   const rawDiscountValue = parseDiscountValue(summary.item.line_discount_value)
   if (summary.item.line_discount_type === 'PERCENTAGE' && rawDiscountValue !== null) {
-    return formatDiscountPercent(Math.min(rawDiscountValue, 100))
+    return formatPercent(Math.min(rawDiscountValue, 100), { maximumFractionDigits: 2 })
   }
   return `-${formatCurrency(summary.discountAmount)}`
 }

@@ -2,7 +2,6 @@
   "routesNotVisited": [
     "/",
     "/agent/supervision",
-    "/finance/credit-notes/:id",
     "/finance/invoices",
     "/hr",
     "/inventory/:itemId/ledger",
