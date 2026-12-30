@@ -6,6 +6,7 @@ import {
 } from '@prisma/client';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 
 export const ESTIMATE_ORDER_CLOSED_CODE = 'ESTIMATE_ORDER_CLOSED';
 
@@ -19,13 +20,15 @@ export function isOrderClosedForDecision(status: WorkshopOrderStatus): boolean {
 
 /**
  * Locks the order row for the rest of the transaction and reads its status after the lock, so a decision and a
- * cancellation or invoice of the same order run one after the other.
+ * cancellation or invoice of the same order run one after the other. The tasks come first: a decision goes on to
+ * decline or freeze them, and work or a parts receipt that holds a task waits for the order row.
  */
 export async function lockOrderAndCheckClosed(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderId: string,
 ): Promise<boolean> {
+  await lockAllTasksOfOrder(tx, { tenantId, orderId });
   await lockWorkshopOrderForUpdate(tx, tenantId, orderId);
   const order = await tx.workshopOrder.findFirstOrThrow({
     where: { id: orderId, tenant_id: tenantId },
