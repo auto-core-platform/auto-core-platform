@@ -7,6 +7,7 @@ import { Check, ChevronsUpDown, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatToteLabel } from '@/features/workshop/tote-slip'
 import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
+import { focusUnlessEditing, usePickDrawerFocus } from '@/features/workshop/use-pick-drawer-focus'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
@@ -489,12 +490,17 @@ function PickTotePicker({
   )
 }
 
+/** The tote field shows a skeleton until the first locations have arrived. */
+function isToteListLoading(isLoading: boolean, stagingTotes: PickTote[]): boolean {
+  return isLoading && stagingTotes.length === 0
+}
+
 /** Destination tote: fixed once the order is linked to one, otherwise a searchable picker. */
 function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps) {
   const { t } = useTranslation('workshop')
   const { stagingTotes, selectedId } = picker
   const selectedTote = stagingTotes.find((tote) => tote.id === selectedId)
-  const isInitialLoad = isLoading && stagingTotes.length === 0
+  const isInitialLoad = isToteListLoading(isLoading, stagingTotes)
   return (
     <div className='space-y-2'>
       <div className='text-sm font-medium text-foreground'>
@@ -510,13 +516,6 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
       {!isInitialLoad && !assignedId ? <PickTotePicker {...picker} /> : null}
     </div>
   )
-}
-
-/** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
-function focusUnlessEditing(target: HTMLElement | null) {
-  const active = document.activeElement
-  if (active instanceof HTMLInputElement && active.dataset.pickQuantity && active.form === target?.closest('form')) return
-  target?.focus()
 }
 
 function WorkshopOrderPickDrawerBody({
@@ -625,16 +624,13 @@ function WorkshopOrderPickDrawerBody({
     setLineError(null)
   }, orderId, { list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote })
 
-  useEffect(() => {
-    if (!open) return
-
-    const focusTimer = window.setTimeout(() => {
-      // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
-      focusUnlessEditing(selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current)
-    }, 20)
-
-    return () => window.clearTimeout(focusTimer)
-  }, [open, selectedStagingLocationId])
+  usePickDrawerFocus({
+    open,
+    toteId: selectedStagingLocationId,
+    isPickerLoading: isToteListLoading(areLocationsLoading, stagingTotes),
+    scanInputRef,
+    toteTriggerRef,
+  })
 
   const setTypedQuantity = (lineId: string, quantity: number) => {
     setLineError(null)

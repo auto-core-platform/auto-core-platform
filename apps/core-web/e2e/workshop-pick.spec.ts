@@ -1287,16 +1287,31 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         },
       );
 
+      // AUT-4782: the locations answer only after the drawer is open, so the tote picker appears late.
+      let answerLocations = () => {};
+      const locationsHeld = new Promise<void>((resolve) => { answerLocations = resolve; });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+        await locationsHeld;
+        await route.fallback();
+      });
+
       await page.goto('/workshop/pick-list');
       await page.waitForLoadState('networkidle');
       await page.getByText(mockedOrder.order_number).first().click();
 
       const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await expect(dialog.getByTestId('pick-scan-input')).toBeVisible();
+      await expect(dialog.getByRole('combobox')).toHaveCount(0);
+      answerLocations();
       const quantityInput = dialog.getByLabel(
         PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
       );
       const feedback = dialog.getByTestId('pick-scan-feedback');
       await expect(dialog.getByRole('combobox')).toBeFocused();
+      await testInfo.attach(`pick-drawer-late-tote-focus-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await scanWithKeyboard(page, 'TOTE-001');
       await expect(feedback).toHaveText('Kiste TOTE-001 gewählt');
       await expect(dialog.getByTestId('pick-scan-input')).toBeFocused();
