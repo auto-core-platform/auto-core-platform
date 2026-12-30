@@ -1,7 +1,4 @@
-import {
-  derivePlannedSwapOn,
-  isDueForSwap,
-} from './tyre-storage-season.helpers.js';
+import { derivePlannedSwapOn, isDueForSwap } from './tyre-storage-season.helpers.js';
 
 const defaultSettings = {
   summer_swap_month: 3,

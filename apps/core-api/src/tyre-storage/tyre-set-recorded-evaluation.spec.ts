@@ -5,30 +5,15 @@ const SCOPE = { tenantId: 't1', siteId: 's1' };
 
 function prismaFor(country: string, overrides: unknown = {}) {
   return {
-    legalEntity: {
-      findFirst: jest.fn().mockResolvedValue({ country_iso: country }),
-    },
+    legalEntity: { findFirst: jest.fn().mockResolvedValue({ country_iso: country }) },
     tyreStorageSettings: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ recommendation_overrides: overrides }),
+      findFirst: jest.fn().mockResolvedValue({ recommendation_overrides: overrides }),
     },
   } as never;
 }
 
-function row(
-  season: 'SUMMER' | 'WINTER' | 'ALL_SEASON',
-  depth: unknown,
-  dots: string[] = [],
-  positions: unknown = null,
-) {
-  return {
-    season,
-    dot_codes: dots,
-    positions_json: positions,
-    tread_depth_mm_json: depth,
-    site_id: 's1',
-  } as never;
+function row(season: 'SUMMER' | 'WINTER' | 'ALL_SEASON', depth: unknown, dots: string[] = [], positions: unknown = null) {
+  return { season, dot_codes: dots, positions_json: positions, tread_depth_mm_json: depth, site_id: 's1' } as never;
 }
 
 describe('evaluateRecordedTyreSet (AUT-2091)', () => {
@@ -41,12 +26,7 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
     ['DE', 'WINTER', 1.2, 'URGENT'],
     ['DE', 'SUMMER', 3.5, 'GOOD'],
   ] as const)('%s %s at %s mm is %s', async (country, season, mm, status) => {
-    const result = await evaluateRecordedTyreSet(
-      prismaFor(country),
-      SCOPE,
-      row(season, { FL: mm }),
-      ASOF,
-    );
+    const result = await evaluateRecordedTyreSet(prismaFor(country), SCOPE, row(season, { FL: mm }), ASOF);
     expect(result?.FL?.status).toBe(status);
   });
 
@@ -61,19 +41,9 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
   });
 
   it('adds DOT age and ignores an unparsable DOT', async () => {
-    const ok = await evaluateRecordedTyreSet(
-      prismaFor('AT'),
-      SCOPE,
-      row('SUMMER', { FL: 5 }, ['2423']),
-      ASOF,
-    );
+    const ok = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['2423']), ASOF);
     expect(ok?.FL?.dot?.ageMonths).toBeGreaterThan(24);
-    const bad = await evaluateRecordedTyreSet(
-      prismaFor('AT'),
-      SCOPE,
-      row('SUMMER', { FL: 5 }, ['xx']),
-      ASOF,
-    );
+    const bad = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['xx']), ASOF);
     expect(bad?.FL?.dot).toBeNull();
   });
 
@@ -81,15 +51,10 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
     const result = await evaluateRecordedTyreSet(
       prismaFor('AT'),
       SCOPE,
-      row('SUMMER', { FL: 5, RL: 5 }, ['2423', '1012'], {
-        FL: { dot_code: '2423' },
-        RL: { dot_code: '1012' },
-      }),
+      row('SUMMER', { FL: 5, RL: 5 }, ['2423', '1012'], { FL: { dot_code: '2423' }, RL: { dot_code: '1012' } }),
       ASOF,
     );
-    expect(result?.FL?.reasonCodes).not.toContain(
-      'DOT_REPLACEMENT_RECOMMENDED',
-    );
+    expect(result?.FL?.reasonCodes).not.toContain('DOT_REPLACEMENT_RECOMMENDED');
     expect(result?.RL?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
     expect(result?.RL?.status).toBe('RECOMMENDED');
   });
@@ -112,38 +77,17 @@ describe('evaluateRecordedTyreSet (AUT-2091)', () => {
       row('SUMMER', { FL: 5, RL: 5 }, ['2423', '2423', '1012', '2423']),
       ASOF,
     );
-    expect(result?.FL?.reasonCodes).not.toContain(
-      'DOT_REPLACEMENT_RECOMMENDED',
-    );
+    expect(result?.FL?.reasonCodes).not.toContain('DOT_REPLACEMENT_RECOMMENDED');
     expect(result?.RL?.reasonCodes).toContain('DOT_REPLACEMENT_RECOMMENDED');
   });
 
   it('leaves the DOT off when several DOTs exist without a position mapping', async () => {
-    const result = await evaluateRecordedTyreSet(
-      prismaFor('AT'),
-      SCOPE,
-      row('SUMMER', { FL: 5 }, ['2423', '1012', '2423']),
-      ASOF,
-    );
+    const result = await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 5 }, ['2423', '1012', '2423']), ASOF);
     expect(result?.FL?.dot).toBeNull();
   });
 
   it('returns null without usable depths', async () => {
-    expect(
-      await evaluateRecordedTyreSet(
-        prismaFor('AT'),
-        SCOPE,
-        row('SUMMER', null),
-        ASOF,
-      ),
-    ).toBeNull();
-    expect(
-      await evaluateRecordedTyreSet(
-        prismaFor('AT'),
-        SCOPE,
-        row('SUMMER', { FL: 'x' }),
-        ASOF,
-      ),
-    ).toBeNull();
+    expect(await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', null), ASOF)).toBeNull();
+    expect(await evaluateRecordedTyreSet(prismaFor('AT'), SCOPE, row('SUMMER', { FL: 'x' }), ASOF)).toBeNull();
   });
 });
