@@ -2664,7 +2664,11 @@
       "searchPlaceholder": "Nummer, Kunde oder Betrag",
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
-      "dunningBlocked": "Mahnsperre"
+      "dunningBlocked": "Mahnsperre",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2677,7 +2681,9 @@
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
-      "dunning": "Mahnung"
+      "dunning": "Mahnung",
+      "site": "Standort",
+      "company": "Firma"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",

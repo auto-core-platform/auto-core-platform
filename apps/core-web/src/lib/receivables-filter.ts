@@ -23,6 +23,8 @@ export type ReceivablesFilter = {
   dueTo?: string
   customerType?: 'PRIVATE' | 'COMPANY'
   customerId?: string
+  siteId?: string
+  legalEntityId?: string
   /** Invoice number, customer name or outstanding amount. */
   search?: string
   /** Only while dunning is on: the dunning level (1-5) and whether dunning is blocked. */
@@ -46,6 +48,8 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
   const dueFrom = params.get('dueFrom')
   const dueTo = params.get('dueTo')
   const customerId = params.get('customerId')
+  const siteId = params.get('siteId')
+  const legalEntityId = params.get('legalEntityId')
   const dunningLevel = Number(params.get('dunningLevel'))
   return {
     dunningLevel: DUNNING_FILTER_LEVELS.find((level) => level === dunningLevel),
@@ -58,11 +62,13 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
     dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
     customerType: customerType === 'PRIVATE' || customerType === 'COMPANY' ? customerType : undefined,
     customerId: customerId && UUID.test(customerId) ? customerId : undefined,
+    siteId: siteId && UUID.test(siteId) ? siteId : undefined,
+    legalEntityId: legalEntityId && UUID.test(legalEntityId) ? legalEntityId : undefined,
     search: params.get('search')?.trim().slice(0, RECEIVABLES_SEARCH_MAX_LENGTH) || undefined,
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'siteId', 'legalEntityId', 'search', 'dunningLevel', 'dunningBlocked'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -94,6 +100,8 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.dueTo) search.set('dueTo', filter.dueTo)
   if (filter.customerType) search.set('customerType', filter.customerType)
   if (filter.customerId) search.set('customerId', filter.customerId)
+  if (filter.siteId) search.set('siteId', filter.siteId)
+  if (filter.legalEntityId) search.set('legalEntityId', filter.legalEntityId)
   if (filter.search) search.set('search', filter.search)
   if (filter.dunningLevel) search.set('dunningLevel', String(filter.dunningLevel))
   if (filter.dunningBlocked) search.set('dunningBlocked', 'true')

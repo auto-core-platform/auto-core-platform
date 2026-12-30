@@ -26,7 +26,20 @@ function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
   }
 }
 
-export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
+function nameColumn(id: 'site' | 'company', title: string, name: (row: ReceivableRow) => string | null): ColumnDef<ReceivableRow> {
+  return {
+    id,
+    enableSorting: false,
+    meta: { mobile: 'additional', label: title },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={title} />,
+    cell: ({ row }) => <span>{name(row.original) ?? '–'}</span>,
+  }
+}
+
+export function invoiceColumns(
+  t: TFunction<'finance'>,
+  options: { dunning?: boolean; site?: boolean; company?: boolean } = {},
+): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
@@ -96,6 +109,8 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
   ]
   // In front of the amount, which stays the last column.
+  if (options.site) columns.splice(-1, 0, nameColumn('site', t('receivables.columns.site'), (row) => row.siteName))
+  if (options.company) columns.splice(-1, 0, nameColumn('company', t('receivables.columns.company'), (row) => row.legalEntityName))
   if (options.dunning) columns.splice(-1, 0, dunningColumn(t))
   return columns
 }

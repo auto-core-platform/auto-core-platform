@@ -84,7 +84,8 @@ export default function ReceivablesPage() {
         description={
           <>
             {summary.data ? <p>{t('receivables.asOf', { date: formatDateShort(summary.data.referenceDate) })}</p> : null}
-            <ListSiteScopeNote />
+            {/* A site or company filter narrows the sums, so "all sites" would be wrong then. */}
+            {filter.siteId || filter.legalEntityId ? null : <ListSiteScopeNote />}
           </>
         }
         actions={

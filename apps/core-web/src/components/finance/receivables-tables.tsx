@@ -14,6 +14,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { useDunningVisible } from './dunning/use-dunning-visible'
 import { customerColumns, invoiceColumns } from './receivables-columns'
+import { useReceivablesScope } from './use-receivables-scope'
 
 const PAGE_SIZE = 50
 const INVOICE_SORT_FIELDS = new Set(['dueDate', 'daysOverdue', 'outstanding'])
@@ -68,7 +69,10 @@ export function ReceivableInvoicesTable({ filter }: { filter: ReceivablesFilter 
   )
   const list = useReceivableInvoices(filter, sort)
   const dunning = useDunningVisible()
-  const columns = useMemo(() => invoiceColumns(t, { dunning }), [t, dunning])
+  const scope = useReceivablesScope()
+  const site = scope.sites.length > 0
+  const company = scope.companies.length > 0
+  const columns = useMemo(() => invoiceColumns(t, { dunning, site, company }), [t, dunning, site, company])
   return (
     <DataTable
       columns={columns}
