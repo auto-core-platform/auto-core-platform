@@ -196,18 +196,6 @@
       "mathRound": 1,
       "helper": 1
     },
-    "apps/core-web/src/lib/credit-note-amounts.ts": {
-      "mathRound": 1,
-      "helper": 1
-    },
-    "apps/core-web/src/lib/credit-note-discount.ts": {
-      "mathRound": 1,
-      "toFixed": 1
-    },
-    "apps/core-web/src/lib/credit-note-net-amount.ts": {
-      "mathRound": 1,
-      "helper": 1
-    },
     "apps/core-web/src/lib/mechanic-finding-lines.ts": {
       "mathRound": 1
     },

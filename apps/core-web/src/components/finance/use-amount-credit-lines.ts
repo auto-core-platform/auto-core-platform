@@ -10,13 +10,14 @@ import {
   type AmountCreditLine,
   type AmountValidation,
 } from '@/lib/credit-note-net-amount'
+import { roundMoney } from '@/lib/money'
 
 /**
  * On a margin-scheme invoice a trade-in line leaves less to credit than the vehicle line shows; its net is
  * the gross amount, so the rest of the invoice caps each line.
  */
 function capAtInvoiceRest(lines: AmountCreditLine[], context: InvoiceCreditContextResponseDto): AmountCreditLine[] {
-  const rest = context.remainingLines.reduce((sum, line) => sum + Number(line.remainingNet), 0)
+  const rest = roundMoney(context.remainingLines.reduce((sum, line) => sum + Number(line.remainingNet), 0))
   return lines.flatMap((line) => {
     if (Number(line.remainingNet) <= rest) return [line]
     return rest > 0 ? [{ ...line, remainingNet: rest.toFixed(2), remainingGross: rest.toFixed(2) }] : []
