@@ -12,11 +12,12 @@ import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatPrepareBin, neededPrepareItems, prepareRowKey, sortPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
 import { PREPARE_PRINT_CSS } from '@/features/tyre-prepare/tyre-prepare-print-css'
+import { TyrePrepareSetIdentity } from '@/features/tyre-prepare/TyrePrepareSetIdentity'
 import { formatIsoDateOnly, formatTimeInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
-const CELL = 'border border-foreground px-2 py-1 text-left align-top'
+const CELL = 'border border-foreground px-1 py-1 text-left align-top'
 
 
 function conditionText(item: TyrePrepareItem, t: TFunction<'inventory'>): string | null {
@@ -45,6 +46,7 @@ function PrintRow({ item }: { item: TyrePrepareItem }) {
       <TextCell value={item.occasion} />
       <td className={CELL}>
         {item.setLabel}
+        <TyrePrepareSetIdentity item={item} />
         <TyreOwnerWarning notice={prepareOwnerNotice(item.otherOwner)} />
         {item.needsSetChoice ? <span className="block font-bold">{t('tyreStorage.prepare.clarifySet')}</span> : null}
       </td>
@@ -94,7 +96,7 @@ export default function TyrePreparePrintPage() {
         {data.state === 'TYRE_PREPARE_TOO_MANY' ? <p>{t('tyreStorage.prepare.tooMany')}</p> : null}
         {data.state === 'OK' && items.length === 0 ? <p>{t('tyreStorage.prepare.empty')}</p> : null}
         {items.length > 0 ? (
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full border-collapse text-xs">
             <thead>
               <tr>
                 {(['time', 'bay', 'order', 'plate', 'customer', 'occasion', 'set', 'bin', 'condition', 'done'] as const).map((column) => (
