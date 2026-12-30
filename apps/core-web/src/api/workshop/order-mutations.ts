@@ -320,7 +320,7 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   queryClient.setQueryData(workshopKeys.order(order.id), order)
   // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
   queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
-  queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'capacity'] })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.capacityAll() })
   dropGewaehrleistungDueLists(queryClient)
 }
 
