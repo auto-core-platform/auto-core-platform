@@ -92,7 +92,7 @@ const NOT_A_RECORD_PAGE = [
   'pages/workshop/BookingRequestsPage.tsx',
   'pages/workshop/IntakeDashboard.tsx',
   'pages/workshop/LoanerBookingPrintPage.tsx',
-  'pages/workshop/LoanerVehiclesPage.tsx',
+  'pages/workshop/LoanerVehiclesPageHeader.tsx',
   'pages/workshop/LoanerWhoHadPage.tsx',
   'pages/workshop/WorkshopBoard.tsx',
   'pages/workshop/WorkshopCapacityPage.tsx',

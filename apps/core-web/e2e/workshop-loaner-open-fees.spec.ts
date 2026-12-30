@@ -110,7 +110,7 @@ async function openLoanerPage(page: Page, options: Options = {}) {
   return state
 }
 
-const openFee = { booking: booking('booking-1'), amountCents: 7800, costBearer: 'CUSTOMER' }
+const openFee = { booking: booking('booking-1'), amountCents: 7800, costBearer: 'CUSTOMER', customerBillable: true }
 const handedOver = booking('booking-2', { status: 'HANDED_OVER', returnedAt: null })
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {

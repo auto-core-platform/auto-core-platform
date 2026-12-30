@@ -232,6 +232,11 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     workshopOrderId: 'order-1',
     orderInvoiced: false,
     splitInvoicingEnabled: true,
+    tankLiters: 45,
+    fuelPriceCentsPerLiter: 180,
+    fuelFlatFeeCents: 1000,
+    nonTaxableAccountSet: true,
+    nonTaxableKinds: ['FINE', 'DAMAGE'],
   }
 
   async function setupReturnRoutes(
@@ -370,6 +375,48 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
     expect(returnBody).toMatchObject({ costBearer: 'CUSTOMER', fuelIn: 25 })
     expect(returnBody).not.toHaveProperty('feeCents')
     expect(handedOver.id).toBe('booking-1')
+  })
+
+  test('AUT-3993: WHEN the car comes back with a quarter tank THEN fuel is its own line with the calculation (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const problems = trackErrors(page)
+    let returnBody: Record<string, unknown> | undefined
+    await setupReturnRoutes(page, costPreview, (body) => {
+      returnBody = body
+      return { status: 201, body: { ...mockBookings.data[0], status: 'RETURNED', feeOutcome: 'ATTACHED' } }
+    })
+    const fuel = page.getByTestId('loaner-fuel-row')
+    // 80 % -> 25 % of 45 l = 24.75 l x 1.80 + 10.00.
+    await expect(fuel).toContainText('24,75 l')
+    await expect(fuel).toContainText('54,55')
+    await page.getByRole('button', { name: '+ Maut' }).click()
+    await page.getByLabel('Maut', { exact: true }).fill('9,50')
+    await fuel.scrollIntoViewIfNeeded()
+    await testInfo.attach('loaner-return-fuel-line-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await page.getByRole('button', { name: 'Rückgabe speichern' }).click()
+    await expect.poll(() => returnBody?.charges).toEqual([{ kind: 'FUEL' }, { kind: 'TOLL', amountCents: 950 }])
+    expect(problems).toEqual([])
+  })
+
+  test('AUT-3993: WHEN a fine arrives after the return THEN it can be added to the returned loan (de, 375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const returned = { ...mockBookings.data[0], status: 'RETURNED', returnedAt: '2026-10-12T18:00:00.000Z' }
+    await setupLoanerRoutes(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [returned] }) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/return-cost-preview'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(costPreview) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/loaner-bookings/booking-1/charges'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.goto('/workshop/loaner-vehicles?vehicle=loaner-1')
+    await page.getByRole('button', { name: 'Kosten nachtragen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Kosten nachtragen' })
+    await dialog.getByRole('button', { name: '+ Strafe' }).click()
+    await expect(dialog.getByLabel('Bescheid *')).toBeVisible()
+    await testInfo.attach('loaner-add-charges-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('AUT-3986: return dialog names rate, proposal and amount as incl. VAT (de, 375px)', async ({ page }, testInfo) => {
@@ -2917,6 +2964,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
       await dialog.getByLabel('Tagessatz inkl. USt').fill('45')
       await dialog.getByLabel('Versicherungshinweis').fill('Vollkasko, SB 500')
       await dialog.getByLabel('Aufbereitung nach Rückgabe').check()
+      await dialog.getByLabel('Tankgröße (Liter)').fill('45')
       await testInfo.attach('loaner-edit-dialog-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })
       await dialog.getByRole('button', { name: 'Speichern' }).click()
       await expect.poll(() => requests.patch[0]).toEqual({
@@ -2925,6 +2973,7 @@ test.describe('Blueprint: Workshop Loaner Vehicles', () => {
         insuranceNote: 'Vollkasko, SB 500',
         insuranceValidUntil: null,
         prepareAfterReturn: true,
+        tankLiters: 45,
       })
       await expect(page.getByRole('cell', { name: 'Scala Ersatz', exact: true })).toBeVisible()
       await testInfo.attach('loaner-edit-saved-de-desktop', { body: await page.screenshot(), contentType: 'image/png' })

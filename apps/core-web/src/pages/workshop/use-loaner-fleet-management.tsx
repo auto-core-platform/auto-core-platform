@@ -9,11 +9,17 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import type { LoanerVehicleDialogMode } from '@/features/actions/loaner-actions'
+import { LoanerAddChargesDialog } from './LoanerAddChargesDialog'
 import { LoanerReturnCorrectionDialog } from './LoanerReturnCorrectionDialog'
 import { LoanerVehicleEditDialog } from './LoanerVehicleEditDialog'
 import { LoanerVehicleStatusDialog } from './LoanerVehicleStatusDialog'
 
 type VehicleDialogState = { mode: LoanerVehicleDialogMode; vehicleId: string }
+
+type StatusMode = Exclude<LoanerVehicleDialogMode, 'edit' | 'correctReturn' | 'addCharges'>
+
+const isStatusMode = (mode: LoanerVehicleDialogMode): mode is StatusMode =>
+  mode !== 'edit' && mode !== 'correctReturn' && mode !== 'addCharges'
 
 /** State of the fleet maintenance: the "show retired" filter and the open edit/workshop/retire/remove dialog. */
 export function useLoanerFleetManagement() {
@@ -64,7 +70,10 @@ export function LoanerFleetDialogs({
       {dialog?.mode === 'correctReturn' ? (
         <LoanerReturnCorrectionDialog vehicleId={dialog.vehicleId} onClose={onClose} />
       ) : null}
-      {dialog && dialog.mode !== 'edit' && dialog.mode !== 'correctReturn' ? (
+      {dialog?.mode === 'addCharges' ? (
+        <LoanerAddChargesDialog vehicleId={dialog.vehicleId} onClose={onClose} />
+      ) : null}
+      {dialog && isStatusMode(dialog.mode) ? (
         <LoanerVehicleStatusDialog vehicle={vehicle} mode={dialog.mode} bookings={vehicleBookings} onClose={onClose} />
       ) : null}
     </>

@@ -10,8 +10,8 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { loanerLimitIssues, loanerLimitMessage } from './loaner-limit-issues'
 import { LoanerInsuranceFields } from './LoanerInsuranceFields'
-import { LoanerRateHint } from './loaner-rate-hint'
 import { LoanerPrepareField } from './LoanerPrepareField'
+import { LoanerRateField } from './LoanerRateField'
 import { buildLoanerVehicleEdit, loanerVehicleEditFields } from './loaner-vehicle-edit'
 
 type Props = { vehicle: LoanerVehicle | null; onClose: () => void }
@@ -24,6 +24,7 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
   const [rate, setRate] = useState('')
   const [insurance, setInsurance] = useState({ note: '', validUntil: '' })
   const [prepare, setPrepare] = useState(false)
+  const [tank, setTank] = useState('')
   const [rateError, setRateError] = useState<string | undefined>()
 
   // Fill the fields once per opened vehicle; a background refetch of the same vehicle must not overwrite typing.
@@ -36,13 +37,14 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
       setRate(fields.rate)
       setInsurance({ note: fields.insurance, validUntil: fields.insuranceValidUntil })
       setPrepare(fields.prepare)
+      setTank(fields.tank)
     }
   }
 
   async function save() {
     if (!vehicle) return
     setRateError(undefined)
-    const edit = buildLoanerVehicleEdit({ name, rate, insurance: insurance.note, insuranceValidUntil: insurance.validUntil, prepare })
+    const edit = buildLoanerVehicleEdit({ name, rate, insurance: insurance.note, insuranceValidUntil: insurance.validUntil, prepare, tank })
     if (!edit.ok) {
       toast.error(t(`loaner.toast.${edit.error}`))
       return
@@ -72,27 +74,24 @@ export function LoanerVehicleEditDialog({ vehicle, onClose }: Props) {
             <Label htmlFor='loaner-edit-name'>{t('loaner.manage.name')}</Label>
             <Input id='loaner-edit-name' className='h-11' value={name} onChange={(event) => setName(event.target.value)} />
           </div>
+          <LoanerRateField
+            value={rate}
+            error={rateError}
+            storedCents={vehicle?.dailyRateCents}
+            onChange={(value) => {
+              setRate(value)
+              setRateError(undefined)
+            }}
+          />
           <div className='space-y-2'>
-            <Label htmlFor='loaner-edit-rate'>{t('loaner.cost.dailyRate')}</Label>
+            <Label htmlFor='loaner-edit-tank'>{t('loaner.manage.tankLiters')}</Label>
             <Input
-              id='loaner-edit-rate'
+              id='loaner-edit-tank'
               className='h-11'
-              inputMode='decimal'
-              value={rate}
-              placeholder={t('loaner.cost.noRate')}
-              aria-invalid={Boolean(rateError)}
-              aria-describedby={rateError ? 'loaner-edit-rate-error' : undefined}
-              onChange={(event) => {
-                setRate(event.target.value)
-                setRateError(undefined)
-              }}
+              inputMode='numeric'
+              value={tank}
+              onChange={(event) => setTank(event.target.value)}
             />
-            {rateError ? (
-              <p id='loaner-edit-rate-error' role='alert' className='text-sm text-destructive'>
-                {rateError}
-              </p>
-            ) : null}
-            <LoanerRateHint entered={rate} stored={vehicle?.dailyRateCents} />
           </div>
           <LoanerInsuranceFields value={insurance} onChange={setInsurance} />
           <LoanerPrepareField checked={prepare} onChange={setPrepare} />

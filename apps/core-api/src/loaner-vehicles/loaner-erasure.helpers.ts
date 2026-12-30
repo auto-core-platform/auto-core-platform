@@ -256,6 +256,15 @@ async function clearClosedLoanTexts(
     where: { tenant_id: tenantId, booking: closed },
     data: { note: ERASED_DAMAGE_NOTE },
   });
+  // A fine notice names the driver.
+  await tx.loanerCharge.updateMany({
+    where: { tenant_id: tenantId, booking: closed },
+    data: {
+      attachment_data_url: null,
+      attachment_name: null,
+      waived_reason: null,
+    },
+  });
 }
 
 /** Loaner part of the GDPR erasure (AUT-3987); runs inside the erasure transaction. */

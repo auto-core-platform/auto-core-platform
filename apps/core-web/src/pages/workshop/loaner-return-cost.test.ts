@@ -19,6 +19,11 @@ const preview: LoanerReturnCostPreview = {
   customerId: 'customer-1',
   orderInvoiced: false,
   splitInvoicingEnabled: true,
+  tankLiters: null,
+  fuelPriceCentsPerLiter: null,
+  fuelFlatFeeCents: null,
+  nonTaxableAccountSet: false,
+  nonTaxableKinds: [],
 }
 
 describe('loaner return cost', () => {
