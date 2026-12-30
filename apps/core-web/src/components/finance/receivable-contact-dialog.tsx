@@ -63,7 +63,7 @@ function ContactForm({ customer, onClose }: { customer: ReceivableCustomerRow; o
           {t('finance:receivables.contact.outcome')}
         </Label>
         <Select value={outcome} onValueChange={(next) => setOutcome(next as CollectionContactOutcome)}>
-          <SelectTrigger id='collection-outcome' aria-required aria-invalid={outcomeMissing} className='max-sm:min-h-11 aria-invalid:border-destructive'>
+          <SelectTrigger id='collection-outcome' aria-required aria-invalid={outcomeMissing} aria-describedby={outcomeMissing ? 'collection-outcome-error' : undefined} className='max-sm:min-h-11 aria-invalid:border-destructive'>
             <SelectValue placeholder={t('finance:receivables.contact.outcomePlaceholder')} />
           </SelectTrigger>
           <SelectContent>

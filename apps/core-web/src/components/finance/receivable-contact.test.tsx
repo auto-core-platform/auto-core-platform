@@ -133,6 +133,7 @@ describe('Collection calls in the customer list (AUT-4207)', () => {
     const dialog = await openDialog()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }))
     expect(await within(dialog).findByText(t.outcomeRequired)).toBeInTheDocument()
+    expect(within(dialog).getByRole('combobox')).toHaveAccessibleDescription(t.outcomeRequired)
     expect(fetchWithAuth).not.toHaveBeenCalled()
   })
 
