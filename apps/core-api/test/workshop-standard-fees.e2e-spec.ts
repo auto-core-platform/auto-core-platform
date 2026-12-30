@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { TenantContextStorage } from '../src/common/services/tenant-context.storage.js';
+import {
+  WorkshopTaskService,
+  type NewTaskWithLines,
+} from '../src/workshop/workshop-task-service.commands.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import {
@@ -370,32 +376,97 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
       });
     expect(Number((await feeOnFirstTask()).quantity)).toBe(5);
 
-    // A mechanic action holds the task with the fee, then takes the order row. `NOWAIT` instead of a deadlock: it
-    // fails at once when the waiting change already holds the order row.
-    let pending: Promise<request.Response> | undefined;
+    // A mechanic action holds the task with the fee, then takes the order row.
+    const response = await whileTaskIsHeld(
+      taskId,
+      { table: 'workshop_orders', id: orderId },
+      () =>
+        send('patch', `/api/workshop/orders/${orderId}/tasks/${otherTaskId}`)
+          .send({ costBearer: 'INTERNAL' })
+          .then((result) => result),
+    );
+
+    expect(response.status).toBe(200);
+    expect(Number((await feeOnFirstTask()).quantity)).toBe(2);
+  }, 30_000);
+
+  /** Holds the task, starts the write, and checks once it waits that it has not locked `free` yet. */
+  async function whileTaskIsHeld<T>(
+    heldTaskId: string,
+    free: { table: 'workshop_orders' | 'workshop_tasks'; id: string },
+    start: () => Promise<T>,
+  ): Promise<T> {
+    let pending: Promise<T> | undefined;
     await prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`
           SELECT id FROM workshop_tasks
-          WHERE tenant_id = ${tenantId} AND id = ${taskId}
+          WHERE tenant_id = ${tenantId} AND id = ${heldTaskId}
           FOR UPDATE`;
-        pending = send(
-          'patch',
-          `/api/workshop/orders/${orderId}/tasks/${otherTaskId}`,
-        )
-          .send({ costBearer: 'INTERNAL' })
-          .then((response) => response);
+        pending = start();
+        // Handled by the caller below; this only avoids an unhandled rejection when the check fails first.
+        pending.catch(() => undefined);
         await waitForBlockedLock(basePrisma);
         await tx.$queryRaw`
-          SELECT id FROM workshop_orders
-          WHERE tenant_id = ${tenantId} AND id = ${orderId}
+          SELECT id FROM ${Prisma.raw(free.table)}
+          WHERE tenant_id = ${tenantId} AND id = ${free.id}
           FOR UPDATE NOWAIT`;
       },
       { timeout: 20_000 },
     );
+    return pending!;
+  }
 
-    expect((await pending!).status).toBe(200);
-    expect(Number((await feeOnFirstTask()).quantity)).toBe(2);
+  it('creates several tasks with lines without holding the order row while a task is in work', async () => {
+    const { orderId, taskId } = await orderWithTask();
+    const lines = [partLine(tyreId, 1)] as NewTaskWithLines['items'];
+
+    const created = await whileTaskIsHeld(
+      taskId,
+      { table: 'workshop_orders', id: orderId },
+      () =>
+        // No route takes several tasks for an existing order, the estimate copy calls the service.
+        TenantContextStorage.run(() => {
+          TenantContextStorage.setUser({
+            userId: tenant.firebaseUid,
+            email: tenant.email,
+            tenantId,
+            role: 'ADMIN',
+          });
+          return app.get(WorkshopTaskService).createTasksWithLines(orderId, [
+            { title: 'Tyres front', items: lines },
+            { title: 'Tyres rear', items: lines },
+          ]);
+        }),
+    );
+
+    expect(created).toHaveLength(2);
+  }, 30_000);
+
+  it('sorts tasks without holding one of them while another is in work', async () => {
+    const { orderId, taskId } = await orderWithTask();
+    const added = await send('post', `/api/workshop/orders/${orderId}/tasks`)
+      .send({ title: 'Second service' })
+      .expect(201);
+    // Asked for against the id order, in which every other writer locks.
+    const [low, high] = [taskId, added.body.id as string].sort();
+
+    const response = await whileTaskIsHeld(
+      low,
+      { table: 'workshop_tasks', id: high },
+      () =>
+        send('patch', `/api/workshop/orders/${orderId}/task-order`)
+          .send({ taskIds: [high, low] })
+          .then((result) => result),
+    );
+
+    expect(response.status).toBe(200);
+    const sorted = await prisma.workshopTask.findMany({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+      orderBy: { position: 'asc' },
+      select: { id: true },
+    });
+    expect(sorted.map((task) => task.id)).toEqual([high, low]);
   }, 30_000);
 
   it('adds a fee picked from the search as a normal line', async () => {
