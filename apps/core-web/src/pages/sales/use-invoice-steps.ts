@@ -11,6 +11,7 @@ import { useRecordActions, type PageAction, type PageStep } from '@/components/p
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { invoiceDetailActions, invoiceOpenWorkshopOrderAction } from '@/features/actions/invoice-actions'
 import type { UsePdfDownloadResult } from '@/hooks/usePdfDownload'
+import { formatInvoiceNumber } from '@/lib/format/display'
 import { getInvoiceOverdueDays } from '@/lib/invoice-overdue'
 import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
 import { invoiceMainStep, type InvoiceMainStep } from './invoice-main-step'
@@ -73,7 +74,7 @@ function useOwnSteps(invoice: Invoice, { site, coverageStatus, send, pdf, ...han
       { place: 'new', action: actions.requestCreditNote },
     ]
   }, [t, site.siteName, isSwitching, isDownloading, sendAction])
-  return useRecordActions('invoice', { record, context, steps, name: invoice.invoice_number ?? invoice.id })
+  return useRecordActions('invoice', { record, context, steps, name: formatInvoiceNumber(invoice) })
 }
 
 const STEP_IDS: Record<Exclude<InvoiceMainStep, 'handover'>, string> = {

@@ -52,7 +52,7 @@ export function invoiceFinalizeBlockReason(input: FinalizeBlockInput, t: TFuncti
   if (discountError(input.globalDiscount?.type, input.globalDiscount?.value, input.discountBase)) {
     return t("invoices.draft.blockReason.globalDiscount")
   }
-  if (invoiceTotalIsNegative(input.items)) return t("invoices.draft.blockReason.totalNegative")
+  if (invoiceTotalIsNegative(input.items, input.globalDiscount)) return t("invoices.draft.blockReason.totalNegative")
   if (hasDateOutOfRange(input)) return t("invoices.draft.blockReason.dateRange")
   if (dueBeforeInvoiceDate(new Date(), input.dueDate)) return t("invoices.draft.blockReason.dueBeforeDate")
   if (supplyDateRangeError(input.supplyDate, input.supplyDateTo)) return t("invoices.draft.blockReason.supplyRange")

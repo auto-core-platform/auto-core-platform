@@ -81,7 +81,6 @@
     "pages/platform/PlatformTenantsPage.tsx::key:tenants.editSheet.description",
     "pages/purchase-bills/PurchaseBillLinesTable.tsx::key:columns.description",
     "pages/sales-orders/SalesOrderCreate.tsx::key:orders.create.description",
-    "pages/sales/InvoiceDraftStatus.tsx::page-header-subtitle",
     "pages/settings-finance-tab.tsx::key:finance.lockDialog.description",
     "pages/stock-transfers/StockTransferDetailHeader.tsx::key:inventory:stockTransfers.detail.cancelDialog.description",
     "pages/stock-transfers/StockTransferDetailHeader.tsx::key:inventory:stockTransfers.detail.rejectDialog.description",

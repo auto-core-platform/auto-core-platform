@@ -46,10 +46,11 @@ const LOOK = {
   },
   phone: {
     frame: 'relative px-3 pb-1',
-    list: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-3',
+    // A long label breaks, so that the value keeps its room beside the button.
+    list: 'grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-3',
     // The label stands beside the first line of a long value.
     fact: 'group col-span-2 grid grid-cols-subgrid items-baseline',
-    label: 'py-2 group-first:py-3',
+    label: 'py-2 [overflow-wrap:anywhere] group-first:py-3',
     content: '[overflow-wrap:anywhere]',
     // A link or field brings its own height.
     value: 'py-2 group-first:py-3 has-[a,button,input]:py-0!',

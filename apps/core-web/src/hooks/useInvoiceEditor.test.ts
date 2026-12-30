@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Customer } from '../api/types'
-import { invoiceEditorLineDiscount, useInvoiceEditor } from './useInvoiceEditor'
+import { useInvoiceEditor } from './useInvoiceEditor'
 
 function validEditor() {
   const hook = renderHook(() => useInvoiceEditor())
@@ -50,8 +50,8 @@ describe('useInvoiceEditor line discount', () => {
 
   it('nets the stored line discount in the totals', () => {
     const hook = discounted()
-    expect(invoiceEditorLineDiscount(hook.result.current.items[0])).toBe(10)
-    expect(hook.result.current.totals.subtotal).toBe(90)
+    expect(hook.result.current.totals).toMatchObject({ subtotal: 90, discountTotal: 0, net: 90, taxTotal: 18, total: 108 })
+    expect(hook.result.current.discountBase).toBe(90)
   })
 
   it('keeps the discount when only the quantity changes', () => {
@@ -109,6 +109,36 @@ describe('useInvoiceEditor line discount', () => {
     act(() => hook.result.current.updateItem(0, { price_source: 'GROUP_RULE' }))
     act(() => hook.result.current.updateItem(0, { line_discount_type: 'PERCENTAGE', line_discount_value: 5 }))
     expect(hook.result.current.items[0]).toMatchObject({ price_source: 'MANUAL', line_discount_value: 5 })
+  })
+})
+
+describe('useInvoiceEditor totals', () => {
+  const withPrices = (...prices: number[]) => {
+    const hook = validEditor()
+    act(() => prices.slice(1).forEach(() => hook.result.current.addItem()))
+    act(() => prices.forEach((unit_price, index) => hook.result.current.updateItem(index, { description: `Zeile ${index}`, unit_price })))
+    return hook
+  }
+
+  it('WHEN the lines have two rates THEN the VAT is stated per rate, the lowest first', () => {
+    const hook = withPrices(100, 50)
+    act(() => hook.result.current.updateItem(1, { tax_rate: 10 }))
+    expect(hook.result.current.totals).toEqual({ subtotal: 150, discountTotal: 0, net: 150, taxTotal: 25, taxes: [{ rate: 10, tax: 5 }, { rate: 20, tax: 20 }], total: 175 })
+  })
+
+  it('WHEN the lines cancel each other out THEN the total is 0 and the draft may be issued', () => {
+    const hook = withPrices(276.78, 20.08, -296.86)
+    expect(hook.result.current.totals).toMatchObject({ net: 0, taxTotal: 0, total: 0 })
+    expect(hook.result.current.isValid).toBe(true)
+    act(() => hook.result.current.updateItem(1, { unit_price: 20.07 }))
+    expect(hook.result.current.isValid).toBe(false)
+  })
+
+  it('WHEN a line discount pushes the total below zero THEN the draft is invalid', () => {
+    const hook = withPrices(100, -60)
+    expect(hook.result.current.isValid).toBe(true)
+    act(() => hook.result.current.updateItem(0, { line_discount_type: 'PERCENTAGE', line_discount_value: 50 }))
+    expect(hook.result.current.isValid).toBe(false)
   })
 })
 

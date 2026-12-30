@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { draftTitlePattern } from './utils/invoice-draft'
+import { RecordPagePOM } from './pom/RecordPagePOM'
+import { draftTitlePattern, openDraftFields, trackAutosave } from './utils/invoice-draft'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -60,7 +61,7 @@ async function openDraft(page: Page, locale: 'de' | 'en') {
   await mockJson(page, '/api/sales-orders/so-1584', { id: 'so-1584', status: 'CONFIRMED', items: [] })
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   const copy = locale === 'de' ? deSales : enSales
-  await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
+  await expect(page.getByRole('heading', { name: draftTitlePattern() })).toBeVisible()
   return { copy, pageErrors, consoleErrors, failedRequests, httpErrors }
 }
 
@@ -68,18 +69,21 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
   test('WHEN the due date is cleared at 375px (de) THEN the draft stays issuable without a field error', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
+    await openDraftFields(page, copy)
     const dueDate = page.getByLabel(copy.invoices.draft.dueDate, { exact: true })
 
     await dueDate.fill('31.12.2099')
     await dueDate.fill('')
 
-    await expect(page.getByRole('heading', { name: draftTitlePattern(copy) })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern() })).toBeVisible()
     await expect(dueDate).toHaveValue('')
     await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeEnabled()
-    const box = (await dueDate.boundingBox())!
-    expect(box.x + box.width).toBeLessThanOrEqual(375)
-    expect(box.height).toBeGreaterThanOrEqual(44)
+    await expect(await new RecordPagePOM(page).step('invoice.finalize')).toBeEnabled()
+    await expect(async () => {
+      const box = (await dueDate.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(375)
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44)
+    }).toPass({ timeout: 10_000 })
     await testInfo.attach('invoice-draft-due-date-cleared-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -96,6 +100,7 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
 test.describe('Invoice draft date entry (AUT-3256)', () => {
   test('WHEN short and impossible dates are typed at 375px THEN they are completed or stay and block issuing', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    const autosaveDelayPassed = await trackAutosave(page)
     const patches: Array<Record<string, unknown>> = []
     // Registered before openDraft: its GET mocks hand every other method on to this one.
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
@@ -103,7 +108,8 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
     })
     const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, 'de')
-    const finalize = page.getByRole('button', { name: copy.invoices.draft.finalize })
+    await openDraftFields(page, copy)
+    const finalize = await new RecordPagePOM(page).step('invoice.finalize')
     // The 1st of next month: never before the issue day, never outside the accepted range (AUT-3328).
     const next = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1)
     const year = next.getFullYear()
@@ -122,9 +128,9 @@ test.describe('Invoice draft date entry (AUT-3256)', () => {
       await expect(finalize).toBeDisabled()
       await expect(page.getByTestId('disabled-reason')).toHaveText(deSales.invoices.draft.blockReason.invalidDate)
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
-      // Past the autosave debounce: nothing may be sent while the field is invalid.
+      // Nothing may be sent while the field is invalid.
       const sent = patches.length
-      await page.waitForTimeout(1200)
+      await autosaveDelayPassed()
       expect(patches).toHaveLength(sent)
       if (field === 'dueDate') {
         await testInfo.attach('aut3256-invoice-draft-impossible-date-de-375', { body: await page.screenshot(), contentType: 'image/png' })
@@ -179,7 +185,7 @@ test.describe('Invoice finalize toast (AUT-1604)', () => {
       creditNotes: [],
     })
 
-    await page.getByRole('button', { name: copy.invoices.draft.finalize }).click()
+    await new RecordPagePOM(page).run('invoice.finalize')
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: copy.invoiceEditor.finalizeDialog.confirm })

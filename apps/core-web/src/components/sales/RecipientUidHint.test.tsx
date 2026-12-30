@@ -19,7 +19,7 @@ const renderHint = (props: { invoice?: Invoice; customer?: Customer | null; gros
       <RecipientUidHint
         invoice={props.invoice ?? invoice}
         customer={props.customer === undefined ? company : props.customer}
-        totals={{ subtotal: 0, taxTotal: 0, total: props.gross ?? 10800 }}
+        totals={{ net: 0, taxTotal: 0, total: props.gross ?? 10800 }}
       />
     </MemoryRouter>,
   )
