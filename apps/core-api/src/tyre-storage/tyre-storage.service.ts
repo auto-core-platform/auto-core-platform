@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   Prisma,
+  type CustomerType,
   type TyreMeasurementSource,
   type TyreSet,
   type TyreSetEvent,
@@ -27,6 +28,8 @@ import {
   isDueForSwap,
 } from './tyre-storage-season.helpers.js';
 import { applyTyreSetEvent } from './tyre-set-event.helpers.js';
+import { loadTyreSetEventDetails } from './tyre-set-event-details.js';
+import { recordEditedBinChange } from './tyre-set-bin-change.js';
 import {
   hashTyreSetCreateRequest,
   normalizeIdempotencyKey,
@@ -60,7 +63,7 @@ import {
   normalizeBinLabel,
 } from './tyre-set-update.js';
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
-import { customerLabel } from '../search/providers/search-format.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
 import { allocateTyreSetNumber } from './tyre-set-number.js';
@@ -156,6 +159,7 @@ type EventTargetRequest = {
 
 type TyreSetWithRelations = TyreSet & {
   customer: {
+    type: CustomerType;
     first_name: string;
     last_name: string;
     company_name: string | null;
@@ -385,6 +389,7 @@ export class TyreStorageService {
               customer: {
                 select: {
                   id: true,
+                  type: canReadCustomer,
                   first_name: canReadCustomer,
                   last_name: canReadCustomer,
                   company_name: canReadCustomer,
@@ -408,7 +413,7 @@ export class TyreStorageService {
         number: row.number,
         ...(canReadCustomer
           ? {
-              customerName: customerLabel(row.customer),
+              customerName: customerNameWithContact(row.customer),
             }
           : {}),
       })),
@@ -451,15 +456,18 @@ export class TyreStorageService {
       /** The page loads consent data only for sets that have it (AUT-4168). */
       hasDisposalRecord: Boolean(row._count?.disposals),
     };
-    if (canReadCustomer && response.events) {
-      const names = await loadOwnerChangeNames(
-        this.prisma,
-        tenantId,
-        row.events ?? [],
-      );
+    if (response.events) {
+      const events = row.events ?? [];
+      const [details, names] = await Promise.all([
+        loadTyreSetEventDetails(this.prisma, { tenantId, siteId }, events),
+        canReadCustomer
+          ? loadOwnerChangeNames(this.prisma, tenantId, events)
+          : null,
+      ]);
       response.events = response.events.map((event) => ({
         ...event,
-        ...names.get(event.id),
+        ...details.get(event.id),
+        ...names?.get(event.id),
       }));
     }
     if (latestMeasurement) return response;
@@ -721,6 +729,14 @@ export class TyreStorageService {
           occurredAt: this.clock.now(),
         });
       }
+      await recordEditedBinChange(tx, {
+        tenantId,
+        siteId,
+        existing,
+        dto,
+        userId,
+        occurredAt: this.clock.now(),
+      });
       await tx.tyreSet.update({ where: { id }, data: update });
     });
 
@@ -1408,6 +1424,7 @@ function locationEventData(
     employee_id: dto.employeeId,
     created_by_user_id: draft.userId,
     bin_label: eventBinLabel(draft),
+    ...(draft.eventType === 'MOVED' ? { from_bin_label: set.bin_label } : {}),
   };
 }
 

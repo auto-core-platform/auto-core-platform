@@ -14,18 +14,20 @@ export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapaci
 export type WorkshopCapacityCell = components['schemas']['WorkshopCapacityCellDto']
 export type WorkshopCapacityOrder = components['schemas']['WorkshopCapacityOrderDto']
 
-export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string): Promise<PlannerGridResponse> {
+export async function fetchWorkshopPlanner(from: string, to: string, bayId?: string, allDatedUnassigned?: boolean): Promise<PlannerGridResponse> {
   const params = new URLSearchParams({ from, to })
   if (bayId) params.set('bayId', bayId)
+  if (allDatedUnassigned) params.set('allDatedUnassigned', 'true')
   const response = await fetchWithAuth(`${WORKSHOP_API}/planner?${params.toString()}`)
   if (!response.ok) throw new Error('Failed to fetch workshop planner')
   return response.json()
 }
 
-export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
+/** `allDatedUnassigned`: every order without a bay with a slot in the range, not only the first 20 (AUT-4145). */
+export function useWorkshopPlanner(from: string, to: string, bayId?: string, allDatedUnassigned?: boolean) {
   return useQuery<PlannerGridResponse>({
-    queryKey: workshopKeys.planner(from, to, bayId),
-    queryFn: () => fetchWorkshopPlanner(from, to, bayId),
+    queryKey: workshopKeys.planner(from, to, bayId, allDatedUnassigned),
+    queryFn: () => fetchWorkshopPlanner(from, to, bayId, allDatedUnassigned),
     enabled: Boolean(from && to),
     // An online hold expires without any event: look again while one is shown (AUT-3812).
     refetchInterval: (query) => (query.state.data?.onlineRequests?.length ? 60_000 : false),

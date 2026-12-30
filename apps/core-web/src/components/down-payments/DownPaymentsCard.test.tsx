@@ -201,6 +201,15 @@ describe('DownPaymentsCard (AUT-3338)', () => {
     expect(await screen.findByText(copy.status.CANCELLED)).toBeInTheDocument()
   })
 
+  it('keeps the button disabled and says why when the order takes none (AUT-4790)', async () => {
+    serve([])
+    renderCard({ blockedReason: copy.taxFree })
+
+    const button = await screen.findByRole('button', { name: copy.request })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(copy.taxFree)
+  })
+
   it('says so when the list cannot be loaded', async () => {
     fetchWithAuth.mockResolvedValue(respond({}, 500))
     renderCard()

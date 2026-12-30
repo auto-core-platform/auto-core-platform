@@ -7,6 +7,7 @@ import {
   firstInvalidStep,
   pickPrefillMeasurement,
   pickSameSeasonSets,
+  seasonToStore,
   suggestLabel,
   suggestPlannedSwapOn,
   type EinlagernDraft,
@@ -28,6 +29,18 @@ const wheels = (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
   position, season: 'WINTER' as const, construction: 'RADIAL' as const, winterMarking: 'M_S' as const,
   brand: 'Conti', model: 'WC', size: '205/55 R16', dot: '2321', treadMiddleMm: 4,
 }))
+
+describe('seasonToStore', () => {
+  it('stores winter wheels from March to August and summer wheels from September to February', () => {
+    expect([1, 2, 3, 8, 9, 12].map((month) => seasonToStore(new Date(Date.UTC(2026, month - 1, 15))))).toEqual([
+      'SUMMER', 'SUMMER', 'WINTER', 'WINTER', 'SUMMER', 'SUMMER',
+    ])
+  })
+
+  it('takes the month of the workshop, not of UTC', () => {
+    expect(seasonToStore(new Date('2026-02-28T23:30:00Z'))).toBe('WINTER')
+  })
+})
 
 describe('suggestLabel', () => {
   it('joins season and plate and drops a missing plate', () => {

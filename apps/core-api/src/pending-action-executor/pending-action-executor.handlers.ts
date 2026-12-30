@@ -28,7 +28,6 @@ import {
   refreshImportJobTotals,
 } from '../decision/decision-live-apply.util.js';
 import { DOCUMENT_SORT_TYPES } from '../decision/decision.constants.js';
-import { proposePurchaseOrderInputSchema } from '../purchase/purchase-propose-draft.schema.js';
 import { requestWorkshopMediaUploadInputSchema } from '../mechanic/mechanic-finding-propose.schema.js';
 import { generateWeeklyReportPdfInputSchema } from '../reports/weekly-report/weekly-report-mcp.schema.js';
 import { asRecord } from './pending-action-executor.util.js';
@@ -199,20 +198,6 @@ export async function updateCustomer(
     data: withPhoneDigits(data),
   });
   return { id: customer.id, entityId: customer.id };
-}
-
-export function purchaseOrderProposePolicyContext(
-  input: unknown,
-): AgentPolicyEvaluateContext {
-  const parsed = proposePurchaseOrderInputSchema.safeParse(input);
-  if (!parsed.success) {
-    throw new BadRequestException('Invalid purchase order proposal payload');
-  }
-  const amountEur = parsed.data.lines.reduce((sum, line) => {
-    const unitCost = Number(line.cost_basis.unit_cost_net);
-    return sum + unitCost;
-  }, 0);
-  return { amount_eur: amountEur };
 }
 
 export async function executeImportRowMatchProposal(

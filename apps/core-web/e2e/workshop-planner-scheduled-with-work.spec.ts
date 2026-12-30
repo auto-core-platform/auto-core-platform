@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from './fixtures/test'
 import type { PlannerBooking } from '../src/api/workshop'
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay } from './utils/mock-factories'
@@ -49,6 +50,7 @@ test.describe('AUT-2408: scheduled appointment with work stays plannable', () =>
       onlineRequests: [],
       bookings: [SCHEDULED_WITH_WORK],
     }
+    await mockRescheduleNoticeStatus(page, '0021')
     for (const url of ['/api/me/sites', '/api/saved-views']) {
       await page.route(AutoCorePage.apiRouteMatcher(url), (route) => route.fulfill({ json: [] }))
     }

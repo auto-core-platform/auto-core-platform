@@ -2,6 +2,7 @@ import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { scanA11y } from './a11y-checkpoint.ts'
 import { DE_FULLSTACK_FINANCE, DE_FULLSTACK_SALES } from './de-copy.ts'
 import { gotoWithReadySession } from './harness.ts'
+import { RecordPagePOM } from '../e2e/pom/RecordPagePOM.ts'
 import { E2E_FULLSTACK_API_PORT } from '../../core-api/test/e2e-fullstack/constants.ts'
 import type { E2eFullstackFixture } from '../../core-api/test/e2e-fullstack/seed-fixture.ts'
 
@@ -113,7 +114,7 @@ export async function finalizeSalesInvoiceFromOrder(
 
 export async function downloadFinalizedInvoicePdf(page: Page): Promise<void> {
   const downloadPromise = page.waitForEvent('download', { timeout: 90_000 })
-  await page.getByRole('button', { name: DE_FULLSTACK_SALES.downloadPdf, exact: true }).click()
+  await new RecordPagePOM(page).run('invoice.downloadPdf')
   const download = await downloadPromise
   expect(download.suggestedFilename()).toMatch(/^invoice_.*\.pdf$/)
   await expect(page.getByText(DE_FULLSTACK_SALES.pdfSuccess)).toBeVisible({
@@ -174,7 +175,7 @@ export async function createAndFinalizeCreditNote(
   await gotoWithReadySession(page, `/sales/invoices/${invoiceId}`)
   await expect(page.getByRole('heading', { name: invoiceNumber })).toBeVisible()
 
-  await page.getByRole('button', { name: DE_FULLSTACK_SALES.creditNote }).click()
+  await new RecordPagePOM(page).run('invoice.createCreditNote')
   await page
     .getByPlaceholder(DE_FULLSTACK_FINANCE.creditReasonPlaceholder)
     .fill('E2E fullstack commercial correction')

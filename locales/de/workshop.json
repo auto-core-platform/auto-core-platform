@@ -980,6 +980,13 @@
         "WASH": "Waschplatz"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} braucht den Achsmessstand",
+      "LIFT": "{{type}} braucht eine Hebebühne",
+      "WASH": "{{type}} braucht den Waschplatz",
+      "OTHER": "{{type}} braucht einen anderen Platz",
+      "switch": "Zum passenden Platz wechseln"
+    },
     "page": {
       "title": "Werkstattplaner",
       "previous": "Zurück",
@@ -1115,6 +1122,7 @@
       "more_other": "+{{count}} weitere Sätze"
     },
     "bookingMenu": {
+      "cancelAppointment": "Termin absagen",
       "open": "Aktionen für {{orderNumber}}",
       "openOrder": "Auftrag öffnen",
       "changeMechanic": "Mechaniker ändern",
@@ -1187,6 +1195,24 @@
         "EMAIL": "E-Mail an den Kunden wird gesendet",
         "PHONE": "Anruf beim Kunden vermerkt",
         "NOT_NEEDED": "Keine Benachrichtigung nötig vermerkt"
+      },
+      "reached": "Erreicht",
+      "missed": "Nicht erreicht",
+      "missedKept": "Nicht erreicht: Hinweis bleibt offen",
+      "nothingToTell": "Nichts mehr zu melden",
+      "missing": {
+        "phone": "Keine Telefonnummer hinterlegt",
+        "email": "Keine E-Mail-Adresse hinterlegt"
+      },
+      "blocked": {
+        "NO_CUSTOMER": "Kein Kunde hinterlegt",
+        "NO_CONSENT": "Keine Zustimmung zu E-Mails",
+        "CONSENT_WITHDRAWN": "E-Mail-Zustimmung widerrufen",
+        "PROCESSING_RESTRICTED": "Datenverarbeitung ist eingeschränkt",
+        "NO_ADDRESS": "Keine E-Mail-Adresse hinterlegt",
+        "INVALID_ADDRESS": "E-Mail-Adresse ist ungültig",
+        "VEHICLE_INCOMPLETE": "Marke oder Modell des Fahrzeugs fehlt",
+        "WORKSHOP_INCOMPLETE": "Werkstattdaten sind unvollständig"
       }
     },
     "search": {
@@ -1243,6 +1269,32 @@
       "closed": "geschlossen",
       "cancel": "Abbrechen",
       "confirm": "Trotzdem planen"
+    },
+    "dayList": {
+      "open": "Tagesliste drucken",
+      "print": "Drucken",
+      "title": "Tagesliste",
+      "back": "Zum Planer",
+      "loading": "Tagesliste wird geladen…",
+      "empty": "Keine Termine an diesem Tag.",
+      "absent": "Abwesend: {{names}}",
+      "nobody": "niemand",
+      "sortLabel": "Sortierung",
+      "sortTime": "Nach Uhrzeit",
+      "sortMechanic": "Nach Mechaniker",
+      "overdue": "Überfällig",
+      "inShop": "In der Werkstatt",
+      "emDash": "—",
+      "columns": {
+        "time": "Uhrzeit",
+        "bay": "Arbeitsplatz",
+        "plate": "Kennzeichen",
+        "vehicle": "Auto",
+        "customer": "Kunde",
+        "concern": "Anlass",
+        "mechanic": "Mechaniker",
+        "pickup": "Abholzeit"
+      }
     }
   },
   "resumeWaitingTasks": {
@@ -5351,6 +5403,7 @@
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
       "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "callCustomer": "Keine bestätigte E-Mail: Kunde anrufen",
       "notify": "Kunde per E-Mail absagen",
       "message": "Nachricht (optional)",
       "loadingReason": "Wird geladen …",

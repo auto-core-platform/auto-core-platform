@@ -70,6 +70,7 @@ describe('WorkshopPlannerService', () => {
     ]);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
+    mockPrisma.workshopAppointmentType.findMany.mockResolvedValue([]);
     mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
     mockPrisma.employee.findMany.mockResolvedValue([]);
@@ -337,6 +338,34 @@ describe('WorkshopPlannerService', () => {
     );
   });
 
+  it('AUT-4145: the day list gets every dated order without a bay, beyond the limit of 20', async () => {
+    const orders = Array.from({ length: 25 }, (_, index) => ({
+      id: `wo-${index}`,
+      order_number: `WO-${index}`,
+      status: WorkshopOrderStatus.SCHEDULED,
+      bay_id: null,
+      mechanic_id: null,
+      mechanic: null,
+      scheduled_start_at: new Date('2026-12-06T11:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-06T13:00:00.000Z'),
+      customer: null,
+      vehicle: null,
+    }));
+    mockPrisma.workshopOrder.findMany
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(({ take }: { take?: number }) =>
+        Promise.resolve(orders.slice(0, take)),
+      );
+
+    const result = await service.getPlanner({
+      from: '2026-12-06T00:00:00.000Z',
+      to: '2026-12-07T00:00:00.000Z',
+      allDatedUnassigned: 'true',
+    });
+
+    expect(result.unassignedOrders).toHaveLength(25);
+  });
+
   it('AUT-2072: skips the unassigned query when one bay is requested', async () => {
     const result = await service.getPlanner({
       from: '2026-12-06T00:00:00.000Z',
@@ -404,6 +433,59 @@ describe('WorkshopPlannerService', () => {
     expect(result.bookings).toEqual([
       expect.objectContaining({ orderId: 'wo-1', bayId: 'bay-2' }),
     ]);
+  });
+
+  it('names the bay kind an order needs, from the tasks its appointment type created (AUT-4141)', async () => {
+    mockPrisma.workshopAppointmentType.findMany.mockResolvedValue([
+      {
+        name: 'Achsvermessung',
+        seed_key: null,
+        required_bay_kind: 'ALIGNMENT',
+      },
+    ]);
+    const order = (id: string, bayId: string, title: string) => ({
+      id,
+      order_number: id,
+      status: WorkshopOrderStatus.SCHEDULED,
+      bay_id: bayId,
+      mechanic_id: null,
+      mechanic: null,
+      customer: null,
+      vehicle: {
+        id: 'v-1',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: null,
+      },
+      scheduled_start_at: new Date('2026-10-26T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-10-26T09:00:00.000Z'),
+      tasks: [{ title, mechanic_id: null, mechanic: null, line_items: [] }],
+    });
+    mockPrisma.workshopOrder.findMany
+      .mockResolvedValueOnce([
+        order('wo-align', 'bay-1', 'achsvermessung '),
+        order('wo-other', 'bay-1', 'Ölwechsel'),
+      ])
+      .mockResolvedValueOnce([]);
+
+    const result = await service.getPlanner({
+      from: '2026-10-26T00:00:00.000Z',
+      to: '2026-10-27T00:00:00.000Z',
+    });
+
+    const requirement = { kind: 'ALIGNMENT', typeName: 'Achsvermessung' };
+    expect(result.bookings[0]?.bayRequirement).toEqual(requirement);
+    expect(result.bookings[1]).not.toHaveProperty('bayRequirement');
+    expect(mockPrisma.workshopAppointmentType.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT_ID,
+          is_active: true,
+          required_bay_kind: { not: null },
+        },
+      }),
+    );
   });
 
   it('returns a closed holiday overlay and scheduled bookings', async () => {

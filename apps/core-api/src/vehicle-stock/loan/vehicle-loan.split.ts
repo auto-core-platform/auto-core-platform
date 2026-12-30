@@ -36,6 +36,18 @@ export function splitLoan(price: Decimal, facts: LoanFacts): LoanSplit | null {
   };
 }
 
+/**
+ * What a trade-in takes off the sale: its value without a loan, else the seller's part. Null while the
+ * loan amount is unknown: then the rest to pay is not known either (AUT-4791).
+ */
+export function creditAfterLoan(
+  value: Decimal,
+  split: LoanSplit | null,
+): Decimal | null {
+  if (!split) return value;
+  return split.bankAmount ? split.customerShare : null;
+}
+
 /** What the car is worth to the seller after the bank: the whole price without a loan. */
 export function sellerShare(price: Decimal, facts: LoanFacts): Decimal {
   return splitLoan(price, facts)?.customerShare ?? price;

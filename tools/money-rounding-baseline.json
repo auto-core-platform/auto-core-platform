@@ -1,0 +1,272 @@
+{
+  "files": {
+    "apps/core-api/src/cash-register/austria/at-sign-body.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/cash-register/austria/register-archive.ts": {
+      "mathRound": 1,
+      "helper": 1
+    },
+    "apps/core-api/src/cash-register/germany/export/closing-payload.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/cash-register/payment/register-receipt.document.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/credit-notes/credit-note-distribution.ts": {
+      "helper": 1
+    },
+    "apps/core-api/src/finance/accounting-export/accounting-export-readiness.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/finance/accounting-export/accounting-export-run-view.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/finance/accounting-export/rzl-fibu-import.serializer.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/hr/hr-staff-availability.loaders.ts": {
+      "toFixed": 1
+    },
+    "apps/core-api/src/import/import-options.util.ts": {
+      "toFixed": 1
+    },
+    "apps/core-api/src/import/labor-package-import.logic.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/import/labor-price-group-import.logic.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/import/labor-standard-time-import.logic.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/import/open-workshop-order-import.price.ts": {
+      "helper": 1
+    },
+    "apps/core-api/src/import/open-workshop-order-import.split.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/import/part-import.logic.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/import/supplier-price-list-import.logic.ts": {
+      "mathRound": 2
+    },
+    "apps/core-api/src/import/supplier-price-list-rrp.ts": {
+      "mathRound": 2
+    },
+    "apps/core-api/src/integrations/autoscan/depot/depot-input.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/margin-rule/retail-from-cost.util.ts": {
+      "mathRound": 7,
+      "helper": 1
+    },
+    "apps/core-api/src/margin-rule/vat-price.ts": {
+      "mathRound": 2,
+      "helper": 1
+    },
+    "apps/core-api/src/nova-calculator/rounding.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/parts-pricing/import/price-import.plan.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/prisma/ui-audit-seed/ui-audit-loaner-tyre.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/purchase/purchase-invoice.helpers.ts": {
+      "helper": 1
+    },
+    "apps/core-api/src/tyre-measurement/tyre-measurement-backfill.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/tyre-measurement/tyre-measurement.dto.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/workshop-command/workshop-command.resolve.ts": {
+      "mathRound": 2
+    },
+    "apps/core-api/src/workshop/workshop-board-assign.helpers.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/workshop/workshop-board-reassign.service.ts": {
+      "mathRound": 2
+    },
+    "apps/core-api/src/workshop/workshop-kpi-targets.service.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/workshop/workshop-kpi-throughput.ts": {
+      "toFixed": 1
+    },
+    "apps/core-api/src/workshop/workshop-labor-summary.helpers.ts": {
+      "mathRound": 1
+    },
+    "apps/core-api/src/workshop/workshop-payer-approval.service.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/api/inventory-price-operations.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/components/checkout/use-checkout.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/components/finance/bank-collective-math.ts": {
+      "mathRound": 2,
+      "helper": 1
+    },
+    "apps/core-web/src/components/finance/bank-suggestion-combination.ts": {
+      "mathRound": 1,
+      "helper": 1
+    },
+    "apps/core-web/src/components/finance/bank-supplier-bonus.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/components/finance/bank-write-off.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/finance/cash-book/cash-book-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/finance/cash-book/closing-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/finance/cash-book/safe-dialog.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/finance/dunning/proposal-selection.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/components/finance/register-payment/register-payment-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/hr/attendance-rules-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/inventory/AdjustInventoryStockDialog.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/revenue-group-tax-rate.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/sales/RecipientUidHint.tsx": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/components/settings/data-import/use-import-dry-run.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/settings/standard-fee-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/settings/tyre-storage-settings-form.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/settings/warranty-setting-draft.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/components/workshop/discount-all-lines.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/features/purchase-bills/bill-line-signs.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/purchase-bills/bill-utils.ts": {
+      "mathRound": 3,
+      "helper": 1
+    },
+    "apps/core-web/src/features/purchase-bills/post-rounding.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/booking-requests/reschedule-slot.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/capacity/capacity-format.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/clocked-time.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/estimate-over-approval.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/intake-commitments.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/features/workshop/warranty-claims/warranty-claim-form.ts": {
+      "mathRound": 1,
+      "helper": 1
+    },
+    "apps/core-web/src/lib/mechanic-finding-lines.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/agent/components/ApprovalsTab.orderImpact.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/customers/gdpr/ErasureStatusSections.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/finance/useBankManualMatch.ts": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/pages/finance/vehicle-payables/vehicle-bill-values.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/finance/vehicle-payables/VehiclePayableBillForm.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/hr/month-attendance-export.ts": {
+      "toFixed": 1
+    },
+    "apps/core-web/src/pages/purchase-bills/purchase-bill-history.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/purchase-bills/purchase-payment-form.ts": {
+      "mathRound": 1,
+      "helper": 1
+    },
+    "apps/core-web/src/pages/purchase-bills/purchase-payment-skonto.ts": {
+      "mathRound": 1,
+      "helper": 1
+    },
+    "apps/core-web/src/pages/purchase-bills/PurchaseBillPaymentSkonto.tsx": {
+      "mathRound": 2
+    },
+    "apps/core-web/src/pages/purchase-bills/PurchaseBillPostDraftButton.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/reports/workshop-kpi-matrix.ts": {
+      "toFixed": 1
+    },
+    "apps/core-web/src/pages/sales-orders/sales-order-form.ts": {
+      "mathRound": 2,
+      "helper": 1
+    },
+    "apps/core-web/src/pages/sales-orders/sales-order-main-action.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/sales-orders/sales-order-price-warning.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/supplier-returns/return-forms.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/supplier-returns/ReturnLineCard.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/vehicle-stock/sale-deposit.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/vehicle-stock/vehicle-sale-lines.ts": {
+      "mathRound": 4
+    },
+    "apps/core-web/src/pages/vehicles/OpenCampaignsSummary.tsx": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/vendors/vendor-payment-terms.ts": {
+      "mathRound": 1
+    },
+    "apps/core-web/src/pages/workshop/workshop-board-load.ts": {
+      "mathRound": 1
+    }
+  }
+}

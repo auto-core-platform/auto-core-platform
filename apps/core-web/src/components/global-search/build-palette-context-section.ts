@@ -35,7 +35,7 @@ import type { VehiclePartyResponse } from '@/api/vehicles'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { createVehicleNoticePaletteActions } from '@/features/actions/vehicle-notice-actions'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
-import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, isTyreStorableOrder, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
@@ -88,7 +88,7 @@ import { createWorkOrderMeasurementActions } from '@/features/actions/work-order
 import { createWarrantyApprovalActions } from '@/features/actions/warranty-approval-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreStoreAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -109,6 +109,7 @@ import {
   type PaletteContextActionSection,
 } from './global-search-context-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
 import { isStepBlocked } from '@/features/actions/blocked-steps'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
@@ -374,6 +375,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const storeItems = mapRegistryActionsToPalette(
+    [createTyreStoreAction(input.translations.inventory)],
+    input.access,
+    { orderId: order.id, storable: isTyreStorableOrder(order, order.customer) },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const outboundRecord = {
     orderId: order.id,
     bookable: (order.status === 'SCHEDULED' || order.status === 'INTAKE') && Boolean(order.scheduled_start_at),
@@ -430,6 +438,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,
+    ...storeItems,
     ...outboundItems,
     ...bookLoanerItems,
     ...loanerItems,
@@ -558,6 +567,18 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
     { orderId: input.ref.id },
     {},
     () => input.translations.workshop('toteSlip.title'),
+  )
+}
+
+/** The planner day list: prints the list like its page button. */
+function plannerDayListItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('planner.dayList.print')
+  return mapRegistryActionsToPalette(
+    [createPlannerDayListPrintAction(label)],
+    input.access,
+    {},
+    {},
+    () => input.translations.workshop('planner.dayList.title'),
   )
 }
 
@@ -801,6 +822,7 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
+  planner_day_list: plannerDayListItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   credit_note_request: () => [],

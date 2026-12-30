@@ -12,7 +12,10 @@ import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopAppointmentMailPreviewDto } from './dto/workshop-appointment-mail-preview.dto.js';
-import { RecordRescheduleNoticeDto } from './dto/workshop-reschedule-notice.dto.js';
+import {
+  RecordRescheduleNoticeDto,
+  WorkshopRescheduleNoticeStatusDto,
+} from './dto/workshop-reschedule-notice.dto.js';
 import { WorkshopOrderRescheduleNoticeService } from './workshop-order-reschedule-notice.service.js';
 
 @ApiTags('Workshop')
@@ -22,6 +25,13 @@ export class WorkshopOrderRescheduleNoticeController {
   constructor(
     private readonly rescheduleNotice: WorkshopOrderRescheduleNoticeService,
   ) {}
+
+  /** Contact data, both appointments and why no email can go out (AUT-4147). */
+  @Get('orders/:id/reschedule-notice/status')
+  @ApiOkResponse({ type: WorkshopRescheduleNoticeStatusDto })
+  status(@Param('id', ResourceIdPipe) id: string) {
+    return this.rescheduleNotice.status(id);
+  }
 
   /** Subject and text of the mail "E-Mail senden" would queue now (AUT-4132). */
   @Get('orders/:id/reschedule-notice/preview')

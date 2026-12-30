@@ -18893,6 +18893,18 @@
         "operationId": "WorkshopController_getPlanner",
         "parameters": [
           {
+            "name": "allDatedUnassigned",
+            "required": false,
+            "in": "query",
+            "description": "Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -24701,6 +24713,36 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/reschedule-notice/status": {
+      "get": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopRescheduleNoticeStatusDto"
+                }
+              }
+            }
+          }
+        },
         "tags": [
           "Workshop"
         ]
@@ -47354,7 +47396,7 @@
             "name": "code",
             "required": true,
             "in": "query",
-            "description": "Label URL (any origin), tyre set UUID or 8-character code",
+            "description": "Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code",
             "schema": {
               "maxLength": 2048,
               "type": "string"
@@ -47373,7 +47415,7 @@
             }
           }
         },
-        "summary": "Resolve a scanned label URL, set UUID or 8-character code",
+        "summary": "Resolve a scanned label URL, set UUID, set number or 8-character code",
         "tags": [
           "tyre-sets"
         ]
@@ -83299,6 +83341,35 @@
           "mechanicName"
         ]
       },
+      "BayKind": {
+        "type": "string",
+        "enum": [
+          "LIFT",
+          "ALIGNMENT",
+          "WASH",
+          "OTHER"
+        ]
+      },
+      "PlannerBayRequirementDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BayKind"
+              }
+            ]
+          },
+          "typeName": {
+            "type": "string",
+            "description": "Appointment type that needs this bay kind."
+          }
+        },
+        "required": [
+          "kind",
+          "typeName"
+        ]
+      },
       "TyreSeason": {
         "type": "string",
         "enum": [
@@ -83462,6 +83533,14 @@
               "$ref": "#/components/schemas/PlannerBookingWarningDto"
             }
           },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
+          },
           "tyreSets": {
             "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
             "type": "array",
@@ -83603,6 +83682,10 @@
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
           }
         },
         "required": [
@@ -87960,6 +88043,14 @@
           "id": {
             "type": "string"
           },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); order detail only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
+          },
           "order_number": {
             "type": "string"
           },
@@ -89541,7 +89632,8 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "Address the confirmation was sent to."
+            "nullable": true,
+            "description": "Address the cancellation can be mailed to; null when the customer has to be called."
           }
         },
         "required": [
@@ -89580,7 +89672,7 @@
           },
           "customerNotice": {
             "nullable": true,
-            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "description": "Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer.",
             "type": "object",
             "allOf": [
               {
@@ -89657,7 +89749,7 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+            "description": "Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written."
           },
           "customerMessage": {
             "type": "string",
@@ -95069,6 +95161,51 @@
         },
         "required": [
           "category"
+        ]
+      },
+      "WorkshopRescheduleNoticeStatusDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean"
+          },
+          "previousStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailBlock": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "NO_CONSENT",
+              "CONSENT_WITHDRAWN",
+              "PROCESSING_RESTRICTED",
+              "NO_ADDRESS",
+              "INVALID_ADDRESS",
+              "VEHICLE_INCOMPLETE",
+              "WORKSHOP_INCOMPLETE"
+            ],
+            "nullable": true,
+            "description": "Why no email can be sent; null when it can."
+          }
+        },
+        "required": [
+          "pending"
         ]
       },
       "WorkshopAppointmentMailPreviewDto": {
@@ -101386,7 +101523,11 @@
           "open_amount": {
             "type": "string",
             "nullable": true,
-            "description": "Still open on the invoice; null for a draft."
+            "description": "Still open on the invoice; null for a draft or while the loan amount is missing."
+          },
+          "loan_amount_missing": {
+            "type": "boolean",
+            "description": "The recorded loan of the trade-in car has no amount yet."
           },
           "trade_in": {
             "nullable": true,
@@ -101409,6 +101550,7 @@
           "blocked_code",
           "invoice_number",
           "open_amount",
+          "loan_amount_missing",
           "trade_in",
           "revaluations"
         ]
@@ -124709,6 +124851,21 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff member who recorded the event."
+          },
+          "fromPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set left, e.g. \"RL-A · V-1\"."
+          },
+          "toPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set reached, or where it was inspected."
           },
           "previousOwnerName": {
             "type": "string",

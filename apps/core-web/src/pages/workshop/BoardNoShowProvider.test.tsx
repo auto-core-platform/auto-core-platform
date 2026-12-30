@@ -69,6 +69,7 @@ describe('no-show card menu (AUT-3766)', () => {
     vi.clearAllMocks()
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isError: false } as never)
     vi.mocked(noticeApi.useRecordRescheduleNotice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(noticeApi.useRescheduleNoticeStatus).mockReturnValue({ data: undefined, isFetchedAfterMount: false } as never)
     vi.mocked(scheduleHook.useWorkshopOrderSchedule).mockReturnValue({ moveTarget: { orderId: 'o1' } } as never)
     vi.mocked(workshopApi.useCancelWorkshopOrder).mockReturnValue({ mutateAsync: cancelOrder, isPending: false } as never)
     vi.mocked(workshopApi.useReopenCancelledOrder).mockReturnValue({ mutateAsync: vi.fn() } as never)

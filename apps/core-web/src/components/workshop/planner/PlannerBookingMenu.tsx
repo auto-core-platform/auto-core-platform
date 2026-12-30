@@ -24,6 +24,7 @@ import {
   type PlannerCardMechanicOption,
 } from './planner-mechanic-options'
 import { PlannerBusyMechanicDialog, usePlannerCardAssign } from './PlannerBookingAssign'
+import { PlannerCancelMenuItem } from './PlannerCancelAppointment'
 import { formatTimeInZone } from '@/lib/format'
 import { formatDateTime } from '@/lib/format/display'
 import { isNoShow } from '@/features/workshop/no-show/no-show'
@@ -131,6 +132,7 @@ export function PlannerBookingMenu({ booking }: { booking: PlannerBooking }) {
             <MoveEntryLabel booking={booking} />
           </DropdownMenuItem>
         )}
+        <PlannerCancelMenuItem booking={booking} />
         {canInformCustomer && (
           <DropdownMenuItem
             className="min-h-11 md:min-h-0 pointer-coarse:min-h-11"

@@ -107,6 +107,22 @@ describe('VehicleSaleFinancingSection', () => {
     expect(screen.queryByTestId('vehicle-sale-financing')).toBeNull()
   })
 
+  it('says which amount is missing instead of a rest while the trade-in loan is unknown (AUT-4791)', () => {
+    renderSection(sale({ ...loan, customer_open: null, bank_open: null }))
+
+    const open = screen.getByTestId('vehicle-sale-financing-open')
+    expect(open).toHaveTextContent(de.openUnknown)
+    expect(open.textContent).not.toMatch(/\d/)
+  })
+
+  it('keeps the bank payment on an invoiced sale while the customer rest is unknown (AUT-4791)', () => {
+    renderSection(sale({ ...loan, customer_open: null, bank_open: '20000.00' }, 'INVOICED'))
+
+    expect(screen.getByTestId('vehicle-sale-financing-open')).toHaveTextContent(de.openUnknown)
+    fireEvent.click(button(de.recordBankPayment))
+    expect(screen.getByTestId('bank-payment')).toHaveTextContent('20000 from bank')
+  })
+
   it('shows accounting no way to change it, and nothing for own money', () => {
     session.role = 'ACCOUNTING'
     renderSection(sale(null))

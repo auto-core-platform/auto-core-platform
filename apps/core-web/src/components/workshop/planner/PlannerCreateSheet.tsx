@@ -18,6 +18,8 @@ import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-s
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
+import { PlannerBayFitNote } from '@/components/workshop/planner/PlannerBayFitNote'
+import { sheetBayRequirement } from '@/features/workshop/planner/planner-bay-fit'
 import {
   isRunningOnSite,
   isTimeLockedOrder,
@@ -287,6 +289,19 @@ export function PlannerCreateSheet({
             onBayChange={discard.edit(setBayId)}
             mechanicId={mechanicId}
             onMechanicChange={discard.edit(setMechanicId)}
+          />
+
+          <PlannerBayFitNote
+            requirement={sheetBayRequirement(scheduledOrderId, scheduledOrder, typeSelection.types, typeSelection.typeId)}
+            bayId={bayId}
+            bays={bays}
+            bookings={slotDays.bookings}
+            onlineRequests={slotDays.onlineRequests}
+            startAt={startAt}
+            endAt={endAt}
+            ignoreOrderId={scheduledOrderId}
+            occupancyKnown={slotDays.status === 'ready'}
+            onSwitch={discard.edit(setBayId)}
           />
 
           <PlannerPickerlType visible={pickerl.active} />

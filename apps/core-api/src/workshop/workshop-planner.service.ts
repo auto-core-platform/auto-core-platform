@@ -14,6 +14,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  PlannerGridQueryDto,
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
@@ -29,6 +30,7 @@ import type {
 import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
+import { findBayBoundTypes } from './workshop-planner.bay-requirement.js';
 import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
 import { loadPlannerMechanicDays } from './workshop-planner.mechanic-days.js';
@@ -45,7 +47,7 @@ import {
   plannerBayFilter,
   plannerLeaveFilter,
   plannerOrderFilter,
-  plannerUnassignedOrderFilter,
+  plannerUnassignedRead,
 } from './workshop-planner.queries.js';
 import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import {
@@ -87,6 +89,24 @@ import { WorkshopSettingsService } from './workshop-settings.service.js';
 /** Most unassigned orders listed on the planner; the response carries the real total. */
 export const PLANNER_UNASSIGNED_LIMIT = 20;
 
+/** Task fields of the planner: hour split by mechanic and the bay kind the order needs. */
+function plannerTasks(tenantId: string) {
+  return {
+    where: { tenant_id: tenantId },
+    select: {
+      title: true,
+      is_pickerl: true,
+      customer_declined_at: true,
+      mechanic_id: true,
+      mechanic: { select: { name: true } },
+      line_items: {
+        where: { tenant_id: tenantId, type: WorkshopLineItemType.LABOR },
+        select: { quantity: true, is_fixed_price: true, standard_aw: true },
+      },
+    },
+  };
+}
+
 type NextSlotSearch = {
   tenantId: string;
   siteId: string;
@@ -118,7 +138,9 @@ export class WorkshopPlannerService {
     private readonly capacityService: WorkshopCapacityService,
   ) {}
 
-  async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
+  async getPlanner(
+    query: PlannerGridQueryDto,
+  ): Promise<PlannerGridResponseDto> {
     const range = parsePlannerRange(query);
     const now = new Date();
     const permissions = this.callerPermissions();
@@ -127,10 +149,14 @@ export class WorkshopPlannerService {
       this.siteContext.getSiteId(),
     ]);
     const loanerBookings = activeLoanerBookings(tenantId);
+    const unassigned = plannerUnassignedRead(range, {
+      allDated: query.allDatedUnassigned === 'true',
+      limit: PLANNER_UNASSIGNED_LIMIT,
+    });
     const unassignedWhere = {
       tenant_id: tenantId,
       site_id: siteId,
-      ...plannerUnassignedOrderFilter(range),
+      ...unassigned.filter,
     };
     const [
       activeBays,
@@ -140,6 +166,7 @@ export class WorkshopPlannerService {
       holds,
       unassignedOrders,
       unassignedTotal,
+      appointmentTypes,
     ] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
@@ -164,24 +191,7 @@ export class WorkshopPlannerService {
           vehicle: true,
           mechanic: true,
           loaner_bookings: loanerBookings,
-          tasks: {
-            where: { tenant_id: tenantId },
-            select: {
-              mechanic_id: true,
-              mechanic: { select: { name: true } },
-              line_items: {
-                where: {
-                  tenant_id: tenantId,
-                  type: WorkshopLineItemType.LABOR,
-                },
-                select: {
-                  quantity: true,
-                  is_fixed_price: true,
-                  standard_aw: true,
-                },
-              },
-            },
-          },
+          tasks: plannerTasks(tenantId),
         },
       }),
       // Names of online requesters follow online_booking.request.read, like the list page itself (AUT-1895).
@@ -206,11 +216,12 @@ export class WorkshopPlannerService {
               loaner_bookings: loanerBookings,
             },
             orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
-            take: PLANNER_UNASSIGNED_LIMIT,
+            take: unassigned.take,
           }),
       query.bayId
         ? Promise.resolve(0)
         : this.prisma.workshopOrder.count({ where: unassignedWhere }),
+      findBayBoundTypes(this.prisma, tenantId),
     ]);
 
     const bays = await this.withRetiredBays(
@@ -265,6 +276,7 @@ export class WorkshopPlannerService {
       holds,
       todayWindow,
       tyreSetsByVehicle,
+      appointmentTypes,
       now,
     });
   }

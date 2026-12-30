@@ -7894,6 +7894,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderRescheduleNoticeController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice/preview": {
         parameters: {
             query?: never;
@@ -15486,7 +15502,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve a scanned label URL, set UUID or 8-character code */
+        /** Resolve a scanned label URL, set UUID, set number or 8-character code */
         get: operations["TyreStorageController_resolve"];
         put?: never;
         post?: never;
@@ -26788,6 +26804,13 @@ export interface components {
             mechanicName: string;
         };
         /** @enum {string} */
+        BayKind: "LIFT" | "ALIGNMENT" | "WASH" | "OTHER";
+        PlannerBayRequirementDto: {
+            kind: components["schemas"]["BayKind"];
+            /** @description Appointment type that needs this bay kind. */
+            typeName: string;
+        };
+        /** @enum {string} */
         TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         PlannerTyreSetDto: {
             id: string;
@@ -26838,6 +26861,8 @@ export interface components {
             loanerCar?: boolean;
             /** @description Mechanic booked on another order at the same time; absent without conflict. Only compares bookings returned by this query (same tenant/site, with a bay, within the range; with a bayId filter only that bay; floor occupancy is excluded). */
             warnings?: components["schemas"]["PlannerBookingWarningDto"][];
+            /** @description Bay kind the appointment type of the order needs (AUT-4141); absent without one. */
+            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
@@ -26879,6 +26904,8 @@ export interface components {
             reportedIssue?: string;
             /** @description A loaner car is booked for the order. */
             loanerCar?: boolean;
+            /** @description Pickup time promised to the customer; absent when none. */
+            pickupPromisedAt?: string;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -28265,6 +28292,8 @@ export interface components {
             /** @description List of changes that would occur if executed without dry_run */
             would_change?: components["schemas"]["WouldChangeItemDto"][];
             id: string;
+            /** @description Bay kind the appointment type of the order needs (AUT-4141); order detail only. */
+            bayRequirement?: components["schemas"]["PlannerBayRequirementDto"];
             order_number: string;
             /** @enum {string} */
             status: "SCHEDULED" | "INTAKE" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED";
@@ -28744,15 +28773,15 @@ export interface components {
             resolutionSource: "origin" | "default" | "none";
         };
         CancelWorkshopOrderCustomerNoticeDto: {
-            /** @description Address the confirmation was sent to. */
-            email: string;
+            /** @description Address the cancellation can be mailed to; null when the customer has to be called. */
+            email: string | null;
         };
         CancelWorkshopOrderPreviewResponseDto: {
             appointment: components["schemas"]["CancelWorkshopOrderPreviewAppointmentDto"] | null;
             estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
             reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
-            /** @description Set when the order has a confirmed online booking and a future appointment. */
+            /** @description Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
             /** @description Clocked minutes on the order, running times included. */
             trackedMinutes: number;
@@ -28780,7 +28809,7 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
-            /** @description Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written. */
+            /** @description Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written. */
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;
@@ -30491,6 +30520,21 @@ export interface components {
         SetVehicleDocumentCategoryDto: {
             /** @enum {string} */
             category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
+        };
+        WorkshopRescheduleNoticeStatusDto: {
+            pending: boolean;
+            /** Format: date-time */
+            previousStartAt?: string;
+            /** Format: date-time */
+            newStartAt?: string;
+            timeZone?: string;
+            phone?: string | null;
+            email?: string | null;
+            /**
+             * @description Why no email can be sent; null when it can.
+             * @enum {string|null}
+             */
+            emailBlock?: "NO_CUSTOMER" | "NO_CONSENT" | "CONSENT_WITHDRAWN" | "PROCESSING_RESTRICTED" | "NO_ADDRESS" | "INVALID_ADDRESS" | "VEHICLE_INCOMPLETE" | "WORKSHOP_INCOMPLETE" | null;
         };
         WorkshopAppointmentMailPreviewDto: {
             subject: string | null;
@@ -32307,8 +32351,10 @@ export interface components {
             /** @enum {string|null} */
             blocked_code: "VEHICLE_TRADE_IN_CAR_SOLD" | "VEHICLE_TRADE_IN_VALUE_NOT_CHANGEABLE" | "VEHICLE_TRADE_IN_VALUE_IN_MARGIN_VAT" | null;
             invoice_number: string | null;
-            /** @description Still open on the invoice; null for a draft. */
+            /** @description Still open on the invoice; null for a draft or while the loan amount is missing. */
             open_amount: string | null;
+            /** @description The recorded loan of the trade-in car has no amount yet. */
+            loan_amount_missing: boolean;
             trade_in: components["schemas"]["TradeInFactsDto"] | null;
             revaluations: components["schemas"]["TradeInRevaluationDto"][];
         };
@@ -39387,6 +39433,12 @@ export interface components {
             toLocationId?: string | null;
             odometer?: number | null;
             note?: string | null;
+            /** @description Staff member who recorded the event. */
+            actorName?: string | null;
+            /** @description Rack and Fach the set left, e.g. "RL-A · V-1". */
+            fromPlace?: string | null;
+            /** @description Rack and Fach the set reached, or where it was inspected. */
+            toPlace?: string | null;
             /** @description OWNER_CHANGED only; omitted without customer.read. */
             previousOwnerName?: string;
             /** @description OWNER_CHANGED only; omitted without customer.read. */
@@ -54006,6 +54058,8 @@ export interface operations {
     WorkshopController_getPlanner: {
         parameters: {
             query: {
+                /** @description Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out. */
+                allDatedUnassigned?: "true";
                 bayId?: string;
                 from: string;
                 to: string;
@@ -57261,6 +57315,27 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": string;
+                };
+            };
+        };
+    };
+    WorkshopOrderRescheduleNoticeController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopRescheduleNoticeStatusDto"];
                 };
             };
         };
@@ -70984,7 +71059,7 @@ export interface operations {
     TyreStorageController_resolve: {
         parameters: {
             query: {
-                /** @description Label URL (any origin), tyre set UUID or 8-character code */
+                /** @description Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code */
                 code: string;
             };
             header?: never;

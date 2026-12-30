@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectReasonUnderButton } from './utils/reason-under-button'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -179,6 +180,7 @@ test.describe('AUT-2073: order detail times', () => {
       await route.fulfill({ status: 201 })
     })
     const body = await openOrder(page, 200, '2026-08-20T08:00:00.000Z', booked)
+    await mockRescheduleNoticeStatus(page, ORDER_ID)
     await page.getByTestId('order-times-trigger').click()
     await page.locator('#order-times-start').fill('14:00')
     await page.locator('#order-times-end').fill('15:30')
@@ -191,6 +193,8 @@ test.describe('AUT-2073: order detail times', () => {
     await expect(dialog).toBeVisible()
     await expect(page.getByText(deWorkshop.orderPage.appointmentSaved)).toBeVisible()
     await dialog.getByRole('button', { name: deWorkshop.planner.rescheduleNotice.later }).click()
+    // The pointer may now rest on the toast, which would pause its timer.
+    await page.mouse.move(0, 0)
     const notice = page.getByTestId('order-not-informed')
     await expect(notice).toBeVisible()
     await page.evaluate(() => window.scrollTo(0, 0))
@@ -200,6 +204,7 @@ test.describe('AUT-2073: order detail times', () => {
 
     await page.getByTestId('document-notices').getByRole('button', { name: deWorkshop.planner.bookingMenu.informCustomer }).click()
     await page.getByTestId('planner-reschedule-notice-PHONE').click()
+    await page.getByTestId('planner-reschedule-notice-reached').click()
     await expect(notice).toHaveCount(0)
     expect(consoleErrors).toEqual([])
   })

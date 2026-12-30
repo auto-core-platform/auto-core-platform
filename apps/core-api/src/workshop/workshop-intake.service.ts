@@ -1,9 +1,15 @@
 import { loadExceptedCustomerIds } from '../customer/customer-block-exception.helpers.js';
 import type { CustomerBlockSubject } from '../customer/customer-block.helpers.js';
 import { findTaskIdsWithPickerlChecklist } from './workshop-pickerl.helpers.js';
+import {
+  loadBayRequirement,
+  type BayRequirement,
+  type RequirementTask,
+} from './workshop-planner.bay-requirement.js';
 import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
@@ -95,6 +101,7 @@ export class WorkshopIntakeService {
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
   private readonly vehicleDocuments?: VehicleDocumentService;
+  private readonly outbox?: NotificationOutboxService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -111,6 +118,7 @@ export class WorkshopIntakeService {
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
     @Optional() vehicleDocuments?: VehicleDocumentService,
+    @Optional() outbox?: NotificationOutboxService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -126,6 +134,7 @@ export class WorkshopIntakeService {
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
     this.vehicleDocuments = vehicleDocuments;
+    this.outbox = outbox;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -143,6 +152,7 @@ export class WorkshopIntakeService {
       estimateSignatures: this.estimateSignatures,
       bookingNotifications: this.bookingNotifications,
       vehicleDocuments: this.vehicleDocuments,
+      outbox: this.outbox,
     };
   }
 
@@ -284,6 +294,7 @@ export class WorkshopIntakeService {
       approvalLimitCheck,
       block_exception_customer_ids,
       pick_approval,
+      bayRequirement,
     } = await this.withDetailExtras(order);
     return {
       ...order,
@@ -291,6 +302,7 @@ export class WorkshopIntakeService {
       legacy_ids,
       approvalLimitCheck,
       pick_approval,
+      ...(bayRequirement && { bayRequirement }),
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
       block_exception_customer_ids,
@@ -310,7 +322,7 @@ export class WorkshopIntakeService {
       cancelled_by?: string | null;
       payer_approval_date?: Date | null;
       payer_approval_limit_cents?: number | null;
-      tasks?: Array<{ id: string; is_pickerl?: boolean }>;
+      tasks?: Array<{ id: string } & RequirementTask>;
       customer?: CustomerBlockSubject | null;
       bill_to_customer?: CustomerBlockSubject | null;
     },
@@ -322,6 +334,7 @@ export class WorkshopIntakeService {
       pick_approval: PickApproval | null;
       legacy_ids: LegacyId[];
       block_exception_customer_ids: string[];
+      bayRequirement?: BayRequirement;
       cancelledByName: string | null;
       tasks: Array<
         NonNullable<T['tasks']>[number] & {
@@ -367,8 +380,14 @@ export class WorkshopIntakeService {
           order.id,
         )
       : null;
+    const bayRequirement = await loadBayRequirement(
+      services.prisma,
+      tenantId,
+      orderTasks,
+    );
     return {
       ...order,
+      ...(bayRequirement && { bayRequirement }),
       approvalLimitCheck,
       cancelledByName: await loadCancelledByName(
         services.prisma,

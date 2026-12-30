@@ -10,6 +10,7 @@ import {
   type EInvoiceParentPath,
   type EInvoiceStatus,
 } from '@/api/e-invoice'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -23,6 +24,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { triggerBlobDownload } from '@/lib/download'
+import { CardPlaceContext, cn } from '@/lib/utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { generateId } from '@/lib/id'
@@ -107,6 +109,23 @@ function useDocumentContext(parent: EInvoiceParentPath, id: string, number: stri
   return { context, isSending: send.isPending }
 }
 
+/** Beside a record the panel draws the frame. */
+function CardFrame({ className, ...props }: React.ComponentProps<'section'>) {
+  const inPanel = React.useContext(CardPlaceContext) === 'side'
+  return <section className={cn(inPanel ? 'px-4 py-3 text-sm' : 'rounded-lg border p-4', className)} {...props} />
+}
+
+/** 44 px, except in the side panel with a mouse. */
+const useButtonSize = () => (React.useContext(CardPlaceContext) === 'side' ? SIDE_ACTION : 'min-h-11')
+
+type CardButtonProps = React.ComponentProps<typeof RegistryActionButton<EInvoiceDocumentRecord, EInvoiceDocumentContext>>
+
+/** Beside a record: the button size of the side panel, and the main button of the page is the only filled one. */
+function CardButton({ variant, ...props }: CardButtonProps) {
+  const inPanel = React.useContext(CardPlaceContext) === 'side'
+  return <RegistryActionButton {...props} variant={inPanel ? 'outline' : variant} className={cn('w-fit max-sm:w-full', useButtonSize())} />
+}
+
 function DeliveryHistory({ deliveries }: { deliveries: NonNullable<EInvoiceStatus['deliveries']> }) {
   const { t } = useTranslation('common')
   if (deliveries.length === 0) return null
@@ -142,10 +161,10 @@ function DocumentPanel({ parent, id, number, status }: { parent: EInvoiceParentP
   )
   usePublishCurrentRecordActions(ENTITY[parent], record, definitions, context, access, number)
   const reason = blocker && actions.send.isAllowed(access) ? t(`eInvoice.document.blockers.${blocker}`) : null
-  const buttonProps = { record, runContext: context, access, className: 'min-h-11 w-fit max-sm:w-full' }
+  const buttonProps = { record, runContext: context, access }
 
   return (
-    <section className="space-y-3 rounded-lg border p-4" data-testid="e-invoice-document">
+    <CardFrame className="space-y-3" data-testid="e-invoice-document">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold">{t('eInvoice.document.title')}</h2>
         {status.profile_code === 'XRECHNUNG_CII_3_0' ? (
@@ -160,10 +179,10 @@ function DocumentPanel({ parent, id, number, status }: { parent: EInvoiceParentP
         ) : null}
       </div>
       <div className="flex flex-wrap items-start gap-2 max-sm:flex-col max-sm:items-stretch">
-        <RegistryActionButton action={actions.xml} {...buttonProps} />
-        <RegistryActionButton action={actions.pdf} {...buttonProps} />
+        <CardButton action={actions.xml} {...buttonProps} />
+        <CardButton action={actions.pdf} {...buttonProps} />
         <div className="flex flex-col gap-1">
-          <RegistryActionButton
+          <CardButton
             action={actions.send}
             {...buttonProps}
             variant="default"
@@ -175,7 +194,7 @@ function DocumentPanel({ parent, id, number, status }: { parent: EInvoiceParentP
         </div>
       </div>
       <DeliveryHistory deliveries={status.deliveries ?? []} />
-    </section>
+    </CardFrame>
   )
 }
 
@@ -186,15 +205,16 @@ function DocumentPanel({ parent, id, number, status }: { parent: EInvoiceParentP
 export function EInvoiceDocumentCard({ parent, id, number }: { parent: EInvoiceParentPath; id: string; number: string }) {
   const { t } = useTranslation('common')
   const { data, isError, refetch } = useEInvoiceStatus(parent, id)
+  const buttonSize = useButtonSize()
 
   if (isError && !data) {
     return (
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border p-4" role="alert">
+      <CardFrame className="flex flex-wrap items-center gap-2" role="alert">
         <p className="text-sm text-destructive">{t('eInvoice.document.loadFailed')}</p>
-        <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={() => void refetch()}>
+        <Button type="button" variant="outline" className={buttonSize} data-action-exempt="ui-state" onClick={() => void refetch()}>
           {t('actions.retry')}
         </Button>
-      </div>
+      </CardFrame>
     )
   }
   if (!data?.structured) return null

@@ -61,10 +61,12 @@
     "agent-eval:report": "npm run agent-eval:report --workspace=core-api",
     "ci": "npm run lint && npm test && npm run build",
     "test:e2e:fullstack": "npm run test:e2e:fullstack --workspace=core-web",
-    "test:e2e:agent": "npm run test:e2e:agent --workspace=core-api"
+    "test:e2e:agent": "npm run test:e2e:agent --workspace=core-api",
+    "money-rounding:check": "node tools/check-money-rounding.mjs",
+    "money-rounding:baseline": "node tools/check-money-rounding.mjs --update-baseline"
   },
   "devDependencies": {
-    "@typescript/native": "npm:typescript@~7.0.2",
+    "@typescript/native": "npm:typescript@~7.1.2",
     "js-yaml": "^4.3.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"

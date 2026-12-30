@@ -22,12 +22,14 @@ import { PlannerAffectedFocusContext, PlannerAwayOrdersContext, PlannerHighlight
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
 import { PlannerMoveAppointmentProvider } from '@/components/workshop/planner/PlannerMoveAppointmentProvider'
+import { PlannerCancelAppointmentProvider } from '@/components/workshop/planner/PlannerCancelAppointmentProvider'
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
 import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
@@ -187,6 +189,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
+            <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
               label={t('planner.page.createOrder')}
@@ -443,7 +446,9 @@ export default function WorkshopPlannerPage() {
   return (
     <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
       <PlannerMoveAppointmentProvider>
-        <WorkshopPlannerPageContent {...page} />
+        <PlannerCancelAppointmentProvider>
+          <WorkshopPlannerPageContent {...page} />
+        </PlannerCancelAppointmentProvider>
       </PlannerMoveAppointmentProvider>
     </PlannerRescheduleNoticeContext.Provider>
   )

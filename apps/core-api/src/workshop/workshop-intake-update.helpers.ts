@@ -69,6 +69,7 @@ export type PositionPlanIntakeHooks = {
 
 import type { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import type { AuditService } from '../audit/audit.service.js';
+import type { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import type { DefaultLocationsLookup } from './workshop-parts-return-location.helpers.js';
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
 
@@ -92,6 +93,7 @@ export interface WorkshopIntakeServices {
     OnlineBookingNotificationService,
     'enqueueCancelledInTx' | 'wakeUp'
   >;
+  outbox?: Pick<NotificationOutboxService, 'enqueueInTx'>;
 }
 
 export interface ExecuteBasicOrderUpdateParams {

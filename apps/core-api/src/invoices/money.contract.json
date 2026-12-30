@@ -1,0 +1,442 @@
+[
+  {
+    "name": "half cents round up per line",
+    "lines": [
+      { "id": "a", "quantity": 1.5, "unitPrice": 3.01, "taxRate": 20 },
+      { "id": "b", "quantity": 0.5, "unitPrice": 8.25, "taxRate": 20 },
+      { "id": "c", "quantity": 1.5, "unitPrice": 96.33, "taxRate": 20 }
+    ],
+    "lineNets": [4.52, 4.13, 144.5],
+    "net": 153.15,
+    "vat": [{ "rate": 20, "net": 153.15, "tax": 30.63 }],
+    "rounding": 0,
+    "gross": 183.78
+  },
+  {
+    "name": "half a cent of VAT rounds up once per rate",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 0.11, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": 0.11, "taxRate": 20 },
+      { "id": "c", "quantity": 1, "unitPrice": 0.25, "taxRate": 10 }
+    ],
+    "lineNets": [0.11, 0.11, 0.25],
+    "net": 0.47,
+    "vat": [
+      { "rate": 10, "net": 0.25, "tax": 0.03 },
+      { "rate": 20, "net": 0.22, "tax": 0.04 }
+    ],
+    "rounding": 0,
+    "gross": 0.54
+  },
+  {
+    "name": "three decimal quantities",
+    "lines": [
+      { "id": "a", "quantity": 0.333, "unitPrice": 100, "taxRate": 20 },
+      { "id": "b", "quantity": 2.675, "unitPrice": 19.99, "taxRate": 20 },
+      { "id": "c", "quantity": 1.005, "unitPrice": 1, "taxRate": 10 }
+    ],
+    "lineNets": [33.3, 53.47, 1.01],
+    "net": 87.78,
+    "vat": [
+      { "rate": 10, "net": 1.01, "tax": 0.1 },
+      { "rate": 20, "net": 86.77, "tax": 17.35 }
+    ],
+    "rounding": 0,
+    "gross": 105.23
+  },
+  {
+    "name": "percent line discount",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 3,
+        "unitPrice": 19.99,
+        "taxRate": 20,
+        "discountType": "PERCENTAGE",
+        "discountValue": 15
+      },
+      {
+        "id": "b",
+        "quantity": 1,
+        "unitPrice": 4.3,
+        "taxRate": 20,
+        "discountType": "PERCENTAGE",
+        "discountValue": 5
+      }
+    ],
+    "lineNets": [50.97, 4.08],
+    "net": 55.05,
+    "vat": [{ "rate": 20, "net": 55.05, "tax": 11.01 }],
+    "rounding": 0,
+    "gross": 66.06
+  },
+  {
+    "name": "flat line discount, also larger than the line",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 2,
+        "unitPrice": 7.45,
+        "taxRate": 20,
+        "discountType": "FLAT_AMOUNT",
+        "discountValue": 1
+      },
+      {
+        "id": "b",
+        "quantity": 0.5,
+        "unitPrice": 9.33,
+        "taxRate": 20,
+        "discountType": "FLAT_AMOUNT",
+        "discountValue": 10
+      },
+      { "id": "c", "quantity": 1, "unitPrice": 10.1, "taxRate": 10 }
+    ],
+    "lineNets": [13.9, 0, 10.1],
+    "net": 24,
+    "vat": [
+      { "rate": 10, "net": 10.1, "tax": 1.01 },
+      { "rate": 20, "net": 13.9, "tax": 2.78 }
+    ],
+    "rounding": 0,
+    "gross": 27.79
+  },
+  {
+    "name": "99.88 percent line discount on a fractional quantity",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 5.5,
+        "unitPrice": 67.41,
+        "taxRate": 20,
+        "discountType": "PERCENTAGE",
+        "discountValue": 99.88
+      }
+    ],
+    "lineNets": [0.45],
+    "net": 0.45,
+    "vat": [{ "rate": 20, "net": 0.45, "tax": 0.09 }],
+    "rounding": 0,
+    "gross": 0.54
+  },
+  {
+    "name": "99.88 percent line discount rounded above the line amount",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 0.25,
+        "unitPrice": 3.11,
+        "taxRate": 10,
+        "discountType": "PERCENTAGE",
+        "discountValue": 99.88
+      },
+      { "id": "b", "quantity": 1, "unitPrice": 7.75, "taxRate": 13 }
+    ],
+    "lineNets": [0, 7.75],
+    "net": 7.75,
+    "vat": [
+      { "rate": 10, "net": 0, "tax": 0 },
+      { "rate": 13, "net": 7.75, "tax": 1.01 }
+    ],
+    "rounding": 0,
+    "gross": 8.76
+  },
+  {
+    "name": "fixed document discount",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 33.33, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": 33.33, "taxRate": 20 },
+      { "id": "c", "quantity": 1, "unitPrice": 33.34, "taxRate": 20 }
+    ],
+    "documentDiscount": { "type": "FLAT_AMOUNT", "value": 10 },
+    "lineNets": [30, 30, 30],
+    "net": 90,
+    "vat": [{ "rate": 20, "net": 90, "tax": 18 }],
+    "rounding": 0,
+    "gross": 108
+  },
+  {
+    "name": "percent document discount with a cent to distribute",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 33.33, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": 33.33, "taxRate": 20 },
+      { "id": "c", "quantity": 1, "unitPrice": 33.34, "taxRate": 20 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 7.5 },
+    "lineNets": [30.83, 30.83, 30.84],
+    "net": 92.5,
+    "vat": [{ "rate": 20, "net": 92.5, "tax": 18.5 }],
+    "rounding": 0,
+    "gross": 111
+  },
+  {
+    "name": "percent document discount over two VAT rates",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 1.5,
+        "unitPrice": 96.33,
+        "taxRate": 20,
+        "discountType": "PERCENTAGE",
+        "discountValue": 10
+      },
+      { "id": "b", "quantity": 0.35, "unitPrice": 118.17, "taxRate": 13 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 5 },
+    "lineNets": [123.55, 39.29],
+    "net": 162.84,
+    "vat": [
+      { "rate": 13, "net": 39.29, "tax": 5.11 },
+      { "rate": 20, "net": 123.55, "tax": 24.71 }
+    ],
+    "rounding": 0,
+    "gross": 192.66
+  },
+  {
+    "name": "fixed document discount over two VAT rates",
+    "lines": [
+      { "id": "a", "quantity": 3, "unitPrice": 49.99, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": 12.34, "taxRate": 10 },
+      { "id": "c", "quantity": 0.5, "unitPrice": 7.77, "taxRate": 10 }
+    ],
+    "documentDiscount": { "type": "FLAT_AMOUNT", "value": 25 },
+    "lineNets": [127.41, 10.48, 3.31],
+    "net": 141.2,
+    "vat": [
+      { "rate": 10, "net": 13.79, "tax": 1.38 },
+      { "rate": 20, "net": 127.41, "tax": 25.48 }
+    ],
+    "rounding": 0,
+    "gross": 168.06
+  },
+  {
+    "name": "99.88 percent document discount",
+    "lines": [
+      { "id": "a", "quantity": 0.5, "unitPrice": 699.67, "taxRate": 19 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 99.88 },
+    "lineNets": [0.42],
+    "net": 0.42,
+    "vat": [{ "rate": 19, "net": 0.42, "tax": 0.08 }],
+    "rounding": 0,
+    "gross": 0.5
+  },
+  {
+    "name": "document discount with two equal half cents",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 140.71, "taxRate": 7.7 },
+      { "id": "b", "quantity": 3, "unitPrice": 268.67, "taxRate": 19 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 50 },
+    "lineNets": [70.36, 403],
+    "net": 473.36,
+    "vat": [
+      { "rate": 7.7, "net": 70.36, "tax": 5.42 },
+      { "rate": 19, "net": 403, "tax": 76.57 }
+    ],
+    "rounding": 0,
+    "gross": 555.35
+  },
+  {
+    "name": "document discount where the server's 20 digit precision decides the leftover cent",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 2,
+        "unitPrice": 361.33,
+        "taxRate": 0,
+        "discountType": "PERCENTAGE",
+        "discountValue": 99.88
+      },
+      { "id": "b", "quantity": 3, "unitPrice": 180.19, "taxRate": 19 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 50 },
+    "lineNets": [0.44, 270.28],
+    "net": 270.72,
+    "vat": [
+      { "rate": 0, "net": 0.44, "tax": 0 },
+      { "rate": 19, "net": 270.28, "tax": 51.35 }
+    ],
+    "rounding": 0,
+    "gross": 322.07
+  },
+  {
+    "name": "smooth amounts stay exact",
+    "lines": [
+      { "id": "a", "quantity": 2, "unitPrice": 10, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": 5.5, "taxRate": 20 }
+    ],
+    "lineNets": [20, 5.5],
+    "net": 25.5,
+    "vat": [{ "rate": 20, "net": 25.5, "tax": 5.1 }],
+    "rounding": 0,
+    "gross": 30.6
+  },
+  {
+    "name": "gross-priced lines with a rounding row",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 3,
+        "unitPrice": 8.33,
+        "taxRate": 20,
+        "grossUnitPrice": 9.99
+      },
+      {
+        "id": "b",
+        "quantity": 7,
+        "unitPrice": 0.83,
+        "taxRate": 20,
+        "grossUnitPrice": 0.99
+      }
+    ],
+    "lineNets": [24.99, 5.81],
+    "net": 30.8,
+    "vat": [{ "rate": 20, "net": 30.8, "tax": 6.16 }],
+    "rounding": -0.06,
+    "gross": 36.9
+  },
+  {
+    "name": "gross-priced line with percent discount next to a net line",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 2,
+        "unitPrice": 16.8,
+        "taxRate": 19,
+        "grossUnitPrice": 19.99,
+        "discountType": "PERCENTAGE",
+        "discountValue": 10
+      },
+      { "id": "b", "quantity": 1, "unitPrice": 5.55, "taxRate": 19 }
+    ],
+    "lineNets": [30.24, 5.55],
+    "net": 35.79,
+    "vat": [{ "rate": 19, "net": 35.79, "tax": 6.8 }],
+    "rounding": -0.01,
+    "gross": 42.58
+  },
+  {
+    "name": "gross-priced lines with a document discount",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 1,
+        "unitPrice": 83.33,
+        "taxRate": 20,
+        "grossUnitPrice": 99.99
+      },
+      {
+        "id": "b",
+        "quantity": 3,
+        "unitPrice": 4.54,
+        "taxRate": 10,
+        "grossUnitPrice": 4.99
+      }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 3 },
+    "lineNets": [80.83, 13.21],
+    "net": 94.04,
+    "vat": [
+      { "rate": 10, "net": 13.21, "tax": 1.32 },
+      { "rate": 20, "net": 80.83, "tax": 16.17 }
+    ],
+    "rounding": -0.02,
+    "gross": 111.51
+  },
+  {
+    "name": "negative line",
+    "lines": [
+      { "id": "a", "quantity": 2, "unitPrice": 45.5, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": -12.35, "taxRate": 20 },
+      { "id": "c", "quantity": 1.5, "unitPrice": -0.33, "taxRate": 10 },
+      { "id": "d", "quantity": 1, "unitPrice": 30, "taxRate": 10 }
+    ],
+    "lineNets": [91, -12.35, -0.5, 30],
+    "net": 108.15,
+    "vat": [
+      { "rate": 10, "net": 29.5, "tax": 2.95 },
+      { "rate": 20, "net": 78.65, "tax": 15.73 }
+    ],
+    "rounding": 0,
+    "gross": 126.83
+  },
+  {
+    "name": "negative line with a document discount",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 599.59, "taxRate": 20 },
+      { "id": "b", "quantity": 1, "unitPrice": -2.91, "taxRate": 13 }
+    ],
+    "documentDiscount": { "type": "PERCENTAGE", "value": 50 },
+    "lineNets": [299.79, -1.45],
+    "net": 298.34,
+    "vat": [
+      { "rate": 13, "net": -1.45, "tax": -0.19 },
+      { "rate": 20, "net": 299.79, "tax": 59.96 }
+    ],
+    "rounding": 0,
+    "gross": 358.11
+  },
+  {
+    "name": "gross-priced deduction line lowers the totals (AUT-4378)",
+    "lines": [
+      { "id": "a", "quantity": 1, "unitPrice": 200, "taxRate": 19 },
+      {
+        "id": "b",
+        "quantity": 1,
+        "unitPrice": -20,
+        "taxRate": 19,
+        "grossUnitPrice": -23.8
+      }
+    ],
+    "lineNets": [200, -20],
+    "net": 180,
+    "vat": [{ "rate": 19, "net": 180, "tax": 34.2 }],
+    "rounding": 0,
+    "gross": 214.2
+  },
+  {
+    "name": "100 percent line discount on a half cent line is billed as -0.01",
+    "lines": [
+      {
+        "id": "a",
+        "quantity": 0.5,
+        "unitPrice": 99.99,
+        "taxRate": 20,
+        "discountType": "PERCENTAGE",
+        "discountValue": 100
+      },
+      { "id": "b", "quantity": 1, "unitPrice": 100, "taxRate": 20 }
+    ],
+    "lineNets": [-0.01, 100],
+    "net": 99.99,
+    "vat": [{ "rate": 20, "net": 99.99, "tax": 20 }],
+    "rounding": 0,
+    "gross": 119.99
+  },
+  {
+    "name": "flat document discount larger than the sum",
+    "lines": [{ "id": "a", "quantity": 1.234, "unitPrice": 1, "taxRate": 20 }],
+    "documentDiscount": { "type": "FLAT_AMOUNT", "value": 5 },
+    "lineNets": [-0.01],
+    "net": -0.01,
+    "vat": [{ "rate": 20, "net": -0.01, "tax": 0 }],
+    "rounding": 0,
+    "gross": -0.01
+  },
+  {
+    "name": "flat document discount larger than the sum over two VAT rates",
+    "lines": [
+      { "id": "a", "quantity": 1.234, "unitPrice": 1, "taxRate": 20 },
+      { "id": "b", "quantity": 0.5, "unitPrice": 9.33, "taxRate": 10 }
+    ],
+    "documentDiscount": { "type": "FLAT_AMOUNT", "value": 20 },
+    "lineNets": [0, -0.01],
+    "net": -0.01,
+    "vat": [
+      { "rate": 10, "net": -0.01, "tax": 0 },
+      { "rate": 20, "net": 0, "tax": 0 }
+    ],
+    "rounding": 0,
+    "gross": -0.01
+  }
+]

@@ -1,202 +1,136 @@
-import type { Access } from '@/access/access'
 import * as React from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { Access } from '@/access/access'
 import { useInvoice } from '@/api/sales'
 import type { Invoice } from '@/api/types'
+import { formatInvoiceCustomerName } from '@/api/invoice-list'
 import { useCreditNote, type CreditNoteResponseDto } from '@/api/useCreditNotes'
-import { usePdfDownload } from '@/hooks/usePdfDownload'
+import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
+import type { DocumentNotice } from '@/components/document/DocumentNotices'
+import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
+import { CustomerCreditLine, parseCustomerCredit } from '@/components/finance/CustomerCreditNotice'
+import { PageCard } from '@/components/page/PageCard'
+import { RecordPage } from '@/components/page/RecordPage'
+import { RecordState } from '@/components/page/RecordState'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
-import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
-import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import {
-  createCreditNotePrintAction,
-  createCreditNoteDraftActions,
-  creditNoteToActionRecord,
-  type CreditNoteRowActionContext,
-} from '@/features/actions/credit-note-row-actions'
 import { canManageCreditNotes } from '@/lib/credit-note-quantity'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { getErrorMessage } from '@/lib/error-utils'
-import { DetailSkeleton } from '@/components/ui/skeleton-presets'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { PageHeader } from '@/components/layout/PageHeader'
-import { CustomerCreditNotice } from '@/components/finance/CustomerCreditNotice'
-import { EInvoiceDocumentCard } from '@/components/e-invoice/EInvoiceDocumentCard'
-import {
-  CreditedLinesCard,
-  CreditNoteDialogs,
-  CreditNoteInfoCard,
-  CreditNoteTitle,
-  useCreditNoteTitleText,
-  CreditNoteTotalsCard,
-} from './credit-note-detail-sections'
+import { creditNoteDisplayTitle } from './credit-note-title'
+import { creditNoteStatusLabel } from './credit-note-status-label'
+import { CreditNoteDetailsCard } from './CreditNoteDetailsCard'
+import { CreditNoteLines, FinalizeDialog } from './credit-note-detail-sections'
+import { isShortReason, useCreditNoteFacts, useCreditNoteTotals } from './use-credit-note-facts'
+import { useCreditNoteReversal } from './use-credit-note-reversal'
+import { hasPdfFailed, isIssued, useCreditNoteDraftSteps, useCreditNotePrintStep } from './use-credit-note-steps'
+import { useCreditNoteStockReturn, type StockReturnTurn } from './use-credit-note-stock-return'
+import { useCreditNoteVehicleReturn } from './use-credit-note-vehicle-return'
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
 import { useCreditNoteDraft } from './useCreditNoteDraft'
-import { CreditNoteReversalCard } from './CreditNoteReversalCard'
-import { CreditNoteStockReturnHint } from './CreditNoteStockReturnHint'
-import { CreditNoteVehicleReturnHint } from './CreditNoteVehicleReturnHint'
-import { getStockReturnLines } from '@/lib/credit-note-stock-return'
-import { canManageInventoryItems } from '@/features/inventory/inventory-management-permissions'
 
-/**
- * Print action for a finalized credit note, rendered through the shared registry
- * button so it stays reachable via Cmd+K with identical access gating. OWNER/ADMIN
- * generate on demand (POST then GET); read-only roles (SALES) may only fetch an
- * already-generated PDF over GET and see a short hint when none exists yet.
- */
-function CreditNotePrintButton({
-  creditNote,
-  access,
-}: {
-  creditNote: CreditNoteResponseDto
-  access: Access
-}) {
+/** Name in the browser tab and in Cmd+K: the credit number, or a draft name from invoice and customer. */
+function useCreditNoteName(creditNote: CreditNoteResponseDto | undefined, invoice: Invoice | undefined) {
   const { t } = useTranslation('finance')
-  const pdfDownload = usePdfDownload()
-  const action = React.useMemo(() => createCreditNotePrintAction(t), [t])
-  const record = React.useMemo(
-    () => creditNoteToActionRecord(creditNote, access),
-    [creditNote, access],
-  )
-  const runContext = React.useMemo<CreditNoteRowActionContext>(
-    () => ({ t, generateAndDownload: pdfDownload.download }),
-    [t, pdfDownload.download],
-  )
-
-  const pdfFailed = !creditNote.pdfGeneratedAt && !!creditNote.pdfGenerationError
-  if (!canManageCreditNotes(access) && !creditNote.pdfGeneratedAt) {
-    return (
-      <p
-        className={pdfFailed ? 'text-xs text-destructive' : 'text-xs text-muted-foreground'}
-        role={pdfFailed ? 'alert' : undefined}
-      >
-        {t(
-          pdfFailed
-            ? 'creditNotes.detail.pdfFailedReadOnlyHint'
-            : 'creditNotes.detail.pdfNotGeneratedHint',
-        )}
-      </p>
-    )
-  }
-
-  return (
-    <div className="flex flex-col items-end gap-1">
-      {pdfFailed ? (
-        <p className="text-xs text-destructive" role="alert">
-          {t('creditNotes.detail.pdfFailedHint')}
-        </p>
-      ) : null}
-      <RegistryActionButton
-        action={action}
-        record={record}
-        runContext={runContext}
-        access={access}
-        variant="default"
-        className="min-h-11"
-        loading={pdfDownload.isLoading}
-        label={pdfDownload.isLoading ? t('shared.generating') : undefined}
-      />
-    </div>
-  )
-}
-
-type HeaderActionsProps = {
-  creditNote: CreditNoteResponseDto
-  canEditDraft: boolean
-  access: Access
-  saveStatus: React.ComponentProps<typeof DocumentSaveIndicator>['status']
-  finalizeDisabled: boolean
-  onVoid: () => Promise<void>
-  setFinalizeOpen: (open: boolean) => void
-}
-
-/** Top-right header actions: autosave status and void/finalize for a draft, print for a finalized note. */
-function CreditNoteHeaderActions({
-  creditNote,
-  canEditDraft,
-  access,
-  saveStatus,
-  finalizeDisabled,
-  onVoid,
-  setFinalizeOpen,
-}: HeaderActionsProps) {
-  const { t } = useTranslation('finance')
-
-  const { finalize, voidDraft } = createCreditNoteDraftActions(t)
-  const runContext = { openFinalize: () => setFinalizeOpen(true), onVoid }
-  usePublishCurrentRecordActions(
-    'credit_note', creditNote, finalizeDisabled ? [voidDraft] : [voidDraft, finalize],
-    runContext, access, creditNote.creditNumber ?? creditNote.id,
-  )
-
-  return (
-    <>
-      {canEditDraft ? <DocumentSaveIndicator status={saveStatus} /> : null}
-      {canEditDraft ? (
-        <>
-          <RegistryActionButton
-            action={voidDraft}
-            record={creditNote}
-            access={access}
-            runContext={runContext}
-            variant="outline"
-            className="max-sm:min-h-11"
-          />
-          <RegistryActionButton
-            action={finalize}
-            record={creditNote}
-            access={access}
-            runContext={runContext}
-            variant="default"
-            className="max-sm:min-h-11"
-            disabled={finalizeDisabled}
-          />
-        </>
-      ) : null}
-      {creditNote.status === 'FINALIZED' || creditNote.status === 'REVERSED' ? <CreditNotePrintButton creditNote={creditNote} access={access} /> : null}
-    </>
-  )
-}
-
-/** Only a structured credit note has an archived e-invoice. */
-function CreditNoteEInvoice({ creditNote }: { creditNote: CreditNoteResponseDto }) {
-  if (!creditNote.hasEInvoice) return null
-  return <EInvoiceDocumentCard parent="credit-notes" id={creditNote.id} number={creditNote.creditNumber ?? creditNote.id} />
-}
-
-/** Document title and breadcrumb (credit notes list > this note). */
-function useCreditNoteHeadTitles(creditNote: CreditNoteResponseDto | undefined, originalInvoice: Invoice | undefined) {
-  const { t } = useTranslation('finance')
-  const titleText = useCreditNoteTitleText(creditNote, originalInvoice)
-  useDocumentTitle(titleText)
-  usePageBreadcrumbs({
-    listPath: APP_ROUTE_PATHS.creditNotes,
-    currentLabel: titleText ?? t('creditNotes.detail.loading'),
+  if (!creditNote) return undefined
+  return creditNoteDisplayTitle(t, {
+    creditNumber: creditNote.creditNumber,
+    invoiceNumber: invoice?.invoice_number ?? creditNote.originalInvoiceNumber,
+    customerName: invoice?.customer ? formatInvoiceCustomerName(invoice) : creditNote.customerName,
+    status: creditNote.status,
   })
 }
 
-/** The way back to the origin invoice, so no credit note page is a dead end. */
-function BackToInvoiceLink({
-  creditNote,
-  originalInvoice,
-}: {
-  creditNote: CreditNoteResponseDto
-  originalInvoice: Invoice | undefined
-}) {
+/** Members who can create the PDF try again; the others read the reason at the button. */
+function usePdfFailedNotice(creditNote: CreditNoteResponseDto, access: Access): DocumentNotice | null {
   const { t } = useTranslation('finance')
-  const invoiceNumber = originalInvoice?.invoice_number ?? creditNote.originalInvoiceNumber
+  if (!isIssued(creditNote) || !hasPdfFailed(creditNote) || !canManageCreditNotes(access)) return null
+  return { id: 'pdf-failed', tone: 'danger', content: <span role="alert">{t('creditNotes.detail.pdfFailedHint')}</span> }
+}
+
+function customerCreditNotice(invoice: Invoice | undefined): DocumentNotice | null {
+  const amount = invoice?.customer_credit_amount
+  if (parseCustomerCredit(amount) <= 0) return null
+  return { id: 'customer-credit', tone: 'info', content: <CustomerCreditLine amount={amount} /> }
+}
+
+type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading'>
+
+function stockTurn({ actions, isLoading }: ReturnType<typeof useCreditNoteVehicleReturn>): StockReturnTurn {
+  if (isLoading) return 'unknown'
+  return actions.length === 0 ? 'next' : 'later'
+}
+
+/**
+ * Everything that can still happen to the note. The vehicle comes back first, then the parts; printing is next once
+ * nothing is left. Until that is known no step is the main one, so the button does not change under the pointer.
+ */
+function useCreditNoteWork(creditNote: CreditNoteResponseDto, { data: invoice, isLoading }: InvoiceQuery, access: Access, name: string) {
+  const vehicle = useCreditNoteVehicleReturn(creditNote, invoice?.vehicle_sale_id, access, name)
+  const stock = useCreditNoteStockReturn(creditNote, invoice, access, stockTurn(vehicle), name)
+  const returns = [...vehicle.actions, ...stock.actions]
+  const isKnown = ![isLoading, vehicle.isLoading, stock.isLoading].some(Boolean)
+  const print = useCreditNotePrintStep(creditNote, access, isKnown && returns.length === 0, name)
+  const reversal = useCreditNoteReversal(creditNote, stock.hasLines, name)
+  const notices = [usePdfFailedNotice(creditNote, access), vehicle.notice, stock.notice, customerCreditNotice(invoice)]
+  return {
+    actions: [...returns, ...print, ...reversal.actions],
+    notices: notices.filter((notice) => notice !== null),
+    cards: [stock.card, vehicle.card, reversal.card],
+    dialog: vehicle.dialog,
+  }
+}
+
+const longReasonCard = ({ reason }: CreditNoteResponseDto, title: string) =>
+  isShortReason(reason) ? null : <PageCard key="reason" title={title}><p className="break-words">{reason}</p></PageCard>
+
+/** Only a structured credit note has an archived e-invoice. */
+const eInvoiceCard = ({ id, creditNumber, hasEInvoice }: CreditNoteResponseDto) =>
+  hasEInvoice ? <EInvoiceDocumentCard key="e-invoice" parent="credit-notes" id={id} number={creditNumber ?? id} /> : null
+
+function useBackToList() {
+  const { t } = useTranslation('finance')
+  return { to: APP_ROUTE_PATHS.creditNotes, label: t('creditNotes.detail.backToList') }
+}
+
+function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNote: CreditNoteResponseDto; invoiceQuery: InvoiceQuery; title: string; name: string }) {
+  const { t } = useTranslation('finance')
+  const { access, canEditDraft } = useCreditNoteAccess(creditNote)
+  const { data: invoice } = invoiceQuery
+  const invoiceDate = invoice?.date?.slice(0, 10)
+  const draft = useCreditNoteDraft({ id: creditNote.id, creditNote, canEditDraft, minDate: invoiceDate })
+  const draftActions = useCreditNoteActions(creditNote, draft)
+  const draftSteps = useCreditNoteDraftSteps(creditNote, draftActions, name)
+  const work = useCreditNoteWork(creditNote, invoiceQuery, access, name)
+  const reason = canEditDraft ? null : longReasonCard(creditNote, t('columns.reason'))
+  const cards = [reason, ...work.cards, eInvoiceCard(creditNote)].filter(Boolean)
+
   return (
-    <Link
-      to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId)}
-      className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
-      data-testid="credit-note-back-to-invoice"
-    >
-      {t('creditNotes.detail.backToInvoice', { invoice: invoiceNumber ?? t('creditNotes.detail.originalInvoice') })}
-    </Link>
+    <>
+      <RecordPage
+        back={useBackToList()}
+        title={title}
+        status={<StatusBadge status={creditNote.status} label={creditNoteStatusLabel(t, creditNote.status)} />}
+        saveState={canEditDraft ? <DocumentSaveIndicator status={draft.saveStatus} /> : null}
+        actions={[...draftSteps, ...work.actions]}
+        facts={useCreditNoteFacts(creditNote, invoice, canEditDraft)}
+        notices={work.notices}
+        totals={useCreditNoteTotals(creditNote, invoice)}
+        sideLabel={t('creditNotes.detail.creditInfo')}
+        side={cards.length > 0 ? <>{cards}</> : null}
+      >
+        {canEditDraft ? <CreditNoteDetailsCard draft={draft} invoiceDate={invoiceDate} /> : null}
+        <CreditNoteLines creditNote={creditNote} originalInvoice={invoice} draft={draft} canEditDraft={canEditDraft} />
+      </RecordPage>
+      <FinalizeDialog
+        open={canEditDraft && draftActions.finalizeOpen}
+        onOpenChange={draftActions.setFinalizeOpen}
+        onConfirm={() => void draftActions.handleFinalize()}
+      />
+      {work.dialog}
+    </>
   )
 }
 
@@ -207,97 +141,17 @@ export default function CreditNoteDetailPage() {
   }, [])
 
   const { id = '' } = useParams<{ id: string }>()
-  const { data: creditNote, isLoading, isError, error } = useCreditNote(id)
-  const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
-  useCreditNoteHeadTitles(creditNote, originalInvoice)
-  const { access, canEditDraft } = useCreditNoteAccess(creditNote)
-  const draft = useCreditNoteDraft({
-    id,
-    creditNote,
-    canEditDraft,
-    minDate: originalInvoice?.date?.slice(0, 10),
-  })
-  const actions = useCreditNoteActions(creditNote, draft)
-
-  const stockReturnLines = React.useMemo(
-    () =>
-      creditNote?.status === 'FINALIZED'
-        ? getStockReturnLines(creditNote, originalInvoice)
-        : [],
-    [creditNote, originalInvoice],
-  )
-
-  if (isLoading) {
-    return <DetailSkeleton label={t('creditNotes.detail.loading')} />
-  }
-
-  if (isError || !creditNote) {
-    return (
-      <Empty>
-        <EmptyDescription>{getErrorMessage(error, t('creditNotes.detail.notFound'))}</EmptyDescription>
-      </Empty>
-    )
-  }
-
+  const query = useCreditNote(id)
+  const { data } = query
+  const invoiceQuery = useInvoice(data?.originalInvoiceId ?? '')
+  const name = useCreditNoteName(data, invoiceQuery.data)
+  // Invoice and customer of a draft stand in the facts right below the title.
+  const title = data?.creditNumber ?? t('creditNotes.title.draftPlain')
+  useDocumentTitle(name)
+  usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.creditNotes, currentLabel: data ? title : t('creditNotes.detail.loading') })
   return (
-    <div className="space-y-6">
-      <BackToInvoiceLink creditNote={creditNote} originalInvoice={originalInvoice} />
-      <PageHeader
-        className="mb-0"
-        title={<CreditNoteTitle creditNote={creditNote} originalInvoice={originalInvoice} />}
-        actions={
-          <CreditNoteHeaderActions
-            creditNote={creditNote}
-            canEditDraft={canEditDraft}
-            access={access}
-            saveStatus={draft.saveStatus}
-            finalizeDisabled={actions.finalizeDisabled}
-            onVoid={actions.handleVoid}
-            setFinalizeOpen={actions.setFinalizeOpen}
-          />
-        }
-      />
-
-      <CustomerCreditNotice amount={originalInvoice?.customer_credit_amount} className='mt-6' />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <div className="space-y-6 lg:col-span-1">
-          <CreditNoteInfoCard
-            creditNote={creditNote}
-            originalInvoice={originalInvoice}
-            draft={draft}
-            canEditDraft={canEditDraft}
-          />
-          <CreditNoteTotalsCard creditNote={creditNote} />
-        </div>
-
-        <div className="lg:col-span-2 space-y-6">
-          <CreditNoteEInvoice creditNote={creditNote} />
-          <CreditNoteVehicleReturnHint
-            creditNote={creditNote}
-            vehicleSaleId={originalInvoice?.vehicle_sale_id}
-            access={access}
-          />
-          <CreditNoteStockReturnHint creditNoteId={creditNote.id} lines={stockReturnLines} canBook={canManageInventoryItems(access)} />
-          <CreditNoteReversalCard
-            creditNote={creditNote}
-            hasStockLines={stockReturnLines.length > 0}
-            access={access}
-          />
-          <CreditedLinesCard
-            creditNote={creditNote}
-            originalInvoice={originalInvoice}
-            draft={draft}
-            canEditDraft={canEditDraft}
-          />
-        </div>
-      </div>
-
-      <CreditNoteDialogs
-        finalizeOpen={canEditDraft && actions.finalizeOpen}
-        setFinalizeOpen={actions.setFinalizeOpen}
-        onFinalize={() => void actions.handleFinalize()}
-      />
-    </div>
+    <RecordState query={query} back={useBackToList()} notFound={t('creditNotes.detail.notFound')} failedTitle={t('creditNotes.detail.loadFailed')}>
+      {(creditNote) => <CreditNoteRecord key={creditNote.id} creditNote={creditNote} invoiceQuery={invoiceQuery} title={title} name={name ?? title} />}
+    </RecordState>
   )
 }

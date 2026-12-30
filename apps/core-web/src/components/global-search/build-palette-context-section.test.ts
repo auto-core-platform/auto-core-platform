@@ -315,6 +315,17 @@ describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
     },
   )
 
+  it('offers Räder einlagern on open orders under the create gate and opens the order with ?action (AUT-4183)', () => {
+    const id = ENTITY_ACTION_IDS.tyreSetStoreForOrder
+    const navigate = vi.fn()
+    paletteItem('SALES', order, navigate, id)!.onSelect()
+    expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${id}`)
+    for (const role of ['TECH', 'ACCOUNTING', 'DEMO', null] as const) expect(paletteItem(role, order, vi.fn(), id)).toBeUndefined()
+    for (const closed of [{ ...order, status: 'COMPLETED' as const }, { ...order, status: 'INVOICED' as const }, { ...order, purpose: 'STOCK_PREP' as const }]) {
+      expect(paletteItem('ADMIN', closed, vi.fn(), id)?.disabled ?? true).toBeTruthy()
+    }
+  })
+
   it('offers no Räderwechsel on a locked order', () => {
     expect(paletteItem('ADMIN', { ...order, status: 'INVOICED' })).toBeUndefined()
     expect(paletteItem('ADMIN', order)).toBeDefined()
@@ -936,6 +947,36 @@ describe('tote slip print in Cmd+K (AUT-2058)', () => {
         },
       )
       expect(section?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.pickToteSlipPrint])
+      section!.items[0]!.onSelect()
+      expect(printSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      printSpy.mockRestore()
+    }
+  })
+})
+
+describe('planner day list print in Cmd+K (AUT-4145)', () => {
+  it('prints the day list from Cmd+K on the day list page', () => {
+    const navigate = vi.fn()
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    try {
+      const section = buildPaletteContextSection(
+        { entity: 'planner_day_list', id: '' },
+        accessForRole('SALES'),
+        '',
+        {},
+        translations,
+        {
+          workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+          customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+          vehicle: { navigate, t: translations.vehicles },
+          estimate: { navigate },
+          tyreSet: { navigate },
+          creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+          salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        },
+      )
+      expect(section?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.workshopPlannerDayListPrint])
       section!.items[0]!.onSelect()
       expect(printSpy).toHaveBeenCalledTimes(1)
     } finally {

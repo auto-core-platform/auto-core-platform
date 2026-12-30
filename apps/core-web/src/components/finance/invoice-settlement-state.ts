@@ -37,6 +37,8 @@ export function settlementState(
   )
 
   return {
+    /** The server refuses every further payment until this one is signed or rejected. */
+    isWaiting: unsigned,
     hasOpenReceipt,
     signedNormal,
     showRecord: isSettleableStatus(invoiceStatus) && canRecord,

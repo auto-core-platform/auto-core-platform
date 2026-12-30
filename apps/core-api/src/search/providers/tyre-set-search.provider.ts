@@ -4,6 +4,7 @@ import {
 } from '../provider-read-roles.js';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { parseTyreSetResolveInput } from '../../tyre-storage/tyre-set-resolve.parser.js';
 import {
   collectSiteRanked,
   documentNumberFilters,
@@ -66,6 +67,17 @@ function labelWhere(
     : { label: tierFilter(tier, query.text) };
 }
 
+/** The 8-character code printed under the label's QR field is the start of the set id. */
+function labelCodeWhere(
+  query: ParsedSearchQuery,
+  tier: MatchTier,
+): Prisma.TyreSetWhereInput | null {
+  const target = parseTyreSetResolveInput(query.text);
+  return tier === 'exact' && target?.kind === 'code'
+    ? { id: { startsWith: target.prefix } }
+    : null;
+}
+
 function matchWhere(
   tenantId: string,
   query: ParsedSearchQuery,
@@ -73,6 +85,8 @@ function matchWhere(
 ): Prisma.TyreSetWhereInput | null {
   const or: Prisma.TyreSetWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
+  const code = labelCodeWhere(query, tier);
+  if (code) or.push(code);
   if (LABEL_KINDS.has(query.kind)) or.push(labelWhere(query, tier));
   for (const filter of documentNumberFilters(tier, query)) {
     or.push({ number: filter });

@@ -422,6 +422,16 @@
     "de": "Dieser Auftrag ist bereits verrechnet oder storniert.",
     "public": true
   },
+  "DOWN_PAYMENT_TAX_FREE_SALE": {
+    "en": "No down payment on a tax-free sale yet. Charge the price on the final invoice.",
+    "de": "Bei steuerfreiem Verkauf noch keine Anzahlung. Den Preis auf der Schlussrechnung verrechnen.",
+    "public": true
+  },
+  "DOWN_PAYMENT_BLOCKS_TAX_CASE": {
+    "en": "Cancel the down payment invoice first, then choose the tax-free case.",
+    "de": "Zuerst die Anzahlungsrechnung stornieren, dann den steuerfreien Fall wählen.",
+    "public": true
+  },
   "DOWN_PAYMENT_E_INVOICE_UNSUPPORTED": {
     "en": "An invoice with a down payment cannot be an e-invoice yet.",
     "de": "Eine Rechnung mit Anzahlung kann noch nicht als E-Rechnung erstellt werden.",

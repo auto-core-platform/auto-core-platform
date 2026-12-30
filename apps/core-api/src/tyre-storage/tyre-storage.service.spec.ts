@@ -1074,6 +1074,9 @@ describe('TyreStorageService', () => {
         create: jest.fn().mockResolvedValue({ id: 'line-1' }),
       };
       mockPrisma.invoice = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma.tenant = {
+        findUnique: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      };
     });
 
     afterEach(() => clock.setOverride(null));
@@ -1093,7 +1096,7 @@ describe('TyreStorageService', () => {
           workshop_task_id: 'task-1',
           type: 'FEE',
           item_no: 'EINL',
-          description: 'Einlagerung Saison',
+          description: 'Einlagerung Saison, Winter 2026/27',
           cost_bearer: 'CUSTOMER',
         }),
         select: { id: true },
@@ -1129,6 +1132,10 @@ describe('TyreStorageService', () => {
         billStorageFee: true,
       });
 
+      expect(mockPrisma.tenant.findUnique).toHaveBeenCalledWith({
+        where: { id: tenantId },
+        select: { default_locale: true },
+      });
       expect(mockPrisma.workshopTask.create).toHaveBeenCalledWith({
         data: {
           tenant_id: tenantId,

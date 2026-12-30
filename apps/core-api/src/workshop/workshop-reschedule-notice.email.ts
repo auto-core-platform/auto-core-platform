@@ -46,6 +46,41 @@ export interface RescheduleNoticeEmail {
   legalEntityId: string;
 }
 
+export const RESCHEDULE_NOTICE_EMAIL_BLOCKS = [
+  'NO_CUSTOMER',
+  'NO_CONSENT',
+  'CONSENT_WITHDRAWN',
+  'PROCESSING_RESTRICTED',
+  'NO_ADDRESS',
+  'INVALID_ADDRESS',
+  'VEHICLE_INCOMPLETE',
+  'WORKSHOP_INCOMPLETE',
+] as const;
+export type RescheduleNoticeEmailBlock =
+  (typeof RESCHEDULE_NOTICE_EMAIL_BLOCKS)[number];
+
+/** Why "E-Mail senden" would be refused, as exact as the dialog can name it; null when the mail can be built. */
+export function rescheduleNoticeEmailBlock(
+  order: RescheduleNoticeEmailInput['order'],
+  sellerEntity: RescheduleNoticeEmailInput['sellerEntity'],
+): RescheduleNoticeEmailBlock | null {
+  const recipient = resolveCustomerEmailRecipient(order.customer);
+  if (!order.customer) return 'NO_CUSTOMER';
+  if (!order.customer.email?.trim()) return 'NO_ADDRESS';
+  if (!recipient.ok) {
+    return recipient.code === 'READY_EMAIL_INVALID'
+      ? 'INVALID_ADDRESS'
+      : 'NO_CONSENT';
+  }
+  if (order.vehicle.make.trim() === '' || order.vehicle.model.trim() === '') {
+    return 'VEHICLE_INCOMPLETE';
+  }
+  if (!sellerEntity || !computeSellerReadiness(sellerEntity).isReady) {
+    return 'WORKSHOP_INCOMPLETE';
+  }
+  return null;
+}
+
 /** The promised pickup to name, unless it lies before the end of the appointment and so no longer holds. */
 function holdingPickup(
   order: RescheduleNoticeEmailInput['order'],
@@ -63,14 +98,10 @@ export function buildRescheduleNoticeEmail(
 ): RescheduleNoticeEmail {
   const { order, sellerEntity } = input;
   const recipient = resolveCustomerEmailRecipient(order.customer);
-  const make = order.vehicle.make.trim();
-  const model = order.vehicle.model.trim();
   if (
     !recipient.ok ||
     !sellerEntity ||
-    !computeSellerReadiness(sellerEntity).isReady ||
-    make === '' ||
-    model === ''
+    rescheduleNoticeEmailBlock(order, sellerEntity) !== null
   ) {
     throw new UnprocessableEntityException({
       code: 'RESCHEDULE_NOTICE_EMAIL_BLOCKED',

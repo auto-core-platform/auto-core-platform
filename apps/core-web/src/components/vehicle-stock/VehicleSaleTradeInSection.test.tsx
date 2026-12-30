@@ -97,6 +97,12 @@ describe('VehicleSaleTradeInSection unsaved state', () => {
     expect(screen.getByText(/12\.990,00/)).toBeInTheDocument()
   })
 
+  it('names the missing loan amount instead of an amount due (AUT-4791)', () => {
+    render(<VehicleSaleTradeInSection saleId="sale-1" salePrice={14990} purchase={stored} bankAmount={null} editable customer={null} />)
+
+    expect(screen.getByText(deVehicleStock.sale.tradeIn.restUnknown)).toBeInTheDocument()
+  })
+
   it('has nothing to save after the trade-in was removed', async () => {
     remove.mockResolvedValue(undefined)
     const ref = renderStored()

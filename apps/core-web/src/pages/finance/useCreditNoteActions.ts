@@ -98,11 +98,9 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
     setFinalizeOpen,
     handleFinalize,
     handleVoid,
-    finalizeDisabled:
-      draft.hasInvalidLines ||
-      draft.dateBeforeInvoice ||
-      !draft.reason.trim() ||
-      finalizeCreditNote.isPending,
+    /** Why the draft cannot be finalized yet. */
+    finalizeBlocker: finalizeBlocker(draft, t),
+    isFinalizing: finalizeCreditNote.isPending,
   }
 }
 

@@ -516,5 +516,19 @@ describe('Vehicle sale tax type from the purchase (e2e)', () => {
     expect(stored.snapshot).toMatchObject({
       tax_case: { legal_text: 'Steuerfreie Ausfuhrlieferung' },
     });
+    // AUT-4789: the contract freezes the invoice's amounts and note.
+    const sale = await suite.prisma.vehicleSale.findFirstOrThrow({
+      where: { id: saleId, tenant_id: suite.tenantId },
+    });
+    expect(sale.kaufvertrag_signing_facts).toMatchObject({
+      contract: {
+        vat: {
+          rate: '0',
+          net: '18000.00',
+          tax: '0.00',
+          tax_free_note: 'Steuerfreie Ausfuhrlieferung',
+        },
+      },
+    });
   });
 });

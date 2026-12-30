@@ -14,6 +14,7 @@ import type { SetInvoiceTaxCaseDto } from '../invoices/tax-case/dto/tax-case.dto
 import {
   assertTaxCaseAllowed,
   assertViesDateNotFuture,
+  isTaxFreeCase,
   parseTaxCaseEvidence,
   type TaxCaseContext,
 } from '../invoices/tax-case/tax-case.js';
@@ -21,6 +22,7 @@ import {
   taxCaseEvidenceOf,
   taxCaseView,
 } from '../invoices/tax-case/tax-case-view.js';
+import { openDownPaymentWhere } from '../invoices/down-payment-settlement.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -32,6 +34,25 @@ import { assertNoExtraLines } from './lines/vehicle-sale-line.guards.js';
 import { findSaleLines } from './lines/vehicle-sale-line.store.js';
 import { assertWaiverApplicable, isStandardSale } from './vehicle-sale-tax.js';
 import { VehicleSaleService } from './vehicle-sale.service.js';
+
+/** AUT-4790: a down payment carries domestic VAT, so it has to be cancelled before the sale turns tax-free. */
+async function assertNoOpenDownPayment(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  saleId: string,
+) {
+  const open = await tx.invoiceDownPayment.findFirst({
+    where: openDownPaymentWhere(tenantId, { vehicle_sale_id: saleId }),
+    select: { id: true },
+  });
+  if (open) {
+    throw new ConflictException({
+      code: 'DOWN_PAYMENT_BLOCKS_TAX_CASE',
+      message:
+        'Cancel the down payment invoice first, then set the tax-free case.',
+    });
+  }
+}
 
 /** AUT-3579: waiving the margin scheme for one draft sale, so the whole price is taxed; audited. */
 @Injectable()
@@ -176,6 +197,10 @@ export class VehicleSaleTaxService {
           code: 'VEHICLE_SALE_STATE_CHANGED',
           message: SALE_STATE_CHANGED_MESSAGE,
         });
+      }
+      // Checked under the row lock of the update, which a new down payment waits for too.
+      if (isTaxFreeCase(dto.taxCase)) {
+        await assertNoOpenDownPayment(tx, tenantId, id);
       }
       await this.auditService.recordTenantMutation(
         {

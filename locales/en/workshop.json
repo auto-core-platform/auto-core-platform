@@ -980,6 +980,13 @@
         "WASH": "Wash bay"
       }
     },
+    "bayFit": {
+      "ALIGNMENT": "{{type}} needs the alignment stand",
+      "LIFT": "{{type}} needs a lift",
+      "WASH": "{{type}} needs the wash bay",
+      "OTHER": "{{type}} needs a different bay",
+      "switch": "Switch to a suitable bay"
+    },
     "page": {
       "title": "Workshop Planner",
       "previous": "Previous",
@@ -1115,6 +1122,7 @@
       "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
+      "cancelAppointment": "Cancel appointment",
       "open": "Actions for {{orderNumber}}",
       "openOrder": "Open order",
       "changeMechanic": "Change mechanic",
@@ -1187,6 +1195,24 @@
         "EMAIL": "Email to the customer is being sent",
         "PHONE": "Phone call to the customer noted",
         "NOT_NEEDED": "No notice needed, noted"
+      },
+      "reached": "Reached",
+      "missed": "Not reached",
+      "missedKept": "Not reached: notice stays open",
+      "nothingToTell": "Nothing left to tell",
+      "missing": {
+        "phone": "No phone number on file",
+        "email": "No email address on file"
+      },
+      "blocked": {
+        "NO_CUSTOMER": "No customer on file",
+        "NO_CONSENT": "No consent to emails",
+        "CONSENT_WITHDRAWN": "Email consent withdrawn",
+        "PROCESSING_RESTRICTED": "Data processing is restricted",
+        "NO_ADDRESS": "No email address on file",
+        "INVALID_ADDRESS": "Email address is invalid",
+        "VEHICLE_INCOMPLETE": "Vehicle make or model is missing",
+        "WORKSHOP_INCOMPLETE": "Workshop details are incomplete"
       }
     },
     "search": {
@@ -1243,6 +1269,32 @@
       "closed": "closed",
       "cancel": "Cancel",
       "confirm": "Schedule anyway"
+    },
+    "dayList": {
+      "open": "Print day list",
+      "print": "Print",
+      "title": "Day list",
+      "back": "Back to planner",
+      "loading": "Loading the day list…",
+      "empty": "No appointments on this day.",
+      "absent": "Absent: {{names}}",
+      "nobody": "nobody",
+      "sortLabel": "Sort order",
+      "sortTime": "By time",
+      "sortMechanic": "By mechanic",
+      "overdue": "Overdue",
+      "inShop": "In the workshop",
+      "emDash": "—",
+      "columns": {
+        "time": "Time",
+        "bay": "Bay",
+        "plate": "Plate",
+        "vehicle": "Car",
+        "customer": "Customer",
+        "concern": "Reason",
+        "mechanic": "Mechanic",
+        "pickup": "Pickup"
+      }
     }
   },
   "resumeWaitingTasks": {
@@ -5351,6 +5403,7 @@
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
       "missingBinReason": "Select a storage bin for staged parts.",
+      "callCustomer": "No confirmed email: call the customer",
       "notify": "Email cancellation to customer",
       "message": "Message (optional)",
       "loadingReason": "Loading …",

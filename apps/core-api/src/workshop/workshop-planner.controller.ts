@@ -11,6 +11,7 @@ import {
   PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
 import {
+  PlannerGridQueryDto,
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
@@ -25,7 +26,7 @@ export class WorkshopPlannerController {
   @Get()
   @ApiOperation({ operationId: 'WorkshopController_getPlanner' })
   @ApiOkResponse({ type: PlannerGridResponseDto })
-  getPlanner(@Query() query: PlannerQueryDto) {
+  getPlanner(@Query() query: PlannerGridQueryDto) {
     return this.plannerService.getPlanner(query);
   }
 

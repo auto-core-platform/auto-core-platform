@@ -775,7 +775,6 @@ describe('VehicleSalePage previews', () => {
           color: null,
           purchase_price: '5000.00',
         },
-        amount_due_preview: null,
       },
     })
     renderSalePage()

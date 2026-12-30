@@ -1,5 +1,6 @@
 import type { CostBearer, WarrantyClaim, WarrantyClaimType, WorkshopOrder, WorkshopTask } from '@/api/types'
-import { lineNetCents } from './warranty-claim-form'
+import { taskLineNet } from '@/components/workshop/task-line-item-edits'
+import { roundCents } from '@/lib/money'
 
 /** AUT-4204: how a claim's decision and the cost bearer of the claimed lines fit together. */
 export type ClaimBillingKind = 'open' | 'approved' | 'rejected'
@@ -147,7 +148,7 @@ export function findClaimBillingIssues(input: {
         payer,
         amountCents: 0,
       }
-      issue.amountCents += lineNetCents(line.qty, line.unitPrice)
+      issue.amountCents += roundCents(taskLineNet(line))
       issues.set(key, issue)
     }
   }
@@ -168,7 +169,7 @@ export function claimedTasks(
     const onClaim = lines.filter((line) => claimed.has(line.id))
     if (onClaim.length === 0) return []
     const sum = (items: typeof lines) =>
-      items.reduce((total, line) => total + lineNetCents(line.qty, line.unitPrice), 0)
+      items.reduce((total, line) => total + roundCents(taskLineNet(line)), 0)
     return [
       {
         taskId: task.id,

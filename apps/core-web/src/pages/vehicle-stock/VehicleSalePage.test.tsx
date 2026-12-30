@@ -49,6 +49,7 @@ vi.mock('@/api/vehicle-sale-nova', () => ({
 vi.mock('@/components/tax-case/TaxCaseCard', () => ({ TaxCaseCard: () => null }))
 vi.mock('@/components/tasks/RecordTasksCard', () => ({ RecordTasksCard: () => null }))
 vi.mock('@/components/down-payments/DownPaymentsCard', () => ({ DownPaymentsCard: () => null }))
+vi.mock('@/api/down-payments', () => ({ useDownPayments: () => ({ data: [] }) }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
@@ -952,6 +953,20 @@ describe('VehicleSalePage trade-in', () => {
     })
 
     expect(upsertTradeIn).not.toHaveBeenCalled()
+  })
+
+  it('AUT-4791: names the missing loan amount in form and summary instead of a rest', () => {
+    asMock(vehicleStockApi.useVehicleSale).mockReturnValue({
+      data: {
+        ...existingSale,
+        trade_in_purchase: savedTradeIn,
+        amount_due_preview: null,
+        trade_in_loan: { bank_amount: null, customer_share: '0.00', customer_owes: '0.00' },
+      },
+    })
+    renderSalePage()
+
+    expect(screen.getAllByText(ti.restUnknown)).toHaveLength(2)
   })
 
   it('shows a saved trade-in and removes it on request', async () => {

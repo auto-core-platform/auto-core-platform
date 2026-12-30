@@ -5,7 +5,13 @@ import {
   TyreSeason,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
 export class PlannerRangeDto {
@@ -162,6 +168,14 @@ export class PlannerMechanicShareDto {
   share!: number;
 }
 
+export class PlannerBayRequirementDto {
+  @ApiProperty({ enum: BayKind, enumName: 'BayKind' })
+  kind!: BayKind;
+
+  @ApiProperty({ description: 'Appointment type that needs this bay kind.' })
+  typeName!: string;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -268,6 +282,13 @@ export class PlannerBookingDto {
   warnings?: PlannerBookingWarningDto[];
 
   @ApiPropertyOptional({
+    type: PlannerBayRequirementDto,
+    description:
+      'Bay kind the appointment type of the order needs (AUT-4141); absent without one.',
+  })
+  bayRequirement?: PlannerBayRequirementDto;
+
+  @ApiPropertyOptional({
     type: [PlannerTyreSetDto],
     description: 'Stored tyre sets of the vehicle; only with tyre.set.read.',
   })
@@ -319,6 +340,12 @@ export class PlannerUnassignedOrderDto {
 
   @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
   loanerCar?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Pickup time promised to the customer; absent when none.',
+  })
+  pickupPromisedAt?: string;
 }
 
 export class PlannerMechanicDayDto {
@@ -400,4 +427,15 @@ export class PlannerQueryDto {
   @IsOptional()
   @IsUUID()
   bayId?: string;
+}
+
+export class PlannerGridQueryDto extends PlannerQueryDto {
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  allDatedUnassigned?: 'true';
 }

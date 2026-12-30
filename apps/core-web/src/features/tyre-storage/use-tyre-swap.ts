@@ -35,6 +35,8 @@ export type SwapOrder = {
   plate?: string | null
   /** Booked and not started: the outgoing set can still be assigned (AUT-2440). */
   bookable?: boolean
+  /** Open order: a set can be checked in on it (AUT-4183). */
+  storable?: boolean
 }
 
 function initialDraft(order: SwapOrder): SwapDraft {
@@ -97,7 +99,7 @@ function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDr
   const { warning, check } = useOutgoingWarning(draft.outgoingId)
   const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeeOpen, draft.billStorageFee)
   const owners = useSwapOwners(sets, order.customerId, draft)
-  return { bin, incoming, warning, check, feeCents, billFee, ...owners }
+  return { bin, incoming, warning, check, orderId: order.id, feeCents, billFee, ...owners }
 }
 
 type BookingInput = {
