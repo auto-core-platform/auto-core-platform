@@ -336,6 +336,63 @@ test.describe('Reifenlager', () => {
     }
   })
 
+  test('due view keeps plate, customer and Regal apart on a tablet (AUT-4173)', async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const customerName = 'Maximiliane Oberhauser-Steinberger'
+    const row = {
+      ...mockTyreSet,
+      id: 'set-tablet',
+      label: 'Winterräder 17 Zoll',
+      vehiclePlate: 'W-10037T',
+      locationCode: 'RL-A',
+      binLabel: 'M-403',
+      customerName,
+      customerEmail: 'maximiliane.oberhauser-steinberger@example.test',
+      nextWorkshopOrder: { id: 'order-tablet', orderNumber: 'WO-2026-0074', scheduledStartAt: '2026-12-01T08:00:00.000Z' },
+      latestMeasurement: { worstStatus: 'URGENT' },
+    }
+    await page.clock.setFixedTime(new Date('2026-11-30T09:00:00.000Z'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill({ json: [] }))
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ json: { data: [row] } }),
+    )
+
+    for (const [width, height] of [[768, 1024], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height })
+      await corePage.navigate('/workshop/tyre-storage?view=due')
+      const item = page.getByRole('listitem').filter({ hasText: customerName })
+      const plate = item.getByRole('link', { name: 'W-10037T' })
+      const customer = item.getByText(customerName)
+      const place = item.getByText('RL-A · M-403')
+      await expect(place).toBeVisible()
+      await waitForRouteFade(page)
+      const [plateBox, customerBox, placeBox, phoneBox] = await Promise.all(
+        [plate, customer, place, item.getByRole('link', { name: '+43123456789' })].map(async (target) => {
+          const box = await target.boundingBox()
+          expect(box).not.toBeNull()
+          return box!
+        }),
+      )
+      // Top line: name block left of the Regal; bottom line: phone below it.
+      expect(plateBox.x + plateBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(customerBox.x + customerBox.width).toBeLessThanOrEqual(placeBox.x)
+      expect(phoneBox.y).toBeGreaterThanOrEqual(customerBox.y + customerBox.height)
+      expect(plateBox.height).toBe(44)
+      expect(await item.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await customer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+      await testInfo.attach(`tyre-due-tablet-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    }
+    expect(errors).toEqual([])
+  })
+
   test.describe('season-swap reminder from the due view (AUT-2100)', () => {
     const reminder = DE_INVENTORY.tyreStorage.list.due.reminder
 
