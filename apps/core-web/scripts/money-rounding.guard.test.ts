@@ -16,7 +16,8 @@ function check(...args: string[]) {
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
 
-describe('money rounding guard', () => {
+// Each case starts the check as its own process and parses the sources; a loaded CI runner needs more than 5 s.
+describe('money rounding guard', { timeout: 60_000 }, () => {
   it('the web has no own rounding beyond the baseline', () => {
     const result = check('--side', 'web')
 

@@ -16,5 +16,6 @@ describe('money rounding guard', () => {
       'money rounding check passed',
     );
     expect(result.status).toBe(0);
-  });
+    // Parsing the API sources on a loaded CI runner takes longer than Jest's 5 s default.
+  }, 60_000);
 });

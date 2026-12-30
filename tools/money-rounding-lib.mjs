@@ -18,6 +18,8 @@ const SHARED_MODULES = new Set(['apps/core-web/src/lib/money.ts'])
 const SOURCE_FILE = /(?<!\.d)\.tsx?$/
 const TEST_FILE = /\.(spec|test)\.tsx?$/
 const SKIP_DIRS = new Set(['node_modules', 'generated', 'dist', 'coverage'])
+/** Every finding names one of these, so other files need no parsing. */
+const MAY_ROUND = /round|toFixed|toCents/
 const HELPER_NAMES = new Set(['roundMoney', 'roundCents', 'toCents'])
 const ARITHMETIC = new Set([
   ts.SyntaxKind.AsteriskToken,
@@ -111,6 +113,7 @@ function kindOf(node) {
 
 /** Every own rounding in one source file, as `{ kind, line }` in source order. */
 export function scanSource(source, fileName = 'file.tsx') {
+  if (!MAY_ROUND.test(source)) return []
   const scriptKind = fileName.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.TSX
   const tree = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKind)
   const hits = []
