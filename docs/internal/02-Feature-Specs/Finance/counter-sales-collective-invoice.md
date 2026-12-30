@@ -62,7 +62,7 @@ Details that follow from these decisions:
 | Accounting cannot issue invoices. Of the customer it can change only the payment terms (`customer.payment_terms.update`), not the other fields | `apps/core-api/src/permissions/operation-helpers.ts`, `operation-table.sales.ts` | New permissions, see [Roles](#roles). |
 | "Abzurechnen" lists completed orders without an invoice | `apps/core-api/src/sales/invoice-backlog.service.ts` | Gets a part for unbilled deliveries. |
 | Cancelling, editing and picking only stop for `CANCELLED`, `INVOICED` or an existing invoice | `sales/sales-order/sales-order.service.ts`, `sales/helpers/sales-order-update.helpers.ts`, `sales/sales-order/sales-pick.service.ts` | A delivered order would be open to all three. See [Order state](#order-state). |
-| Credit notes lock the original invoice first, then the site | `credit-notes/credit-notes.service.ts`, `credit-note-reversal.service.ts` | For this origin the order must change. See [Lock order](#lock-order). |
+| Credit notes lock site, finance settings, then the original invoice | `credit-notes/credit-notes.service.ts`, `credit-note-reversal.service.ts` | For this origin the sales orders and deliveries come before the invoice. See [Lock order](#lock-order). |
 | Reversal of a credit note looks for new billing only on workshop orders | `credit-notes/credit-note-reversal.rules.ts` | Needs a check for delivery lines. |
 
 ## Data Model
@@ -103,9 +103,9 @@ Handover, return, issuing, credit note and its reversal all lock in this order:
 
 > legal entity → site → finance settings → sales orders by id → deliveries by id → invoice → number series
 
-This is the order of ADR-0023 with deliveries added. Actions on an order that lock only site and order fit into it. Credit notes lock the invoice before the site today. For invoices of this origin they must use the order above; other invoices keep their order.
+This is the order of ADR-0023 with deliveries added. Actions on an order that lock only site and order fit into it. Credit notes and their reversal already use it (`CreditNotesService.lockForCredit`): site, finance settings, invoice.
 
-Payments lock the finance settings before the site today, so a deadlock with them is possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
+Payments use the same order: site, then finance settings (`lockSitesBeforeFinanceSettings`). Some other paths still lock the site `FOR UPDATE` while number allocation holds the finance settings, so a deadlock stays possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
 
 ### Amounts
 

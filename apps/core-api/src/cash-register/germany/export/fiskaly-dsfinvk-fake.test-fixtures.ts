@@ -22,6 +22,15 @@ export function createFakeDsfinvk() {
   function closing(id: string, method: string, body: Row): Response {
     if (method === 'PUT') {
       if (state.refuse) return answer(400, { message: state.refuse });
+      const empty = ((body.transactions ?? []) as Row[]).findIndex(
+        ({ head }) =>
+          (head as { references?: unknown[] }).references?.length === 0,
+      );
+      if (empty >= 0) {
+        return answer(400, {
+          message: `body/transactions/${empty}/head/references must NOT have fewer than 1 items`,
+        });
+      }
       closings.set(id, {
         body,
         state: state.closingError ? 'ERROR' : 'PENDING',

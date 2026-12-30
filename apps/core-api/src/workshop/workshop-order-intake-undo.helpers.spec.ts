@@ -62,7 +62,7 @@ function build(overrides: Record<string, unknown> = {}) {
         bay_id: 'bay-1',
       }),
     },
-    workshopTask: { findFirst: found(null) },
+    workshopTask: { findFirst: found(null), findMany: found([]) },
     laborEntry: { findFirst: found(null) },
     workshopCheckIn: {
       findFirst: found(null),

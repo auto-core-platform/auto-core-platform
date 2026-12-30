@@ -10,6 +10,10 @@ import {
 } from './common/index.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
 import { attachUpgradeSocketErrorHandler } from './common/http/http-security.js';
+import {
+  attachRuntimeMetrics,
+  logRuntimeStart,
+} from './common/observability/runtime-metrics.js';
 import { LogLevelService } from './common/logging/index.js';
 import { RedactingLogger } from './common/logging/redacting-logger.js';
 import { validateEnv } from './config/env.js';
@@ -27,6 +31,7 @@ import {
 
 async function bootstrap() {
   assertNoEmulatorHostsInProduction();
+  const modulesLoadedMs = performance.now();
   const env = validateEnv();
   const runtimeDatabaseUrlStatus = inspectRuntimeDatabaseUrls();
   logRuntimeDatabaseUrlStatus(runtimeDatabaseUrlStatus);
@@ -43,6 +48,7 @@ async function bootstrap() {
     },
     ...(observeTelemetry ? { instrument: ObserveInstrument } : {}),
   });
+  const appCreatedMs = performance.now();
 
   const inMemoryPdfEnabled = process.env.E2E_FULLSTACK_IN_MEMORY_PDF === 'true';
   assertE2eFullstackInMemoryPdfAllowed(env.NODE_ENV, inMemoryPdfEnabled);
@@ -66,14 +72,14 @@ async function bootstrap() {
   });
 
   const port = env.PORT || 3000;
-  attachUpgradeSocketErrorHandler(
-    app.getHttpServer() as HttpServer,
-    new Logger('UpgradeSocketGuard'),
-  );
+  const httpServer = app.getHttpServer() as HttpServer;
+  attachUpgradeSocketErrorHandler(httpServer, new Logger('UpgradeSocketGuard'));
+  attachRuntimeMetrics(httpServer);
   await app.listen(port, '0.0.0.0');
   console.log(
     `Application is running on: http://0.0.0.0:${port} (Node.js ${process.version})`,
   );
+  logRuntimeStart({ modulesLoadedMs, appCreatedMs });
   runStartupScheduledJobTrigger(app);
 }
 void bootstrap();

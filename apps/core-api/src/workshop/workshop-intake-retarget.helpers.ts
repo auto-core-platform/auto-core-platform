@@ -16,16 +16,17 @@ import {
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
+import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import type { UpdateWorkshopOrderDto } from './dto/update-workshop-order.dto.js';
 import {
   assertActiveTargetSiteMembership,
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
-import { lockWorkshopTasks } from '../purchase/purchase-lock.helpers.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import {
   findActiveSiteBin,
   resolveDefaultSiteBin,
@@ -141,13 +142,12 @@ async function resolveReturnLocationForStagedReservation(
   });
 }
 
-/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
-export async function releaseActiveOrderReservations(
-  params: ReleaseActiveOrderReservationsParams,
-): Promise<void> {
-  const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
-    params;
-  const reservations = await tx.partsReservation.findMany({
+function findActiveOrderReservations(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+) {
+  return tx.partsReservation.findMany({
     where: {
       tenant_id: tenantId,
       status: {
@@ -165,9 +165,27 @@ export async function releaseActiveOrderReservations(
       id: true,
       quantity_staged: true,
       location_id: true,
-      workshop_task_line_item: { select: { catalog_item_id: true } },
+      workshop_task_line_item_id: true,
+      workshop_task_line_item: {
+        select: { catalog_item_id: true, workshop_task_id: true },
+      },
     },
   });
+}
+
+/** Releases the OPEN, ORDERED and STAGED part reservations of an order (site retarget and cancel). */
+export async function releaseActiveOrderReservations(
+  params: ReleaseActiveOrderReservationsParams,
+): Promise<void> {
+  const { tx, tenantId, orderId, returnLocationId, partsRequisitionService } =
+    params;
+  await lockReservationsForRelease(
+    tx,
+    tenantId,
+    await findActiveOrderReservations(tx, tenantId, orderId),
+  );
+  // Read after the locks: a purchase order change may have ended a reservation while this waited.
+  const reservations = await findActiveOrderReservations(tx, tenantId, orderId);
 
   for (const reservation of reservations) {
     const staged = new Prisma.Decimal(reservation.quantity_staged ?? 0);
@@ -305,15 +323,7 @@ export async function executeUpdateOrderRetargeting(
 
   return prisma.$transaction(async (tx) => {
     // Tasks before the sites, as a goods receipt for the order: releasing its reservations below locks them.
-    const tasks = await tx.workshopTask.findMany({
-      where: { tenant_id: tenantId, workshop_order_id: id },
-      select: { id: true },
-    });
-    await lockWorkshopTasks(
-      tx,
-      tenantId,
-      tasks.map((task) => task.id),
-    );
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: id });
     await lockSitesAndAssertActive(tx, tenantId, [
       persistedSiteId,
       dto.siteId!,

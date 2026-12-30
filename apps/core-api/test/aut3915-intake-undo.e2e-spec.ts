@@ -6,6 +6,7 @@ import {
   cleanupTestTenantGraph,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const HOUR = 3_600_000;
@@ -251,6 +252,32 @@ describe('AUT-3915 take back the intake of an appointment (e2e)', () => {
     await accept(appointment);
     expect((await state()).reserved).toBe(0);
   });
+
+  it('waits for work on a task without holding the order', async () => {
+    const { tenantId, prisma } = tenant;
+    const appointment = await newAppointment();
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: appointment.order.id,
+        title: 'Brakes',
+      },
+    });
+    await accept(appointment);
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: appointment.order.id,
+      },
+      () => undo(appointment.order.id),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await reload(appointment.order.id)).status).toBe('SCHEDULED');
+  }, 30_000);
 
   it('names a taken bay, keeps the order accepted and takes a new time', async () => {
     const appointment = await newAppointment();

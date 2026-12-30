@@ -15,7 +15,7 @@ import {
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import type {
@@ -270,6 +270,7 @@ export class CustomerTransferPaymentService {
       invoices.map((invoice) => invoice.legal_entity_id),
     );
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
       for (const legalEntityId of legalEntityIds) {
         await lockFinanceSettingsAndAssertOpen(
           tx,
@@ -278,7 +279,6 @@ export class CustomerTransferPaymentService {
           legalEntityId,
         );
       }
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       assertPaymentWarningsConfirmed(
         paymentDateWarnings(dto.bookingDate, newestInvoiceDay),
         dto.confirmWarnings,

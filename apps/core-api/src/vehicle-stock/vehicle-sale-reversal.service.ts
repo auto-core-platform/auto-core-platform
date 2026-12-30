@@ -21,7 +21,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   assertPersistedSiteId,
-  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
 } from '../site/document-retarget.helpers.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -118,9 +118,9 @@ export class VehicleSaleReversalService {
       );
       const returnsCar =
         tradeInChoice === 'RETURN' && found.trade_in_purchase_id !== null;
-      // Same lock order as a credit payout, which must not use the trade-in value meanwhile.
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
+      // A credit payout must not use the trade-in value meanwhile.
       if (returnsCar) await lockFinanceSettings(tx, tenantId);
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const current = await this.evaluate(tx, id, tenantId, siteIds);
       if (current.blockedCode) {
         throw new ConflictException({

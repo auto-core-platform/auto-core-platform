@@ -5,6 +5,7 @@ import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { normalizeVendorInvoiceNumber } from '../src/purchase/purchase-invoice.helpers.js';
@@ -147,6 +148,37 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       .expect(409);
     expect(refused.body.code).toBe('BANK_CUSTOMER_CREDIT_USED');
   });
+
+  it('offsets credit without an invoice while an invoice is issued at the same site', async () => {
+    await fileCredit(33, 'Spende');
+    const advance = (await openAdvances()).find(
+      (item) => item.remainingAmount === '33.00',
+    )!;
+    const invoice = await suite.createInvoice(true, 100);
+
+    const response = await sendWhileIssueHoldsSite(
+      {
+        prisma: suite.prisma,
+        tenantPrisma: suite.tenantPrisma,
+        tenantId: suite.tenant.tenantId,
+        siteId: suite.siteId,
+      },
+      () =>
+        call(
+          'post',
+          `/invoices/${invoice.id}/customer-advances/${advance.id}/offset`,
+        ).send({
+          idempotencyKey: randomUUID(),
+          bookingDate: viennaToday(),
+          amount: '33.00',
+        }),
+    );
+
+    expect(response.status).toBe(201);
+    expect((await openAdvances()).some((item) => item.id === advance.id)).toBe(
+      false,
+    );
+  }, 30_000);
 
   it('flags old credit as a task and pays it back once', async () => {
     await fileCredit(80, 'Spende');

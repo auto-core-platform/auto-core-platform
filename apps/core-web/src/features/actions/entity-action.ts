@@ -329,6 +329,8 @@ export const ENTITY_ACTION_IDS = {
   dunningSetBlock: 'dunning.setBlock',
   dunningClearBlock: 'dunning.clearBlock',
   dunningSaveSettings: 'dunning.saveSettings',
+  receivableSetFlag: 'receivables.setFlag',
+  receivableClearFlag: 'receivables.clearFlag',
   revenueExportCsv: 'revenue.exportCsv',
   grossProfitExportCsv: 'grossProfit.exportCsv',
   paymentJournalExportCsv: 'paymentJournal.exportCsv',

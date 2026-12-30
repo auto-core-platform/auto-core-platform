@@ -12,6 +12,7 @@ import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import {
   createRegisterTse,
   deleteRegisterData,
@@ -185,6 +186,24 @@ describe('German register payments (e2e)', () => {
       }),
     ]);
   });
+
+  it('WHEN an invoice is issued at the same site THEN the cash payment waits for it and is booked', async () => {
+    const invoiceId = await invoice();
+    const { id } = await open([invoiceId]);
+
+    const paid = await sendWhileIssueHoldsSite(
+      {
+        prisma: suite.prisma,
+        tenantPrisma: suite.tenantPrisma,
+        tenantId: suite.tenant.tenantId,
+        siteId: suite.siteId,
+      },
+      () => post(`/${id}/pay`, body([[invoiceId, '119.00']], '119.00')),
+    );
+
+    expect(paid.status).toBe(200);
+    expect(await invoiceStatus(invoiceId)).toBe('PAID');
+  }, 30_000);
 
   it('cases 5 and 6: WHEN two invoices are paid with cash and card THEN one movement, two tenders, three payments, cash first', async () => {
     const [first, second] = [await invoice(50), await invoice(25)];

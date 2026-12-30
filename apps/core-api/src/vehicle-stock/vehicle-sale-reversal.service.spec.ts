@@ -18,6 +18,7 @@ jest.unstable_mockModule('../vehicle/vehicle-party.writer.js', () => ({
 jest.unstable_mockModule('../site/document-retarget.helpers.js', () => ({
   assertPersistedSiteId: (id: string) => id,
   lockSitesAndAssertActive: jest.fn<AnyFn>().mockResolvedValue(undefined),
+  lockSitesBeforeFinanceSettings: jest.fn<AnyFn>().mockResolvedValue(undefined),
 }));
 jest.unstable_mockModule('./vehicle-sale.audit.js', () => ({
   findAuditActorId: jest.fn<AnyFn>().mockResolvedValue('actor-1'),

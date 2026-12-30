@@ -1,33 +1,25 @@
-import {
-  BadRequestException,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { fork } from 'node:child_process';
+import { BadRequestException, Logger } from '@nestjs/common';
+import { fork, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { createSingleSlotGate } from './vehicle-media-heic-gate.js';
+import {
+  imageDecodeSlot,
+  LARGE_IMAGE_PIXELS,
+} from '../../common/media/image-decode-slot.js';
 import type { HeicWorkerResponse } from './vehicle-media-heic.worker.js';
 
 const CONVERSION_TIMEOUT_MS = 30_000;
 /*
- * The API container has 1 GiB. Measured worker peaks: 12 MP 333 MB,
+ * The API container has 2 GiB, shared with the API itself. Measured worker peaks: 12 MP 333 MB,
  * 24 MP 567 MB, 48 MP 1068 MB. So HEIC is limited to 25 MP, one at a time.
  */
 export const VEHICLE_MEDIA_MAX_HEIC_PIXELS = 25_000_000;
 export const HEIC_WORKER_MAX_RSS_BYTES = 650 * 1024 * 1024;
+/** Longest edge of the JPEG: small enough that the decode after it does not wait for the slot again. */
+const JPEG_MAX_EDGE = Math.floor(Math.sqrt(LARGE_IMAGE_PIXELS));
 const MEMORY_CHECK_INTERVAL_MS = 50;
 
 const logger = new Logger('VehicleMediaHeic');
-const oneConversionAtATime = createSingleSlotGate({
-  maxWaiting: 4,
-  maxWaitMs: 60_000,
-  busyError: () =>
-    new ServiceUnavailableException({
-      code: 'VEHICLE_PHOTO_BUSY',
-      message: 'Too many photos are being processed. Please retry.',
-    }),
-});
 
 export function vehiclePhotoUnreadable(): BadRequestException {
   return new BadRequestException({
@@ -51,8 +43,11 @@ export function vehiclePhotoTooManyPixels(): BadRequestException {
 }
 
 /** Decodes HEIC in a child process: the decoder is synchronous and would block every other request. */
-export function convertHeicToJpeg(bytes: Buffer): Promise<Buffer> {
-  return oneConversionAtATime(() => runWorker(bytes));
+export function convertHeicToJpeg(
+  bytes: Buffer,
+  maxEdge = JPEG_MAX_EDGE,
+): Promise<Buffer> {
+  return imageDecodeSlot.run('heic', () => runWorker(bytes, maxEdge));
 }
 
 /** Resident memory of a process; 0 where /proc is missing (not on the Linux API container). */
@@ -79,7 +74,17 @@ export function watchProcessMemory(
   return () => clearInterval(timer);
 }
 
-function runWorker(bytes: Buffer): Promise<Buffer> {
+/** Kills the process and waits until it is gone: its memory must be free before the next conversion starts. */
+export function stopProcess(child: ChildProcess): Promise<void> {
+  const ended = child.exitCode !== null || child.signalCode !== null;
+  if (child.pid === undefined || ended) return Promise.resolve();
+  return new Promise((resolve) => {
+    child.once('exit', () => resolve());
+    child.kill('SIGKILL');
+  });
+}
+
+function runWorker(bytes: Buffer, maxEdge: number): Promise<Buffer> {
   const workerFile = resolveWorkerFile();
   const worker = fork(workerFile, [], {
     execArgv: workerFile.endsWith('.ts') ? ['--import=tsx'] : [],
@@ -95,8 +100,7 @@ function runWorker(bytes: Buffer): Promise<Buffer> {
       settled = true;
       clearTimeout(timeout);
       stopMemoryWatch();
-      worker.kill('SIGKILL');
-      action();
+      void stopProcess(worker).then(action);
     };
     const fail = (error: Error): void => finish(() => reject(error));
     const timeout = setTimeout(
@@ -124,9 +128,14 @@ function runWorker(bytes: Buffer): Promise<Buffer> {
           : vehiclePhotoUnreadable(),
       );
     });
-    worker.once('error', () => fail(vehiclePhotoUnreadable()));
+    // A failed start reports a second error when the message cannot be sent.
+    worker.on('error', () => fail(vehiclePhotoUnreadable()));
     worker.once('exit', () => fail(vehiclePhotoUnreadable()));
-    worker.send({ bytes, maxPixels: VEHICLE_MEDIA_MAX_HEIC_PIXELS });
+    worker.send({
+      bytes,
+      maxPixels: VEHICLE_MEDIA_MAX_HEIC_PIXELS,
+      maxEdge,
+    });
   });
 }
 

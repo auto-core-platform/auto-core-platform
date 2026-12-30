@@ -233,7 +233,7 @@ export async function executeCreatePurchaseOrderForRequisition(
   requisitionIds: readonly string[],
   dto: RequisitionPurchaseOrderInput,
 ): Promise<PurchaseOrderWithRelations> {
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
 
   for (const requisitionId of requisitionIds) {
     await assertRequisitionOrderable(tx, tenantId, requisitionId);

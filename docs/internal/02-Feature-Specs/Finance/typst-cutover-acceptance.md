@@ -79,7 +79,7 @@ The spot check is not the G3 approval. It did not cover job card, estimate, warr
 | Item | Needed from |
 |---|---|
 | G3: named, dated design and tax-adviser approval of the release fixtures per seller, all document types. For design: bands are 2 mm inside the margins (the HTML layout had 3 mm over the full width). | Product Owner, tax adviser |
-| Cloud Run staging: the runtime accepts the sandbox seccomp filter in the `api` image. It is shown for the `worker` image only (ADR-0055 measurement). Note that `cloudbuild.staging.yaml` deploys `api` with 512 MiB, production with 1 GiB. | Operator |
+| Cloud Run staging: the runtime accepts the sandbox seccomp filter in the `api` image. It is shown for the `worker` image only (ADR-0055 measurement). Staging and production both deploy `api` with 2 GiB. | Operator |
 | G1 rendering on Cloud Run: cold replacement, the 100-line invoice and credit note and the largest fixtures at concurrency 1 and 2, `core-api` renders under normal load, queue wait, timeouts, restarts. The ADR-0055 measurement covers check-in protocols with photos, without database or storage. | Operator |
 | Release SBOM with notices for both images, reviewed. | Operator |
 | Controlled queue cutover and proof that existing archives stay readable. | Operator |

@@ -2643,7 +2643,8 @@
       "overdue": "Davon überfällig",
       "nonEur": "{{count}} in Fremdwährung, nicht summiert",
       "credit": "Guthaben Kunden",
-      "region": "Altersstruktur"
+      "region": "Altersstruktur",
+      "disputed": "Davon strittig"
     },
     "buckets": {
       "NOT_DUE": "Nicht fällig",
@@ -2671,6 +2672,8 @@
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
       "dunningBlocked": "Mahnsperre",
+      "flag": "Kennzeichen",
+      "allFlags": "Alle Kennzeichen",
       "followUpDue": "Wiedervorlage fällig",
       "site": "Standort",
       "company": "Firma",
@@ -2689,6 +2692,7 @@
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
       "dunning": "Mahnung",
+      "flag": "Kennzeichen",
       "reach": "Kontakt",
       "lastContact": "Letzter Kontakt",
       "site": "Standort",
@@ -2784,6 +2788,29 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
+    },
+    "flag": {
+      "title": "Posten kennzeichnen",
+      "kind": "Kennzeichen",
+      "note": "Notiz (optional)",
+      "until": "Gültig bis (optional)",
+      "untilDate": "bis {{date}}",
+      "add": "Kennzeichnen",
+      "edit": "Ändern",
+      "addFor": "{{number}} kennzeichnen",
+      "editFor": "Kennzeichen von {{number}} ändern",
+      "set": "Posten kennzeichnen",
+      "clear": "Kennzeichen entfernen",
+      "save": "Speichern",
+      "saved": "Kennzeichen gespeichert",
+      "cleared": "Kennzeichen entfernt",
+      "saveFailed": "Kennzeichen nicht gespeichert",
+      "kinds": {
+        "COMPLAINT": "Strittig",
+        "INSTALMENT_AGREEMENT": "Ratenzahlung"
+      },
+      "blockExists": "Andere Mahnsperre aktiv. Ersetzen? Sie endet dann mit dem Kennzeichen.",
+      "replaceBlock": "Sperre ersetzen"
     },
     "contact": {
       "record": "Kontakt erfassen",

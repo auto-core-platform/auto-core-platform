@@ -308,7 +308,7 @@ type DepositPatch = {
   reservation_deposit_payback_method?: PayBackMethod;
 };
 
-/** A patch that records money takes the finance lock first, like every payment write. */
+/** A patch that records money takes the finance lock; one that also moves the car locks the site before this. */
 export async function lockForDeposit(
   tx: Prisma.TransactionClient,
   tenantId: string,

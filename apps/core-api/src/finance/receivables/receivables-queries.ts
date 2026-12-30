@@ -36,6 +36,16 @@ export function listableBalances(
     : balances.filter((item) => !isCreditItem(item));
 }
 
+/** AUT-4209: EUR outstanding of the open items among `ids`, the disputed share of the total. */
+export function sumOutstandingOf(
+  items: readonly OpenBalance[],
+  ids: ReadonlySet<string>,
+): Prisma.Decimal {
+  return items
+    .filter((item) => ids.has(item.id) && isEur(item) && !isCreditItem(item))
+    .reduce((sum, item) => sum.plus(item.outstanding), new Prisma.Decimal(0));
+}
+
 /** Customer credit rows (paid beyond gross minus credit notes) are never open items. */
 export const isCreditItem = (
   item: Pick<OpenBalance, 'signedBalance'>,

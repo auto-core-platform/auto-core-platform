@@ -9,6 +9,7 @@ import {
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import {
@@ -153,6 +154,43 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
       ...deposit,
     }).expect(200);
   }
+
+  it('moves a car to another lot with its deposit while an invoice is issued at the same site', async () => {
+    const vehicleId = await stockVehicle();
+    const { location_id: from } = await prisma.vehicle.findFirstOrThrow({
+      where: { id: vehicleId },
+    });
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    const lot = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: 'DEPOSIT-LOT',
+        name: 'Second Vehicle Lot',
+        type: 'vehicle_lot',
+      },
+    });
+
+    const response = await sendWhileIssueHoldsSite(
+      { prisma: basePrisma, tenantPrisma: prisma, tenantId, siteId },
+      () =>
+        patch(vehicleId, {
+          location_id: lot.id,
+          expectedLocationId: from,
+          reserved_for_customer_id: buyerId,
+          reservation_deposit: 300,
+          reservation_deposit_method: 'BANK_TRANSFER',
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(
+      await prisma.vehicle.findFirstOrThrow({ where: { id: vehicleId } }),
+    ).toMatchObject({ location_id: lot.id, reserved_for_customer_id: buyerId });
+    expect(
+      await prisma.vehicleDeposit.count({ where: { vehicle_id: vehicleId } }),
+    ).toBe(1);
+  }, 30_000);
 
   /** Writes over the current reservation as the dialog does: against what it has just read. */
   async function patchAsSeen(vehicleId: string, body: Record<string, unknown>) {
@@ -599,9 +637,7 @@ describe('Vehicle sale reservation deposit (e2e)', () => {
       reservation_deposit_resolution: 'PAID_BACK',
     });
     expect(noWay.status).toBe(422);
-    expect(noWay.body.code).toBe(
-      'RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED',
-    );
+    expect(noWay.body.code).toBe('RESERVATION_DEPOSIT_PAYBACK_METHOD_REQUIRED');
 
     const lifted = await release(vehicleId, {
       reservation_deposit_resolution: 'PAID_BACK',

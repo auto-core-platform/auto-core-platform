@@ -16,6 +16,7 @@ import {
   executeDeleteItemFromPurchaseOrder,
   executeRemovePurchaseOrder,
 } from '../../purchase/purchase-order-mutation.helpers.js';
+import { lockPurchaseOrderForChange } from '../../purchase/purchase-order-locks.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { SupplierReturnReceiptService } from '../../purchase/supplier-return/supplier-return-receipt.service.js';
 import { isAbandonedSupplierLine } from './counter-parts.helpers.js';
@@ -39,6 +40,20 @@ export class CounterCancellationService {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await this.prisma.$transaction(async (tx) => {
+      const line = await tx.purchaseOrderItem.findFirst({
+        where: {
+          id: purchaseOrderItemId,
+          tenant_id: tenantId,
+          purchase_order: { site_id: siteId },
+        },
+        select: { purchase_order_id: true },
+      });
+      // The decision below locks the line. Sending the order holds the header and then wants the line.
+      if (line) {
+        await lockPurchaseOrderForChange(tx, tenantId, line.purchase_order_id, [
+          purchaseOrderItemId,
+        ]);
+      }
       const item = await tx.purchaseOrderItem.findFirst({
         where: {
           id: purchaseOrderItemId,

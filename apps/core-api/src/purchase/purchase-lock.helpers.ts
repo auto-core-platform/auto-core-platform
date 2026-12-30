@@ -8,6 +8,8 @@ import { Prisma } from '@prisma/client';
  * 4. purchase_orders (PO headers)
  * 5. purchase_order_items (PO lines, ORDER BY id ASC)
  *
+ * Site and workshop order row come after the tasks: workshop_tasks, sites, workshop_orders.
+ *
  * parts_reservations are locked before the PO header so that receive and the
  * upcoming BE-9 Release path (which locks reservations first) share the same
  * acquisition order and cannot deadlock each other.
@@ -79,6 +81,38 @@ export async function lockWorkshopTaskLineItems(
   lineIds: readonly string[],
 ): Promise<void> {
   await lockTenantRows(tx, 'workshop_task_line_items', tenantId, lineIds);
+}
+
+/**
+ * Locks everything that releasing several reservations in one transaction touches, in the global order. Each release
+ * locks its own task, line and reservation; one after the other that is no order, and a purchase order change that
+ * holds one of the reservations and waits for another closes the cycle. A single release needs no lock before it.
+ */
+export async function lockReservationsForRelease(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  reservations: ReadonlyArray<{
+    id: string;
+    workshop_task_line_item_id: string;
+    workshop_task_line_item: { workshop_task_id: string };
+  }>,
+): Promise<void> {
+  if (reservations.length < 2) return;
+  await lockWorkshopTasks(
+    tx,
+    tenantId,
+    reservations.map((row) => row.workshop_task_line_item.workshop_task_id),
+  );
+  await lockWorkshopTaskLineItems(
+    tx,
+    tenantId,
+    reservations.map((row) => row.workshop_task_line_item_id),
+  );
+  await lockPartsReservations(
+    tx,
+    tenantId,
+    reservations.map((row) => row.id),
+  );
 }
 
 export async function lockPurchaseOrderHeader(

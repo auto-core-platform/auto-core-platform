@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import {
   creditInvoiceInFull,
   useVehicleStockSuite,
@@ -136,6 +137,22 @@ describe('Vehicle sale take-back with a trade-in (e2e)', () => {
     expect(await ledgerTotal(sold.purchaseId, 'PURCHASE')).toBeCloseTo(0, 2);
     expect(await ledgerTotal(sold.purchaseId, 'ADJUSTMENT')).toBeCloseTo(0, 2);
   });
+
+  it('returns the car while an invoice is issued at the same site', async () => {
+    const sold = await soldAndCredited('LOCK1', true);
+
+    const response = await sendWhileIssueHoldsSite(
+      {
+        prisma: suite.basePrisma,
+        tenantPrisma: suite.prisma,
+        tenantId: suite.tenantId,
+        siteId: (await purchaseOf(sold.purchaseId)).site_id!,
+      },
+      () => takeBack(sold.saleId, { trade_in: 'RETURN' }),
+    );
+
+    expect(response.status).toBe(201);
+  }, 30_000);
 
   /** Sells the traded-in car for 6000 and returns the margin VAT of that invoice. */
   async function resell(purchaseId: string) {
