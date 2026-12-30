@@ -373,3 +373,48 @@ test.describe('AUT-4120: take an accidental move back', () => {
     await testInfo.attach('aut-4120-undo-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })
+
+test.describe('AUT-4148: call off an appointment from the planner', () => {
+  const ORDER = createMockWorkshopOrder({ id: '0011', order_number: 'WO-2026-0011', status: 'SCHEDULED', tasks: [] })
+
+  for (const sendMail of [true, false]) {
+    test(`WHEN the appointment is called off ${sendMail ? 'with' : 'without'} mail at 375px THEN three clicks cancel it and the slot is free`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = collectErrors(page)
+      const bookings = [customerBooking()]
+      const cancelBodies: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) => route.fulfill({ json: ORDER }))
+      await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_PATH}/cancel-preview`), (route) =>
+        route.fulfill({ json: { stagedParts: [], customerNotice: { email: 'susi@example.com' } } }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_PATH}/cancel`), (route) => {
+        cancelBodies.push(route.request().postDataJSON())
+        bookings.length = 0
+        return route.fulfill({ json: { ...ORDER, status: 'CANCELLED' } })
+      })
+      await openPlanner(page, bookings)
+
+      await page.getByTestId('planner-booking-menu-0011').click()
+      await page.getByTestId('planner-cancel-appointment-0011').click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('radio', { name: 'Kunde abgesagt' })).toBeChecked()
+      expect(cancelBodies, 'nothing is sent before the advisor confirms').toEqual([])
+      const offer = dialog.getByRole('checkbox', { name: /Kunde per E-Mail absagen/ })
+      await expect(offer).toBeChecked()
+      // Unticking is the one extra click of the case without mail.
+      if (!sendMail) await offer.click()
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByTestId('planner-booking-menu-0011')).toHaveCount(0)
+      expect(cancelBodies).toEqual([
+        { reason: 'CUSTOMER_CANCELLED', ...(sendMail ? { notifyCustomer: true } : {}) },
+      ])
+      await testInfo.attach(`aut4148-planner-cancelled-${sendMail ? 'mail' : 'no-mail'}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+})

@@ -13,6 +13,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isNoShow } from '@/features/workshop/no-show/no-show'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
 import { PlannerMoveAppointmentContext, isMovableBooking } from './planner-move-appointment'
+import { PlannerCancelPeekButton } from './PlannerCancelAppointment'
 
 function PeekRow({ label, value }: { label: string; value: string }) {
   return (
@@ -81,6 +82,7 @@ export function PlannerBookingPeek({ booking, timezone }: { booking: PlannerBook
         )}
       </dl>
       {noShow && <PeekNewAppointment booking={booking} timezone={timezone} />}
+      <PlannerCancelPeekButton booking={booking} />
       <Button
         className="min-h-11 w-full"
         onClick={() => navigate(`/workshop/orders/${booking.orderId}`)}

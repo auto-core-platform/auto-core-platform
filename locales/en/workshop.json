@@ -1108,6 +1108,7 @@
       "more_other": "+{{count}} more sets"
     },
     "bookingMenu": {
+      "cancelAppointment": "Cancel appointment",
       "open": "Actions for {{orderNumber}}",
       "openOrder": "Open order",
       "changeMechanic": "Change mechanic",
@@ -5307,6 +5308,7 @@
       "loadingParts": "Loading staged parts …",
       "previewError": "Could not load staged parts.",
       "missingBinReason": "Select a storage bin for staged parts.",
+      "callCustomer": "No confirmed email: call the customer",
       "notify": "Email cancellation to customer",
       "message": "Message (optional)",
       "loadingReason": "Loading …",

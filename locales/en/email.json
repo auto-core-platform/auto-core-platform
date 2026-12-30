@@ -58,6 +58,11 @@
       "calendar": "The appointment is attached as a calendar file.",
       "calendarTitle": "Workshop appointment {{workshop}}: {{vehicle}}"
     },
+    "appointmentCancelled": {
+      "subject": "Appointment cancelled for order {{orderNumber}}",
+      "body": "your workshop appointment has been cancelled.",
+      "footer": "Please contact us for a new appointment. {{contactSentence}}"
+    },
     "appointmentRescheduled": {
       "subject": "Appointment change for order {{orderNumber}}",
       "body": "your workshop appointment has been moved.",

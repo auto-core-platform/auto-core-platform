@@ -282,7 +282,8 @@ export type ReopenConflicts = components['schemas']['ReopenWorkshopOrderConflict
 
 export interface CancelWorkshopOrderPreviewResponse extends Partial<CancelWorkshopOrderLosses> {
   stagedParts: CancelWorkshopOrderPreviewItem[]
-  customerNotice?: { email: string } | null
+  /** `email: null`: no confirmed address, the customer has to be called (AUT-4148). */
+  customerNotice?: { email: string | null } | null
   trackedMinutes?: number
   suggestedHourlyRate?: number | null
 }
@@ -317,6 +318,9 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
   queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
   queryClient.setQueryData(workshopKeys.order(order.id), order)
+  // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
+  queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+  queryClient.invalidateQueries({ queryKey: [...workshopKeys.all, 'capacity'] })
   dropGewaehrleistungDueLists(queryClient)
 }
 

@@ -26,6 +26,7 @@ export const CUSTOMER_TEMPLATE_IDS = {
   tyreSwapReminder: 'customer.tyre_swap_reminder',
   tyreDisposalConfirmation: 'customer.tyre_disposal_confirmation',
   appointmentRescheduled: 'customer.appointment_rescheduled',
+  appointmentCancelled: 'customer.appointment_cancelled',
   pickupDelayed: 'customer.pickup_delayed',
   appointmentConfirmation: 'customer.appointment_confirmation',
   privacyDeclarationSignatureLink:
@@ -139,6 +140,15 @@ export interface AppointmentRescheduledInput extends CustomerMessageContext {
   /** The start the appointment moved to, formatted the same way. */
   newLabel: string;
   calendar: string;
+}
+
+export interface AppointmentCancelledInput extends CustomerMessageContext {
+  orderNumber: string;
+  details: AppointmentMailDetails;
+  /** The cancelled appointment, formatted in the site time zone. */
+  appointmentLabel: string;
+  /** What the advisor added for the customer. */
+  note?: string | null;
 }
 
 export interface AppointmentConfirmationInput extends CustomerMessageContext {
@@ -506,6 +516,35 @@ export function renderAppointmentRescheduledEmail(
     ),
     calendar: input.calendar,
   };
+}
+
+/** The workshop or the customer called off a planned appointment (AUT-4148). No calendar, no links. */
+export function renderAppointmentCancelledEmail(
+  input: AppointmentCancelledInput,
+): EmailDraft {
+  const documentLocale = resolveDocumentLocale(input);
+  const t = createEmailTranslator(documentLocale);
+  const orderNumber = requiredText('orderNumber', input.orderNumber);
+  const appointment = requiredText('appointmentLabel', input.appointmentLabel);
+  const contactSentence = t('shared.contactSentence');
+  const note = input.note?.trim();
+  return draft(
+    input,
+    CUSTOMER_TEMPLATE_IDS.appointmentCancelled,
+    documentLocale,
+    {
+      subject: t('customer.appointmentCancelled.subject', { orderNumber }),
+      paragraphs: [
+        t('customer.appointmentCancelled.body'),
+        appointmentBlock(t, input.details, [
+          t('customer.appointmentDetails.appointment', { value: appointment }),
+        ]),
+        ...(note ? [note] : []),
+        ...workshopBlock(t, input),
+        t('customer.appointmentCancelled.footer', { contactSentence }),
+      ],
+    },
+  );
 }
 
 /** The time(s), vehicle, plate and reason, one per line. */
