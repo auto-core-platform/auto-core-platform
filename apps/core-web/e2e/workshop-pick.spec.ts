@@ -1287,16 +1287,31 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
         },
       );
 
+      // AUT-4782: the locations answer only after the drawer is open, so the tote picker appears late.
+      let answerLocations = () => {};
+      const locationsHeld = new Promise<void>((resolve) => { answerLocations = resolve; });
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+        await locationsHeld;
+        await route.fallback();
+      });
+
       await page.goto('/workshop/pick-list');
       await page.waitForLoadState('networkidle');
       await page.getByText(mockedOrder.order_number).first().click();
 
       const dialog = page.getByRole('dialog', { name: PICK.drawer.title });
+      await expect(dialog.getByTestId('pick-scan-input')).toBeVisible();
+      await expect(dialog.getByRole('combobox')).toHaveCount(0);
+      answerLocations();
       const quantityInput = dialog.getByLabel(
         PICK.drawer.qtyAria.replace('{{description}}', 'Oil Filter').replace('{{itemNo}}', '06J-115-403-Q'),
       );
       const feedback = dialog.getByTestId('pick-scan-feedback');
       await expect(dialog.getByRole('combobox')).toBeFocused();
+      await testInfo.attach(`pick-drawer-late-tote-focus-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
       await scanWithKeyboard(page, 'TOTE-001');
       await expect(feedback).toHaveText('Kiste TOTE-001 gewählt');
       await expect(dialog.getByTestId('pick-scan-input')).toBeFocused();
@@ -1694,6 +1709,55 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     expect(releaseCalls).toEqual(['POST']);
     expect(flowErrors).toEqual([]);
     await testInfo.attach('pick-drawer-taken-from-stock-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the bin is empty THEN "Nicht gefunden" reports it and offers the other bin and ordering (AUT-4108)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const flowErrors = collectWorkshopFlowErrors(page);
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    const otherBin = { id: 'loc-bin-007', code: 'BIN-007', name: 'Fach 07', parentName: 'Regal A' };
+    const reports: unknown[] = [];
+    await page.route(
+      new RegExp(`.*/api/workshop/orders/${mockedOrder.id}/pick-lines/line-1/not-found$`),
+      async (route) => {
+        reports.push(route.request().postDataJSON());
+        await route.fulfill({
+          status: 201,
+          json: {
+            catalogItemId: 'catalog-oil-filter',
+            locationId: 'loc-bin-001',
+            expectedQuantity: '3',
+            countNumber: 'INV-2026-0007',
+            otherBins: [{ ...otherBin, available: '2' }],
+          },
+        });
+      },
+    );
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    const drawer = page.getByRole('dialog', { name: PICK.drawer.title });
+    const action = drawer.getByRole('button', { name: PICK.notFound.action, exact: true });
+    await expect.poll(async () => Math.round((await action.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+
+    await action.click();
+    const dialog = page.getByRole('dialog', {
+      name: PICK.notFound.title.replace('{{itemNo}}', '06J-115-403-Q').replace('{{bin}}', 'Regal A · Fach 01'),
+    });
+    await expect(dialog.getByLabel(PICK.notFound.question)).toHaveValue('0');
+    await dialog.getByRole('button', { name: PICK.notFound.report, exact: true }).click();
+
+    await expect(dialog.getByText(PICK.notFound.reported.replace('{{count}}', 'INV-2026-0007'))).toBeVisible();
+    await expect(dialog.getByRole('link', { name: PICK.notFound.order, exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: PICK.notFound.useBin.replace('{{bin}}', 'Regal A · Fach 07').replace('{{qty}}', '2') }),
+    ).toBeVisible();
+    expect(reports).toEqual([{ locationId: 'loc-bin-001', countedQuantity: 0 }]);
+    expect(flowErrors).toEqual([]);
+    await testInfo.attach('pick-not-found-reported-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

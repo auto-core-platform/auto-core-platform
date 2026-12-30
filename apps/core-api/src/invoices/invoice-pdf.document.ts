@@ -337,7 +337,7 @@ function fixedPriceSuffix(
   { copy }: Parts,
   item: InvoiceSnapshot['items'][number],
 ): string {
-  if (!item.is_fixed_price) return '';
+  if (!item.is_fixed_price || item.is_free_of_charge) return '';
   const key =
     Number(item.unit_price) === 0
       ? 'invoice.lineFreeOfCharge'
@@ -384,8 +384,22 @@ function descriptionText(
     : text;
 }
 
+/** AUT-4775: a line given away says so where its amount stands. */
+function priceCells(
+  { copy, numbers }: Parts,
+  item: InvoiceSnapshot['items'][number],
+): [string, string] {
+  if (item.is_free_of_charge) {
+    return ['–', copy.t('invoice.lineFreeOfCharge')];
+  }
+  return [
+    numbers.formatUnitPrice(item.unit_price),
+    numbers.formatAmount(item.line_total),
+  ];
+}
+
 function itemsTable(parts: Parts): TypstBlock {
-  const { snapshot, copy, numbers } = parts;
+  const { snapshot, copy } = parts;
   return {
     type: 'table',
     columns: [
@@ -406,8 +420,7 @@ function itemsTable(parts: Parts): TypstBlock {
       cells: [
         descriptionText(parts, item),
         quantityText(parts, item),
-        numbers.formatUnitPrice(item.unit_price),
-        numbers.formatAmount(item.line_total),
+        ...priceCells(parts, item),
       ],
     })),
   };

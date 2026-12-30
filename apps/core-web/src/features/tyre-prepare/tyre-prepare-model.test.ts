@@ -18,6 +18,8 @@ function row(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     needsSetChoice: false,
     setAssignable: true,
     prepared: false,
+    occasion: null,
+    maybe: false,
     ...overrides,
   }
 }

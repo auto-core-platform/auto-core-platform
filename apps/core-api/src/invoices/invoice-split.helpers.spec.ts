@@ -125,6 +125,19 @@ describe('invoice-split.helpers', () => {
       expect(goodwill!.core_value_net?.toString()).toBe('35');
     });
 
+    it('AUT-4775: a free labor line takes no goodwill share at the payer rate', () => {
+      const { customer, goodwill } = splitGoodwillLine(
+        line('g', {
+          cost_bearer: CostBearer.GOODWILL,
+          customer_share_pct: 50,
+          unit_price: new Prisma.Decimal(0),
+          free_of_charge: true,
+        }) as SplitLine,
+        { goodwillLaborRate: new Prisma.Decimal(80) },
+      );
+      expect([customer, goodwill]).toEqual([null, null]);
+    });
+
     it('rejects a share outside 0..100', () => {
       expect(() =>
         splitGoodwillLine(line('g', { customer_share_pct: 101 }) as SplitLine),
@@ -352,6 +365,17 @@ describe('invoice-split.helpers', () => {
       );
       expect(new Prisma.Decimal(out.unit_price!).eq(100)).toBe(true);
     });
+
+    it.each([{ free_of_charge: true }, { is_free_of_charge: true }])(
+      'AUT-4775: a free labor line that was never priced stays free (%j)',
+      (mark) => {
+        const [out] = applyPayerLaborRate(
+          [line('free', { unit_price: new Prisma.Decimal(0), ...mark })],
+          new Prisma.Decimal(80),
+        );
+        expect(new Prisma.Decimal(out.unit_price!).toFixed(2)).toBe('0.00');
+      },
+    );
 
     it('is a no-op without a payer rate', () => {
       const lines = [line('l')];

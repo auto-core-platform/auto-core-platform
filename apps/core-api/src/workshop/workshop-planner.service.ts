@@ -30,7 +30,9 @@ import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
 import { findBayBoundTypes } from './workshop-planner.bay-requirement.js';
+import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
+import { loadPlannerMechanicDays } from './workshop-planner.mechanic-days.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
@@ -132,6 +134,7 @@ export class WorkshopPlannerService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly settingsService: WorkshopSettingsService,
+    private readonly capacityService: WorkshopCapacityService,
   ) {}
 
   async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
@@ -247,7 +250,14 @@ export class WorkshopPlannerService {
       ? await loadPlannerTyreSets(this.prisma, tenantId, siteId, orders)
       : undefined;
 
+    const mechanicDays = await loadPlannerMechanicDays(
+      this.capacityService,
+      range,
+      timezone,
+    );
+
     return buildPlannerGrid({
+      mechanicDays,
       settings,
       range,
       bays,

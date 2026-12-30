@@ -2500,6 +2500,52 @@ describe('Tyre storage (e2e)', () => {
       }
     });
 
+    it('AUT-4163: an oil service is only a maybe, tyre change type and assignment are not', async () => {
+      const oilVehicle = await createPlateSearchVehicle('W-PREP-OIL');
+      await createStoredSet('Oil summer', { vehicle: oilVehicle });
+      const order = await createOrder({ vehicle: oilVehicle });
+      await tenantPrisma.workshopOrder.update({
+        where: { id: order },
+        data: { reported_issue: 'Ölservice' },
+      });
+      const row = async () => {
+        const res = await list({ date: MON }).expect(200);
+        return res.body.items.find(
+          (item: { workshopOrderId: string }) => item.workshopOrderId === order,
+        );
+      };
+      expect(await row()).toMatchObject({
+        maybe: true,
+        occasion: 'Ölservice',
+      });
+
+      const type = await tenantPrisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Saisonservice',
+          seed_key: 'tyre_change',
+          default_duration_minutes: 30,
+        },
+      });
+      try {
+        await tenantPrisma.workshopTask.create({
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: order,
+            title: type.name,
+          },
+        });
+        expect(await row()).toMatchObject({
+          maybe: false,
+          occasion: 'Ölservice · Saisonservice',
+        });
+      } finally {
+        await tenantPrisma.workshopAppointmentType.delete({
+          where: { id: type.id },
+        });
+      }
+    });
+
     it('keeps the tick when the order moves to the next day', async () => {
       await tenantPrisma.workshopOrder.update({
         where: { id: orderMon },
@@ -2623,7 +2669,8 @@ describe('Tyre storage (e2e)', () => {
         const res = await list({ date: TUE }).expect(200);
         expect(res.body.items.length).toBeGreaterThanOrEqual(49);
       });
-      expect(statements).toBeLessThanOrEqual(25);
+      // AUT-4163 reads the order tasks and the tyre change type once each.
+      expect(statements).toBeLessThanOrEqual(27);
     });
   });
 

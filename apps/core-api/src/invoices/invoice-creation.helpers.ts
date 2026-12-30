@@ -119,6 +119,9 @@ export interface DraftInvoiceLineItemInput {
   catalog_item?: { retail_price: Prisma.Decimal } | null;
   /** AUT-4352: LABOR priced with the operation's fixed price. */
   is_fixed_price?: boolean;
+  /** AUT-4775: the mark of the workshop line, or of an invoice line being rebuilt. */
+  free_of_charge?: boolean | null;
+  is_free_of_charge?: boolean;
   createdAt?: Date;
   position?: number | null;
   tenant_id?: string;
@@ -341,6 +344,9 @@ export function buildDraftInvoiceLineItem(
     line_total: net,
     ...coreColumns(item),
     ...(item.is_fixed_price ? { is_fixed_price: true } : {}),
+    ...(item.free_of_charge || item.is_free_of_charge
+      ? { is_free_of_charge: true }
+      : {}),
     ...(explicitName
       ? namedGroupColumns(explicitName, defaults)
       : revenueGroupColumns(group)),

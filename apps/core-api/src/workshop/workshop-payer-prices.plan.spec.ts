@@ -37,6 +37,7 @@ function line(extra: Partial<PayerPriceLine> = {}): PayerPriceLine {
     linked_line_id: null,
     line_kind: null,
     is_fixed_price: false,
+    free_of_charge: null,
     cost_bearer: null,
     part_execution_status: null,
     ...extra,
@@ -63,6 +64,7 @@ const planned = (lines: PayerPriceLine[], unitPrice = 70) =>
 describe('payer price plan (AUT-4749)', () => {
   it.each([
     ['a fixed price', { is_fixed_price: true }],
+    ['a free line (AUT-4775)', { free_of_charge: true }],
     ['a package line', { package_group_id: 'p' }],
     ['a package price', { price_source: PriceSource.PACKAGE }],
     ['a deduction', { deduction_reason: 'goodwill' }],

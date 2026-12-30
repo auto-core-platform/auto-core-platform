@@ -1175,6 +1175,12 @@
       "later": "Later",
       "before": "Old: {{slot}}",
       "after": "New: {{slot}}",
+      "pickup": {
+        "question": "Pickup was promised for {{previous}}. New: {{next}}?",
+        "adopt": "Use new pickup time",
+        "adopted": "New pickup promised: {{time}}",
+        "loadFailed": "Could not check the pickup time."
+      },
       "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
@@ -1428,6 +1434,22 @@
         "SERVICE_ADVISOR": "Service advisor",
         "MECHANIC": "Mechanic"
       }
+    },
+    "notFound": {
+      "action": "Not found",
+      "title": "{{itemNo}} not in {{bin}}",
+      "question": "How many are there?",
+      "invalid": "Enter 0 or more",
+      "report": "Report",
+      "failed": "Report failed",
+      "reported": "Reported. Recount {{count}}",
+      "correct": "Correct stock to {{qty}}",
+      "corrected": "Stock corrected",
+      "correctFailed": "Correction failed",
+      "note": "Not found · order {{order}} · {{bin}}",
+      "useBin": "Use {{bin}} ({{qty}})",
+      "order": "Order",
+      "done": "Done"
     },
     "staged": {
       "search": "Box, order, mechanic",
@@ -3597,6 +3619,15 @@
     "vatReasonPassThrough": "Disbursement passed on without VAT",
     "newQtyAria": "Quantity of the new item",
     "newHoursAria": "Hours of the new line",
+    "lineFree": "free",
+    "markFree": "Free of charge",
+    "removeFree": "Remove free of charge",
+    "markFreeAction": "Make line free",
+    "removeFreeAction": "Remove free from line",
+    "fitmentNote": "Fitment: {{note}}",
+    "confirmFitment": "Fitment checked",
+    "confirmFitmentAria": "Fitment checked: {{name}}",
+    "fitmentCheckedOn": "Checked on {{date}}",
     "noPrice": "No price",
     "belowCost": "Below purchase price",
     "newPriceAria": "Unit price of the new line",
@@ -4529,6 +4560,7 @@
     "savePdf": "Save PDF",
     "pdfFailed": "PDF not available right now. Please try again later.",
     "lineFixedPrice": "Fixed price",
+    "lineFree": "free",
     "lineFreeOfCharge": "Free of charge",
     "pageTitle": "Estimate",
     "loadFailed": "The estimate could not be loaded. Please try again later.",

@@ -1175,6 +1175,12 @@
       "later": "Später",
       "before": "Alt: {{slot}}",
       "after": "Neu: {{slot}}",
+      "pickup": {
+        "question": "Abholung war {{previous}} zugesagt. Neu: {{next}}?",
+        "adopt": "Neue Abholzeit übernehmen",
+        "adopted": "Abholung neu zugesagt: {{time}}",
+        "loadFailed": "Abholzeit konnte nicht geprüft werden."
+      },
       "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
@@ -1428,6 +1434,22 @@
         "SERVICE_ADVISOR": "Serviceberatung",
         "MECHANIC": "Mechaniker"
       }
+    },
+    "notFound": {
+      "action": "Nicht gefunden",
+      "title": "{{itemNo}} nicht in {{bin}}",
+      "question": "Wie viele sind da?",
+      "invalid": "Menge ab 0 eingeben",
+      "report": "Melden",
+      "failed": "Melden fehlgeschlagen",
+      "reported": "Gemeldet. Nachzählung {{count}}",
+      "correct": "Bestand auf {{qty}} korrigieren",
+      "corrected": "Bestand korrigiert",
+      "correctFailed": "Korrektur fehlgeschlagen",
+      "note": "Nicht gefunden · Auftrag {{order}} · {{bin}}",
+      "useBin": "{{bin}} nehmen ({{qty}})",
+      "order": "Bestellen",
+      "done": "Fertig"
     },
     "staged": {
       "search": "Kiste, Auftrag, Mechaniker",
@@ -3597,6 +3619,15 @@
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "newQtyAria": "Menge der neuen Position",
     "newHoursAria": "Stunden der neuen Position",
+    "lineFree": "kostenlos",
+    "markFree": "Kostenlos",
+    "removeFree": "Kostenlos aufheben",
+    "markFreeAction": "Position kostenlos",
+    "removeFreeAction": "Kostenlos aufheben (Position)",
+    "fitmentNote": "Passung: {{note}}",
+    "confirmFitment": "Passung geprüft",
+    "confirmFitmentAria": "Passung geprüft: {{name}}",
+    "fitmentCheckedOn": "Geprüft am {{date}}",
     "noPrice": "Ohne Preis",
     "belowCost": "Unter Einkaufspreis",
     "newPriceAria": "Einzelpreis der neuen Position",
@@ -4529,6 +4560,7 @@
     "savePdf": "PDF speichern",
     "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
+    "lineFree": "kostenlos",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",

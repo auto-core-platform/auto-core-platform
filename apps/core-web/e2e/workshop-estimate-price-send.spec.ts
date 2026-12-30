@@ -26,6 +26,9 @@ interface SetupOptions {
   saveStatus?: 200 | 500
   /** The stored total differs from the one on screen: the send is refused once. */
   refuseSendOnce?: boolean
+  /** AUT-4775: other order lines, and what still blocks sending them. */
+  orderLines?: () => unknown[]
+  blockers?: () => unknown[]
 }
 
 const gross = (unitPrice: number) => (unitPrice * 1.2).toFixed(2)
@@ -36,7 +39,7 @@ async function setup(page: Page, options: SetupOptions = {}) {
   const server = { unitPrice: 100, refuse: options.refuseSendOnce === true }
   const sends: Array<{ body: Record<string, unknown> | null; storedUnitPrice: number }> = []
   const order = () => ({
-    ...workshop.orderPayload(ORDER_ID, vehicle, [{ ...line, unitPrice: server.unitPrice }]),
+    ...workshop.orderPayload(ORDER_ID, vehicle, options.orderLines?.() ?? [{ ...line, unitPrice: server.unitPrice }]),
     status: 'IN_PROGRESS',
   })
   const version = () => ({
@@ -70,7 +73,7 @@ async function setup(page: Page, options: SetupOptions = {}) {
     data: [{
       id: 'est-1', workshop_order_id: ORDER_ID, estimate_number: 'KV-2026-0001', year: 2026,
       created_at: '2026-10-10T08:00:00.000Z', versions: [version()], overrun_warning: null, send_enabled: true,
-      overrun_threshold_pct: '15.00', customer_send_blockers: [], live_total_gross: gross(server.unitPrice),
+      overrun_threshold_pct: '15.00', customer_send_blockers: options.blockers?.() ?? [], live_total_gross: gross(server.unitPrice),
       current_total_gross: null, deviation_pct: null, deviates: false,
     }],
   }))
@@ -102,7 +105,7 @@ async function setup(page: Page, options: SetupOptions = {}) {
 
   await workshop.gotoOrder(ORDER_ID)
   await workshop.openTask('General Inspection')
-  return { sends, price: page.getByRole('textbox', { name: priceName }) }
+  return { sends, order, price: page.getByRole('textbox', { name: priceName }) }
 }
 
 const sendButton = (page: Page) => page.getByRole('button', { name: deWorkshop.estimateCard.sendToCustomer })
@@ -201,3 +204,62 @@ for (const [language, texts] of [['de', deWorkshop], ['en', enWorkshop]] as cons
     expect(sends).toEqual([])
   })
 }
+
+test.describe('AUT-4775 from a missing price to a sent estimate (375px)', () => {
+  test.use({ viewport: { width: 375, height: 800 } })
+
+  test('WHEN the line is marked free and the fitment confirmed THEN the estimate can be sent', async ({ page }, testInfo) => {
+    const errors = collectFlowErrors(page)
+    const tle = deWorkshop.taskLineEditor
+    const test4775 = { free: false, checked: false }
+    const lines = () => [
+      { id: 'line-free', type: 'LABOR', itemNo: 'LAB-BRAKE', description: 'Bremsentest', qty: 1, unitPrice: 0, isFreeOfCharge: test4775.free },
+      {
+        id: 'line-part', type: 'PART', itemNo: 'BF-1', description: 'Bremsflüssigkeit', qty: 1, unitPrice: 20,
+        fitmentNotes: 'ab Fahrgestellnummer 123',
+        ...(test4775.checked ? { fitmentConfirmedAt: new Date().toISOString() } : {}),
+      },
+    ]
+    const blocker = (code: string, id: string) => ({ code, source_line_id: id, item_no: id, description: id })
+    const { sends, order } = await setup(page, {
+      orderLines: lines,
+      blockers: () => [
+        ...(test4775.free ? [] : [blocker('ZERO_UNIT_PRICE', 'line-free')]),
+        ...(test4775.checked ? [] : [blocker('CLAIMED_FITMENT', 'line-part')]),
+      ],
+    })
+    const lineRoute = (path: string, change: () => void) =>
+      page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/tasks/TASK-1/line-items/${path}`), (route) => {
+        change()
+        return route.fulfill({ json: order() })
+      })
+    await lineRoute('line-free/free-of-charge', () => {
+      test4775.free = true
+    })
+    await lineRoute('line-part/fitment-check', () => {
+      test4775.checked = true
+    })
+    await expect(page.getByText(tle.noPrice)).toBeVisible()
+    await expect(sendButton(page)).toBeDisabled()
+
+    await page.getByRole('button', { name: tle.lineMenu.replace('{{name}}', 'Bremsentest') }).click()
+    await page.getByRole('menuitem', { name: tle.markFree, exact: true }).click()
+    await expect(page.getByTestId('line-net-line-free')).toHaveText(tle.lineFree)
+
+    const confirm = page.getByRole('button', { name: tle.confirmFitmentAria.replace('{{name}}', 'Bremsflüssigkeit') })
+    await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await confirm.click()
+    await expect(confirm).toHaveCount(0)
+
+    await expect(sendButton(page)).toBeEnabled()
+    await page.getByTestId('line-net-line-free').scrollIntoViewIfNeeded()
+    await testInfo.attach('workshop-line-free-and-fitment-checked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await sendButton(page).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: send.sendEmail }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(sends).toHaveLength(1)
+    expect(errors).toEqual([])
+  })
+})

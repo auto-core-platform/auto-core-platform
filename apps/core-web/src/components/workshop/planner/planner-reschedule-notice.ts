@@ -2,6 +2,7 @@ import * as React from 'react'
 import { toast } from 'sonner'
 import type { PlannerBooking } from '@/api/workshop'
 import type { MoveAppointmentTarget, MoveWindow } from '@/features/workshop/reschedule/move-appointment'
+import type { PickupChange } from './planner-pickup-offer'
 
 /** The order a "Kunde informieren" dialog is about. */
 export type RescheduleNoticeTarget = {
@@ -16,6 +17,8 @@ export type RescheduleNoticeTarget = {
 export type PlannerMove = {
   previousLabel: string
   nextLabel: string
+  /** Remembers a pickup promise moved along, so `undo` restores it too (AUT-4146). */
+  recordPickup: (change: PickupChange) => void
   /** Restores bay, start and end. Resolves to null on success, otherwise to the message to show. */
   undo: () => Promise<string | null>
   /** Shows the "moved" toast with "Rückgängig", unless the move was already taken back. */
@@ -31,13 +34,14 @@ export function createPlannerMove(input: {
   undoLabel: string
   previousLabel: string
   nextLabel: string
-  revert: () => Promise<string | null>
+  revert: (pickup?: PickupChange) => Promise<string | null>
 }): PlannerMove {
   let toastId: string | number | undefined
   let undone = false
   let announced = false
+  let pickup: PickupChange | undefined
   const undo = async () => {
-    const failure = await input.revert()
+    const failure = await input.revert(pickup)
     if (failure === null) {
       undone = true
       if (toastId !== undefined) toast.dismiss(toastId)
@@ -56,7 +60,10 @@ export function createPlannerMove(input: {
       },
     })
   }
-  return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce }
+  const recordPickup = (change: PickupChange) => {
+    pickup = change
+  }
+  return { previousLabel: input.previousLabel, nextLabel: input.nextLabel, undo, announce, recordPickup }
 }
 
 /** Opens the dialog for a planner card whose customer is not yet told about the move. */

@@ -7,6 +7,7 @@ import { Check, ChevronsUpDown, MapPin, Package, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatToteLabel } from '@/features/workshop/tote-slip'
 import { useToteSlipToast } from '@/features/workshop/use-tote-slip-toast'
+import { focusUnlessEditing, usePickDrawerFocus } from '@/features/workshop/use-pick-drawer-focus'
 import { useLocations } from '@/api/locations'
 import { usePickWorkshopParts, useWorkshopOrder, useWorkshopPickAvailability } from '@/api/workshop'
 import { stagingTotesKey, useWorkshopStagingTotes } from '@/api/workshop-staging-totes'
@@ -64,7 +65,8 @@ import { PickDrawerActions } from '@/features/workshop/components/PickDrawerActi
 import { PickWaitingLeave } from '@/features/workshop/components/PickWaitingLeave'
 import type { PickLineError } from '@/features/workshop/pick-failure'
 import { getOrderedQuantity, getPickableQuantity } from '@/features/workshop/pick-availability'
-import { usePickTakeFromStock } from '@/features/workshop/use-pick-take-from-stock'
+import { usePickLineActions } from '@/features/workshop/use-pick-line-actions'
+import { PickNotFoundSlot } from '@/features/workshop/components/PickNotFoundDialog'
 import { getPickDrawerLines, getPickRowDoneProps, isPickConfirmDisabled, getTotalOpenQuantity, normalizePickItems } from '@/features/workshop/pick-quantities'
 import { isWorkshopOrderPickEligible } from '@/features/workshop/pick-utils'
 import { getPickQuantityInputProps } from '@/features/workshop/pick-units'
@@ -488,12 +490,17 @@ function PickTotePicker({
   )
 }
 
+/** The tote field shows a skeleton until the first locations have arrived. */
+function isToteListLoading(isLoading: boolean, stagingTotes: PickTote[]): boolean {
+  return isLoading && stagingTotes.length === 0
+}
+
 /** Destination tote: fixed once the order is linked to one, otherwise a searchable picker. */
 function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps) {
   const { t } = useTranslation('workshop')
   const { stagingTotes, selectedId } = picker
   const selectedTote = stagingTotes.find((tote) => tote.id === selectedId)
-  const isInitialLoad = isLoading && stagingTotes.length === 0
+  const isInitialLoad = isToteListLoading(isLoading, stagingTotes)
   return (
     <div className='space-y-2'>
       <div className='text-sm font-medium text-foreground'>
@@ -509,13 +516,6 @@ function PickToteField({ assignedId, isLoading, ...picker }: PickToteFieldProps)
       {!isInitialLoad && !assignedId ? <PickTotePicker {...picker} /> : null}
     </div>
   )
-}
-
-/** Delayed focus moves of the drawer: never out of a quantity field someone is already typing or scanning in. */
-function focusUnlessEditing(target: HTMLElement | null) {
-  const active = document.activeElement
-  if (active instanceof HTMLInputElement && active.dataset.pickQuantity && active.form === target?.closest('form')) return
-  target?.focus()
 }
 
 function WorkshopOrderPickDrawerBody({
@@ -549,10 +549,17 @@ function WorkshopOrderPickDrawerBody({
   const requiredPartLines = useMemo(() => getPickDrawerLines(order, availabilityByLineId), [order, availabilityByLineId])
   const { displayedLines, sortByLocation, toggleSort } = usePickLineOrder(requiredPartLines, availabilityByLineId)
   const binChoices = usePickBinChoices()
-  const takeFromStock = usePickTakeFromStock(orderId, open, requiredPartLines, availabilityByLineId)
   const requiredLineCount = requiredPartLines.length
   const totalOpenQuantity = getTotalOpenQuantity(requiredPartLines)
   const isPickEligible = isWorkshopOrderPickEligible(order)
+  const { takeFromStock, notFound } = usePickLineActions({
+    orderId,
+    open,
+    isPickEligible,
+    lines: requiredPartLines,
+    availability: availabilityByLineId,
+    chosen: binChoices.chosen,
+  })
 
   const defaultQuantitiesByLineId = useMemo(() => {
     const defaults: Record<string, string> = {}
@@ -617,16 +624,19 @@ function WorkshopOrderPickDrawerBody({
     setLineError(null)
   }, orderId, { list: stagingTotes, occupiedBy: occupiedByTote, assignedId: assignedStagingLocationId, select: selectTote })
 
-  useEffect(() => {
-    if (!open) return
+  usePickDrawerFocus({
+    open,
+    toteId: selectedStagingLocationId,
+    isPickerLoading: isToteListLoading(areLocationsLoading, stagingTotes),
+    scanInputRef,
+    toteTriggerRef,
+  })
 
-    const focusTimer = window.setTimeout(() => {
-      // Scanner ready right away when a tote is already set; otherwise start at the tote picker.
-      focusUnlessEditing(selectedStagingLocationId ? scanInputRef.current : toteTriggerRef.current)
-    }, 20)
-
-    return () => window.clearTimeout(focusTimer)
-  }, [open, selectedStagingLocationId])
+  const setTypedQuantity = (lineId: string, quantity: number) => {
+    setLineError(null)
+    setFormError(null)
+    pickDraft.update((current) => withTypedQuantity(current, lineId, formatQuantityInput(quantity)))
+  }
 
   const handlePickAll = () => {
     pickDraft.update((current) => ({ ...current, edits: {}, counted: [] }))
@@ -891,7 +901,7 @@ function WorkshopOrderPickDrawerBody({
                       <div className='text-xs text-muted-foreground'>{stripLeadingNoBrand(line.description)}</div>
                       <RequestedTextNote requestedText={line.requestedText} description={line.description} />
                       <ReplacedPartNote replacesItemNo={line.replacesItemNo} />
-                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} binChoice={{
+                      <PickLineStock entry={availabilityByLineId.get(line.workshopTaskLineItemId)} lineId={line.workshopTaskLineItemId} takeFromStock={takeFromStock} onNotFound={notFound.reportFor(line.workshopTaskLineItemId)} binChoice={{
                         chosenId: binChoices.chosen[line.workshopTaskLineItemId],
                         rawQuantity: quantitiesByLineId[line.workshopTaskLineItemId] ?? '',
                         unit: line.unit,
@@ -971,6 +981,17 @@ function WorkshopOrderPickDrawerBody({
           isOrderLoading={isOrderLoading}
           order={order}
           isPickEligible={isPickEligible}
+        />
+
+        <PickNotFoundSlot
+          notFound={notFound}
+          orderId={orderId}
+          order={order}
+          onReported={setTypedQuantity}
+          onUseBin={(lineId, binId, quantity) => {
+            binChoices.choose(lineId, binId)
+            setTypedQuantity(lineId, quantity)
+          }}
         />
 
         {formError ? (

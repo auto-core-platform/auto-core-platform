@@ -32,6 +32,7 @@ function line(overrides: Partial<CopySourceLine> = {}): CopySourceLine {
     labor_category_id: null,
     standard_aw: null,
     is_fixed_price: false,
+    free_of_charge: null,
     standard_fee_id: null,
     deduction_reason: null,
     linked_line_id: null,

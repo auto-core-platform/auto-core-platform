@@ -48,6 +48,7 @@ const baseItem = {
 const noError = { fieldError: () => undefined, refusedValue: () => undefined, dismiss: () => {} } as never
 const updates = { onRemove() {}, onQuantity() {}, onUnitPrice() {}, onDiscount() {}, onVat() {}, onBearer() {}, onActualHours() {}, onDescription() {} }
 const arrangement = { canCopy: false, canMoveUp: false, canMoveDown: false, copy() {}, move() {} }
+const marks = { canToggleFree: false, toggleFree() {}, confirmFitment() {}, pending: false }
 
 function renderRow(readOnly = false, item: TaskLineItem = baseItem) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -55,7 +56,7 @@ function renderRow(readOnly = false, item: TaskLineItem = baseItem) {
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <PartSupplyProvider kind="workshop" orderId="o1">
-          <TaskLineRow item={item} readOnly={readOnly} orderId="o1" taskId="t1" taskCostBearer="CUSTOMER" lineError={noError} updates={updates} merged={false} mixedVat={false} arrangement={arrangement} />
+          <TaskLineRow item={item} readOnly={readOnly} orderId="o1" taskId="t1" taskCostBearer="CUSTOMER" lineError={noError} updates={updates} merged={false} mixedVat={false} arrangement={arrangement} marks={marks} />
         </PartSupplyProvider>
       </MemoryRouter>
     </QueryClientProvider>,

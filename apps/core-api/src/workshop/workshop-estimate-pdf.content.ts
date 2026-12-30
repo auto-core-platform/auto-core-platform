@@ -337,20 +337,48 @@ export function estimateLineValues(
       : LEGACY_LINE_TYPE_LABEL[line.type],
     description: [
       line.description,
-      ...(line.is_fixed_price ? [fixedPriceNote(line, t)] : []),
+      ...(line.is_fixed_price && !line.is_free_of_charge
+        ? [fixedPriceNote(line, t)]
+        : []),
       ...(hidden ? [] : discountNote(line, grossDisplay, t)),
     ].join('\n'),
-    figures: grossDisplay
-      ? [quantityText, rate, formatEstimateMoney(line.gross)]
-      : [
-          quantityText,
-          hidden
-            ? `${UNIT_PRICE_FORMAT.format(Number(netUnitPrice(line)))} €`
-            : formatEstimateMoney(line.unit_price),
-          rate,
-          formatEstimateMoney(line.net),
-        ],
+    figures: estimateFigures(line, {
+      quantityText,
+      rate,
+      grossDisplay,
+      hidden,
+      t,
+    }),
   };
+}
+
+function estimateFigures(
+  line: WorkshopEstimateLine,
+  options: {
+    quantityText: string;
+    rate: string;
+    grossDisplay: boolean;
+    hidden: boolean;
+    t: TFunction | null;
+  },
+): string[] {
+  const { quantityText, rate, grossDisplay, hidden, t } = options;
+  // AUT-4775: a line given away says so where its amount stands.
+  const free = line.is_free_of_charge
+    ? (t?.('estimate.lineFreeOfCharge') ?? 'kostenlos')
+    : null;
+  if (grossDisplay) {
+    return [quantityText, rate, free ?? formatEstimateMoney(line.gross)];
+  }
+  const unitPrice = hidden
+    ? `${UNIT_PRICE_FORMAT.format(Number(netUnitPrice(line)))} €`
+    : formatEstimateMoney(line.unit_price);
+  return [
+    quantityText,
+    free ? '–' : unitPrice,
+    rate,
+    free ?? formatEstimateMoney(line.net),
+  ];
 }
 
 export function estimateTotalRows(
