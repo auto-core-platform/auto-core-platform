@@ -19,7 +19,7 @@ describe('VehicleSaleDownPayments tax case (AUT-4790)', () => {
     ['DOMESTIC', 'free'],
     [undefined, 'free'],
   ] as const)('tax case %s: %s', (taxCase, shown) => {
-    render(<VehicleSaleDownPayments saleId="sale-1" isDraft deposit={null} taxCase={taxCase} />)
+    render(<VehicleSaleDownPayments saleId="sale-1" isDraft deposit={null} sale={{ tax_case: taxCase }} />)
 
     expect(screen.getByText(shown)).toBeInTheDocument()
   })

@@ -100,18 +100,22 @@ function requestLook(label: string, compact: boolean) {
   return compact ? { ...COMPACT_REQUEST, 'aria-label': label, title: label } : { className: 'min-h-11' }
 }
 
+/** The reason line belongs to the button, so it shows only where the button does. */
+function useShownReason(hasButton: boolean, blockedReason: string | undefined) {
+  return { id: useId(), text: hasButton ? blockedReason : undefined }
+}
+
 function DownPaymentsContent({ source, canRequest, heldDeposit, blockedReason, compact = false }: DownPaymentsCardProps) {
   const { t } = useTranslation('sales')
   const access = useAccess()
   const allowed = can(access, 'invoice.read')
   const { data, error } = useDownPayments(source, allowed)
   const [open, setOpen] = useState(false)
-  const reasonId = useId()
   const action = useMemo(() => createDownPaymentRequestAction(t, blockedReason), [t, blockedReason])
   const published = useMemo(() => (canRequest ? [action] : []), [action, canRequest])
   const context = useMemo(() => ({ openRequest: () => setOpen(true) }), [])
   usePublishPageActions(published, NO_RECORD, context, access)
-  const shownReason = canRequest && action.isAllowed(access) ? blockedReason : undefined
+  const reason = useShownReason(canRequest && action.isAllowed(access), blockedReason)
 
   // Beside a document an empty card needs at least its button.
   const mayRequest = canRequest && (!compact || action.isAllowed(access))
@@ -128,12 +132,12 @@ function DownPaymentsContent({ source, canRequest, heldDeposit, blockedReason, c
             runContext={context}
             access={access}
             {...requestLook(action.label, compact)}
-            aria-describedby={disabledReasonDescribedBy(reasonId, shownReason)}
+            aria-describedby={disabledReasonDescribedBy(reason.id, reason.text)}
           />
         ) : null}
       </SideCardHeader>
       <SideCardContent compact={compact} empty={data?.length === 0} className="space-y-2">
-        <DisabledReason id={reasonId} reason={shownReason} />
+        <DisabledReason id={reason.id} reason={reason.text} />
         <DownPaymentList payments={data} error={error} />
       </SideCardContent>
       <DownPaymentDialog

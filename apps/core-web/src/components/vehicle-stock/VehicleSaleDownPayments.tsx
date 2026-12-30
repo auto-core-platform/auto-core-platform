@@ -8,19 +8,18 @@ type VehicleSaleDownPaymentsProps = {
   saleId: string | null | undefined
   isDraft: boolean
   deposit: { rest: unknown; amount: unknown } | null | undefined
-  /** As stored on the sale. */
-  taxCase: string | undefined
+  sale: { tax_case?: string } | undefined
 }
 
 /** AUT-3338: the down payments of a vehicle sale; a deposit that still counts can be taken over. */
-export function VehicleSaleDownPayments({ saleId, isDraft, deposit, taxCase }: VehicleSaleDownPaymentsProps) {
+export function VehicleSaleDownPayments({ saleId, isDraft, deposit, sale }: VehicleSaleDownPaymentsProps) {
   const { t } = useTranslation('sales')
   if (!saleId) return null
   return (
     <DownPaymentsCard
       source={{ vehicleSaleId: saleId }}
       canRequest={isDraft}
-      blockedReason={isTaxFreeCase(taxCase as TaxCase | undefined) ? t('downPayments.taxFree') : undefined}
+      blockedReason={isTaxFreeCase(sale?.tax_case as TaxCase | undefined) ? t('downPayments.taxFree') : undefined}
       heldDeposit={deposit && deposit.rest !== null ? String(deposit.amount) : null}
     />
   )
