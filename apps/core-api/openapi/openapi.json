@@ -125686,6 +125686,17 @@
           "setLabel": {
             "type": "string"
           },
+          "setNumber": {
+            "type": "string",
+            "example": "TS-000036"
+          },
+          "sizes": {
+            "description": "Tyre sizes of the set; two for mixed fitment (front first), empty when unknown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "season": {
             "allOf": [
               {
@@ -125755,6 +125766,8 @@
           "scheduledStartAt",
           "tyreSetId",
           "setLabel",
+          "setNumber",
+          "sizes",
           "season",
           "dotWarning",
           "setSource",

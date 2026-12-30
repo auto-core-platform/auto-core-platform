@@ -12,6 +12,8 @@ function row(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     customerName: 'K',
     tyreSetId: 's',
     setLabel: 'W',
+    setNumber: 'TS-000001',
+    sizes: [],
     season: 'WINTER',
     dotWarning: false,
     setSource: 'ORDER_LINK',
