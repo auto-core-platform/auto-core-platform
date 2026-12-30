@@ -1202,6 +1202,7 @@ model VehicleDeposit {
   @@index([tenant_id, status])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, customer_id])
+  @@index([tenant_id, invoice_id])
   @@map("vehicle_deposits")
 }
 
@@ -4743,6 +4744,7 @@ model VehicleEquipmentFreeTextItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id, stock_purchase_id, sort_order])
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_equipment_free_text_items")
 }
 
@@ -4833,6 +4835,7 @@ model VehicleListing {
   @@unique([tenant_id, listing_ref])
   @@unique([tenant_id, id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, stock_purchase_id])
   @@map("vehicle_listings")
 }
 
@@ -5587,6 +5590,7 @@ model VehicleLedgerEntry {
   @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, workshop_order_id])
   @@map("vehicle_ledger_entries")
 }
 
@@ -5870,6 +5874,7 @@ model VehicleNotice {
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
   @@index([tenant_id, status, due_date])
+  @@index([tenant_id, resolved_workshop_order_id])
   @@map("vehicle_notices")
 }
 
@@ -6590,6 +6595,7 @@ model SalesOrderItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([sales_order_id, tenant_id])
   @@map("sales_order_items")
 }
 
@@ -6973,6 +6979,7 @@ model InvoiceItem {
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
   @@index([tenant_id, warranty_claim_id])
+  @@index([invoice_id, tenant_id])
   @@map("invoice_items")
 }
 
@@ -7025,6 +7032,7 @@ model CreditNote {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, legal_entity_id, date])
   @@index([credit_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "credit_notes_credit_number_trgm_idx")
+  @@index([tenant_id, original_invoice_id])
   @@map("credit_notes")
 }
 
@@ -7083,6 +7091,8 @@ model CreditNoteItem {
   @@unique([tenant_id, credit_note_id, original_invoice_item_id])
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([credit_note_id, tenant_id])
+  @@index([tenant_id, original_invoice_item_id])
   @@map("credit_note_items")
 }
 
@@ -7349,6 +7359,7 @@ model PurchaseInvoiceLine {
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
+  @@index([purchase_invoice_id, tenant_id])
   @@map("purchase_invoice_lines")
 }
 
@@ -9309,6 +9320,7 @@ model TyreSetEvent {
   @@index([tenant_id])
   @@index([tenant_id, tyre_set_id])
   @@index([tenant_id, occurred_at])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_events")
 }
 
@@ -9332,6 +9344,7 @@ model TyreSetPreparation {
 
   @@unique([tenant_id, tyre_set_id, workshop_order_id])
   @@index([tenant_id, site_id, workshop_order_id])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_preparations")
 }
 
@@ -9550,6 +9563,7 @@ model WorkshopTask {
   @@index([tenant_id, mechanic_id], map: "idx_workshop_tasks_tenant_id_mechanic_id")
   @@index([tenant_id, bay_id], map: "idx_workshop_tasks_tenant_id_bay_id")
   @@index([scheduled_date], map: "idx_workshop_tasks_scheduled_date")
+  @@index([tenant_id, workshop_order_id])
   @@map("workshop_tasks")
 }
 
@@ -9667,6 +9681,7 @@ model WorkshopTaskLineItem {
   @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
   @@index([tenant_id, standard_fee_id])
+  @@index([tenant_id, workshop_task_id])
   @@map("workshop_task_line_items")
 }
 
@@ -11764,6 +11779,7 @@ model SignatureRequest {
   @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
   @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
   @@index([status, next_dispatch_at], map: "signature_requests_dispatch_idx")
+  @@index([tenant_id, workshop_order_id])
   @@map("signature_requests")
 }
 
@@ -12706,6 +12722,7 @@ model VehicleArrivalCheck {
   @@unique([tenant_id, client_request_id])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, site_id, createdAt])
+  @@index([tenant_id, repair_workshop_order_id])
   @@map("vehicle_arrival_checks")
 }
 

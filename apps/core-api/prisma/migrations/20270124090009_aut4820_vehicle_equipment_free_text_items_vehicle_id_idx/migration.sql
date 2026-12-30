@@ -1,0 +1,3 @@
+-- AUT-4820: index on the parent key. CONCURRENTLY keeps writes running while it builds, so this file
+-- holds exactly one statement (no transaction). If it fails, drop the INVALID index before the retry.
+CREATE INDEX CONCURRENTLY "vehicle_equipment_free_text_items_tenant_id_vehicle_id_idx" ON "vehicle_equipment_free_text_items"("tenant_id", "vehicle_id");
