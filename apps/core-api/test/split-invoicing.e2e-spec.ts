@@ -1285,13 +1285,23 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
         warranty_claims: expected,
         items: claims.map((id) => ({ warranty_claim_id: id })),
       });
-      expect((await claimRead()).body.invoices).toEqual([
+      const invoices = [
         {
           id: draft.body.id,
           number: stored.invoice_number,
           status: stored.status,
         },
-      ]);
+      ];
+      expect((await claimRead()).body.invoices).toEqual(invoices);
+      // The editor caches the answer of a save, so it has to name the invoice as well.
+      const saved = await asAdmin(
+        api().patch(
+          `/api/workshop/orders/${orderId}/warranty-claims/${claims[0]}`,
+        ),
+      )
+        .send({ externalReference: 'HER-1b' })
+        .expect(200);
+      expect(saved.body.invoices).toEqual(invoices);
     });
 
     it('AUT-4228: a claim created after the draft is on the issued document', async () => {

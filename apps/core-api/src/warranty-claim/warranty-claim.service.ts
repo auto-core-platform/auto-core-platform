@@ -199,9 +199,7 @@ export class WarrantyClaimService {
         );
       }
 
-      const after = toClaimAuditState(
-        await this.loadClaimRow(tx, tenantId, orderId, created.id),
-      );
+      const row = await this.loadClaimRow(tx, tenantId, orderId, created.id);
       await this.auditService.recordTenantMutation(
         {
           entityType: WARRANTY_CLAIM_ENTITY_TYPE,
@@ -209,11 +207,11 @@ export class WarrantyClaimService {
           action: AuditLogAction.CREATE,
           actorUserId,
           source: WARRANTY_CLAIM_AUDIT_SOURCE,
-          after,
+          after: toClaimAuditState(row),
         },
         tx,
       );
-      return after;
+      return toWarrantyClaimResponse(row);
     });
   }
 
@@ -386,9 +384,8 @@ export class WarrantyClaimService {
         submitting,
       });
 
-      const after = toClaimAuditState(
-        await this.loadClaimRow(tx, tenantId, orderId, claimId),
-      );
+      const row = await this.loadClaimRow(tx, tenantId, orderId, claimId);
+      const after = toClaimAuditState(row);
       const diff = diffWarrantyClaimSnapshots(before, after);
       if (Object.keys(diff).length > 0) {
         await this.auditService.recordTenantMutation(
@@ -405,7 +402,7 @@ export class WarrantyClaimService {
           tx,
         );
       }
-      return after;
+      return toWarrantyClaimResponse(row);
     });
   }
 
