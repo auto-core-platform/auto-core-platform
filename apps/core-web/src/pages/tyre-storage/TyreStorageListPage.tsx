@@ -20,6 +20,7 @@ import {
   tyreStorageExportFailedMessage,
 } from '@/features/tyre-storage/tyre-storage-list-export'
 import { DataTable } from '@/components/data-table/DataTable'
+import { useIsTablet } from '@/components/data-table/use-tablet-column-visibility'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
@@ -65,9 +66,10 @@ export default function TyreStorageListPage() {
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
+  const tablet = useIsTablet()
   const columns = useMemo(
-    () => createTyreStorageListColumns({ t, emDash, viewMode, feeCell: feeColumn.feeCell }),
-    [emDash, viewMode, t, feeColumn.feeCell],
+    () => createTyreStorageListColumns({ t, emDash, viewMode, tablet, feeCell: feeColumn.feeCell }),
+    [emDash, viewMode, t, tablet, feeColumn.feeCell],
   )
 
   const exportDueCsv = useCallback(async () => {
