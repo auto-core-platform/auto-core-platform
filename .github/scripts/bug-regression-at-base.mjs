@@ -37,6 +37,12 @@ const HELPER_PATTERNS = [
 ]
 
 /**
+ * Jest keeps memory of every finished E2E file, and eleven files in one process ran out of heap. The JSON report is
+ * only written at the end, so such a crash also loses the failures that were already found.
+ */
+const BACKEND_E2E_FILES_PER_PROCESS = 4
+
+/**
  * Checks whether the PR labels include a Bug label (`bug` or `Bug`).
  *
  * @param {Array<string | { name?: string }>} labels
@@ -525,13 +531,20 @@ export function buildSuiteSpecs(cwd, classified, reportDir, execRunner = runComm
   }
   if (classified.backendE2e.length > 0) {
     const rel = classified.backendE2e.map((f) => f.replace(/^apps\/core-api\//, ''))
-    suites.push({
-      suite: 'backend-e2e',
-      reportPath: path.join(reportDir, 'backend-e2e.json'),
-      prepare: () => execRunner('npm', ['exec', '--workspace=core-api', '--', 'prisma', 'migrate', 'deploy'], cwd),
-      run: (rp) =>
-        execRunner('npm', ['run', 'test:e2e', '--workspace=core-api', '--', '--ci', '--runInBand', '--json', `--outputFile=${rp}`, ...rel], cwd),
-    })
+    for (let start = 0; start < rel.length; start += BACKEND_E2E_FILES_PER_PROCESS) {
+      const files = rel.slice(start, start + BACKEND_E2E_FILES_PER_PROCESS)
+      const batch = start / BACKEND_E2E_FILES_PER_PROCESS + 1
+      suites.push({
+        suite: 'backend-e2e',
+        reportPath: path.join(reportDir, `backend-e2e-${batch}.json`),
+        // All batches use the same database, so it is migrated once.
+        ...(batch === 1 && {
+          prepare: () => execRunner('npm', ['exec', '--workspace=core-api', '--', 'prisma', 'migrate', 'deploy'], cwd),
+        }),
+        run: (rp) =>
+          execRunner('npm', ['run', 'test:e2e', '--workspace=core-api', '--', '--ci', '--runInBand', '--json', `--outputFile=${rp}`, ...files], cwd),
+      })
+    }
   }
   if (classified.frontendE2e.length > 0) {
     const rel = classified.frontendE2e.map((f) => f.replace(/^apps\/core-web\//, ''))
