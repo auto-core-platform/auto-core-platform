@@ -21,7 +21,11 @@ import type {
   ImportDryRunInput,
   ImportTypeHandler,
 } from '../src/import/import-type-handler.js';
-import { ImportJobStore } from '../src/import/import-job.store.js';
+import {
+  ImportJobStore,
+  markImportRowFailed,
+} from '../src/import/import-job.store.js';
+import type { ImportJobOptionsWithWorker } from '../src/import/import-job.worker-state.js';
 import { orderVehiclePartyApplyRows } from '../src/import/vehicle-party-import.apply-order.js';
 import { toImportApplyRow } from '../src/import/import-job.store.js';
 import { IMPORT_RECONCILE_GROUP_MAX_ROWS } from '../src/import/import-dry-run-group-limit.js';
@@ -178,14 +182,17 @@ describe('import apply_seq fill (e2e)', () => {
         }),
       { userId: actor.id },
     );
-    const lockForApply = (orderKey: 'row_no' | 'updates_first') =>
+    const lockForApply = (
+      orderKey: 'row_no' | 'updates_first',
+      options: ImportJobOptionsWithWorker = {},
+    ) =>
       runWithTenantContext(
         tenant.tenantId,
         async () =>
           store.lockForBackgroundApply(
             tenant.tenantId,
             job.id,
-            {},
+            options,
             { rows: totalRows, create: 0, update: 0, skip: 0, error: 0 },
             orderKey,
           ),
@@ -292,6 +299,80 @@ describe('import apply_seq fill (e2e)', () => {
       where: { id: jobId },
     });
     expect(job?.status).toBe(ImportJobStatus.DRY_RUN_DONE);
+  });
+
+  it('resumes a failed updates_first job whose UPDATE row became an ERROR row', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const store = new ImportJobStore(prisma);
+    const updateRow = (rowNo: number): DryRunRowResult => ({
+      ...makeCustomerRow(rowNo),
+      action: ImportRowAction.UPDATE,
+      entity_id: `entity-${rowNo}`,
+    });
+    const { jobId, lockForApply } = await createSeqJob(
+      [makeCustomerRow(1), updateRow(2), updateRow(3)],
+      3,
+    );
+    await lockForApply('updates_first');
+    // Row 2 (apply_seq 1) fails with a business error, then the job itself fails.
+    await runWithTenantContext(tenant.tenantId, async () => {
+      await markImportRowFailed(prisma, tenant.tenantId, jobId, 2, {
+        code: 'BUSINESS_ERROR',
+        message: 'refused',
+      });
+      await store.markFailedIfApplying(tenant.tenantId, jobId);
+    });
+
+    const lock = await lockForApply('updates_first', {
+      worker: {
+        phase: 'apply',
+        lease_token: 'lease-before-failure',
+        lease_until: new Date(0).toISOString(),
+        processed_rows: 1,
+        last_committed_apply_seq: 1,
+        started_at: new Date().toISOString(),
+      },
+    });
+
+    expect(lock.count).toBe(1);
+    const job = await tenantPrisma.importJob.findFirst({
+      where: { id: jobId },
+    });
+    expect(job?.status).toBe(ImportJobStatus.APPLYING);
+    const cursor = (job?.options_json as ImportJobOptionsWithWorker).worker
+      ?.last_committed_apply_seq;
+    expect(cursor).toBe(1);
+    const rows = await tenantPrisma.importJobRow.findMany({
+      where: { import_job_id: jobId },
+      orderBy: { apply_seq: 'asc' },
+      select: { row_no: true, apply_seq: true },
+    });
+    expect(rows).toEqual([
+      { row_no: 2, apply_seq: 1 },
+      { row_no: 3, apply_seq: 2 },
+      { row_no: 1, apply_seq: 3 },
+    ]);
+  });
+
+  it('fills apply_seq for a FAILED job that never got a sequence', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const { jobId, lockForApply } = await createSeqJob(
+      [makeCustomerRow(1), makeCustomerRow(2)],
+      2,
+    );
+    await tenantPrisma.importJob.updateMany({
+      where: { id: jobId },
+      data: { status: ImportJobStatus.FAILED },
+    });
+
+    await lockForApply('updates_first');
+
+    const rows = await tenantPrisma.importJobRow.findMany({
+      where: { import_job_id: jobId },
+      orderBy: { row_no: 'asc' },
+      select: { apply_seq: true },
+    });
+    expect(rows).toEqual([{ apply_seq: 1 }, { apply_seq: 2 }]);
   });
 
   it.each(['row_no', 'updates_first'] as const)(
