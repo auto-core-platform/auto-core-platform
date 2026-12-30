@@ -51,9 +51,10 @@ type Translate = ReturnType<typeof createPdfTranslator>;
 const zipCity = (zip: string | null, city: string | null) =>
   [zip, city].filter(Boolean).join(' ');
 
+/** One text block of the filled lines; none when all are empty. */
 const textBlock = (lines: (string | null | undefined)[]): TypstBlock[] => {
-  const present = lines.filter((line): line is string => Boolean(line));
-  return present.length ? [{ type: 'text', text: present.join('\n') }] : [];
+  const joined = lines.filter(Boolean).join('\n');
+  return joined ? [{ type: 'text', text: joined }] : [];
 };
 
 const field = (label: string, value: string): TypstField => ({

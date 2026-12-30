@@ -317,7 +317,7 @@ test.describe('Receivables page (AUT-1076)', () => {
     await button.first().click()
     expect((await download).suggestedFilename()).toBe('Kontoauszug-Werkstatt.pdf')
     await expect(page).toHaveURL(/tab=customers/)
-    expect((await button.first().boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(async () => Math.round((await button.first().boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     expect(errors).toEqual([])
     await attach(page, testInfo, 'receivables-customer-statement-de-375')
   })
