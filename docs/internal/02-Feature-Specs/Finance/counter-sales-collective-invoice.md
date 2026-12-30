@@ -105,7 +105,7 @@ Handover, return, issuing, credit note and its reversal all lock in this order:
 
 This is the order of ADR-0023 with deliveries added. Actions on an order that lock only site and order fit into it. Credit notes and their reversal already use it (`CreditNotesService.lockForCredit`): site, finance settings, invoice.
 
-Payments lock the finance settings before the site today, so a deadlock with them is possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
+Payments use the same order: site, then finance settings (`lockSitesBeforeFinanceSettings`). Some other paths still lock the site `FOR UPDATE` while number allocation holds the finance settings, so a deadlock stays possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
 
 ### Amounts
 

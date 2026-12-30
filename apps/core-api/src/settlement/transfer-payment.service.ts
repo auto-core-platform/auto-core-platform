@@ -28,7 +28,7 @@ import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { paymentDayOf } from '../finance/receivables/receivables-items.js';
 import { resolveReversalDay } from '../finance/reversal-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import {
@@ -212,6 +212,7 @@ export class TransferPaymentService {
       tenantId,
     );
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
@@ -219,7 +220,6 @@ export class TransferPaymentService {
         new Date(dto.bookingDate),
         pre.legal_entity_id,
       );
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       await bookTransferLine(tx, {
         tenantId,
         siteId,
@@ -293,8 +293,8 @@ export class TransferPaymentService {
       tenantId,
     );
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
       await lockFinanceSettings(tx, tenantId);
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const payment = await tx.payment.findFirst({
         where: {
           id: paymentId,

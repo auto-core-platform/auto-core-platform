@@ -12,6 +12,7 @@ import {
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
+import { sendWhileIssueHoldsSite } from './helpers/lock-order.js';
 import { createRoleBearer } from './helpers/role-session.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -220,6 +221,42 @@ describe('Customer credit payout and offset (e2e)', () => {
       }),
     ).toBe(1);
   });
+
+  it.each(['payout', 'offset', 'reversal'] as const)(
+    'WHEN an invoice is issued at the same site THEN the %s waits for it and is booked',
+    async (kind) => {
+      const source = await overpaidInvoice();
+      const target = await suite.createInvoice();
+      let send = () =>
+        kind === 'payout' ? payout(source.id) : offset(source.id, target.id);
+      if (kind === 'reversal') {
+        await offset(source.id, target.id).expect(201);
+        const out = await suite.tenantPrisma.payment.findFirstOrThrow({
+          where: { invoice_id: source.id, method: PaymentMethod.CREDIT_OFFSET },
+        });
+        send = () =>
+          post(`${source.id}/credit-movements/${out.id}/reverse`, {
+            reason: 'Irrtum',
+          });
+      }
+
+      const response = await sendWhileIssueHoldsSite(
+        {
+          prisma: suite.prisma,
+          tenantPrisma: suite.tenantPrisma,
+          tenantId: suite.tenant.tenantId,
+          siteId: suite.siteId,
+        },
+        send,
+      );
+
+      expect(response.status).toBe(201);
+      expect((await settlement(source.id)).invoiceCredit).toBe(
+        kind === 'reversal' ? '40.00' : '0.00',
+      );
+    },
+    30_000,
+  );
 
   it('WHEN the credit is offset against an open invoice THEN credit and open amount drop by the same amount, and a reversal restores both', async () => {
     const source = await overpaidInvoice();

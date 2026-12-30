@@ -29,7 +29,7 @@ import {
   type InvoiceBalanceInput,
 } from '../finance/receivables/invoice-balance.js';
 import { lockFinanceSettingsAndAssertOpen } from '../finance/fiscal-lock.helpers.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import {
   assertSiteReadAccess,
   requireActiveCurrentUser,
@@ -584,6 +584,8 @@ export class SettlementService {
     });
 
     const allocated = await this.prisma.$transaction(async (tx) => {
+      // Same site lock as payments: none can slip past this open Storno.
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [register.site_id]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         tenantId,
@@ -591,8 +593,6 @@ export class SettlementService {
         original.createdAt,
         original.payment.invoice.legal_entity_id,
       );
-      // Same site lock as payments: none can slip past this open Storno.
-      await lockSitesAndAssertActive(tx, tenantId, [register.site_id]);
       await this.lockFiscalRegister(tx, tenantId, register.site_id);
 
       const openCancellation = await tx.fiscalReceipt.findFirst({
@@ -692,6 +692,10 @@ export class SettlementService {
     }
 
     const result = await this.prisma.$transaction(async (tx) => {
+      // Serializes all payments of the site, so the open amount read below holds.
+      await lockSitesBeforeFinanceSettings(tx, params.tenantId, [
+        params.invoice.site_id!,
+      ]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         params.tenantId,
@@ -699,10 +703,6 @@ export class SettlementService {
         new Date(params.dto.externalReceiptDate!),
         params.invoice.legal_entity_id,
       );
-      // Serializes all payments of the site, so the open amount read below holds.
-      await lockSitesAndAssertActive(tx, params.tenantId, [
-        params.invoice.site_id!,
-      ]);
       await this.assertNoOpenPayment(tx, params.tenantId, params.invoice.id);
       const { amount, settlesInvoice } = await this.readSettlementAmount(
         tx,
@@ -819,6 +819,10 @@ export class SettlementService {
     const providerReceiptId = randomUUID();
 
     const allocated = await this.prisma.$transaction(async (tx) => {
+      // Same site lock as transfers and external Kasse: no over-collection.
+      await lockSitesBeforeFinanceSettings(tx, params.tenantId, [
+        register.site_id,
+      ]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         params.tenantId,
@@ -826,8 +830,6 @@ export class SettlementService {
         new Date(),
         params.invoice.legal_entity_id,
       );
-      // Same site lock as transfers and external Kasse: no over-collection.
-      await lockSitesAndAssertActive(tx, params.tenantId, [register.site_id]);
       await this.lockFiscalRegister(tx, params.tenantId, register.site_id);
       await this.assertNoOpenPayment(tx, params.tenantId, params.invoice.id);
       const { amount } = await this.readSettlementAmount(
