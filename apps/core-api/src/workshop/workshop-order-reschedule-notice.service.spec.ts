@@ -368,3 +368,88 @@ describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
     );
   });
 });
+
+describe('WorkshopOrderRescheduleNoticeService.status (AUT-4147)', () => {
+  const contactable = { ...CUSTOMER, phone: '+43 660 1234567' };
+
+  function withConsent(
+    customer: Record<string, unknown>,
+    events: unknown[] = [],
+  ) {
+    const built = build({ order: pendingOrder({ customer }) });
+    Object.assign(built.tx, {
+      legalEntity: { findFirst: jest.fn().mockResolvedValue({ id: 'le-1' }) },
+      customer: { findFirst: jest.fn().mockResolvedValue(customer) },
+      customerCommunicationState: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
+      customerConsent: { findMany: jest.fn().mockResolvedValue(events) },
+    });
+    return built;
+  }
+
+  it('returns both appointments and the contact data, scoped to tenant and site', async () => {
+    const { service, tx, outbox, updateMany } = withConsent(contactable);
+
+    await expect(service.status(ORDER)).resolves.toEqual({
+      pending: true,
+      previousStartAt: PREVIOUS.toISOString(),
+      newStartAt: CURRENT.toISOString(),
+      timeZone: 'Europe/Vienna',
+      phone: '+43 660 1234567',
+      email: 'susi@example.at',
+      emailBlock: null,
+    });
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: ORDER, tenant_id: TENANT, site_id: SITE },
+      }),
+    );
+    expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['NO_CONSENT', { contact_email_ok: false }],
+    ['NO_ADDRESS', { email: null, contact_email_ok: false }],
+    ['INVALID_ADDRESS', { email: 'Susi <susi@example.at>' }],
+  ])('names %s as the reason no email can go out', async (block, change) => {
+    const { service } = withConsent({ ...contactable, ...change });
+
+    await expect(service.status(ORDER)).resolves.toMatchObject({
+      emailBlock: block,
+    });
+  });
+
+  it('names a processing restriction from the outbox contact check', async () => {
+    const built = withConsent(contactable);
+    Object.assign(built.tx, {
+      customerCommunicationState: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ processing_status: 'RESTRICTED' }),
+      },
+    });
+
+    await expect(built.service.status(ORDER)).resolves.toMatchObject({
+      emailBlock: 'PROCESSING_RESTRICTED',
+    });
+  });
+
+  it('answers pending: false instead of an error when nothing is left to tell', async () => {
+    const { service } = build({
+      order: pendingOrder({ reschedule_notice_from_start_at: null }),
+    });
+
+    await expect(service.status(ORDER)).resolves.toEqual({ pending: false });
+  });
+
+  it('answers 404 outside the tenant or site and 403 outside the back office', async () => {
+    await expect(
+      build({ order: null }).service.status(ORDER),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(
+      build({ role: 'MECHANIC' }).service.status(ORDER),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
