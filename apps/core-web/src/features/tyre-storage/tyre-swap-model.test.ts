@@ -72,6 +72,12 @@ describe('tyre swap model', () => {
     })
   })
 
+  it('gives a new set the number of measured wheels', () => {
+    const wheel = { position: 'FL' as const, season: 'SUMMER' as const, treadMiddleMm: 5, construction: 'RADIAL' as const, winterMarking: 'NONE' as const }
+    const measurement = { weightClass: 'UP_TO_3500_KG' as const, wheels: Array.from({ length: 5 }, () => wheel) }
+    expect(buildSwapBody(draft, ctx, { measurement }).newSet?.tyreCount).toBe(5)
+  })
+
   it('sends a picked rim type with the swap and nothing without a pick', () => {
     expect(buildSwapBody({ ...draft, rimType: 'STEEL', incomingId: 'in' }, ctx).rimType).toBe('STEEL')
     expect(buildSwapBody({ ...draft, rimType: 'ALLOY' }, ctx).rimType).toBe('ALLOY')

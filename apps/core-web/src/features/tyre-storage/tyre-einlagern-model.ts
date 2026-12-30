@@ -137,7 +137,7 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
     vehicleId: draft.vehicleId,
     label: draft.label.trim(),
     season: draft.season as Season,
-    tyreCount: 4,
+    tyreCount: measurement.wheels.length,
     plannedSwapOn: draft.plannedSwapOn || undefined,
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
@@ -148,6 +148,7 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
 export function buildCheckInBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto'], billFee = false): CheckInBody {
   return {
     ...storageFields(draft, billFee),
+    tyreCount: measurement.wheels.length,
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
   }

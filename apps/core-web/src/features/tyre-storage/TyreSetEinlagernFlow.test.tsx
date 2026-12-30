@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
+import deWorkshop from '../../../../../locales/de/workshop.json'
 import type { components } from '@/api/generated/openapi'
 import type { TyreSet } from '@/api/tyre-storage'
 import { fillTreads, TREAD_LABEL } from '@/features/tyre-report/tyre-report.test-helpers'
@@ -641,6 +642,92 @@ describe('TyreSetEinlagernFlow', () => {
       expect(screen.getByLabelText(e.bin)).toHaveValue('R-02')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('number of wheels (AUT-4180)', () => {
+    const count = deWorkshop.tyreReport.wheelCount
+    const option = (value: number) => screen.getByRole('radio', { name: count.option.replace('{{value}}', String(value)) })
+    const tread = (wheel: string) => screen.getByLabelText(`${wheel} ${TREAD_LABEL}`)
+    const fill = (wheels: string[], value: string) => {
+      for (const wheel of wheels) fireEvent.change(tread(wheel), { target: { value } })
+    }
+    async function openNewWinterSet() {
+      renderFlow({ customerId: 'cust-1' })
+      await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+      chooseSeason('WINTER')
+      await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+      await chooseRack(/R2/)
+    }
+    async function savedBody() {
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      return mocks.create.mock.calls[0][0].body as components['schemas']['CreateTyreSetDto']
+    }
+    const positions = (body: components['schemas']['CreateTyreSetDto']) => body.wheels?.map((wheel) => wheel.position)
+
+    it('starts with four wheels and no axle question', async () => {
+      await openNewWinterSet()
+      expect(option(4)).toBeChecked()
+      expect(screen.queryByRole('radio', { name: count.front })).not.toBeInTheDocument()
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      expect(await savedBody()).toMatchObject({ tyreCount: 4 })
+    })
+
+    it.each([
+      ['front', count.front, ['Vorne links', 'Vorne rechts'], ['FL', 'FR']],
+      ['rear', count.rear, ['Hinten links', 'Hinten rechts'], ['RL', 'RR']],
+    ])('stores two %s wheels without values for the other two', async (_axle, axle, wheels, expected) => {
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      expect(screen.getByRole('radio', { name: count.front })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: axle }))
+      expect(screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '\\$&')))).toHaveLength(2)
+      expect(screen.queryByRole('checkbox', { name: deWorkshop.tyreReport.rearDiffers })).not.toBeInTheDocument()
+      fill(wheels, '6')
+      const body = await savedBody()
+      expect(body.tyreCount).toBe(2)
+      expect(positions(body)).toEqual(expected)
+    })
+
+    it('stores five wheels with the spare', async () => {
+      await openNewWinterSet()
+      fireEvent.click(option(5))
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad'], '5')
+      const body = await savedBody()
+      expect(body.tyreCount).toBe(5)
+      expect(positions(body)).toEqual(['FL', 'FR', 'RL', 'RR', 'SPARE'])
+    })
+
+    it('keeps typed treads while the number changes', async () => {
+      await openNewWinterSet()
+      fill(['Vorne links', 'Hinten links'], '3')
+      fireEvent.click(option(2))
+      expect(tread('Vorne links')).toHaveValue('3')
+      fireEvent.click(option(5))
+      expect(tread('Vorne links')).toHaveValue('3')
+      expect(tread('Hinten links')).toHaveValue('3')
+    })
+
+    it('sends nothing while a tread of the chosen wheels is missing', async () => {
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      fill(['Vorne links'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(tread('Vorne rechts')).toHaveAttribute('aria-invalid', 'true'))
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('starts a stored two-wheel set with its rear axle and checks it in with that number', async () => {
+      const rear = winterMeasurement.wheels.filter((wheel) => wheel.position === 'RL' || wheel.position === 'RR')
+      renderFlow({ existing: { ...storedSet, tyreCount: 2, latestMeasurement: { ...winterMeasurement, wheels: rear } } })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R1'))
+      expect(option(2)).toBeChecked()
+      expect(screen.getByRole('radio', { name: count.rear })).toBeChecked()
+      fill(['Hinten links', 'Hinten rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(mocks.action.mock.calls[0][0].body).toMatchObject({ tyreCount: 2 })
     })
   })
 

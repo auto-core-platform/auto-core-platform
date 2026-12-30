@@ -12,9 +12,12 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { TyreAxleFields, copyFrontDetailsToRear } from './TyreAxleFields'
-import { DETAIL_FIELDS, FRONT, REAR, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
+import { DETAIL_FIELDS, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
 import { applyServerErrors, getInitialFormValues, hasCompleteTreads, newWheel, toPayload, type Payload } from './tyre-measurement-payload'
 import type { components } from '@/api/generated/openapi'
+import { axleIndices, type WheelPosition } from './tyre-wheel-layout'
+import { useWheelLayoutSwitch } from './use-wheel-layout-switch'
+import { WheelCountChoice } from './WheelCountChoice'
 
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
 type Form = UseFormReturn<TyreMeasurementValues>
@@ -29,6 +32,8 @@ type Props = {
   season?: Season
   /** Proposed season (mounted set, else calendar): prefilled, still visible and editable. */
   suggestedSeason?: Season
+  /** Offers "2 · 4 · 5 wheels" instead of the spare wheel switch and starts with these wheels. */
+  wheelLayout?: readonly WheelPosition[]
   /** The caller asks for the season elsewhere and syncs it with `form.setValue('season', …)`. */
   seasonAskedElsewhere?: boolean
   /** Prefilled axle details show as a summary with a change button. */
@@ -221,27 +226,28 @@ function SpareWheelToggle({
 
 type AxlesProps = {
   form: Form
-  hasSpare: boolean
+  positions: WheelPosition[]
   modes: ReturnType<typeof deriveAxleModes>
   onPhoto?: (file: File, index: number) => Promise<void>
   mediaUrls: Record<string, string>
   collapseDetails?: boolean
 }
 
-function MeasurementAxles({ form, hasSpare, modes, onPhoto, mediaUrls, collapseDetails }: AxlesProps) {
+function MeasurementAxles({ form, positions, modes, onPhoto, mediaUrls, collapseDetails }: AxlesProps) {
   const [rearSeparate, setRearSeparate] = useState(modes.rearSeparate)
-  const lastIndex = hasSpare ? SPARE_INDEX : REAR[1]
-  const shared = { form, lastIndex, onPhoto, mediaUrls, collapseDetails }
+  const { front, rear, spare } = axleIndices(positions)
+  const shared = { form, lastIndex: positions.length - 1, onPhoto, mediaUrls, collapseDetails }
+  const bothAxles = front.length > 0 && rear.length > 0
   const changeRear = (separate: boolean) => {
     if (!separate) copyFrontDetailsToRear(form)
     setRearSeparate(separate)
   }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
-      <TyreAxleFields {...shared} axle="front" indices={[...FRONT]} rearFollowsFront={!rearSeparate} initialPerWheel={modes.frontPerWheel} />
-      <TyreAxleFields {...shared} axle="rear" indices={[...REAR]} rearFollowsFront={false} initialPerWheel={modes.rearPerWheel}
-        separate={rearSeparate} onSeparateChange={changeRear} />
-      {hasSpare && <TyreAxleFields {...shared} axle="spare" indices={[SPARE_INDEX]} rearFollowsFront={false} initialPerWheel />}
+      {front.length > 0 && <TyreAxleFields {...shared} axle="front" indices={front} rearFollowsFront={bothAxles && !rearSeparate} initialPerWheel={modes.frontPerWheel} />}
+      {rear.length > 0 && <TyreAxleFields {...shared} axle="rear" indices={rear} rearFollowsFront={false} initialPerWheel={modes.rearPerWheel}
+        separate={!bothAxles || rearSeparate} onSeparateChange={bothAxles ? changeRear : undefined} />}
+      {spare.length > 0 && <TyreAxleFields {...shared} axle="spare" indices={spare} rearFollowsFront={false} initialPerWheel />}
     </div>
   )
 }
@@ -322,11 +328,16 @@ function useAxleLayout(form: Form, wheels: WheelValues[]) {
     form.setValue('weightClass', source?.weightClass ?? 'UP_TO_3500_KG')
     setLayout(({ revision }) => ({ modes: deriveAxleModes(form.getValues('wheels')), revision: revision + 1 }))
   }, [form])
-  return { ...layout, applyPrefill }
+  const reshape = useCallback(() => {
+    setLayout(({ revision }) => ({ modes: deriveAxleModes(form.getValues('wheels')), revision: revision + 1 }))
+  }, [form])
+  return { ...layout, applyPrefill, reshape }
 }
 
-function MeasurementBody({ form, hasSpare, onToggleSpare, modes, revision, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
+function MeasurementBody({ form, positions, onToggleSpare, onLayout, modes, revision, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
   onToggleSpare: (checked: boolean) => void
+  /** Set when the number of wheels is chosen here. */
+  onLayout?: (positions: WheelPosition[]) => void
   needsSeason: boolean
   locked: boolean
   pending: boolean
@@ -338,8 +349,10 @@ function MeasurementBody({ form, hasSpare, onToggleSpare, modes, revision, needs
       <fieldset disabled={locked} className="min-w-0 space-y-4">
         <WeightClassField form={form} />
         {needsSeason && <SeasonField form={form} />}
-        <SpareWheelToggle hasSpare={hasSpare} onToggle={onToggleSpare} />
-        <MeasurementAxles key={revision} form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
+        {onLayout
+          ? <WheelCountChoice positions={positions} onChange={onLayout} />
+          : <SpareWheelToggle hasSpare={positions.includes('SPARE')} onToggle={onToggleSpare} />}
+        <MeasurementAxles key={revision} form={form} positions={positions} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
       </fieldset>
       <FormStatusMessages pending={pending} error={form.formState.errors.root?.message} pendingText={t('tyreReport.pendingPhoto')} />
     </>
@@ -355,10 +368,11 @@ export function useTyreMeasurementForm(props: Props) {
   const { disabled, pendingMediaIds, mediaUrls } = withDefaults(props)
   const { t } = useTranslation('workshop')
   const formRef = useRef<HTMLFormElement>(null)
-  const [defaults] = useState(() => getInitialFormValues(initial, season, props.suggestedSeason))
+  const [defaults] = useState(() => getInitialFormValues(initial, season, props.suggestedSeason, props.wheelLayout))
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
-  const { modes, revision, applyPrefill } = useAxleLayout(form, defaults.wheels)
-  const { fields, append, remove } = useFieldArray({ control: form.control, name: 'wheels' })
+  const { modes, revision, applyPrefill, reshape } = useAxleLayout(form, defaults.wheels)
+  const { fields, append, remove, replace } = useFieldArray({ control: form.control, name: 'wheels' })
+  const changeLayout = useWheelLayoutSwitch({ form, replace, initial, onChanged: reshape })
   const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
   const pending = hasPendingPhoto(form, pendingMediaIds)
   const saving = form.formState.isSubmitting
@@ -368,7 +382,7 @@ export function useTyreMeasurementForm(props: Props) {
   const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
 
   const body = (
-    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+    <MeasurementBody form={form} positions={fields.map((field) => field.position)} onLayout={props.wheelLayout ? changeLayout : undefined} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
       locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
       onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
   )

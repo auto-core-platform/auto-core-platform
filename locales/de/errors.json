@@ -1651,6 +1651,7 @@
     "TYRE_RECEIPT_LEGAL_TEXT_MISSING": "Die Rechtstexte für den Einlagerungsschein sind nicht eingerichtet. Bitte wenden Sie sich an den Support.",
     "TYRE_RECEIPT_SIGNATURE_INVALID": "Das Unterschriftsbild ist ungültig. Bitte unterschreiben Sie erneut.",
     "TYRE_SET_CODE_AMBIGUOUS": "Dieser Code passt zu mehreren Reifensätzen. Bitte scannen Sie das Etikett oder geben Sie die vollständige ID ein.",
+    "TYRE_SET_COUNT_MISMATCH": "Die Anzahl Räder passt nicht zu den gemessenen Rädern.",
     "TYRE_SET_IDEMPOTENCY_CONFLICT": "Dieser Reifensatz wurde bereits mit anderen Daten gespeichert. Bitte laden Sie die Seite neu.",
     "TYRE_SET_LABEL_REQUIRED": "Bitte geben Sie eine Bezeichnung für den Reifensatz ein.",
     "TYRE_SET_LOCATION_REQUIRED": "Bitte ein Lagerfach wählen.",

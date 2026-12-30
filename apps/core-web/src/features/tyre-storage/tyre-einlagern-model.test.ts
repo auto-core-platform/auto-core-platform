@@ -110,7 +110,7 @@ describe('request bodies', () => {
 
   it('builds the check-in body without set fields', () => {
     const body = buildCheckInBody({ ...draft, odometer: '', workshopOrderId: 'order-1' }, { wheels, weightClass: 'OVER_3500_KG' })
-    expect(body).toEqual({ locationId: 'rack-1', binLabel: 'A3', workshopOrderId: 'order-1', odometer: undefined, wheels, weightClass: 'OVER_3500_KG' })
+    expect(body).toEqual({ locationId: 'rack-1', binLabel: 'A3', workshopOrderId: 'order-1', odometer: undefined, tyreCount: wheels.length, wheels, weightClass: 'OVER_3500_KG' })
   })
 })
 

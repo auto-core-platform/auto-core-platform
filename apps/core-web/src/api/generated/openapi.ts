@@ -39727,7 +39727,10 @@ export interface components {
             locationId?: string;
             label: string;
             season: components["schemas"]["TyreSeason"];
-            /** @default 4 */
+            /**
+             * @description With `wheels`: must equal their number, which is also the default.
+             * @default 4
+             */
             tyreCount: number;
             rimType?: components["schemas"]["TyreRimType"];
             brand?: string;
@@ -39807,6 +39810,8 @@ export interface components {
             plannedSwapOn?: string;
         };
         TyreSetLocationActionDto: {
+            /** @description CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels. */
+            tyreCount?: number;
             locationId?: string;
             binLabel?: string | null;
             odometer?: number;

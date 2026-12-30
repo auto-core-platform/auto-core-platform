@@ -559,6 +559,7 @@ export class TyreStorageService {
     const settings = await this.ensureSettings(tenantId);
     const wheels = dto.wheels ?? [];
     const measured = wheels.length > 0;
+    if (measured) assertTyreCountMatchesWheels(dto.tyreCount, wheels);
 
     await this.assertCustomer(tenantId, dto.customerId);
     if (dto.vehicleId) {
@@ -870,6 +871,7 @@ export class TyreStorageService {
       : this.clock.now();
     const wheels = dto.wheels ?? [];
     assertLocationEventPayload(eventType, wheels);
+    assertTyreCountMatchesWheels(dto.tyreCount, wheels);
     const { set, toLocationId } = await this.resolveEventTarget({
       tenantId,
       siteId,
@@ -1074,7 +1076,11 @@ export class TyreStorageService {
           : {}),
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         ...(draft.eventType === 'CHECK_IN'
-          ? { ...summarizeTyreSetWheels(draft.wheels), rim_type: dto.rimType }
+          ? {
+              ...summarizeTyreSetWheels(draft.wheels),
+              rim_type: dto.rimType,
+              tyre_count: dto.tyreCount,
+            }
           : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
@@ -1441,6 +1447,16 @@ function assertLocationEventPayload(
   }
 }
 
+/** A stated number of wheels must be the number of measured wheels. */
+function assertTyreCountMatchesWheels(
+  tyreCount: number | undefined,
+  wheels: CreateTyreWheelDto[],
+): void {
+  if (tyreCount !== undefined && tyreCount !== wheels.length) {
+    throw new BadRequestException({ code: 'TYRE_SET_COUNT_MISMATCH' });
+  }
+}
+
 function normalizeFeeDescription(
   value: string | null | undefined,
 ): string | null | undefined {
@@ -1461,6 +1477,10 @@ function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
   };
 }
 
+function newSetTyreCount(dto: CreateTyreSetDto): number {
+  return dto.tyreCount ?? (dto.wheels?.length || 4);
+}
+
 function buildTyreSetCreateData(
   dto: CreateTyreSetDto,
   ctx: { tenantId: string; siteId: string; userId: string | null },
@@ -1475,7 +1495,7 @@ function buildTyreSetCreateData(
     location_id: dto.locationId ?? null,
     label: normalizeTyreSetLabel(dto.label),
     season: dto.season,
-    tyre_count: dto.tyreCount ?? 4,
+    tyre_count: newSetTyreCount(dto),
     rim_type: dto.rimType ?? null,
     brand: dto.brand ?? null,
     model: dto.model ?? null,

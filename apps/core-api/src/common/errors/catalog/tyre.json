@@ -226,6 +226,11 @@
     "de": "Dieser Code passt zu mehreren Reifensätzen. Bitte scannen Sie das Etikett oder geben Sie die vollständige ID ein.",
     "public": true
   },
+  "TYRE_SET_COUNT_MISMATCH": {
+    "en": "The number of wheels does not match the measured wheels.",
+    "de": "Die Anzahl Räder passt nicht zu den gemessenen Rädern.",
+    "public": true
+  },
   "TYRE_SET_IDEMPOTENCY_CONFLICT": {
     "en": "This tire set was already saved with different data. Reload the page.",
     "de": "Dieser Reifensatz wurde bereits mit anderen Daten gespeichert. Bitte laden Sie die Seite neu.",

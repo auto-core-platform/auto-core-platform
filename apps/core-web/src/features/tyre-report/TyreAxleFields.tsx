@@ -205,7 +205,7 @@ export type AxleKind = 'front' | 'rear' | 'spare'
 type Props = {
   form: Form
   axle: AxleKind
-  /** Wheel indices of this axle: [0, 1] front, [2, 3] rear, [4] spare. */
+  /** Wheel indices of this axle, e.g. [0, 1] front, [2, 3] rear, [4] spare. */
   indices: number[]
   /** True when the rear has no own values: front edits are written to the rear wheels too. */
   rearFollowsFront: boolean
@@ -274,9 +274,9 @@ export function TyreAxleFields({
             onPhoto={onPhoto} mediaUrls={mediaUrls} />
         ))}
       </div>
-      {axle === 'rear' && (
+      {axle === 'rear' && onSeparateChange && (
         <Label className="flex min-h-11 items-center gap-2">
-          <Checkbox checked={separate} onCheckedChange={(checked) => onSeparateChange?.(checked === true)} />
+          <Checkbox checked={separate} onCheckedChange={(checked) => onSeparateChange(checked === true)} />
           {t('tyreReport.rearDiffers')}
         </Label>
       )}
