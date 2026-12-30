@@ -41,6 +41,7 @@ export function useTyreSwapMeasurement({ draft, sets, incoming, pending, submitL
   const photos = useEinlagernPhotos()
   const measurement = useTyreMeasurementForm({
     onSave,
+    seasonRecord: incoming?.latestMeasurement,
     seasonAskedElsewhere: true,
     hideDiscard: true,
     disabled: pending,

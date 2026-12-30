@@ -5829,6 +5829,14 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLES_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
     "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
       "public": true,
       "params": []
@@ -7025,6 +7033,14 @@
       "public": false,
       "params": []
     },
+    "TYRE_BIN_OCCUPIED": {
+      "public": true,
+      "params": [
+        "bin",
+        "occupant",
+        "freeBin"
+      ]
+    },
     "TYRE_DISPOSAL_ALREADY_PENDING": {
       "public": true,
       "params": []
@@ -7205,6 +7221,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_COUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []
@@ -7252,6 +7272,10 @@
       "params": [
         "position"
       ]
+    },
+    "TYRE_WHEEL_SEASON_MISMATCH": {
+      "public": true,
+      "params": []
     },
     "UNEXPECTED_ERROR": {
       "public": false,

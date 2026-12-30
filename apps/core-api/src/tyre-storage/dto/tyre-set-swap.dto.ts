@@ -119,6 +119,14 @@ export class TyreSetSwapDto {
   @IsBoolean()
   billStorageFee?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Stores the removed set’s `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -154,4 +162,12 @@ export class TyreSetSwapDto {
   @IsOptional()
   @IsBoolean()
   confirmOtherOwner?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }

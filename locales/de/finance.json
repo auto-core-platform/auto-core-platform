@@ -2626,6 +2626,12 @@
       "customers": "Kunden"
     },
     "export": "CSV exportieren",
+    "statement": {
+      "action": "Kontoauszug",
+      "failed": "Der Kontoauszug konnte nicht erstellt werden.",
+      "none": "Für diesen Kunden gibt es keinen Kontoauszug.",
+      "allOpenNote": "Kontoauszug enthält alle offenen Rechnungen."
+    },
     "exportFailed": "Export fehlgeschlagen.",
     "summaryFailed": "Summen konnten nicht geladen werden.",
     "bankLink": "Im Bankabgleich zuordnen",
@@ -2680,7 +2686,11 @@
       "bucket": "Alter",
       "dunning": "Mahnung",
       "reach": "Kontakt",
-      "lastContact": "Letzter Kontakt"
+      "lastContact": "Letzter Kontakt",
+      "invoiceDate": "Rechnungsdatum",
+      "gross": "Rechnungsbetrag",
+      "paid": "Bezahlt",
+      "lastPaymentDate": "Letzte Zahlung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2764,7 +2774,8 @@
         "PAYMENT_PROMISED": "Zahlung zugesagt",
         "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
       }
-    }
+    },
+    "ofGross": "von {{amount}}"
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

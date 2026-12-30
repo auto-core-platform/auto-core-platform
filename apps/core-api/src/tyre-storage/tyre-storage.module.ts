@@ -26,6 +26,7 @@ import { TyreStorageService } from './tyre-storage.service.js';
 import { TyreDisposalService } from './tyre-disposal.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { TyreSwapService } from './tyre-swap.service.js';
+import { TyreSetElsewhereService } from './tyre-set-elsewhere.service.js';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { TyreSwapService } from './tyre-swap.service.js';
     TyreOutboundAssignmentService,
     TyreSetResolveService,
     TyreSetMechanicService,
+    TyreSetElsewhereService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,
     TyreSetCursorListService,

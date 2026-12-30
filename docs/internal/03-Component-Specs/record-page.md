@@ -98,6 +98,8 @@ const actions = useRecordActions('invoice', { record, context, name: invoice.inv
    (`run`, `expectOffered`, `expectNotOffered`, `expectOnlyOffered`, `expectBlocked`, all by `data-action-id`), never by
    button name or test id; then a step can move without a change in a spec. Every menu entry carries `data-action-id`.
 
+On a phone (below 640 px) the head is one row: way back, title, status and one "⋯" menu that also holds "Neu" and "Belege". The breadcrumb is hidden. Mark the facts that are needed all the time with `important` (customer, vehicle, due date; two, at most three): only they stay visible there, the others and every `detail` open with "Mehr". Without a marked fact all of them show.
+
 Slots for special cases: `mainAction` (own main button, e.g. a split button), `factsBar` (facts edited in place), `noticeDetails` (the notices in full), `unsaved` (Ctrl+Enter saves first).
 
 Editable line grids, dialogs and print sheets stay outside the kit. An editor passes its lines as children and its own bar as `footer`.

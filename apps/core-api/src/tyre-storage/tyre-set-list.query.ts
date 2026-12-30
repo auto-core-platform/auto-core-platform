@@ -140,7 +140,7 @@ function customerWordsWhere(terms: string[]): Prisma.CustomerWhereInput {
   };
 }
 
-/** Same fields as the Ctrl+K tyre-set provider: number, label, plate/VIN, customer, rack/bin and brand. */
+/** Same fields as the Ctrl+K tyre-set provider: number, label, plate/VIN, customer, rack/bin and brand; the list also finds a size. */
 function applyNumberSearchFilter(
   where: Prisma.TyreSetWhereInput,
   search?: string,
@@ -157,6 +157,7 @@ function applyNumberSearchFilter(
       { bin_label: textClause(term) },
       { brand: textClause(term) },
       { model: textClause(term) },
+      { dimension: textClause(term) },
       { location: { code: textClause(term) } },
       { vehicle: { OR: plateClauses(term) } },
       { customer: customerWordsWhere(words) },

@@ -46,27 +46,31 @@ type Spec = {
   dimension?: string;
   rim?: string;
   dots?: [string, string, string, string];
+  /** Tyre data of the back axle where it differs from the front. */
+  back?: { brand?: string; model?: string; dimension?: string };
 };
 
-/** `Front` / `Back` of `RecordWheelSetSpecificationForDepotOrder`, both axles carrying the same tyre data. */
+/** `Front` / `Back` of `RecordWheelSetSpecificationForDepotOrder`; the back axle repeats the front by default. */
 function specFields(spec: Spec): Record<string, string> {
-  const axle = (left?: string, right?: string) =>
+  const axle = (tyre: Spec, left?: string, right?: string) =>
     (left === undefined ? '' : `<Left><DOT>${left}</DOT></Left>`) +
     (right === undefined ? '' : `<Right><DOT>${right}</DOT></Right>`) +
-    `<TireSpecifications>${spec.dimension ?? ''}` +
-    (spec.brand ? `<Manufacturer>${spec.brand}</Manufacturer>` : '') +
-    (spec.model ? `<Model>${spec.model}</Model>` : '') +
+    `<TireSpecifications>${tyre.dimension ?? ''}` +
+    (tyre.brand ? `<Manufacturer>${tyre.brand}</Manufacturer>` : '') +
+    (tyre.model ? `<Model>${tyre.model}</Model>` : '') +
     `</TireSpecifications>` +
     `<RimSpecifications>${spec.rim ? `<Type>${spec.rim}</Type>` : ''}</RimSpecifications>`;
   return {
-    Front: axle(spec.dots?.[0], spec.dots?.[1]),
-    Back: axle(spec.dots?.[2], spec.dots?.[3]),
+    Front: axle(spec, spec.dots?.[0], spec.dots?.[1]),
+    Back: axle({ ...spec, ...spec.back }, spec.dots?.[2], spec.dots?.[3]),
   };
 }
 
 const DIMENSION_205_55_16 =
   '<Width>205</Width><WidthHeightRatio>55</WidthHeightRatio><Diameter>16</Diameter>' +
   '<LoadCapacity>91</LoadCapacity><SpeedIndex>V</SpeedIndex>';
+const DIMENSION_225_50_17 =
+  '<Width>225</Width><WidthHeightRatio>50</WidthHeightRatio><Diameter>17</Diameter>';
 
 describe('autoscan depot orders (e2e, AUT-1200)', () => {
   let app: INestApplication;
@@ -548,6 +552,49 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
         asList<Record<string, any>>(listed['DepotOrders'].DepotOrder)[0].Wheels
           .Front.Left.DOT,
       ).toBe('2420');
+    });
+
+    it('AUT-4181: keeps both axles when the scanner sends a staggered set back', async () => {
+      const set = await createSet({
+        vehicleId,
+        locationId: loc['T-2'],
+        brand: 'Continental · Michelin',
+        dimension: '205/55 R16 · 225/50 R17',
+        dotCodes: ['2319', '2319', '2319', '2319'],
+      });
+      const read = await call(admin, 'GetDepotOrders', { Filter: set.number });
+      const before = asList<Record<string, any>>(
+        read['DepotOrders'].DepotOrder,
+      )[0].Wheels;
+      expect(before.AllowDivergentAxleSpecifications).toBe('true');
+      expect(before.Back.TireSpecifications).toMatchObject({
+        Manufacturer: 'Michelin',
+        Width: '225',
+      });
+
+      const result = await specify(set.id, {
+        brand: 'Continental',
+        dimension:
+          '<Width>205</Width><WidthHeightRatio>55</WidthHeightRatio><Diameter>16</Diameter>',
+        back: { brand: 'Michelin', dimension: DIMENSION_225_50_17 },
+        dots: ['2420', '2319', '2319', '2319'],
+      });
+
+      expect(result['StatusCode']).toBe('0');
+      expect(await setRow(set.id)).toMatchObject({
+        brand: 'Continental · Michelin',
+        dimension: '205/55 R16 · 225/50 R17',
+        dot_codes: ['2420', '2319', '2319', '2319'],
+      });
+      const wheels = order(result).Wheels;
+      expect(wheels.Front.TireSpecifications).toMatchObject({
+        Manufacturer: 'Continental',
+        Width: '205',
+      });
+      expect(wheels.Back.TireSpecifications).toMatchObject({
+        Manufacturer: 'Michelin',
+        Width: '225',
+      });
     });
 
     it('records brand, model, dimension, rim type and DOT codes in FL, FR, RL, RR order without a measurement', async () => {

@@ -12,6 +12,10 @@ import {
   addDays,
   viennaToday,
 } from '../src/finance/receivables/receivables-bucket.js';
+import {
+  inspectPdf,
+  installTypst,
+} from '../src/pdf-typst/typst-pdf.spec.support.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
@@ -27,6 +31,7 @@ type Row = {
   id: string;
   invoiceNumber: string;
   customerId: string;
+  customerName: string;
   outstanding: string;
   daysOverdue: number;
   bucket: string;
@@ -147,6 +152,7 @@ describe('Receivables API (e2e)', () => {
   const numbers = (list: Row[]) => list.map((row) => row.invoiceNumber);
 
   beforeAll(async () => {
+    installTypst();
     app = await createE2eApp();
     base = app.get(PrismaService);
     today = viennaToday();
@@ -215,11 +221,16 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('AUT-2640 lastPaymentDate uses the value date of a manual transfer, not the day it was recorded', async () => {
-    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-TRANSFER' });
+    const invoice = await createInvoice({
+      gross: 1000,
+      number: 'RE-RCV-TRANSFER',
+    });
     await pay(invoice.id, 300, PaymentStatus.SETTLED, {
       transfer_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
     });
-    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-TRANSFER');
+    const row = (await rows()).find(
+      (r) => r.invoiceNumber === 'RE-RCV-TRANSFER',
+    );
     expect(row).toMatchObject({ lastPaymentDate: offsetDay(40) });
   });
 
@@ -477,7 +488,13 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('keeps cursor paging stable for every sort and rejects a cursor from another filter', async () => {
-    for (const sortField of ['dueDate', 'daysOverdue', 'outstanding']) {
+    for (const sortField of [
+      'dueDate',
+      'daysOverdue',
+      'outstanding',
+      'invoiceNumber',
+      'customer',
+    ]) {
       for (const sortDirection of ['asc', 'desc']) {
         const all = await rows({ sortField, sortDirection });
         const walked: string[] = [];
@@ -502,6 +519,38 @@ describe('Receivables API (e2e)', () => {
       cursor: first.body.meta.nextCursor,
     }).expect(400);
     await get('', { sortField: 'customerName' }).expect(400);
+  });
+
+  it('AUT-4212 sorts by invoice number and by customer name across pages', async () => {
+    const text = new Intl.Collator('de-AT', { numeric: true });
+    const named = (values: string[], direction: string) => {
+      const sorted = [...values].sort((a, b) => text.compare(a, b));
+      return direction === 'asc' ? sorted : sorted.reverse();
+    };
+    await createInvoice({ number: 'RE-SORT-9' });
+    await createInvoice({
+      number: 'RE-SORT-10',
+      customerId: companyCustomerId,
+    });
+    for (const sortDirection of ['asc', 'desc']) {
+      const byNumber = await rows({
+        sortField: 'invoiceNumber',
+        sortDirection,
+      });
+      const numbers = byNumber.map((r) => r.invoiceNumber);
+      expect(numbers).toEqual(named(numbers, sortDirection));
+
+      const byCustomer = await rows({ sortField: 'customer', sortDirection });
+      const names = byCustomer.map((r) => r.customerName);
+      expect(new Set(names).size).toBeGreaterThan(1);
+      expect(names).toEqual(named(names, sortDirection));
+    }
+    const numbers = (await rows({ sortField: 'invoiceNumber' })).map(
+      (r) => r.invoiceNumber,
+    );
+    expect(numbers.indexOf('RE-SORT-9')).toBeLessThan(
+      numbers.indexOf('RE-SORT-10'),
+    );
   });
 
   it('filters by customer type, customer and due range', async () => {
@@ -897,6 +946,162 @@ describe('Receivables API (e2e)', () => {
           where: { tenant_id: tenant.tenantId, customer_id: customerId },
         }),
       ).toBe(0);
+    });
+  });
+
+  describe('AUT-4210 account statement', () => {
+    const IBAN = 'AT611904300234573201';
+    let customerId: string;
+    let secondEntityId: string;
+
+    const statements = async (id: string, auth = admin) =>
+      (await get(`/customers/${id}/statements`, {}, auth).expect(200)).body
+        .statements as { legalEntityId: string; filename: string }[];
+
+    const statementText = async (legalEntityId: string, auth = admin) => {
+      const response = await get(
+        `/customers/${customerId}/statement.pdf`,
+        { legalEntityId },
+        auth,
+      )
+        .buffer(true)
+        .parse((res, done) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200)
+        .expect('Content-Type', 'application/pdf');
+      const { pages } = await inspectPdf(response.body as Buffer);
+      return pages.map((page) => page.text).join(' ');
+    };
+
+    const setIban = (id: string, iban: string | null) =>
+      prisma.legalEntity.update({
+        where: { id },
+        data: { iban, bank_name: 'Testbank' },
+      });
+
+    beforeAll(async () => {
+      customerId = (
+        await prisma.customer.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            type: 'COMPANY',
+            company_name: 'Auszug GmbH',
+            first_name: 'Ada',
+            last_name: 'Auszug',
+          },
+        })
+      ).id;
+      const part = await createInvoice({
+        customerId,
+        gross: 1000,
+        overdueDays: 5,
+        number: 'RE-KA-1',
+      });
+      await pay(part.id, 300);
+      await createInvoice({ customerId, gross: 50, number: 'RE-KA-2' });
+
+      const entity = await prisma.legalEntity.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          name: 'Zweite GmbH',
+          country_iso: 'AT',
+          iban: IBAN,
+        },
+      });
+      secondEntityId = entity.id;
+      const site = await prisma.site.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: entity.id,
+          code: 'KA2',
+          name: 'Standort Zwei',
+        },
+      });
+      const members = await prisma.siteMembership.findMany({
+        where: { tenant_id: tenant.tenantId, site_id: fixture.site.id },
+        select: { user_id: true },
+      });
+      await prisma.siteMembership.createMany({
+        data: members.map(({ user_id }) => ({
+          tenant_id: tenant.tenantId,
+          user_id,
+          site_id: site.id,
+          is_active: true,
+        })),
+      });
+      const other = await createInvoice({
+        customerId,
+        gross: 80,
+        number: 'RE-KA-ZWEI',
+      });
+      await prisma.invoice.update({
+        where: { id: other.id },
+        data: { site_id: site.id, legal_entity_id: entity.id },
+      });
+      await setIban(fixture.ownership.legal_entity_id, IBAN);
+    });
+
+    it('AUT-4210 renders one statement per legal entity whose sums add up to the total of the page', async () => {
+      const list = await statements(customerId);
+      expect(list.map((entry) => entry.legalEntityId).sort()).toEqual(
+        [fixture.ownership.legal_entity_id, secondEntityId].sort(),
+      );
+      const page = (await get('/summary', { customerId }).expect(200)).body;
+      expect(page.totalOutstanding).toBe('830.00');
+
+      const main = await statementText(fixture.ownership.legal_entity_id);
+      for (const expected of ['Auszug GmbH', 'RE-KA-1', 'RE-KA-2', IBAN]) {
+        expect(main).toContain(expected);
+      }
+      expect(main).toContain('750,00');
+      expect(main).not.toContain('RE-KA-ZWEI');
+
+      const second = await statementText(secondEntityId);
+      expect(second).toContain('Zweite GmbH');
+      expect(second).toContain('RE-KA-ZWEI');
+      expect(second).toContain('80,00');
+      expect(second).not.toContain('RE-KA-1');
+    });
+
+    it('AUT-4210 answers 422 without IBAN, with several statements and no legal entity, and without open items', async () => {
+      const path = `/customers/${customerId}/statement.pdf`;
+      expect((await get(path).expect(422)).body.code).toBe(
+        'RECEIVABLES_STATEMENT_EMPTY',
+      );
+      await setIban(secondEntityId, null);
+      const noIban = await get(path, {
+        legalEntityId: secondEntityId,
+      }).expect(422);
+      expect(noIban.body.code).toBe(
+        'RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING',
+      );
+      await setIban(secondEntityId, IBAN);
+
+      const empty = await prisma.customer.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          first_name: 'Nils',
+          last_name: 'Nichts',
+        },
+      });
+      expect(await statements(empty.id)).toEqual([]);
+      expect(
+        (await get(`/customers/${empty.id}/statement.pdf`).expect(422)).body
+          .code,
+      ).toBe('RECEIVABLES_STATEMENT_EMPTY');
+      await get(`/customers/${randomUUID()}/statements`).expect(404);
+    });
+
+    it('AUT-4210 answers 403 without finance.receivables.read and 404 for another tenant', async () => {
+      for (const path of ['statements', 'statement.pdf']) {
+        await get(`/customers/${customerId}/${path}`, {}, sales).expect(403);
+        await get(`/customers/${customerId}/${path}`, {}, otherAdmin).expect(
+          404,
+        );
+      }
     });
   });
 });

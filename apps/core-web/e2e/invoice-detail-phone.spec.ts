@@ -79,7 +79,7 @@ async function openInvoice(
 
 test.describe('Invoice detail header on a phone (AUT-777)', () => {
   for (const width of [375] as const) {
-    test(`${width}px: number on one line, steps inside the screen, German breadcrumb`, async ({ page }) => {
+    test(`${width}px: number on one line, steps inside the screen, back arrow instead of the breadcrumb`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await openInvoice(page)
 
@@ -104,7 +104,8 @@ test.describe('Invoice detail header on a phone (AUT-777)', () => {
       await expectNoPageScroll(page)
       expect(await controlsShorterThan44(invoicePage.header)).toEqual([])
 
-      await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Verkaufsrechnungen' })).toBeVisible()
+      await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeHidden()
+      await expect(invoicePage.back).toHaveAttribute('href', '/sales/invoices')
       await expect(page).toHaveTitle('RE-2026-0008 - Verkaufsrechnungen - Auto Core')
     })
   }
@@ -196,7 +197,7 @@ test.describe('Invoice detail settlement for a sales-order invoice (AUT-1600)', 
         contentType: 'image/png',
       })
 
-      await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Verkaufsrechnungen' }).click()
+      await new RecordPagePOM(page).back.click()
       const row = page.getByText('RE-2026-0008').first()
       await expect(row).toBeVisible()
       await expect(page.getByText('Bezahlt', { exact: true }).first()).toBeVisible()
@@ -621,7 +622,7 @@ test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
 // AUT-1598: customer, origin order and vehicle on the invoice detail are links when the member may read them.
 test.describe('Invoice detail linked records (AUT-1598)', () => {
   const linkNames = {
-    customer: 'Jane Doe · +43 660 1234567',
+    customer: 'Jane Doe',
     order: 'WO-2026-0006',
     vehicle: 'W-12345A · VW Golf',
   }
@@ -640,6 +641,7 @@ test.describe('Invoice detail linked records (AUT-1598)', () => {
       await mockWorkshopOrder(page)
       await page.setViewportSize(viewport)
       await openInvoice(page)
+      await new RecordPagePOM(page).showAllFacts()
 
       const links = Object.values(linkNames).map((name) => page.getByRole('link', { name }))
       await expect(links[0]).toHaveAttribute('href', '/customers/cust-phone-1')
@@ -682,6 +684,7 @@ test.describe('Invoice detail linked records (AUT-1598)', () => {
     await mockWorkshopOrder(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await openInvoice(page)
+    await new RecordPagePOM(page).showAllFacts()
 
     await expect(page.getByText(linkNames.customer)).toBeVisible()
     await expect(page.getByText(linkNames.vehicle)).toBeVisible()

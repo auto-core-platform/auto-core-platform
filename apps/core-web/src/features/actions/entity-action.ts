@@ -315,6 +315,7 @@ export const ENTITY_ACTION_IDS = {
   legacyOpenItemsClose: 'legacyOpenItems.close',
   receivablesExportCsv: 'receivables.exportCsv',
   receivablesRecordContact: 'receivables.recordContact',
+  receivablesCustomerStatement: 'receivables.customerStatement',
   dunningCreateProposal: 'dunning.createProposal',
   dunningApprove: 'dunning.approve',
   dunningUndoApproval: 'dunning.undoApproval',

@@ -2626,6 +2626,12 @@
       "customers": "Customers"
     },
     "export": "Download CSV",
+    "statement": {
+      "action": "Statement",
+      "failed": "The statement could not be created.",
+      "none": "There is no statement for this customer.",
+      "allOpenNote": "Statements include all open invoices."
+    },
     "exportFailed": "Export failed.",
     "summaryFailed": "Totals could not be loaded.",
     "bankLink": "Match in bank reconciliation",
@@ -2680,7 +2686,11 @@
       "bucket": "Age",
       "dunning": "Dunning",
       "reach": "Contact",
-      "lastContact": "Last contact"
+      "lastContact": "Last contact",
+      "invoiceDate": "Invoice date",
+      "gross": "Invoice amount",
+      "paid": "Paid",
+      "lastPaymentDate": "Last payment"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2764,7 +2774,8 @@
         "PAYMENT_PROMISED": "Payment promised",
         "INVOICE_NOT_RECEIVED": "Invoice not received"
       }
-    }
+    },
+    "ofGross": "of {{amount}}"
   },
   "customerCredit": {
     "label": "Customer credit",

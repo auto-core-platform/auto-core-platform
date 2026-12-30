@@ -3,7 +3,10 @@ import { useTranslation } from 'react-i18next'
 import type { TyreSet } from '@/api/tyre-storage'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { POSITIONS } from '@/features/tyre-report/tyre-measurement-payload'
+import { WHEEL_ORDER } from '@/features/tyre-report/tyre-wheel-layout'
 import { TyreLabelQr } from '@/features/tyre-qr/TyreLabelQr'
+import { axleSpecLine } from './tyre-axle-spec'
 
 // Chromium does not know the page size keyword "A6", so the size is in millimetres.
 // The tag is a direct child of <body>: hiding its siblings removes the app shell and its offset.
@@ -69,18 +72,21 @@ function printTagConditionKey(
   }
 }
 
-const FOUR_WHEEL_POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
+type LabelPosition = NonNullable<TyreSet['latestMeasurement']>['wheels'][number]['position']
 
-/** Label slot per wheel: the axle position for a 4-wheel set, otherwise a plain i/N counter. */
-function wheelSlots(count: number): Array<{
-  key: string
-  position: (typeof FOUR_WHEEL_POSITIONS)[number] | null
-  index: number
-}> {
-  const total = Math.max(1, count)
-  return Array.from({ length: total }, (_, index) => ({
+/** The measured positions when they cover the set, else the four axle positions of a 4-wheel set. */
+function labelPositions(count: number, measurement: TyreSet['latestMeasurement']): readonly LabelPosition[] {
+  const measured = new Set(measurement?.wheels.map((wheel) => wheel.position))
+  if (measured.size === count) return WHEEL_ORDER.filter((position) => measured.has(position))
+  return count === POSITIONS.length ? POSITIONS : []
+}
+
+/** Label slot per wheel: its position where known, otherwise a plain i/N counter. */
+function wheelSlots(count: number, measurement: TyreSet['latestMeasurement']) {
+  const positions = labelPositions(count, measurement)
+  return Array.from({ length: Math.max(1, count) }, (_, index) => ({
     key: `wheel-${index}`,
-    position: total === FOUR_WHEEL_POSITIONS.length ? FOUR_WHEEL_POSITIONS[index] : null,
+    position: positions[index] ?? null,
     index: index + 1,
   }))
 }
@@ -101,7 +107,8 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
   const condition = measurement?.worstStatus ?? null
   const showsStorage = tyreSet.status === 'IN_STORAGE'
 
-  const slots = wheelSlots(tyreSet.tyreCount)
+  const slots = wheelSlots(tyreSet.tyreCount, measurement)
+  const spec = axleSpecLine(tyreSet, t) ?? ([tyreSet.brand, tyreSet.dimension].filter(Boolean).join(' ') || null)
 
   return createPortal(
     <div className="tyre-set-print-tag">
@@ -118,7 +125,7 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
                   total: slots.length,
                 })}
           </p>
-          {tyreSet.dimension ? <p className="text-lg font-semibold">{tyreSet.dimension}</p> : null}
+          {spec ? <p className="text-lg font-semibold">{spec}</p> : null}
           {tyreSet.customerName ? <p className="print-clamp text-lg font-semibold">{tyreSet.customerName}</p> : null}
           {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
           <p className="print-clamp font-medium">{tyreSet.label}</p>

@@ -372,10 +372,22 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('load states', () => {
     // Regression: the loading state was a bare text block instead of a skeleton.
     it('WHEN the purchase order is loading THEN a Skeleton is shown instead of the loading text', async () => {
-      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isLoading: true, error: null })
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isPending: true, error: null })
       const { container } = renderPage()
       expect(await screen.findByRole('status')).toHaveTextContent(deFinance.shared.loading)
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
+    })
+
+    // Regression: without a network the page loaded forever.
+    it('WHEN there is no network THEN it says so and offers a second try and the way back', () => {
+      const refetch = vi.fn()
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isPending: true, fetchStatus: 'paused', error: null, refetch })
+      renderPage()
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(screen.getByText(deFinance.purchaseOrders.detail.loadError)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: deFinance.purchaseOrders.detail.backToList })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deCommon.recordPage.retry }))
+      expect(refetch).toHaveBeenCalledTimes(1)
     })
 
     // Regression: the missing order was a bare text block, not the shared Empty.

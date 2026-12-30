@@ -138,7 +138,7 @@ async function openDetail(page: Page) {
 function prepareItem(id: string, patch: Record<string, unknown>) {
   return {
     workshopOrderId: `order-${id}`, orderNumber: `WA-${id}`, scheduledStartAt: '2026-12-07T08:00:00.000Z', bayName: 'Bay 1',
-    plate: 'W-10851T', tyreSetId: `set-${id}`, setLabel: `Winter ${id}`, season: 'WINTER', locationCode: 'R1', binLabel: `F${id}`,
+    plate: 'W-10851T', tyreSetId: `set-${id}`, setLabel: `Winter ${id}`, setNumber: `TS-${id}`, sizes: ['205/55 R16'], season: 'WINTER', locationCode: 'R1', binLabel: `F${id}`,
     worstStatus: 'GOOD', dotWarning: false, setSource: 'SEASON', needsSetChoice: false, setAssignable: false, prepared: false, preparedAt: null, ...patch,
   }
 }

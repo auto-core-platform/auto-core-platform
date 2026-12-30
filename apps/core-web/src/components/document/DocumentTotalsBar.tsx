@@ -67,7 +67,7 @@ const LAYOUT = {
     // A long reason must not push the amount aside.
     reason: 'max-md:max-w-48',
     // The label above the amount: beside a button there is no width for both.
-    total: 'max-md:flex-col max-md:gap-0',
+    total: 'max-md:flex-col max-md:gap-0 max-md:*:self-start',
   },
 }
 type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]

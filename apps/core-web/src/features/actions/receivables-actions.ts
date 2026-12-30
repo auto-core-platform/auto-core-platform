@@ -1,4 +1,4 @@
-import { Download, PhoneCall } from 'lucide-react'
+import { Download, FileText, PhoneCall } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { can } from '@/access/access'
 import { canReadReceivables } from '@/lib/receivables-access'
@@ -45,5 +45,22 @@ export function createReceivableContactAction(
         run: (_record, { open }) => open(customer.customerId),
       })),
     run: () => undefined,
+  }
+}
+
+export type CustomerStatementRecord = { id: string }
+
+/** Account statement PDF of one customer, one file per legal entity (AUT-4210). Download only. */
+export function createCustomerStatementAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<CustomerStatementRecord, { download: (customerId: string) => Promise<void> | void }> {
+  return {
+    id: ids.receivablesCustomerStatement,
+    kind: 'run',
+    label: t('receivables.statement.action'),
+    icon: FileText,
+    isAllowed: canReadReceivables,
+    isEnabled: () => true,
+    run: ({ id }, { download }) => download(id),
   }
 }
