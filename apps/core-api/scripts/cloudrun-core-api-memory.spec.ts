@@ -14,6 +14,11 @@ describe('core-api Cloud Run memory', () => {
     expect(extractBuildStep(read(file), step)).toContain('--memory 2Gi ');
   });
 
+  it('leaves the PDF worker at 1 GiB', () => {
+    const step = extractBuildStep(read('cloudbuild.yaml'), 'deploy-pdf-worker');
+    expect(step).toContain('--memory 1Gi ');
+  });
+
   it('is the same in Terraform, so that an apply does not lower it', () => {
     expect(read('infra/main.tf')).toContain('memory = "2Gi"');
   });
