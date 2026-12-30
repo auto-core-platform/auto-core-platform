@@ -36,6 +36,7 @@ import {
   workshopOrderAlreadyInvoiced,
 } from '../common/errors/invoice-state-errors.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
+import { lineMarkResponseFields } from './workshop-line-mark-fields.js';
 import { discountedLineNet } from '../invoices/line-net.js';
 
 export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
@@ -495,6 +496,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               line.standard_aw != null ? Number(line.standard_aw) : null,
             standardTimeSource: line.standard_time_source ?? null,
             isFixedPrice: line.is_fixed_price === true,
+            ...lineMarkResponseFields(line),
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

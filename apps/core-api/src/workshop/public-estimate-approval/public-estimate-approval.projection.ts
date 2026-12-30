@@ -115,6 +115,8 @@ export type PublicEstimateView = {
     discount_amount?: string;
     /** AUT-4352: absent unless the line is a fixed price. */
     is_fixed_price?: boolean;
+    /** AUT-4775: absent unless the line is given away. */
+    is_free_of_charge?: boolean;
     tax_rate: string;
     net: string;
     tax: string;
@@ -261,6 +263,7 @@ export function projectPublicEstimate(
         document.price_display === 'GROSS',
       ),
       ...(line.is_fixed_price ? { is_fixed_price: true } : {}),
+      ...(line.is_free_of_charge ? { is_free_of_charge: true } : {}),
       tax_rate: line.tax_rate,
       net: line.net,
       tax: line.tax,

@@ -149,6 +149,9 @@ export function createAgentProposalSpecHarness() {
   };
   const mockPurchaseService = {
     applyProposedPurchaseOrderDraft: jest.fn(),
+    buildProposedPurchaseOrderPolicyContext: jest
+      .fn()
+      .mockResolvedValue({ amount_eur: 60 }),
     buildProposedPurchaseOrderExecutionContext: jest
       .fn()
       .mockResolvedValue({ site_id: 'site-1' }),

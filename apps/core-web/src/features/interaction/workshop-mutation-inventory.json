@@ -473,6 +473,18 @@
       "owningHook": "useRestoreOrderDocument",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Only the server knows whether the file is still deleted."
+    },
+    {
+      "operationId": "workshop.task.line-items.free-of-charge",
+      "owningHook": "useSetWorkshopLineFree",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks billed lines and recalculates price, discount and standard fees of the order."
+    },
+    {
+      "operationId": "workshop.task.line-items.fitment-check",
+      "owningHook": "useConfirmWorkshopLineFitment",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the line still holds the shown part and records who confirmed it and when."
     }
   ]
 }

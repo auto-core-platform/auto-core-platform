@@ -28,6 +28,7 @@ import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/Planner
 import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
@@ -96,6 +97,7 @@ type WorkshopPlannerPageViewProps = {
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
+  mechanicDays: components['schemas']['PlannerMechanicDayDto'][]
   onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   unassignedOrders: PlannerUnassignedOrder[]
   unassignedTotal: number
@@ -141,6 +143,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     holidays,
     bookings,
     employeesAway,
+    mechanicDays,
     onlineRequests,
     unassignedOrders,
     unassignedTotal,
@@ -185,6 +188,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
+            <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
               label={t('planner.page.createOrder')}
@@ -231,27 +235,31 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             }}
           />
           <PlannerHighlightContext.Provider value={search.highlighted}>
-            <WorkshopPlannerBoard
-              showDay={showDay}
-              viewMode={viewMode}
-              rowMode={rowMode}
-              anchorDate={anchorDate}
-              pendingMoves={pendingMoves}
-              extendBooking={extendBooking}
-              bays={bays}
-              openings={openings}
-              holidays={holidays}
-              bookings={bookings}
-              employeesAway={employeesAway}
-              onlineRequests={onlineRequests}
-              plannerTimezone={plannerTimezone}
-              weekDates={weekDates}
-              daySlots={daySlots}
-              dayHours={dayHours}
-              createSheet={createSheet}
-              drag={drag}
-              away={away}
-            />
+            <PlannerMechanicContext.Provider
+              value={{ bookings, employeesAway, mechanicDays, timezone: plannerTimezone }}
+            >
+              <WorkshopPlannerBoard
+                showDay={showDay}
+                viewMode={viewMode}
+                rowMode={rowMode}
+                anchorDate={anchorDate}
+                pendingMoves={pendingMoves}
+                extendBooking={extendBooking}
+                bays={bays}
+                openings={openings}
+                holidays={holidays}
+                bookings={bookings}
+                employeesAway={employeesAway}
+                onlineRequests={onlineRequests}
+                plannerTimezone={plannerTimezone}
+                weekDates={weekDates}
+                daySlots={daySlots}
+                dayHours={dayHours}
+                createSheet={createSheet}
+                drag={drag}
+                away={away}
+              />
+            </PlannerMechanicContext.Provider>
           </PlannerHighlightContext.Provider>
         </>
       )}
@@ -381,9 +389,6 @@ function WorkshopPlannerBoard({
       awayOrderIds={away.affectedDayKeys}
       focusedOrderIds={away.focusedIds}
     >
-      <PlannerMechanicContext.Provider
-        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
-      >
       <div className="space-y-6">
       <PlannerOnlineRequestBar
         requests={onlineRequestsOutsideGrid(onlineRequests, bays, { viewMode, rowMode })}
@@ -431,7 +436,6 @@ function WorkshopPlannerBoard({
       <PlannerMoveMechanicPrompt conflict={drag.moveConflict} performReschedule={drag.performReschedule} onClose={drag.clearMoveConflict} />
       <PlannerOutsideHoursDialog drag={drag} timezone={plannerTimezone} />
       </div>
-      </PlannerMechanicContext.Provider>
     </PlannerBoardProviders>
   )
 }

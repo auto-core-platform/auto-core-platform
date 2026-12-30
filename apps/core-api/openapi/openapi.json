@@ -18893,6 +18893,18 @@
         "operationId": "WorkshopController_getPlanner",
         "parameters": [
           {
+            "name": "allDatedUnassigned",
+            "required": false,
+            "in": "query",
+            "description": "Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -21799,6 +21811,120 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+      "post": {
+        "operationId": "WorkshopController_setLineFreeOfCharge",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopLineFreeOfChargeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+      "post": {
+        "operationId": "WorkshopController_confirmLineFitment",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWorkshopLineFitmentDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -83367,6 +83493,32 @@
           "vehicle"
         ]
       },
+      "PlannerMechanicDayDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Site-local date (YYYY-MM-DD)."
+          },
+          "freeMinutes": {
+            "type": "number",
+            "description": "Free minutes, the same figure as on the capacity grid."
+          },
+          "orderCount": {
+            "type": "number",
+            "description": "Orders counted against that day."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "date",
+          "freeMinutes",
+          "orderCount"
+        ]
+      },
       "PlannerOnlineRequestDto": {
         "type": "object",
         "properties": {
@@ -83463,6 +83615,10 @@
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
           }
         },
         "required": [
@@ -83513,6 +83669,13 @@
               "$ref": "#/components/schemas/PlannerBookingDto"
             }
           },
+          "mechanicDays": {
+            "description": "Per mechanic of the site and local date of the range, independent of the bay filter.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicDayDto"
+            }
+          },
           "onlineRequests": {
             "type": "array",
             "items": {
@@ -83540,6 +83703,7 @@
           "holidays",
           "employeesAway",
           "bookings",
+          "mechanicDays",
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
@@ -87238,6 +87402,19 @@
             "type": "boolean",
             "description": "LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit."
           },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "The line is given away on purpose."
+          },
+          "fitmentNotes": {
+            "type": "string",
+            "description": "Fitment note of the parts catalog."
+          },
+          "fitmentConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the fitment note was confirmed as checked."
+          },
           "standardTimeSource": {
             "type": "string",
             "enum": [
@@ -90736,6 +90913,30 @@
           "lineIds"
         ]
       },
+      "SetWorkshopLineFreeOfChargeDto": {
+        "type": "object",
+        "properties": {
+          "freeOfCharge": {
+            "type": "boolean",
+            "description": "true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing."
+          }
+        },
+        "required": [
+          "freeOfCharge"
+        ]
+      },
+      "ConfirmWorkshopLineFitmentDto": {
+        "type": "object",
+        "properties": {
+          "itemNo": {
+            "type": "string",
+            "description": "Part number the user saw; refused when it changed meanwhile."
+          }
+        },
+        "required": [
+          "itemNo"
+        ]
+      },
       "WorkshopPriceDecisionDto": {
         "type": "object",
         "properties": {
@@ -91256,6 +91457,10 @@
           "isFixedPrice": {
             "type": "boolean",
             "description": "LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it."
+          },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route."
           },
           "catalogItemId": {
             "type": "string",
@@ -125392,6 +125597,15 @@
             "type": "string",
             "nullable": true,
             "description": "Send back as expectedPreparedAt when unticking."
+          },
+          "occasion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reported issue and planned tasks of the appointment."
+          },
+          "maybe": {
+            "type": "boolean",
+            "description": "Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them."
           }
         },
         "required": [
@@ -125405,7 +125619,9 @@
           "setSource",
           "needsSetChoice",
           "setAssignable",
-          "prepared"
+          "prepared",
+          "occasion",
+          "maybe"
         ]
       },
       "TyrePrepareListResponseDto": {

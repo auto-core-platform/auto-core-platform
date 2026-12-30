@@ -23,6 +23,8 @@ type Item = {
   setAssignable: boolean
   prepared: boolean
   preparedAt: string | null
+  occasion: string | null
+  maybe: boolean
 }
 
 // The server owns the target date: a Friday with Saturday closed gives Monday (fixture, never compared with "today").
@@ -48,6 +50,8 @@ function makeItem(id: string, overrides: Partial<Item>): Item {
     setAssignable: true,
     prepared: false,
     preparedAt: null,
+    occasion: 'Reifenwechsel',
+    maybe: false,
     ...overrides,
   }
 }

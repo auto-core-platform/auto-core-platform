@@ -397,4 +397,40 @@ describe('usePlannerPendingReschedule', () => {
     expect(mutateAsync).toHaveBeenLastCalledWith(expect.objectContaining({ bayId: 'bay-0', ...restored }))
   })
 
+
+  it('AUT-4146: undo restores a pickup moved along; the dialog replaces the pickup toast', async () => {
+    const promised = { ...context, bookings: [{ ...booking, pickupPromisedAt: '2026-08-20T10:30:00.000Z' }] as never }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, promised))
+    let move!: PlannerMove
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-0', '2026-08-21T08:00:00.000Z', 3_600_000, (accepted) => {
+        move = accepted
+        return true
+      })
+    })
+    expect(toast.warning).not.toHaveBeenCalled()
+
+    move.recordPickup({ previous: '2026-08-20T10:30:00.000Z', adopted: '2026-08-21T10:30:00.000Z' })
+    await act(async () => {
+      await move.undo()
+    })
+    expect(mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        scheduledStartAt: '2026-08-20T08:00:00.000Z',
+        pickupPromisedAt: '2026-08-20T10:30:00.000Z',
+        expectedPickupPromisedAt: '2026-08-21T10:30:00.000Z',
+      }),
+    )
+  })
+
+  it('AUT-4146: warns about a missed pickup after a move to another day without a dialog', async () => {
+    const promised = { ...context, bookings: [{ ...booking, pickupPromisedAt: '2026-08-20T10:30:00.000Z' }] as never }
+    const { result } = renderHook(() => usePlannerPendingReschedule(t, promised))
+
+    await act(async () => {
+      await result.current.performReschedule('order-1', 'bay-0', '2026-08-27T08:00:00.000Z', 3_600_000)
+    })
+    expect(toast.warning).toHaveBeenCalledWith('planner.extend.afterPickup')
+  })
 })

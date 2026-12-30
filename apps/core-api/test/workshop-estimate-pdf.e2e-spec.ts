@@ -489,7 +489,8 @@ describe('Workshop estimate PDF (e2e)', () => {
     ['a line without a price', { unit_price: 0 }, 'ZERO_UNIT_PRICE'],
     [
       'a line with a fitment note',
-      { fitment_notes: 'Passt laut Kunde' },
+      // AUT-4775: only a part carries a catalog fitment note.
+      { type: 'PART' as const, fitment_notes: 'Passt laut Kunde' },
       'CLAIMED_FITMENT',
     ],
   ])(

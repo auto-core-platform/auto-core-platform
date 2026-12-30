@@ -5,7 +5,13 @@ import {
   TyreSeason,
   WorkshopOrderStatus,
 } from '@prisma/client';
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsIn,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
 export class PlannerRangeDto {
@@ -319,6 +325,28 @@ export class PlannerUnassignedOrderDto {
 
   @ApiPropertyOptional({ description: 'A loaner car is booked for the order.' })
   loanerCar?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Pickup time promised to the customer; absent when none.',
+  })
+  pickupPromisedAt?: string;
+}
+
+export class PlannerMechanicDayDto {
+  @ApiProperty()
+  mechanicId!: string;
+
+  @ApiProperty({ description: 'Site-local date (YYYY-MM-DD).' })
+  date!: string;
+
+  @ApiProperty({
+    description: 'Free minutes, the same figure as on the capacity grid.',
+  })
+  freeMinutes!: number;
+
+  @ApiProperty({ description: 'Orders counted against that day.' })
+  orderCount!: number;
 }
 
 export class PlannerGridResponseDto {
@@ -345,6 +373,13 @@ export class PlannerGridResponseDto {
 
   @ApiProperty({ type: [PlannerBookingDto] })
   bookings!: PlannerBookingDto[];
+
+  @ApiProperty({
+    type: [PlannerMechanicDayDto],
+    description:
+      'Per mechanic of the site and local date of the range, independent of the bay filter.',
+  })
+  mechanicDays!: PlannerMechanicDayDto[];
 
   @ApiProperty({ type: [PlannerOnlineRequestDto] })
   onlineRequests!: PlannerOnlineRequestDto[];
@@ -377,4 +412,15 @@ export class PlannerQueryDto {
   @IsOptional()
   @IsUUID()
   bayId?: string;
+}
+
+export class PlannerGridQueryDto extends PlannerQueryDto {
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  allDatedUnassigned?: 'true';
 }

@@ -14,6 +14,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
+  PlannerGridQueryDto,
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
@@ -29,7 +30,9 @@ import type {
 import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
+import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
+import { loadPlannerMechanicDays } from './workshop-planner.mechanic-days.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
@@ -43,7 +46,7 @@ import {
   plannerBayFilter,
   plannerLeaveFilter,
   plannerOrderFilter,
-  plannerUnassignedOrderFilter,
+  plannerUnassignedRead,
 } from './workshop-planner.queries.js';
 import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import {
@@ -113,9 +116,12 @@ export class WorkshopPlannerService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly settingsService: WorkshopSettingsService,
+    private readonly capacityService: WorkshopCapacityService,
   ) {}
 
-  async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
+  async getPlanner(
+    query: PlannerGridQueryDto,
+  ): Promise<PlannerGridResponseDto> {
     const range = parsePlannerRange(query);
     const now = new Date();
     const permissions = this.callerPermissions();
@@ -124,10 +130,14 @@ export class WorkshopPlannerService {
       this.siteContext.getSiteId(),
     ]);
     const loanerBookings = activeLoanerBookings(tenantId);
+    const unassigned = plannerUnassignedRead(range, {
+      allDated: query.allDatedUnassigned === 'true',
+      limit: PLANNER_UNASSIGNED_LIMIT,
+    });
     const unassignedWhere = {
       tenant_id: tenantId,
       site_id: siteId,
-      ...plannerUnassignedOrderFilter(range),
+      ...unassigned.filter,
     };
     const [
       activeBays,
@@ -203,7 +213,7 @@ export class WorkshopPlannerService {
               loaner_bookings: loanerBookings,
             },
             orderBy: [{ scheduled_start_at: 'asc' }, { order_number: 'asc' }],
-            take: PLANNER_UNASSIGNED_LIMIT,
+            take: unassigned.take,
           }),
       query.bayId
         ? Promise.resolve(0)
@@ -243,7 +253,14 @@ export class WorkshopPlannerService {
       ? await loadPlannerTyreSets(this.prisma, tenantId, siteId, orders)
       : undefined;
 
+    const mechanicDays = await loadPlannerMechanicDays(
+      this.capacityService,
+      range,
+      timezone,
+    );
+
     return buildPlannerGrid({
+      mechanicDays,
       settings,
       range,
       bays,

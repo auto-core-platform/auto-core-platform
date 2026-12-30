@@ -1,5 +1,6 @@
 import { can, isMechanicProfile } from '@/access/access'
-import { Warehouse, Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Warehouse, Bookmark, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock, PackageCheck, Printer, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { plannerDayListHref } from '@/features/workshop/planner/planner-day-list-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -302,19 +303,26 @@ function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): Qui
 }
 
 /** Cmd+K entries of the planner header (Heute, Zurück, Weiter): on the planner the link keeps `date` and `view`, so paging starts from the shown date. */
-function getPlannerSection(plannerSearch: string): QuickActionSection {
+function getPlannerSection(plannerSearch: string, access: NavAccessContext['access']): QuickActionSection {
   const entry = (id: string, icon: QuickActionSection['items'][number]['icon'], label: string, description: string) => ({
     href: buildActionDialogHref(APP_ROUTE_PATHS.workshopPlanner, id, plannerSearch),
     icon,
     label,
     description,
   })
+  const dayList = {
+    href: plannerDayListHref(new URLSearchParams(plannerSearch).get('date')),
+    icon: Printer,
+    label: i18n.t('nav:globalSearch.quickActions.planner.dayList.label'),
+    description: i18n.t('nav:globalSearch.quickActions.planner.dayList.description'),
+  }
   return {
     heading: i18n.t('nav:globalSearch.quickActions.planner.heading'),
     items: [
       entry(ENTITY_ACTION_IDS.plannerToday, CalendarDays, i18n.t('nav:globalSearch.quickActions.planner.today.label'), i18n.t('nav:globalSearch.quickActions.planner.today.description')),
       entry(ENTITY_ACTION_IDS.plannerPrevious, ChevronLeft, i18n.t('nav:globalSearch.quickActions.planner.previous.label'), i18n.t('nav:globalSearch.quickActions.planner.previous.description')),
       entry(ENTITY_ACTION_IDS.plannerNext, ChevronRight, i18n.t('nav:globalSearch.quickActions.planner.next.label'), i18n.t('nav:globalSearch.quickActions.planner.next.description')),
+      ...(can(access, 'workshop.planner.read') ? [dayList] : []),
     ],
   }
 }
@@ -363,7 +371,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '')] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access, currentLocation?.pathname, currentLocation?.search)],
+    [withTypedLinks(navigation, context, query), ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...(query ? [getPlannerSection(currentLocation?.pathname === APP_ROUTE_PATHS.workshopPlanner ? currentLocation.search : '', context.access)] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access, currentLocation?.pathname, currentLocation?.search)],
     query,
   )
 }

@@ -7051,6 +7051,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_setLineFreeOfCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_confirmLineFitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -26809,6 +26841,15 @@ export interface components {
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
+        PlannerMechanicDayDto: {
+            mechanicId: string;
+            /** @description Site-local date (YYYY-MM-DD). */
+            date: string;
+            /** @description Free minutes, the same figure as on the capacity grid. */
+            freeMinutes: number;
+            /** @description Orders counted against that day. */
+            orderCount: number;
+        };
         PlannerOnlineRequestDto: {
             /** Format: uuid */
             requestId: string;
@@ -26838,6 +26879,8 @@ export interface components {
             reportedIssue?: string;
             /** @description A loaner car is booked for the order. */
             loanerCar?: boolean;
+            /** @description Pickup time promised to the customer; absent when none. */
+            pickupPromisedAt?: string;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -26848,6 +26891,8 @@ export interface components {
             holidays: components["schemas"]["PlannerHolidayDto"][];
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
+            /** @description Per mechanic of the site and local date of the range, independent of the bay filter. */
+            mechanicDays: components["schemas"]["PlannerMechanicDayDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
             /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
@@ -28042,6 +28087,15 @@ export interface components {
             standardAw?: number | null;
             /** @description LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit. */
             isFixedPrice?: boolean;
+            /** @description The line is given away on purpose. */
+            isFreeOfCharge?: boolean;
+            /** @description Fitment note of the parts catalog. */
+            fitmentNotes?: string;
+            /**
+             * Format: date-time
+             * @description When the fitment note was confirmed as checked.
+             */
+            fitmentConfirmedAt?: string;
             /**
              * @description Where the labor time came from (vehicle, general, chosen).
              * @enum {string|null}
@@ -29159,6 +29213,14 @@ export interface components {
             /** @description All line ids of the task in their new order; cancelled lines may be left out. */
             lineIds: string[];
         };
+        SetWorkshopLineFreeOfChargeDto: {
+            /** @description true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing. */
+            freeOfCharge: boolean;
+        };
+        ConfirmWorkshopLineFitmentDto: {
+            /** @description Part number the user saw; refused when it changed meanwhile. */
+            itemNo: string;
+        };
         WorkshopPriceDecisionDto: {
             /** @enum {string} */
             choice: "NEW" | "KEEP";
@@ -29348,6 +29410,8 @@ export interface components {
             laborOperationId?: string;
             /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
             isFixedPrice?: boolean;
+            /** @description New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route. */
+            isFreeOfCharge?: boolean;
             /**
              * Format: uuid
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
@@ -39561,6 +39625,10 @@ export interface components {
             prepared: boolean;
             /** @description Send back as expectedPreparedAt when unticking. */
             preparedAt?: string | null;
+            /** @description Reported issue and planned tasks of the appointment. */
+            occasion: string | null;
+            /** @description Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them. */
+            maybe: boolean;
         };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */
@@ -53935,6 +54003,8 @@ export interface operations {
     WorkshopController_getPlanner: {
         parameters: {
             query: {
+                /** @description Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out. */
+                allDatedUnassigned?: "true";
                 bayId?: string;
                 from: string;
                 to: string;
@@ -55500,6 +55570,60 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_setLineFreeOfCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopLineFreeOfChargeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_confirmLineFitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWorkshopLineFitmentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {

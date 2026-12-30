@@ -39,6 +39,7 @@ export type PayerPriceLine = LinePriceState & {
   linked_line_id: string | null;
   line_kind: string | null;
   is_fixed_price: boolean;
+  free_of_charge: boolean | null;
   cost_bearer: CostBearer | null;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
 };
@@ -74,6 +75,7 @@ export function followsPayer(line: PayerPriceLine): boolean {
     !line.linked_line_id &&
     !line.line_kind?.includes('DEPOSIT') &&
     !line.is_fixed_price &&
+    !line.free_of_charge &&
     line.price_source !== PriceSource.PACKAGE &&
     line.part_execution_status !== WorkshopPartLineExecutionStatus.CANCELLED
   );

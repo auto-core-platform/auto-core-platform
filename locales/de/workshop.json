@@ -1168,6 +1168,12 @@
       "later": "Später",
       "before": "Alt: {{slot}}",
       "after": "Neu: {{slot}}",
+      "pickup": {
+        "question": "Abholung war {{previous}} zugesagt. Neu: {{next}}?",
+        "adopt": "Neue Abholzeit übernehmen",
+        "adopted": "Abholung neu zugesagt: {{time}}",
+        "loadFailed": "Abholzeit konnte nicht geprüft werden."
+      },
       "undo": "Verschieben rückgängig machen",
       "error": "Die Auswahl konnte nicht gespeichert werden.",
       "saved": {
@@ -1230,6 +1236,32 @@
       "closed": "geschlossen",
       "cancel": "Abbrechen",
       "confirm": "Trotzdem planen"
+    },
+    "dayList": {
+      "open": "Tagesliste drucken",
+      "print": "Drucken",
+      "title": "Tagesliste",
+      "back": "Zum Planer",
+      "loading": "Tagesliste wird geladen…",
+      "empty": "Keine Termine an diesem Tag.",
+      "absent": "Abwesend: {{names}}",
+      "nobody": "niemand",
+      "sortLabel": "Sortierung",
+      "sortTime": "Nach Uhrzeit",
+      "sortMechanic": "Nach Mechaniker",
+      "overdue": "Überfällig",
+      "inShop": "In der Werkstatt",
+      "emDash": "—",
+      "columns": {
+        "time": "Uhrzeit",
+        "bay": "Arbeitsplatz",
+        "plate": "Kennzeichen",
+        "vehicle": "Auto",
+        "customer": "Kunde",
+        "concern": "Anlass",
+        "mechanic": "Mechaniker",
+        "pickup": "Abholzeit"
+      }
     }
   },
   "resumeWaitingTasks": {
@@ -3606,6 +3638,15 @@
     "vatReasonPassThrough": "Durchlaufender Posten, ohne Umsatzsteuer",
     "newQtyAria": "Menge der neuen Position",
     "newHoursAria": "Stunden der neuen Position",
+    "lineFree": "kostenlos",
+    "markFree": "Kostenlos",
+    "removeFree": "Kostenlos aufheben",
+    "markFreeAction": "Position kostenlos",
+    "removeFreeAction": "Kostenlos aufheben (Position)",
+    "fitmentNote": "Passung: {{note}}",
+    "confirmFitment": "Passung geprüft",
+    "confirmFitmentAria": "Passung geprüft: {{name}}",
+    "fitmentCheckedOn": "Geprüft am {{date}}",
     "noPrice": "Ohne Preis",
     "belowCost": "Unter Einkaufspreis",
     "newPriceAria": "Einzelpreis der neuen Position",
@@ -4538,6 +4579,7 @@
     "savePdf": "PDF speichern",
     "pdfFailed": "PDF derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "lineFixedPrice": "Festpreis",
+    "lineFree": "kostenlos",
     "lineFreeOfCharge": "Kostenlos",
     "pageTitle": "Kostenvoranschlag",
     "loadFailed": "Der Kostenvoranschlag konnte nicht geladen werden. Bitte versuchen Sie es später erneut.",

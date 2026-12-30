@@ -4,7 +4,7 @@ import { useTyrePrepareEnabled, useTyrePrepareList } from '@/api/tyre-prepare'
 import { DashboardLinkCard } from '@/components/dashboard/DashboardLinkCard'
 import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
-import { countOpen, countUrgentOpen } from '@/features/tyre-prepare/tyre-prepare-model'
+import { countOpen, countUrgentOpen, neededPrepareItems } from '@/features/tyre-prepare/tyre-prepare-model'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -12,7 +12,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 function TyrePrepareDashboardWidgetContent() {
   const { t } = useTranslation('inventory')
   const { data, isLoading, isError, refetch } = useTyrePrepareList(undefined, true, { cardTimeout: true })
-  const items = data?.items ?? []
+  const items = neededPrepareItems(data?.items ?? [])
 
   return (
     <DashboardLinkCard
