@@ -130,8 +130,9 @@ describe('Bank reconciliation: manually recorded transfer (AUT-2913, e2e)', () =
       tenantId: fixture.ownership.tenant_id,
       siteId: fixture.site.id,
     };
-    const matched = await fixture.invoice('RE-LINK-1006');
-    const credit = await fixture.transfer('RE-LINK-1006');
+    // Not the usual 120: a return debit in a later test must not find this payment.
+    const matched = await fixture.invoice('RE-LINK-1006', 140);
+    const credit = await fixture.transfer('RE-LINK-1006', 140);
     const confirmed = await sendWhileIssueHoldsSite(scope, () =>
       confirm(credit.id, matched.id),
     );
