@@ -34,8 +34,8 @@ import {
   nextCursor,
   physicalDirection,
   resolveReceivablesSort,
+  sortKind,
   type CursorBinding,
-  type ReceivablesSort,
   type SortDirection,
 } from './receivables-keyset.js';
 import {
@@ -141,9 +141,6 @@ function splitPage<T>(
     nextCursor: hasNextPage && last ? cursorFor(last) : null,
   };
 }
-
-const sortKind = (sort: ReceivablesSort): 'date' | 'amount' =>
-  sort.field === 'outstanding' ? 'amount' : 'date';
 
 function toFilter(query: ReceivablesFilterQueryDto): ReceivablesFilter {
   return {
@@ -260,15 +257,24 @@ export class ReceivablesService {
       sort.field,
       sort.direction,
     );
-    const kind = sortKind(sort);
+    const kind = sortKind(sort.field);
     const after = decodeKeyset(query.cursor, binding, kind);
     const balances = listableBalances(
       await loadOpenBalances(this.prisma, context),
       context.filter.creditOnly,
     );
+    // Names are only needed for every row when they order the list.
+    const customers =
+      sort.field === 'customer'
+        ? await loadCustomerLabels(this.prisma, scope.tenantId, [
+            ...new Set(balances.map((balance) => balance.customerId)),
+          ])
+        : undefined;
+    const sortValue = (item: OpenBalance) =>
+      itemSortValue(sort, item, customers);
     const rows = keysetPage(
       balances,
-      (item) => ({ value: itemSortValue(sort, item), id: item.id }),
+      (item) => ({ value: sortValue(item), id: item.id }),
       kind,
       physicalDirection(sort),
       after,
@@ -279,7 +285,7 @@ export class ReceivablesService {
       hasNextPage,
       nextCursor: next,
     } = splitPage(rows, limit, (last) =>
-      nextCursor(binding, itemSortValue(sort, last), last.id),
+      nextCursor(binding, sortValue(last), last.id),
     );
     const items = await this.rowItems(scope, context.today, page);
     return {
@@ -408,7 +414,7 @@ export class ReceivablesService {
     const rows = keysetPage(
       balances,
       (item) => ({ value: itemSortValue(sort, item), id: item.id }),
-      sortKind(sort),
+      sortKind(sort.field),
       physicalDirection(sort),
       null,
       balances.length,

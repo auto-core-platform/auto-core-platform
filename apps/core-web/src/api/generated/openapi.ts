@@ -50491,7 +50491,7 @@ export interface operations {
                 search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
-                sortField?: "dueDate" | "daysOverdue" | "outstanding";
+                sortField?: "dueDate" | "daysOverdue" | "outstanding" | "invoiceNumber" | "customer";
             };
             header?: never;
             path?: never;

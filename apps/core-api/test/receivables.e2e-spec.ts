@@ -27,6 +27,7 @@ type Row = {
   id: string;
   invoiceNumber: string;
   customerId: string;
+  customerName: string;
   outstanding: string;
   daysOverdue: number;
   bucket: string;
@@ -215,11 +216,16 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('AUT-2640 lastPaymentDate uses the value date of a manual transfer, not the day it was recorded', async () => {
-    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-TRANSFER' });
+    const invoice = await createInvoice({
+      gross: 1000,
+      number: 'RE-RCV-TRANSFER',
+    });
     await pay(invoice.id, 300, PaymentStatus.SETTLED, {
       transfer_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
     });
-    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-TRANSFER');
+    const row = (await rows()).find(
+      (r) => r.invoiceNumber === 'RE-RCV-TRANSFER',
+    );
     expect(row).toMatchObject({ lastPaymentDate: offsetDay(40) });
   });
 
@@ -477,7 +483,13 @@ describe('Receivables API (e2e)', () => {
   });
 
   it('keeps cursor paging stable for every sort and rejects a cursor from another filter', async () => {
-    for (const sortField of ['dueDate', 'daysOverdue', 'outstanding']) {
+    for (const sortField of [
+      'dueDate',
+      'daysOverdue',
+      'outstanding',
+      'invoiceNumber',
+      'customer',
+    ]) {
       for (const sortDirection of ['asc', 'desc']) {
         const all = await rows({ sortField, sortDirection });
         const walked: string[] = [];
@@ -502,6 +514,38 @@ describe('Receivables API (e2e)', () => {
       cursor: first.body.meta.nextCursor,
     }).expect(400);
     await get('', { sortField: 'customerName' }).expect(400);
+  });
+
+  it('AUT-4212 sorts by invoice number and by customer name across pages', async () => {
+    const text = new Intl.Collator('de-AT', { numeric: true });
+    const named = (values: string[], direction: string) => {
+      const sorted = [...values].sort((a, b) => text.compare(a, b));
+      return direction === 'asc' ? sorted : sorted.reverse();
+    };
+    await createInvoice({ number: 'RE-SORT-9' });
+    await createInvoice({
+      number: 'RE-SORT-10',
+      customerId: companyCustomerId,
+    });
+    for (const sortDirection of ['asc', 'desc']) {
+      const byNumber = await rows({
+        sortField: 'invoiceNumber',
+        sortDirection,
+      });
+      const numbers = byNumber.map((r) => r.invoiceNumber);
+      expect(numbers).toEqual(named(numbers, sortDirection));
+
+      const byCustomer = await rows({ sortField: 'customer', sortDirection });
+      const names = byCustomer.map((r) => r.customerName);
+      expect(new Set(names).size).toBeGreaterThan(1);
+      expect(names).toEqual(named(names, sortDirection));
+    }
+    const numbers = (await rows({ sortField: 'invoiceNumber' })).map(
+      (r) => r.invoiceNumber,
+    );
+    expect(numbers.indexOf('RE-SORT-9')).toBeLessThan(
+      numbers.indexOf('RE-SORT-10'),
+    );
   });
 
   it('filters by customer type, customer and due range', async () => {

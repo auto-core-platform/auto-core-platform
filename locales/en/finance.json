@@ -2677,7 +2677,11 @@
       "oldestDue": "Oldest due date",
       "invoiceCount": "Invoices",
       "bucket": "Age",
-      "dunning": "Dunning"
+      "dunning": "Dunning",
+      "invoiceDate": "Invoice date",
+      "gross": "Invoice amount",
+      "paid": "Paid",
+      "lastPaymentDate": "Last payment"
     },
     "flags": {
       "underReview": "Payment under review",
@@ -2742,7 +2746,8 @@
       "offsetDescription": "Offset {{amount}} of credit against this invoice.",
       "offsetDone": "Credit offset.",
       "offsetFailed": "Could not offset."
-    }
+    },
+    "ofGross": "of {{amount}}"
   },
   "customerCredit": {
     "label": "Customer credit",
