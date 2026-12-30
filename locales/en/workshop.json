@@ -241,7 +241,12 @@
     "treadHigh": "Over 12 mm: please check",
     "unevenWear": "Uneven wear",
     "footnote": "Rated by the lowest measured tread depth per wheel.",
-    "changeDetails": "change"
+    "changeDetails": "change",
+    "seasonMismatch": {
+      "title": "Season differs",
+      "useSet": "Save as {{season}}",
+      "keep": "Keep wheel season"
+    }
   },
   "board": {
     "title": "Workshop Board",

@@ -1,3 +1,4 @@
+import { confirmsSeasonMismatch } from '@/features/tyre-report/wheel-season'
 import { generateId } from '@/lib/id'
 import type { components } from '@/api/generated/openapi'
 import type { Customer } from '@/api/types'
@@ -142,6 +143,7 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 
@@ -150,6 +152,7 @@ export function buildCheckInBody(draft: EinlagernDraft, measurement: components[
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 

@@ -1,3 +1,4 @@
+import { axleValue } from '../../../tyre-storage/tyre-set-wheel-summary.js';
 import { Injectable } from '@nestjs/common';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import type { CreateTyreWheelDto } from '../../../tyre-measurement/tyre-measurement.dto.js';
@@ -130,9 +131,9 @@ function wheelOf(
     position: reading.position,
     treadMiddleMm: reading.profileDepth,
     season: set.season,
-    brand: set.brand,
-    model: set.model,
-    size: set.dimension,
+    brand: axleValue(set.brand, reading.position),
+    model: axleValue(set.model, reading.position),
+    size: axleValue(set.dimension, reading.position),
     dot: dot && isValidDot(dot, now) ? dot : null,
     damages: reading.damages,
   };

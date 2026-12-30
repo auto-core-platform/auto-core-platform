@@ -4,6 +4,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 import { TyreLabelQr } from '@/features/tyre-qr/TyreLabelQr'
+import { axleSpecLine } from './tyre-axle-spec'
 
 // Chromium does not know the page size keyword "A6", so the size is in millimetres.
 // The tag is a direct child of <body>: hiding its siblings removes the app shell and its offset.
@@ -102,6 +103,7 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
   const showsStorage = tyreSet.status === 'IN_STORAGE'
 
   const slots = wheelSlots(tyreSet.tyreCount)
+  const spec = axleSpecLine(tyreSet, t) ?? ([tyreSet.brand, tyreSet.dimension].filter(Boolean).join(' ') || null)
 
   return createPortal(
     <div className="tyre-set-print-tag">
@@ -118,7 +120,7 @@ export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSe
                   total: slots.length,
                 })}
           </p>
-          {tyreSet.dimension ? <p className="text-lg font-semibold">{tyreSet.dimension}</p> : null}
+          {spec ? <p className="text-lg font-semibold">{spec}</p> : null}
           {tyreSet.customerName ? <p className="print-clamp text-lg font-semibold">{tyreSet.customerName}</p> : null}
           {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
           <p className="print-clamp font-medium">{tyreSet.label}</p>

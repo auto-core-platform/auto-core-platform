@@ -1,4 +1,5 @@
 import { serializeField, serializeGroup } from '../soap/soap-response.js';
+import { axleValue } from '../../../tyre-storage/tyre-set-wheel-summary.js';
 import { parseTyreDimension } from './depot-dimension.js';
 import { DEPOT_VALUE_LISTS, rimTypeLabel } from './depot-values.js';
 import type { DepotOrderView, DepotWheelView } from './depot-view.js';
@@ -22,13 +23,14 @@ function wheel(name: 'Left' | 'Right', view: DepotWheelView): string {
   ]);
 }
 
-/** A set carries one specification, so both axles report it. */
+/** Each axle reports its own specification; most sets have one for both. */
 function axle(
   order: DepotOrderView,
+  position: 'FL' | 'RL',
   left: DepotWheelView,
   right: DepotWheelView,
 ) {
-  const dimension = parseTyreDimension(order.dimension);
+  const dimension = parseTyreDimension(axleValue(order.dimension, position));
   return [
     wheel('Left', left),
     wheel('Right', right),
@@ -36,8 +38,8 @@ function axle(
       ...optional('Width', dimension?.width),
       ...optional('WidthHeightRatio', dimension?.ratio),
       ...optional('Diameter', dimension?.diameter),
-      serializeField('Manufacturer', order.brand ?? ''),
-      serializeField('Model', order.model ?? ''),
+      serializeField('Manufacturer', axleValue(order.brand, position) ?? ''),
+      serializeField('Model', axleValue(order.model, position) ?? ''),
       ...optional('LoadCapacity', dimension?.loadCapacity),
       serializeField('SpeedIndex', dimension?.speedIndex ?? ''),
       serializeField('Type', ''),
@@ -54,8 +56,8 @@ function axle(
 function wheelSet(order: DepotOrderView): string {
   const { FL, FR, RL, RR } = order.wheels;
   return serializeGroup('Wheels', [
-    serializeGroup('Front', axle(order, FL, FR)),
-    serializeGroup('Back', axle(order, RL, RR)),
+    serializeGroup('Front', axle(order, 'FL', FL, FR)),
+    serializeGroup('Back', axle(order, 'RL', RL, RR)),
     serializeField('AllowDivergentAxleSpecifications', 'false'),
     serializeField('AdditionalDamageNotes', order.damageNotes),
     ...Object.entries(DEPOT_VALUE_LISTS).map(([name, values]) =>

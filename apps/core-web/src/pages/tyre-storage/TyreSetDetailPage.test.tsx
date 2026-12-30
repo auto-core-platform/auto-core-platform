@@ -112,6 +112,27 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText(deEnums.tyreSetStatus.NEW)).toBeVisible()
   })
 
+  it('AUT-4181: names both axles in the head and on every print label', async () => {
+    Object.assign(state.tyreSet, { brand: 'Conti · Michelin', dimension: '205/55 R16 · 225/50 R17' })
+    renderPage()
+    const line = 'VA Conti 205/55 R16 · HA Michelin 225/50 R17'
+    expect(await screen.findByTestId('tyre-set-axle-spec')).toHaveTextContent(line)
+    const labels = [...document.querySelectorAll('.tyre-set-print-label')]
+    expect(labels).toHaveLength(4)
+    for (const label of labels) expect(label).toHaveTextContent(line)
+    expect(screen.getByTestId('tyre-set-recorded-data')).toHaveTextContent('VA 205/55 R16 · HA 225/50 R17')
+    expect(screen.queryByTestId('tyre-set-season-mismatch')).not.toBeInTheDocument()
+  })
+
+  it('AUT-4181: points at a wheel whose season differs from the set', async () => {
+    state.tyreSet.latestMeasurement = {
+      ...measurement,
+      wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: wheel.position === 'RL' ? 'SUMMER' : 'WINTER' })),
+    }
+    renderPage()
+    expect(await screen.findByTestId('tyre-set-season-mismatch')).toHaveTextContent('Abweichende Saison – HL: Sommer')
+  })
+
   it('renders the latest evaluated measurement instead of the empty state', async () => {
     state.tyreSet.latestMeasurement = measurement
     renderPage()
