@@ -42,7 +42,7 @@ import {
 } from '../bill-utils'
 import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
-import { billPostFlags } from '../post-rounding'
+import { billPostFlags, type BillPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import { autoUploadPages } from '../document-file'
 import { useBillDocumentDraft } from './useBillDocumentDraft'
@@ -520,6 +520,8 @@ export async function executePostPurchaseBill(params: {
   documentTotal: string
   acknowledgeTotalDifference: boolean
   roundToDocumentTotal?: boolean
+  /** AUT-4302: why a bill is posted although it does not match its e-invoice. */
+  totalDifferenceReason?: string
   /** AUT-4594: the choice per difference of the post dialog. */
   differences?: DifferenceChoice[]
   lines: BillLine[]
@@ -531,6 +533,7 @@ export async function executePostPurchaseBill(params: {
       id: string
       acknowledgeTotalDifference: boolean
       roundToDocumentTotal?: boolean
+      totalDifferenceReason?: string
       differences?: DifferenceChoice[]
     }) => Promise<PurchaseInvoice>
   }
@@ -567,6 +570,7 @@ export async function executePostPurchaseBill(params: {
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
       ...(params.roundToDocumentTotal ? { roundToDocumentTotal: true } : {}),
+      ...(params.totalDifferenceReason ? { totalDifferenceReason: params.totalDifferenceReason } : {}),
       ...(params.differences?.length ? { differences: params.differences } : {}),
     })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
@@ -1051,12 +1055,16 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     })
   }
 
-  const handlePost = (differences?: DifferenceChoice[], after?: 'next') => {
+  const handlePost = (
+    differences?: DifferenceChoice[],
+    after?: 'next',
+    flags: BillPostFlags = billPostFlags(params.totalDifference),
+  ) => {
     if (!params.isEdit || !params.initialId || isPosting) return
     return executePostPurchaseBill({
       ...params.fields,
       initialId: params.initialId,
-      ...billPostFlags(params.totalDifference),
+      ...flags,
       differences,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
@@ -1082,6 +1090,12 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   const isPostLocked = [isPosting, postMutation.isPending, isCreating].some(Boolean)
 
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill }
+}
+
+/** The total to compare with: the one of the received e-invoice (AUT-4302), else the one typed from the paper. */
+function comparedTotal(initialData: PurchaseInvoice | undefined, documentTotal: string): string {
+  const fileTotal = initialData?.e_invoice?.file_total
+  return fileTotal ? formatDocumentTotalInput(fileTotal) : documentTotal
 }
 
 /** The bill's totals and their difference to the paper total. */
@@ -1174,7 +1188,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
+  const { totals, totalDifference } = useBillTotals(
+    serverInvoice,
+    linesManager.lines,
+    comparedTotal(initialData, documentTotal),
+  )
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, isDueDateTyped, skonto } = useBillPaymentTerms({
     savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,
@@ -1186,7 +1204,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     grossTotal: totals?.grandTotal ?? 0,
   })
 
+  // Supplier, number, company and total come from the received e-invoice and stay as they are (AUT-4302).
+  const isEInvoice = Boolean(initialData?.supplier_e_invoice_receipt_id)
+
   const applyVendorChange = (nextVendorId: string) => {
+    if (isEInvoice) return
     setVendorId(nextVendorId)
     linesManager.setLines([])
     quickEntry.clearQuickEntry()
@@ -1223,6 +1245,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   return {
     isEdit,
+    isEInvoice,
     initialData,
     conflict,
     taxPolicy,

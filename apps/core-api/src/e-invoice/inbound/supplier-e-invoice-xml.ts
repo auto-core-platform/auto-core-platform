@@ -226,9 +226,32 @@ export function textOf(node: unknown, maxLength = 500): string | null {
   const raw = typeof node === 'string' ? node : child(node, '#text');
   if (typeof raw !== 'string') return null;
   const text = raw.replace(/[\p{Cc}\s]+/gu, ' ').trim();
-  return text ? text.slice(0, maxLength) : null;
+  // Never keep half of a character: PostgreSQL refuses a lone surrogate.
+  return text.slice(0, maxLength).replace(/[\ud800-\udbff]$/, '') || null;
 }
 
 export function attributeOf(node: unknown, name: string): string | null {
   return textOf(child(node, `@${name}`));
+}
+
+/** A decimal with at most two decimals, or null for anything else. */
+export function amountOf(node: unknown): string | null {
+  const value = textOf(node);
+  return value && /^-?\d{1,13}(?:\.\d{1,2})?$/.test(value) ? value : null;
+}
+
+/** Format 102 is YYYYMMDD, the only one EN 16931 allows. */
+export function ciiDateOf(node: unknown): string | null {
+  if (attributeOf(node, 'format') !== '102') return null;
+  const match = /^(\d{4})(\d{2})(\d{2})$/.exec(textOf(node) ?? '');
+  return calendarDate(match ? match.slice(1).join('-') : null);
+}
+
+/** YYYY-MM-DD, or null for anything that is no day of the calendar. The database has no year 0. */
+export function calendarDate(value: string | null): string | null {
+  if (!value || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const day = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
+    ? value
+    : null;
 }

@@ -11,6 +11,8 @@ import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
 import { BillDocumentLeaveGuard, PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
+import { hasFileLines, openAssignmentCount } from './e-invoice/line-assignment'
+import { PurchaseBillEInvoiceCard } from './e-invoice/PurchaseBillEInvoiceCard'
 import { usePurchaseBillAutoCreate } from './hooks/usePurchaseBillAutoCreate'
 import { useInitialBillFocus } from './hooks/useBillKeyboardFlow'
 import { usePurchaseBillForm } from './hooks/usePurchaseBillForm'
@@ -38,15 +40,27 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
           <div className="bg-card rounded-lg border p-6 space-y-6">
             <PurchaseBillHeaderFields form={form} />
             {form.initialData ? (
-              <PurchaseBillLegalEntityAssign invoiceId={form.initialData.id} legalEntityId={form.initialData.legal_entity_id ?? null} />
+              <PurchaseBillLegalEntityAssign
+                invoiceId={form.initialData.id}
+                legalEntityId={form.initialData.legal_entity_id ?? null}
+                locked={form.isEInvoice}
+              />
             ) : (
               <PurchaseBillLegalEntityField />
             )}
-            <PurchaseBillReceiptPicker form={form} />
+            {/* Lines of an e-invoice get their order line one by one (AUT-4302). */}
+            {!hasFileLines(form.lines) && <PurchaseBillReceiptPicker form={form} />}
             <PurchaseBillForeignLines form={form} />
             <PurchaseBillLineItemEditor form={form} />
           </div>
-          <aside className="xl:sticky xl:top-4 xl:self-start">
+          <aside className="space-y-6 xl:sticky xl:top-4 xl:self-start">
+            {form.initialData && (
+              <PurchaseBillEInvoiceCard
+                invoice={form.initialData}
+                openLines={openAssignmentCount(form.lines)}
+                ourTotal={form.totals?.grandTotal}
+              />
+            )}
             {form.initialData ? (
               <PurchaseBillDocumentPanel
                 invoice={form.initialData}

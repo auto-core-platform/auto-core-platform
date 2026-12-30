@@ -24,6 +24,10 @@ export interface BillLine {
   exportTaxRate?: 19 | 7 | null
   /** AUT-3274: unset follows the supplier default; null is "no cost type". */
   costType?: PurchaseCostType | null
+  /** AUT-4302: line of the received e-invoice this line was made from. */
+  eInvoiceLineNo?: number
+  /** AUT-4302: the order line, or none, must still be chosen before posting. */
+  assignmentOpen?: boolean
 }
 
 export interface ReceiptSummary {

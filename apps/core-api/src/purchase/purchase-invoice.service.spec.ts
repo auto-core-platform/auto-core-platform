@@ -45,7 +45,9 @@ describe('PurchaseInvoiceService', () => {
       purchaseOrderItem: {
         findMany: jest.fn(),
         updateMany: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
       },
+      supplierEInvoiceReceipt: { findFirst: jest.fn() },
       purchaseInvoice: {
         create: jest.fn(),
         findFirst: jest.fn(),
@@ -248,6 +250,30 @@ describe('PurchaseInvoiceService', () => {
       await service.getUnbilledReceipts('vendor-1', 'inv-1');
 
       expect(orderWhere()).toEqual({ vendor_id: 'vendor-1' });
+      // Without an e-invoice orders of every site stay on offer.
+      expect(
+        mockPrisma.purchaseOrderItem.findMany.mock.calls[0][0].where,
+      ).not.toHaveProperty('AND');
+    });
+
+    it('WHEN a bill has an e-invoice THEN only its own lines and orders of the sites of the caller are offered (AUT-4302)', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: 'le-bill',
+        supplier_e_invoice_receipt_id: 'receipt-1',
+      });
+
+      await service.getUnbilledReceipts('vendor-1', 'inv-1');
+
+      const { where } = mockPrisma.purchaseOrderItem.findMany.mock.calls[0][0];
+      // An order without a site matches no list of sites.
+      expect(where.AND).toEqual({
+        OR: [
+          { purchase_order: { site_id: { in: ['site-1'] } } },
+          {
+            purchase_invoice_lines: { some: { purchase_invoice_id: 'inv-1' } },
+          },
+        ],
+      });
     });
 
     it('WHEN an order is given THEN its site decides, else the active site', async () => {
@@ -306,6 +332,7 @@ describe('PurchaseInvoiceService', () => {
       async (status) => {
         billWith(status);
         jest.spyOn(service, 'findOne').mockImplementation(jest.fn());
+        mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
 
         await service.assignLegalEntity('inv-1', 'le-a');
 
@@ -1316,6 +1343,8 @@ describe('PurchaseInvoiceService', () => {
         undefined,
         false,
         'user-1',
+        expect.any(Date),
+        undefined,
       );
       // One event per mutation comes from the Prisma realtime extension (AUT-2508): the service emits none itself.
       expect(mockRealtime.emitEntityUpdated).not.toHaveBeenCalled();
@@ -1333,6 +1362,8 @@ describe('PurchaseInvoiceService', () => {
         undefined,
         false,
         'user-1',
+        expect.any(Date),
+        undefined,
       );
     });
 

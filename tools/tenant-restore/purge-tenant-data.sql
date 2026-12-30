@@ -124,7 +124,6 @@ VALUES
   ('parts_price_rules'),
   ('parts_requisitions'),
   ('privacy_declaration_templates'),
-  ('purchase_invoices'),
   ('scanner_installations'),
   ('scanner_user_links'),
   ('sites'),
@@ -164,7 +163,6 @@ VALUES
   ('inspection_source_connections'),
   ('inspection_support_events'),
   ('inspector_evidence_revisions'),
-  ('inventory_revaluations'),
   ('inventory_valuations'),
   ('labor_fitments'),
   ('labor_package_versions'),
@@ -173,6 +171,7 @@ VALUES
   ('parts_price_list_items'),
   ('parts_requisition_lines'),
   ('privacy_declaration_template_versions'),
+  ('purchase_invoices'),
   ('purchase_orders'),
   ('scanner_request_logs'),
   ('scanner_writes'),
@@ -202,6 +201,7 @@ VALUES
   ('import_job_rows'),
   ('inspection_device_evidence'),
   ('inventory_counts'),
+  ('inventory_revaluations'),
   ('inventory_stocks'),
   ('labor_package_items'),
   ('part_cancellations'),
@@ -919,6 +919,7 @@ VALUES
   ('purchase_invoice_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'purchase_invoices', 'tenant_id,reverses_invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('purchase_invoices', 'supplier_e_invoice_receipts', 'tenant_id,supplier_e_invoice_receipt_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('purchase_invoices', 'users', 'cancelled_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('purchase_invoices', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1943,6 +1944,8 @@ DELETE FROM public."labor_package_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_stocks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_revaluations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_counts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_device_evidence"
@@ -2001,6 +2004,8 @@ DELETE FROM public."scanner_request_logs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."purchase_invoices"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."privacy_declaration_template_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_requisition_lines"
@@ -2016,8 +2021,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_fitments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_valuations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."inventory_revaluations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspector_evidence_revisions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -2096,8 +2099,6 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_user_links"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."scanner_installations"
-WHERE "tenant_id" = current_setting('app.target_tenant_id');
-DELETE FROM public."purchase_invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."privacy_declaration_templates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

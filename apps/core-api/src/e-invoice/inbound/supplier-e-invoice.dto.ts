@@ -1,6 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { SupplierEInvoiceStatus } from '@prisma/client';
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  PurchaseInvoiceStatus,
+  PurchaseTaxCode,
+  SupplierEInvoiceStatus,
+} from '@prisma/client';
+import {
+  IsArray,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import {
+  LINE_MATCH_REASONS,
+  type LineMatchReason,
+} from './supplier-e-invoice-match.js';
+import {
+  CONFIRM_CODES,
+  type ConfirmCode,
+} from './supplier-e-invoice-relations.js';
 import { SUPPLIER_E_INVOICE_FINDING_CODES } from './supplier-e-invoice-rules.js';
 
 export class UploadSupplierEInvoicesDto {
@@ -9,6 +28,61 @@ export class UploadSupplierEInvoicesDto {
   @IsNotEmpty()
   @MaxLength(64)
   legalEntityId!: string;
+}
+
+export class SupplierEInvoiceListQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({ description: 'Default 50, at most 100.' })
+  @IsOptional()
+  @IsString()
+  limit?: string;
+}
+
+export class SupplierEInvoiceDetailQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Vendor for the warnings and confirmations, instead of the suggested one.',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  vendorId?: string;
+}
+
+export class CreateSupplierEInvoiceDraftDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  vendorId!: string;
+
+  @ApiPropertyOptional({
+    enum: CONFIRM_CODES,
+    isArray: true,
+    description: 'Warnings that the person has confirmed.',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsIn(CONFIRM_CODES, { each: true })
+  confirm?: ConfirmCode[];
+}
+
+export class AttachSupplierEInvoiceDto extends CreateSupplierEInvoiceDraftDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  purchaseInvoiceId!: string;
+}
+
+export class SupplierEInvoiceBillRefDto {
+  @ApiProperty()
+  purchaseInvoiceId!: string;
 }
 
 export class SupplierEInvoiceUploaderDto {
@@ -63,7 +137,8 @@ export class SupplierEInvoiceFindingDto {
   severity!: 'error' | 'warning';
 
   @ApiPropertyOptional({
-    description: 'Rule of the validator, for RULE_FAILED.',
+    description:
+      'Rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED.',
   })
   ruleId?: string;
 
@@ -106,6 +181,56 @@ export class SupplierEInvoiceValidationDto {
 
   @ApiProperty()
   checkedAt!: string;
+}
+
+export class SupplierEInvoiceSellerMismatchDto {
+  @ApiProperty()
+  fileVatId!: string;
+
+  @ApiProperty()
+  vendorVatId!: string;
+}
+
+export class SupplierEInvoiceBankMismatchDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Stored IBAN of the vendor, masked; null = none stored.',
+  })
+  vendorIban!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'IBANs in the file that are not the stored one, masked.',
+  })
+  unknownIbans!: string[];
+}
+
+/** Active bill of the same seller with the number of the file. */
+export class SupplierEInvoiceExistingBillDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  vendorId!: string;
+
+  @ApiProperty()
+  vendorName!: string;
+
+  @ApiProperty()
+  vendorInvoiceNumber!: string;
+
+  @ApiProperty({ enum: Object.values(PurchaseInvoiceStatus) })
+  status!: PurchaseInvoiceStatus;
+
+  @ApiProperty({ example: '2027-01-15' })
+  invoiceDate!: string;
+
+  @ApiProperty({ example: '119.00' })
+  totalAmount!: string;
+
+  @ApiProperty({ description: 'False when the file does not fit this bill.' })
+  attachable!: boolean;
 }
 
 export class SupplierEInvoiceReceiptDto {
@@ -159,6 +284,161 @@ export class SupplierEInvoiceReceiptDto {
 
   @ApiProperty({ type: [SupplierEInvoiceValidationDto] })
   validations!: SupplierEInvoiceValidationDto[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The active purchase bill of this file.',
+  })
+  purchaseInvoiceId!: string | null;
+
+  @ApiProperty({ description: 'False when the lines were not read yet.' })
+  hasContent!: boolean;
+
+  @ApiProperty({ enum: ['ONE', 'NONE', 'SEVERAL'] })
+  vendorSuggestion!: 'ONE' | 'NONE' | 'SEVERAL';
+
+  @ApiProperty({ type: String, nullable: true })
+  suggestedVendorId!: string | null;
+
+  @ApiProperty({
+    type: () => SupplierEInvoiceSellerMismatchDto,
+    nullable: true,
+  })
+  sellerMismatch!: SupplierEInvoiceSellerMismatchDto | null;
+
+  @ApiProperty({ type: () => SupplierEInvoiceBankMismatchDto, nullable: true })
+  bankMismatch!: SupplierEInvoiceBankMismatchDto | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '0.00' })
+  prepaidAmount!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '119.00' })
+  payableAmount!: string | null;
+
+  @ApiProperty({ type: () => SupplierEInvoiceExistingBillDto, nullable: true })
+  existingBill!: SupplierEInvoiceExistingBillDto | null;
+
+  @ApiProperty({
+    enum: CONFIRM_CODES,
+    isArray: true,
+    description: 'What a new draft needs confirmed.',
+  })
+  draftConfirmations!: ConfirmCode[];
+
+  @ApiProperty({
+    enum: CONFIRM_CODES,
+    isArray: true,
+    description: 'What attaching to the existing bill needs confirmed.',
+  })
+  attachConfirmations!: ConfirmCode[];
+}
+
+export class SupplierEInvoiceListItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: Object.values(SupplierEInvoiceStatus) })
+  status!: SupplierEInvoiceStatus;
+
+  @ApiProperty()
+  filename!: string;
+
+  @ApiProperty()
+  receivedAt!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  sellerName!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  invoiceNumber!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2027-01-15' })
+  issueDate!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '119.00' })
+  grandTotal!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'EUR' })
+  currency!: string | null;
+
+  @ApiProperty()
+  legalEntityId!: string;
+
+  @ApiProperty({ type: [String] })
+  findingCodes!: string[];
+}
+
+export class SupplierEInvoiceListDto {
+  @ApiProperty({ type: [SupplierEInvoiceListItemDto] })
+  items!: SupplierEInvoiceListItemDto[];
+
+  @ApiProperty({ type: String, nullable: true })
+  nextCursor!: string | null;
+}
+
+export class SupplierEInvoiceTaxDifferenceDto {
+  @ApiProperty({ enum: Object.values(PurchaseTaxCode) })
+  fileCode!: PurchaseTaxCode;
+
+  @ApiProperty({ example: '19' })
+  fileRate!: string;
+
+  @ApiProperty({ enum: Object.values(PurchaseTaxCode) })
+  expectedCode!: PurchaseTaxCode;
+
+  @ApiProperty({ example: '20' })
+  expectedRate!: string;
+}
+
+export class SupplierEInvoiceComparisonLineDto {
+  @ApiProperty({ description: 'The `e_invoice_line_no` of the bill line.' })
+  lineNo!: number;
+
+  @ApiProperty({
+    type: String,
+    enum: LINE_MATCH_REASONS,
+    nullable: true,
+    description: 'Why no order line was chosen.',
+  })
+  reason!: LineMatchReason | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Order lines to choose from, for an open line.',
+  })
+  candidateItemIds!: string[];
+
+  @ApiProperty({ type: String, nullable: true })
+  fileQuantity!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'H87' })
+  fileUnitCode!: string | null;
+
+  @ApiProperty({ example: '100.00' })
+  fileNetAmount!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Received and not on another bill, in the unit of the order.',
+  })
+  deliveredQuantity!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  orderedUnitPrice!: string | null;
+
+  @ApiProperty({
+    type: () => SupplierEInvoiceTaxDifferenceDto,
+    nullable: true,
+    description: 'Null when the file has the usual tax of this vendor.',
+  })
+  tax!: SupplierEInvoiceTaxDifferenceDto | null;
+}
+
+export class SupplierEInvoiceComparisonDto {
+  @ApiProperty({ type: [SupplierEInvoiceComparisonLineDto] })
+  lines!: SupplierEInvoiceComparisonLineDto[];
 }
 
 export class SupplierEInvoiceUploadResultDto {

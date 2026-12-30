@@ -44,18 +44,25 @@ describe('purchase invoice role matrix (AUT-1521, AUT-3257)', () => {
     },
   );
 
-  it.each(['post', 'pay', 'assignLegalEntity'])('keeps DEMO out of %s', (handler) => {
-    expect(legacyRoles(handler)).not.toContain('DEMO');
-  });
+  it.each(['post', 'pay', 'assignLegalEntity'])(
+    'keeps DEMO out of %s',
+    (handler) => {
+      expect(legacyRoles(handler)).not.toContain('DEMO');
+    },
+  );
 
   it.each([
     ['upload', 'create'],
     ['validate', 'create'],
+    ['createDraft', 'create'],
+    ['attach', 'update'],
+    ['findAll', 'findAll'],
     ['findOne', 'findOne'],
+    ['getComparison', 'findOne'],
     ['getOriginal', 'findOne'],
     ['getXml', 'findOne'],
   ])(
-    'gives %s of a received e-invoice the rights of %s (AUT-4301)',
+    'gives %s of a received e-invoice the rights of %s (AUT-4301, AUT-4302)',
     (handler, purchaseHandler) => {
       expect(OPERATION_TABLE[`SupplierEInvoiceController.${handler}`]).toEqual(
         OPERATION_TABLE[`PurchaseInvoiceController.${purchaseHandler}`],

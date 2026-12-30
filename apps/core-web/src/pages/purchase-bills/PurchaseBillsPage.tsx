@@ -40,6 +40,10 @@ import { activeSummaryTile, PurchaseBillSummaryBar, type PurchaseBillSummaryKey 
 import { PurchaseBillDueBadge } from './PurchaseBillDueBadge'
 import { DueCsvValues, TotalCsvValues } from './purchase-bill-csv'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+import { useReviewParam } from '@/features/purchase-bills/e-invoice/review-param'
+import { SupplierEInvoiceReviewDialog } from '@/features/purchase-bills/e-invoice/SupplierEInvoiceReviewDialog'
+import { EInvoiceReviewChip, SupplierEInvoiceReviewList } from '@/features/purchase-bills/e-invoice/SupplierEInvoiceReviewList'
+import { SupplierEInvoiceUploadButton } from '@/features/purchase-bills/e-invoice/SupplierEInvoiceUploadButton'
 
 function withColumnFilter(previous: ColumnFiltersState, id: string, value: string | undefined): ColumnFiltersState {
     const rest = previous.filter((filter) => filter.id !== id)
@@ -72,13 +76,22 @@ export default function PurchaseBillsPage() {
         const next = activeTile === key ? undefined : key
         tableState.setColumnFilters((previous) =>
             withColumnFilter(
-                withColumnFilter(previous, 'status', next ? 'POSTED' : undefined),
+                withColumnFilter(withColumnFilter(previous, 'eInvoice', undefined), 'status', next ? 'POSTED' : undefined),
                 'due',
                 next === 'open' ? undefined : next,
             ),
         )
     }
     const data = list.bills
+    const review = useReviewParam()
+    // Applied value of the chip "E-Rechnung prüfen" (`filter_eInvoice`): received files instead of bills (AUT-4302).
+    const isReviewing = queryParams.filters.some((filter) => filter.field === 'eInvoice' && filter.value === 'review')
+    const reviewChip = (
+        <EInvoiceReviewChip
+            active={isReviewing}
+            onChange={(active) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'eInvoice', active ? 'review' : undefined))}
+        />
+    )
     const [deleteTarget, setDeleteTarget] = useState<PurchaseBillDeleteTarget | null>(null)
 
     const columns: ColumnDef<PurchaseInvoice>[] = useMemo(() => [
@@ -232,11 +245,14 @@ export default function PurchaseBillsPage() {
                     <ListSiteScopeNote />
                 </div>
                 {canCreate && (
-                    <Button asChild>
-                        <Link to="/purchase-bills/new">
-                            <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
-                        </Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <SupplierEInvoiceUploadButton />
+                        <Button asChild>
+                            <Link to="/purchase-bills/new">
+                                <Plus className="mr-2 h-4 w-4" /> {t('purchaseBills.list.create')}
+                            </Link>
+                        </Button>
+                    </div>
                 )}
             </div>
 
@@ -247,52 +263,62 @@ export default function PurchaseBillsPage() {
                 onSelect={selectSummaryTile}
             />
 
-            <DataTable
-                columns={columns}
-                data={data}
-                saveViewTitle={t('purchaseBills.list.saveViewTitle')}
-                dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
-                {...list.tableProps}
-                toolbarFilters={
-                    <div className="flex flex-wrap items-center gap-2">
-                        <DataTableStatusQuickFilter
-                            statuses={PURCHASE_INVOICE_STATUS_FILTERS}
-                            active={purchaseInvoiceStatusFilter(queryParams)}
-                            onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(withColumnFilter(previous, 'due', undefined), 'status', status))}
-                        />
-                        <WithoutDocumentChip
-                            active={purchaseInvoiceDocumentFilter(queryParams)}
-                            onChange={(value) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'document', value))}
-                        />
-                        <VendorCombobox
-                            value={purchaseInvoiceVendorFilter(queryParams)}
-                            clearLabel={t('purchaseBills.list.vendorFilterAll')}
-                            onChange={(vendorId) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', vendorId))}
-                            onClear={() => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', undefined))}
-                        />
-                    </div>
-                }
-                rowBehaviour={{
-                  onRowClick: handleRowClick,
-                  getRowContextActions: (row) =>
-                    row.status === 'DRAFT' && canDelete
-                      ? [
-                          {
-                            label: t('actions.delete'),
-                            onClick: () => setDeleteTarget({
-                              id: row.id,
-                              number: row.vendor_invoice_number,
-                              vendorName: row.vendor?.name,
-                              amount: parseFloat(row.total_amount),
-                            }),
-                            destructive: true,
-                          },
-                        ]
-                      : [],
-                }}
-                {...tableState}
-            />
+            {isReviewing ? (
+                <div className="space-y-4">
+                    {reviewChip}
+                    <SupplierEInvoiceReviewList />
+                </div>
+            ) : (
+                <DataTable
+                    columns={columns}
+                    data={data}
+                    saveViewTitle={t('purchaseBills.list.saveViewTitle')}
+                    dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
+                    {...list.tableProps}
+                    toolbarFilters={
+                        <div className="flex flex-wrap items-center gap-2">
+                            <DataTableStatusQuickFilter
+                                statuses={PURCHASE_INVOICE_STATUS_FILTERS}
+                                active={purchaseInvoiceStatusFilter(queryParams)}
+                                onChange={(status) => tableState.setColumnFilters((previous) => withColumnFilter(withColumnFilter(previous, 'due', undefined), 'status', status))}
+                            />
+                            <WithoutDocumentChip
+                                active={purchaseInvoiceDocumentFilter(queryParams)}
+                                onChange={(value) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'document', value))}
+                            />
+                            {reviewChip}
+                            <VendorCombobox
+                                value={purchaseInvoiceVendorFilter(queryParams)}
+                                clearLabel={t('purchaseBills.list.vendorFilterAll')}
+                                onChange={(vendorId) => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', vendorId))}
+                                onClear={() => tableState.setColumnFilters((previous) => withColumnFilter(previous, 'vendorId', undefined))}
+                            />
+                        </div>
+                    }
+                    rowBehaviour={{
+                      onRowClick: handleRowClick,
+                      getRowContextActions: (row) =>
+                        row.status === 'DRAFT' && canDelete
+                          ? [
+                              {
+                                label: t('actions.delete'),
+                                onClick: () => setDeleteTarget({
+                                  id: row.id,
+                                  number: row.vendor_invoice_number,
+                                  vendorName: row.vendor?.name,
+                                  amount: parseFloat(row.total_amount),
+                                  hasEInvoice: Boolean(row.supplier_e_invoice_receipt_id),
+                                }),
+                                destructive: true,
+                              },
+                            ]
+                          : [],
+                    }}
+                    {...tableState}
+                />
+            )}
             <PurchaseBillDeleteDialog target={deleteTarget} onClose={() => setDeleteTarget(null)} />
+            <SupplierEInvoiceReviewDialog receiptId={review.reviewId} onClose={review.closeReview} />
         </>
     )
 }

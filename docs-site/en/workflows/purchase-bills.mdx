@@ -21,6 +21,23 @@ On the list, a posted unpaid bill shows as **Open** (status **Posted**). A parti
   </Step>
 </Steps>
 
+## Upload an e-invoice
+
+**Upload e-invoice** in the list takes XRechnung (XML) and ZUGFeRD (PDF), also several files at once. Each file gets its own result:
+
+- **Draft created**: supplier and content are clear. The draft has the lines, prices and taxes of the file.
+- **Please check**: the file is listed under **Check e-invoice**. Choose the supplier there, confirm the open points and click **Create draft**.
+- **Already there**: the file was uploaded before.
+- **No e-invoice in the file**: enter the bill by hand.
+
+If the bill was already entered by hand, **Check e-invoice** shows file and bill side by side. **Attach to bill** changes no amounts and cannot be undone. Credit notes and invoices in a foreign currency are not taken over.
+
+In the draft, supplier, bill number, company and the total in the file are fixed. ACP assigns a line only if exactly one order line fits. Otherwise use **Choose order line** or **Without order**. If the unit does not fit, enter the quantity in the order unit first. A bill can be posted only when every line is assigned.
+
+If the total differs from the file, ACP shows the difference. ACP posts a rounding as its own line. Clear up any other difference in the lines or enter a **Reason for the difference**. If the file names another bank account than the supplier record, or an amount already paid, the bill and **Record payment** show a warning. Check a new bank account directly with the supplier before you pay.
+
+Download the original and the XML on the bill. If the draft is deleted, the original file is kept.
+
 ## Price difference, freight and packaging in the stock value
 
 Posting a bill whose price differs from the price at goods receipt changes the stock value. The difference for the quantity still in stock (at most the billed one) goes to stock, the rest is kept as price difference (expense). Example: 12 pieces billed at € 9.00 instead of € 5.00 with 5 still in stock: € 20.00 to stock, € 28.00 price difference. A complained price does not count. Freight and packaging (**cost type Freight** or **Packaging**) are split over the order lines by goods value while the legal entity has **Freight and packaging in inventory cost** switched on. If the goods arrive after the bill, the amount is first kept as price difference and moves into stock with each goods receipt. Cancelling or a counter-entry takes the amounts back. Sales already booked and the accounting exports do not change.
@@ -29,7 +46,7 @@ Posting a bill whose price differs from the price at goods receipt changes the s
 
 If a supplier bills all deliveries of a period at once, enter the last delivery day under **Deliveries up to** next to the received goods. The list then shows only what was delivered up to that day and is not billed yet. Example: of 10 pieces, 6 arrived on November 28 and 4 on December 3. Up to November 30, 6 are offered; without a date, 10.
 
-**Take all** adds all shown deliveries at once. A filter by order number or delivery note applies here too. Lines that are already on the bill stay unchanged. Select goods that are only ordered and goods with **Delivery date unknown** (booked without a goods receipt document) one by one. If the order is already on the bill, there is a separate checkbox for them below the order. Total, document total and deviation stay visible below the list.
+**Take all** adds all shown deliveries at once. A filter by order number or delivery note applies here too. Lines that are already on the bill stay unchanged. Select goods that are only ordered and goods with **Delivery date unknown** (booked without a goods receipt document) one by one. If the order is already on the bill, there is a separate checkbox for them below the order. A line delivered partly with and partly without a delivery date has no checkbox of its own. Total, document total and difference stay visible below the list.
 
 ## History
 

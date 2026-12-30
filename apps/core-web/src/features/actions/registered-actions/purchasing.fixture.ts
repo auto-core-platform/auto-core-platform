@@ -29,6 +29,7 @@ import {
   createVendorDetailActions,
   createVendorListActions,
 } from '../purchasing-vendor-actions'
+import { createSupplierEInvoiceActions, createSupplierEInvoiceDownloadActions } from '../supplier-e-invoice-actions'
 import { createOrderSetupActions } from '../order-file-actions'
 import { createVendorArticleActions } from '../vendor-article-actions'
 import { createVehiclePayableActions } from '../vehicle-payable-actions'
@@ -70,6 +71,8 @@ export const registeredPurchasingActions = () => [
   ...Object.values(createVendorListActions(t)),
   ...createOrderSetupActions(t),
   ...createVendorArticleActions(t),
+  ...Object.values(createSupplierEInvoiceActions(t)),
+  ...Object.values(createSupplierEInvoiceDownloadActions(t)),
   ...Object.values(createSupplierReturnActions(t)),
   ...Object.values(createSupplierReturnLineActions(t)),
   ...Object.values(createSupplierReturnListActions(t)),

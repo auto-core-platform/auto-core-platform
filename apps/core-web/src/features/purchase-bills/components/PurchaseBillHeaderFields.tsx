@@ -47,6 +47,7 @@ function PurchaseBillVendorField({
         onChange={onChange}
         triggerProps={{
           id: 'vendor-combobox',
+          disabled: form.isEInvoice,
           'aria-required': true,
           'aria-invalid': form.requiredErrors.vendor ? true : undefined,
           'aria-describedby': form.requiredErrors.vendor ? 'vendor-combobox-error' : undefined,
@@ -70,6 +71,7 @@ function PurchaseBillDocumentTotalField({ form }: { form: PurchaseBillFormModel 
         type="text"
         inputMode="decimal"
         value={form.documentTotal}
+        disabled={form.isEInvoice}
         placeholder="0,00"
         aria-invalid={unreadable ? true : undefined}
         aria-describedby={unreadable ? 'documentTotal-error' : undefined}

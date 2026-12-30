@@ -13,7 +13,8 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { formatSignedCurrency, summarizePriceDeviations } from '../price-deviation'
 import type { PurchaseBillFormModel } from '../form-model'
 import { useBillDifferences } from '../hooks/useBillDifferences'
-import { useBillPostCopy } from '../hooks/useBillPostCopy'
+import { useBillPost } from '../hooks/useBillPost'
+import { EInvoiceReasonField } from '../e-invoice/EInvoiceReasonField'
 import { BillDifferenceFields, useDifferenceDecision } from './BillDifferenceFields'
 import { BillPostFooter } from './BillPostFooter'
 import { MissingDocumentNotice } from './MissingDocumentNotice'
@@ -54,9 +55,12 @@ export function PurchaseBillPostDialog({
   const { t } = useTranslation('finance')
   const { totalDifference, isPosting } = form
   const canCreate = can(useAccess(), 'purchase.invoice.create')
-  const { data: differences = [], isFetching: checking } = useBillDifferences(form.initialData?.id, open, form.flush)
+  const { data: saved, isFetching: checking, isError } = useBillDifferences(form.initialData?.id, open, form.flush)
+  const differences = saved?.differences ?? []
   const decision = useDifferenceDecision(differences, open)
-  const copy = useBillPostCopy(totalDifference)
+  const billPost = useBillPost(saved ?? form.initialData, totalDifference, open)
+  // The totals of an e-invoice are judged by the server, so an old state must not be posted.
+  const isOutdated = isError && form.isEInvoice
   const deviationSummary = summarizePriceDeviations(form.lines)
 
   return (
@@ -64,7 +68,7 @@ export function PurchaseBillPostDialog({
       <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
         <AlertDialogHeader>
           <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>{copy.description}</AlertDialogDescription>
+          <AlertDialogDescription>{billPost.description}</AlertDialogDescription>
           {(deviationSummary.count > 0 || deviationSummary.cheaperCount > 0) && (
             <p
               role="status"
@@ -90,13 +94,15 @@ export function PurchaseBillPostDialog({
           <MissingDocumentNotice invoice={form.initialData} />
         </AlertDialogHeader>
         <BillDifferenceFields differences={differences} decision={decision} />
+        {!checking && !decision.wrongBill && <EInvoiceReasonField field={billPost.reasonField} />}
         <BillPostFooter
           decision={decision}
           checking={checking}
+          blockedReason={isOutdated ? t('purchaseBills.eInvoice.post.notLoaded') : billPost.blockedReason}
           pending={isPosting}
-          postLabel={copy.postLabel}
-          onPost={() => void form.handlePost(decision.choices())}
-          onPostAndNext={canCreate ? () => void form.handlePost(decision.choices(), 'next') : undefined}
+          postLabel={billPost.postLabel}
+          onPost={() => void form.handlePost(decision.choices(), undefined, billPost.flags)}
+          onPostAndNext={canCreate ? () => void form.handlePost(decision.choices(), 'next', billPost.flags) : undefined}
           onReturn={(reason) => void form.handleReturn(reason)}
         />
       </AlertDialogContent>

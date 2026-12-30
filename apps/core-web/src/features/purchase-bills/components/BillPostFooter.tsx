@@ -15,6 +15,7 @@ const BLOCK_KEYS = {
 export function BillPostFooter({
   decision,
   checking = false,
+  blockedReason = null,
   pending,
   postLabel,
   onPost,
@@ -23,6 +24,8 @@ export function BillPostFooter({
 }: {
   decision: DifferenceDecision
   checking?: boolean
+  /** Another reason why the bill cannot be posted; giving it back stays possible (AUT-4302). */
+  blockedReason?: string | null
   pending: boolean
   postLabel: string
   onPost: () => void
@@ -33,7 +36,8 @@ export function BillPostFooter({
   const { t } = useTranslation('finance')
   const reasonId = useId()
   const block = checking ? 'checking' : decision.block
-  const reason = block ? t(BLOCK_KEYS[block]) : null
+  const postReason = checking || decision.wrongBill ? null : blockedReason
+  const reason = postReason ?? (block ? t(BLOCK_KEYS[block]) : null)
   return (
     <AlertDialogFooter className="gap-2 sm:items-start">
       <AlertDialogCancel className="min-h-11 sm:min-h-10">{t('actions.cancel')}</AlertDialogCancel>

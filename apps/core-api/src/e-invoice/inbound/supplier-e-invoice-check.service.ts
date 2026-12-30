@@ -1,19 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma, SupplierEInvoiceReceipt } from '@prisma/client';
+import { Prisma, type SupplierEInvoiceReceipt } from '@prisma/client';
 import { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import type { EInvoiceValidationEvidence } from '../../finance/einvoice/einvoice-validator.client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { findActiveBillOfReceipt } from '../../purchase/purchase-invoice-e-invoice.js';
 import { normalizeVendorInvoiceNumber } from '../../purchase/purchase-invoice.helpers.js';
+import { lockSingleTenantTableRow } from '../../purchase/purchase-lock.helpers.js';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import {
   type ArchivedSupplierFile,
   archiveSupplierFile,
   XML_MEDIA_TYPE,
 } from './supplier-e-invoice-archive.js';
 import type { SupplierEInvoiceFacts } from './supplier-e-invoice-parser.js';
-import {
-  type EmbeddedInvoiceXml,
-  extractEmbeddedInvoiceXml,
-} from './supplier-e-invoice-pdf.js';
+import { readSupplierFile } from './supplier-e-invoice-pdf.js';
 import {
   errorFinding,
   isSameSeller,
@@ -32,8 +32,8 @@ type CheckedInvoice = ReadSupplierInvoice & {
 
 /**
  * Checks one archived supplier file: find the XML, read it, ask the validator, compare it with the
- * earlier receipts (AUT-4301). Runs again on the same bytes give the same result. The result is
- * written once, only while the receipt is still pending.
+ * earlier receipts (AUT-4301). The result is written only while the receipt has the status it was
+ * read with and no active purchase bill.
  */
 @Injectable()
 export class SupplierEInvoiceCheckService {
@@ -48,22 +48,23 @@ export class SupplierEInvoiceCheckService {
     original: Buffer,
   ): Promise<void> {
     const isXml = receipt.media_type === XML_MEDIA_TYPE;
-    const payload: EmbeddedInvoiceXml = isXml
-      ? { kind: 'XML', xml: original }
-      : await extractEmbeddedInvoiceXml(original);
+    const payload = await readSupplierFile(original, !isXml);
     if (payload.kind === 'NONE') {
-      await this.finish(this.prisma, receipt, { status: 'NO_E_INVOICE' });
+      await this.finishWithoutXml(receipt, {
+        status: 'NO_E_INVOICE',
+        findings: [],
+      });
       return;
     }
     if (payload.kind === 'REJECTED') {
-      await this.finish(this.prisma, receipt, {
+      await this.finishWithoutXml(receipt, {
         status: 'NEEDS_REVIEW',
         findings: [errorFinding(payload.finding)],
       });
       return;
     }
 
-    const { xml } = payload;
+    const { xml, reading } = payload;
     const embedded = isXml
       ? null
       : await archiveSupplierFile(
@@ -75,13 +76,26 @@ export class SupplierEInvoiceCheckService {
         );
     const company = await this.prisma.legalEntity.findFirstOrThrow({
       where: { id: receipt.legal_entity_id, tenant_id: receipt.tenant_id },
-      select: { name: true, vat_id: true },
+      select: { name: true, vat_id: true, country_iso: true },
     });
-    const invoice = readSupplierInvoice(xml, company);
+    const invoice = readSupplierInvoice(
+      reading,
+      company,
+      calendarDateInTimeZone(new Date()),
+    );
     const evidence = invoice.profile
       ? await this.validator.validate(invoice.profile, xml)
       : null;
     await this.record(receipt, { ...invoice, embedded, evidence });
+  }
+
+  private async finishWithoutXml(
+    receipt: SupplierEInvoiceReceipt,
+    data: Prisma.SupplierEInvoiceReceiptUncheckedUpdateManyInput,
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      if (await claimForResult(tx, receipt)) await finish(tx, receipt, data);
+    });
   }
 
   /** Validation row, comparison with other receipts and status, in one transaction. */
@@ -89,16 +103,18 @@ export class SupplierEInvoiceCheckService {
     receipt: SupplierEInvoiceReceipt,
     invoice: CheckedInvoice,
   ): Promise<void> {
-    const { profile, facts, evidence, embedded } = invoice;
+    const { profile, facts, content, evidence, embedded } = invoice;
     await this.prisma.$transaction(async (tx) => {
+      // The lock on the invoice number always comes before the lock on the receipt.
+      const conflictingId = facts
+        ? await findEarlierReference(tx, receipt, facts)
+        : null;
+      if (!(await claimForResult(tx, receipt))) return;
       if (evidence) {
         await tx.supplierEInvoiceValidation.create({
           data: validationRow(receipt, evidence),
         });
       }
-      const conflictingId = facts
-        ? await findEarlierReference(tx, receipt, facts)
-        : null;
       const findings = [
         ...invoice.findings,
         ...(evidence ? validatorFindings(evidence) : []),
@@ -106,34 +122,54 @@ export class SupplierEInvoiceCheckService {
           ? [errorFinding('REFERENCE_CONFLICT', { receiptId: conflictingId })]
           : []),
       ];
-      await this.finish(tx, receipt, {
+      await finish(tx, receipt, {
         status: resolveInvoiceStatus(findings, profile !== null, evidence),
         findings,
         syntax: invoice.syntax,
         profile_code: profile?.profileCode,
         profile_version: profile?.profileVersion,
         conflicting_receipt_id: conflictingId,
+        content: content ?? Prisma.DbNull,
         ...(facts ? factColumns(facts) : {}),
         ...(embedded ? embeddedColumns(embedded) : {}),
       });
     });
   }
+}
 
-  /** A run that lost against a parallel one changes nothing. */
-  private async finish(
-    db: Pick<Prisma.TransactionClient, 'supplierEInvoiceReceipt'>,
-    receipt: SupplierEInvoiceReceipt,
-    data: Prisma.SupplierEInvoiceReceiptUncheckedUpdateManyInput,
-  ): Promise<void> {
-    await db.supplierEInvoiceReceipt.updateMany({
-      where: {
-        id: receipt.id,
-        tenant_id: receipt.tenant_id,
-        status: 'VALIDATION_PENDING',
-      },
-      data,
-    });
-  }
+/**
+ * Locks the receipt and says whether the result may be written: a run that lost against a parallel
+ * one, or against a new purchase bill, changes nothing. The reads must follow the lock.
+ */
+async function claimForResult(
+  tx: Prisma.TransactionClient,
+  { id, tenant_id, status }: SupplierEInvoiceReceipt,
+): Promise<boolean> {
+  await lockSingleTenantTableRow(
+    tx,
+    'supplier_e_invoice_receipts',
+    tenant_id,
+    id,
+  );
+  const current = await tx.supplierEInvoiceReceipt.findFirst({
+    where: { id, tenant_id },
+    select: { status: true },
+  });
+  return (
+    current?.status === status &&
+    !(await findActiveBillOfReceipt(tx, tenant_id, id))
+  );
+}
+
+async function finish(
+  tx: Prisma.TransactionClient,
+  { id, tenant_id }: SupplierEInvoiceReceipt,
+  data: Prisma.SupplierEInvoiceReceiptUncheckedUpdateManyInput,
+): Promise<void> {
+  await tx.supplierEInvoiceReceipt.updateMany({
+    where: { id, tenant_id },
+    data,
+  });
 }
 
 /**

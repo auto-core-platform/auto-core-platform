@@ -86,6 +86,25 @@ export class CreatePurchaseInvoiceLineDto {
   @IsEnum(PurchaseCostType)
   @IsOptional()
   costType?: PurchaseCostType | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'AUT-4302: `e_invoice_line_no` of the saved line this one replaces. Ignored on create and when the bill has no such line.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  eInvoiceLineNo?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4302: the order line of an e-invoice line must still be chosen. Omit to keep; ignored on create.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  assignmentOpen?: boolean;
 }
 
 export class CreatePurchaseInvoiceDto {
@@ -229,6 +248,17 @@ export class PostPurchaseInvoiceDto {
   @IsOptional()
   @IsBoolean()
   roundToDocumentTotal?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      'AUT-4302: why a bill is posted although its total differs from its e-invoice.',
+  })
+  @IsOptional()
+  @TrimText()
+  @IsString()
+  @MaxLength(500)
+  totalDifferenceReason?: string;
 
   @ApiPropertyOptional({ type: () => [PurchaseInvoiceDifferenceChoiceDto] })
   @IsOptional()

@@ -13,3 +13,16 @@ export function billPostFlags(difference: number | null): {
   if (isRoundableDifference(difference)) return { acknowledgeTotalDifference: false, roundToDocumentTotal: true }
   return { acknowledgeTotalDifference: Boolean(difference) }
 }
+
+export type BillPostFlags = {
+  acknowledgeTotalDifference: boolean
+  roundToDocumentTotal?: boolean
+  totalDifferenceReason?: string
+}
+
+/** AUT-4302: the same for a bill with an e-invoice; the kind of difference comes from the server. */
+export function eInvoicePostFlags(kind: 'NONE' | 'ROUNDING' | 'REASON_REQUIRED', reason: string): BillPostFlags {
+  if (kind === 'ROUNDING') return { acknowledgeTotalDifference: false, roundToDocumentTotal: true }
+  if (kind === 'REASON_REQUIRED') return { acknowledgeTotalDifference: true, totalDifferenceReason: reason.trim() }
+  return { acknowledgeTotalDifference: false }
+}

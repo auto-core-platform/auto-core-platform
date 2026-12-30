@@ -21,7 +21,7 @@ const FACTS = {
   typeCode: '380',
   currency: 'EUR',
   sellerName: 'Teile Groß & Söhne GmbH',
-  sellerVatId: 'DE123456789',
+  sellerVatId: 'ATU12345678',
   sellerTaxNumber: '12/345/67890',
   buyerName: 'Autohaus Muster GmbH',
   buyerVatId: 'DE987654321',
@@ -45,22 +45,152 @@ describe('parseSupplierEInvoice (AUT-4301)', () => {
   const buyerVatId = FACTS.buyerVatId;
 
   it('reads the facts of a CII invoice', () => {
-    expect(parseSupplierEInvoice(ciiInvoice({ buyerVatId }))).toEqual({
+    expect(parseSupplierEInvoice(ciiInvoice({ buyerVatId }))).toMatchObject({
       syntax: 'CII',
+      isCreditNoteRoot: false,
       facts: { ...FACTS, guidelineId: ZUGFERD_GUIDELINE },
     });
   });
 
   it('reads the same facts of a UBL invoice', () => {
-    expect(parseSupplierEInvoice(ublInvoice({ buyerVatId }))).toEqual({
+    expect(parseSupplierEInvoice(ublInvoice({ buyerVatId }))).toMatchObject({
       syntax: 'UBL',
+      isCreditNoteRoot: false,
       facts: { ...FACTS, guidelineId: XRECHNUNG_GUIDELINE },
     });
   });
 
   it('reads the type of a UBL credit note', () => {
-    const { facts } = parseSupplierEInvoice(ublInvoice({}, 'CreditNote'));
-    expect(facts.typeCode).toBe('381');
+    const parsed = parseSupplierEInvoice(ublInvoice({}, 'CreditNote'));
+    expect(parsed.isCreditNoteRoot).toBe(true);
+    expect(parsed.facts.typeCode).toBe('381');
+  });
+
+  it.each<[string, (sample: SampleInvoice) => Buffer]>([
+    ['CII', ciiInvoice],
+    ['UBL', ublInvoice],
+  ])('reads lines, references and payment data of a %s invoice', (_, build) => {
+    const { content } = parseSupplierEInvoice(
+      build({
+        dueDate: '2027-02-14',
+        orderNumber: 'PO-1',
+        deliveryNote: 'LS-1',
+        iban: 'AT611904300234573201',
+        prepaid: '20.00',
+        lines: [
+          {
+            name: 'Filter',
+            note: 'zu LS-77',
+            sellerPartNo: 'F-100',
+            quantity: '2.5',
+            unitCode: 'LTR',
+            net: '80.00',
+            orderRef: 'PO-2',
+            deliveryNoteRef: 'LS-2',
+          },
+          { name: 'Buch', net: '10.00', taxRate: '10' },
+        ],
+        charges: [
+          {
+            isCharge: true,
+            amount: '5.00',
+            reason: 'Fracht',
+            reasonCode: 'FC',
+          },
+          { isCharge: false, amount: '3.00', reason: 'Rabatt' },
+        ],
+      }),
+    );
+    expect(content).toEqual({
+      sellerCountry: 'AT',
+      orderNumber: 'PO-1',
+      deliveryNoteNumber: 'LS-1',
+      dueDate: '2027-02-14',
+      payeeIbans: ['AT611904300234573201'],
+      netTotal: '92.00',
+      taxTotal: '17.40',
+      prepaidAmount: '20.00',
+      roundingAmount: null,
+      payableAmount: '89.40',
+      taxGroups: [
+        { taxCode: 'DOMESTIC', taxRate: '20', net: '82.00', tax: '16.40' },
+        { taxCode: 'DOMESTIC', taxRate: '10', net: '10.00', tax: '1.00' },
+      ],
+      lines: [
+        expect.objectContaining({
+          no: 1,
+          kind: 'ITEM',
+          name: 'Filter',
+          note: 'zu LS-77',
+          sellerPartNo: 'F-100',
+          quantity: '2.5',
+          unitCode: 'LTR',
+          netAmount: '80.00',
+          taxCategory: 'S',
+          taxRate: '20',
+          orderRefs: ['PO-2'],
+          deliveryNoteRefs: ['LS-2'],
+        }),
+        expect.objectContaining({ no: 2, name: 'Buch', taxRate: '10' }),
+        expect.objectContaining({
+          no: 3,
+          kind: 'CHARGE',
+          name: 'Fracht',
+          netAmount: '5.00',
+          chargeReasonCode: 'FC',
+        }),
+        expect.objectContaining({
+          no: 4,
+          kind: 'ALLOWANCE',
+          name: 'Rabatt',
+          netAmount: '-3.00',
+        }),
+      ],
+    });
+  });
+
+  it('adds up the groups of one VAT rate in whole cents', () => {
+    const group = (net: string, tax: string) =>
+      `<ram:ApplicableTradeTax><ram:CalculatedAmount>${tax}</ram:CalculatedAmount><ram:BasisAmount>${net}</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20.00</ram:RateApplicablePercent></ram:ApplicableTradeTax>`;
+    const end = '<ram:SpecifiedTradeSettlementHeaderMonetarySummation>';
+    const { content } = parseSupplierEInvoice(
+      replaced(
+        ciiInvoice({ lines: [{ net: '1.10' }] }),
+        end,
+        group('8.5', '1.7') +
+          group('-0.05', '-0.01') +
+          group('3', '0.60') +
+          end,
+      ),
+    );
+    expect(content.taxGroups).toEqual([
+      { taxCode: 'DOMESTIC', taxRate: '20', net: '12.55', tax: '2.51' },
+    ]);
+  });
+
+  it('keeps a limited number of notes and references', () => {
+    const many = Array.from({ length: 300 }, (_, index) => index);
+    const xml = replaced(
+      ublInvoice({ lines: [{ net: '99.17', note: 'x' }] }),
+      '<cbc:Note>x</cbc:Note>',
+      many
+        .map((index) => `<cbc:Note>${index} ${'n'.repeat(90)}</cbc:Note>`)
+        .join(''),
+    );
+    const { content } = parseSupplierEInvoice(
+      replaced(
+        xml,
+        '<cac:Item>',
+        `${many
+          .map(
+            (index) =>
+              `<cac:OrderLineReference><cac:OrderReference><cbc:ID>PO-${index}</cbc:ID></cac:OrderReference></cac:OrderLineReference>`,
+          )
+          .join('')}<cac:Item>`,
+      ),
+    );
+    expect(content.lines[0].note).toHaveLength(2000);
+    expect(content.lines[0].orderRefs).toHaveLength(100);
   });
 
   it('leaves out values that are no date or amount', () => {

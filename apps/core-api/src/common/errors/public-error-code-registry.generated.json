@@ -5408,11 +5408,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_E_INVOICE_FIELD_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
       "public": true,
       "params": []
     },
     "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN": {
       "public": true,
       "params": []
     },
@@ -5481,6 +5489,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -6894,6 +6906,30 @@
       "public": true,
       "params": []
     },
+    "SUPPLIER_E_INVOICE_ALREADY_USED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_BILL_EXISTS": {
+      "public": true,
+      "params": [
+        "purchaseInvoiceId"
+      ]
+    },
+    "SUPPLIER_E_INVOICE_BILL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CHECK_TOO_SOON": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [
+        "confirmations"
+      ]
+    },
     "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
       "public": true,
       "params": []
@@ -6910,7 +6946,15 @@
       "public": true,
       "params": []
     },
+    "SUPPLIER_E_INVOICE_NOT_DRAFTABLE": {
+      "public": true,
+      "params": []
+    },
     "SUPPLIER_E_INVOICE_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_SITE_COUNTRY": {
       "public": true,
       "params": []
     },
