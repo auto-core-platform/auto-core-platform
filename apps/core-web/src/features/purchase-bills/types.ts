@@ -40,6 +40,12 @@ export interface ReceiptSummary {
   units: string[]
   /** Supplier delivery notes booked on the order. */
   deliveryNoteNumbers: string[]
+  /** Days (ISO) of the deliveries on offer, oldest first. */
+  deliveryDates: string[]
+  /** Part of the goods was received without a receipt document: its day is unknown (AUT-4880). */
+  hasUndatedGoods: boolean
+  /** False when nothing of the order arrived up to the chosen day. */
+  hasOffer: boolean
   /** A line was received without a price: its cost is an estimate until the bill sets it. */
   priceEstimated: boolean
 }

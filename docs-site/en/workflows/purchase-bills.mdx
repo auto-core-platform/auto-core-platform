@@ -25,6 +25,12 @@ On the list, a posted unpaid bill shows as **Open** (status **Posted**). A parti
 
 Posting a bill whose price differs from the price at goods receipt changes the stock value. The difference for the quantity still in stock (at most the billed one) goes to stock, the rest is kept as price difference (expense). Example: 12 pieces billed at € 9.00 instead of € 5.00 with 5 still in stock: € 20.00 to stock, € 28.00 price difference. A complained price does not count. Freight and packaging (**cost type Freight** or **Packaging**) are split over the order lines by goods value while the legal entity has **Freight and packaging in inventory cost** switched on. If the goods arrive after the bill, the amount is first kept as price difference and moves into stock with each goods receipt. Cancelling or a counter-entry takes the amounts back. Sales already booked and the accounting exports do not change.
 
+## Collective bill for several orders
+
+If a supplier bills all deliveries of a period at once, enter the last delivery day under **Deliveries up to** next to the received goods. The list then shows only what was delivered up to that day and is not billed yet. Example: of 10 pieces, 6 arrived on November 28 and 4 on December 3. Up to November 30, 6 are offered; without a date, 10.
+
+**Take all** adds all shown deliveries at once. A filter by order number or delivery note applies here too. Lines that are already on the bill stay unchanged. Select goods that are only ordered and goods with **Delivery date unknown** (booked without a goods receipt document) one by one. If the order is already on the bill, there is a separate checkbox for them below the order. Total, document total and deviation stay visible below the list.
+
 ## History
 
 The detail of a posted or cancelled bill shows under **History** who created, posted, paid and cancelled it, each with the time. If it was posted despite a difference to the document, the document total and the difference are listed. Bills posted before this was recorded have no **Posted** step.

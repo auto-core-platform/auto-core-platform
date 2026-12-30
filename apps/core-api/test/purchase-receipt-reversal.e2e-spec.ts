@@ -239,6 +239,32 @@ describe('goods receipt reversal and correction (e2e, AUT-3287)', () => {
     expect(Number(line.quantity_received)).toBe(0);
   });
 
+  it('AUT-4880: a reversed receipt is no delivery on the supplier bill any more', async () => {
+    const { order, lineId, receipt } = await received(4, 10);
+    await reverse(order.id, receipt.id).expect(204);
+    await receive(order.id, [{ itemId: lineId, quantity: 3 }], {
+      deliveryNoteNumber: 'LS-2',
+    });
+    const { vendor_id: vendorId } = await world
+      .tp()
+      .purchaseOrder.findFirstOrThrow({ where: { id: order.id } });
+
+    const unbilled = await api()
+      .get(`/api/vendors/${vendorId}/unbilled-receipts`)
+      .query({ purchaseOrderId: order.id })
+      .set(auth())
+      .expect(200);
+
+    expect(unbilled.body).toEqual([
+      expect.objectContaining({
+        quantityReceived: 3,
+        deliveries: [
+          expect.objectContaining({ deliveryNoteNumber: 'LS-2', quantity: 3 }),
+        ],
+      }),
+    ]);
+  });
+
   it('AUT-3292: 5 of 4 for a job fill the tote and free stock, stay unbilled and are taken back together', async () => {
     const part = await seedArticle(world);
     const order = await seedPurchaseOrder(world, [

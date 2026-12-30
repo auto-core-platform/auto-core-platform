@@ -91,6 +91,15 @@ tags:
 - Every plain-stock line shows its target bin: the article's default bin in the chosen warehouse, else the general bin `<code>-GEN`. The receipt books free stock to the shown default bin (`locationId`).
 - `/purchase-orders/delivery` books one delivery across several orders of one supplier: `POST /api/purchase-deliveries`, one transaction, one delivery note, one receipt per order, `Idempotency-Key` supported. Needs `purchase.order.receive`; all reads are scoped to tenant and active site.
 
+## Collective supplier bill (AUT-4880)
+
+- The receipt picker of the bill form has a day "Lieferungen bis". `GET /api/vendors/:vendorId/unbilled-receipts` returns all rows as before, each with its `deliveries` (not reversed receipts, oldest first) and `quantityBilledElsewhere`; the form limits them to the day (`delivered-until.ts`).
+- Complained units that count as received belong to the delivery of their receipt; units kept open for a redelivery only once they are accepted.
+- Other bills use up goods without a delivery day first, then the oldest deliveries.
+- Goods received without a receipt document have no day: they stay listed for any day, marked "Lieferdatum unbekannt", and "Alle übernehmen" leaves them out, like goods that are only ordered. For an order already on the bill, both have a checkbox of their own below the order.
+- While the text of the day is not a real date, no goods can be taken; saving the bill is not blocked.
+- "Alle übernehmen" follows the day and the order/delivery note filter, keeps lines that are already on the bill, and saves once.
+
 ## UX Compliance
 
 ### Layout & Actions

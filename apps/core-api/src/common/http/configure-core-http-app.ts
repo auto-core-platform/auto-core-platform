@@ -7,6 +7,7 @@ import { HttpLoggingInterceptor } from '../logging/index.js';
 import { configureJsonContentTypeGuard } from './json-content-type.middleware.js';
 import { configureLoanerProtocolBodyParser } from './loaner-protocol-body-parser.js';
 import { configureArrivalCheckBodyParser } from './arrival-check-body-parser.js';
+import { configurePurchaseInvoiceBodyParser } from './purchase-invoice-body-parser.js';
 import { configureHttpSecurity } from './http-security.js';
 
 export function configureCoreHttpApp(
@@ -23,6 +24,7 @@ export function configureCoreHttpApp(
   configureJsonContentTypeGuard(app);
   configureLoanerProtocolBodyParser(app);
   configureArrivalCheckBodyParser(app);
+  configurePurchaseInvoiceBodyParser(app);
   app.useGlobalPipes(...createGlobalValidationPipes());
   app.useGlobalFilters(new GlobalExceptionFilter());
   app.useGlobalInterceptors(

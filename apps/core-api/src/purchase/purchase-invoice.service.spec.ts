@@ -31,6 +31,9 @@ describe('PurchaseInvoiceService', () => {
         .fn()
         .mockImplementation((cb: (tx: any) => any) => cb(mockPrisma)),
       $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      supplierReturnLine: { findMany: jest.fn().mockResolvedValue([]) },
+      purchaseReceipt: { findMany: jest.fn().mockResolvedValue([]) },
       vendor: {
         findFirst: jest.fn(),
       },
@@ -120,6 +123,7 @@ describe('PurchaseInvoiceService', () => {
           quantity_invoiced: 2,
           unit_cost: 45,
           purchase_invoice_lines: [],
+          receipt_lines: [],
         },
         {
           id: 'poi-2',
@@ -131,6 +135,7 @@ describe('PurchaseInvoiceService', () => {
           quantity_invoiced: 5, // Fully invoiced
           unit_cost: 15,
           purchase_invoice_lines: [],
+          receipt_lines: [],
         },
       ]);
 
@@ -155,12 +160,57 @@ describe('PurchaseInvoiceService', () => {
           quantity_invoiced: 0,
           unit_cost: null,
           purchase_invoice_lines: [],
+          receipt_lines: [],
         },
       ]);
 
       const result = await service.getUnbilledReceipts('vendor-1');
 
       expect(result[0].lastUnitCost).toBeNull();
+    });
+
+    it('returns the deliveries and what other bills took (AUT-4880)', async () => {
+      const receiptLine = (day: string, note: string | null, qty: string) => ({
+        quantity: new Prisma.Decimal(qty),
+        receipt: {
+          id: `receipt-${day}`,
+          delivery_note_number: note,
+          received_on: new Date(`${day}T00:00:00.000Z`),
+          createdAt: new Date(`${day}T08:00:00.000Z`),
+        },
+      });
+      mockPrisma.purchaseOrderItem.findMany.mockResolvedValue([
+        {
+          id: 'poi-4',
+          purchase_order_id: 'po-1',
+          purchase_order: { order_number: 'PO-2026-0001' },
+          catalog_item_id: 'ci-4',
+          catalog_item: { name: 'Oil', unit: 'l' },
+          quantity_received: 10,
+          quantity_invoiced: 7,
+          unit_cost: 4,
+          purchase_invoice_lines: [{ quantity: new Prisma.Decimal('4') }],
+          receipt_lines: [
+            receiptLine('2026-11-28', 'LS-1', '5.5'),
+            receiptLine('2026-12-03', null, '4.5'),
+          ],
+        },
+      ]);
+
+      const [row] = await service.getUnbilledReceipts('vendor-1', 'inv-1');
+
+      expect(row).toMatchObject({
+        quantityBilledElsewhere: 3,
+        quantityPending: 7,
+        deliveries: [
+          {
+            receivedOn: '2026-11-28',
+            deliveryNoteNumber: 'LS-1',
+            quantity: 5.5,
+          },
+          { receivedOn: '2026-12-03', deliveryNoteNumber: null, quantity: 4.5 },
+        ],
+      });
     });
   });
 
@@ -701,6 +751,13 @@ describe('PurchaseInvoiceService', () => {
       });
 
       expect(result.id).toBe('inv-1');
+      // Old and new items are locked together, sorted, before the first change (AUT-4880).
+      const { calls, invocationCallOrder } = mockPrisma.$queryRaw.mock;
+      expect(calls).toHaveLength(1);
+      expect(calls[0].at(-1).values).toEqual(['poi-new', 'poi-old']);
+      expect(invocationCallOrder[0]).toBeLessThan(
+        mockPrisma.purchaseOrderItem.updateMany.mock.invocationCallOrder[0],
+      );
       // Verify rollback of old item
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-old', tenant_id: 'tenant-1' },
