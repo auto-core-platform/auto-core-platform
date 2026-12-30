@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException } from '@nestjs/common';
 import { LeaveRequestStatus, WorkshopOrderStatus } from '@prisma/client';
+import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
@@ -51,6 +52,12 @@ describe('WorkshopPlannerService', () => {
         workshopTenantProvider,
         workshopSiteProvider,
         { provide: WorkshopSettingsService, useValue: settingsService },
+        {
+          provide: WorkshopCapacityService,
+          useValue: {
+            getCapacityWeek: jest.fn().mockResolvedValue({ mechanics: [] }),
+          },
+        },
       ],
     }).compile();
 

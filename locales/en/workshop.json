@@ -1168,6 +1168,12 @@
       "later": "Later",
       "before": "Old: {{slot}}",
       "after": "New: {{slot}}",
+      "pickup": {
+        "question": "Pickup was promised for {{previous}}. New: {{next}}?",
+        "adopt": "Use new pickup time",
+        "adopted": "New pickup promised: {{time}}",
+        "loadFailed": "Could not check the pickup time."
+      },
       "undo": "Undo the move",
       "error": "The choice could not be saved.",
       "saved": {
@@ -1195,11 +1201,16 @@
       }
     },
     "search": {
-      "placeholder": "Customer, plate, no.",
+      "placeholder": "Customer, plate, phone",
       "label": "Search bookings",
       "count_one": "{{count}} match",
       "count_other": "{{count}} matches",
-      "none": "No match"
+      "none": "No match",
+      "outside": "More appointments",
+      "opensOrder": "opens order",
+      "more": "More matches – refine search",
+      "searching": "Searching …",
+      "failed": "Only this view searched"
     },
     "peek": {
       "customer": "Customer",
@@ -1434,6 +1445,22 @@
         "SERVICE_ADVISOR": "Service advisor",
         "MECHANIC": "Mechanic"
       }
+    },
+    "notFound": {
+      "action": "Not found",
+      "title": "{{itemNo}} not in {{bin}}",
+      "question": "How many are there?",
+      "invalid": "Enter 0 or more",
+      "report": "Report",
+      "failed": "Report failed",
+      "reported": "Reported. Recount {{count}}",
+      "correct": "Correct stock to {{qty}}",
+      "corrected": "Stock corrected",
+      "correctFailed": "Correction failed",
+      "note": "Not found · order {{order}} · {{bin}}",
+      "useBin": "Use {{bin}} ({{qty}})",
+      "order": "Order",
+      "done": "Done"
     },
     "staged": {
       "search": "Box, order, mechanic",

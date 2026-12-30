@@ -49,7 +49,8 @@ async function openPlanner(page: Page) {
     route.fulfill({ json: { mechanics: [], bays: planner.bays } }),
   )
   await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), async (route) => {
-    if (route.request().method() !== 'PATCH') return route.fallback()
+    // "Kunde informieren" reads the order for its promised pickup (AUT-4146).
+    if (route.request().method() === 'GET') return route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
     const body = route.request().postDataJSON() as Record<string, string>
     const stale =
       body.expectedBayId !== booking.bayId ||

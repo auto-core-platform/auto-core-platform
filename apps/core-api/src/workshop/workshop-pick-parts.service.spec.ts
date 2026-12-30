@@ -4,6 +4,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { AuditService } from '../audit/audit.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
@@ -50,6 +51,10 @@ describe('WorkshopPickPartsService', () => {
         workshopSiteProvider,
         { provide: AtpService, useValue: mockAtpService },
         { provide: PushNotifierService, useValue: mockPushNotifier },
+        {
+          provide: AuditService,
+          useValue: { recordTenantMutation: jest.fn() },
+        },
       ],
     }).compile();
 

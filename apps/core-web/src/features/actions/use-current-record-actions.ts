@@ -9,7 +9,13 @@ import type { GlobalSearchRecordRef } from '@/components/global-search/global-se
 import type { EntityActionDefinition } from './entity-action'
 
 /** `record` is null for a page control that is not tied to a record (save view, add widget, ...). */
-type RecordActions = { record: GlobalSearchRecordRef | null; items: PaletteContextAction[] }
+type RecordActions = {
+  record: GlobalSearchRecordRef | null
+  items: PaletteContextAction[]
+  /** Ids of steps the page has blocked right now; Cmd+K offers them from nowhere else either. */
+  blocked?: readonly string[]
+}
+const NONE_BLOCKED: readonly string[] = []
 const mountedActions = new Set<RecordActions>()
 const listeners = new Set<() => void>()
 let snapshot: RecordActions[] = []
@@ -36,9 +42,11 @@ export function usePublishCurrentRecordActions<TRecord extends { id: string }, T
   context: TContext,
   access: Access,
   description: string,
+  /** Keep it in a `useMemo`. */
+  blocked: readonly string[] = NONE_BLOCKED,
 ) {
   const records = useMemo(() => [record], [record])
-  usePublishMountedRecordActions(entity, records, definitions, context, access, description)
+  usePublishMountedRecordActions(entity, records, definitions, context, access, description, blocked)
 }
 
 /** Same store as `usePublishCurrentRecordActions`, for every visible row the palette can focus. */
@@ -49,11 +57,13 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
   context: TContext,
   access: Access,
   description: string,
+  blocked: readonly string[] = NONE_BLOCKED,
 ) {
   useEffect(() => {
     const entries = records.map((record) => ({
       record: { entity, id: record.id } as GlobalSearchRecordRef,
       items: mapRegistryActionsToPalette(definitions, access, record, context, () => description),
+      blocked,
     }))
     for (const entry of entries) mountedActions.add(entry)
     publish()
@@ -61,13 +71,20 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
       for (const entry of entries) mountedActions.delete(entry)
       publish()
     }
-  }, [context, definitions, description, entity, records, access])
+  }, [context, definitions, description, entity, records, access, blocked])
 }
 
 export function useCurrentRecordActions(record: GlobalSearchRecordRef | null): PaletteContextAction[] {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
     .filter((entry) => entry.record?.entity === record?.entity && entry.record?.id === record?.id)
     .flatMap((entry) => entry.items)
+}
+
+/** Ids of the steps the open page has blocked right now. */
+export function useBlockedRecordActions(record: GlobalSearchRecordRef | null): readonly string[] {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+    .filter((entry) => entry.record?.entity === record?.entity && entry.record?.id === record?.id)
+    .flatMap((entry) => entry.blocked ?? [])
 }
 
 /**

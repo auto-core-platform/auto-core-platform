@@ -80,6 +80,14 @@ export class PartsShortageResponseDto {
   @ApiProperty()
   description!: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'Fach 05',
+    description: 'Bin where the picker did not find the part (AUT-4108).',
+  })
+  notFoundBin!: string | null;
+
   @ApiProperty({ type: String, example: '4.000' })
   lineQuantity!: string;
 

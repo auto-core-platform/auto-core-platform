@@ -23,6 +23,8 @@ export interface RescheduleNoticeEmailInput {
     order_number: string;
     customer: ReadyEmailCustomerInput['customer'];
     vehicle: AppointmentVisit['vehicle'];
+    scheduled_end_at?: Date | null;
+    pickup_promised_at?: Date | null;
   };
   visit: AppointmentVisit;
   site: {
@@ -79,6 +81,14 @@ export function rescheduleNoticeEmailBlock(
   return null;
 }
 
+/** The promised pickup to name, unless it lies before the end of the appointment and so no longer holds. */
+function holdingPickup(
+  order: RescheduleNoticeEmailInput['order'],
+): Date | undefined {
+  const { pickup_promised_at: pickup, scheduled_end_at: end } = order;
+  return pickup && end && pickup >= end ? pickup : undefined;
+}
+
 /**
  * The email that tells a customer their appointment moved. Refuses with 422 while the address is not confirmed or
  * plain, the vehicle or the seller details are incomplete: nothing is queued then and the case stays open.
@@ -112,6 +122,7 @@ export function buildRescheduleNoticeEmail(
   };
   const label = (at: Date) =>
     formatAppointmentLabel(at, site.timezone, documentLocale, visit.keyDrop);
+  const pickup = holdingPickup(order);
   return {
     customerId: recipient.customer.id,
     legalEntityId: sellerEntity.id,
@@ -122,6 +133,8 @@ export function buildRescheduleNoticeEmail(
       details: appointmentDetails(visit, workshop),
       previousLabel: label(previousStart),
       newLabel: label(newStart),
+      pickupLabel:
+        pickup && formatAppointmentLabel(pickup, site.timezone, documentLocale),
       calendar: appointmentCalendar({
         visit,
         workshop,

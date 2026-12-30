@@ -5,6 +5,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { getErrorCode } from '@/lib/error-utils'
 import { cn } from '@/lib/utils'
 
+import { neededPrepareItems } from './tyre-prepare-model'
+
 function Notice({ text, error = false }: { text: string; error?: boolean }) {
   return (
     <p role={error ? 'alert' : 'status'} className={cn('rounded-md border p-4 text-sm', error && 'text-destructive')}>
@@ -22,6 +24,6 @@ export function TyrePrepareNotice({ data, isLoading, error }: { data: TyrePrepar
     return <Notice error text={t(`tyreStorage.prepare.${key}`)} />
   }
   if (data?.state === 'TYRE_PREPARE_TOO_MANY') return <Notice text={t('tyreStorage.prepare.tooMany')} />
-  if (data && data.items.length === 0) return <Notice text={t('tyreStorage.prepare.empty')} />
+  if (data && neededPrepareItems(data.items).length === 0) return <Notice text={t('tyreStorage.prepare.empty')} />
   return null
 }

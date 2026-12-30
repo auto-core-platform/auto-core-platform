@@ -22,9 +22,16 @@ import {
   type PlannerSlotsQueryDto,
   type PlannerSlotsResponseDto,
 } from './dto/workshop-planner-slots.dto.js';
+import type {
+  PlannerSearchQueryDto,
+  PlannerSearchResponseDto,
+} from './dto/workshop-planner-search.dto.js';
+import { searchPlannerAppointments } from './workshop-planner.search.js';
 import type { IntakeDayResponseDto } from './dto/workshop-intake-day.dto.js';
 import { loadIntakeDay } from './workshop-intake-day.js';
+import { WorkshopCapacityService } from './workshop-capacity.service.js';
 import { activeLoanerBookings } from './workshop-planner.bookings.js';
+import { loadPlannerMechanicDays } from './workshop-planner.mechanic-days.js';
 import { findOccupyingHolds } from './workshop-booking-holds.js';
 import {
   buildPlannerGrid,
@@ -108,6 +115,7 @@ export class WorkshopPlannerService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly settingsService: WorkshopSettingsService,
+    private readonly capacityService: WorkshopCapacityService,
   ) {}
 
   async getPlanner(query: PlannerQueryDto): Promise<PlannerGridResponseDto> {
@@ -238,7 +246,14 @@ export class WorkshopPlannerService {
       ? await loadPlannerTyreSets(this.prisma, tenantId, siteId, orders)
       : undefined;
 
+    const mechanicDays = await loadPlannerMechanicDays(
+      this.capacityService,
+      range,
+      timezone,
+    );
+
     return buildPlannerGrid({
+      mechanicDays,
       settings,
       range,
       bays,
@@ -252,6 +267,22 @@ export class WorkshopPlannerService {
       tyreSetsByVehicle,
       now,
     });
+  }
+
+  /** AUT-4142: appointments of the active site matching the planner search, in and outside the shown range. */
+  async search(
+    query: PlannerSearchQueryDto,
+  ): Promise<PlannerSearchResponseDto> {
+    const range = parsePlannerRange(query);
+    const [tenantId, siteId] = await Promise.all([
+      this.tenantContext.getTenantId(),
+      this.siteContext.getSiteId(),
+    ]);
+    return searchPlannerAppointments(
+      this.prisma,
+      { tenantId, siteId },
+      { query: query.q, range, now: new Date() },
+    );
   }
 
   /** AUT-3923: who was accepted within the range, for the intake page. */

@@ -309,6 +309,57 @@ describe('WorkshopOrderPickDrawer', () => {
     expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
   })
 
+  // AUT-4782: the locations can answer later than the drawer opens.
+  const renderWithDelayedLocations = (tote: string | null) => {
+    const locations = mocked(locationsApi.useLocations)
+    const answer = locationsApi.useLocations()
+    locations.mockReturnValue({ data: undefined, isLoading: true })
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: createOrder(tote as never), isLoading: false })
+    const queryClient = createQueryClient()
+    const drawer = () => (
+      <QueryClientProvider client={queryClient}>
+        <WorkshopOrderPickDrawer orderId='order-1' open onOpenChange={vi.fn()} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(drawer())
+    act(() => vi.advanceTimersByTime(1000))
+    return (response: unknown = answer) => {
+      locations.mockReturnValue(response)
+      rerender(drawer())
+      act(() => vi.advanceTimersByTime(30))
+    }
+  }
+
+  it('focuses the tote picker as soon as the delayed locations arrive, once per opening (AUT-4782)', () => {
+    const answerLocations = renderWithDelayedLocations(null)
+    expect(screen.queryByRole('combobox')).toBeNull()
+
+    answerLocations()
+    expect(screen.getByRole('combobox')).toHaveFocus()
+
+    screen.getByTestId('pick-scan-input').focus()
+    answerLocations({ data: undefined, isLoading: true })
+    answerLocations()
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
+  it('focuses the scan field without waiting for the locations when a tote is set (AUT-4782)', () => {
+    const answerLocations = renderWithDelayedLocations('tote-1')
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+
+    answerLocations()
+    expect(screen.getByTestId('pick-scan-input')).toHaveFocus()
+  })
+
+  it('leaves the cursor in a quantity field when the delayed locations arrive (AUT-4782)', () => {
+    const answerLocations = renderWithDelayedLocations(null)
+    screen.getByLabelText(qtyLabel).focus()
+
+    answerLocations()
+    expect(screen.getByRole('combobox')).toBeInTheDocument()
+    expect(screen.getByLabelText(qtyLabel)).toHaveFocus()
+  })
+
   // AUT-2041: partially picked line prefills and "pick all" use the open quantity.
   it('prefills the open quantity and shows picked and open per line after a partial pick', () => {
     mocked(workshopApi.useWorkshopOrder).mockReturnValue({

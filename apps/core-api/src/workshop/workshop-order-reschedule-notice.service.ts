@@ -51,6 +51,7 @@ const ORDER_SELECT = {
   customer: {
     select: { ...APPOINTMENT_ORDER_SELECT.customer.select, phone: true },
   },
+  scheduled_end_at: true,
   reschedule_notice_from_start_at: true,
 } satisfies Prisma.WorkshopOrderSelect;
 

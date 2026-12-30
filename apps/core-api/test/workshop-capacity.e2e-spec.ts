@@ -797,6 +797,44 @@ describe('Workshop capacity week (e2e)', () => {
     expect(row?.days[5]).toMatchObject({ capacityHours: 0, absence: null });
   });
 
+  it('AUT-4144: gives the planner the same free minutes per mechanic and day as the capacity grid', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    // Monday and Tuesday local (CEST).
+    const planner = await request(app.getHttpServer())
+      .get(
+        '/api/workshop/planner?from=2026-10-11T22:00:00.000Z&to=2026-10-13T22:00:00.000Z',
+      )
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const dates = [WEEK_START, '2026-10-13'];
+    const expected = week.mechanics.flatMap((mechanic) =>
+      mechanic.days
+        .filter((day) => dates.includes(day.date))
+        .map((day) => ({
+          mechanicId: mechanic.id,
+          date: day.date,
+          freeMinutes: Math.round(day.freeHours * 60),
+          orderCount: day.orders.length,
+        })),
+    );
+    const { mechanicDays } = planner.body as { mechanicDays: unknown[] };
+    expect(mechanicDays).toEqual(expected);
+    // 8 h from the schedule minus 2.5 h booked; booked leave on Tuesday.
+    expect(mechanicDays).toContainEqual({
+      mechanicId,
+      date: WEEK_START,
+      freeMinutes: 330,
+      orderCount: 1,
+    });
+    expect(mechanicDays).toContainEqual({
+      mechanicId,
+      date: '2026-10-13',
+      freeMinutes: 0,
+      orderCount: 0,
+    });
+  });
+
   it('AUT-3835: shows an open leave request without name or reason and changes hours only on approval', async () => {
     const before = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
     const request = await prisma.leaveRequest.create({

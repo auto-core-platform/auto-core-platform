@@ -1235,5 +1235,11 @@
     "de": "Das Teil ist schon entnommen oder bestellt. Rückgängig ist nicht mehr möglich.",
     "public": true,
     "note": "AUT-4110: undo of a part request assignment."
+  },
+  "PICK_NOT_FOUND_NOTHING_MISSING": {
+    "en": "The bin holds no less than that.",
+    "de": "Das Fach hat nicht weniger als das.",
+    "public": true,
+    "params": []
   }
 }

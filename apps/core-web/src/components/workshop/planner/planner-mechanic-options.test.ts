@@ -8,8 +8,7 @@ import type { PlannerMechanicContextValue } from './planner-mechanic-context'
 const context = {
   bookings: [],
   employeesAway: [],
-  openings: [],
-  holidays: [],
+  mechanicDays: [],
   timezone: 'Europe/Vienna',
 } as unknown as PlannerMechanicContextValue
 

@@ -43,7 +43,10 @@ export function useRescheduleNoticeDialog(target: RescheduleNoticeTarget | null,
   const error = failed && failed.target === target ? failed.message : null
   const record = useRecordRescheduleNotice()
   const [undoing, setUndoing] = useState(false)
-  const busy = record.isPending || undoing
+  const [savingPickup, setSavingPickup] = useState(false)
+  const busy = record.isPending || undoing || savingPickup
+  // Not while an undo or a new pickup time is being saved (AUT-4146).
+  const dismissable = !undoing && !savingPickup
   // Kept with its target, like the error: the next case starts with the three choices again.
   const [calling, setCalling] = useState<RescheduleNoticeTarget | null>(null)
   const onTheCall = target !== null && calling === target
@@ -104,5 +107,5 @@ export function useRescheduleNoticeDialog(target: RescheduleNoticeTarget | null,
 
   const call = () => setCalling(target)
 
-  return { open, status, error, busy, onTheCall, undoing, choose, close, call, missed, undoMove }
+  return { open, status, error, busy, onTheCall, dismissable, setSavingPickup, choose, close, call, missed, undoMove }
 }

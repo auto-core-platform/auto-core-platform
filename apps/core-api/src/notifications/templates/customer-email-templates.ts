@@ -138,6 +138,8 @@ export interface AppointmentRescheduledInput extends CustomerMessageContext {
   previousLabel: string;
   /** The start the appointment moved to, formatted the same way. */
   newLabel: string;
+  /** The promised pickup, already formatted, when it still holds for the new appointment (AUT-4146). */
+  pickupLabel?: string;
   calendar: string;
 }
 
@@ -497,6 +499,7 @@ export function renderAppointmentRescheduledEmail(
           appointmentBlock(t, input.details, [
             t('customer.appointmentDetails.previous', { value: previousStart }),
             t('customer.appointmentDetails.new', { value: newStart }),
+            ...pickupLines(t, input.pickupLabel),
           ]),
           ...workshopBlock(t, input),
           t('customer.appointmentDetails.calendar'),
@@ -506,6 +509,19 @@ export function renderAppointmentRescheduledEmail(
     ),
     calendar: input.calendar,
   };
+}
+
+/** "Abholung zugesagt: …" when there is a promise to name. */
+function pickupLines(
+  t: ReturnType<typeof createEmailTranslator>,
+  pickupLabel: string | undefined,
+): string[] {
+  if (!pickupLabel) return [];
+  return [
+    t('customer.appointmentConfirmation.pickup', {
+      pickup: requiredText('pickupLabel', pickupLabel),
+    }),
+  ];
 }
 
 /** The time(s), vehicle, plate and reason, one per line. */
@@ -581,13 +597,7 @@ export function renderAppointmentConfirmationEmail(
             t('customer.appointmentDetails.appointment', {
               value: appointment,
             }),
-            ...(input.pickupLabel
-              ? [
-                  t('customer.appointmentConfirmation.pickup', {
-                    pickup: requiredText('pickupLabel', input.pickupLabel),
-                  }),
-                ]
-              : []),
+            ...pickupLines(t, input.pickupLabel),
           ]),
           ...workshopBlock(t, input),
           t('customer.appointmentDetails.calendar'),
