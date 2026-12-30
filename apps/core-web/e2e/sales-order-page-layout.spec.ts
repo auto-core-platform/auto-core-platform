@@ -3,7 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockInventoryItem, createMockListResponse, createMockSalesOrder, createMockVehicle } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 import { heightOf } from './utils/height-of'
-import { expectNoPageScroll } from './utils/phone-layout'
+import { controlsShorterThan44, expectNoPageScroll, expectWorkStartsHigh } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 import { RecordPagePOM } from './pom/RecordPagePOM'
@@ -96,6 +96,67 @@ test('WHEN an invoiced order opens at 1440x900 THEN its lines start above 350px 
   await testInfo.attach('sales-order-page-invoiced-de-1440', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
+/** AUT-4781: a long name in dark mode, and normal data with the large text of the phone settings. */
+for (const { look, dark, rootFont, customer } of [
+  { look: 'long-name-dark', dark: true, rootFont: '16px', customer: { ...base.customer, type: 'COMPANY', company_name: 'Autohandel und Fahrzeugtechnik Mustermann-Beispielhuber GmbH' } },
+  { look: 'large-text', dark: false, rootFont: '20px', customer: base.customer },
+]) {
+  test(`WHEN an order opens on a phone (${look}) THEN one row, two facts and the lines show, and the rest is one tap away`, async ({ page }, testInfo) => {
+    const problems = trackErrors(page)
+    await page.addInitScript((size) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = size }), rootFont)
+    await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
+    await openPage(page, 390, 844, { ...base, customer })
+    const recordPage = new RecordPagePOM(page)
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeHidden()
+    await expect(recordPage.back).toHaveAttribute('href', '/sales-orders')
+    const { facts } = recordPage
+    await expect(facts.getByRole('term')).toHaveText([detail.customer, detail.vehicle])
+    await expectNoPageScroll(page)
+    expect(await controlsShorterThan44(recordPage.header)).toEqual([])
+    expect(await controlsShorterThan44(facts)).toEqual([])
+    await testInfo.attach(`sales-order-phone-head-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await recordPage.showAllFacts()
+    await expect(facts).toContainText('WVWZZZ1JZXW000001')
+    await expect(facts).toContainText('Hauptstraße 1, 1010 Wien')
+    await expect(facts.getByRole('button', { name: detail.partiesChange })).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach(`sales-order-phone-facts-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await recordPage.step('salesOrder.printDeliveryNote')
+    const menu = page.getByRole('menu')
+    await expect(menu.getByRole('group', { name: deCommon.recordPage.documents })).toBeVisible()
+    await expect(menu.getByTestId('sales-order-barcode')).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach(`sales-order-phone-menu-${look}-de-390`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    // On a low screen the menu scrolls, so the scanner code at its end is still reached.
+    await page.setViewportSize({ width: 375, height: 480 })
+    await expect.poll(async () => {
+      const box = (await menu.boundingBox())!
+      return box.y + box.height
+    }).toBeLessThanOrEqual(480)
+    await menu.hover()
+    await page.mouse.wheel(0, 1000)
+    await expect(menu.getByTestId('sales-order-barcode')).toBeInViewport({ ratio: 1 })
+    expect(problems).toEqual([])
+  })
+}
+
+/** AUT-4781: a word wider than the space beside "Mehr" breaks instead of running under the button. */
+test('WHEN the customer name is one long word at 320px THEN it does not run under "Mehr"', async ({ page }, testInfo) => {
+  await openPage(page, 320, 700, { ...base, customer: { ...base.customer, type: 'COMPANY', company_name: 'Kraftfahrzeughandelsgesellschaft mbH' } })
+  const { facts } = new RecordPagePOM(page)
+  // 12 px is the padding inside the button.
+  await expect.poll(async () => {
+    const name = (await facts.getByRole('link').first().boundingBox())!
+    const more = (await facts.getByRole('button', { name: deCommon.recordPage.moreFacts }).boundingBox())!
+    return Math.round(name.x + name.width - more.x)
+  }).toBeLessThanOrEqual(12)
+  await expectNoPageScroll(page)
+  await testInfo.attach('sales-order-phone-long-word-de-320', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+})
+
 for (const width of [768, 390]) {
   test(`WHEN an invoiced order opens at ${width}px THEN the context follows below the lines`, async ({ page }, testInfo) => {
     const problems = trackErrors(page)
@@ -106,6 +167,7 @@ for (const width of [768, 390]) {
       return aside.y - (main.y + main.height)
     }).toBeGreaterThanOrEqual(0)
     await expectNoPageScroll(page)
+    if (width === 390) await expectWorkStartsHigh(page)
     expect(problems).toEqual([])
     await testInfo.attach(`sales-order-page-invoiced-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })

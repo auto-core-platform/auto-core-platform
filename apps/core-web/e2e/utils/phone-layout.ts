@@ -43,6 +43,11 @@ export async function expectNoPageScroll(page: Page) {
   expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0)
 }
 
+/** AUT-4781: when a record opens at 390 x 844, its lines or tasks start in the upper part of the screen. */
+export async function expectWorkStartsHigh(page: Page, max = 300) {
+  await expect.poll(async () => Math.round((await page.getByTestId('document-main').boundingBox())?.y ?? Infinity), { message: 'start of the main column' }).toBeLessThanOrEqual(max)
+}
+
 /** Every select and input in `scope` sits inside its own card (the nearest rounded, bordered box), never past its edge. */
 export async function controlsOutsideTheirCard(scope: Locator): Promise<string[]> {
   return scope.evaluate((root) =>

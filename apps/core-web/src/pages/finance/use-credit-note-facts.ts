@@ -23,6 +23,7 @@ export function useCreditNoteFacts(creditNote: CreditNoteResponseDto, invoice: I
       id: 'customer',
       label: t('creditNotes.detail.customer'),
       value: customerName,
+      important: true,
       to: invoice?.customer ? APP_ROUTE_PATHS.customerDetail.replace(':id', invoice.customer_id) : null,
     },
     {
@@ -31,6 +32,7 @@ export function useCreditNoteFacts(creditNote: CreditNoteResponseDto, invoice: I
       value: invoice?.invoice_number ?? creditNote.originalInvoiceNumber ?? creditNote.originalInvoiceId.slice(0, 8),
       to: APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId),
       testId: 'credit-note-back-to-invoice',
+      important: true,
     },
     !isEditable && { id: 'date', label: t('columns.date'), value: formatDateShort(creditNote.date) },
     !isEditable && isShortReason(creditNote.reason) && Boolean(creditNote.reason) && { id: 'reason', label: t('columns.reason'), value: creditNote.reason },

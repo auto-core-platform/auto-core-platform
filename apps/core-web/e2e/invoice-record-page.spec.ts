@@ -3,7 +3,7 @@ import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext, createMockWorkshopOrder } from './utils/mock-factories'
-import { expectNoPageScroll } from './utils/phone-layout'
+import { expectNoPageScroll, expectWorkStartsHigh } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { trackErrors } from './utils/track-errors'
 
@@ -119,6 +119,7 @@ for (const { width, dark } of [{ width: 1440, dark: true }, { width: 390, dark: 
     await expect(money.amount('Brutto')).toContainText(euro('352,58'))
     await expect(mainStep(page)).toHaveAttribute('data-action-id', 'invoice.send')
     await expectNoPageScroll(page)
+    if (width === 390) await expectWorkStartsHigh(page)
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-page-two-rates-discount-${look}`, await picture(page))
   })

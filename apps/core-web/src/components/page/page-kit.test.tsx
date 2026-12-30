@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EmptyValue } from '@/components/ui/empty-value'
@@ -42,6 +42,26 @@ describe('RecordPage', () => {
     show(<RecordPage back={back} title="R-1" actions={[step('send', 'main', { disabled: true, reason: 'Adresse fehlt' })]}>x</RecordPage>)
     expect(screen.getByRole('button', { name: 'send' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'send' })).toHaveAccessibleDescription('Adresse fehlt')
+  })
+
+  it('AUT-4781: on a phone one menu holds every step but the main one, "Neu" and "Belege" under their names', async () => {
+    vi.stubGlobal('innerWidth', 390)
+    const print = vi.fn()
+    show(
+      <RecordPage back={back} title="R-1" status="Offen" documentsExtra={<p>QR</p>}
+        actions={[step('send', 'main'), step('copy', 'more'), step('credit', 'new'), step('print', 'documents', { run: print }), step('delete', 'more', { danger: true })]}>x</RecordPage>,
+    )
+    const header = screen.getByTestId('record-page-header')
+    expect(within(header).getByRole('link', { name: 'Zurück' })).toHaveAttribute('href', '/list')
+    expect(within(header).getAllByRole('button').map((button) => button.textContent || button.getAttribute('aria-label'))).toEqual(['peek.moreActions', 'send'])
+    fireEvent.keyDown(within(header).getByRole('button', { name: 'peek.moreActions' }), { key: 'ArrowDown' })
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['copy', 'delete', 'credit', 'print'])
+    expect(within(within(menu).getByRole('group', { name: 'recordPage.create' })).getByRole('menuitem')).toHaveTextContent('credit')
+    expect(menu).toHaveTextContent('QR')
+    fireEvent.click(within(within(menu).getByRole('group', { name: 'recordPage.documents' })).getByRole('menuitem'))
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+    vi.unstubAllGlobals()
   })
 
   it('runs the main step with Ctrl+Enter', () => {
