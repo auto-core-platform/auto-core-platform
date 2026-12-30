@@ -1,12 +1,17 @@
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
-import {
-  buildEmailGreeting,
-  type SalutationCustomer,
-} from '../customer/customer-salutation.js';
+import type { SalutationCustomer } from '../customer/customer-salutation.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
 import { renderAppointmentConfirmationEmail } from '../notifications/templates/customer-email-templates.js';
+import {
+  appointmentCalendar,
+  appointmentDetails,
+  appointmentGreeting,
+  formatAppointmentLabel,
+  type AppointmentVisit,
+  type AppointmentWorkshop,
+} from './workshop-appointment-mail.js';
 
 export type AppointmentConfirmationRefusalCode =
   | 'NO_CUSTOMER'
@@ -24,42 +29,21 @@ export interface AppointmentConfirmationEmailInput {
         preferred_language?: DisplayLanguage | null;
       } & Partial<SalutationCustomer>)
     | null;
-  vehicle: { make: string; model: string };
-  sellerName: string;
+  visit: AppointmentVisit;
+  workshop: AppointmentWorkshop;
   orderNumber: string;
   /** The time the customer brings the car (AUT-4622). */
   startAt: Date;
-  keyDrop?: boolean;
   /** Promised pickup (AUT-4130); left out of the mail without one. */
   pickupAt?: Date | null;
   timeZone: string;
   tenantDefaultLocale: DisplayLanguage;
+  now?: Date;
 }
 
 export type AppointmentConfirmationBuildResult =
   | { ok: true; draft: EmailDraft }
   | { ok: false; reason: AppointmentConfirmationRefusalCode };
-
-const KEY_DROP_LABEL: Record<DisplayLanguage, string> = {
-  de: '(Schlüsselabgabe)',
-  en: '(key drop)',
-};
-
-/** "11.12.2026, 09:30" in the site time zone, so the mail names the time the customer sees on the clock. */
-export function formatAppointmentLabel(
-  startAt: Date,
-  timeZone: string,
-  locale: DisplayLanguage,
-): string {
-  return new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : 'de-AT', {
-    timeZone,
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(startAt);
-}
 
 /** The appointment confirmation mail of a scheduled order (AUT-2079). Pure: refusals carry a code, never an address. */
 export function buildAppointmentConfirmationEmail(
@@ -80,15 +64,25 @@ export function buildAppointmentConfirmationEmail(
     input.tenantDefaultLocale,
   );
   try {
+    const { visit, workshop, startAt } = input;
     const draft = renderAppointmentConfirmationEmail({
       recipientEmail,
-      senderName: input.sellerName,
+      senderName: workshop.name,
       orderNumber: input.orderNumber,
-      vehicleLabel: `${input.vehicle.make.trim()} ${input.vehicle.model.trim()}`,
-      appointmentLabel: [
-        formatAppointmentLabel(input.startAt, input.timeZone, documentLocale),
-        ...(input.keyDrop ? [KEY_DROP_LABEL[documentLocale]] : []),
-      ].join(' '),
+      details: appointmentDetails(visit, workshop),
+      appointmentLabel: formatAppointmentLabel(
+        startAt,
+        input.timeZone,
+        documentLocale,
+        visit.keyDrop,
+      ),
+      calendar: appointmentCalendar({
+        visit,
+        workshop,
+        startAt,
+        locale: documentLocale,
+        now: input.now ?? new Date(),
+      }),
       ...(input.pickupAt
         ? {
             pickupLabel: formatAppointmentLabel(
@@ -99,7 +93,7 @@ export function buildAppointmentConfirmationEmail(
           }
         : {}),
       documentLocale,
-      greeting: buildEmailGreeting(customer, documentLocale),
+      greeting: appointmentGreeting(customer, documentLocale),
     });
     return { ok: true, draft };
   } catch {

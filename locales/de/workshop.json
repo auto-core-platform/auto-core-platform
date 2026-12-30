@@ -1158,6 +1158,13 @@
         "running": "Auftrag läuft: nur späteres Ende"
       }
     },
+    "mailPreview": {
+      "show": "Mail anzeigen",
+      "hide": "Mail ausblenden",
+      "loading": "Lädt…",
+      "error": "Vorschau nicht verfügbar.",
+      "empty": "Keine Mail möglich."
+    },
     "rescheduleNotice": {
       "title": "Kunde informieren",
       "target": "{{orderNumber}}: Termin verschoben",
@@ -1177,11 +1184,16 @@
       }
     },
     "search": {
-      "placeholder": "Kunde, Kennz., Nr.",
+      "placeholder": "Kunde, Kennz., Tel.",
       "label": "Termine suchen",
       "count_one": "{{count}} Treffer",
       "count_other": "{{count}} Treffer",
-      "none": "Kein Treffer"
+      "none": "Kein Treffer",
+      "outside": "Weitere Termine",
+      "opensOrder": "öffnet Auftrag",
+      "more": "Weitere Treffer – genauer suchen",
+      "searching": "Suche …",
+      "failed": "Nur diese Ansicht durchsucht"
     },
     "peek": {
       "customer": "Kunde",

@@ -18984,6 +18984,59 @@
         ]
       }
     },
+    "/api/workshop/planner/search": {
+      "get": {
+        "operationId": "WorkshopPlannerController_search",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Start of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "End of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerSearchResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/planner/slots": {
       "get": {
         "operationId": "WorkshopPlannerController_listNextSlots",
@@ -24490,6 +24543,36 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reschedule-notice/preview": {
+      "get": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentMailPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/reschedule-notice": {
       "post": {
         "operationId": "WorkshopOrderRescheduleNoticeController_record",
@@ -24516,6 +24599,37 @@
         "responses": {
           "204": {
             "description": "The decision is recorded in the communication timeline; an email is queued for EMAIL."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/appointment-confirmation/preview": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewAppointmentConfirmationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentMailPreviewDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -83484,6 +83598,74 @@
           "orders"
         ]
       },
+      "PlannerSearchHitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "onPlanner": {
+            "type": "boolean",
+            "description": "True when the order has a card on the planner (active and with a bay)."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "onPlanner"
+        ]
+      },
+      "PlannerSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "visibleOrderIds": {
+            "description": "Matching orders with a card in the shown range.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hits": {
+            "description": "Matching appointments without a card in the shown range: next ones first, then past ones, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerSearchHitDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More appointments match than are listed."
+          }
+        },
+        "required": [
+          "visibleOrderIds",
+          "hits",
+          "hasMore"
+        ]
+      },
       "PlannerFreeSlotDto": {
         "type": "object",
         "properties": {
@@ -94602,6 +94784,24 @@
           "category"
         ]
       },
+      "WorkshopAppointmentMailPreviewDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mail text as it will be sent; null when no mail can be built."
+          }
+        },
+        "required": [
+          "subject",
+          "text"
+        ]
+      },
       "RecordRescheduleNoticeDto": {
         "type": "object",
         "properties": {
@@ -94617,6 +94817,44 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "PreviewAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bringAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "customerWaits": {
+            "type": "boolean"
+          },
+          "keyDrop": {
+            "type": "boolean"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "appointmentTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt"
         ]
       },
       "WorkshopAppointmentConfirmationDto": {

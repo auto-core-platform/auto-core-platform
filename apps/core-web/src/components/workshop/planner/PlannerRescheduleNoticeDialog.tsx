@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import { useRecordRescheduleNotice, type RescheduleNoticeDecision } from '@/api/workshop-reschedule-notice'
+import { AppointmentMailPreview } from '@/components/workshop/AppointmentMailPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -118,6 +119,9 @@ export function PlannerRescheduleNoticeDialog({
           <Alert variant="destructive" data-testid="planner-reschedule-notice-error">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+        ) : null}
+        {target ? (
+          <AppointmentMailPreview key={target.orderId} request={{ kind: 'reschedule', orderId: target.orderId }} />
         ) : null}
         <div className="flex flex-col gap-2">
           {OPTIONS.map(({ decision, icon: Icon, labelKey }) => (

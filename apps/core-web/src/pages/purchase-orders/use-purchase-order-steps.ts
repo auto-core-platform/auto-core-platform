@@ -110,6 +110,6 @@ export function usePurchaseOrderSteps(
     return () => setPurchaseOrderDetailMarkSent(null);
   }, [po.id, onMarkAsSent]);
 
-  const actions = useRecordActions("purchase_order", { record, context, steps, name: po.order_number });
+  const actions = useRecordActions("purchase_order", { record, context, steps, name: po.order_number, busy: isMarkingSent });
   return { actions, setFileActions };
 }

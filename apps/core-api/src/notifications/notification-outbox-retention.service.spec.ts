@@ -62,6 +62,10 @@ describe('NotificationOutboxRetentionService', () => {
     expect(before - cutoff.getTime()).toBeGreaterThanOrEqual(
       NOTIFICATION_BODY_RETENTION_MS - 1000,
     );
-    expect(call.data).toEqual({ body: null, body_purged_at: expect.any(Date) });
+    expect(call.data).toEqual({
+      body: null,
+      calendar_ics: null,
+      body_purged_at: expect.any(Date),
+    });
   });
 });

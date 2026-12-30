@@ -73,6 +73,7 @@ import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolu
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
 import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
+import { WorkshopAppointmentConfirmationPreviewService } from './workshop-appointment-confirmation-preview.service.js';
 import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
 import { WorkshopCarAwayController } from './workshop-car-away.controller.js';
 import { WorkshopCarAwayService } from './workshop-car-away.service.js';
@@ -235,6 +236,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderDocumentService,
     WorkshopOrderRescheduleNoticeService,
     WorkshopAppointmentConfirmationService,
+    WorkshopAppointmentConfirmationPreviewService,
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,
     WorkshopIntakeService,

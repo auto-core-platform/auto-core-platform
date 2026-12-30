@@ -6,6 +6,8 @@ import { WORKSHOP_API } from './request'
 
 export type PlannerGridResponse = components['schemas']['PlannerGridResponseDto']
 export type PlannerBooking = components['schemas']['PlannerBookingDto']
+export type PlannerSearchResponse = components['schemas']['PlannerSearchResponseDto']
+export type PlannerSearchHit = components['schemas']['PlannerSearchHitDto']
 export type WorkshopCapacityWeek = components['schemas']['WorkshopCapacityWeekDto']
 export type WorkshopCapacityBay = components['schemas']['WorkshopCapacityBayDto']
 export type WorkshopCapacityMechanicCell = components['schemas']['WorkshopCapacityMechanicCellDto']
@@ -27,6 +29,22 @@ export function useWorkshopPlanner(from: string, to: string, bayId?: string) {
     enabled: Boolean(from && to),
     // An online hold expires without any event: look again while one is shown (AUT-3812).
     refetchInterval: (query) => (query.state.data?.onlineRequests?.length ? 60_000 : false),
+  })
+}
+
+async function fetchPlannerSearch(query: string, from: string, to: string): Promise<PlannerSearchResponse> {
+  const params = new URLSearchParams({ q: query, from, to })
+  const response = await fetchWithAuth(`${WORKSHOP_API}/planner/search?${params.toString()}`)
+  if (!response.ok) throw new Error('Failed to search the workshop planner')
+  return response.json()
+}
+
+/** AUT-4142: appointments matching `query`, inside and outside the shown range; needs two characters. */
+export function usePlannerAppointmentSearch(query: string, from: string, to: string) {
+  return useQuery<PlannerSearchResponse>({
+    queryKey: workshopKeys.plannerSearch(query, from, to),
+    queryFn: () => fetchPlannerSearch(query, from, to),
+    enabled: query.length >= 2,
   })
 }
 

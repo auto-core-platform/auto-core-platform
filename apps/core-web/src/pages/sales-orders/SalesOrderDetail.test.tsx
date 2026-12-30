@@ -291,7 +291,9 @@ describe('SalesOrderDetail create invoice', () => {
   })
 
   it('navigates once when create invoice is requested again before the button can disable', () => {
-    const { result } = renderHook(() => useSalesOrderActions())
+    const { result } = renderHook(() => useSalesOrderActions(), {
+      wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>,
+    })
     const order = baseOrder as unknown as SalesOrder
     act(() => {
       result.current.createInvoice(order)
