@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import type { BinOccupancyGate } from './use-bin-occupancy-gate'
+import { sameBinKey, type BinOccupancyGate } from './use-bin-occupancy-gate'
 
 /** Dialog-local field helper, not a registry action. */
 const SUGGEST_ACTION_ID = 'tyreSet.bin.suggest'
@@ -24,7 +24,7 @@ type Props = {
 export function TyreBinField({ id, label, value, onChange, gate, disabled, showErrors }: Props) {
   const { t } = useTranslation('inventory')
   const occupied = gate.occupants.length > 0
-  const showSuggestion = Boolean(gate.suggestion) && gate.suggestion.toUpperCase() !== value.trim().toUpperCase()
+  const showSuggestion = Boolean(gate.suggestion) && sameBinKey(gate.suggestion) !== sameBinKey(value)
   const occupants = gate.occupants.map((set) => set.customerName ? `${set.number} (${set.customerName})` : set.number).join(', ')
   return (
     <div className="space-y-2">

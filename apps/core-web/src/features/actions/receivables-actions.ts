@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { Download, FileText } from 'lucide-react'
 import type { TFunction } from 'i18next'
 import { canReadReceivables } from '@/lib/receivables-access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
@@ -17,5 +17,22 @@ export function createReceivablesExportAction(
     isAllowed: canReadReceivables,
     isEnabled: (record) => record.hasItems,
     run: (_record, { exportCsv }) => exportCsv(),
+  }
+}
+
+export type CustomerStatementRecord = { id: string }
+
+/** Account statement PDF of one customer, one file per legal entity (AUT-4210). Download only. */
+export function createCustomerStatementAction(
+  t: TFunction<'finance'>,
+): EntityActionDefinition<CustomerStatementRecord, { download: (customerId: string) => Promise<void> | void }> {
+  return {
+    id: ids.receivablesCustomerStatement,
+    kind: 'run',
+    label: t('receivables.statement.action'),
+    icon: FileText,
+    isAllowed: canReadReceivables,
+    isEnabled: () => true,
+    run: ({ id }, { download }) => download(id),
   }
 }

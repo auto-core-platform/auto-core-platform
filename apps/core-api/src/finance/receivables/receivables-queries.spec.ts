@@ -20,6 +20,7 @@ function item(
     dueDay: '2026-12-01',
     currency: 'EUR',
     customerId: 'customer-1',
+    invoiceNumber: null,
     gross: dec('100.00'),
     credited: dec('0.00'),
     paid: dec('0.00'),

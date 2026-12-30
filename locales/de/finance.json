@@ -2626,6 +2626,12 @@
       "customers": "Kunden"
     },
     "export": "CSV exportieren",
+    "statement": {
+      "action": "Kontoauszug",
+      "failed": "Der Kontoauszug konnte nicht erstellt werden.",
+      "none": "Für diesen Kunden gibt es keinen Kontoauszug.",
+      "allOpenNote": "Kontoauszug enthält alle offenen Rechnungen."
+    },
     "exportFailed": "Export fehlgeschlagen.",
     "summaryFailed": "Summen konnten nicht geladen werden.",
     "bankLink": "Im Bankabgleich zuordnen",
@@ -2683,7 +2689,11 @@
       "bucket": "Alter",
       "dunning": "Mahnung",
       "site": "Standort",
-      "company": "Firma"
+      "company": "Firma",
+      "invoiceDate": "Rechnungsdatum",
+      "gross": "Rechnungsbetrag",
+      "paid": "Bezahlt",
+      "lastPaymentDate": "Letzte Zahlung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2748,7 +2758,8 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
-    }
+    },
+    "ofGross": "von {{amount}}"
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

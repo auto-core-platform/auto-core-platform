@@ -52,7 +52,8 @@ export class ScannerDepotWriteService {
     }
     const set = await this.read.findById(input.id, target);
     const location = await this.read.resolveStorage(code, target);
-    const dto = { locationId: location.id };
+    // The scanner cannot ask back; it stores into a shared bin as before.
+    const dto = { locationId: location.id, confirmOccupiedBin: true };
     if (set.status === 'IN_STORAGE') {
       await this.storage.move(set.id, dto);
     } else {

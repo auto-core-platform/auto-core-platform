@@ -18,15 +18,20 @@ const state = vi.hoisted(() => ({
   tyreSet: {} as TyreSet,
   isLoading: false,
   isError: false,
+  error: null as unknown,
+  elsewhere: [] as object[],
+  elsewhereFailed: false,
   qrEnabled: false,
   photos: undefined as { id: string; preview_url: string | null }[] | undefined,
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
+const { useElsewhere, retryElsewhere } = vi.hoisted(() => ({ useElsewhere: vi.fn(), retryElsewhere: vi.fn() }))
+vi.mock('@/api/tyre-storage-elsewhere', () => ({ useTyreSetsElsewhere: useElsewhere }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: state.sites }) }))
 vi.mock('@/api/tyre-storage', () => ({
-  useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, refetch }),
+  useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, error: state.error, refetch }),
   useTyreSetAction: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTyreSetsByVehicle: () => ({ data: { data: [] } }),
@@ -58,6 +63,17 @@ beforeEach(() => {
   refetch.mockReset()
   state.isLoading = false
   state.isError = false
+  state.error = null
+  state.elsewhere = []
+  state.elsewhereFailed = false
+  retryElsewhere.mockReset()
+  useElsewhere.mockReset()
+  useElsewhere.mockImplementation(() => ({
+    data: state.elsewhereFailed ? undefined : { activeSiteName: 'Graz', total: state.elsewhere.length, data: state.elsewhere },
+    isLoading: false,
+    isError: state.elsewhereFailed,
+    refetch: retryElsewhere,
+  }))
   state.qrEnabled = false
   state.photos = undefined
   state.role = 'ADMIN'
@@ -93,6 +109,48 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(deInventory.tyreStorage.detail.loading)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('says an unknown set does not exist, links back to the list and offers no retry (AUT-4189)', async () => {
+    state.isError = true
+    state.error = { status: 404 }
+    renderPage()
+    expect(await screen.findByText(deInventory.tyreStorage.notFound.title)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deInventory.tyreStorage.notFound.back })).toHaveAttribute('href', '/workshop/tyre-storage')
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ein unerwarteter Fehler/)).not.toBeInTheDocument()
+  })
+
+  it('says where a set of another site lies instead of calling it gone (AUT-4189)', async () => {
+    state.isError = true
+    state.error = { status: 404 }
+    state.elsewhere = [{ id: 'set-1', label: 'Winterreifen Octavia', siteName: 'Wien', status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: '02' }]
+    renderPage()
+    expect(await screen.findByText('Dieser Satz liegt in Wien')).toBeInTheDocument()
+    expect(screen.getByText('Winterreifen Octavia, RL-A · 02')).toBeInTheDocument()
+    expect(screen.queryByText(deInventory.tyreStorage.notFound.title)).not.toBeInTheDocument()
+    expect(useElsewhere).toHaveBeenLastCalledWith({ id: 'set-1' })
+  })
+
+  it('does not call a set gone when the lookup at other sites failed, and retries it (AUT-4189)', async () => {
+    state.isError = true
+    state.error = { status: 404 }
+    state.elsewhereFailed = true
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ein unerwarteter Fehler ist aufgetreten.')
+    expect(screen.queryByText(deInventory.tyreStorage.notFound.title)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(retryElsewhere).toHaveBeenCalledOnce()
+    expect(refetch).not.toHaveBeenCalled()
+  })
+
+  it('asks a technician nothing about other sites (AUT-4189)', async () => {
+    state.isError = true
+    state.error = { status: 404 }
+    state.role = 'TECH'
+    renderPage()
+    expect(await screen.findByText(deInventory.tyreStorage.notFound.title)).toBeInTheDocument()
+    expect(useElsewhere).toHaveBeenLastCalledWith(null)
   })
 
   it('renders DetailSkeleton immediately while the request is pending (AUT-1114)', async () => {
