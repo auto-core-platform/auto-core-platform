@@ -62,6 +62,20 @@ describe('IssueInvoiceConfirmDialog at € 0,00 (AUT-4066)', () => {
     expect(note).not.toHaveTextContent('Position t')
   })
 
+  it('WHEN a line is marked free THEN it is not listed as without a price (AUT-4775)', () => {
+    renderDialog(
+      50,
+      [
+        item('a', '0.00', { workshop_task_line_item_id: 'l-real' }),
+        item('f', '0.00', { workshop_task_line_item_id: 'l-free' }),
+      ],
+      [{ lineItems: [{ id: 'l-free', type: 'PART', isFreeOfCharge: true }] }] as unknown as WorkshopTask[],
+    )
+    const note = screen.getByTestId('issue-confirm-unpriced-lines')
+    expect(note).toHaveTextContent('1 Position ohne Preis')
+    expect(note).not.toHaveTextContent('Position f')
+  })
+
   it('WHEN the total is 0 THEN issuing needs its own confirmation', () => {
     const { onConfirm } = renderDialog(0)
     expect(issueButton()).toBeDisabled()

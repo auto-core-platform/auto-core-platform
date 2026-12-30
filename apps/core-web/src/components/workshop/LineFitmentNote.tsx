@@ -19,7 +19,7 @@ export function LineFitmentNote({
   name: string
 }) {
   const { t } = useTranslation('workshop')
-  if (!item.fitmentNotes) return null
+  if (item.type !== 'PART' || !item.fitmentNotes) return null
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5 text-xs">
       <span className="text-muted-foreground [overflow-wrap:anywhere]">{t('taskLineEditor.fitmentNote', { note: item.fitmentNotes })}</span>

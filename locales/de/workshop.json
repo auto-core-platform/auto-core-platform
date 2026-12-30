@@ -3533,6 +3533,7 @@
     "markFree": "Kostenlos",
     "removeFree": "Kostenlos aufheben",
     "markFreeAction": "Position kostenlos",
+    "removeFreeAction": "Kostenlos aufheben (Position)",
     "fitmentNote": "Passung: {{note}}",
     "confirmFitment": "Passung geprüft",
     "confirmFitmentAria": "Passung geprüft: {{name}}",

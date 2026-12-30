@@ -130,7 +130,7 @@ export function createLineOrderActions(
   ]
 }
 
-export type LineMarkLabels = Record<'free' | 'fitment', string>
+export type LineMarkLabels = Record<'free' | 'unfree' | 'fitment', string>
 
 export type LineMarkRunContext = {
   setLineFree: (taskId: string, lineId: string, freeOfCharge: boolean) => Promise<void>
@@ -180,6 +180,13 @@ export function createLineMarkActions(
       Gift,
       rows.filter(({ line }) => canBeFree(line) && !line.isFreeOfCharge),
       (row, context) => context.setLineFree(row.taskId, row.line.id, true),
+    ),
+    action(
+      ENTITY_ACTION_IDS.workOrderLineUnfree,
+      labels.unfree,
+      Gift,
+      rows.filter(({ line }) => canBeFree(line) && line.isFreeOfCharge),
+      (row, context) => context.setLineFree(row.taskId, row.line.id, false),
     ),
     action(
       ENTITY_ACTION_IDS.workOrderLineFitmentCheck,

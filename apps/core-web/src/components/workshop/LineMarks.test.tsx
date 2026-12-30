@@ -104,6 +104,12 @@ describe('fitment check on a line (AUT-4775)', () => {
     expect(button()).not.toBeInTheDocument()
   })
 
+  it('WHEN a fee keeps its reason in the note column THEN there is no fitment note and no check', () => {
+    renderLine({ type: 'FEE', unitPrice: 20, fitmentNotes: 'Tankdifferenz' })
+    expect(screen.queryByText(tle.fitmentNote.replace('{{note}}', 'Tankdifferenz'))).not.toBeInTheDocument()
+    expect(button()).not.toBeInTheDocument()
+  })
+
   it('WHEN the order is read-only THEN the note is shown without the button', () => {
     renderLine({ unitPrice: 20, fitmentNotes: note }, true)
     expect(screen.getByText(tle.fitmentNote.replace('{{note}}', note))).toBeInTheDocument()

@@ -26,6 +26,7 @@ import {
   withShopSupplies,
   type ShopSuppliesSettings,
 } from '../invoices/shop-supplies.helpers.js';
+import { partFitmentNote } from './workshop-line-mark-fields.js';
 
 /** One priced line as it appears on the estimate. Money fields are strings with two decimals. */
 export type WorkshopEstimateLine = {
@@ -400,8 +401,7 @@ export function collectEstimateCustomerSendBlockers(
       });
       continue;
     }
-    const fitmentNotes = line.fitment_notes?.trim() ?? '';
-    if (fitmentNotes.length > 0 && !line.fitment_confirmed_at) {
+    if (partFitmentNote(line) && !line.fitment_confirmed_at) {
       blockers.push({
         code: 'CLAIMED_FITMENT',
         source_line_id: line.id,

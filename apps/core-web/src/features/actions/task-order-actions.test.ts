@@ -101,7 +101,7 @@ describe('createLineMarkActions (AUT-4775)', () => {
     { id: 'l2', type: 'LABOR' as const, itemNo: 'L-1', description: 'Bremsentest', isFreeOfCharge: true },
     { id: 'l3', type: 'FEE' as const, itemNo: 'F-1', description: 'Kleinteile' },
   ]
-  const [free, fitment] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], false, { free: 'Position kostenlos', fitment: 'Passung geprüft' })
+  const [free, unfree, fitment] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], false, { free: 'Position kostenlos', unfree: 'Aufheben', fitment: 'Passung geprüft' })
   const childrenOf = (action: typeof free) => action.children as EntityActionDefinition<typeof record, LineMarkRunContext>[]
   const context = () => ({ setLineFree: vi.fn().mockResolvedValue(undefined), confirmFitment: vi.fn().mockResolvedValue(undefined) })
 
@@ -112,6 +112,19 @@ describe('createLineMarkActions (AUT-4775)', () => {
     expect(run.setLineFree).toHaveBeenCalledWith('a', 'l1', true)
   })
 
+  it('offers the free lines to remove the mark', async () => {
+    const run = context()
+    expect(childrenOf(unfree).map((child) => child.label)).toEqual(['Bremsentest · Bremsen'])
+    await childrenOf(unfree)[0].run!(record, run)
+    expect(run.setLineFree).toHaveBeenCalledWith('a', 'l2', false)
+  })
+
+  it('offers no fitment check for the reason of a fee', () => {
+    const fee = { id: 'f', type: 'FEE' as const, itemNo: 'F-2', description: 'Leihwagen', fitmentNotes: 'Tankdifferenz' }
+    const [, , check] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines: [fee] }], false, { free: 'f', unfree: 'u', fitment: 'p' })
+    expect(check.isEnabled!(record)).toBe(false)
+  })
+
   it('offers the unchecked fitment notes and confirms the part shown', async () => {
     const run = context()
     expect(childrenOf(fitment).map((child) => child.label)).toEqual(['Filter · Bremsen'])
@@ -120,7 +133,7 @@ describe('createLineMarkActions (AUT-4775)', () => {
   })
 
   it('is off on a locked order and hidden from a role without the line right', () => {
-    const [locked] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], true, { free: 'f', fitment: 'p' })
+    const [locked] = createLineMarkActions([{ id: 'a', title: 'Bremsen', lines }], true, { free: 'f', unfree: 'u', fitment: 'p' })
     expect(locked.isEnabled!(record)).toBe(false)
     expect(free.isAllowed!(accessForRole('TECH'))).toBe(false)
     expect(free.isAllowed!(accessForRole('SALES'))).toBe(true)

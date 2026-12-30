@@ -14,4 +14,4 @@ export const isStoredLine = ({ id }: { id: string }) => !id.startsWith('li-') &&
 /** AUT-4775: labor and parts can be given away; core and deposit lines belong to their part. */
 export const canBeFree = (line: MarkableLine) => isStoredLine(line) && (line.type === 'LABOR' || line.type === 'PART') && !line.linkedLineId
 
-export const needsFitmentCheck = (line: MarkableLine) => isStoredLine(line) && Boolean(line.fitmentNotes) && !line.fitmentConfirmedAt
+export const needsFitmentCheck = (line: MarkableLine) => isStoredLine(line) && line.type === 'PART' && Boolean(line.fitmentNotes) && !line.fitmentConfirmedAt

@@ -34,6 +34,7 @@ export function TaskOrderPaletteActions({ order, tasks, readOnly }: { order: Wor
       }),
       ...createLineMarkActions(lineTasks, readOnly || marking, {
         free: t('taskLineEditor.markFreeAction'),
+        unfree: t('taskLineEditor.removeFreeAction'),
         fitment: t('taskLineEditor.confirmFitment'),
       }),
     ]

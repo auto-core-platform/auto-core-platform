@@ -56,7 +56,7 @@ export const registeredWorkshopActions = () => [
   createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   ...createTaskOrderActions([], false, { action: 'Move task', up: 'Up', down: 'Down' }),
   ...createLineOrderActions([], false, { copy: 'Copy line', move: 'Move line', up: 'Up', down: 'Down' }),
-  ...createLineMarkActions([], false, { free: 'Free of charge', fitment: 'Fitment checked' }),
+  ...createLineMarkActions([], false, { free: 'Free of charge', unfree: 'Remove free of charge', fitment: 'Fitment checked' }),
   createTaskPayerAction([], false, undefined, { action: 'Change payer', reset: 'Use proposal' }),
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),

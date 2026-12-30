@@ -3533,6 +3533,7 @@
     "markFree": "Free of charge",
     "removeFree": "Remove free of charge",
     "markFreeAction": "Make line free",
+    "removeFreeAction": "Remove free from line",
     "fitmentNote": "Fitment: {{note}}",
     "confirmFitment": "Fitment checked",
     "confirmFitmentAria": "Fitment checked: {{name}}",

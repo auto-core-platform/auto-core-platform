@@ -16,6 +16,7 @@ import { linePriceFields } from '../parts-pricing/parts-pricing.load.js';
 import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import { guardBilledLines } from './workshop-billed-lines.js';
 import { findTaskAndAssertEditable } from './workshop-task.helpers.js';
+import { partFitmentNote } from './workshop-line-mark-fields.js';
 
 type LineScope = {
   tenantId: string;
@@ -165,7 +166,7 @@ export async function confirmWorkshopLineFitment(
       'The part of this line changed. Check the fitment again.',
     );
   }
-  if (line.fitment_confirmed_at || !line.fitment_notes?.trim()) return;
+  if (line.fitment_confirmed_at || !partFitmentNote(line)) return;
   await tx.workshopTaskLineItem.updateMany({
     where: { id: scope.lineId, tenant_id: scope.tenantId },
     data: {
