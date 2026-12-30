@@ -13,6 +13,8 @@ const { mutateAsync, vehicleSets, detail } = vi.hoisted(() => ({
   vehicleSets: { current: [] as unknown[] },
   detail: { current: {} as { data?: unknown; isError?: boolean } },
 }))
+vi.mock('@/api/tyre-storage-customer-informed', () => ({ useMarkCustomerInformed: () => ({ mutate: vi.fn(), isPending: false }) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => null }))
 vi.mock('@/api/locations', () => ({ useLocations: () => ({ data: [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }] }) }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSetsByVehicle: () => ({ data: { data: vehicleSets.current } }),

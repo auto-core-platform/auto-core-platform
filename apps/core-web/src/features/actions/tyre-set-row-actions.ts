@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, PhoneCall, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
@@ -20,6 +20,7 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 import { workOrderDetailPath } from './work-order-detail-actions'
 import { can, type Access } from '@/access/access'
+import { tyreSetFindings } from '@/features/tyre-storage/tyre-outbound-warning'
 
 export type TyreSetRowActionContext = {
   navigate: NavigateFunction
@@ -44,7 +45,26 @@ export function createTyreSetTyreMeasurementAction(
   }
 }
 
-export type TyreSetDetailActionContext = {
+export type TyreSetCustomerInformedContext = { markInformed: (tyreSet: TyreSet) => void }
+
+/** AUT-4196: offered while the set has a tread or age finding. */
+export function createTyreSetCustomerInformedAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreSet, TyreSetCustomerInformedContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetCustomerInformed,
+    kind: 'run',
+    label: t('tyreStorage.replacement.markInformed'),
+    icon: PhoneCall,
+    isAllowed: canWriteTyreSet,
+    isEnabled: (record) => record.status !== 'DISPOSED' && tyreSetFindings(record) !== null,
+    run: (record, context) => {
+      context.markInformed(record)
+    },
+  }
+}
+
+export type TyreSetDetailActionContext = TyreSetCustomerInformedContext & {
   openEdit: () => void
   printTag: () => void
   openAction: (action: 'check-in' | 'check-out' | 'move' | 'dispose') => void
@@ -125,6 +145,7 @@ export function createTyreSetDetailActions(
         context.openAction('dispose')
       },
     },
+    createTyreSetCustomerInformedAction(t) as TyreSetDetailActionDefinition,
   ]
 }
 

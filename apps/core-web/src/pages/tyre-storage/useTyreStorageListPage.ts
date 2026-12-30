@@ -20,6 +20,7 @@ function toFilterState(
     dueFrom: state.dueFrom,
     dueTo: state.dueTo,
     fee: state.fee,
+    condition: state.condition,
     viewMode: state.viewMode,
   }
 }

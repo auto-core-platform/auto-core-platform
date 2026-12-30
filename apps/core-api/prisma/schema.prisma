@@ -9164,6 +9164,8 @@ model TyreSet {
   planned_swap_on      DateTime?                   @db.Date
   /// AUT-2100: when the customer was last sent the season-swap reminder for this set.
   swap_reminded_at     DateTime?
+  /// AUT-4196: when the desk last told the customer that the tyres need replacing.
+  customer_informed_at DateTime?
   bin_label            String?
   created_by_user_id   String?
   idempotency_key      String?                     @db.VarChar(128)

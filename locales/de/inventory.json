@@ -1117,7 +1117,10 @@
         "onVehicle": "Am Fahrzeug",
         "disposed": "Entsorgt",
         "fee": "Gebühr",
-        "feeOpen": "Gebühr offen"
+        "feeOpen": "Gebühr offen",
+        "condition": "Zustand",
+        "lowTread": "Profil zu gering",
+        "tooOld": "Reifen zu alt"
       },
       "columns": {
         "number": "Nummer",
@@ -1291,7 +1294,6 @@
         "tooOld": "Reifenalter über der Grenze",
         "values": "Niedrigste Profiltiefe {{tread}} mm",
         "age": "Reifenalter {{count}} Monate",
-        "customer": "Kunde informieren?",
         "noteMark": "Trotz Warnung ausgegeben ({{details}})"
       }
     },
@@ -1587,6 +1589,14 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "replacement": {
+      "title": "Reifen ersetzen empfohlen",
+      "call": "Anrufen: {{phone}}",
+      "quote": "Angebot für neue Reifen",
+      "markInformed": "Kunde informiert",
+      "informedOn": "Kunde informiert am {{date}}",
+      "informFailed": "Speichern fehlgeschlagen"
     }
   },
   "unit": {

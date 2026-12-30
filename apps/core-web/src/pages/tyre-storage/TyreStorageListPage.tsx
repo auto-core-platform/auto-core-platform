@@ -50,6 +50,8 @@ export default function TyreStorageListPage() {
     setDueTo,
     fee,
     setFee,
+    condition,
+    setCondition,
     createOpen,
     setCreateOpen,
     storageLocations,
@@ -156,6 +158,8 @@ export default function TyreStorageListPage() {
         onDueToChange={setDueTo}
         fee={fee}
         onFeeChange={setFee}
+        condition={condition}
+        onConditionChange={setCondition}
         storageLocations={storageLocations}
       />
 

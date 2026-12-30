@@ -519,6 +519,15 @@ export class TyreSetResponseDto {
   })
   swapRemindedAt?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When the customer was last told that the tyres need replacing (AUT-4196).',
+  })
+  customerInformedAt?: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: String })
   binLabel!: string | null;
 

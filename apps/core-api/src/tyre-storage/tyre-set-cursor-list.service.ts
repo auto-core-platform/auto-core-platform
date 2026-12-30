@@ -8,6 +8,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { canReadCustomerData } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loadTyreSetIdsByCondition } from './tyre-set-condition.js';
 import { canSeeTyreStorageFee } from './tyre-storage-access.js';
 import { withStorageFeeOpen } from './tyre-set-fee-open.js';
 import { feeOpenPeriodClauses } from './tyre-storage-fee.helpers.js';
@@ -78,6 +79,12 @@ export class TyreSetCursorListService {
               siteId,
               query,
               await this.feeOpenClausesFor(tenantId, query.feeOpen),
+              await loadTyreSetIdsByCondition(
+                this.prisma,
+                { tenantId, siteId },
+                query.condition,
+                this.clock.now(),
+              ),
             ),
           },
           {
@@ -138,6 +145,12 @@ export class TyreSetCursorListService {
             siteId,
             query,
             await this.feeOpenClausesFor(tenantId, query.feeOpen),
+            await loadTyreSetIdsByCondition(
+              this.prisma,
+              { tenantId, siteId },
+              query.condition,
+              this.clock.now(),
+            ),
           ),
         );
       },

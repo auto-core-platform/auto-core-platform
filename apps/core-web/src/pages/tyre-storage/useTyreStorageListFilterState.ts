@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
 import type { Customer } from '@/api/types'
 import {
+  TYRE_STORAGE_CONDITIONS,
   TYRE_STORAGE_FEE_OPEN,
   TYRE_STORAGE_FILTER_ALL,
   type TyreStorageListViewMode,
@@ -38,6 +39,7 @@ function readFiltersFromSearchParams(searchParams: URLSearchParams) {
     customerId: validParam(searchParams, 'customerId', isUuid, ''),
     dueFrom: validParam(searchParams, 'dueFrom', isIsoDay, ''),
     dueTo: validParam(searchParams, 'dueTo', isIsoDay, ''),
+    condition: validParam(searchParams, 'condition', (value) => TYRE_STORAGE_CONDITIONS.includes(value), TYRE_STORAGE_FILTER_ALL),
     fee: validParam(searchParams, 'fee', (value) => value === TYRE_STORAGE_FEE_OPEN, TYRE_STORAGE_FILTER_ALL),
   }
 }
@@ -81,6 +83,12 @@ function useViewModeParam(urlView: TyreStorageListViewMode, updateParam: UpdateP
   return [pendingView ?? urlView, setPendingView] as const
 }
 
+function useDeskFilterSetters(updateParam: UpdateParam) {
+  const setFee = useCallback((value: string) => updateParam('fee', value), [updateParam])
+  const setCondition = useCallback((value: string) => updateParam('condition', value), [updateParam])
+  return { setFee, setCondition }
+}
+
 export function useTyreStorageListFilterState() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
@@ -110,7 +118,7 @@ export function useTyreStorageListFilterState() {
   )
   const setDueFrom = useCallback((value: string) => updateParam('dueFrom', value), [updateParam])
   const setDueTo = useCallback((value: string) => updateParam('dueTo', value), [updateParam])
-  const setFee = useCallback((value: string) => updateParam('fee', value), [updateParam])
+  const { setFee, setCondition } = useDeskFilterSetters(updateParam)
 
   return {
     ...parsed,
@@ -126,6 +134,7 @@ export function useTyreStorageListFilterState() {
     setDueFrom,
     setDueTo,
     setFee,
+    setCondition,
     createOpen,
     setCreateOpen,
   }

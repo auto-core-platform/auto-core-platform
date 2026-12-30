@@ -14,6 +14,8 @@ export type TyreOutboundWarning = {
   urgentOther: boolean
   belowLegal: boolean
   tooOld: boolean
+  /** The set, when the caller has the whole record: the notice then offers to call, quote and note the call. */
+  tyreSet?: TyreSet
 }
 
 /** Same reason codes as the report (Gutachten) and the recorded data on the detail page. */
@@ -44,13 +46,18 @@ function evaluationsOf(tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEva
 
 /** Known safety findings of a tyre set for the Auslagern dialog; null when nothing is wrong. */
 export function tyreOutboundWarning(action: string, tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEvaluation'>): TyreOutboundWarning | null {
-  if (action !== 'check-out') return null
+  return action === 'check-out' ? tyreSetFindings(tyreSet) : null
+}
+
+/** The same findings outside the dialog: set page and list of actions. */
+export function tyreSetFindings(tyreSet: Pick<TyreSet, 'latestMeasurement' | 'recordedEvaluation'>): TyreOutboundWarning | null {
   const evaluations = evaluationsOf(tyreSet)
   const found = reasons(evaluations)
   if (!found.belowLegal && !found.belowWinter && !found.tooOld && !found.urgentOther) return null
   const ages = evaluations.flatMap((evaluation) => (evaluation.dot?.ageMonths == null ? [] : [evaluation.dot.ageMonths]))
   return {
     ...found,
+    tyreSet: 'id' in tyreSet ? (tyreSet as TyreSet) : undefined,
     winterLimitMm: winterLimit(evaluations),
     minTreadMm: Math.min(...evaluations.map((evaluation) => evaluation.minimumTreadMm)),
     ageMonths: ages.length ? Math.max(...ages) : null,

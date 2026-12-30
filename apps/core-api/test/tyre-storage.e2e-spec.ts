@@ -1502,6 +1502,59 @@ describe('Tyre storage (e2e)', () => {
     });
   });
 
+  it('AUT-4196: the desk records that the customer was informed; TECH gets 403; a disposed set 404', async () => {
+    const created = await createMeasuredSet('Informed set', vehicleId);
+    expect(created.customerInformedAt).toBeNull();
+    await asTech(async () => {
+      await setAction(created.id, 'customer-informed', {}).expect(403);
+    });
+    const informed = await setAction(
+      created.id,
+      'customer-informed',
+      {},
+    ).expect(200);
+    expect(informed.body.customerInformedAt).toEqual(expect.any(String));
+    const read = await request(app.getHttpServer())
+      .get(`/api/tyre-sets/${created.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(read.body.customerInformedAt).toBe(informed.body.customerInformedAt);
+
+    await tenantPrisma.tyreSet.updateMany({
+      where: { id: created.id, tenant_id: tenantId },
+      data: { status: 'DISPOSED' },
+    });
+    await setAction(created.id, 'customer-informed', {}).expect(404);
+  });
+
+  it('AUT-4196: the list filters by worn tread, in offset, cursor and count reads', async () => {
+    const worn = await createMeasuredSet('Condition worn', vehicleId);
+    const good = await createMeasuredSet('Condition good', vehicleId);
+    for (const [set, depth] of [
+      [worn, 1.5],
+      [good, 7],
+    ] as const) {
+      await setAction(set.id, 'inspect', {
+        wheels: [wheelAt('FL', depth)],
+      }).expect(200);
+    }
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`);
+    const listed = await get(
+      '/api/tyre-sets?condition=LOW_TREAD&search=Condition',
+    ).expect(200);
+    expect(listed.body.data.map((row: { id: string }) => row.id)).toEqual([
+      worn.id,
+    ]);
+    const old = await get(
+      '/api/tyre-sets?condition=TOO_OLD&search=Condition',
+    ).expect(200);
+    expect(old.body.data).toEqual([]);
+    await get('/api/tyre-sets?condition=BROKEN').expect(400);
+  });
+
   it('AUT-4182: TECH cannot dispose, delete, edit, create or bill the fee', async () => {
     const created = await createMeasuredSet('TECH no dispose', vehicleId);
     await asTech(async () => {

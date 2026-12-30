@@ -162,10 +162,22 @@ function applyNumberSearchFilter(
       { customer: customerWordsWhere(words) },
     ],
   };
-  where.AND = [
-    ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
-    searchClause,
-  ];
+  appendAnd(where, searchClause);
+}
+
+/** `ids` come from `loadTyreSetIdsByCondition`: the finding is not a column of the set. */
+function applyConditionFilter(
+  where: Prisma.TyreSetWhereInput,
+  ids?: string[] | null,
+): void {
+  if (ids) appendAnd(where, { id: { in: ids } });
+}
+
+function appendAnd(
+  where: Prisma.TyreSetWhereInput,
+  clause: Prisma.TyreSetWhereInput,
+): void {
+  where.AND = [...(where.AND ? [where.AND].flat() : []), clause];
 }
 
 export function buildTyreSetListWhere(
@@ -173,6 +185,7 @@ export function buildTyreSetListWhere(
   siteId: string,
   query: TyreSetListQuery,
   feeOpenClauses?: TyreSetFeeOpenClauses,
+  conditionIds?: string[] | null,
 ): Prisma.TyreSetWhereInput {
   const where: Prisma.TyreSetWhereInput = {
     tenant_id: tenantId,
@@ -187,5 +200,6 @@ export function buildTyreSetListWhere(
   applyFeeOpenFilter(where, query.feeOpen, feeOpenClauses);
   applyVehicleSearchFilter(where, query.vehicleSearch);
   applyNumberSearchFilter(where, query.search);
+  applyConditionFilter(where, conditionIds);
   return where;
 }

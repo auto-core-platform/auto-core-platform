@@ -14,6 +14,8 @@ export type TyreStorageListFilterState = {
   dueTo: string
   /** `OPEN` = stored sets without a fee for the current season; otherwise the all-value. */
   fee: string
+  /** `LOW_TREAD` / `TOO_OLD`; otherwise the all-value. */
+  condition: string
 }
 
 export type TyreSetListQueryParams = {
@@ -25,6 +27,7 @@ export type TyreSetListQueryParams = {
   dueFrom?: string
   dueTo?: string
   feeOpen?: 'true'
+  condition?: 'LOW_TREAD' | 'TOO_OLD'
   pageSize?: number
   page?: number
   sortField?: string
@@ -49,6 +52,7 @@ export function buildTyreSetListParams(
     dueFrom: filters.dueFrom || undefined,
     dueTo: filters.dueTo || undefined,
     feeOpen: filters.fee === TYRE_STORAGE_FEE_OPEN ? 'true' : undefined,
+    condition: optionalFilter(filters.condition) as TyreSetListQueryParams['condition'],
     pageSize: queryParams.pageSize,
     page: queryParams.page,
     sortField: queryParams.sortField,
@@ -84,7 +88,7 @@ export function formatStorageLocationOption(location: Pick<StorageLocation, 'cod
 export function countActiveTyreStorageFilters(
   filters: Pick<
     TyreStorageListFilterState,
-    'customerId' | 'season' | 'status' | 'locationId' | 'dueFrom' | 'dueTo' | 'fee'
+    'customerId' | 'season' | 'status' | 'locationId' | 'dueFrom' | 'dueTo' | 'fee' | 'condition'
   >,
 ): number {
   return [
@@ -95,6 +99,7 @@ export function countActiveTyreStorageFilters(
     Boolean(filters.dueFrom),
     Boolean(filters.dueTo),
     filters.fee === TYRE_STORAGE_FEE_OPEN,
+    filters.condition !== TYRE_STORAGE_FILTER_ALL,
   ].filter(Boolean).length
 }
 
