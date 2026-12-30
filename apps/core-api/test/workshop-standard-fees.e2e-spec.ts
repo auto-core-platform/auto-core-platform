@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -353,6 +354,49 @@ describe('Standard fees on workshop orders (AUT-4070, e2e)', () => {
     );
     expect(available.body).toEqual([]);
   });
+
+  it('changes the fee on another task without holding the order row while that task is in work', async () => {
+    await createFee();
+    const { orderId, taskId } = await orderWithTask();
+    await save(orderId, taskId, [partLine(oilId, 2)]);
+    const added = await send('post', `/api/workshop/orders/${orderId}/tasks`)
+      .send({ title: 'Second service' })
+      .expect(201);
+    const otherTaskId = added.body.id as string;
+    await save(orderId, otherTaskId, [partLine(oilId, 3)]);
+    const feeOnFirstTask = () =>
+      prisma.workshopTaskLineItem.findFirstOrThrow({
+        where: { tenant_id: tenantId, workshop_task_id: taskId, type: 'FEE' },
+      });
+    expect(Number((await feeOnFirstTask()).quantity)).toBe(5);
+
+    // A mechanic action holds the task with the fee, then takes the order row. `NOWAIT` instead of a deadlock: it
+    // fails at once when the waiting change already holds the order row.
+    let pending: Promise<request.Response> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM workshop_tasks
+          WHERE tenant_id = ${tenantId} AND id = ${taskId}
+          FOR UPDATE`;
+        pending = send(
+          'patch',
+          `/api/workshop/orders/${orderId}/tasks/${otherTaskId}`,
+        )
+          .send({ costBearer: 'INTERNAL' })
+          .then((response) => response);
+        await waitForBlockedLock(basePrisma);
+        await tx.$queryRaw`
+          SELECT id FROM workshop_orders
+          WHERE tenant_id = ${tenantId} AND id = ${orderId}
+          FOR UPDATE NOWAIT`;
+      },
+      { timeout: 20_000 },
+    );
+
+    expect((await pending!).status).toBe(200);
+    expect(Number((await feeOnFirstTask()).quantity)).toBe(2);
+  }, 30_000);
 
   it('adds a fee picked from the search as a normal line', async () => {
     const fee = await createFee({ triggers: [] });

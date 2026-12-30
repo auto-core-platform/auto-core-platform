@@ -21,6 +21,10 @@ import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 import { assertOrderLineSumWithinCap } from './workshop-line-total-cap.js';
 import {
+  lockAllTasksOfOrder,
+  lockTasksForStandardFees,
+} from './workshop-order-tasks-lock.js';
+import {
   assertDiscountsWithinLines,
   assertOneDiscountKind,
 } from './workshop-line-discount.js';
@@ -165,6 +169,7 @@ export async function runWorkshopTaskUpdate(
   const authUser = deps.tenantContext.getAuthenticatedUser?.();
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
     let outboxId: string | null = null;
+    await lockTasksForStandardFees(tx, { tenantId, orderId });
     await executeTaskUpdateTransaction({
       tx,
       tenantId,
@@ -230,6 +235,7 @@ export async function runWorkshopPayerChangeUndo(
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Updating workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
   await deps.prisma.$transaction(async (tx) => {
+    await lockTasksForStandardFees(tx, { tenantId, orderId });
     await lockWorkshopRows({
       tx,
       tableName: 'workshop_tasks',
@@ -258,6 +264,7 @@ export async function runWorkshopTaskDelete(
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Deleting workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
+    await lockTasksForStandardFees(tx, { tenantId, orderId });
     await releaseNoticesForDeletedTask(tx, tenantId, orderId, taskId);
     await executeTaskDeletion({ tx, tenantId, siteId, orderId, taskId });
     await syncStandardFees(tx, { tenantId, siteId, orderId });
@@ -400,6 +407,8 @@ export async function runWorkshopTasksWithLinesCreate(
   try {
     return await deps.prisma.$transaction(
       async (tx) => {
+        // Before the first new task, whose insert already holds the order row.
+        await lockAllTasksOfOrder(tx, { tenantId, orderId });
         const taskIds: string[] = [];
         for (const { title, items } of tasks) {
           const { order, task, nextOrderStatus } = await executeTaskCreation({
