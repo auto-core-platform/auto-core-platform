@@ -3,7 +3,8 @@ import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class TyreSetResolveQueryDto {
   @ApiProperty({
-    description: 'Label URL (any origin), tyre set UUID or 8-character code',
+    description:
+      'Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code',
     maxLength: 2048,
   })
   @IsString()

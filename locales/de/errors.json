@@ -1665,6 +1665,7 @@
     "TYRE_SWAP_DAY_INVALID": "Der Wechseltag passt nicht zum Monat (z. B. 31. Februar). Bitte prüfen Sie Tag und Monat.",
     "TYRE_THRESHOLDS_INVALID": "Die Grenzwerte für die Reifenbewertung sind ungültig. Bitte prüfen Sie die empfohlenen Grenzwerte; sie dürfen die Vorgaben nicht unterschreiten und höchstens 20 mm betragen. Gesetzliche Mindestwerte dürfen nicht geändert werden.",
     "TYRE_TREAD_INVALID": "Die Profiltiefe ist ungültig. Bitte geben Sie einen Wert zwischen 0 und 20 mm mit höchstens zwei Nachkommastellen ein.",
+    "TYRE_WHEEL_SEASON_MISMATCH": "Ein Rad hat eine andere Saison als der Reifensatz.",
     "UNEXPECTED_ERROR": "Unerwarteter Absenderfehler.",
     "UNKNOWN_CODE": "Der gewählte Katalogcode ist unbekannt.",
     "UNSUPPORTED_CHANNEL": "Für diesen Kanal gibt es keinen Absender.",

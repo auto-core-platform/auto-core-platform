@@ -97,6 +97,9 @@ export const mockPrisma = {
   workshopBookingRequest: {
     findMany: jest.fn(),
   },
+  workshopAppointmentType: {
+    findMany: jest.fn().mockResolvedValue([]),
+  },
   leaveRequest: {
     findMany: jest.fn(),
   },

@@ -1198,6 +1198,10 @@
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf",
+      "eventFromTo": "von {{from}} nach {{to}}",
+      "eventFrom": "von {{from}}",
+      "eventTo": "nach {{to}}",
+      "eventAt": "Platz {{place}}",
       "openOrder": "Auftrag öffnen",
       "recorded": {
         "title": "Erfasste Satzdaten",
@@ -1222,7 +1226,8 @@
         "STEEL": "Stahlfelge",
         "ALLOY": "Alufelge",
         "UNKNOWN": "nicht angegeben"
-      }
+      },
+      "seasonMismatch": "Abweichende Saison – {{wheels}}"
     },
     "printTag": {
       "number": "Nr.: {{value}}",
@@ -1296,6 +1301,7 @@
       "loading": "Reifensätze werden geladen…",
       "empty": "Keine eingelagerten Reifensätze.",
       "addSet": "Reifensatz einlagern",
+      "storeWheels": "Räder einlagern",
       "edit": "Bearbeiten",
       "swapDate": "Wechsel {{date}}"
     },
@@ -1355,7 +1361,7 @@
       "cameraDenied": "Kein Kamerazugriff. Code eingeben.",
       "cameraUnavailable": "Keine Kamera. Code eingeben.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code oder Link",
+      "codePlaceholder": "z. B. TS-000036",
       "open": "Öffnen",
       "close": "Schließen",
       "resolving": "Suche…",
@@ -1454,7 +1460,23 @@
       "submit": "Verrechnen",
       "orderReason": "Bitte einen Auftrag wählen.",
       "billed": "Gebühr verrechnet",
-      "failed": "Gebühr nicht verrechnet"
+      "failed": "Gebühr nicht verrechnet",
+      "amountNet": "{{net}} netto",
+      "amountGross": "{{gross}} inkl. MwSt. ({{net}} netto)",
+      "line": {
+        "task": "Reifeneinlagerung",
+        "description": "Einlagerung {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "Sommerräder",
+          "WINTER": "Winterräder",
+          "ALL_SEASON": "Ganzjahresräder"
+        },
+        "period": {
+          "S": "Sommer {{year}}",
+          "W": "Winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
@@ -1583,6 +1605,10 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "axle": {
+      "front": "VA {{value}}",
+      "rear": "HA {{value}}"
     }
   },
   "unit": {

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { trackErrors, type ExpectedApiError } from './utils/track-errors'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
@@ -92,7 +93,7 @@ for (const width of [1280, 375]) {
     const calls = await mockInvoice(page)
     const errors = await openDetail(page)
 
-    await expectDownload(page, () => page.getByRole('button', { name: download }).click())
+    await expectDownload(page, () => new RecordPagePOM(page).run('invoice.downloadPdf'))
 
     expect(calls).toEqual(['GET'])
     expect(errors).toEqual([])
@@ -104,7 +105,7 @@ test('WHEN ACCOUNTING downloads an invoice without a PDF THEN it is generated on
   const calls = await mockInvoice(page, { stored: false })
   const errors = await openDetail(page, { status: 404, urlSuffix: PDF_PATH })
 
-  await expectDownload(page, () => page.getByRole('button', { name: download }).click())
+  await expectDownload(page, () => new RecordPagePOM(page).run('invoice.downloadPdf'))
 
   expect(calls).toEqual(['GET', 'POST', 'GET'])
   expect(errors).toEqual([])
@@ -129,7 +130,7 @@ test('WHEN reading the PDF fails THEN an error shows and nothing is generated', 
   const calls = await mockInvoice(page, { readStatus: 500 })
   await openDetail(page)
 
-  await page.getByRole('button', { name: download }).click()
+  await new RecordPagePOM(page).run('invoice.downloadPdf')
 
   await expectToast(page.locator('[data-sonner-toast][data-type="error"]'))
   expect(calls).toEqual(['GET'])
@@ -141,7 +142,9 @@ test('WHEN a mechanic opens the invoice THEN there is no download and no PDF req
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
   await page.waitForLoadState('networkidle')
 
-  await expect(page.getByRole('button', { name: download })).toHaveCount(0)
+  // The whole office is closed for a mechanic, so no invoice step can show.
+  await expect(page.getByRole('heading', { name: 'Bürozugang eingeschränkt' })).toBeVisible()
+  await expect(page.locator('[data-action-id="invoice.downloadPdf"]')).toHaveCount(0)
   expect(calls).toEqual([])
   await shot(page, testInfo, 'invoice-pdf-mechanic-no-download-de-1280')
 })

@@ -13,11 +13,14 @@ import {
 } from '@/features/workshop/reschedule/move-appointment'
 import { addLocalDays, formatLocalDate } from '@/features/workshop/planner/planner-time'
 import { MoveAppointmentFields } from './MoveAppointmentFields'
-import { useMoveAppointment } from './useMoveAppointment'
+import { PlannerBayFitNote } from '@/components/workshop/planner/PlannerBayFitNote'
+import { useMoveAppointment, type MoveAppointmentForm } from './useMoveAppointment'
 
 const REASON_ID = 'move-appointment-reason'
 /** The server accepts schedules up to two years ahead. */
 const FUTURE_DAYS = 730
+const NO_PLANNER_DATA = { bays: [], bookings: [], onlineRequests: [] }
+const NO_WINDOW = { startAt: '', endAt: '' }
 
 function MoveWarnings({ check }: { check: MoveDayCheck | null }) {
   const { t } = useTranslation('workshop')
@@ -32,6 +35,26 @@ function MoveWarnings({ check }: { check: MoveDayCheck | null }) {
         )}
       </AlertDescription>
     </Alert>
+  )
+}
+
+/** AUT-4141: the chosen bay cannot do the order's appointment type. */
+function MoveBayFitNote({ form, orderId }: { form: MoveAppointmentForm; orderId: string }) {
+  const { bays, bookings, onlineRequests } = form.planner.data ?? NO_PLANNER_DATA
+  const { startAt, endAt } = form.window ?? NO_WINDOW
+  return (
+    <PlannerBayFitNote
+      requirement={form.bayRequirement}
+      bayId={form.fields.bayId}
+      bays={bays}
+      bookings={bookings}
+      onlineRequests={onlineRequests}
+      startAt={startAt}
+      endAt={endAt}
+      ignoreOrderId={orderId}
+      occupancyKnown={Boolean(form.planner.data)}
+      onSwitch={(bayId) => form.change({ bayId })}
+    />
   )
 }
 
@@ -59,6 +82,7 @@ function MoveAppointmentFormBody({ target, timezone, onMoved, onConflict }: Form
         timezone={timezone}
       />
       <MoveWarnings check={form.check} />
+      <MoveBayFitNote form={form} orderId={target.orderId} />
       {form.error && (
         <Alert variant="destructive" data-testid="move-error">
           <AlertDescription>{form.error}</AlertDescription>

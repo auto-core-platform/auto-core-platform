@@ -52,6 +52,19 @@ function driverName({ driver }: VehicleSaleFinancing): string {
   return driver.company_name || `${driver.first_name} ${driver.last_name}`.trim()
 }
 
+/** Who still owes what on a loan. */
+function OpenLine({ financing }: { financing: VehicleSaleFinancing }) {
+  const { t } = useTranslation('vehicleStock')
+  const { customer_open: customer, bank_open: bank } = financing
+  return (
+    <p data-testid="vehicle-sale-financing-open">
+      {customer === null
+        ? t('sale.financing.openUnknown')
+        : t('sale.financing.openLine', { customer: formatCurrency(customer), bank: formatCurrency(bank ?? 0) })}
+    </p>
+  )
+}
+
 /** How the sale is paid, in a few lines. */
 function FinancingSummary({ financing }: { financing: VehicleSaleFinancing }) {
   const { t } = useTranslation('vehicleStock')
@@ -64,14 +77,7 @@ function FinancingSummary({ financing }: { financing: VehicleSaleFinancing }) {
       {financing.approval_valid_until ? (
         <p>{t('sale.financing.validUntilLine', { date: formatIsoDateOnly(financing.approval_valid_until.slice(0, 10)) })}</p>
       ) : null}
-      {loan ? (
-        <p data-testid="vehicle-sale-financing-open">
-          {t('sale.financing.openLine', {
-            customer: formatCurrency(financing.customer_open),
-            bank: formatCurrency(financing.bank_open),
-          })}
-        </p>
-      ) : null}
+      {loan ? <OpenLine financing={financing} /> : null}
     </div>
   )
 }

@@ -296,5 +296,10 @@
     "params": [
       "position"
     ]
+  },
+  "TYRE_WHEEL_SEASON_MISMATCH": {
+    "en": "A wheel has another season than the tyre set.",
+    "de": "Ein Rad hat eine andere Saison als der Reifensatz.",
+    "public": true
   }
 }

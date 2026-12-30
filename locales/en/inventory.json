@@ -1198,6 +1198,10 @@
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline",
+      "eventFromTo": "from {{from}} to {{to}}",
+      "eventFrom": "from {{from}}",
+      "eventTo": "to {{to}}",
+      "eventAt": "at {{place}}",
       "openOrder": "Open order",
       "recorded": {
         "title": "Recorded set data",
@@ -1222,7 +1226,8 @@
         "STEEL": "Steel rim",
         "ALLOY": "Alloy rim",
         "UNKNOWN": "not stated"
-      }
+      },
+      "seasonMismatch": "Season differs – {{wheels}}"
     },
     "printTag": {
       "number": "No.: {{value}}",
@@ -1296,6 +1301,7 @@
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
       "addSet": "Store tyre set",
+      "storeWheels": "Store wheels",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
     },
@@ -1355,7 +1361,7 @@
       "cameraDenied": "No camera access. Enter the code.",
       "cameraUnavailable": "No camera. Enter the code.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code or link",
+      "codePlaceholder": "e.g. TS-000036",
       "open": "Open",
       "close": "Close",
       "resolving": "Looking up…",
@@ -1454,7 +1460,23 @@
       "submit": "Bill",
       "orderReason": "Choose an order.",
       "billed": "Fee billed",
-      "failed": "Fee not billed"
+      "failed": "Fee not billed",
+      "amountNet": "{{net}} net",
+      "amountGross": "{{gross}} incl. VAT ({{net}} net)",
+      "line": {
+        "task": "Tyre storage",
+        "description": "Storage of {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "summer wheels",
+          "WINTER": "winter wheels",
+          "ALL_SEASON": "all-season wheels"
+        },
+        "period": {
+          "S": "summer {{year}}",
+          "W": "winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
@@ -1583,6 +1605,10 @@
       "keep": "Do not transfer",
       "transferred": "Wheels transferred",
       "transferFailed": "Transfer failed"
+    },
+    "axle": {
+      "front": "FA {{value}}",
+      "rear": "RA {{value}}"
     }
   },
   "unit": {

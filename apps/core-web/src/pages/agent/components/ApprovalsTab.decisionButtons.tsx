@@ -33,7 +33,6 @@ export function ApproveProposalButton({ proposal, disabled, onDecide, className,
       size="sm"
       label={pending ? t('approvals.approving') : idleLabel}
       icon={CheckCircle2}
-      iconClassName="mr-1.5"
       disabled={disabled}
       whenUnavailable="disable"
       className={warned ? cn('border', WARNING, 'border-warning text-foreground hover:bg-muted pointer-coarse:min-h-11') : className}
@@ -56,7 +55,6 @@ export function RejectProposalButton({ proposal, disabled, onDecide, className }
       size="sm"
       label={t('approvals.reject')}
       icon={XCircle}
-      iconClassName="mr-1.5"
       disabled={disabled}
       whenUnavailable="disable"
       className={className}
@@ -79,7 +77,6 @@ export function CompleteProposalButton({ proposal, disabled, onDecide, className
       size="sm"
       label={t('approvals.complete')}
       icon={CheckCheck}
-      iconClassName="mr-1.5"
       disabled={disabled}
       whenUnavailable="disable"
       className={className}

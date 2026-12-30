@@ -85,6 +85,25 @@ const vendor = createMockVendor({ id: 'vendor-phone', name: 'Nordstern Ersatztei
 const workshopOrder = createMockWorkshopOrder({ id: 'wo-phone-1', order_number: 'WO-2026-0001', customer })
 const { customer: customerId, workshopOrder: workshopOrderId } = A11Y_SMOKE_IDS
 
+/** The invoice behind the credit note of the mock: one of two lines is credited, so a second one can be added. */
+const CREDITED_INVOICE = {
+  id: 'invoice-1',
+  invoice_number: 'RE-2026-0042',
+  status: 'FINALIZED',
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '100.00',
+  total_tax: '20.00',
+  total_gross: '120.00',
+  tax_mode: 'STANDARD',
+  customer_id: customer.id,
+  customer,
+  customer_credit_amount: '25.00',
+  items: ['invoice-item-1', 'invoice-item-2'].map((id, index) => ({
+    id, description: ['Bremsscheibe vorne', 'Bremsscheibe hinten'][index], quantity: '1', unit_price: '50', tax_rate: '20', line_discount_type: null, line_discount_value: null, line_total: '50',
+  })),
+}
+
 /** No branding set yet. */
 const BRANDING = {
   revision: 1,
@@ -267,6 +286,16 @@ const MORE_ROUTES: PhoneRoute[] = [
   { name: 'workshop orders list', path: '/workshop/orders', mock: list('/api/workshop/orders', [workshopOrder]), ready: row },
   { name: 'estimates list', path: '/workshop/estimates', mock: list('/api/workshop/estimates', [estimate]), ready: row },
   { name: 'credit notes list', path: '/finance/credit-notes', mock: list('/api/credit-notes', [createMockCreditNote()]), ready: row },
+  {
+    name: 'credit note detail',
+    path: '/finance/credit-notes/credit-note-1',
+    mock: (page) =>
+      answer(page, [
+        ['/api/credit-notes/credit-note-1', createMockCreditNote()],
+        ['/api/sales/invoices/invoice-1', CREDITED_INVOICE],
+      ]),
+    ready: text('Bremsscheibe vorne'),
+  },
   {
     name: 'sales invoices list',
     path: '/sales/invoices',

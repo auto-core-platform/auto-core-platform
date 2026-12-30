@@ -58,6 +58,11 @@
       "calendar": "Den Termin finden Sie als Kalenderdatei im Anhang.",
       "calendarTitle": "Werkstatttermin {{workshop}}: {{vehicle}}"
     },
+    "appointmentCancelled": {
+      "subject": "Terminabsage zu Auftrag {{orderNumber}}",
+      "body": "Ihr Werkstatttermin wurde abgesagt.",
+      "footer": "Für einen neuen Termin melden Sie sich bitte bei uns. {{contactSentence}}"
+    },
     "appointmentRescheduled": {
       "subject": "Terminverschiebung zu Auftrag {{orderNumber}}",
       "body": "Ihr Werkstatttermin wurde verschoben.",

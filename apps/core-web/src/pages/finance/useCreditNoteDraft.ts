@@ -65,6 +65,9 @@ function useHeldWhileDateInvalid(
   return { trigger, invalidDates }
 }
 
+/** The first render already shows the loaded fields, so no empty reason flashes as an error. */
+const savedText = (creditNote: CreditNoteResponseDto | undefined) => creditNote ?? { date: '', reason: '' }
+
 /** Editable draft state of a credit note: fields, quantity validation and debounced autosave. */
 export function useCreditNoteDraft({
   id,
@@ -79,8 +82,8 @@ export function useCreditNoteDraft({
   minDate?: string
 }) {
   const updateDraft = useUpdateCreditNoteDraft()
-  const [date, setDate] = React.useState('')
-  const [reason, setReason] = React.useState('')
+  const [date, setDate] = React.useState(() => savedText(creditNote).date)
+  const [reason, setReason] = React.useState(() => savedText(creditNote).reason)
   const [lines, setLines] = React.useState<DraftLineState[]>([])
   const [version, setVersion] = React.useState(1)
   /** Lock day the API named when it rejected the draft date; the field shows it until another date is chosen. */

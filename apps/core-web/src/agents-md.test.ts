@@ -47,3 +47,13 @@ describe('agents.md rule for new browser tests', () => {
     expect(section.length).toBeLessThan(1500)
   })
 })
+
+describe('agents.md code health commands', () => {
+  it('pin the Fallow version that CI runs', () => {
+    const workflow = readFileSync(join(import.meta.dirname, '../../../.github/workflows/build.yaml'), 'utf8')
+    const ciVersion = workflow.match(/uses: fallow-rs\/fallow@[\s\S]*?\bversion: (\S+)/)?.[1]
+    const versions = [...agentsMd.matchAll(/fallow@(\d\S*)/g)].map((m) => m[1])
+    expect(versions.length).toBeGreaterThan(0)
+    expect(new Set(versions)).toEqual(new Set([ciVersion]))
+  })
+})

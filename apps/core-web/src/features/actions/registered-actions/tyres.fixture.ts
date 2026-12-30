@@ -9,6 +9,7 @@ import {
   createTyreSetDetailActions,
   createTyreSetTyreMeasurementAction,
   createTyreStorageListActions,
+  createTyreStoreAction,
   createTyreSwapAction,
 } from '../tyre-set-row-actions'
 import {
@@ -31,6 +32,7 @@ export const registeredTyresActions = () => [
   ...createTyreSetDetailActions(tInventory),
   createTyreSetTyreMeasurementAction(tWorkshop),
   ...createTyreStorageListActions(tInventory),
+  createTyreStoreAction(tInventory),
   createTyreSwapAction(tInventory),
   createWorkshopScanLabelAction(tInventory),
 ]

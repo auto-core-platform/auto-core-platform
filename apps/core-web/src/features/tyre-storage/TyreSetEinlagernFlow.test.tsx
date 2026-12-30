@@ -9,7 +9,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { fillTreads, TREAD_LABEL } from '@/features/tyre-report/tyre-report.test-helpers'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { LAST_LOCATION_STORAGE_KEY } from './tyre-einlagern-model'
+import { LAST_LOCATION_STORAGE_KEY, seasonToStore } from './tyre-einlagern-model'
 import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
@@ -62,6 +62,7 @@ vi.mock('@/api/locations', () => ({
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
   useWorkshopOrders: () => ({ data: { data: mocks.orders }, isLoading: false }),
+  useWorkshopOrderVatRates: (orderId: string | undefined) => ({ data: orderId ? { FEE: '20.00' } : undefined }),
 }))
 vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => <div data-testid="customer-search" /> }))
@@ -102,7 +103,9 @@ function chooseSeason(season: string) {
   fireEvent.change(screen.getByLabelText(e.season), { target: { value: season } })
 }
 
+const customerDefault = mocks.customer
 beforeEach(() => {
+  mocks.customer = customerDefault
   Object.assign(Element.prototype, {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
@@ -419,7 +422,7 @@ describe('TyreSetEinlagernFlow', () => {
       mocks.orders = [order]
       renderFlow({ existing: storedSet })
       await pickOrderAndSave()
-      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })).toBeChecked()
+      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*54,00 inkl\. MwSt\. \(€\s45,00 netto\)/ })).toBeChecked()
       fillTreads('5')
       fireEvent.click(screen.getByRole('button', { name: e.submit }))
       await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
@@ -677,6 +680,77 @@ describe('TyreSetEinlagernFlow', () => {
       expect(screen.getByLabelText(e.bin)).toHaveValue('R-02')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('opened from a work order (AUT-4183)', () => {
+    const order = { id: 'order-1', vehicleId: 'veh-1', odometer: 88000 }
+    const openOrder = { id: 'order-1', order_number: 'WO-2026-0080', odometer: 88000, status: 'INTAKE', createdAt: '2026-01-01T08:00:00.000Z' }
+
+    it('prefills order, km, season by the time of year, the only rack and its next free bin, and stores them', async () => {
+      mocks.orders = [openOrder]
+      mocks.locations = [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await waitFor(() => expect(screen.getByLabelText(e.bin)).toHaveValue('R-02'))
+      expect(screen.getByLabelText(e.season)).toHaveValue(seasonToStore())
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('88000')
+      expect(screen.getByRole('combobox', { name: e.order })).toHaveTextContent('WO-2026-0080')
+      fillTreads('4,5')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      expect(mocks.create.mock.calls[0][0].body).toMatchObject({
+        workshopOrderId: 'order-1', odometer: 88000, season: seasonToStore(), locationId: 'rack-1', binLabel: 'R-02',
+      })
+    })
+
+    it('keeps a bin the member cleared and fills no rack while several exist', async () => {
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await screen.findByRole('combobox', { name: e.rack })
+      expect(screen.getByLabelText(e.bin)).toHaveValue('')
+      await chooseRack(/R2/)
+      await waitFor(() => expect(screen.getByLabelText(e.bin)).toHaveValue('R-02'))
+      fireEvent.change(screen.getByLabelText(e.bin), { target: { value: '' } })
+      expect(screen.getByLabelText(e.bin)).toHaveValue('')
+    })
+
+    it('closes an untouched dialog without asking', async () => {
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await waitFor(() => expect(screen.getByLabelText(e.label)).not.toHaveValue(''))
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('drops the order and its km when another vehicle is picked', async () => {
+      mocks.orders = [openOrder]
+      mocks.customer = { ...mocks.customer, vehicles: [{ id: 'veh-1', make: 'VW', model: 'Golf' }, { id: 'veh-2', make: 'VW', model: 'Polo' }] }
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await screen.findByRole('option', { name: /Polo/ })
+      mocks.orders = []
+      fireEvent.change(screen.getByLabelText(e.vehicle), { target: { value: 'veh-2' } })
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('')
+      expect(screen.getByRole('combobox', { name: e.order })).not.toHaveTextContent('WO-2026-0080')
+    })
+  })
+
+  describe('opened from a vehicle (AUT-4183)', () => {
+    const booked = { id: 'order-2', order_number: 'WO-LATER', odometer: 1, status: 'SCHEDULED', scheduledStartAt: '2999-01-01T08:00:00.000Z', createdAt: '2026-01-01T08:00:00.000Z' }
+    const done = { id: 'order-3', order_number: 'WO-DONE', odometer: 2, status: 'INVOICED', createdAt: '2026-01-01T08:00:00.000Z' }
+    const open = { id: 'order-1', order_number: 'WO-2026-0081', odometer: 98000, status: 'IN_PROGRESS', createdAt: '2026-01-01T08:00:00.000Z' }
+
+    it('suggests the open order of the vehicle with its km, not a later booking or a billed one', async () => {
+      mocks.orders = [booked, done, open]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1' })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.order })).toHaveTextContent('WO-2026-0081'))
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('98000')
+    })
+
+    it('suggests none while two orders are open and none is today', async () => {
+      mocks.orders = [open, { ...open, id: 'order-4', order_number: 'WO-2026-0082' }]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1' })
+      await waitFor(() => expect(screen.getByLabelText(e.label)).toBeInTheDocument())
+      expect(screen.getByRole('combobox', { name: e.order })).not.toHaveTextContent('WO-2026')
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('')
     })
   })
 

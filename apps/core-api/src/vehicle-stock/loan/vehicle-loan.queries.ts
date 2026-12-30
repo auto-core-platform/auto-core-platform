@@ -1,7 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, VehiclePurchaseStatus } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { splitLoan } from './vehicle-loan.split.js';
+import { creditAfterLoan, splitLoan } from './vehicle-loan.split.js';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
@@ -26,15 +26,17 @@ export async function loadTradeInCredit(
 ): Promise<Prisma.Decimal | null> {
   if (!tradeIn) return null;
   const loan = await findLoan(tx, tenantId, tradeIn.id);
-  const split = splitLoan(tradeIn.purchase_price, { loan });
-  if (!split) return tradeIn.purchase_price;
-  if (!split.bankAmount) {
+  const credit = creditAfterLoan(
+    tradeIn.purchase_price,
+    splitLoan(tradeIn.purchase_price, { loan }),
+  );
+  if (!credit) {
     throw new UnprocessableEntityException({
       code: VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN,
       message: 'The loan amount of the trade-in car is not known yet.',
     });
   }
-  return split.customerShare.gt(0) ? split.customerShare : null;
+  return credit.gt(0) ? credit : null;
 }
 
 /** The split of a trade-in as the sale page shows it; null without a loan. */

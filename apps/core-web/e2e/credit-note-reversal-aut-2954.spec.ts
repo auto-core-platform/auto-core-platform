@@ -2,8 +2,11 @@ import { expect, test, type Locator, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
+import { heightOf } from './utils/height-of'
+import { deErrorCode } from './helpers/de-errors'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 
 /** AUT-2954: a credit note issued by mistake gets a counter document, "Storno der Gutschrift". */
@@ -97,24 +100,38 @@ function trackErrors(page: Page) {
 
 const paidOut = () => reversalState({ paidOutAmount: '120.00', earlierMonth: true })
 
-test('WHEN money of the credit note was paid out THEN the card offers the reversal and names the amount', async ({ page }, testInfo) => {
-  await open(page, paidOut())
+const REVERSE = 'creditNote.reverse'
 
-  const box = page.getByTestId('credit-note-reversal')
-  await expect(box).toContainText('120,00')
-  await expect(box).toContainText(de.earlierMonth)
-  const button = page.getByRole('button', { name: de.action })
-  await expect.poll(async () => Math.round((await button.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+test('WHEN money of the credit note was paid out THEN the question before the reversal names the amount and the month', async ({ page }, testInfo) => {
+  const { posted } = await open(page, paidOut())
+  const record = new RecordPagePOM(page)
+
+  await expect.poll(heightOf(await record.step(REVERSE))).toBeGreaterThanOrEqual(44)
+  await record.run(REVERSE)
+
+  const dialog = page.getByRole('alertdialog')
+  await expect(dialog).toContainText('120,00')
+  await expect(dialog).toContainText(de.earlierMonth)
+  expect(posted).toHaveLength(0)
   await expect.poll(() => pageOverflow(page)).toBeLessThanOrEqual(0)
-  await showMidScreen(page, box)
-  await testInfo.attach('credit-reversal-offered-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('credit-reversal-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN the vehicle was resold THEN the reversal is blocked and says why', async ({ page }, testInfo) => {
+  await open(page, reversalState({ blockedCode: 'CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD' }))
+  const record = new RecordPagePOM(page)
+
+  await record.expectBlocked(REVERSE, deErrorCode('CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD'))
+  await expect(await record.step(REVERSE)).toBeInViewport()
+  await testInfo.attach('credit-reversal-blocked-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
 test('WHEN the reversal is confirmed THEN the page names the counter document and offers its PDF', async ({ page }, testInfo) => {
   const problems = trackErrors(page)
   const { posted } = await open(page, paidOut())
 
-  await page.getByRole('button', { name: de.action }).click()
+  const record = new RecordPagePOM(page)
+  await record.run(REVERSE)
   const dialog = page.getByRole('alertdialog')
   await expect(dialog).toContainText('120,00')
   expect(posted).toHaveLength(0)
@@ -122,11 +139,11 @@ test('WHEN the reversal is confirmed THEN the page names the counter document an
 
   const done = page.getByTestId('credit-note-reversed')
   await expect(done).toContainText('ST-GS-2026-0001')
-  await expect(page.getByRole('button', { name: de.downloadPdf })).toBeVisible()
-  await expect(page.getByRole('button', { name: de.action })).toHaveCount(0)
+  await record.expectOffered('creditNote.reversalPdf')
+  await record.expectNotOffered(REVERSE)
   expect(posted).toEqual([{ expectedVersion: 1, confirmedPayoutAmount: '120.00' }])
   await expect(page.getByText(de.toast.done)).toBeHidden({ timeout: 15_000 })
-  // Focus lands on the hand-over hint when the dialog closes; its tooltip would cover the header.
+  // The dialog gives the focus back; a tooltip there would cover the header.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await showMidScreen(page, done)

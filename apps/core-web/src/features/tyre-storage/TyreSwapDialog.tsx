@@ -100,7 +100,7 @@ function StorageSection({ swap }: { swap: SwapState }) {
       <TyreBinField id="tyre-swap-bin" label={t('tyreStorage.swap.bin')} value={draft.binLabel} gate={swap.bin}
         disabled={pending} onChange={(binLabel) => patch({ binLabel })} />
       {swap.feeCents !== null && (
-        <StorageFeeOption id="tyre-swap-fee" cents={swap.feeCents} checked={draft.billStorageFee} disabled={pending}
+        <StorageFeeOption id="tyre-swap-fee" orderId={swap.orderId} cents={swap.feeCents} checked={draft.billStorageFee} disabled={pending}
           onChange={(billStorageFee) => patch({ billStorageFee })} />
       )}
       <div className="space-y-2">

@@ -15,10 +15,3 @@ export function isInvoicePartiallyPaid(invoice: InvoiceBalanceFields): boolean {
   }
   return Number(invoice.paid_amount) > 0 && Number(invoice.outstanding_amount) > 0
 }
-
-export function resolveSettlementOutstanding(
-  settlementOutstanding: string | undefined,
-  invoice: Pick<Invoice, 'outstanding_amount' | 'total_gross'>,
-): string {
-  return settlementOutstanding ?? invoice.outstanding_amount ?? invoice.total_gross
-}

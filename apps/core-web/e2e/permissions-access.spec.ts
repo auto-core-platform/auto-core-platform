@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { DE_FINANCE } from './helpers/de-finance'
 import { createMockCreditNote, createMockSalesOrder } from './utils/mock-factories'
 
@@ -52,18 +53,18 @@ test.describe('AUT-866: permission driven shell', () => {
     )
     await page.setViewportSize(LAPTOP)
     await page.goto(`/finance/credit-notes/${creditNote.id}`)
-    const voidAction = page.locator('[data-action-id="creditNote.void"]')
-    await expect(voidAction).toBeVisible()
+    const record = new RecordPagePOM(page)
+    await expect(await record.step('creditNote.void')).toBeVisible()
     await testInfo.attach('403-before-void-visible-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
 
     // The member lost the permission meanwhile; the next answer of the API is a 403.
     await page.evaluate(() =>
       window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['credit_note.read', 'invoice.read'])),
     )
-    await voidAction.click()
+    await record.run('creditNote.void')
     await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.creditNotes.detail.voidDialog.confirm }).click()
 
-    await expect(voidAction).toHaveCount(0)
+    await record.expectNotOffered('creditNote.void')
     await testInfo.attach('403-after-void-gone-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 

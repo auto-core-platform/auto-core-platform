@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures/test'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 /** AUT-4489: the "Kassieren" dialog of the German register on a phone. */
@@ -91,7 +92,7 @@ async function openInvoice(page: Page, entries: object[]) {
 
 test('WHEN cash is entered in the Kassieren dialog on a phone THEN the change shows and Bezahlt is reachable', async ({ page }, testInfo) => {
   await openInvoice(page, [])
-  await page.getByRole('button', { name: 'Kassieren' }).click()
+  await new InvoicePaymentPOM(page).step('invoice.takeRegisterPayment').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Bar gegeben').fill('150')
 
@@ -129,7 +130,7 @@ test('WHEN Stornieren is chosen for a receipt on a phone THEN the dialog asks fo
     },
   ])
 
-  await page.getByRole('button', { name: 'Stornieren' }).click()
+  await new InvoicePaymentPOM(page).step('invoice.correctRegisterPayment').click()
   const dialog = page.getByRole('dialog')
 
   await expect(dialog.getByLabel('Grund')).toBeVisible()

@@ -19,6 +19,10 @@ import {
   buildUnassignedOrders,
   type PlannerBookableOrder,
 } from './workshop-planner.bookings.js';
+import {
+  withBayRequirements,
+  type BayBoundType,
+} from './workshop-planner.bay-requirement.js';
 import type { BookingHoldWindow } from './workshop-booking-holds.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import { eachLocalDate, formatUtcDate } from './workshop-planner.time.js';
@@ -67,6 +71,8 @@ export type PlannerGridInput = {
   mechanicDays?: PlannerMechanicDayDto[];
   /** Request time; decides which floor orders are overdue. */
   now?: Date;
+  /** Appointment types that need a bay kind (AUT-4141). */
+  appointmentTypes?: BayBoundType[];
   /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
   tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>;
 };
@@ -92,11 +98,15 @@ export function buildPlannerGrid(
     ),
     employeesAway: input.leaveRequests.map(toEmployeeAway),
     // Overdue floor orders are loaded without a range filter; only those that touch the range are shown.
-    bookings: buildPlannerBookings(
+    bookings: withBayRequirements(
+      buildPlannerBookings(
+        input.orders,
+        unscheduledWindow,
+        input.tyreSetsByVehicle,
+        input.now,
+      ),
       input.orders,
-      unscheduledWindow,
-      input.tyreSetsByVehicle,
-      input.now,
+      input.appointmentTypes,
     ).filter((booking) =>
       windowOverlaps(
         {

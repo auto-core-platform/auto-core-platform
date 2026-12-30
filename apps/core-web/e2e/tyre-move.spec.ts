@@ -19,6 +19,11 @@ const baseSet = {
   customerName: 'Demo Kunde', vehiclePlate: null, customerPhone: null, customerEmail: null, events: [],
 }
 
+const movedEvent = (rackCode: string, bin: string | undefined) => ({
+  id: 'ev-moved', eventType: 'MOVED', occurredAt: '2026-01-02T10:00:00Z', workshopOrderId: null, note: null, odometer: 45300,
+  actorName: 'Lukas', fromPlace: `${RACK_B.code} · RL-B-03`, toPlace: [rackCode, bin].filter(Boolean).join(' · '),
+})
+
 /** Detail page with a stateful set: POST /move applies locationId + binLabel like the API does. */
 async function mockMove(page: Page) {
   const bodies: Array<Record<string, unknown>> = []
@@ -40,7 +45,7 @@ async function mockMove(page: Page) {
     const body = route.request().postDataJSON() as Record<string, unknown>
     bodies.push(body)
     const rack = body.locationId === RACK_C.id ? RACK_C : RACK_B
-    current = { ...current, locationId: rack.id, locationCode: rack.code, binLabel: (body.binLabel as string | undefined) ?? null }
+    current = { ...current, locationId: rack.id, locationCode: rack.code, binLabel: (body.binLabel as string | undefined) ?? null, events: [movedEvent(rack.code, body.binLabel as string | undefined)] }
     return route.fulfill({ json: current })
   })
   return bodies
@@ -75,6 +80,9 @@ test.describe('AUT-2312: Umlagern mit Regal und Fach', () => {
     expect(bodies[0]).toMatchObject({ locationId: RACK_C.id, binLabel: 'C-02' })
     await expect(page.getByText('C-02').first()).toBeVisible()
     await expect(page.getByText('RL-C').first()).toBeVisible()
+    const line = page.getByTestId('tyre-set-event-line')
+    await expect(line).toHaveText('von RL-B · RL-B-03 nach RL-C · C-02, Lukas, 45.300 km')
+    await line.scrollIntoViewIfNeeded()
     await testInfo.attach('aut-2312-move-detail-c02-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])
@@ -92,7 +100,11 @@ test.describe('AUT-2312: Umlagern mit Regal und Fach', () => {
     await dialog.getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0].binLabel).toBeUndefined()
-    await expect(page.getByText('RL-B-03')).toHaveCount(0)
+    // The old Fach is gone from the set; only the history still names it (AUT-4176).
+    await expect(page.getByText('Lagerplatz: RL-B-03')).toHaveCount(0)
+    const line = page.getByTestId('tyre-set-event-line')
+    await expect(line).toHaveText('von RL-B · RL-B-03 nach RL-C, Lukas, 45.300 km')
+    await line.scrollIntoViewIfNeeded()
     await testInfo.attach('aut-2312-move-no-bin-old-bin-gone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     expect(flowErrors.consoleErrors).toEqual([])
     expect(flowErrors.failedResponses).toEqual([])

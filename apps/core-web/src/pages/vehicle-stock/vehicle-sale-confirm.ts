@@ -64,6 +64,7 @@ function loanerReservationLines(t: TFunction<'vehicleStock'>, reservations: read
 function depositLines(t: TFunction<'vehicleStock'>, deposit: SaleDeposit | null | undefined): string[] {
   if (!deposit) return []
   const amount = t('reservation.depositLine', { amount: formatCurrency(deposit.amount) })
+  if (deposit.restUnknown) return [amount, t('sale.deposit.restUnknown')]
   return deposit.rest === null ? [amount] : [amount, t('sale.deposit.rest', { amount: formatCurrency(deposit.rest) })]
 }
 

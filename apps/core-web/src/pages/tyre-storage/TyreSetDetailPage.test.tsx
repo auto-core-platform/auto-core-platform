@@ -112,6 +112,27 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByText(deEnums.tyreSetStatus.NEW)).toBeVisible()
   })
 
+  it('AUT-4181: names both axles in the head and on every print label', async () => {
+    Object.assign(state.tyreSet, { brand: 'Conti · Michelin', dimension: '205/55 R16 · 225/50 R17' })
+    renderPage()
+    const line = 'VA Conti 205/55 R16 · HA Michelin 225/50 R17'
+    expect(await screen.findByTestId('tyre-set-axle-spec')).toHaveTextContent(line)
+    const labels = [...document.querySelectorAll('.tyre-set-print-label')]
+    expect(labels).toHaveLength(4)
+    for (const label of labels) expect(label).toHaveTextContent(line)
+    expect(screen.getByTestId('tyre-set-recorded-data')).toHaveTextContent('VA 205/55 R16 · HA 225/50 R17')
+    expect(screen.queryByTestId('tyre-set-season-mismatch')).not.toBeInTheDocument()
+  })
+
+  it('AUT-4181: points at a wheel whose season differs from the set', async () => {
+    state.tyreSet.latestMeasurement = {
+      ...measurement,
+      wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: wheel.position === 'RL' ? 'SUMMER' : 'WINTER' })),
+    }
+    renderPage()
+    expect(await screen.findByTestId('tyre-set-season-mismatch')).toHaveTextContent('Abweichende Saison – HL: Sommer')
+  })
+
   it('renders the latest evaluated measurement instead of the empty state', async () => {
     state.tyreSet.latestMeasurement = measurement
     renderPage()
@@ -256,6 +277,31 @@ describe('TyreSetDetailPage', () => {
     expect(storage.queryByText(/Dimension/)).not.toBeInTheDocument()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
     expect(screen.getByText('Rack checked')).toBeVisible()
+  })
+
+  it('names places, person and km in one line per event (AUT-4176)', async () => {
+    const base = { occurredAt: '2026-10-01T10:00:00Z', note: null }
+    state.tyreSet.events = [
+      { ...base, id: 'e-move', eventType: 'MOVED', fromPlace: 'RL-A · V-1', toPlace: 'RL-B · V-2', actorName: 'Lukas', odometer: 45300 },
+      { ...base, id: 'e-in', eventType: 'CHECK_IN', toPlace: 'RL-A · V-1', actorName: 'Sara', odometer: null },
+      { ...base, id: 'e-out', eventType: 'CHECK_OUT', fromPlace: 'RL-B · V-2', actorName: null, odometer: 46000 },
+      { ...base, id: 'e-check', eventType: 'INSPECTED', toPlace: 'RL-A', actorName: 'Eva' },
+    ]
+    renderPage()
+    const lines = await screen.findAllByTestId('tyre-set-event-line')
+    expect(lines.map((line) => line.textContent)).toEqual([
+      'von RL-A · V-1 nach RL-B · V-2, Lukas, 45.300 km',
+      'nach RL-A · V-1, Sara',
+      'von RL-B · V-2, 46.000 km',
+      'Platz RL-A, Eva',
+    ])
+  })
+
+  it('shows no event line when neither place, person nor km was recorded (AUT-4176)', async () => {
+    state.tyreSet.events = [{ id: 'e-1', eventType: 'OWNER_CHANGED', occurredAt: '2026-10-01T10:00:00Z', note: 'alt' }]
+    renderPage()
+    expect(await screen.findByText('alt')).toBeVisible()
+    expect(screen.queryByTestId('tyre-set-event-line')).not.toBeInTheDocument()
   })
 
   it('renders tyre dimension and other fields containing slashes without HTML entity escaping (AUT-829)', async () => {

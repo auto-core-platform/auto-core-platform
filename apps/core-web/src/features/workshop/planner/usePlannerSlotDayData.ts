@@ -34,6 +34,7 @@ function combineSlotDays(results: UseQueryResult<PlannerGridResponse>[]) {
     status: (loading ? 'loading' : failed.length > 0 ? 'error' : 'ready') as PlannerSlotCheckStatus,
     bookings: results.flatMap((result) => result.data?.bookings ?? []),
     employeesAway: results.flatMap((result) => result.data?.employeesAway ?? []),
+    onlineRequests: results.flatMap((result) => result.data?.onlineRequests ?? []),
     retry: () => failed.forEach((result) => void result.refetch()),
   }
 }

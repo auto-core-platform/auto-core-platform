@@ -25,6 +25,7 @@ import {
 import {
   assertLowerValue,
   blockedError,
+  loanAmountMissing,
   loanSplit,
   mileageDifference,
 } from './trade-in-revaluation.helpers.js';
@@ -94,6 +95,7 @@ export class TradeInRevaluationService {
       blocked_code: state.purchase ? blockedCode : null,
       invoice_number: state.sale.invoice?.invoice_number ?? null,
       open_amount: openAmount(state),
+      loan_amount_missing: loanAmountMissing(state.purchase),
       trade_in: state.purchase ? tradeInFacts(state.purchase) : null,
       revaluations: revaluations.map((row) => ({
         id: row.id,
@@ -240,8 +242,10 @@ function storedFile(
     : null;
 }
 
-function openAmount({ sale }: TradeInSaleState): string | null {
-  return sale.status === VehicleSaleStatus.INVOICED && sale.invoice
+function openAmount({ sale, purchase }: TradeInSaleState): string | null {
+  return sale.status === VehicleSaleStatus.INVOICED &&
+    sale.invoice &&
+    !loanAmountMissing(purchase)
     ? computeInvoiceBalance(sale.invoice).outstanding.toFixed(2)
     : null;
 }

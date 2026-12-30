@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Download, PackagePlus, Plus, Trash2 } from 'lucide-react'
+import type { NavigateFunction } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -139,6 +140,25 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
     run: (_note, { onVoid }) => onVoid(),
   }
   return { finalize, voidDraft }
+}
+
+/** Opens the receive dialog of the stock item with the open quantity filled in. */
+export function createCreditNoteStockReturnAction(
+  t: TFunction<'finance'>,
+  path: string,
+): EntityActionDefinition<{ id: string }, { navigate: NavigateFunction }> {
+  return {
+    id: ENTITY_ACTION_IDS.inventoryItemReceive,
+    kind: 'navigate',
+    label: t('creditNotes.detail.stockReturn.action'),
+    icon: PackagePlus,
+    isAllowed: (access) => can(access, 'stock.item.update'),
+    isEnabled: () => true,
+    href: () => path,
+    run: (_record, { navigate }) => {
+      void navigate(path)
+    },
+  }
 }
 
 export function createCreditNoteListActions(t: TFunction<'finance'>) {

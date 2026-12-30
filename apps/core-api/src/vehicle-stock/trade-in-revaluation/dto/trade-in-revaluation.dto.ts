@@ -174,9 +174,15 @@ export class TradeInValueStateDto {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Still open on the invoice; null for a draft.',
+    description:
+      'Still open on the invoice; null for a draft or while the loan amount is missing.',
   })
   open_amount!: string | null;
+
+  @ApiProperty({
+    description: 'The recorded loan of the trade-in car has no amount yet.',
+  })
+  loan_amount_missing!: boolean;
 
   @ApiProperty({ type: TradeInFactsDto, nullable: true })
   trade_in!: TradeInFactsDto | null;

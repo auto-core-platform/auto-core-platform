@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 /** AUT-4344: cash and card payments with German and mixed VAT rates, and what ACP's own register refuses. */
@@ -126,10 +127,11 @@ test.describe('VAT rates at the cash desk (AUT-4344)', () => {
     test(`WHEN a 19% and 7% invoice is paid in cash with an external register at ${width}px THEN it is recorded`, async ({ page }, testInfo) => {
       const { posted } = await openInvoice(page, { width })
       await page.getByLabel('Externe Belegnr.').fill('K-19')
-      await page.getByRole('button', { name: 'Abrechnung erfassen' }).click()
+      const payment = new InvoicePaymentPOM(page)
+      await payment.record.click()
 
       await expect(page.getByTestId('settlement-payment-details')).toContainText('K-19')
-      await expect(page.getByRole('button', { name: 'Abrechnung erfassen' })).toHaveCount(0)
+      await expect(payment.record).toHaveCount(0)
       expect(posted).toEqual([expect.objectContaining({ method: 'CASH', amount: '226.00' })])
       await testInfo.attach(`aut-4344-external-mixed-rates-paid-de-${width}`, await shot(page))
     })
@@ -156,15 +158,15 @@ test.describe('VAT rates at the cash desk (AUT-4344)', () => {
   }
 
   const refused = [
-    { language: undefined, field: 'Externe Belegnr.', button: 'Abrechnung erfassen', text: 'Dieser USt.-Satz wird für diese Zahlung nicht unterstützt.', slug: 'de' },
-    { language: 'en', field: 'External receipt no.', button: 'Record settlement', text: 'This VAT rate is not supported for this payment.', slug: 'en' },
+    { language: undefined, field: 'Externe Belegnr.', text: 'Dieser USt.-Satz wird für diese Zahlung nicht unterstützt.', slug: 'de' },
+    { language: 'en', field: 'External receipt no.', text: 'This VAT rate is not supported for this payment.', slug: 'en' },
   ] as const
 
-  for (const { language, field, button, text, slug } of refused) {
+  for (const { language, field, text, slug } of refused) {
     test(`WHEN the server refuses a VAT rate (${language ?? 'de'}) THEN a clear message shows`, async ({ page }, testInfo) => {
       await openInvoice(page, { language, rejectWith: 'VAT_CONTAINER_UNSUPPORTED' })
       await page.getByLabel(field).fill('K-1')
-      await page.getByRole('button', { name: button }).click()
+      await new InvoicePaymentPOM(page).record.click()
 
       await expect(page.getByText(text)).toBeVisible()
       await testInfo.attach(`aut-4344-vat-rate-refused-${slug}-1280`, await shot(page))

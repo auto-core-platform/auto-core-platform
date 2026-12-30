@@ -79,7 +79,9 @@ export function useMoveAppointment(input: {
   const planner = useWorkshopPlanner(range.from, range.to)
   // The booked day always lists the booked bay, also a deactivated one: its name stays known on other days.
   const bookedRange = moveDayRange(moveWindow(moveFieldsFrom(target, timezone), timezone), timezone)
-  const bookedBay = useWorkshopPlanner(bookedRange.from, bookedRange.to).data?.bays.find((bay) => bay.id === target.bayId)
+  const bookedData = useWorkshopPlanner(bookedRange.from, bookedRange.to).data
+  const bookedBay = bookedData?.bays.find((bay) => bay.id === target.bayId)
+  const bayRequirement = bookedData?.bookings?.find((booking) => booking.orderId === target.orderId)?.bayRequirement
   const check = planner.data && window ? checkMoveDay(planner.data, target.orderId, fields, window, timezone) : null
   const reason = blockedReason({
     target,
@@ -139,6 +141,8 @@ export function useMoveAppointment(input: {
     setBringInvalid,
     planner,
     bookedBay,
+    bayRequirement,
+    window,
     check,
     reason: reason ? t(reason.key, { ...reason }) : null,
     error,

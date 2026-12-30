@@ -383,8 +383,17 @@ export async function executeCancelWorkshopOrder(
       mail = await queueCancelNoticeInTx(
         tx,
         requireNotifications(services),
-        { tenantId, siteId: persistedSiteId, orderId: id },
+        {
+          tenantId,
+          siteId: persistedSiteId,
+          orderId: id,
+          statusBefore: existing.status,
+        },
         dto.customerMessage,
+        services.outbox && {
+          outbox: services.outbox,
+          actorUserId: cancelledBy,
+        },
       );
     }
     return tx.workshopOrder.findFirstOrThrow({
