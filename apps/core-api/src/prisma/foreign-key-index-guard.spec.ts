@@ -10,9 +10,28 @@ const schema = readFileSync(
  * AUT-4820: every foreign key needs an index that starts with the parent key, or with
  * (tenant_id, parent key) when the foreign key itself contains tenant_id. A single-column key is
  * not served by (tenant_id, key): Prisma reads relations by the key columns only.
- * New foreign keys get an index; the lists below may only shrink.
+ * New foreign keys get an index; the lists below may only shrink. Only foreign keys declared in
+ * schema.prisma are checked, not ones that exist in migration SQL alone.
  */
 const JUSTIFIED: Readonly<Record<string, string>> = {
+  'DocumentBrandProfile.activeLogoAsset->DocumentBrandAsset':
+    'one profile per legal entity',
+  'DocumentBrandProfile.draftExtraction->DocumentBrandExtraction':
+    'one profile per legal entity',
+  'DocumentBrandProfile.draftLogoAsset->DocumentBrandAsset':
+    'one profile per legal entity',
+  'DocumentBrandProfile.draftSourceAsset->DocumentBrandAsset':
+    'one profile per legal entity',
+  'InventoryCount.root_location->StorageLocation':
+    'one row per stocktake, never read by location',
+  'ScannerStorageMapping.receiving_bin->StorageLocation':
+    'small settings table, one row per scanner storage code',
+  'ScannerStorageMapping.warehouse_location->StorageLocation':
+    'small settings table, one row per scanner storage code',
+  'InspectionMeasurementIdentity.workshopOrder->WorkshopOrder':
+    'workshop orders are never hard-deleted and nothing reads by this key',
+  'RegistrationDocumentIntake.appliedWorkshopOrder->WorkshopOrder':
+    'workshop orders are never hard-deleted and nothing reads by this key',
   'CashRegisterUser.user->User':
     'users are never hard-deleted; reads go by register',
   'CatalogOemConcernMake.concern->CatalogOemConcern':
@@ -22,8 +41,6 @@ const JUSTIFIED: Readonly<Record<string, string>> = {
   'LeaveNotice.leave_request->LeaveRequest':
     'few rows per employee, read by (tenant_id, employee_id)',
   'SupplierReturnRule.brand->Brand': 'small settings table',
-  'VehicleValuationSnapshot.vehicle->Vehicle':
-    'reads filter (tenant_id, vehicle_id), which is indexed',
   'VendorOrderSetting.brand->Brand':
     'small settings table, one row per vendor and brand',
   'WorkshopOrder.customer->Customer':
@@ -99,18 +116,15 @@ const USER_REFERENCES: readonly string[] = [
 ];
 
 /**
- * References that existed before AUT-4820 and were not reviewed one by one. Do not add to this list;
- * add the index instead.
+ * References that existed before AUT-4820 and were not reviewed one by one. None of them points at a
+ * workshop order, invoice, sales order, credit note, purchase bill, vehicle or vehicle purchase.
+ * Their review is a follow-up that has no ticket yet. Do not add to this list; add the index instead.
  */
 const PENDING: readonly string[] = [
   'AgentActionLog.reverted_by_log->AgentActionLog',
   'BankLegacyFiling.export_batch->BankExportBatch',
   'BankLegacyFiling.reversal_batch->BankExportBatch',
   'BankTransaction.statement_import->BankStatementImport',
-  'CashClosing.register->CashRegister',
-  'CashMovementLine.movement->CashMovement',
-  'CashMovementTender.movement->CashMovement',
-  'CashReceiptEvent.movement->CashMovement',
   'CashRegister.legal_entity->LegalEntity',
   'CashSafeEntry.movement->CashMovement',
   'CatalogItem.brand->Brand',
@@ -157,14 +171,9 @@ const PENDING: readonly string[] = [
   'InspectionMeasurement.deviceSource->InspectionDeviceSource',
   'InspectionMeasurement.measurementIdentity->InspectionMeasurementIdentity',
   'InspectionMeasurement.site->Site',
-  'InspectionMeasurement.vehicle->Vehicle',
   'InspectionMeasurementIdentity.deviceSource->InspectionDeviceSource',
-  'InspectionMeasurementIdentity.vehicle->Vehicle',
-  'InspectionMeasurementIdentity.workshopOrder->WorkshopOrder',
   'InspectionMeasurementImport.deviceSource->InspectionDeviceSource',
   'InspectionMeasurementImport.measurementIdentity->InspectionMeasurementIdentity',
-  'InspectionMeasurementImport.vehicle->Vehicle',
-  'InspectionReportIdentity.vehicle->Vehicle',
   'InspectionSourceConnection.legal_entity->LegalEntity',
   'InspectionSupportEvent.site->Site',
   'InspectorEvidenceRevision.predecessorRevision->InspectorEvidenceRevision',
@@ -176,7 +185,6 @@ const PENDING: readonly string[] = [
   'InventoryTransaction.reversal_of->InventoryTransaction',
   'InventoryTransaction.stock_transfer->StockTransfer',
   'Invoice.customer->Customer',
-  'Invoice.vehicle->Vehicle',
   'Invoice.warranty_claim->WarrantyClaim',
   'InvoiceWriteOff.site->Site',
   'LandingDemoSignInGrant.accessRequest->LandingDemoAccessRequest',
@@ -186,7 +194,6 @@ const PENDING: readonly string[] = [
   'LegacyDocument.legal_entity->LegalEntity',
   'LegacyDocument.site->Site',
   'LegacyDocument.superseded_by_run->MigrationRun',
-  'LegacyDocument.vehicle->Vehicle',
   'LoanerBooking.customer->Customer',
   'LoanerBooking.licence_checked_by->Employee',
   'MarginRule.brand->Brand',
@@ -207,17 +214,10 @@ const PENDING: readonly string[] = [
   'PurchaseOrder.vendor->Vendor',
   'PurchaseOrderItem.catalog_item->CatalogItem',
   'PutawayLine.catalog_item->CatalogItem',
-  'RegisterExport.register->CashRegister',
-  'RegisterOutage.register->CashRegister',
-  'RegisterReceipt.register->CashRegister',
   'RegistrationDocumentIntake.appliedCustomer->Customer',
-  'RegistrationDocumentIntake.appliedVehicle->Vehicle',
-  'RegistrationDocumentIntake.appliedWorkshopOrder->WorkshopOrder',
   'SalesOrder.customer->Customer',
-  'SalesOrder.vehicle->Vehicle',
   'SalesOrderItem.catalog_item->CatalogItem',
   'SalesOrderItemPick.catalog_item->CatalogItem',
-  'SalesOrderItemPick.pick_location->StorageLocation',
   'SalesOrderItemPick.source_location->StorageLocation',
   'SalesOrderItemReservation.catalog_item->CatalogItem',
   'ScannerRequestLog.site->Site',
@@ -235,7 +235,6 @@ const PENDING: readonly string[] = [
   'SupplierReturn.vendor->Vendor',
   'TenantInspectionCatalogueActivation.catalogueVersion->InspectionCatalogueVersion',
   'TyreSet.customer->Customer',
-  'TyreSet.vehicle->Vehicle',
   'TyreSetEvent.employee->Employee',
   'TyreSetEvent.from_location->StorageLocation',
   'TyreSetEvent.to_location->StorageLocation',
@@ -245,27 +244,21 @@ const PENDING: readonly string[] = [
   'VehicleDeposit.payment->Payment',
   'VehicleDeposit.site->Site',
   'VehicleEquipmentSelection.option->VehicleEquipmentOption',
-  'VehicleInspectionRecord.vehicle->Vehicle',
-  'VehicleLedgerEntry.vehicle_purchase->VehiclePurchase',
   'VehicleLedgerEntry.vehicle_sale->VehicleSale',
   'VehicleListingPhoto.media->VehicleMedia',
   'VehicleMakeAlias.brand->Brand',
   'VehicleMedia.site->Site',
-  'VehicleNovaEntry.vehicle_purchase->VehiclePurchase',
   'VehicleNovaEntry.vehicle_sale->VehicleSale',
   'VehicleOrder.makeBrand->Brand',
   'VehiclePurchase.customer->Customer',
-  'VehiclePurchase.vehicle->Vehicle',
   'VehiclePurchase.vendor->Vendor',
   'VehicleSale.customer->Customer',
-  'VehicleSale.vehicle->Vehicle',
   'VehicleTestDrive.site->Site',
   'VehicleTransportClaim.vendor->Vendor',
   'VehicleValuationSnapshot.site->Site',
   'VendorArticle.catalog_item->CatalogItem',
   'VendorArticle.vendor->Vendor',
   'VendorCreditNote.legal_entity->LegalEntity',
-  'VendorCreditNote.purchase_invoice->PurchaseInvoice',
   'WebhookDelivery.domain_event->DomainEvent',
   'WorkshopBookingRequest.appointment_type->WorkshopAppointmentType',
   'WorkshopBookingRequest.bay->Bay',
@@ -295,15 +288,24 @@ function columnNames(list: string): string[] {
   return list.split(',').map((column) => column.trim().split('(')[0]);
 }
 
-function isIndexed(fk: string[], indexes: string[][]): boolean {
-  const parentKey = fk.find((column) => column !== 'tenant_id') ?? fk[0];
-  return indexes.some(
-    ([first, second]) =>
-      first === parentKey ||
-      (fk.includes('tenant_id') &&
-        first === 'tenant_id' &&
-        second === parentKey),
-  );
+/** The column that points at the parent's id; site and legal entity columns only narrow it. */
+function parentKeyOf(fields: string[], references: string[]): string {
+  return fields[references.indexOf('id')] ?? fields[fields.length - 1];
+}
+
+/** True when an index reaches the parent key through leading columns of the foreign key only. */
+function isIndexed(
+  fields: string[],
+  parentKey: string,
+  indexes: string[][],
+): boolean {
+  return indexes.some((index) => {
+    const position = index.indexOf(parentKey);
+    return (
+      position >= 0 &&
+      index.slice(0, position).every((column) => fields.includes(column))
+    );
+  });
 }
 
 function findUnindexedForeignKeys(source: string): string[] {
@@ -316,7 +318,13 @@ function findUnindexedForeignKeys(source: string): string[] {
       /^\s*(\w+)\s+(\w+)\??\s+@relation\(([^)]*)\)/gm,
     )) {
       const fields = args.match(/fields:\s*\[([^\]]*)\]/);
-      if (fields && !isIndexed(columnNames(fields[1]), indexes)) {
+      const references = args.match(/references:\s*\[([^\]]*)\]/);
+      if (!fields || !references) {
+        continue;
+      }
+      const columns = columnNames(fields[1]);
+      const parentKey = parentKeyOf(columns, columnNames(references[1]));
+      if (!isIndexed(columns, parentKey, indexes)) {
         found.push(`${model}.${field}->${target}`);
       }
     }
@@ -337,13 +345,31 @@ describe('foreign keys have an index on the parent key (AUT-4820)', () => {
   });
 
   it.each([
-    ['workshop_order', '[tenant_id, workshop_order_id]'],
-    ['workshop_task', '[tenant_id, workshop_task_id]'],
-    ['invoice', '[invoice_id, tenant_id]'],
-  ])('reports the %s key again when %s is removed', (field, columns) => {
-    const without = schema.replaceAll(`@@index(${columns})`, '');
+    ['WorkshopTask.workshop_order->WorkshopOrder', 'workshop_order_id'],
+    ['WorkshopTaskLineItem.workshop_task->WorkshopTask', 'workshop_task_id'],
+    ['InvoiceItem.invoice->Invoice', 'invoice_id'],
+  ])('reports %s again when its index is removed', (relation, column) => {
+    const [model] = relation.split('.');
+    const block = new RegExp(`^model ${model} \\{[\\s\\S]*?^\\}`, 'm');
+    const without = schema.replace(block, (body) =>
+      body.replace(
+        new RegExp(`@@index\\(\\[[^\\]]*\\b${column}\\b.*`, 'g'),
+        '',
+      ),
+    );
 
-    expect(findUnindexedForeignKeys(without).join()).toContain(`.${field}->`);
+    expect(findUnindexedForeignKeys(without)).toContain(relation);
+  });
+
+  it('does not accept an index that stops at the site of a site-scoped key', () => {
+    const model = [
+      'model Line {',
+      '  parent Parent @relation(fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])',
+      '  @@index([tenant_id, site_id])',
+      '}',
+    ].join('\n');
+
+    expect(findUnindexedForeignKeys(model)).toEqual(['Line.parent->Parent']);
   });
 
   it('does not accept (tenant_id, key) for a single-column foreign key', () => {
@@ -373,7 +399,7 @@ describe('AUT-4820 index migrations', () => {
           .filter(Boolean),
       );
 
-    expect(statements).toHaveLength(17);
+    expect(statements).toHaveLength(41);
     for (const file of statements) {
       expect(file).toEqual([
         expect.stringMatching(/^CREATE INDEX CONCURRENTLY "/),
