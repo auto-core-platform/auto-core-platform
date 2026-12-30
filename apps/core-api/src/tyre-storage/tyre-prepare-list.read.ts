@@ -22,6 +22,7 @@ import { hasOtherHolder } from './tyre-set-owner.js';
 import { customerNameWithContact } from '../common/format/customer-name.js';
 import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
 import { occasionOf } from './tyre-prepare-occasion.js';
+import { shelfReturnReason } from './tyre-set-staging.read.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 
 /** Rows above this cap are not listed; the client shows TYRE_PREPARE_TOO_MANY. */
@@ -429,6 +430,7 @@ export async function loadPrepareRows(
           tyre_set_id: true,
           workshop_order_id: true,
           prepared_at: true,
+          prepared_for_start_at: true,
         },
       }),
       loadLatestTyreMeasurements(
@@ -458,7 +460,17 @@ export async function loadPrepareRows(
     const needed =
       tyreChange || assigned.has(order.id) || source === 'ORDER_LINK';
     for (const set of sets) {
-      const mark = prepared.get(`${order.id}:${set.id}`);
+      // AUT-4198: a tick from before the order moved to a later day is open again.
+      const tick = prepared.get(`${order.id}:${set.id}`);
+      const mark =
+        tick &&
+        !shelfReturnReason(
+          tick.prepared_for_start_at,
+          { ...order, status: 'SCHEDULED' },
+          input.timeZone,
+        )
+          ? tick
+          : undefined;
       const item = toItem(
         order,
         set,

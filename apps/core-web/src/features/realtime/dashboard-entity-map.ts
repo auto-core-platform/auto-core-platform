@@ -33,6 +33,7 @@ import { workshopKeys } from "@/api/workshop";
 import { estimateQueryRoots } from "@/api/estimate-query-keys";
 import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
+import { TYRE_STORAGE_QUERY_ROOT } from "@/api/tyre-storage-query-root";
 import { siteKeys } from "@/api/sites";
 import { savedViewKeys } from "@/api/saved-views";
 import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
@@ -65,7 +66,8 @@ const entityInvalidationMap: Record<
   },
   WORKSHOP_ORDER: {
     dashboardSourceKeys: ["workshop-orders", "parts-shortages", "workshop-pick-list"],
-    domainQueryKeys: workshopAndMechanicQueueKeys,
+    // A cancelled, ended or moved order changes "Zurück ins Regal" (AUT-4198).
+    domainQueryKeys: [...workshopAndMechanicQueueKeys, tyrePrepareKeys.all],
   },
   WORKSHOP_TASK: {
     dashboardSourceKeys: ["workshop-tasks"],
@@ -194,7 +196,7 @@ const entityInvalidationMap: Record<
   },
   TYRE_SET: {
     dashboardSourceKeys: [],
-    domainQueryKeys: [tyrePrepareKeys.all],
+    domainQueryKeys: [tyrePrepareKeys.all, TYRE_STORAGE_QUERY_ROOT],
   },
   LOANER_VEHICLE: {
     dashboardSourceKeys: [],

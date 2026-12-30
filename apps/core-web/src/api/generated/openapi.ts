@@ -39684,6 +39684,16 @@ export interface components {
             storageFeePeriod?: string | null;
             /** @description A fee billed now is due: for the current stay of a stored set, else for a check-in today. */
             storageFeeOpen?: boolean;
+            /**
+             * Format: date-time
+             * @description The wheels of this stored set have stood at the staging place since then (AUT-4198).
+             */
+            preparedSince?: string;
+            /**
+             * Format: date-time
+             * @description Set detail only: when the wheels were last put back on the shelf.
+             */
+            returnedToShelfAt?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
             hasDisposalRecord?: boolean;
@@ -39782,6 +39792,19 @@ export interface components {
             /** @description Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them. */
             maybe: boolean;
         };
+        TyreShelfReturnDto: {
+            tyreSetId: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            plate: string | null;
+            setLabel: string;
+            locationCode: string | null;
+            binLabel: string | null;
+            /** @description Send back as expectedPreparedAt when done. */
+            preparedAt: string;
+            /** @enum {string} */
+            reason: "CANCELLED" | "MOVED" | "FINISHED";
+        };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */
             targetDate: string;
@@ -39789,6 +39812,8 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+            /** @description Prepared wheels to put back, independent of the target day. */
+            returns: components["schemas"]["TyreShelfReturnDto"][];
         };
         TyreSetElsewhereRowDto: {
             id: string;
@@ -39813,6 +39838,11 @@ export interface components {
             vehiclePlate: string | null;
             locationCode: string | null;
             binLabel: string | null;
+            /**
+             * Format: date-time
+             * @description Prepared, so not in its bin at the moment (AUT-4198).
+             */
+            preparedSince: string | null;
         };
         TyreSetSearchResponseDto: {
             data: components["schemas"]["TyreSetSearchHitDto"][];
@@ -71703,6 +71733,8 @@ export interface operations {
             query: {
                 /** @description preparedAt as returned by the list. */
                 expectedPreparedAt: string;
+                /** @description The wheels are back on the shelf; recorded on the set. */
+                returned?: "true";
                 workshopOrderId: string;
             };
             header?: never;

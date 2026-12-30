@@ -87,6 +87,11 @@ import {
   type StorageFeeState,
 } from './tyre-storage-fee.helpers.js';
 import { withStorageFeeOpen } from './tyre-set-fee-open.js';
+import {
+  loadReturnedToShelfAt,
+  withPreparedSince,
+} from './tyre-set-staging.read.js';
+import { closePreparationsOnPlacing } from './tyre-set-staging.close.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import {
   assertBinFree,
@@ -261,11 +266,15 @@ export class TyreStorageService {
     );
     return {
       ...result,
-      data: await withStorageFeeOpen(
+      data: await withPreparedSince(
         this.prisma,
-        this.feeScope(tenantId),
-        result.data.map((row) =>
-          withLatestMeasurement(row, latest.get(row.id)),
+        { tenantId, siteId },
+        await withStorageFeeOpen(
+          this.prisma,
+          this.feeScope(tenantId),
+          result.data.map((row) =>
+            withLatestMeasurement(row, latest.get(row.id)),
+          ),
         ),
       ),
     };
@@ -471,13 +480,20 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const [fee] = await withStorageFeeOpen(
+    const [fee] = await withPreparedSince(
       this.prisma,
-      this.feeScope(tenantId),
-      [this.toResponse(row, canReadCustomer, latestMeasurement)],
+      { tenantId, siteId },
+      await withStorageFeeOpen(this.prisma, this.feeScope(tenantId), [
+        this.toResponse(row, canReadCustomer, latestMeasurement),
+      ]),
     );
     const response = {
       ...fee,
+      returnedToShelfAt: await loadReturnedToShelfAt(
+        this.prisma,
+        { tenantId, siteId },
+        id,
+      ),
       /** The page loads consent data only for sets that have it (AUT-4168). */
       hasDisposalRecord: Boolean(row._count?.disposals),
     };
@@ -1104,6 +1120,13 @@ export class TyreStorageService {
       data: locationEventData(draft),
     });
     await this.writeEventMeasurement(tx, draft, event.id);
+    await closePreparationsOnPlacing(tx, {
+      tenantId,
+      tyreSetId: set.id,
+      eventType: draft.eventType,
+      userId: draft.userId,
+      at: this.clock.now(),
+    });
     await applyStorageFee(
       tx,
       { tenantId, siteId: draft.siteId, tyreSetId: set.id },

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { tyrePrepareKeys } from '@/api/tyre-prepare'
+import { tyreStorageKeys } from '@/api/tyre-storage'
 import { accessForRole } from '@/access/test-access'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -116,6 +117,33 @@ describe('dashboard tyre prepare tile (AUT-1140)', () => {
     })
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: tyrePrepareKeys.all })))
+  })
+
+  it('WHEN an order is cancelled or moved THEN a WORKSHOP_ORDER event refetches the tile and list (AUT-4198)', async () => {
+    mocks.fetchWithAuth.mockImplementationOnce(async () => list(2)).mockImplementation(async () => list(1))
+    renderWidget()
+    await screen.findByText('2 / 3 offen')
+    await waitFor(() => expect(handler(ENTITY_UPDATED_EVENT)).toBeDefined())
+
+    await act(async () => {
+      handler(ENTITY_UPDATED_EVENT)?.({ type: 'WORKSHOP_ORDER', action: 'UPDATED', entityId: 'o-1', timestamp: '2026-12-06T10:00:00.000Z' })
+    })
+
+    expect(await screen.findByText('1 / 3 offen')).toBeInTheDocument()
+  })
+
+  it('WHEN a set is ticked elsewhere THEN set page, search and list are invalidated (AUT-4198)', async () => {
+    mocks.fetchWithAuth.mockImplementation(async () => list(2))
+    const queryClient = renderWidget()
+    await screen.findByText('2 / 3 offen')
+    await waitFor(() => expect(handler(ENTITY_UPDATED_EVENT)).toBeDefined())
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    await act(async () => {
+      handler(ENTITY_UPDATED_EVENT)?.({ type: 'TYRE_SET', action: 'UPDATED', entityId: 's-1', timestamp: '2026-12-06T10:00:00.000Z' })
+    })
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: tyreStorageKeys.all })))
   })
 
   it('WHEN the flag is off THEN there is no tile and no request', () => {

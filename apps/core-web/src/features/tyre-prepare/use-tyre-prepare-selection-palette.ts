@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import type { TyrePrepareItem } from '@/api/tyre-prepare'
+import type { TyrePrepareItem, TyreShelfReturn } from '@/api/tyre-prepare'
 import { useAccess } from '@/access/use-access'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -15,6 +15,9 @@ export function useTyrePrepareSelectionPalette(
   selected: TyrePrepareItem | null,
   toggle: (item: TyrePrepareItem) => void | Promise<void>,
   assign: (item: TyrePrepareItem) => void,
+  /** AUT-4198: the selected "Zurück ins Regal" row and its "Erledigt". */
+  selectedReturn: TyreShelfReturn | null,
+  done: (entry: TyreShelfReturn) => void,
 ) {
   const { t } = useTranslation('inventory')
   const access = useAccess()
@@ -22,12 +25,25 @@ export function useTyrePrepareSelectionPalette(
   // The toggle is rebuilt on every render; the palette entries always call the latest one.
   const toggleRef = useRef(toggle)
   const assignRef = useRef(assign)
+  const doneRef = useRef(done)
   useEffect(() => {
+    doneRef.current = done
     toggleRef.current = toggle
     assignRef.current = assign
   })
 
   useEffect(() => {
+    if (selectedReturn) {
+      const returnItems = mapRegistryActionsToPalette(
+        createTyrePrepareActions(t).filter((action) => action.id === ENTITY_ACTION_IDS.workshopTyrePrepareReturned),
+        access,
+        { prepared: true, returnDue: true },
+        { toggle: () => doneRef.current(selectedReturn) },
+        () => `${selectedReturn.plate ?? selectedReturn.orderNumber} · ${selectedReturn.setLabel}`,
+      )
+      publishSelectionPaletteSection(returnItems.length > 0 ? { heading: t('tyreStorage.prepare.title'), items: returnItems } : null)
+      return () => publishSelectionPaletteSection(null)
+    }
     if (!selected) {
       publishSelectionPaletteSection(null)
       return
@@ -52,5 +68,5 @@ export function useTyrePrepareSelectionPalette(
     }
     publishSelectionPaletteSection(items.length > 0 ? { heading: t('tyreStorage.prepare.title'), items } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [selected, access, t, navigate])
+  }, [selected, selectedReturn, access, t, navigate])
 }
