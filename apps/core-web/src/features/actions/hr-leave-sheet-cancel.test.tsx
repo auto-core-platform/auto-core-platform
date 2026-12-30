@@ -20,7 +20,7 @@ const TODAY = '2026-08-24'
 const t = ((key: string) => key) as never
 const wrapper = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
 
-function booking(overrides: Partial<{ status: string; employeeId: string; startOn: string }>) {
+function booking(overrides: Partial<{ status: string; employeeId: string; startOn: string; leaveType: 'SICK' }>) {
   return {
     id: 'leave-1',
     status: 'BOOKED',
@@ -28,6 +28,7 @@ function booking(overrides: Partial<{ status: string; employeeId: string; startO
     startOn: '2026-09-01',
     endOn: '2026-09-02',
     minutesCharged: 960,
+    leaveType: undefined as 'SICK' | undefined,
     ...overrides,
   }
 }
@@ -68,6 +69,8 @@ describe('sheet cancel and edit for the open booking', () => {
     ['manager, foreign booking', booking({ employeeId: 'other' }), true, true],
     ['manager, past booking', booking({ employeeId: 'other', startOn: '2026-08-01' }), true, true],
     ['own future booking', booking({}), false, true],
+    ['AUT-4223: own future sick leave', booking({ leaveType: 'SICK' }), false, false],
+    ['AUT-4223: own sick leave as manager', booking({ leaveType: 'SICK' }), true, true],
     ['own past booking', booking({ startOn: '2026-08-01' }), false, false],
     ['foreign booking without manager right', booking({ employeeId: 'other' }), false, false],
     ['already cancelled booking', booking({ status: 'CANCELLED' }), true, false],
@@ -80,6 +83,7 @@ describe('sheet cancel and edit for the open booking', () => {
         endOn: '2026-09-02',
         minutesCharged: 960,
         avgMinutesPerWorkday: selected.employeeId === 'me' ? 480 : 0,
+        leaveType: selected.leaveType,
       },
       canCancel,
       canEdit: selected.status === 'BOOKED',

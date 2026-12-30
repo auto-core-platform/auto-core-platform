@@ -553,6 +553,38 @@ describe('HR Leave Booking & Remaining Workdays (e2e)', () => {
       expect(res.body.employee).toBeUndefined();
       expect(res.body.employeeId).toBeUndefined();
     });
+
+    it('refuses self-cancel of own SICK leave with 403 and lets the office cancel it (AUT-4223)', async () => {
+      const day = addDays(bookingStart, 98);
+      const booked = await request(app.getHttpServer())
+        .post('/api/hr/leave')
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .send({
+          employeeId: techEmployeeId,
+          startOn: day,
+          endOn: day,
+          leaveType: 'SICK',
+        })
+        .expect(201);
+
+      const refused = await request(app.getHttpServer())
+        .post(`/api/hr/leave/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${techAuthToken}`)
+        .expect(403);
+      expect(refused.body.code).toBe('LEAVE_CANCEL_OFFICE_ONLY');
+      await runWithTenantContext(tenantId, async () => {
+        const row = await basePrisma.leaveRequest.findFirst({
+          where: { id: booked.body.id, tenant_id: tenantId },
+        });
+        expect(row?.status).toBe('BOOKED');
+      });
+
+      const cancelled = await request(app.getHttpServer())
+        .post(`/api/hr/leave/${booked.body.id}/cancel`)
+        .set('Authorization', `Bearer ${ownerAuthToken}`)
+        .expect(200);
+      expect(cancelled.body.status).toBe('CANCELLED');
+    });
   });
 
   describe('Manager Leave Management & Team Queries', () => {

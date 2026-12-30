@@ -53,6 +53,7 @@ import {
   ACTIVE_LEAVE_STATUSES,
   applyDayPart,
   assertNotBeforeHireDate,
+  assertSelfCancellableType,
   deductsFromBalance,
   calculateRemainingLeaveMinutes,
   LEAVE_BALANCE_NEGATIVE,
@@ -422,6 +423,7 @@ export class HrLeaveService {
     }
 
     if (me) {
+      assertSelfCancellableType(booking.leave_type);
       const calendar = await this.workdayService.loadTenantCalendar(tenantId);
       const todayStr = formatLocalDate(new Date(), calendar.timezone);
       const bookingStartStr = formatUtcDateOnly(booking.start_on);
