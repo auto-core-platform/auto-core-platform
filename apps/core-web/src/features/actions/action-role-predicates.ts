@@ -380,6 +380,11 @@ export function isOpenWorkshopOrderStatus(status: string | null | undefined): bo
   return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
 }
 
+/** A tyre set can be checked in on an open order of a customer; stock preparation has no customer's wheels. */
+export function isTyreStorableOrder(order: { status?: string | null; purpose?: string | null }, hasCustomer: unknown): boolean {
+  return Boolean(hasCustomer) && order.purpose !== 'STOCK_PREP' && isOpenWorkshopOrderStatus(order.status)
+}
+
 /** Holiday edit/delete mirror the PATCH/DELETE gate of the workshop holidays API. */
 export function canManageWorkshopHolidays(access: Access | null | undefined): boolean {
   return can(access, 'workshop.settings.update')

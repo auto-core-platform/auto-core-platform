@@ -35,7 +35,7 @@ import type { VehiclePartyResponse } from '@/api/vehicles'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { createVehicleNoticePaletteActions } from '@/features/actions/vehicle-notice-actions'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
-import { canManageCustomerNotes, canManageVehicleParties, isOpenWorkshopOrderStatus, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, isTyreStorableOrder, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
@@ -378,7 +378,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const storeItems = mapRegistryActionsToPalette(
     [createTyreStoreAction(input.translations.inventory)],
     input.access,
-    { orderId: order.id, storable: isOpenWorkshopOrderStatus(order.status) && order.purpose !== 'STOCK_PREP' && Boolean(order.customer) },
+    { orderId: order.id, storable: isTyreStorableOrder(order, order.customer) },
     input.runContexts.workshop,
     describeOrder,
   )
