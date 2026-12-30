@@ -28773,15 +28773,15 @@ export interface components {
             resolutionSource: "origin" | "default" | "none";
         };
         CancelWorkshopOrderCustomerNoticeDto: {
-            /** @description Address the confirmation was sent to. */
-            email: string;
+            /** @description Address the cancellation can be mailed to; null when the customer has to be called. */
+            email: string | null;
         };
         CancelWorkshopOrderPreviewResponseDto: {
             appointment: components["schemas"]["CancelWorkshopOrderPreviewAppointmentDto"] | null;
             estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
             reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
-            /** @description Set when the order has a confirmed online booking and a future appointment. */
+            /** @description Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
             /** @description Clocked minutes on the order, running times included. */
             trackedMinutes: number;
@@ -28809,7 +28809,7 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
-            /** @description Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written. */
+            /** @description Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written. */
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
             customerMessage?: string;

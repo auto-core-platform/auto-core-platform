@@ -1115,6 +1115,7 @@
       "more_other": "+{{count}} weitere Sätze"
     },
     "bookingMenu": {
+      "cancelAppointment": "Termin absagen",
       "open": "Aktionen für {{orderNumber}}",
       "openOrder": "Auftrag öffnen",
       "changeMechanic": "Mechaniker ändern",
@@ -5395,6 +5396,7 @@
       "loadingParts": "Bereitgelegte Teile werden geladen …",
       "previewError": "Bereitgelegte Teile konnten nicht geladen werden.",
       "missingBinReason": "Lagerplatz für bereitgelegte Teile wählen.",
+      "callCustomer": "Keine bestätigte E-Mail: Kunde anrufen",
       "notify": "Kunde per E-Mail absagen",
       "message": "Nachricht (optional)",
       "loadingReason": "Wird geladen …",
