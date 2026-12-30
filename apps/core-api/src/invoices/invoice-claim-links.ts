@@ -184,6 +184,8 @@ export async function refreshDraftClaimLinks(
   }));
   for (const { item, claimId } of next) {
     if ((item.warranty_claim_id ?? null) === claimId) continue;
+    // The caller freezes these rows on the snapshot right after.
+    item.warranty_claim_id = claimId;
     await tx.invoiceItem.updateMany({
       where: { id: item.id, tenant_id: tenantId },
       data: { warranty_claim_id: claimId },
@@ -191,6 +193,7 @@ export async function refreshDraftClaimLinks(
   }
   const claimId = onlyClaim(next.map((entry) => entry.claimId));
   if ((invoice.warranty_claim_id ?? null) === claimId) return;
+  invoice.warranty_claim_id = claimId;
   await tx.invoice.updateMany({
     where: { id: invoice.id, tenant_id: tenantId },
     data: { warranty_claim_id: claimId },

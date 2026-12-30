@@ -1650,6 +1650,7 @@
       "reject": "Als abgelehnt markieren"
     },
     "editor": {
+      "invoices": "Rechnungen",
       "statusSubmitted": "extern eingereicht",
       "statusApproved": "genehmigt",
       "statusRejected": "abgelehnt",

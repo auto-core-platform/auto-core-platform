@@ -12,6 +12,7 @@ import { formatCurrency, formatDate } from '@/lib/format'
 import { CreditNoteRequestsCard } from './CreditNoteRequestsCard'
 import { InvoiceDeliveryCard } from './InvoiceDeliveryCard'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
+import { InvoiceWarrantyClaimsCard } from './InvoiceWarrantyClaimsCard'
 import { invoiceCustomerName } from './use-invoice-facts'
 
 /** "24.12. – 26.12.2026", or one day; falls back to the invoice date like the PDF does. */
@@ -64,6 +65,7 @@ export function InvoiceSide({ invoice, savings, payments, mainId, creditContext,
       />
       <CreditNoteRequestsCard requests={creditContext?.requests} />
       <RelatedCreditNotesCard creditContext={creditContext} />
+      <InvoiceWarrantyClaimsCard invoice={invoice} />
       {showCreditNoteGuidance ? <p className="text-xs text-muted-foreground">{t('invoices.detail.creditNoteGuidance')}</p> : null}
       <InvoiceDeliveryCard invoice={invoice} />
       <InvoiceDunningSection invoice={invoice} />
