@@ -2,6 +2,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { lockPurchaseOrderHeader } from '../purchase/purchase-lock.helpers.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type { OrderRequisitionShortagesDto } from './dto/order-requisition-shortages.dto.js';
 import {
   assertSelectionsFit,
@@ -10,6 +11,7 @@ import {
 import { executeCreateRequisitionSheet } from './parts-requisition-lifecycle.create.js';
 import {
   lockRequisitionLines,
+  lockRequisitionReservations,
   lockRequisitionTasks,
 } from './parts-requisition-lifecycle.locking.js';
 import { executeCreatePurchaseOrderForRequisition } from './parts-requisition-lifecycle.purchase-order.js';
@@ -21,7 +23,10 @@ import { groupReservationsByLine } from './parts-requisition-lifecycle.validatio
 
 type OrderItem = OrderRequisitionShortagesDto['items'][number];
 
-/** Splits the selection by vehicle make; tasks and lines are locked for all makes first, in one global order. */
+/**
+ * Splits the selection by vehicle make. Tasks, lines, the site and the lines' reservations are locked for all makes
+ * first, in one global order.
+ */
 async function groupItemsByMake(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -50,14 +55,21 @@ async function groupItemsByMake(
     lines.map((line) => line.id),
   );
 
-  // Checked across all makes before any sheet, so a refusal names every part already ordered (AUT-2784).
-  const reservationsByLine = groupReservationsByLine(
-    await findReservationsOfLines(
-      tx,
-      tenantId,
-      lines.map((line) => line.id),
-    ),
+  // Sending a draft locks the site, then the reservations on it.
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
+  const reservations = await findReservationsOfLines(
+    tx,
+    tenantId,
+    lines.map((line) => line.id),
   );
+  await lockRequisitionReservations(
+    tx,
+    tenantId,
+    reservations.map((reservation) => reservation.id),
+  );
+
+  // Checked across all makes before any sheet, so a refusal names every part already ordered (AUT-2784).
+  const reservationsByLine = groupReservationsByLine(reservations);
   const lineById = new Map(lines.map((line) => [line.id, line]));
   await assertSelectionsFit(
     tx,
@@ -96,8 +108,7 @@ export async function executeOrderShortages(
   dto: OrderRequisitionShortagesDto,
 ): Promise<PurchaseOrderWithRelations> {
   const groups = await groupItemsByMake(tx, tenantId, siteId, dto.items);
-  // A draft is locked before the sheets lock reservations and before the site lock: mark-as-sent takes
-  // header, site, reservations, so any later header lock can deadlock with sending this draft (AUT-2781).
+  // The site and the reservations are locked already, as when this draft is sent, deleted or changed (AUT-2781).
   if (dto.purchaseOrderId) {
     await lockPurchaseOrderHeader(tx, tenantId, dto.purchaseOrderId);
   }

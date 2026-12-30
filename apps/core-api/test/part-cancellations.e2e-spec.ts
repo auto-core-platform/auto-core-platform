@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
+import { sendWhileReceiptHoldsReservation } from './helpers/purchase-lock-order.js';
 import { createRoleBearer, teardownTestSuite } from './helpers/role-session.js';
 import {
   createTenantAwarePrisma,
@@ -22,7 +23,11 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
   let sequence = 0;
 
   const db = () => createTenantAwarePrisma(prisma, tenant.tenantId);
-  const call = (method: 'get' | 'post', path: string, bearer: string = token) =>
+  const call = (
+    method: 'get' | 'post' | 'delete',
+    path: string,
+    bearer: string = token,
+  ) =>
     request(app.getHttpServer())
       [method](`/api${path}`)
       .set('Authorization', `Bearer ${bearer}`);
@@ -630,5 +635,104 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
         .send({})
         .expect(403);
     }
+  });
+
+  describe('while a receipt or a job cancellation holds the reservation of the line', () => {
+    type Ordered = Awaited<ReturnType<typeof orderedJob>>;
+    const cases: Array<{
+      name: string;
+      sent: boolean;
+      prepare?: (ordered: Ordered) => Promise<unknown>;
+      send: (ordered: Ordered) => request.Test;
+      status: number;
+      /** Null: the order is gone. */
+      orderStatus: string | null;
+    }> = [
+      {
+        name: 'cancels the sent order',
+        sent: true,
+        send: ({ poId }) =>
+          call('post', `/purchase-orders/${poId}/cancel`).send({
+            reason: 'Vendor cannot deliver',
+          }),
+        status: 200,
+        orderStatus: 'CANCELLED',
+      },
+      {
+        name: 'stores the cancellation the supplier confirmed',
+        sent: true,
+        prepare: ({ itemId }) => requestByPhone(itemId).expect(204),
+        send: ({ itemId }) => answer(itemId, 'CONFIRMED'),
+        status: 204,
+        orderStatus: 'CANCELLED',
+      },
+      {
+        name: 'marks the draft as sent',
+        sent: false,
+        send: ({ poId }) =>
+          call('post', `/purchase-orders/${poId}/mark-as-sent`),
+        status: 200,
+        orderStatus: 'SENT',
+      },
+      {
+        name: 'deletes the draft',
+        sent: false,
+        send: ({ poId }) => call('delete', `/purchase-orders/${poId}`),
+        status: 200,
+        orderStatus: null,
+      },
+      {
+        name: 'deletes the line of the draft',
+        sent: false,
+        send: ({ poId, itemId }) =>
+          call('delete', `/purchase-orders/${poId}/items/${itemId}`),
+        status: 200,
+        orderStatus: 'DRAFT',
+      },
+      {
+        name: 'orders one more piece on the draft',
+        sent: false,
+        prepare: ({ lineId }) =>
+          db().workshopTaskLineItem.update({
+            where: { id: lineId },
+            data: { quantity: 2 },
+          }),
+        send: ({ poId, lineId }) =>
+          call('post', '/parts-requisitions/order').send({
+            vendorId,
+            purchaseOrderId: poId,
+            items: [
+              { workshopTaskLineItemId: lineId, quantity: 1, unitCost: 10 },
+            ],
+          }),
+        status: 201,
+        orderStatus: 'DRAFT',
+      },
+    ];
+
+    it.each(cases)(
+      '$name',
+      async ({ sent, prepare, send, status, orderStatus }) => {
+        const ordered = await orderedJob(1, sent);
+        await prepare?.(ordered);
+
+        const response = await sendWhileReceiptHoldsReservation(
+          {
+            prisma,
+            tenantPrisma: db(),
+            tenantId: tenant.tenantId,
+            purchaseOrderId: ordered.poId,
+            itemId: ordered.itemId,
+          },
+          () => send(ordered),
+        );
+
+        expect(response.status).toBe(status);
+        const order = await db().purchaseOrder.findFirst({
+          where: { id: ordered.poId },
+        });
+        expect(order?.status ?? null).toBe(orderStatus);
+      },
+    );
   });
 });
