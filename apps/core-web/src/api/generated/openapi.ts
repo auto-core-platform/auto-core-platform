@@ -39657,6 +39657,10 @@ export interface components {
             otherOwner?: components["schemas"]["TyrePrepareOtherOwnerDto"];
             tyreSetId: string;
             setLabel: string;
+            /** @example TS-000036 */
+            setNumber: string;
+            /** @description Tyre sizes of the set; two for mixed fitment (front first), empty when unknown. */
+            sizes: string[];
             season: components["schemas"]["TyreSeason"];
             locationCode?: string | null;
             binLabel?: string | null;
@@ -39797,6 +39801,8 @@ export interface components {
             plannedSwapOn?: string;
             /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the readings; defaults to UP_TO_3500_KG.
              * @enum {string}
@@ -39834,6 +39840,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             /** @description Puts the storage fee for the removed set on workshopOrderId (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Stores the removed set’s `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
@@ -39872,6 +39880,8 @@ export interface components {
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the recorded readings; defaults to UP_TO_3500_KG.
              * @enum {string}

@@ -4,6 +4,7 @@ import { parseTyreDot } from '../../../tyre-measurement/tyre-dot.js';
 import { ScannerBusinessError } from '../scanner-errors.js';
 import { formatTyreDimension } from './depot-dimension.js';
 import { rimTypeFromLabel, type RimTypeValue } from './depot-values.js';
+import type { SentAxleValues } from '../../../tyre-storage/tyre-set-wheel-summary.js';
 
 type Node = Record<string, unknown>;
 
@@ -113,9 +114,9 @@ export function parseConditions(request: Node): ParsedConditions {
 }
 
 export type ParsedSpecification = {
-  brand?: string;
-  model?: string;
-  dimension?: string;
+  brand: SentAxleValues;
+  model: SentAxleValues;
+  dimension: SentAxleValues;
   rimType?: RimTypeValue;
   /** Per position FL, FR, RL, RR; undefined where the request sends none. */
   dots: Array<string | undefined>;
@@ -161,7 +162,7 @@ function parseDimension(spec: Node): string | undefined {
   });
 }
 
-/** The specification of the front axle wins over the back axle: a set carries one brand, model and size. */
+/** A set carries one rim type: the front axle wins over the back axle. */
 const firstText = (axles: Node[], pick: (axle: Node) => string | undefined) =>
   axles.map(pick).find((value) => value !== undefined);
 
@@ -199,16 +200,14 @@ export function parseSpecification(
   if (rimType === null) {
     throw new BadRequestError('Rim type is unknown.');
   }
-  const dimensionSpec = tires.find(
-    (spec) =>
-      text(spec, 'Width') ??
-      text(spec, 'WidthHeightRatio') ??
-      text(spec, 'Diameter'),
-  );
+  const perAxle = (pick: (spec: Node) => string | undefined) => ({
+    front: pick(tires[0]),
+    rear: pick(tires[1]),
+  });
   return {
-    brand: firstText(tires, (spec) => text(spec, 'Manufacturer')),
-    model: firstText(tires, (spec) => text(spec, 'Model')),
-    dimension: dimensionSpec ? parseDimension(dimensionSpec) : undefined,
+    brand: perAxle((spec) => text(spec, 'Manufacturer')),
+    model: perAxle((spec) => text(spec, 'Model')),
+    dimension: perAxle(parseDimension),
     rimType,
     dots: DOT_SIDES.map(([axle, side]) =>
       parseDot(text(node(node(request, axle), side), 'DOT'), now),

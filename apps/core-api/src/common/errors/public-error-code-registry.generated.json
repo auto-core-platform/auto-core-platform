@@ -7249,6 +7249,10 @@
         "position"
       ]
     },
+    "TYRE_WHEEL_SEASON_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "UNEXPECTED_ERROR": {
       "public": false,
       "params": []

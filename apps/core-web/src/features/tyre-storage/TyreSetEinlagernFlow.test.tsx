@@ -750,6 +750,17 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create).not.toHaveBeenCalled()
     })
 
+    it('does not ask about the season of a wheel that is no longer saved', async () => {
+      const summerRear = winterMeasurement.wheels.map((wheel) => (wheel.position === 'RL' ? { ...wheel, season: 'SUMMER' as const } : wheel))
+      renderFlow({ existing: { ...storedSet, latestMeasurement: { ...winterMeasurement, wheels: summerRear } } })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R1'))
+      fireEvent.click(option(2))
+      fill(['Vorne links', 'Vorne rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
     it('starts a stored two-wheel set with its rear axle and checks it in with that number', async () => {
       const rear = winterMeasurement.wheels.filter((wheel) => wheel.position === 'RL' || wheel.position === 'RR')
       renderFlow({ existing: { ...storedSet, tyreCount: 2, latestMeasurement: { ...winterMeasurement, wheels: rear } } })

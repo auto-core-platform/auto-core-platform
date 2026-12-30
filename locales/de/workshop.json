@@ -248,7 +248,12 @@
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
     "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
-    "changeDetails": "ändern"
+    "changeDetails": "ändern",
+    "seasonMismatch": {
+      "title": "Saison weicht ab",
+      "useSet": "Als {{season}} speichern",
+      "keep": "Rad-Saison behalten"
+    }
   },
   "board": {
     "title": "Werkstattboard",

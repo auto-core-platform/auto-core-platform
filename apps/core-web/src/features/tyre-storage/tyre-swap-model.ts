@@ -77,9 +77,9 @@ export function swapBlockedReason(draft: SwapDraft, bin: BlockedBin, check: Outg
 type BodyContext = { workshopOrderId: string; customerId: string; vehicleId: string }
 
 /** What the swap records besides the places: the warning note, the measured wheels and the storage fee. */
-export type SwapExtras = { note?: string; measurement?: Measurement; billFee?: boolean; confirmOtherOwner?: boolean }
+export type SwapExtras = { note?: string; measurement?: Measurement; billFee?: boolean; confirmOtherOwner?: boolean; confirmSeasonMismatch?: boolean }
 
-export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measurement, billFee, confirmOtherOwner }: SwapExtras = {}): SwapBody {
+export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measurement, billFee, confirmOtherOwner, confirmSeasonMismatch }: SwapExtras = {}): SwapBody {
   const shared = {
     workshopOrderId: ctx.workshopOrderId,
     confirmOtherOwner: confirmOtherOwner || undefined,
@@ -90,6 +90,7 @@ export function buildSwapBody(draft: SwapDraft, ctx: BodyContext, { note, measur
     note: note || undefined,
     billStorageFee: billFee || undefined,
     wheels: measurement?.wheels,
+    confirmSeasonMismatch: confirmSeasonMismatch || undefined,
     weightClass: measurement?.weightClass,
     rimType: draft.rimType || undefined,
   }

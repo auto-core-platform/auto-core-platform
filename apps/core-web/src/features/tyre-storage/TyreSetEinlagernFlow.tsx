@@ -94,6 +94,7 @@ function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Pr
     initial: prefill,
     wheelLayout: storedLayout(existing?.tyreCount, existing?.latestMeasurement),
     season: draft.season || undefined,
+    seasonRecord: existing?.latestMeasurement,
     seasonAskedElsewhere: true,
     collapseDetails: Boolean(prefill),
     hideDiscard: true,

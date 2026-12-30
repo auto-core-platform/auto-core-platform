@@ -13,6 +13,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { TyreAxleFields, copyFrontDetailsToRear } from './TyreAxleFields'
 import { DETAIL_FIELDS, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
+import { useSeasonMismatchGate } from './use-season-mismatch-gate'
 import { applyServerErrors, getInitialFormValues, hasCompleteTreads, newWheel, toPayload, type Payload } from './tyre-measurement-payload'
 import type { components } from '@/api/generated/openapi'
 import { axleIndices, type WheelPosition } from './tyre-wheel-layout'
@@ -34,6 +35,8 @@ type Props = {
   suggestedSeason?: Season
   /** Offers "2 · 4 · 5 wheels" instead of the spare wheel switch and starts with these wheels. */
   wheelLayout?: readonly WheelPosition[]
+  /** Last measurement of the tyre set being saved: a wheel of another season is asked about first. */
+  seasonRecord?: Measurement | null
   /** The caller asks for the season elsewhere and syncs it with `form.setValue('season', …)`. */
   seasonAskedElsewhere?: boolean
   /** Prefilled axle details show as a summary with a change button. */
@@ -288,16 +291,20 @@ function useDropRemovedPhotos(form: Form, removedMediaIds: string[] | undefined)
   }, [form, removedMediaIds])
 }
 
-function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
+function useMeasurementSubmit({ form, formRef, seasonRecord, busy, onSave, requestFocus }: {
+  formRef: RefObject<HTMLFormElement | null>
+  seasonRecord: Props['seasonRecord']
   form: Form
   busy: boolean
   onSave: Props['onSave']
   requestFocus: (kind: FocusKind | null) => void
 }) {
   const { t } = useTranslation('workshop')
-  return form.handleSubmit(async (body) => {
+  const seasonGate = useSeasonMismatchGate(formRef, seasonRecord)
+  const save = form.handleSubmit(async (body) => {
     if (busy || !hasCompleteTreads(body.wheels)) return
-    const payload = toPayload(body)
+    const payload = seasonGate.resolve(toPayload(body))
+    if (!payload) return
     form.clearErrors()
     requestFocus(null)
     try {
@@ -307,6 +314,7 @@ function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
       requestFocus(applyServerErrors(error, payload, form, t('tyreReport.invalidField')))
     }
   })
+  return { save, seasonQuestion: seasonGate.dialog }
 }
 
 /**
@@ -329,7 +337,8 @@ function useAxleLayout(form: Form, wheels: WheelValues[]) {
   return { ...layout, applyPrefill, reshape }
 }
 
-function MeasurementBody({ form, positions, onToggleSpare, onLayout, modes, revision, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
+function MeasurementBody({ form, positions, onToggleSpare, onLayout, modes, revision, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails, question }: AxlesProps & {
+  question: ReactNode
   onToggleSpare: (checked: boolean) => void
   /** Set when the number of wheels is chosen here. */
   onLayout?: (positions: WheelPosition[]) => void
@@ -349,6 +358,7 @@ function MeasurementBody({ form, positions, onToggleSpare, onLayout, modes, revi
           : <SpareWheelToggle hasSpare={positions.includes('SPARE')} onToggle={onToggleSpare} />}
         <MeasurementAxles key={revision} form={form} positions={positions} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
       </fieldset>
+      {question}
       <FormStatusMessages pending={pending} error={form.formState.errors.root?.message} pendingText={t('tyreReport.pendingPhoto')} />
     </>
   )
@@ -373,10 +383,10 @@ export function useTyreMeasurementForm(props: Props) {
 
   useFormStateSync(onStateChange, form.formState.isDirty, saving || uploading)
   const requestFocus = useErrorFocus(formRef, saving)
-  const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
+  const { save, seasonQuestion } = useMeasurementSubmit({ form, formRef, seasonRecord: props.seasonRecord, busy: disabled || uploading || pending, onSave, requestFocus })
 
   const body = (
-    <MeasurementBody {...wheelSelection} form={form} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+    <MeasurementBody question={seasonQuestion} {...wheelSelection} form={form} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
       locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails} />
   )
   const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, submitBlockedReason: props.submitBlockedReason, hideDiscard: props.hideDiscard, t })

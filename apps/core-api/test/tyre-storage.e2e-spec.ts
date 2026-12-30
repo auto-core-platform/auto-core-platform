@@ -103,6 +103,52 @@ describe('Tyre storage (e2e)', () => {
     });
   }
 
+  it('AUT-4181: keeps both axles searchable and stores an off-season wheel only when confirmed', async () => {
+    const staggeredVehicleId = await createPlateSearchVehicle('W-4181MB');
+    const wheels = ['FL', 'FR', 'RL', 'RR'].map((position) => ({
+      position,
+      treadMiddleMm: 6,
+      season: position === 'RL' ? 'SUMMER' : 'WINTER',
+      brand: position.startsWith('R') ? 'Michelin' : 'Conti',
+      size: position.startsWith('R') ? '225/50 R17' : '205/55 R16',
+    }));
+    const body = {
+      customerId,
+      vehicleId: staggeredVehicleId,
+      locationId: storageLocationId,
+      label: 'Staggered winter set',
+      season: 'WINTER',
+      wheels,
+    };
+    const post = (payload: object) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send(payload);
+
+    const refused = await post(body).expect(422);
+    expect(refused.body.code).toBe('TYRE_WHEEL_SEASON_MISMATCH');
+
+    const stored = await post({ ...body, confirmSeasonMismatch: true }).expect(
+      201,
+    );
+    expect(stored.body).toMatchObject({
+      brand: 'Conti · Michelin',
+      dimension: '205/55 R16 · 225/50 R17',
+    });
+
+    for (const search of ['225/50', 'Michelin']) {
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets')
+        .query({ search, pageSize: 100 })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.data.map((row: { id: string }) => row.id)).toContain(
+        stored.body.id,
+      );
+    }
+  });
+
   async function labelsForVehicleSearch(
     vehicleSearch: string,
   ): Promise<string[]> {
@@ -1876,9 +1922,9 @@ describe('Tyre storage (e2e)', () => {
         status: 'IN_STORAGE',
         locationId: storageLocationId,
         binLabel: 'A7',
-        brand: 'Front brand',
+        brand: 'Front brand · Rear brand',
         model: 'Alpin',
-        dimension: '225/45 R17',
+        dimension: '225/45 R17 · 245/40 R17',
       });
       expect(res.body.latestMeasurement.wheels).toHaveLength(4);
       const events = await tenantPrisma.tyreSetEvent.findMany({

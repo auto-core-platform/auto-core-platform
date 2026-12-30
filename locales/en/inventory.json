@@ -1226,7 +1226,8 @@
         "STEEL": "Steel rim",
         "ALLOY": "Alloy rim",
         "UNKNOWN": "not stated"
-      }
+      },
+      "seasonMismatch": "Season differs – {{wheels}}"
     },
     "printTag": {
       "number": "No.: {{value}}",
@@ -1604,6 +1605,10 @@
       "keep": "Do not transfer",
       "transferred": "Wheels transferred",
       "transferFailed": "Transfer failed"
+    },
+    "axle": {
+      "front": "FA {{value}}",
+      "rear": "RA {{value}}"
     }
   },
   "unit": {
