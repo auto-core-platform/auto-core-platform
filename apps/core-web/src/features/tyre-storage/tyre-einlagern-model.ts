@@ -1,3 +1,6 @@
+import { confirmsSeasonMismatch } from '@/features/tyre-report/wheel-season'
+import { formatLocalDateInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
 import { generateId } from '@/lib/id'
 import type { components } from '@/api/generated/openapi'
 import type { Customer } from '@/api/types'
@@ -48,6 +51,15 @@ const SEASON_LABEL_KEY = {
 
 export function seasonLabelKey(season: Season) {
   return SEASON_LABEL_KEY[season]
+}
+
+/**
+ * Season of the wheels that usually go into storage at this time of year: the winter wheels at the spring change
+ * (March to August), the summer wheels at the autumn change.
+ */
+export function seasonToStore(today = new Date()): Season {
+  const month = Number(formatLocalDateInZone(today, DEFAULT_TIME_ZONE).slice(5, 7))
+  return month >= 3 && month <= 8 ? 'WINTER' : 'SUMMER'
 }
 
 /** The first step whose required fields are missing, so a save attempt can jump there. */
@@ -142,6 +154,7 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 
@@ -150,6 +163,7 @@ export function buildCheckInBody(draft: EinlagernDraft, measurement: components[
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 

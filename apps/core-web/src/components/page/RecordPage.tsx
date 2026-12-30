@@ -11,6 +11,7 @@ import { useMainActionShortcut } from '@/components/document/use-main-action-sho
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { CardPlaceContext, cn } from '@/lib/utils'
 import { pageReasonId, placePageActions, type PageAction } from './page-actions'
 
@@ -147,7 +148,7 @@ const isFact = (fact: PageFact | null | false | undefined): fact is PageFact => 
 
 /** With a link the test id stands on the link. */
 const linked = ({ to, testId, ...fact }: PageFact): DocumentFact =>
-  to ? { ...fact, value: <Link to={to} data-testid={testId} className="text-primary hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{fact.value}</Link> } : { ...fact, testId }
+  to ? { ...fact, value: <Link to={to} data-testid={testId} className="text-primary hover:underline max-sm:inline-block max-sm:py-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center">{fact.value}</Link> } : { ...fact, testId }
 
 /** The side column as one card with a line per subject. Cards inside lose their frame by their place, not by a switch. */
 function SidePanel({ alone, children }: { alone: boolean; children: ReactNode }) {
@@ -166,18 +167,41 @@ type HeaderProps = Pick<RecordPageProps, 'back' | 'title' | 'status' | 'statusLa
   main: ReactNode
 }
 
-function RecordHeader(props: HeaderProps) {
+function BackLink({ to, label }: RecordPageProps['back']) {
+  return (
+    <Button variant="ghost" size="icon" className="max-sm:-ml-2 max-sm:min-h-11 max-sm:min-w-11" asChild>
+      <Link to={to} aria-label={label}><ArrowLeft className="size-4" aria-hidden="true" /></Link>
+    </Button>
+  )
+}
+
+/** On a phone one row: way back, number, state and one menu with every other step. The lines of the record come right after. */
+function PhoneHeader({ back, title, status, statusLabel, badges, saveState, documentsExtra, placed, main }: HeaderProps) {
   const { t } = useTranslation('common')
-  const { back, placed } = props
+  const groups = [{ label: t('recordPage.create'), entries: placed.create }, { label: t('recordPage.documents'), entries: placed.documents }]
   return (
     <PageHeader
       record
       className="mb-0 gap-2"
-      leading={
-        <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" asChild>
-          <Link to={back.to} aria-label={back.label}><ArrowLeft className="size-4" aria-hidden="true" /></Link>
-        </Button>
-      }
+      leading={<BackLink {...back} />}
+      title={title}
+      badge={<><StatusSlot status={status} label={statusLabel} entries={placed.status} />{badges}{saveState}</>}
+      corner={<DocumentMoreMenu entries={placed.more} groups={groups} below={documentsExtra} />}
+      actions={main || placed.reasons.length > 0 ? <HeaderSteps reasons={placed.reasons}>{main}</HeaderSteps> : null}
+    />
+  )
+}
+
+function RecordHeader(props: HeaderProps) {
+  const { t } = useTranslation('common')
+  const { back, placed } = props
+  const phone = useIsBelowWidth(640)
+  if (phone) return <PhoneHeader {...props} />
+  return (
+    <PageHeader
+      record
+      className="mb-0 gap-2"
+      leading={<BackLink {...back} />}
       title={props.title}
       badge={<><StatusSlot status={props.status} label={props.statusLabel} entries={placed.status} />{props.badges}</>}
       actions={
@@ -195,8 +219,8 @@ function RecordHeader(props: HeaderProps) {
   )
 }
 
-/** The bar at the end of the window, also below a short document: 3rem app header and 1.5rem gap stand above the page. */
-const WITH_BAR = '-mb-4 md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
+/** The bar at the end of the window, also below a short document: 3rem app header, gap and breadcrumb stand above the page. A phone has no breadcrumb, but the navigation below. */
+const WITH_BAR = '-mb-4 max-sm:min-h-[calc(100svh-3.5rem-var(--phone-nav-h))] md:-mb-6 md:min-h-[calc(100svh-6.75rem)] md:gap-3'
 
 function sidePanels(side: RecordPageProps['side']) {
   const panels = Array.isArray(side) ? (side as readonly ReactNode[]) : [side as ReactNode]
@@ -227,7 +251,7 @@ export function RecordPage(props: RecordPageProps) {
   return (
     <DocumentPageLayout
       wideMain
-      className={hasBar ? WITH_BAR : 'md:gap-3'}
+      className={cn('max-sm:gap-3', hasBar ? WITH_BAR : 'md:gap-3')}
       header={<RecordHeader {...props} placed={placed} main={totals ? null : main} />}
       facts={props.factsBar ?? <DocumentFactsBar facts={facts} />}
       notices={<DocumentNotices notices={props.notices ?? []} details={props.noticeDetails} />}

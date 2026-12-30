@@ -79,6 +79,16 @@ export class TyrePrepareItemDto {
   @ApiProperty()
   setLabel!: string;
 
+  @ApiProperty({ example: 'TS-000036' })
+  setNumber!: string;
+
+  @ApiProperty({
+    type: [String],
+    description:
+      'Tyre sizes of the set; two for mixed fitment (front first), empty when unknown.',
+  })
+  sizes!: string[];
+
   @ApiProperty({ enum: TyreSeason, enumName: 'TyreSeason' })
   season!: TyreSeason;
 

@@ -17,6 +17,7 @@ import {
   loadLatestTyreMeasurements,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
+import { tyreSetSizes } from './tyre-set-wheel-summary.js';
 import { hasOtherHolder } from './tyre-set-owner.js';
 import { customerNameWithContact } from '../common/format/customer-name.js';
 import { loadCheckOutOrders } from './tyre-set-check-out.read.js';
@@ -96,6 +97,8 @@ type PrepareSet = Prisma.TyreSetGetPayload<{ select: typeof SET_SELECT }>;
 
 const SET_SELECT = {
   id: true,
+  number: true,
+  dimension: true,
   vehicle_id: true,
   label: true,
   season: true,
@@ -361,6 +364,17 @@ function conditionOf(measurement: TyreMeasurementWithWheels | undefined) {
   };
 }
 
+/** What the warehouse compares with the tyres in the rack (AUT-4202). */
+function identityOf(
+  set: PrepareSet,
+  measurement: TyreMeasurementWithWheels | undefined,
+): Pick<TyrePrepareItemDto, 'setNumber' | 'sizes'> {
+  return {
+    setNumber: set.number,
+    sizes: tyreSetSizes(set.dimension, measurement?.wheels ?? []),
+  };
+}
+
 export type PrepareRows =
   | { tooMany: true; items: [] }
   | { tooMany: false; items: TyrePrepareItemDto[] };
@@ -501,6 +515,7 @@ function toItem(
       : {}),
     tyreSetId: set.id,
     setLabel: set.label,
+    ...identityOf(set, measurement),
     season: set.season,
     locationCode: set.location?.code ?? null,
     binLabel: set.bin_label,

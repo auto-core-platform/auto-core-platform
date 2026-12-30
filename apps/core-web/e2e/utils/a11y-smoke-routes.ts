@@ -152,6 +152,8 @@ async function mockTyrePrepare(page: Page) {
         customerName: 'Muster GmbH',
         tyreSetId: 'set-a11y-1',
         setLabel: 'Winter',
+        setNumber: 'TS-000001',
+        sizes: ['205/55 R16'],
         season: 'WINTER',
         locationCode: 'R1',
         binLabel: 'F1',

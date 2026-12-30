@@ -13,6 +13,8 @@ type Item = {
   customerName: string
   tyreSetId: string
   setLabel: string
+  setNumber: string
+  sizes: string[]
   season: 'WINTER'
   locationCode: string | null
   binLabel: string | null
@@ -40,6 +42,8 @@ function makeItem(id: string, overrides: Partial<Item>): Item {
     customerName: 'Muster GmbH',
     tyreSetId: `set-${id}`,
     setLabel: 'Winter 205/55 R16',
+    setNumber: 'TS-000036',
+    sizes: ['205/55 R16'],
     season: 'WINTER',
     locationCode: 'R1',
     binLabel: 'F1',
@@ -271,6 +275,34 @@ test.describe('Reifen vorbereiten: Zurück ins Regal (AUT-4198)', () => {
     await done.click()
     await expect(section).toHaveCount(0)
     await expect(page.getByText('Zurückgestellt')).toBeVisible()
+  })
+})
+
+test.describe('Reifen vorbereiten: Reifengröße (AUT-4202)', () => {
+  test('WHEN three sets are printed THEN each row names TS number and size and the sheet fits A4', async ({ page }, testInfo) => {
+    const flowErrors = collectFlowErrors(page)
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const [first, second, third] = seedItems()
+    await mockPrepareApi(page, [
+      { ...first, setNumber: 'TS-000036' },
+      { ...second, setNumber: 'TS-000037', sizes: ['225/45 R17', '255/40 R17'] },
+      { ...third, setNumber: 'TS-000038' },
+    ])
+    // A4 portrait in CSS pixels.
+    await page.setViewportSize({ width: 794, height: 1123 })
+    await page.goto('/workshop/tyre-storage/prepare/print?date=2026-12-07')
+    await page.emulateMedia({ media: 'print' })
+
+    await expect(page.getByTestId('prepare-set-identity')).toHaveText([
+      'TS-000037 · 225/45 R17 / 255/40 R17',
+      'TS-000038 · 205/55 R16',
+      'TS-000036 · 205/55 R16',
+    ])
+    const sheet = page.locator('#prepare-print-sheet')
+    expect(await sheet.evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(false)
+    await attach(page, testInfo, 'aut-4202-print-sizes-a4-de-794')
+    expect(flowErrors.filter((entry) => entry.startsWith('pageerror') || entry.includes('/api/tyre'))).toEqual([])
   })
 })
 

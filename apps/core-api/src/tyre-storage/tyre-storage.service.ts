@@ -37,6 +37,7 @@ import {
   type TyreSetCreateIdempotency,
 } from './tyre-set-idempotency.js';
 import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
+import { assertWheelSeasons } from './tyre-wheel-season.js';
 import { evaluateRecordedTyreSet } from './tyre-set-recorded-evaluation.js';
 import { settleOtherSetAssignment } from './tyre-outbound-checkout-guard.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
@@ -683,6 +684,7 @@ export class TyreStorageService {
     ctx: { tenantId: string; siteId: string },
   ) {
     assertLocationEventPayload('CHECK_IN', dto.wheels ?? []);
+    assertWheelSeasons(dto.season, dto.wheels ?? [], dto.confirmSeasonMismatch);
     if (!dto.vehicleId) {
       throw new UnprocessableEntityException({
         code: 'TYRE_MEASUREMENT_VEHICLE_REQUIRED',
@@ -911,6 +913,9 @@ export class TyreStorageService {
       wheels,
     });
     await this.assertEventReferences(tenantId, set, dto, wheels.length > 0);
+    if (eventType === 'CHECK_IN') {
+      assertWheelSeasons(set.season, wheels, dto.confirmSeasonMismatch);
+    }
     const storageFee = await this.planEventStorageFee(eventType, set, dto);
     const actor = wheels.length
       ? await requireActiveCurrentUser(
@@ -1498,6 +1503,7 @@ function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
     wheels: dto.wheels,
     weightClass: dto.weightClass,
     workshopOrderId: dto.workshopOrderId,
+    confirmSeasonMismatch: dto.confirmSeasonMismatch,
   };
 }
 

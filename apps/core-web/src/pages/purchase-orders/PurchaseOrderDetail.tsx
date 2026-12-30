@@ -342,12 +342,13 @@ export default function PurchaseOrderDetail() {
   }, []);
 
   const { id } = useParams<{ id: string }>();
-  const { data, isLoading, error, refetch } = usePurchaseOrder(id!);
+  const query = usePurchaseOrder(id!);
+  const { data } = query;
   useDocumentTitle(data?.order_number);
   usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.purchaseOrders, currentLabel: data?.order_number ?? t("purchaseOrders.detail.breadcrumbFallback") });
   return (
     <RecordState
-      query={{ data, isPending: isLoading, error, refetch }}
+      query={query}
       back={{ to: APP_ROUTE_PATHS.purchaseOrders, label: t("purchaseOrders.detail.backToList") }}
       notFound={t("purchaseOrders.detail.notFound")}
       failed={t("purchaseOrders.detail.loadError")}

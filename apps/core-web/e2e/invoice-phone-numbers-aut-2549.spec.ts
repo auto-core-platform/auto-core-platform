@@ -3,7 +3,6 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { mockCursorList } from './utils/cursor-list-mock'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
-import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
 
@@ -141,7 +140,7 @@ test('WHEN the invoice detail opens at 1280px THEN the Positionen table keeps al
 })
 
 for (const width of [375, 390]) {
-  test(`WHEN a credit note draft opens at ${width}px THEN its lines are rows without horizontal scroll and the net amount is visible`, async ({ page }, testInfo) => {
+  test(`WHEN a credit note draft opens at ${width}px THEN its lines are cards without horizontal scroll and the net amount is visible`, async ({ page }, testInfo) => {
     await setup(page, width)
     const note = createMockCreditNote({
       id: 'cn-2549-draft',
@@ -150,6 +149,9 @@ for (const width of [375, 390]) {
       creditNumber: null,
       originalInvoiceNumber: INVOICE_NUMBER,
       customerName: 'Jane Doe',
+      totalNet: '85.00',
+      totalTax: '16.50',
+      totalGross: '101.50',
       items: [
         { id: 'ci-1', originalInvoiceItemId: 'it-1', quantity: '1.000', snapshot: { unit_price: '80.00', tax_rate: '20', net: '80.00' } },
         { id: 'ci-2', originalInvoiceItemId: 'it-2', quantity: '0.500', snapshot: { unit_price: '10.00', tax_rate: '10', net: '5.00' } },
@@ -158,14 +160,14 @@ for (const width of [375, 390]) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${note.id}`), (route) => route.fulfill({ json: note }))
     await page.goto(`/finance/credit-notes/${note.id}`)
 
-    const lines = page.getByTestId('credit-note-phone-line')
+    // Not the header row, which is only read out on a phone.
+    const lines = page.getByRole('row').filter({ has: page.getByRole('cell') })
     await expect(lines).toHaveCount(2)
-    await expect(page.getByRole('table')).toHaveCount(0)
     await expect(lines.first()).toContainText('Bremsscheiben & Beläge vorne komplett')
-    await expect(lines.first()).toContainText(deFinance.creditNotes.detail.lineNet)
-    await expect(lines.first()).toContainText(/€\s80,00/)
     await expect(lines.first().getByRole('textbox')).toBeVisible()
     await lines.first().scrollIntoViewIfNeeded()
+    const net = lines.first().getByRole('cell').filter({ hasText: /€\s80,00/ }).last()
+    await expect(net).toBeInViewport({ ratio: 1 })
     await expectNoPageScroll(page)
     await testInfo.attach(`credit-note-draft-lines-phone-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
   })

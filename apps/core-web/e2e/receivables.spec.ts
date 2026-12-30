@@ -6,6 +6,7 @@ import { DE_SHELL } from './helpers/de-shell'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { bankSuggestion, bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
 import { createMockCreditNote, createMockCustomerDetailResponse } from './utils/mock-factories'
 import {
@@ -724,8 +725,7 @@ test.describe('Receivables are current after a booking (AUT-4203)', () => {
       return route.fulfill({ json: note })
     })
     await go(page, `/finance/credit-notes/${note.id}`)
-    const label = deFinance.creditNotes.detail.actions.finalize
-    await page.getByRole('button', { name: label, exact: true }).click()
+    await new RecordPagePOM(page).run('creditNote.finalize')
     await page.getByRole('alertdialog').getByRole('button', { name: deFinance.creditNotes.detail.finalizeDialog.confirm }).click()
     await expect(page.getByText(deFinance.creditNotes.detail.toast.finalized)).toBeVisible()
   }

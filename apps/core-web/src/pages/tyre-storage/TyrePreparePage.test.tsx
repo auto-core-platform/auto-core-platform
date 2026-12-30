@@ -11,6 +11,7 @@ import { getSelectionPaletteSection, publishSelectionPaletteSection } from '@/fe
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
 import TyrePreparePage from './TyrePreparePage'
+import TyrePreparePrintPage from './TyrePreparePrintPage'
 
 registerGermanUiForTests()
 vi.mock('@/api/client', async (importOriginal) => ({
@@ -37,6 +38,8 @@ function item(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     customerName: 'Muster',
     tyreSetId: 'set-1',
     setLabel: 'Winter',
+    setNumber: 'TS-000001',
+    sizes: ['205/55 R16'],
     season: 'WINTER',
     locationCode: 'R2',
     binLabel: 'F1',
@@ -70,7 +73,7 @@ function json(body: unknown, status = 200): Response {
 /** Query key roots invalidated by the rendered page. */
 let invalidatedRoots: unknown[] = []
 
-function renderPage(path = '/workshop/tyre-storage/prepare') {
+function renderPage(path = '/workshop/tyre-storage/prepare', Page = TyrePreparePage) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   invalidatedRoots = []
   const invalidate = client.invalidateQueries.bind(client)
@@ -81,7 +84,7 @@ function renderPage(path = '/workshop/tyre-storage/prepare') {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <TyrePreparePage />
+        <Page />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -238,6 +241,26 @@ describe('TyrePreparePage', () => {
 
     expect(await screen.findByText(deInventory.tyreStorage.prepare.empty)).toBeInTheDocument()
     expect(within(screen.getByTestId('prepare-maybe')).getByText(deInventory.tyreStorage.prepare.noOccasion)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['the list', TyrePreparePage],
+    ['the printout', TyrePreparePrintPage],
+  ])('WHEN %s shows a row THEN it names TS number and size, both sizes for mixed fitment (AUT-4202)', async (_name, Page) => {
+    const rows = [
+      item({ setNumber: 'TS-000036' }),
+      item({ workshopOrderId: 'o-2', tyreSetId: 's-2', setNumber: 'TS-000037', sizes: ['225/45 R17', '255/40 R17'] }),
+      item({ workshopOrderId: 'o-3', tyreSetId: 's-3', setNumber: 'TS-000038', sizes: [] }),
+    ]
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse({ items: rows }))
+    renderPage('/workshop/tyre-storage/prepare', Page)
+
+    await screen.findByText('TS-000036')
+    expect(screen.getAllByTestId('prepare-set-identity').map((node) => node.textContent)).toEqual([
+      'TS-000036 · 205/55 R16',
+      'TS-000037 · 225/45 R17 / 255/40 R17',
+      'TS-000038',
+    ])
   })
 
   it('shows the empty state', async () => {

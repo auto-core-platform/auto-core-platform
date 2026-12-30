@@ -27,6 +27,15 @@ const INVOICE_ID = 'invoice-cn-1';
 const CREDIT_NOTE_ID = 'credit-note-draft-1';
 const INVOICE_ITEM_ID = 'invoice-item-1';
 
+/** Steps of the credit note page, by `data-action-id`. */
+const STEP = {
+  finalize: 'creditNote.finalize',
+  voidDraft: 'creditNote.void',
+  reverse: 'creditNote.reverse',
+  pdf: 'creditNote.print',
+  bookStock: 'inventoryItem.receive',
+} as const;
+
 const finalizedInvoice = {
   id: INVOICE_ID,
   invoice_number: 'RE-2026-0042',
@@ -130,6 +139,9 @@ test.describe('Credit notes UI', () => {
         originalInvoiceId: INVOICE_ID,
         status,
         creditNumber: null,
+        totalNet: '12.50',
+        totalTax: '2.50',
+        totalGross: '15.00',
         items: [
           { id: 'credit-item-1', originalInvoiceItemId: INVOICE_ITEM_ID, quantity: '0.250', snapshot: null },
         ],
@@ -137,9 +149,9 @@ test.describe('Credit notes UI', () => {
           {
             originalItemId: INVOICE_ITEM_ID,
             remainingQuantity: '0.750',
-            remainingNet: '1.00',
-            remainingTax: '0.20',
-            remainingGross: '1.20',
+            remainingNet: '37.50',
+            remainingTax: '7.50',
+            remainingGross: '45.00',
           },
         ],
       });
@@ -165,7 +177,7 @@ test.describe('Credit notes UI', () => {
     });
   }
 
-  test('AUT-1343 WHEN a draft detail opens THEN heading and browser title name invoice and customer', async ({ page }, testInfo) => {
+  test('AUT-1343 WHEN a draft detail opens THEN facts and browser title name invoice and customer', async ({ page }, testInfo) => {
     const problems = watchForErrors(page);
     await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
       route.fulfill({
@@ -178,9 +190,10 @@ test.describe('Credit notes UI', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    const expected = 'Entwurf zu RE-2026-0042 · Jane Doe';
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(expected);
-    await expect(page).toHaveTitle(new RegExp(expected));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(DE_FINANCE.creditNotes.title.draftPlain);
+    await expect(page.getByTestId('credit-note-back-to-invoice')).toHaveText('RE-2026-0042');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Jane Doe' })).toBeVisible();
+    await expect(page).toHaveTitle(/Entwurf zu RE-2026-0042 · Jane Doe/);
     await expect(page.getByRole('main')).not.toContainText(CREDIT_NOTE_ID.slice(0, 8));
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-title-detail-de-375', { body: await page.screenshot(), contentType: 'image/png' });
@@ -250,7 +263,7 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
     await new RecordPagePOM(page).run('invoice.createCreditNote');
-    await page.getByRole('combobox').click();
+    await page.getByRole('dialog').getByRole('combobox').click();
     await page.getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial }).click();
     await page.locator('table input').fill('0,25');
 
@@ -270,6 +283,9 @@ test.describe('Credit notes UI', () => {
       id: CREDIT_NOTE_ID,
       originalInvoiceId: INVOICE_ID,
       status: 'FINALIZED',
+      totalNet: '222.50',
+      totalTax: '44.50',
+      totalGross: '267.00',
       items: [
         {
           id: 'credit-item-1',
@@ -288,15 +304,14 @@ test.describe('Credit notes UI', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    // AUT-2549: at 375px the credited lines are a row list, not a table.
-    const row = page.getByTestId('credit-note-phone-line').filter({ hasText: 'Oil Filter' });
+    // AUT-2549: at 375px a credited line is a card, nothing scrolls sideways.
+    const row = page.getByRole('row').filter({ hasText: 'Oil Filter' });
     await expect(row).toContainText('890,00');
     await expect(row).toContainText(/20\s%/);
     await expect(row).toContainText('222,50');
     await expect(page.getByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/customer-1');
-    // The reversal card opens above the lines as soon as its state is loaded. Scrolling before that is lost: the card
-    // pushes the line out of view again.
-    await expect(page.getByTestId('credit-note-reversal')).toBeVisible();
+    // Offered as soon as its state is loaded: then the page is complete.
+    await new RecordPagePOM(page).expectOffered(STEP.reverse);
     await testInfo.attach('credit-note-detail-lines-amounts-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -321,7 +336,7 @@ test.describe('Credit notes UI', () => {
       route.fulfill({ json: finalizedInvoice }),
     );
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await expect(page.locator('[data-action-id="creditNote.void"]')).toBeVisible();
+    await new RecordPagePOM(page).expectOffered(STEP.voidDraft);
 
     await page.keyboard.press('ControlOrMeta+k');
     await expect(page.getByText('Aktueller Datensatz')).toBeVisible();
@@ -441,7 +456,7 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/sales/invoices/${INVOICE_ID}`);
     await new RecordPagePOM(page).run('invoice.createCreditNote');
-    await page.getByRole('combobox').click();
+    await page.getByRole('dialog').getByRole('combobox').click();
     await page
       .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
       .click();
@@ -757,7 +772,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }).click();
+    await new RecordPagePOM(page).run(STEP.finalize);
     await page
       .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
       .click();
@@ -877,7 +892,7 @@ test.describe('Credit notes UI', () => {
 
       await page.goto(`/sales/invoices/${INVOICE_ID}`);
       await new RecordPagePOM(page).run('invoice.createCreditNote');
-      await page.getByRole('combobox').click();
+      await page.getByRole('dialog').getByRole('combobox').click();
       await page
         .getByRole('option', { name: DE_FINANCE.creditNotes.createDialog.modePartial })
         .click();
@@ -981,7 +996,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }).click();
+    await new RecordPagePOM(page).run(STEP.finalize);
     await page
       .getByRole('button', { name: DE_FINANCE.creditNotes.detail.finalizeDialog.confirm })
       .click();
@@ -989,14 +1004,12 @@ test.describe('Credit notes UI', () => {
       page.getByText(DE_FINANCE.creditNotes.detail.toast.finalized),
     ).toBeVisible();
 
-    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf })).toBeVisible();
-    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf }).click();
+    await new RecordPagePOM(page).run(STEP.pdf);
     await expect(
       page.getByText(DE_FINANCE.creditNotes.detail.toast.pdfSuccess),
     ).toBeVisible();
-    await expect(
-      page.getByText(DE_FINANCE.creditNotes.detail.finalizedHint),
-    ).toBeVisible();
+    // Issued by mistake? The way back is offered at once.
+    await new RecordPagePOM(page).expectOffered(STEP.reverse);
   });
 
   for (const scenario of [
@@ -1031,15 +1044,14 @@ test.describe('Credit notes UI', () => {
       );
 
       await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-      const print = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf });
+      const record = new RecordPagePOM(page);
       if (scenario.pdfGeneratedAt) {
-        await expect(print).toBeVisible();
+        await expect(await record.step(STEP.pdf)).toBeEnabled();
       } else if (scenario.role === 'SALES') {
-        await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedReadOnlyHint)).toBeVisible();
-        await expect(print).toHaveCount(0);
+        await record.expectBlocked(STEP.pdf, DE_FINANCE.creditNotes.detail.pdfFailedReadOnlyHint);
       } else {
         await expect(page.getByText(DE_FINANCE.creditNotes.detail.pdfFailedHint)).toBeVisible();
-        await expect(print).toBeVisible();
+        await expect(await record.step(STEP.pdf)).toBeEnabled();
       }
       await testInfo.attach(`credit-note-${scenario.role.toLowerCase()}-pdf-${scenario.name}-de`, {
         body: await page.screenshot(),
@@ -1121,7 +1133,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf }).click();
+    await new RecordPagePOM(page).run(STEP.pdf);
     await expect(
       page.getByText(DE_FINANCE.creditNotes.detail.toast.pdfSuccess),
     ).toBeVisible({
@@ -1216,19 +1228,17 @@ test.describe('Credit notes UI', () => {
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
 
-    const printButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.downloadPdf });
-    await expect(printButton).toBeVisible();
+    // Its text changes while the PDF is created, the button stays the same.
+    const printButton = await new RecordPagePOM(page).step(STEP.pdf);
+    await expect(printButton).toHaveText(DE_FINANCE.creditNotes.detail.actions.downloadPdf);
     await expect(printButton).toBeEnabled();
 
     await printButton.click();
 
     // 5. Button is disabled with loading spinner while in flight
-    const generatingButton = page.getByRole('button', {
-      name: DE_FINANCE.shared.generating,
-    });
-    await expect(generatingButton).toBeVisible();
-    await expect(generatingButton).toBeDisabled();
-    await expect(generatingButton.locator('.animate-spin')).toBeVisible();
+    await expect(printButton).toHaveText(DE_FINANCE.shared.generating);
+    await expect(printButton).toBeDisabled();
+    await expect(printButton.locator('.animate-spin')).toBeVisible();
 
     // 4. UI displays success toast `Credit note PDF downloaded successfully`
     await expect(
@@ -1244,7 +1254,7 @@ test.describe('Credit notes UI', () => {
     expect(pdfGetAttempts).toBe(2);
 
     // Button reverts to normal enabled state after generation completes
-    await expect(printButton).toBeVisible();
+    await expect(printButton).toHaveText(DE_FINANCE.creditNotes.detail.actions.downloadPdf);
     await expect(printButton).toBeEnabled();
   });
 
@@ -1301,7 +1311,7 @@ test.describe('Credit notes UI', () => {
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: DE_COMMON.documentSave.error }).first(),
     ).toBeVisible();
-    const finalizeButton = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+    const finalizeButton = await new RecordPagePOM(page).step(STEP.finalize);
     await expect(finalizeButton).toBeEnabled();
     await finalizeButton.click();
     await page
@@ -1345,7 +1355,7 @@ test.describe('Credit notes UI', () => {
         route.fulfill({ json: createMockInvoiceCreditContext({}) }),
       );
       await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-      const finalize = page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize });
+      const finalize = await new RecordPagePOM(page).step(STEP.finalize);
 
       await page.locator('#credit-note-reason').fill('Falsche Menge berechnet');
       await expect.poll(() => patches.length).toBe(1); // the autosave PATCH is running until answerSave()
@@ -1448,13 +1458,7 @@ test.describe('Credit notes UI', () => {
     );
 
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await expect(
-      page.getByText(DE_FINANCE.creditNotes.detail.draftEditHint),
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize }),
-    ).toHaveCount(0);
-    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.void })).toHaveCount(0);
+    await new RecordPagePOM(page).expectOnlyOffered([]);
     await expect(page.getByLabel(DE_FINANCE.columns.reason)).toHaveCount(0);
     await page.getByText('Wrong quantity billed').click();
     await page.waitForTimeout(1000);
@@ -1559,15 +1563,16 @@ test.describe('Credit notes UI', () => {
     { name: 'desktop', width: 1280, height: 800 },
     { name: '375', width: 375, height: 800 },
   ]) {
-    test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN a link to the prefilled stock booking is shown (${viewport.name})`, async ({ page }, testInfo) => {
+    test(`AUT-1350 WHEN a finalized credit note credits a stock item THEN the main button leads to the prefilled stock booking (${viewport.name})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
 
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.title);
-      const link = hint.getByRole('link', { name: DE_FINANCE.creditNotes.detail.stockReturn.action });
+      const link = await new RecordPagePOM(page).step(STEP.bookStock);
+      await expect(link).toHaveText(DE_FINANCE.creditNotes.detail.stockReturn.action);
       await expect(link).toHaveAttribute('href', STOCK_LINK);
-      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      if (viewport.width < 640) expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       await testInfo.attach(`credit-note-stock-return-hint-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -1589,11 +1594,11 @@ test.describe('Credit notes UI', () => {
 
   const receiveQuantity = (page: Page) => page.getByRole('dialog').getByLabel(DE_INVENTORY.dialogs.receiveStock.quantity);
 
-  test('AUT-2293 WHEN the stock hint link is clicked in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
+  test('AUT-2293 WHEN the stock booking is chosen in the app THEN the receive dialog opens prefilled with the credited quantity', async ({ page }, testInfo) => {
     const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
 
-    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await new RecordPagePOM(page).run(STEP.bookStock);
 
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(receiveQuantity(page)).toHaveValue('1');
@@ -1623,7 +1628,7 @@ test.describe('Credit notes UI', () => {
   test('AUT-2293 WHEN the receive dialog was closed THEN going back and forward does not reopen it', async ({ page }, testInfo) => {
     const problems = await openFinalizedCreditNote(page, 'f27d5b23-a9cc-52de-9e68-8c2cf0e14a3c');
     await mockStockItemLedger(page);
-    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await new RecordPagePOM(page).run(STEP.bookStock);
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -1650,6 +1655,7 @@ test.describe('Credit notes UI', () => {
 
     await expect(page.getByText('Oil Filter')).toBeVisible();
     await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0);
+    await new RecordPagePOM(page).expectNotOffered(STEP.bookStock);
     await testInfo.attach('credit-note-no-stock-hint-de-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1670,7 +1676,7 @@ test.describe('Credit notes UI', () => {
       const hint = page.getByTestId('credit-note-stock-return-hint');
       await expect(hint).toContainText(`1 × Oil Filter eingebucht am ${BOOKED_ON}`);
       await expect(hint).toContainText('Noch offen: 1 × Oil Filter');
-      await expect(hint.getByRole('link')).toHaveAttribute('href', STOCK_LINK);
+      await expect(await new RecordPagePOM(page).step(STEP.bookStock)).toHaveAttribute('href', STOCK_LINK);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await hint.scrollIntoViewIfNeeded();
       await testInfo.attach(`credit-note-stock-partial-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -1691,6 +1697,7 @@ test.describe('Credit notes UI', () => {
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.doneTitle);
       await expect(hint).toContainText(`1 × Oil Filter eingebucht am ${BOOKED_ON}`);
       await expect(hint.getByRole('link')).toHaveCount(0);
+      await new RecordPagePOM(page).expectNotOffered(STEP.bookStock);
       await testInfo.attach(`credit-note-stock-booked-${role.toLowerCase()}-de-desktop`, { body: await page.screenshot(), contentType: 'image/png' });
       expect(problems).toEqual([]);
     });
@@ -1714,7 +1721,7 @@ test.describe('Credit notes UI', () => {
       return route.fulfill({ status: 204 });
     });
     await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
-    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await new RecordPagePOM(page).run(STEP.bookStock);
 
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: DE_INVENTORY.dialogs.receiveStock.returnTitle })).toBeVisible();
@@ -1736,7 +1743,7 @@ test.describe('Credit notes UI', () => {
     await page.setViewportSize({ width: 375, height: 800 });
     const problems = await openFinalizedCreditNote(page, STOCK_ITEM_ID);
     await mockStockItemLedger(page);
-    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await new RecordPagePOM(page).run(STEP.bookStock);
 
     await receiveQuantity(page).fill('2');
 
@@ -1760,7 +1767,7 @@ test.describe('Credit notes UI', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/inventory/${STOCK_ITEM_ID}/receive`), (route) =>
       route.fulfill({ status: 409, json: { statusCode: 409, code: 'CREDIT_NOTE_STOCK_RETURN_EXCEEDED', remaining: '0', message: 'refused' } }),
     );
-    await page.getByTestId('credit-note-stock-return-hint').getByRole('link').click();
+    await new RecordPagePOM(page).run(STEP.bookStock);
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('combobox').click();
     await page.getByRole('option', { name: 'F1 — Fach 1' }).click();
@@ -1786,10 +1793,11 @@ test.describe('Credit notes UI', () => {
     const hint = page.getByTestId('credit-note-stock-return-hint');
     await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.loadError);
     await expect(hint.getByRole('link')).toHaveCount(0);
+    await new RecordPagePOM(page).expectNotOffered(STEP.bookStock);
     await testInfo.attach('credit-note-stock-state-error-de-desktop', { body: await page.screenshot(), contentType: 'image/png' });
     fail = false;
-    await hint.getByRole('button', { name: DE_FINANCE.creditNotes.detail.stockReturn.retry }).click();
-    await expect(hint.getByRole('link')).toBeVisible();
+    await page.getByTestId('document-notices').getByRole('button', { name: DE_FINANCE.creditNotes.detail.stockReturn.retry }).click();
+    await new RecordPagePOM(page).expectOffered(STEP.bookStock);
   });
 
   test('AUT-2949 WHEN the ledger shows a customer return THEN it names and links the credit note', async ({ page }, testInfo) => {
@@ -1822,6 +1830,7 @@ test.describe('Credit notes UI', () => {
       await expect(hint).toContainText(DE_FINANCE.creditNotes.detail.stockReturn.readOnlyTitle);
       await expect(hint).toContainText('1 × Oil Filter');
       await expect(hint.getByRole('link')).toHaveCount(0);
+      await new RecordPagePOM(page).expectNotOffered(STEP.bookStock);
       await testInfo.attach(`credit-note-stock-hint-readonly-${role.toLowerCase()}-de-desktop`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -2114,7 +2123,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
 
     await expect(reason).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.detail.toast.reasonRequired })).toBeVisible();
-    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize })).toBeDisabled();
+    await new RecordPagePOM(page).expectBlocked(STEP.finalize, DE_FINANCE.creditNotes.detail.toast.reasonRequired);
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-reason-empty-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
@@ -2135,7 +2144,7 @@ test.describe('Credit note required reason (AUT-1346)', () => {
 
     await expect(quantity).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByRole('alert').filter({ hasText: DE_FINANCE.creditNotes.validation.exceedsRemaining.split('{{')[0].trim() })).toBeVisible();
-    await expect(page.getByRole('button', { name: DE_FINANCE.creditNotes.detail.actions.finalize })).toBeDisabled();
+    await new RecordPagePOM(page).expectBlocked(STEP.finalize, DE_FINANCE.creditNotes.detail.toast.fixQuantities);
     expect(problems).toEqual([]);
     await testInfo.attach('credit-note-draft-quantity-invalid-finalize-disabled-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });

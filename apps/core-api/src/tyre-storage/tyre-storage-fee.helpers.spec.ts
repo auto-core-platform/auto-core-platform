@@ -229,15 +229,15 @@ describe('planStorageFee', () => {
       settings: expect.objectContaining({ storage_fee_grace_weeks: 6 }),
       asOf,
       cents: 4500,
-      description: 'Lager',
+      customText: 'Lager',
     });
     expect(
       planStorageFee({
         settings: { ...swap, ...fee },
         orderId: 'o1',
         asOf,
-      }).description,
-    ).toBe('Reifeneinlagerung');
+      }).customText,
+    ).toBeNull();
   });
 });
 

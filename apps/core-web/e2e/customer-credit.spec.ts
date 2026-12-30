@@ -86,7 +86,7 @@ for (const viewport of [
       await mockApis(page, { ...paidInvoice, customer_credit_amount: '161.40' })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
         route.fulfill({
-          json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: 'CN-2026-0003', totalGross: '161.40' }),
+          json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: 'CN-2026-0003', totalNet: '134.50', totalTax: '26.90', totalGross: '161.40' }),
         }),
       )
       await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`)
@@ -121,11 +121,11 @@ for (const viewport of [
       await testInfo.attach(`aut-2660-credit-dialog-no-hint-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
 
-    test('WHEN the credit note shows Guthaben and Rest THEN both carry an explanation', async ({ page }, testInfo) => {
+    test('WHEN the credit note shows Guthaben THEN it carries an explanation', async ({ page }, testInfo) => {
       await mockApis(page, { ...paidInvoice, customer_credit_amount: '82.00' })
       await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
         route.fulfill({
-          json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: 'CN-2026-0006', totalGross: '120.00' }),
+          json: createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'FINALIZED', creditNumber: 'CN-2026-0006', totalNet: '100.00', totalTax: '20.00', totalGross: '120.00' }),
         }),
       )
       await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`)
@@ -135,13 +135,6 @@ for (const viewport of [
       await notice.getByRole('button', { name: deFinance.customerCredit.noteLabel }).click()
       await expect(page.getByText(deFinance.customerCredit.note).last()).toBeVisible()
       await testInfo.attach(`aut-2660-credit-note-guthaben-hint-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
-
-      await page.keyboard.press('Escape')
-      const restHint = page.getByTestId('credit-note-remaining-hint')
-      await restHint.scrollIntoViewIfNeeded()
-      await restHint.click()
-      await expect(page.getByText(deFinance.creditNotes.detail.remainingHint).last()).toBeVisible()
-      await testInfo.attach(`aut-2660-credit-note-rest-hint-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   })
 }

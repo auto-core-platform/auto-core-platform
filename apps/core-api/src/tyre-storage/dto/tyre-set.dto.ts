@@ -160,6 +160,14 @@ export class CreateTyreSetDto {
   wheels?: CreateTyreWheelDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
+
+  @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
     description: 'Weight class for the readings; defaults to UP_TO_3500_KG.',
   })
@@ -311,6 +319,14 @@ export class TyreSetLocationActionDto {
   @ValidateNested({ each: true })
   @Type(() => CreateTyreWheelDto)
   wheels?: CreateTyreWheelDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
 
   @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
