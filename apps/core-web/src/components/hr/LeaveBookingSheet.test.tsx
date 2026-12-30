@@ -564,6 +564,28 @@ describe('LeaveBookingSheet', () => {
     expect(screen.queryByTestId('leave-holidays-missing')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['shows the report-to-office hint without a settings link when the preview misses holidays', 2026],
+    ['shows no hint to a mechanic when the preview has holidays', null],
+  ])('AUT-4225 %s', (_name, missingHolidayYear) => {
+    setupMutations()
+    apiMocks.useLeavePreview.mockReturnValue({
+      data: { workdays: 1, minutesCharged: 540, bookable: true, parts: [], missingHolidayYear },
+      isError: false,
+    })
+
+    session.role = 'TECH'
+    renderSheet()
+
+    const hint = screen.queryByTestId('leave-holidays-missing')
+    if (missingHolidayYear === null) {
+      expect(hint).not.toBeInTheDocument()
+      return
+    }
+    expect(hint).toHaveTextContent('Feiertage 2026 fehlen noch, bitte im Büro melden.')
+    expect(within(hint!).queryByRole('link')).not.toBeInTheDocument()
+  })
+
   describe('preview', () => {
     const okPart = { year: 2026, workdays: 8, minutesCharged: 4320, remainingBeforeMinutes: 13500, remainingAfterMinutes: 9180, bookable: true }
     const okPreview = { workdays: 8, minutesCharged: 4320, bookable: true, parts: [okPart] }

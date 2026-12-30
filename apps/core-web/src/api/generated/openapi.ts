@@ -37045,6 +37045,11 @@ export interface components {
             bookable: boolean;
             /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
             parts: components["schemas"]["LeavePreviewPartDto"][];
+            /**
+             * @description First year of the range without any holiday at the charged site: holidays then count as leave.
+             * @example null
+             */
+            missingHolidayYear: number | null;
         };
         LeavePlannedOrderDto: {
             /** Format: uuid */

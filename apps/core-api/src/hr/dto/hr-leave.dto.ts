@@ -291,6 +291,15 @@ export class LeavePreviewResponseDto {
       'One entry per calendar year with chargeable days (ranges over New Year are split like the booking)',
   })
   parts!: LeavePreviewPartDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'First year of the range without any holiday at the charged site: holidays then count as leave.',
+    example: null,
+  })
+  missingHolidayYear!: number | null;
 }
 
 export class QueryMyLeaveDto {
