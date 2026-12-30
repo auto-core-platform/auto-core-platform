@@ -7,9 +7,10 @@ import { tyreStorageKeys, type TyreSet } from './tyre-storage'
 export function useMarkCustomerInformed() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ['tyre-sets', 'customer-informed'],
     mutationFn: async (tyreSetId: string) => {
       const response = await fetchWithAuth(`/api/tyre-sets/${tyreSetId}/customer-informed`, { method: 'POST' })
-      if (!response.ok) await throwHttpError(response, 'Customer information could not be saved')
+      if (!response.ok) await throwHttpError(response)
       return response.json() as Promise<TyreSet>
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all }),
