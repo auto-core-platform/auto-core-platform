@@ -227,6 +227,13 @@ export class CustomerDetailResponseDto {
   requires_approval?: boolean;
 
   @ApiProperty({
+    required: false,
+    description:
+      'Monthly collective invoice for counter sales. Only present while the platform flag is on.',
+  })
+  counter_collective_billing?: boolean;
+
+  @ApiProperty({
     type: Object,
     additionalProperties: true,
     required: false,

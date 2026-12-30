@@ -633,6 +633,12 @@
       "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
     },
     {
+      "operationId": "customer.collective-billing",
+      "owningHook": "useUpdateCustomerCollectiveBilling",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The setting needs its own permission and decides how the customer is billed; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",

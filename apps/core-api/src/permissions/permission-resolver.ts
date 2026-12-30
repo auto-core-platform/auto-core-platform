@@ -78,6 +78,10 @@ for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('vendor.bank.manage');
 }
+// Counter collective invoice (AUT-4526). Its route comes with AUT-4537 and then grants this in the operation table.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('invoice.collective.issue');
+}
 
 /** A TECH member, or a socket whose membership is no longer valid (fails closed): the audience of the TECH allowlist. */
 export function isRestrictedRealtimeAccess(

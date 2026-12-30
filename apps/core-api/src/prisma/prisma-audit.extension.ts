@@ -472,11 +472,25 @@ export function normalizeWhereForFindFirst(
   return Object.keys(normalized).length > 0 ? normalized : null;
 }
 
+/**
+ * Columns that the client omits by default and this write asks for (`omit: { column: false }`). The snapshots
+ * read them too, so before and after cover the same columns. A column the write leaves out stays in the snapshots.
+ */
+function revealedColumns(args?: PrismaQueryArgs): {
+  omit?: Record<string, false>;
+} {
+  const revealed = Object.entries(asRecord(args?.omit) ?? {})
+    .filter(([, omitted]) => omitted === false)
+    .map(([column]) => [column, false] as const);
+  return revealed.length > 0 ? { omit: Object.fromEntries(revealed) } : {};
+}
+
 async function fetchBeforeSnapshot(
   modelDelegate: PrismaModelDelegate,
   model: string,
-  where?: Record<string, unknown>,
+  args?: PrismaQueryArgs,
 ): Promise<unknown> {
+  const where = args?.where;
   if (typeof modelDelegate?.findFirst !== 'function' || !where) {
     return undefined;
   }
@@ -485,7 +499,10 @@ async function fetchBeforeSnapshot(
     if (!normalizedWhere) {
       return undefined;
     }
-    return await modelDelegate.findFirst({ where: normalizedWhere });
+    return await modelDelegate.findFirst({
+      where: normalizedWhere,
+      ...revealedColumns(args),
+    });
   } catch (error) {
     // Composite unique keys (e.g. tenant_id_code) are valid for update/delete
     // but rejected by findFirst — proceed without a before snapshot.
@@ -872,7 +889,7 @@ async function withAuditTransaction(
 }
 
 /**
- * A write with `select`/`include` returns only part of the row, while the
+ * A write with `select`/`include`/`omit` may return only part of the row, while the
  * before snapshot is the full row. Comparing them would report every unselected
  * column as changed. Re-read the full row (inside the write transaction) so both
  * sides cover the same columns; the stored diff is still built from fields only.
@@ -882,24 +899,28 @@ async function resolveAuditAfterRow(
   args: PrismaQueryArgs,
   afterRaw: unknown,
 ): Promise<unknown> {
-  if (!args.select && !args.include) {
+  if (!args.select && !args.include && !args.omit) {
     return afterRaw;
   }
   // Raw id value (not the stringified entity id): Int-keyed models such as
   // Brand and RevenueGroup reject a string in `where`.
   const id = asRecord(afterRaw)?.id ?? asRecord(prepared.beforeRaw)?.id;
-  return (await readFullRow(prepared.modelDelegate, id)) ?? afterRaw;
+  return (await readFullRow(prepared.modelDelegate, id, args)) ?? afterRaw;
 }
 
 async function readFullRow(
   delegate: PrismaModelDelegate | undefined,
   id: unknown,
+  args: PrismaQueryArgs,
 ): Promise<unknown> {
   if (typeof delegate?.findFirst !== 'function' || id == null) {
     return null;
   }
   try {
-    return await delegate.findFirst({ where: { id } });
+    return await delegate.findFirst({
+      where: { id },
+      ...revealedColumns(args),
+    });
   } catch (error) {
     logger.debug(
       `[AuditExtension] Failed to re-read after row: ${error instanceof Error ? error.message : String(error)}`,
@@ -921,7 +942,7 @@ async function prepareSingleOperation(
   const beforeRaw = await fetchBeforeSnapshot(
     modelDelegate,
     interceptorCtx.model,
-    interceptorCtx.args?.where,
+    interceptorCtx.args,
   );
 
   return { actor, modelDelegate, auditLogDelegate, beforeRaw };

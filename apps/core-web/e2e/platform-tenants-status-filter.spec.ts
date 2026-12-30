@@ -14,6 +14,7 @@ const tenant = (n: number, isActive: boolean) => ({
   isActive,
   customFieldsEnabled: false,
   publicApiWriteEnabled: false,
+  counterCollectiveBillingEnabled: false,
   memberCount: 1,
   hasOwner: true,
   onboarding: mockOnboarding(),

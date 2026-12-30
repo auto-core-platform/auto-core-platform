@@ -1059,6 +1059,12 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  // AUT-4526: decides how the customer is billed, so SALES only reads it.
+  'CustomerController.updateCollectiveBilling': op(
+    'customer.collective_billing.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'CustomerController.liftLegacyRestriction': op(
     'customer.update',
     BACK_OFFICE,

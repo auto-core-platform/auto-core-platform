@@ -553,6 +553,7 @@ describe('isOnboardingOpen', () => {
     ...base,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
+    counterCollectiveBillingEnabled: false,
     onboarding: { ...base.onboarding, doneCount, nextStep: null },
   })
 
@@ -573,6 +574,7 @@ describe('pageOpenSetupTenants', () => {
     id,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
+    counterCollectiveBillingEnabled: false,
     onboarding: { ...base.onboarding, doneCount, nextStep: null },
   })
   const loaded = [tenant('a', 7), tenant('b', 0), tenant('c', 3), tenant('d', 7), tenant('e', 6)]

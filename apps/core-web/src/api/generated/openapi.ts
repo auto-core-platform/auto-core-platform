@@ -3510,6 +3510,23 @@ export interface paths {
         patch: operations["CustomerController_updatePaymentTerms"];
         trace?: never;
     };
+    "/api/customers/{id}/collective-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch the monthly collective invoice of a customer (accounting, admin, owner) */
+        patch: operations["CustomerController_updateCollectiveBilling"];
+        trace?: never;
+    };
     "/api/customers/{id}/lift-legacy-restriction": {
         parameters: {
             query?: never;
@@ -22239,6 +22256,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -23684,6 +23703,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -23760,6 +23781,14 @@ export interface components {
             credit_limit?: number | null;
             /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
             parts_discount_percent?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateCustomerCollectiveBillingDto: {
+            /** @description Monthly collective invoice for counter sales. */
+            counter_collective_billing: boolean;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -27793,6 +27822,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -38430,6 +38461,7 @@ export interface components {
             isActive: boolean;
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
+            counterCollectiveBillingEnabled: boolean;
             memberCount: number;
             onboarding: components["schemas"]["TenantSetupProgressDto"];
             /** @description An active member holds the OWNER role */
@@ -38483,6 +38515,7 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+            counterCollectiveBillingEnabled?: boolean;
         };
         PlatformTenantHistoryChangeDto: {
             /** @description Changed tenant field (name, slug, isActive, ...) */
@@ -49586,6 +49619,31 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateCustomerPaymentTermsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerController_updateCollectiveBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerCollectiveBillingDto"];
             };
         };
         responses: {
