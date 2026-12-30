@@ -41,6 +41,7 @@ import { TyreSetMoreMenu } from '@/features/tyre-storage/disposal/TyreSetMoreMen
 import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warning'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
+import { TyreSetDetailLoadError } from '@/features/tyre-storage/TyreSetDetailLoadError'
 import { TyreSetNotFound } from '@/features/tyre-storage/TyreSetNotFound'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
@@ -431,26 +432,6 @@ function canInspectTyreSet(
 function TyreSetDetailLoading() {
   const { t } = useTranslation('inventory')
   return <DetailSkeleton label={t('tyreStorage.detail.loading')} />
-}
-
-function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation(['errors', 'common'])
-  return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onRetry()
-      }}
-    >
-      <p role="alert" className="text-sm text-destructive">
-        {t('errors:generic.unexpected')}
-      </p>
-      <Button type="submit" variant="outline">
-        {t('common:actions.retry')}
-      </Button>
-    </form>
-  )
 }
 
 /** A missing set is final (AUT-4189); every other failure can be tried again. */

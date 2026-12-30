@@ -57,8 +57,9 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
   const isLoading = isDue ? dueLoading : Boolean(list.tableProps.isLoading)
   const pageSizeOptions = tyreStoragePageSizeOptions(filters.viewMode)
 
-  // Only a list that answered with nothing: a pending or failed one says nothing about this site.
-  const searchedEmpty = !isDue && !isLoading && rows.length === 0 && !isUnsettled(list.tableProps)
+  // Only a first page that answered with nothing: a later page can be empty although this site has matches, and a
+  // pending or failed list says nothing.
+  const searchedEmpty = !isDue && !isLoading && queryParams.page === 1 && rows.length === 0 && !isUnsettled(list.tableProps)
 
   return {
     elsewhereParams: searchedEmpty ? tyreSetElsewhereParams(listParams) : null,

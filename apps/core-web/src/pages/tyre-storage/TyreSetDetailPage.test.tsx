@@ -20,12 +20,13 @@ const state = vi.hoisted(() => ({
   isError: false,
   error: null as unknown,
   elsewhere: [] as object[],
+  elsewhereFailed: false,
   qrEnabled: false,
   photos: undefined as { id: string; preview_url: string | null }[] | undefined,
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
-const { useElsewhere } = vi.hoisted(() => ({ useElsewhere: vi.fn() }))
+const { useElsewhere, retryElsewhere } = vi.hoisted(() => ({ useElsewhere: vi.fn(), retryElsewhere: vi.fn() }))
 vi.mock('@/api/tyre-storage-elsewhere', () => ({ useTyreSetsElsewhere: useElsewhere }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: state.sites }) }))
@@ -64,8 +65,15 @@ beforeEach(() => {
   state.isError = false
   state.error = null
   state.elsewhere = []
+  state.elsewhereFailed = false
+  retryElsewhere.mockReset()
   useElsewhere.mockReset()
-  useElsewhere.mockImplementation(() => ({ data: { activeSiteName: 'Graz', total: state.elsewhere.length, data: state.elsewhere }, isLoading: false }))
+  useElsewhere.mockImplementation(() => ({
+    data: state.elsewhereFailed ? undefined : { activeSiteName: 'Graz', total: state.elsewhere.length, data: state.elsewhere },
+    isLoading: false,
+    isError: state.elsewhereFailed,
+    refetch: retryElsewhere,
+  }))
   state.qrEnabled = false
   state.photos = undefined
   state.role = 'ADMIN'
@@ -122,6 +130,18 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByText('Winterreifen Octavia, RL-A · 02')).toBeInTheDocument()
     expect(screen.queryByText(deInventory.tyreStorage.notFound.title)).not.toBeInTheDocument()
     expect(useElsewhere).toHaveBeenLastCalledWith({ id: 'set-1' })
+  })
+
+  it('does not call a set gone when the lookup at other sites failed, and retries it (AUT-4189)', async () => {
+    state.isError = true
+    state.error = { status: 404 }
+    state.elsewhereFailed = true
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ein unerwarteter Fehler ist aufgetreten.')
+    expect(screen.queryByText(deInventory.tyreStorage.notFound.title)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(retryElsewhere).toHaveBeenCalledOnce()
+    expect(refetch).not.toHaveBeenCalled()
   })
 
   it('asks a technician nothing about other sites (AUT-4189)', async () => {

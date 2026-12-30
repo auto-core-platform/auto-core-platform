@@ -7,7 +7,8 @@ import { elsewhereSetLabel } from './tyre-set-elsewhere-label'
 function ElsewhereMatches({ result }: { result: TyreSetsElsewhere }) {
   const { t } = useTranslation(['inventory', 'enums'])
   const [first] = result.data
-  if (result.total === 1) {
+  // Count and rows are two reads: a set changed in between can leave the list empty.
+  if (result.total === 1 && first) {
     return <p>{t('tyreStorage.elsewhere.single', { site: first.siteName, set: elsewhereSetLabel(first) })}</p>
   }
   const hidden = result.total - result.data.length

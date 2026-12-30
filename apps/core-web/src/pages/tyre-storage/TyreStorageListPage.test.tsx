@@ -324,4 +324,22 @@ describe('TyreStorageListPage: empty search and other sites (AUT-4189)', () => {
     })
     expect(elsewhereCalls()).toHaveLength(0)
   })
+
+  it('claims nothing about this site on an empty later page of a sorted list', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?plate=Gruber&sortField=vehiclePlate&page=2')
+    await waitFor(() => {
+      expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', page: 2 })
+    })
+    expect(elsewhereCalls()).toHaveLength(0)
+    expect(screen.queryByTestId('tyre-sets-elsewhere')).not.toBeInTheDocument()
+  })
+
+  it('starts on page 1 again for a new search, then names the match elsewhere', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?sortField=vehiclePlate&page=2')
+    search('Gruber')
+    expect(await screen.findByTestId('tyre-sets-elsewhere')).toHaveTextContent('1 Satz in Wien')
+    expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', page: 1 })
+  })
 })
