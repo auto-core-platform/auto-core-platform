@@ -103,6 +103,7 @@ export const MCP_TOOL_TABLE: McpToolTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
+  // ACCOUNTING is listed because a permission has one role set; `isMcpToolAllowed` refuses it every tool.
   list_sites: mcpTool('site.read', BACK_OFFICE_ACCOUNTING, 'tenant', [
     'site_membership',
   ]),

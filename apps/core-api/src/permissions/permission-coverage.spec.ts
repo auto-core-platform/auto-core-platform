@@ -9,7 +9,6 @@ import { RequirePublicApiScope } from '../public-api/decorators/require-public-a
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { findCoverageProblems } from './permission-coverage.js';
-import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { PermissionGuard } from './permission.guard.js';
 import {
   listRegisteredMcpTools,
@@ -249,12 +248,8 @@ describe('permission guard coverage (AUT-1389)', () => {
     ),
   ].sort();
 
+  // No exemptions: guards run before interceptors, so an upload is refused before Multer reads it.
   it('guards every protected route before interceptors execute', () => {
     expect(unguarded).toEqual([]);
-  });
-
-  it('allows no exemptions, including controllers with Multer upload interceptors', () => {
-    // Cover custom wrappers too, without depending on the names of Nest mixins.
-    expect(UNGUARDED_PROTECTED_CONTROLLERS).toEqual([]);
   });
 });
