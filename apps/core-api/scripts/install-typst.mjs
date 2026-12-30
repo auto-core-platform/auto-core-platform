@@ -20,6 +20,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -47,15 +48,35 @@ const executable = platform.startsWith('win32') ? 'typst.exe' : 'typst';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+const RETRY_DELAYS_MS = [1_000, 4_000, 10_000];
+const isTemporary = (status) =>
+  status >= 500 || status === 408 || status === 429;
+
+async function download(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+  if (response.ok) return Buffer.from(await response.arrayBuffer());
+  const error = new Error(
+    `Typst download failed with status ${response.status}`,
+  );
+  error.permanent = !isTemporary(response.status);
+  throw error;
+}
+
+/** Every CI job downloads the archive, so one lost connection must not fail the job. */
 async function loadArchive() {
   if (values.archive) return readFileSync(values.archive);
-  const response = await fetch(`${pin.source}${target.archive}`, {
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!response.ok) {
-    throw new Error(`Typst download failed with status ${response.status}`);
+  const url = `${pin.source}${target.archive}`;
+  for (const delay of RETRY_DELAYS_MS) {
+    try {
+      return await download(url);
+    } catch (error) {
+      if (error.permanent) throw error;
+      const reason = error.cause?.code ?? error.message;
+      console.warn(`Typst download: ${reason}, next try in ${delay} ms`);
+      await sleep(delay);
+    }
   }
-  return Buffer.from(await response.arrayBuffer());
+  return download(url);
 }
 
 function requireDigest(bytes, expected, label) {
@@ -114,14 +135,7 @@ function buildSandbox() {
   if (isSandboxBuilt()) return;
   rmSync(sandboxStamp, { force: true });
   const staging = join(home, `typst-sandbox.${process.pid}`);
-  execFileSync('cc', [
-    '-O2',
-    '-Wall',
-    '-Werror',
-    '-o',
-    staging,
-    sandboxSource,
-  ]);
+  execFileSync('cc', ['-O2', '-Wall', '-Werror', '-o', staging, sandboxSource]);
   renameSync(staging, join(home, 'typst-sandbox'));
   writeFileSync(sandboxStamp, `${sandboxDigest()}\n`);
 }

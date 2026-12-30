@@ -64,6 +64,43 @@ describe('Typst toolchain pinning', () => {
     expect(existsSync(join(home, 'typst'))).toBe(false);
   });
 
+  /** Runs the installer with a `fetch` that gives these answers in turn: a status, or 0 for a lost connection. */
+  const installWithAnswers = (...answers: number[]) => {
+    const fakeFetch = `const answers = ${JSON.stringify(answers)};
+      globalThis.fetch = async () => {
+        const status = answers.shift();
+        if (!status) throw new TypeError('fetch failed');
+        return new Response('manipulated', { status });
+      };`;
+    return run(
+      process.execPath,
+      [
+        '--import',
+        `data:text/javascript,${encodeURIComponent(fakeFetch)}`,
+        'scripts/install-typst.mjs',
+        '--home',
+        join(directory, 'home'),
+      ],
+      { cwd: appRoot },
+    );
+  };
+
+  it('downloads again after a lost connection and still checks the digest', async () => {
+    await expect(installWithAnswers(0, 200)).rejects.toMatchObject({
+      stderr: expect.stringMatching(
+        /fetch failed, next try[^]*SHA-256 does not match the pin/,
+      ),
+    });
+  });
+
+  it('downloads again after a server error, but not when the file is missing', async () => {
+    await expect(installWithAnswers(503, 404, 200)).rejects.toMatchObject({
+      stderr: expect.stringMatching(
+        /status 503, next try[^]*Typst download failed with status 404/,
+      ),
+    });
+  });
+
   it.each(['fonts/NotoSans-Regular.ttf', 'icc/srgb-v4.icc'])(
     'refuses to start with a changed %s',
     async (file) => {
