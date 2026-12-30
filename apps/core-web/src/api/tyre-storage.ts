@@ -43,8 +43,9 @@ export const tyreStorageKeys = {
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
   disposal: (id: string) => [...tyreStorageKeys.all, 'disposal', id] as const,
   search: (term: string) => [...tyreStorageKeys.all, 'search', term] as const,
+  binOccupancies: () => [...tyreStorageKeys.all, 'bin-occupancy'] as const,
   binOccupancy: (params: TyreBinOccupancyParams) =>
-    [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
+    [...tyreStorageKeys.binOccupancies(), params] as const,
 }
 
 export type TyreSetOffsetListParams = {
@@ -175,7 +176,7 @@ export function useSendTyreSwapReminders() {
 /** A save refused for a taken bin: the field behind the question then shows who holds it and which one is free. */
 function refreshTakenBin(queryClient: QueryClient, error: unknown) {
   if (getErrorCode(error) !== 'TYRE_BIN_OCCUPIED') return
-  void queryClient.invalidateQueries({ queryKey: [...tyreStorageKeys.all, 'bin-occupancy'] })
+  void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.binOccupancies() })
 }
 
 export function useCreateTyreSet() {
