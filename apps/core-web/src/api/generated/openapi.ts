@@ -39784,6 +39784,8 @@ export interface components {
             odometer?: number;
             /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         TyreSwapNewSetDto: {
             customerId: string;
@@ -39820,6 +39822,8 @@ export interface components {
             confirmOtherSet?: boolean;
             /** @description Hands out outgoingId although it belongs to another customer than the order. */
             confirmOtherOwner?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         UpdateTyreSetDto: {
             /** @description Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder. */
@@ -39864,6 +39868,8 @@ export interface components {
             billStorageFee?: boolean;
             /** @description Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER). */
             confirmOtherOwner?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         BillTyreStorageFeeDto: {
             /** @description Open work order that gets the FEE line. */
@@ -70895,6 +70901,8 @@ export interface operations {
                 excludeSetId?: string;
                 /** @description Rack (storage location) */
                 locationId: string;
+                /** @description Set that is being moved (Umlagern): no occupant, and its own bin is never suggested */
+                movingSetId?: string;
             };
             header?: never;
             path?: never;

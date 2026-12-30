@@ -185,6 +185,14 @@ export class CreateTyreSetDto {
   @IsOptional()
   @IsBoolean()
   billStorageFee?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }
 
 export class UpdateTyreSetDto {
@@ -364,6 +372,14 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsBoolean()
   confirmOtherOwner?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }
 
 export class BillTyreStorageFeeDto {

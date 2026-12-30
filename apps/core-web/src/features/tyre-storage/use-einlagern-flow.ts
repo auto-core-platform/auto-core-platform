@@ -10,6 +10,8 @@ import { tyreStorageKeys, useCreateTyreSet, useTyreSetAction, type TyreSet } fro
 import type { Customer } from '@/api/types'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { useStorageFeeChoice } from './StorageFeeOption'
+import type { BinOccupancyGate } from './use-bin-occupancy-gate'
+import { useOtherSetConfirm } from './use-other-set-confirm'
 import {
   buildCheckInBody,
   buildCreateBody,
@@ -110,12 +112,13 @@ type SaveInput = {
   onClose: () => void
   /** A failed save: the error stays with the measurement form, which shows it and keeps every value. */
   onFail: () => void
+  binConfirmation: BinOccupancyGate['confirmation']
 }
 
 const STATE_CHANGED = 'TYRE_SET_STATE_CHANGED'
 
 /** One request per save. A double tap on Re-Einlagern that hits 409 STATE_CHANGED refetches the stored result. */
-export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput) {
+export function useEinlagernSave({ existing, draft, onClose, onFail, binConfirmation }: SaveInput) {
   /** The fee is offered and ticked: the order gets the position with this save. */
   const { billFee } = useStorageFeeChoice(true, draft.workshopOrderId, existing?.storageFeeOpen, draft.billStorageFee)
   const { t } = useTranslation('inventory')
@@ -124,17 +127,25 @@ export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput
   const create = useCreateTyreSet()
   const action = useTyreSetAction()
   const idempotencyKey = useRef(newIdempotencyKey())
+  const binConfirm = useOtherSetConfirm()
 
   const onSaved = (tyreSetId: string) => {
     onClose()
     navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', tyreSetId))
   }
 
-  return async (measurement: Measurement) => {
+  const store = (measurement: Measurement, confirmation: BinOccupancyGate['confirmation']) =>
+    existing
+      ? action.mutateAsync({ id: existing.id, action: 'check-in', body: { ...buildCheckInBody(draft, measurement, billFee), ...confirmation } })
+      : create.mutateAsync({ body: { ...buildCreateBody(draft, measurement, billFee), ...confirmation }, idempotencyKey: idempotencyKey.current })
+
+  const save = async (measurement: Measurement) => {
     try {
-      const saved = existing
-        ? await action.mutateAsync({ id: existing.id, action: 'check-in', body: buildCheckInBody(draft, measurement, billFee) })
-        : await create.mutateAsync({ body: buildCreateBody(draft, measurement, billFee), idempotencyKey: idempotencyKey.current })
+      let saved: TyreSet | undefined
+      const booked = await binConfirm.runConfirmed(async (confirmation) => {
+        saved = await store(measurement, { ...binConfirmation, ...confirmation })
+      })
+      if (!booked || !saved) return
       writeLastLocationId(draft.locationId)
       toast.success(t('tyreStorage.einlagern.success'))
       onSaved(saved.id)
@@ -147,4 +158,6 @@ export function useEinlagernSave({ existing, draft, onClose, onFail }: SaveInput
       onSaved(existing.id)
     }
   }
+
+  return { save, confirmDialog: binConfirm.dialog }
 }

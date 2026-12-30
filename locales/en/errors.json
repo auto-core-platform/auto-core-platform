@@ -1610,6 +1610,7 @@
     "TRANSFER_PAYMENT_NOT_REVERSIBLE": "Transfer payment not reversible.",
     "TRANSFER_PAYMENT_PENDING": "Transfer payment pending.",
     "TRANSITION_2027_TOLERANCE": "2027 transition: legacy −1/+4 tolerance with late end capped at November 2027 (WKO §132 Abs 37 Z 3; WKO-sourced, not RIS-verified in engine).",
+    "TYRE_BIN_OCCUPIED": "Bin {{bin}} was just taken by {{occupant}}. {{freeBin}} is free.",
     "TYRE_DISPOSAL_ALREADY_PENDING": "The set is already marked for disposal.",
     "TYRE_DISPOSAL_CONFIRMATION_NOT_SENT": "The confirmation to the customer has not been sent.",
     "TYRE_DISPOSAL_CONFIRMATION_UNREACHABLE": "The confirmation cannot be e-mailed. Get written consent.",

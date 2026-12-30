@@ -1459,6 +1459,7 @@
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
       "confirm": "Trotzdem belegen",
+      "takenTitle": "Fach belegt",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },

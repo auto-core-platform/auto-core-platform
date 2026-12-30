@@ -123,3 +123,39 @@ test.describe('AUT-2312: Umlagern mit Regal und Fach', () => {
     expect(flowErrors.failedResponses).toEqual([])
   })
 })
+
+test.describe('AUT-4187: Fach inzwischen belegt', () => {
+  test('WHEN the server finds the bin taken on save THEN the dialog asks and "Trotzdem belegen" moves the set (de, 375)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const bodies = await mockMove(page)
+    const refused: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/${baseSet.id}/move`), (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>
+      if (body.confirmOccupiedBin) return route.fallback()
+      refused.push(body)
+      return route.fulfill({
+        status: 409,
+        json: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'C-02', occupant: 'Huber', freeBin: 'C-05' } },
+      })
+    })
+    const dialog = await openMove(page)
+
+    await dialog.getByRole('combobox', { name: ACTION.location }).click()
+    await page.getByRole('option', { name: /Reifenregal C/ }).click()
+    await dialog.getByLabel(ACTION.bin, { exact: true }).fill('C-02')
+    await dialog.getByRole('button', { name: DE_INVENTORY.actions.confirm }).click()
+
+    const ask = page.getByRole('alertdialog', { name: DE_INVENTORY.tyreStorage.binOccupancy.takenTitle })
+    await expect(ask).toContainText('Huber')
+    await expect(ask).toContainText('C-05 ist frei.')
+    const proceed = ask.getByRole('button', { name: DE_INVENTORY.tyreStorage.binOccupancy.confirm })
+    expect((await proceed.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut-4187-move-bin-taken-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await proceed.click()
+
+    await expect.poll(() => bodies.length).toBe(1)
+    expect(refused).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({ locationId: RACK_C.id, binLabel: 'C-02', confirmOccupiedBin: true })
+    await expect(ask).toHaveCount(0)
+  })
+})

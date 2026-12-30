@@ -78,6 +78,7 @@ describe('TyreStorageService', () => {
           summer_swap_day: 15,
         }),
       },
+      $executeRaw: jest.fn().mockResolvedValue(0),
       tyreSetDisposal: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
@@ -846,14 +847,14 @@ describe('TyreStorageService', () => {
   describe('binOccupancy (AUT-2095)', () => {
     it('lists IN_STORAGE sets of the same bin, scoped to tenant, site and rack', async () => {
       mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([{ bin_label: 'R-01' }, { bin_label: 'R-03' }])
         .mockResolvedValueOnce([
           {
             id: setId,
             number: 'TS-000004',
             customer: { first_name: 'Max', last_name: 'Mustermann' },
           },
-        ])
-        .mockResolvedValueOnce([{ bin_label: 'R-01' }, { bin_label: 'R-03' }]);
+        ]);
 
       const result = await service.binOccupancy({
         locationId,
@@ -867,13 +868,33 @@ describe('TyreStorageService', () => {
         ],
         suggestedBinLabel: 'R-02',
       });
-      expect(mockPrisma.tyreSet.findMany.mock.calls[0][0].where).toEqual({
+      expect(mockPrisma.tyreSet.findMany.mock.calls[1][0].where).toEqual({
         tenant_id: tenantId,
         site_id: siteId,
         location_id: locationId,
         status: 'IN_STORAGE',
         id: { not: userId },
-        bin_label: 'R-01',
+        bin_label: { in: ['R-01'] },
+      });
+    });
+
+    it('never suggests the own bin of the set that is moved (AUT-4187)', async () => {
+      mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([{ bin_label: 'P-01' }])
+        .mockResolvedValueOnce([{ bin_label: 'P-02' }]);
+
+      const result = await service.binOccupancy({
+        locationId,
+        movingSetId: setId,
+      });
+
+      expect(result.suggestedBinLabel).toBe('P-03');
+      expect(mockPrisma.tyreSet.findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: locationId,
+        status: 'IN_STORAGE',
+        id: setId,
       });
     });
 

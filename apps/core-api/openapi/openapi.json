@@ -46941,6 +46941,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "movingSetId",
+            "required": false,
+            "in": "query",
+            "description": "Set that is being moved (Umlagern): no occupant, and its own bin is never suggested",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -126122,6 +126132,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -126230,6 +126244,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Hands out outgoingId although it belongs to another customer than the order."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -126361,6 +126379,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         }
       },

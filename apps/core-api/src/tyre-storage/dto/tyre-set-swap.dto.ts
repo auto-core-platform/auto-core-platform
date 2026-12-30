@@ -154,4 +154,12 @@ export class TyreSetSwapDto {
   @IsOptional()
   @IsBoolean()
   confirmOtherOwner?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }
