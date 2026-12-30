@@ -7,9 +7,11 @@ import type {
   WorkshopLineItemType,
   WorkshopTask,
 } from '@/api/types'
+import { taskLineNet } from '@/components/workshop/task-line-item-edits'
 import { formatCurrency } from '@/lib/format'
 import { i18n } from '@/lib/i18n'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
+import { roundCents } from '@/lib/money'
 
 export const WARRANTY_CLAIM_TYPES: WarrantyClaimType[] = ['GARANTIE', 'KULANZ', 'GEWAEHRLEISTUNG']
 
@@ -215,16 +217,6 @@ export function toCents(value: string | number): number {
 }
 
 /**
- * Net amount of one line in whole cents, rounded half up, computed in integers so that no float
- * error creeps in. Quantity has at most 3 decimals and unit price at most 2, as on the API.
- */
-export function lineNetCents(quantity: number, unitPrice: number): number {
-  const quantityMilli = Math.round(quantity * 1000)
-  const priceCents = Math.round(unitPrice * 100)
-  return Math.floor((quantityMilli * priceCents + 500) / 1000)
-}
-
-/**
  * One row of the line picker. Lines already on the claim show the snapshot the API stored for them.
  * Lines that are not on the claim show the current order values. Cancelled lines appear only when
  * they are on the claim, so they can be removed.
@@ -279,7 +271,7 @@ export function buildClaimLineRows(
           taskTitle: task.title,
           quantity: item.qty,
           unitPrice: item.unitPrice,
-          netCents: lineNetCents(item.qty, item.unitPrice),
+          netCents: roundCents(taskLineNet(item)),
           attached: false,
           cancelledOnOrder: false,
         })

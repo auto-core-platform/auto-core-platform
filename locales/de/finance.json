@@ -2819,7 +2819,8 @@
       "quantity": "Menge",
       "quantityLine": "Menge {{item}}",
       "quantityReason": "Menge eingeben"
-    }
+    },
+    "notFound": "Nicht gefunden in {{bin}}"
   },
   "vendorCredit": {
     "title": "Gutschriften",

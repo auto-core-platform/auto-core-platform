@@ -263,6 +263,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
         workshopTaskLineItemId: 'line-1',
         itemNo: 'PART-100',
         description: 'Oil Filter',
+        notFoundBin: null,
         lineQuantity: '5',
         consumedQuantity: '0',
         activeCommitment: '2',

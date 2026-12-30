@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Mail, Phone, BellOff, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
 import { useRecordRescheduleNotice, type RescheduleNoticeDecision } from '@/api/workshop-reschedule-notice'
+import { AppointmentMailPreview } from '@/components/workshop/AppointmentMailPreview'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/dialog'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import type { PlannerMove, RescheduleNoticeTarget } from './planner-reschedule-notice'
+import { PlannerPickupOffer } from './PlannerPickupOffer'
 
 // Both mean there is nothing left to tell the customer: a refresh drops the marker.
 const SETTLED_CODES = ['RESCHEDULE_NOTICE_NOT_PENDING', 'RESCHEDULE_NOTICE_NOT_SCHEDULED']
@@ -37,6 +39,31 @@ function MoveSummary({ move }: { move: PlannerMove }) {
   )
 }
 
+/** Order number and, when known, the customer of the moved appointment. */
+function TargetLine({ target }: { target: RescheduleNoticeTarget | null }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <p className="text-sm font-medium" data-testid="planner-reschedule-notice-target">
+      {target?.customerName
+        ? t('planner.rescheduleNotice.targetNamed', {
+            orderNumber: target.orderNumber,
+            customer: target.customerName,
+          })
+        : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
+    </p>
+  )
+}
+
+/** What depends on the order behind the dialog; keyed by it, so the next move starts fresh. */
+function OrderExtras(props: ComponentProps<typeof PlannerPickupOffer>) {
+  return (
+    <>
+      <PlannerPickupOffer {...props} />
+      <AppointmentMailPreview request={{ kind: 'reschedule', orderId: props.target.orderId }} />
+    </>
+  )
+}
+
 /** After a customer appointment moved: email the customer, call them, or note that no notice is needed (AUT-2078). */
 export function PlannerRescheduleNoticeDialog({
   target,
@@ -52,7 +79,8 @@ export function PlannerRescheduleNoticeDialog({
   const error = failed && failed.target === target ? failed.message : null
   const record = useRecordRescheduleNotice()
   const [undoing, setUndoing] = useState(false)
-  const busy = record.isPending || undoing
+  const [savingPickup, setSavingPickup] = useState(false)
+  const busy = record.isPending || undoing || savingPickup
   const move = target?.move
 
   const refresh = (orderId: string) =>
@@ -95,7 +123,7 @@ export function PlannerRescheduleNoticeDialog({
     <Dialog
       open={target !== null}
       onOpenChange={(open) => {
-        if (!open && !undoing) {
+        if (!open && !undoing && !savingPickup) {
           setFailed(null)
           onClose()
         }
@@ -104,14 +132,7 @@ export function PlannerRescheduleNoticeDialog({
       <DialogContent aria-describedby={undefined} data-testid="planner-reschedule-notice-dialog">
         <DialogHeader>
           <DialogTitle>{t('planner.rescheduleNotice.title')}</DialogTitle>
-          <p className="text-sm font-medium" data-testid="planner-reschedule-notice-target">
-            {target?.customerName
-              ? t('planner.rescheduleNotice.targetNamed', {
-                  orderNumber: target.orderNumber,
-                  customer: target.customerName,
-                })
-              : t('planner.rescheduleNotice.target', { orderNumber: target?.orderNumber ?? '' })}
-          </p>
+          <TargetLine target={target} />
           {move ? <MoveSummary move={move} /> : null}
         </DialogHeader>
         {error ? (
@@ -119,6 +140,7 @@ export function PlannerRescheduleNoticeDialog({
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
+        {target ? <OrderExtras key={target.orderId} target={target} disabled={busy} onSaving={setSavingPickup} /> : null}
         <div className="flex flex-col gap-2">
           {OPTIONS.map(({ decision, icon: Icon, labelKey }) => (
             <Button

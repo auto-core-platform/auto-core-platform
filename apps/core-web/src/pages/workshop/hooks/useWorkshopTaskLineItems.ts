@@ -63,6 +63,10 @@ export interface TaskLineItemInput {
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
   isFixedPrice?: boolean
+  /** AUT-4775: kept on the optimistic row; the server stores them through their own routes. */
+  isFreeOfCharge?: boolean
+  fitmentNotes?: string
+  fitmentConfirmedAt?: string
   lineDiscountPercent?: number
   lineDiscountAmount?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
@@ -116,6 +120,10 @@ export function buildUiLineItems(
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     isFixedPrice: item.isFixedPrice,
+    // A typed price takes the mark off, as the server does.
+    isFreeOfCharge: item.unitPrice === 0 ? item.isFreeOfCharge : undefined,
+    fitmentNotes: item.fitmentNotes,
+    fitmentConfirmedAt: item.fitmentConfirmedAt,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     priceSource: item.priceSource,

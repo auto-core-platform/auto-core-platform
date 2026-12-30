@@ -44,6 +44,25 @@ describe('diffDraftLines', () => {
   });
 });
 
+describe('diffDraftLines free mark (AUT-4775)', () => {
+  const changed = (draft: object, order: object) =>
+    diffDraftLines(
+      [{ ...item('a', 'Part', 0), ...draft }],
+      [{ ...line('a', 'Part', 0), ...order }],
+    ).changed;
+
+  it('is stale when only the mark was set or removed', () => {
+    expect(changed({}, { free_of_charge: true })).toEqual(['Part']);
+    expect(changed({ is_free_of_charge: true }, {})).toEqual(['Part']);
+  });
+
+  it('still matches a draft that already holds the mark', () => {
+    expect(
+      changed({ is_free_of_charge: true }, { free_of_charge: true }),
+    ).toEqual([]);
+  });
+});
+
 describe('diffDraftLines line discount (AUT-4354)', () => {
   const discount = (value: number) => ({
     line_discount_type: 'PERCENTAGE' as const,

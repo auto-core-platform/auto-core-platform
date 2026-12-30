@@ -64,6 +64,7 @@ interface ClaimedRow {
   body: string | null;
   sender_name: string | null;
   reply_to_email: string | null;
+  calendar_ics: string | null;
   attempts: number;
 }
 
@@ -89,6 +90,21 @@ const LANDING_DEMO_DELIVERABLE_EVENTS: readonly NotificationEventType[] = [
   'LANDING_DEMO_MAGIC_LINK',
   'LANDING_DEMO_OPERATOR_ALERT',
 ];
+
+function calendarAttachment(
+  calendar: string | null,
+): Pick<OutgoingEmail, 'attachments'> {
+  if (!calendar) return {};
+  return {
+    attachments: [
+      {
+        filename: 'appointment.ics',
+        contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
+        content: Buffer.from(calendar, 'utf8'),
+      },
+    ],
+  };
+}
 
 /**
  * Sends one due outbox row. Every write is fenced by `lease_token`, so a stale attempt can never
@@ -170,6 +186,7 @@ export class NotificationOutboxWorkerService {
         body: true,
         sender_name: true,
         reply_to_email: true,
+        calendar_ics: true,
         attempts: true,
       },
     });
@@ -280,6 +297,7 @@ export class NotificationOutboxWorkerService {
       subject: content.subject,
       text: content.body,
       tags: [a.row.event_type],
+      ...calendarAttachment(a.row.calendar_ics),
     };
 
     SideEffectGuard.assertAllowed('EMAIL');

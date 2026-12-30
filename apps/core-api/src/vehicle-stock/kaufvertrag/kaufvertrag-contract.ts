@@ -22,6 +22,16 @@ export type KaufvertragTradeIn = {
   payoff: { bank_part: string | null; owed_extra: string | null } | null;
 };
 
+export type KaufvertragVat = {
+  rate: string;
+  net: string;
+  tax: string;
+  /** AUT-4789: the invoice's rounding, only when it is not zero. */
+  rounding?: string;
+  /** AUT-4789: a tax-free case prints this note instead of a VAT row. */
+  tax_free_note?: string;
+};
+
 export type KaufvertragContract = {
   country: KaufvertragCountry;
   plate: string | null;
@@ -31,7 +41,7 @@ export type KaufvertragContract = {
   pickerl_valid_until: string | null;
   handover_city: string | null;
   /** Null under the margin scheme, which never shows the tax. */
-  vat: { rate: string; net: string; tax: string } | null;
+  vat: KaufvertragVat | null;
   trade_in: KaufvertragTradeIn | null;
   deposit: { amount: string; paid_on: string | null } | null;
   /**
@@ -50,21 +60,6 @@ export type KaufvertragContract = {
   warranty_excluded: boolean;
   oral_promises: string | null;
 };
-
-/** Gross price split at the seller's VAT rate. */
-export function splitVat(
-  gross: Prisma.Decimal,
-  ratePercent: Prisma.Decimal,
-): { rate: string; net: string; tax: string } {
-  const net = gross
-    .div(ratePercent.div(100).plus(1))
-    .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-  return {
-    rate: ratePercent.toString(),
-    net: net.toFixed(2),
-    tax: gross.minus(net).toFixed(2),
-  };
-}
 
 export function amountDue(
   price: Prisma.Decimal,

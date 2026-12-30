@@ -179,6 +179,7 @@ export function toShortageResponse(
     workshopTaskLineItemId: line.id,
     itemNo: line.item_no,
     description: line.description,
+    notFoundBin: line.pick_not_found_bin ?? null,
     lineQuantity: new Prisma.Decimal(line.quantity).toString(),
     consumedQuantity: consumedQuantity.toString(),
     activeCommitment: activeCommitment.toString(),

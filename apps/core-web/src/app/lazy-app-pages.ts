@@ -87,6 +87,7 @@ export const LoanerWhoHadPage = lazyWithRetry(() => import('@/pages/workshop/Loa
 export const loadTyreStorageListPage = () => import('@/pages/tyre-storage/TyreStorageListPage')
 export const TyreStorageListPage = lazyWithRetry(loadTyreStorageListPage)
 export const TyrePreparePage = lazyWithRetry(() => import('@/pages/tyre-storage/TyrePreparePage'))
+export const PlannerDayListPage = lazyWithRetry(() => import('@/pages/workshop/PlannerDayListPage'))
 export const TyrePreparePrintPage = lazyWithRetry(() => import('@/pages/tyre-storage/TyrePreparePrintPage'))
 export const TyreSetDetailPage = lazyWithRetry(() => import('@/pages/tyre-storage/TyreSetDetailPage'))
 export const loadCustomerList = () => import('@/pages/customers/CustomerList')

@@ -30,7 +30,6 @@ import {
   executeImportRowMatchProposal,
   generateWeeklyReportPdf,
   previewWeeklyReportPdf,
-  purchaseOrderProposePolicyContext,
   registrationIntakeExecutionContext,
   releasePolicyContext,
   releaseReservation,
@@ -321,7 +320,7 @@ const EXECUTOR_FACTORIES: Partial<Record<PendingActionType, ExecutorFactory>> =
     'purchase_order.propose_draft': (deps, actionType) => ({
       actionType,
       buildPolicyContext: (input) =>
-        Promise.resolve(purchaseOrderProposePolicyContext(input)),
+        deps.purchaseService.buildProposedPurchaseOrderPolicyContext(input),
       buildExecutionContext: () =>
         deps.purchaseService.buildProposedPurchaseOrderExecutionContext(),
       execute: (input, context) =>

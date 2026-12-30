@@ -184,6 +184,7 @@ describe('workshop-planner.grid', () => {
             scheduledStartAt: '2026-08-25T08:00:00.000Z',
           }),
         ],
+        mechanicDays: [],
         onlineRequests: [
           {
             requestId: 'req-1',

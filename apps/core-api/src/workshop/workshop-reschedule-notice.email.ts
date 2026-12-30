@@ -1,7 +1,6 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
-import { buildEmailGreeting } from '../customer/customer-salutation.js';
 import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
 import { renderAppointmentRescheduledEmail } from '../notifications/templates/customer-email-templates.js';
 import { computeSellerReadiness } from '../site/legal-entity-readiness.js';
@@ -10,23 +9,49 @@ import {
   resolveCustomerEmailRecipient,
   type ReadyEmailCustomerInput,
 } from './workshop-order-ready-customer-email.js';
+import {
+  appointmentCalendar,
+  appointmentDetails,
+  appointmentGreeting,
+  formatAppointmentLabel,
+  workshopAddress,
+  type AppointmentVisit,
+} from './workshop-appointment-mail.js';
 
 export interface RescheduleNoticeEmailInput {
   order: {
     order_number: string;
     customer: ReadyEmailCustomerInput['customer'];
-    vehicle: { make: string; model: string };
+    vehicle: AppointmentVisit['vehicle'];
+    scheduled_end_at?: Date | null;
+    pickup_promised_at?: Date | null;
+  };
+  visit: AppointmentVisit;
+  site: {
+    timezone: string;
+    address_street?: string | null;
+    address_zip?: string | null;
+    address_city?: string | null;
   };
   sellerEntity: (LegalEntitySellerRecord & { id: string }) | null;
   tenantDefaultLocale: DisplayLanguage;
   previousStart: Date;
   newStart: Date;
+  now?: Date;
 }
 
 export interface RescheduleNoticeEmail {
   draft: EmailDraft;
   customerId: string;
   legalEntityId: string;
+}
+
+/** The promised pickup to name, unless it lies before the end of the appointment and so no longer holds. */
+function holdingPickup(
+  order: RescheduleNoticeEmailInput['order'],
+): Date | undefined {
+  const { pickup_promised_at: pickup, scheduled_end_at: end } = order;
+  return pickup && end && pickup >= end ? pickup : undefined;
 }
 
 /**
@@ -58,6 +83,15 @@ export function buildRescheduleNoticeEmail(
     { preferred_language: recipient.customer.preferred_language ?? null },
     input.tenantDefaultLocale,
   );
+  const { visit, site, previousStart, newStart } = input;
+  const workshop = {
+    name: sellerEntity.name,
+    address: workshopAddress(site, sellerEntity),
+    phone: sellerEntity.phone ?? null,
+  };
+  const label = (at: Date) =>
+    formatAppointmentLabel(at, site.timezone, documentLocale, visit.keyDrop);
+  const pickup = holdingPickup(order);
   return {
     customerId: recipient.customer.id,
     legalEntityId: sellerEntity.id,
@@ -65,11 +99,20 @@ export function buildRescheduleNoticeEmail(
       recipientEmail: recipient.recipientEmail,
       senderName: sellerEntity.name,
       orderNumber: order.order_number,
-      vehicleLabel: `${make} ${model}`,
-      previousStart: input.previousStart,
-      newStart: input.newStart,
+      details: appointmentDetails(visit, workshop),
+      previousLabel: label(previousStart),
+      newLabel: label(newStart),
+      pickupLabel:
+        pickup && formatAppointmentLabel(pickup, site.timezone, documentLocale),
+      calendar: appointmentCalendar({
+        visit,
+        workshop,
+        startAt: newStart,
+        locale: documentLocale,
+        now: input.now ?? new Date(),
+      }),
       documentLocale,
-      greeting: buildEmailGreeting(recipient.customer, documentLocale),
+      greeting: appointmentGreeting(recipient.customer, documentLocale),
     }),
   };
 }

@@ -47,6 +47,8 @@ function item(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
     setAssignable: true,
     prepared: false,
     preparedAt: null,
+    occasion: 'Reifenwechsel',
+    maybe: false,
     ...overrides,
   }
 }
@@ -203,6 +205,28 @@ describe('TyrePreparePage', () => {
     })
     await waitFor(() => expect(within(row).getByRole('button', { name: deInventory.tyreStorage.prepare.undoPrepared })).toBeInTheDocument())
     await waitFor(() => expect(getSelectionPaletteSection()?.items.map((entry) => entry.label)).toEqual([deInventory.tyreStorage.prepare.cmdUnmark]))
+  })
+
+  it('WHEN a visit has no tyre reason THEN its set sits collapsed under "Vielleicht" and every row names the occasion (AUT-4163)', async () => {
+    const oil = item({ workshopOrderId: 'o-oil', tyreSetId: 's-oil', orderNumber: 'WA-OIL', occasion: 'Ölservice', maybe: true })
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse({ items: [item({}), oil] }))
+    renderPage()
+
+    const section = await screen.findByTestId('prepare-maybe')
+    expect(section).not.toHaveAttribute('open')
+    expect(within(section).getByText('Vielleicht: Räder im Lager (1)')).toBeInTheDocument()
+    expect(within(section).getByText('Ölservice')).toBeInTheDocument()
+    expect(screen.getAllByTestId(/^prepare-row-/).filter((row) => !section.contains(row))).toHaveLength(1)
+    expect(screen.getByText('Reifenwechsel')).toBeInTheDocument()
+    expect(screen.getByText('1 von 1 offen')).toBeInTheDocument()
+  })
+
+  it('WHEN only maybe rows exist THEN the list says there are no tyre jobs and keeps them reachable (AUT-4163)', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse({ items: [item({ occasion: null, maybe: true })] }))
+    renderPage()
+
+    expect(await screen.findByText(deInventory.tyreStorage.prepare.empty)).toBeInTheDocument()
+    expect(within(screen.getByTestId('prepare-maybe')).getByText(deInventory.tyreStorage.prepare.noOccasion)).toBeInTheDocument()
   })
 
   it('shows the empty state', async () => {

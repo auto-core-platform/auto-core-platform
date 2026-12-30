@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   ConflictException,
+  HttpException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { assertBackOfficeAccess } from '../parts-requisition/parts-requisition-lifecycle.helpers.js';
@@ -71,6 +74,26 @@ export class PurchaseProposeDraftService {
       throw new NotFoundException('Active site not found');
     }
     return { site_id: siteId };
+  }
+
+  /** The net total of the draft `applyDraft` would create, for the approval limit. */
+  async buildPolicyContext(
+    input: unknown,
+  ): Promise<AgentPolicyEvaluateContext> {
+    const parsed = proposePurchaseOrderInputSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new BadRequestException('Invalid purchase order proposal payload');
+    }
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    try {
+      const planned = await this.planDraft(parsed.data, tenantId, siteId);
+      return { amount_eur: Number(planned.totals.net) };
+    } catch (error) {
+      // A draft that cannot be priced needs approval; it is never worth 0.
+      if (error instanceof HttpException) return { amount_unknown: true };
+      throw error;
+    }
   }
 
   async applyDraft(

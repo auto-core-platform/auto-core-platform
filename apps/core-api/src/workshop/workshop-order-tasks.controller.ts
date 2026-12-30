@@ -63,6 +63,10 @@ import { WorkshopDeductionAccountDto } from './dto/workshop-deduction-account.dt
 import { WorkshopPartSuccessorsResponseDto } from './dto/workshop-part-successors.dto.js';
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
+import {
+  PickNotFoundResponseDto,
+  ReportPickNotFoundDto,
+} from './dto/pick-not-found.dto.js';
 import * as task from './workshop-task.service.js';
 import { WorkshopPartLineActionsService } from './workshop-part-line-actions.service.js';
 import { WorkshopPartRequestsService } from './workshop-part-requests.service.js';
@@ -83,6 +87,10 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { LaborCostRateWriteGuard } from '../labor/labor-cost-rate-write.guard.js';
 import { TaskMechanicWriteGuard } from './workshop-task-mechanic-write.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
+import {
+  ConfirmWorkshopLineFitmentDto,
+  SetWorkshopLineFreeOfChargeDto,
+} from './dto/workshop-line-mark.dto.js';
 
 @ApiTags('Workshop')
 @Controller('workshop')
@@ -383,6 +391,22 @@ export class WorkshopOrderTasksController {
     return this.pickPartsService.releaseOrderedLine(orderId, lineId);
   }
 
+  @Post('orders/:id/pick-lines/:lineId/not-found')
+  @ApiOperation({ operationId: 'WorkshopController_reportPickNotFound' })
+  @ApiCreatedResponse({
+    description:
+      'Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount.',
+    type: PickNotFoundResponseDto,
+  })
+  reportPickNotFound(
+    @Param('id') orderId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ReportPickNotFoundDto,
+  ) {
+    this.logAction('reportPickNotFound');
+    return this.pickPartsService.reportNotFound(orderId, lineId, dto);
+  }
+
   @Post('orders/:id/pick-box-returned')
   @HttpCode(200)
   @ApiOperation({
@@ -476,6 +500,44 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('copyTaskLine');
     return this.taskService.copyTaskLine(orderId, taskId, lineId);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/free-of-charge')
+  @ApiOperation({ operationId: 'WorkshopController_setLineFreeOfCharge' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  setLineFreeOfCharge(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: SetWorkshopLineFreeOfChargeDto,
+  ) {
+    this.logAction('setLineFreeOfCharge');
+    return this.taskService.setLineFreeOfCharge(
+      orderId,
+      taskId,
+      lineId,
+      dto.freeOfCharge,
+    );
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/fitment-check')
+  @ApiOperation({ operationId: 'WorkshopController_confirmLineFitment' })
+  @ApiWorkshopOrderOkResponse()
+  @HttpCode(200)
+  confirmLineFitment(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ConfirmWorkshopLineFitmentDto,
+  ) {
+    this.logAction('confirmLineFitment');
+    return this.taskService.confirmLineFitment(
+      orderId,
+      taskId,
+      lineId,
+      dto.itemNo,
+    );
   }
 
   @Patch('orders/:orderId/tasks/:taskId')

@@ -1200,6 +1200,16 @@
     "de": "Inzwischen geändert. Bitte erneut versuchen.",
     "public": true
   },
+  "WORKSHOP_LINE_FREE_UNSUPPORTED": {
+    "en": "Only labor and parts can be free.",
+    "de": "Nur Arbeit und Teile können kostenlos sein.",
+    "public": true
+  },
+  "WORKSHOP_LINE_PART_CHANGED": {
+    "en": "The part changed. Check it again.",
+    "de": "Das Teil wurde geändert. Bitte neu prüfen.",
+    "public": true
+  },
   "WORKSHOP_LINE_COPY_UNSUPPORTED": {
     "en": "This line cannot be copied.",
     "de": "Diese Position kann nicht kopiert werden.",
@@ -1235,5 +1245,11 @@
     "de": "Das Teil ist schon entnommen oder bestellt. Rückgängig ist nicht mehr möglich.",
     "public": true,
     "note": "AUT-4110: undo of a part request assignment."
+  },
+  "PICK_NOT_FOUND_NOTHING_MISSING": {
+    "en": "The bin holds no less than that.",
+    "de": "Das Fach hat nicht weniger als das.",
+    "public": true,
+    "params": []
   }
 }

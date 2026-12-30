@@ -101,6 +101,8 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,
+          fitment_confirmed_at: true,
+          free_of_charge: true,
           package_version_id: true,
         },
       },

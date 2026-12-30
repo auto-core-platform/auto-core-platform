@@ -484,6 +484,11 @@
         "reason": {
           "noItems": "Add lines first",
           "partsMissing": "Parts are missing",
+          "lines": {
+            "conflict": "Resolve the conflict in the lines first",
+            "failed": "The lines are not saved",
+            "invalid": "Correct the lines first"
+          },
           "supplyUnknown": "Parts status not loaded",
           "amountUnknown": "Open amount not loaded",
           "notSent": "The supplier order has not been sent yet",
@@ -810,6 +815,7 @@
     "hintLabel": "About the tax case",
     "info": "If a condition is missing, domestic with full VAT applies. Intra-community supply: issue the invoice by the 15th of the following month. Not tax advice.",
     "failed": "The tax case could not be saved.",
+    "openDownPayment": "Cancel the down payment invoice first",
     "suggestion": "Suggested: {{name}}",
     "invalid": "No longer possible: {{reason}}",
     "blocked_one": "{{count}} case not available",
@@ -855,6 +861,7 @@
     "takeDeposit": "Take over reservation deposit",
     "depositHint": "Already received: {{amount}}. Empty fields take over this amount.",
     "reason": "Enter an amount or a percentage (only one)",
+    "taxFree": "No down payment on a tax-free sale",
     "empty": "No down payment requested.",
     "amounts": "{{gross}} gross · net {{net}} · VAT {{tax}}",
     "openHint": "Pay or cancel an open down payment before the final invoice.",

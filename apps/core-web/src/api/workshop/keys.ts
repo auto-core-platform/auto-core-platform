@@ -16,6 +16,8 @@ export const workshopKeys = {
     [...workshopKeys.orderCappedCounts(), 'view', search, digest] as const,
   orderCappedCount: (filters: Record<string, string | undefined>) =>
     [...workshopKeys.orderCappedCounts(), filters] as const,
+  /** AUT-4132: the mail text of a visit, by what it is built from. */
+  appointmentMailPreview: (request: object) => [...workshopKeys.all, 'appointment-mail-preview', request] as const,
   pickList: () => [...workshopKeys.all, 'pick-list'] as const,
   /** Under `pickList()`: a pick refreshes the staged boxes too (AUT-4092). */
   stagedBoxes: () => [...workshopKeys.pickList(), 'staged'] as const,
@@ -54,10 +56,12 @@ export const workshopKeys = {
   payerProposal: (vehicleId: string, customerId: string) =>
     [...workshopKeys.all, 'payer-proposal', vehicleId, customerId] as const,
   search: (query: string) => [...workshopKeys.all, 'search', query] as const,
-  planner: (from?: string, to?: string, bayId?: string) =>
+  planner: (from?: string, to?: string, bayId?: string, allDatedUnassigned?: boolean) =>
     from && to
-      ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all'] as const
+      ? [...workshopKeys.all, 'planner', from, to, bayId ?? 'all', ...(allDatedUnassigned ? ['all-dated-unassigned'] : [])] as const
       : ([...workshopKeys.all, 'planner'] as const),
+  /** AUT-4142: under the planner key, so moved appointments are searched again. */
+  plannerSearch: (query: string, from: string, to: string) => [...workshopKeys.all, 'planner', 'search', query, from, to] as const,
   /** AUT-3923: under the planner key, so whatever refreshes the planner refreshes it. */
   intakeDay: (from: string, to: string) => [...workshopKeys.all, 'planner', 'intake-day', from, to] as const,
   capacity: (weekStart?: string, siteId?: string) =>

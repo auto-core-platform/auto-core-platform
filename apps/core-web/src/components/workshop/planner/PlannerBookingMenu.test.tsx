@@ -30,8 +30,7 @@ const context = {
   employeesAway: [
     { employeeId: 'm-away', name: 'Florian', startOn: '2026-08-21', endOn: '2026-08-22', leaveId: 'l1' },
   ],
-  openings: [5].map((weekday) => ({ weekday, isClosed: false, openTime: '08:00', closeTime: '16:00' })),
-  holidays: [],
+  mechanicDays: [{ mechanicId: 'm-free', date: '2026-08-21', freeMinutes: 480, orderCount: 0 }],
   timezone: 'Europe/Vienna',
 }
 

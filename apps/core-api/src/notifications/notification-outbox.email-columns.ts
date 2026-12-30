@@ -21,6 +21,8 @@ export interface EmailDraft {
   templateVersion?: number | null;
   documentLocale?: DisplayLanguage;
   formatLocale?: string;
+  /** An iCalendar file the sender attaches (AUT-4132). */
+  calendar?: string;
 }
 
 /** The columns only EMAIL rows carry. Every column is null for an IN_APP row. */
@@ -41,6 +43,7 @@ export function buildEmailColumns(email: EmailDraft | undefined) {
     body_sha256: email ? sha256Hex(email.text) : null,
     sender_name: email?.senderName ?? null,
     reply_to_email: email?.replyToEmail ?? null,
+    ...(email?.calendar ? { calendar_ics: email.calendar } : {}),
   };
 }
 

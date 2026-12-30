@@ -69,6 +69,7 @@ function build(
           address_street: 'Hauptstraße 1',
           address_zip: '1010',
           address_city: 'Wien',
+          phone: '+43 1 234',
           country_iso: 'AT',
           vat_id: 'ATU12345678',
           payment_terms_days: 14,
@@ -159,6 +160,38 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
       expect.anything(),
     );
   });
+
+  it.each([
+    ['after the appointment end', '2026-12-09T15:00:00.000Z', true],
+    ['before the appointment end', '2026-12-08T15:00:00.000Z', false],
+  ])(
+    'names a promised pickup %s in the email only when it holds (AUT-4146)',
+    async (_label, pickup, named) => {
+      const { service, outbox, tx } = build({
+        order: pendingOrder({
+          scheduled_end_at: new Date('2026-12-09T09:00:00.000Z'),
+          pickup_promised_at: new Date(pickup),
+        }),
+      });
+
+      await service.record(ORDER, 'EMAIL');
+
+      expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: ORDER, tenant_id: TENANT, site_id: SITE },
+          select: expect.objectContaining({
+            scheduled_end_at: true,
+            pickup_promised_at: true,
+          }),
+        }),
+      );
+      const [, input] = outbox.enqueueInTx.mock.calls[0] as [
+        unknown,
+        { email: { text: string } },
+      ];
+      expect(input.email.text.includes('Abholung zugesagt')).toBe(named);
+    },
+  );
 
   it.each(['PHONE', 'NOT_NEEDED'] as const)(
     'records %s in the audit log without an outbox row',
@@ -265,5 +298,73 @@ describe('WorkshopOrderRescheduleNoticeService.record (AUT-2078)', () => {
     );
     expect(updateMany).not.toHaveBeenCalled();
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+  });
+});
+
+describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
+  it('returns the text "E-Mail senden" queues and changes nothing', async () => {
+    const order = pendingOrder({
+      vehicle: { make: 'Audi', model: 'A4', plate: 'W-10037T' },
+      reported_issue: 'Service',
+    });
+    const sent = build({ order });
+    await sent.service.record(ORDER, 'EMAIL');
+    const queued = sent.outbox.enqueueInTx.mock.calls[0][1].email;
+
+    const { service, outbox, updateMany, tx } = build({ order });
+    await expect(service.preview(ORDER)).resolves.toEqual({
+      subject: queued.subject,
+      text: queued.text,
+    });
+    expect(queued.text).toContain(
+      'Alter Termin: Montag, 07.12.2026, 08:00 Uhr',
+    );
+    expect(queued.text).toContain(
+      'Neuer Termin: Mittwoch, 09.12.2026, 08:00 Uhr',
+    );
+    expect(queued.text).toContain(
+      [
+        'Fahrzeug: Audi A4',
+        'Kennzeichen: W-10037T',
+        'Anlass: Service',
+        '',
+        'Autohaus Muster GmbH',
+        'Hauptstraße 1, 1010 Wien',
+        'Telefon: +43 1 234',
+      ].join('\n'),
+    );
+    expect(queued.calendar).toContain('DTSTART:20261209T070000Z');
+    expect(queued.text).toContain('Guten Tag Susi Sorglos,');
+    expect(queued.calendar).toContain('UID:workshop-order-1@autocore');
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: ORDER, tenant_id: TENANT, site_id: SITE },
+      }),
+    );
+    expect(outbox.enqueueInTx).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for an order outside the tenant or site', async () => {
+    const { service } = build({ order: null });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('answers 409 when nothing is pending', async () => {
+    const { service } = build({
+      order: pendingOrder({ reschedule_notice_from_start_at: null }),
+    });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+  });
+
+  it('answers 403 for a role outside the back office', async () => {
+    const { service } = build({ role: 'MECHANIC' });
+    await expect(service.preview(ORDER)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });

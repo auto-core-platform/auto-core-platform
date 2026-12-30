@@ -109,6 +109,8 @@ import {
   type PaletteContextActionSection,
 } from './global-search-context-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
+import { isStepBlocked } from '@/features/actions/blocked-steps'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -560,6 +562,18 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
   )
 }
 
+/** The planner day list: prints the list like its page button. */
+function plannerDayListItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('planner.dayList.print')
+  return mapRegistryActionsToPalette(
+    [createPlannerDayListPrintAction(label)],
+    input.access,
+    {},
+    {},
+    () => input.translations.workshop('planner.dayList.title'),
+  )
+}
+
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
@@ -800,6 +814,7 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
+  planner_day_list: plannerDayListItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   credit_note_request: () => [],
@@ -848,9 +863,12 @@ export function buildPaletteContextSection(
   translations: PaletteContextTranslations,
   runContexts: PaletteContextRunContexts,
   mountedActions: PaletteContextAction[] = [],
+  /** Steps the open page has blocked: they stay visible but cannot run past it from here. */
+  blockedIds: readonly string[] = [],
 ): PaletteContextActionSection | null {
   // A page built with `useRecordActions` offers its steps itself: the same step is listed once, as the page runs it.
   const items = [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions]
+    .map((item) => (isStepBlocked(blockedIds, item.id) ? { ...item, disabled: true } : item))
   const filtered = filterPaletteContextActions(
     [...new Map(items.map((item) => [item.id, item])).values()],
     query,

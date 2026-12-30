@@ -66,6 +66,17 @@ describe('RecordPage', () => {
     expect(run).toHaveBeenCalledTimes(1)
   })
 
+  it('follows a main step that is a link once the unsaved input is saved', async () => {
+    const page = (pending: boolean) => <RecordPage back={back} title="R-1" unsaved={() => async () => true} actions={[step('open', 'main', { href: '/next', pending, disabled: pending })]}>x</RecordPage>
+    const wrap = (pending: boolean) => <MemoryRouter initialEntries={['/record']}>{page(pending)}<Where /></MemoryRouter>
+    const { rerender } = render(wrap(true))
+    fireEvent.keyDown(document.body, { key: 'Enter', ctrlKey: true })
+    await act(async () => {})
+    expect(screen.getByRole('status')).toHaveTextContent('/record')
+    rerender(wrap(false))
+    expect(screen.getByRole('status')).toHaveTextContent('/next')
+  })
+
   it('renders a step that opens another page as a link, as main button and in a menu', async () => {
     show(<RecordPage back={back} title="R-1" actions={[step('open', 'main', { href: '/a' }), step('order', 'new', { href: '/b' })]}>x</RecordPage>)
     expect(screen.getByRole('link', { name: 'open' })).toHaveAttribute('href', '/a')
@@ -96,6 +107,13 @@ describe('RecordPage', () => {
   it('says below the buttons why a step is blocked that asks for it', () => {
     show(<RecordPage back={back} title="R-1" actions={[step('send', 'more', { disabled: true, reason: 'Adresse fehlt', reasonOnPage: true })]}>x</RecordPage>)
     expect(screen.getByText('Adresse fehlt')).toBeInTheDocument()
+  })
+
+  it('names the step of each reason when several stand below the buttons', () => {
+    const blocked = (id: string, reason: string) => step(id, 'more', { disabled: true, reason, reasonOnPage: true })
+    show(<RecordPage back={back} title="R-1" actions={[blocked('send', 'Adresse fehlt'), blocked('bill', 'Preis fehlt')]}>x</RecordPage>)
+    expect(screen.getByText('send: Adresse fehlt')).toHaveAttribute('id', 'test.send-reason')
+    expect(screen.getByText('bill: Preis fehlt')).toHaveAttribute('id', 'test.bill-reason')
   })
 
   it('leaves out empty facts and shows no empty side panel', () => {

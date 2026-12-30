@@ -197,7 +197,7 @@ describe('WorkshopAppointmentConfirmationService.send', () => {
     ];
     expect(query.select.pickup_promised_at).toBe(true);
     expect(queuedText(outbox)).toContain(
-      'Abholung zugesagt: 09.12.2026, 16:00.',
+      'Abholung zugesagt: Mittwoch, 09.12.2026, 16:00 Uhr.',
     );
   });
 

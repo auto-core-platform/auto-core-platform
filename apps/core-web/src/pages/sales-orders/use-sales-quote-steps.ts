@@ -68,17 +68,17 @@ export function useSalesQuoteSteps(order: SalesOrder, editorBlocked = false): Pa
   const { t } = useTranslation('sales')
   const access = useAccess()
   const context = useSalesQuoteRunContext()
-  const pending = context.pending || editorBlocked
+  const busy = context.pending
   const { steps, convert } = useMemo(() => {
     const definitions = createSalesQuoteActions(t)
     const definition = (id: string) => definitions.find((action) => action.id === id)!
     const steps: PageStep<SalesOrder, SalesQuoteActionContext>[] = [
-      { place: 'documents', action: definition(ENTITY_ACTION_IDS.salesQuotePdf), pending },
-      { place: 'more', action: definition(ENTITY_ACTION_IDS.salesQuoteSend), pending, reasonOnPage: true },
-      { place: 'more', action: definition(ENTITY_ACTION_IDS.salesQuoteReject), pending },
+      { place: 'documents', action: definition(ENTITY_ACTION_IDS.salesQuotePdf), pending: editorBlocked },
+      { place: 'more', action: definition(ENTITY_ACTION_IDS.salesQuoteSend), pending: editorBlocked, reasonOnPage: true },
+      { place: 'more', action: definition(ENTITY_ACTION_IDS.salesQuoteReject), pending: editorBlocked },
     ]
-    return { steps, convert: [definition(ENTITY_ACTION_IDS.salesQuoteConvert)] }
-  }, [t, pending])
+    return { steps, convert: busy ? [] : [definition(ENTITY_ACTION_IDS.salesQuoteConvert)] }
+  }, [t, busy, editorBlocked])
   usePublishCurrentRecordActions('sales_order', order, convert, context, access, order.order_number)
-  return useRecordActions('sales_order', { record: order, context, steps, name: order.order_number })
+  return useRecordActions('sales_order', { record: order, context, steps, name: order.order_number, busy })
 }

@@ -6124,6 +6124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/planner/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopPlannerController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/planner/slots": {
         parameters: {
             query?: never;
@@ -6906,6 +6922,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/not-found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_reportPickNotFound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-box-returned": {
         parameters: {
             query?: never;
@@ -7013,6 +7045,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_copyTaskLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_setLineFreeOfCharge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopController_confirmLineFitment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7830,6 +7894,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderRescheduleNoticeController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice": {
         parameters: {
             query?: never;
@@ -7840,6 +7920,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopOrderRescheduleNoticeController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/appointment-confirmation/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WorkshopAppointmentConfirmationController_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20904,6 +21000,11 @@ export interface components {
             workshopTaskLineItemId: string;
             itemNo: string;
             description: string;
+            /**
+             * @description Bin where the picker did not find the part (AUT-4108).
+             * @example Fach 05
+             */
+            notFoundBin: string | null;
             /** @example 4.000 */
             lineQuantity: string;
             /** @example 1.500 */
@@ -26740,6 +26841,15 @@ export interface components {
             /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
             tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
+        PlannerMechanicDayDto: {
+            mechanicId: string;
+            /** @description Site-local date (YYYY-MM-DD). */
+            date: string;
+            /** @description Free minutes, the same figure as on the capacity grid. */
+            freeMinutes: number;
+            /** @description Orders counted against that day. */
+            orderCount: number;
+        };
         PlannerOnlineRequestDto: {
             /** Format: uuid */
             requestId: string;
@@ -26769,6 +26879,8 @@ export interface components {
             reportedIssue?: string;
             /** @description A loaner car is booked for the order. */
             loanerCar?: boolean;
+            /** @description Pickup time promised to the customer; absent when none. */
+            pickupPromisedAt?: string;
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -26779,6 +26891,8 @@ export interface components {
             holidays: components["schemas"]["PlannerHolidayDto"][];
             employeesAway: components["schemas"]["PlannerEmployeeAwayDto"][];
             bookings: components["schemas"]["PlannerBookingDto"][];
+            /** @description Per mechanic of the site and local date of the range, independent of the bay filter. */
+            mechanicDays: components["schemas"]["PlannerMechanicDayDto"][];
             onlineRequests: components["schemas"]["PlannerOnlineRequestDto"][];
             /** @description Active orders of the site without a bay (not yet planned): slot in range or no slot. Empty when the query narrows to one bay. Limited to the first 20; see unassignedTotal. */
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
@@ -26801,6 +26915,25 @@ export interface components {
         IntakeDayResponseDto: {
             timezone: string;
             orders: components["schemas"]["IntakeDayOrderDto"][];
+        };
+        PlannerSearchHitDto: {
+            orderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            customerName?: string | null;
+            plate?: string | null;
+            vehicleName?: string | null;
+            reportedIssue?: string | null;
+            /** @description True when the order has a card on the planner (active and with a bay). */
+            onPlanner: boolean;
+        };
+        PlannerSearchResponseDto: {
+            /** @description Matching orders with a card in the shown range. */
+            visibleOrderIds: string[];
+            /** @description Matching appointments without a card in the shown range: next ones first, then past ones, newest first. */
+            hits: components["schemas"]["PlannerSearchHitDto"][];
+            /** @description More appointments match than are listed. */
+            hasMore: boolean;
         };
         PlannerFreeSlotDto: {
             /** Format: uuid */
@@ -27954,6 +28087,15 @@ export interface components {
             standardAw?: number | null;
             /** @description LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit. */
             isFixedPrice?: boolean;
+            /** @description The line is given away on purpose. */
+            isFreeOfCharge?: boolean;
+            /** @description Fitment note of the parts catalog. */
+            fitmentNotes?: string;
+            /**
+             * Format: date-time
+             * @description When the fitment note was confirmed as checked.
+             */
+            fitmentConfirmedAt?: string;
             /**
              * @description Where the labor time came from (vehicle, general, chosen).
              * @enum {string|null}
@@ -28969,6 +29111,42 @@ export interface components {
              */
             released: string;
         };
+        ReportPickNotFoundDto: {
+            /**
+             * Format: uuid
+             * @description Bin the picker looked into.
+             */
+            locationId: string;
+            /** @description How many are really there. */
+            countedQuantity: number;
+        };
+        PickNotFoundBinDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            parentName: string | null;
+            /** @example 2 */
+            available: string;
+        };
+        PickNotFoundResponseDto: {
+            /** Format: uuid */
+            catalogItemId: string;
+            /** Format: uuid */
+            locationId: string;
+            /**
+             * @description On-hand quantity of the bin at the time of the report.
+             * @example 3
+             */
+            expectedQuantity: string;
+            /**
+             * @description Stock count that holds the bin for a recount.
+             * @example INV-2026-0007
+             */
+            countNumber: string;
+            /** @description Other bins of the site with free stock of the article. */
+            otherBins: components["schemas"]["PickNotFoundBinDto"][];
+        };
         WorkshopStagingToteDto: {
             /** Format: uuid */
             id: string;
@@ -29034,6 +29212,14 @@ export interface components {
         ReorderWorkshopTaskLinesDto: {
             /** @description All line ids of the task in their new order; cancelled lines may be left out. */
             lineIds: string[];
+        };
+        SetWorkshopLineFreeOfChargeDto: {
+            /** @description true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing. */
+            freeOfCharge: boolean;
+        };
+        ConfirmWorkshopLineFitmentDto: {
+            /** @description Part number the user saw; refused when it changed meanwhile. */
+            itemNo: string;
         };
         WorkshopPriceDecisionDto: {
             /** @enum {string} */
@@ -29224,6 +29410,8 @@ export interface components {
             laborOperationId?: string;
             /** @description LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it. */
             isFixedPrice?: boolean;
+            /** @description New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route. */
+            isFreeOfCharge?: boolean;
             /**
              * Format: uuid
              * @description Stock item of a new PART line (from the line search). Omit for a free-text part.
@@ -30306,12 +30494,31 @@ export interface components {
             /** @enum {string} */
             category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
         };
+        WorkshopAppointmentMailPreviewDto: {
+            subject: string | null;
+            /** @description The mail text as it will be sent; null when no mail can be built. */
+            text: string | null;
+        };
         RecordRescheduleNoticeDto: {
             /**
              * @description How the customer is told about the moved appointment: an email is queued, the advisor calls, or no notice is needed.
              * @enum {string}
              */
             decision: "EMAIL" | "PHONE" | "NOT_NEEDED";
+        };
+        PreviewAppointmentConfirmationDto: {
+            orderId?: string;
+            vehicleId?: string;
+            /** Format: date-time */
+            startAt: string;
+            /** Format: date-time */
+            bringAt?: string;
+            customerWaits?: boolean;
+            keyDrop?: boolean;
+            /** Format: date-time */
+            pickupPromisedAt?: string;
+            reportedIssue?: string;
+            appointmentTypeId?: string;
         };
         WorkshopAppointmentConfirmationDto: {
             /** @enum {string} */
@@ -39418,6 +39625,10 @@ export interface components {
             prepared: boolean;
             /** @description Send back as expectedPreparedAt when unticking. */
             preparedAt?: string | null;
+            /** @description Reported issue and planned tasks of the appointment. */
+            occasion: string | null;
+            /** @description Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them. */
+            maybe: boolean;
         };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */
@@ -53792,6 +54003,8 @@ export interface operations {
     WorkshopController_getPlanner: {
         parameters: {
             query: {
+                /** @description Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out. */
+                allDatedUnassigned?: "true";
                 bayId?: string;
                 from: string;
                 to: string;
@@ -53831,6 +54044,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeDayResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopPlannerController_search: {
+        parameters: {
+            query: {
+                /** @description Start of the range the planner shows. */
+                from: string;
+                q: string;
+                /** @description End of the range the planner shows. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlannerSearchResponseDto"];
                 };
             };
         };
@@ -55147,6 +55385,33 @@ export interface operations {
             };
         };
     };
+    WorkshopController_reportPickNotFound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPickNotFoundDto"];
+            };
+        };
+        responses: {
+            /** @description Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickNotFoundResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_confirmPickBoxReturned: {
         parameters: {
             query?: never;
@@ -55305,6 +55570,60 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_setLineFreeOfCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetWorkshopLineFreeOfChargeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopOrderResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_confirmLineFitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWorkshopLineFitmentDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -56945,6 +57264,27 @@ export interface operations {
             };
         };
     };
+    WorkshopOrderRescheduleNoticeController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
+            };
+        };
+    };
     WorkshopOrderRescheduleNoticeController_record: {
         parameters: {
             query?: never;
@@ -56966,6 +57306,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopAppointmentConfirmationController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewAppointmentConfirmationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentMailPreviewDto"];
+                };
             };
         };
     };

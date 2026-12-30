@@ -50,6 +50,10 @@ import {
   reorderWorkshopTaskLines,
   reorderWorkshopTasks,
 } from './workshop-line-sort.js';
+import {
+  confirmWorkshopLineFitment,
+  setWorkshopLineFreeOfCharge,
+} from './workshop-line-marks.js';
 import { replaceRepricingMovedLines } from './workshop-line-payer-reprice.js';
 import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
 
@@ -350,7 +354,7 @@ export async function runWorkshopTaskLineItemReplacement(
   return deps.orders.findOne(orderId);
 }
 
-/** AUT-4061: a change of order or a copied line, under the role, site and overrun rules of line writes. */
+/** AUT-4061, AUT-4775: a change of order, a copied or a marked line, under the role, site and overrun rules of line writes. */
 async function runSortedWrite(
   deps: WorkshopTaskServiceDeps,
   orderId: string,
@@ -552,6 +556,36 @@ export class WorkshopTaskService {
   copyTaskLine(orderId: string, taskId: string, lineId: string) {
     return runSortedWrite(this.deps(), orderId, 'Copying a line', (tx, scope) =>
       copyWorkshopTaskLine(tx, this.atp, { ...scope, taskId }, lineId),
+    );
+  }
+
+  setLineFreeOfCharge(
+    orderId: string,
+    taskId: string,
+    lineId: string,
+    freeOfCharge: boolean,
+  ) {
+    return runSortedWrite(this.deps(), orderId, 'Marking a line', (tx, scope) =>
+      setWorkshopLineFreeOfCharge(
+        tx,
+        { ...scope, taskId, lineId },
+        freeOfCharge,
+      ),
+    );
+  }
+
+  confirmLineFitment(
+    orderId: string,
+    taskId: string,
+    lineId: string,
+    itemNo: string,
+  ) {
+    return runSortedWrite(
+      this.deps(),
+      orderId,
+      'Checking a part',
+      (tx, scope) =>
+        confirmWorkshopLineFitment(tx, { ...scope, taskId, lineId }, itemNo),
     );
   }
 

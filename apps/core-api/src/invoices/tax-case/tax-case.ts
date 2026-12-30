@@ -195,6 +195,15 @@ export function isTaxFreeCase(
   return Boolean(taxCase) && taxCase !== InvoiceTaxCase.DOMESTIC;
 }
 
+/** The note the invoice of a tax-free case states; undefined for a domestic one. */
+export function taxFreeNote(
+  country: 'AT' | 'DE',
+  taxCase: InvoiceTaxCase | null | undefined,
+): string | undefined {
+  if (!taxCase || taxCase === InvoiceTaxCase.DOMESTIC) return undefined;
+  return LEGAL_TEXTS[country][taxCase];
+}
+
 export function needsViesCheck(taxCase: InvoiceTaxCase): boolean {
   return (
     taxCase === InvoiceTaxCase.IC_SUPPLY ||
