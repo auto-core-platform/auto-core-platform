@@ -1174,6 +1174,24 @@
         "EMAIL": "Email to the customer is being sent",
         "PHONE": "Phone call to the customer noted",
         "NOT_NEEDED": "No notice needed, noted"
+      },
+      "reached": "Reached",
+      "missed": "Not reached",
+      "missedKept": "Not reached: notice stays open",
+      "nothingToTell": "Nothing left to tell",
+      "missing": {
+        "phone": "No phone number on file",
+        "email": "No email address on file"
+      },
+      "blocked": {
+        "NO_CUSTOMER": "No customer on file",
+        "NO_CONSENT": "No consent to emails",
+        "CONSENT_WITHDRAWN": "Email consent withdrawn",
+        "PROCESSING_RESTRICTED": "Data processing is restricted",
+        "NO_ADDRESS": "No email address on file",
+        "INVALID_ADDRESS": "Email address is invalid",
+        "VEHICLE_INCOMPLETE": "Vehicle make or model is missing",
+        "WORKSHOP_INCOMPLETE": "Workshop details are incomplete"
       }
     },
     "search": {

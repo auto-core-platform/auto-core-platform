@@ -24490,6 +24490,36 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/reschedule-notice/status": {
+      "get": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopRescheduleNoticeStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/reschedule-notice/preview": {
       "get": {
         "operationId": "WorkshopOrderRescheduleNoticeController_preview",
@@ -94616,6 +94646,51 @@
         },
         "required": [
           "category"
+        ]
+      },
+      "WorkshopRescheduleNoticeStatusDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean"
+          },
+          "previousStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailBlock": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "NO_CONSENT",
+              "CONSENT_WITHDRAWN",
+              "PROCESSING_RESTRICTED",
+              "NO_ADDRESS",
+              "INVALID_ADDRESS",
+              "VEHICLE_INCOMPLETE",
+              "WORKSHOP_INCOMPLETE"
+            ],
+            "nullable": true,
+            "description": "Why no email can be sent; null when it can."
+          }
+        },
+        "required": [
+          "pending"
         ]
       },
       "WorkshopAppointmentMailPreviewDto": {

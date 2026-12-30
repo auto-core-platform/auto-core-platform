@@ -7830,6 +7830,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/reschedule-notice/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopOrderRescheduleNoticeController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/reschedule-notice/preview": {
         parameters: {
             query?: never;
@@ -30337,6 +30353,21 @@ export interface components {
         SetVehicleDocumentCategoryDto: {
             /** @enum {string} */
             category: "REPORT" | "INSURANCE" | "PHOTO" | "OTHER";
+        };
+        WorkshopRescheduleNoticeStatusDto: {
+            pending: boolean;
+            /** Format: date-time */
+            previousStartAt?: string;
+            /** Format: date-time */
+            newStartAt?: string;
+            timeZone?: string;
+            phone?: string | null;
+            email?: string | null;
+            /**
+             * @description Why no email can be sent; null when it can.
+             * @enum {string|null}
+             */
+            emailBlock?: "NO_CUSTOMER" | "NO_CONSENT" | "CONSENT_WITHDRAWN" | "PROCESSING_RESTRICTED" | "NO_ADDRESS" | "INVALID_ADDRESS" | "VEHICLE_INCOMPLETE" | "WORKSHOP_INCOMPLETE" | null;
         };
         WorkshopAppointmentMailPreviewDto: {
             subject: string | null;
@@ -56992,6 +57023,27 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": string;
+                };
+            };
+        };
+    };
+    WorkshopOrderRescheduleNoticeController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopRescheduleNoticeStatusDto"];
                 };
             };
         };
