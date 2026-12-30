@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { useForm, useFieldArray, type UseFormReturn } from 'react-hook-form'
+import { useForm, type UseFormReturn } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Loader2 } from 'lucide-react'
@@ -12,11 +12,11 @@ import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { TyreAxleFields, copyFrontDetailsToRear } from './TyreAxleFields'
-import { DETAIL_FIELDS, SPARE_INDEX, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
+import { DETAIL_FIELDS, deriveAxleModes, type Season, type TyreMeasurementValues, type WheelValues } from './tyre-axle-model'
 import { applyServerErrors, getInitialFormValues, hasCompleteTreads, newWheel, toPayload, type Payload } from './tyre-measurement-payload'
 import type { components } from '@/api/generated/openapi'
 import { axleIndices, type WheelPosition } from './tyre-wheel-layout'
-import { useWheelLayoutSwitch } from './use-wheel-layout-switch'
+import { useWheelSelection } from './use-wheel-selection'
 import { WheelCountChoice } from './WheelCountChoice'
 
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
@@ -260,11 +260,6 @@ function hasPendingPhoto(form: Form, pendingMediaIds: string[]) {
   return form.watch('wheels').some((wheel) => wheel.mediaId && pendingMediaIds.includes(wheel.mediaId))
 }
 
-function toggleSpare(checked: boolean, append: (wheel: WheelValues) => void, remove: (index: number) => void, initial?: Measurement) {
-  if (checked) append(newWheel('SPARE', initial))
-  else remove(SPARE_INDEX)
-}
-
 function usePhotoCapture(form: Form, onPhoto: Props['onPhoto']) {
   const [uploading, setUploading] = useState(false)
   const capturePhoto = async (file: File, index: number) => {
@@ -371,8 +366,7 @@ export function useTyreMeasurementForm(props: Props) {
   const [defaults] = useState(() => getInitialFormValues(initial, season, props.suggestedSeason, props.wheelLayout))
   const form = useForm<TyreMeasurementValues>({ defaultValues: defaults })
   const { modes, revision, applyPrefill, reshape } = useAxleLayout(form, defaults.wheels)
-  const { fields, append, remove, replace } = useFieldArray({ control: form.control, name: 'wheels' })
-  const changeLayout = useWheelLayoutSwitch({ form, replace, initial, onChanged: reshape })
+  const wheelSelection = useWheelSelection({ form, initial, choosesCount: Boolean(props.wheelLayout), onChanged: reshape })
   const { uploading, capturePhoto } = usePhotoCapture(form, onPhoto)
   const pending = hasPendingPhoto(form, pendingMediaIds)
   const saving = form.formState.isSubmitting
@@ -382,9 +376,8 @@ export function useTyreMeasurementForm(props: Props) {
   const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
 
   const body = (
-    <MeasurementBody form={form} positions={fields.map((field) => field.position)} onLayout={props.wheelLayout ? changeLayout : undefined} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
-      locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
-      onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
+    <MeasurementBody {...wheelSelection} form={form} modes={modes} revision={revision} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+      locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails} />
   )
   const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, submitBlockedReason: props.submitBlockedReason, hideDiscard: props.hideDiscard, t })
   const formProps = {
