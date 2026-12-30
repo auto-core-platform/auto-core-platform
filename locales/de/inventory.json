@@ -1229,7 +1229,8 @@
         "STEEL": "Stahlfelge",
         "ALLOY": "Alufelge",
         "UNKNOWN": "nicht angegeben"
-      }
+      },
+      "seasonMismatch": "Abweichende Saison – {{wheels}}"
     },
     "printTag": {
       "number": "Nr.: {{value}}",
@@ -1461,7 +1462,23 @@
       "submit": "Verrechnen",
       "orderReason": "Bitte einen Auftrag wählen.",
       "billed": "Gebühr verrechnet",
-      "failed": "Gebühr nicht verrechnet"
+      "failed": "Gebühr nicht verrechnet",
+      "amountNet": "{{net}} netto",
+      "amountGross": "{{gross}} inkl. MwSt. ({{net}} netto)",
+      "line": {
+        "task": "Reifeneinlagerung",
+        "description": "Einlagerung {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "Sommerräder",
+          "WINTER": "Winterräder",
+          "ALL_SEASON": "Ganzjahresräder"
+        },
+        "period": {
+          "S": "Sommer {{year}}",
+          "W": "Winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
@@ -1597,6 +1614,10 @@
       "markInformed": "Kunde informiert",
       "informedOn": "Kunde informiert am {{date}}",
       "informFailed": "Speichern fehlgeschlagen"
+    },
+    "axle": {
+      "front": "VA {{value}}",
+      "rear": "HA {{value}}"
     }
   },
   "unit": {

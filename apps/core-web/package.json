@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node ../../node_modules/@typescript/native/bin/tsc -b && vite build",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "node ../../node_modules/@typescript/native/bin/tsc -b --checkers 1",
     "test": "vitest run",
     "build:e2e": "cross-env VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite build --mode e2e --outDir dist-e2e --emptyOutDir",
     "build:pwa": "cross-env VITE_APP_VERSION=v1.0.0-pwa vite build --mode production --outDir dist-pwa --emptyOutDir",

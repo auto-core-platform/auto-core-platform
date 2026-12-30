@@ -10,15 +10,28 @@ type Found = { control: Locator; trigger?: Locator }
  */
 export class RecordPagePOM {
   private readonly page: Page
+  /** Customer, vehicle, dates … below the title. */
+  readonly facts: Locator
   /** The header of a loaded record page. Loading and error states have none. */
   readonly header: Locator
+  /** The way back to the list. On a phone it is the only one: the breadcrumb is hidden there. */
+  readonly back: Locator
   /** The one button that comes next, in the header or in the bar at the end. */
   readonly mainAction: Locator
 
   constructor(page: Page) {
     this.page = page
     this.header = page.getByTestId('record-page-header')
+    this.facts = page.getByTestId('document-facts')
+    this.back = this.header.getByRole('link').first()
     this.mainAction = page.getByTestId('page-main-action').getByRole('button')
+  }
+
+  /** On a phone only the important facts stand there; "Mehr" opens the others. A wide screen has no such button. */
+  async showAllFacts() {
+    const more = this.facts.locator('button[aria-expanded="false"]')
+    await more.click()
+    await expect(more).toHaveCount(0)
   }
 
   /**

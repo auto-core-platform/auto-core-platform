@@ -43,6 +43,7 @@ import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFl
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
+import { TyreSetSpecNotices } from '@/features/tyre-storage/TyreSetSpecNotices'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
 import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
 import { showsTimelineReceiptActions } from '@/features/tyre-storage/receipt/tyre-receipt-events'
@@ -157,6 +158,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
             {tyreSet.number}
           </p>
           <TyreSetLinkedRecords tyreSet={tyreSet} />
+          <TyreSetSpecNotices tyreSet={tyreSet} />
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={tyreSet.status} label={formatTyreSetStatusLabel(tyreSet.status)} />
             <StatusBadge status={tyreSet.season} />

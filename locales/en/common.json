@@ -29,7 +29,9 @@
     "changeStatus": "Change status",
     "retry": "Try again",
     "documents": "Documents",
-    "create": "New"
+    "create": "New",
+    "moreFacts": "More",
+    "lessFacts": "Less"
   },
   "peek": {
     "openInFull": "Open",

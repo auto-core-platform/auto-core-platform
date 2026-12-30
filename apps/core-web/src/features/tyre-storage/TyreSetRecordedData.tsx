@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatNumber } from '@/lib/format'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { TyreSet } from '@/api/tyre-storage'
+import { formatAxleValue } from './tyre-axle-spec'
 
 const WHEELS = ['FL', 'FR', 'RL', 'RR'] as const
 type Evaluation = NonNullable<TyreSet['recordedEvaluation']>[string]
@@ -52,7 +53,8 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation(['inventory', 'workshop'])
   const emDash = t('inventory:shared.emDash')
   const prefix = 'inventory:tyreStorage.detail.recorded'
-  const brandModel = [tyreSet.brand, tyreSet.model].filter(Boolean).join(' ')
+  const { t: tInventory } = useTranslation('inventory')
+  const brandModel = [tyreSet.brand, tyreSet.model].map((value) => formatAxleValue(value, tInventory)).filter(Boolean).join(tyreSet.brand?.includes(' · ') ? ' · ' : ' ')
   const treads = treadEntries(tyreSet.treadDepthMm)
   const dots = [...new Set((tyreSet.dotCodes ?? []).map((code) => code.trim()).filter(Boolean))]
   const evaluations = tyreSet.recordedEvaluation ?? {}
@@ -61,7 +63,7 @@ export function TyreSetRecordedData({ tyreSet }: { tyreSet: TyreSet }) {
     { key: 'count', label: t(`${prefix}.count`), value: String(tyreSet.tyreCount) },
     { key: 'rim', label: t(`${prefix}.rim`), value: t(`inventory:tyreStorage.detail.rimType.${tyreSet.rimType ?? 'UNKNOWN'}`) },
     { key: 'brand', label: t(`${prefix}.brandModel`), value: brandModel || emDash },
-    { key: 'dimension', label: t(`${prefix}.dimension`), value: tyreSet.dimension || emDash },
+    { key: 'dimension', label: t(`${prefix}.dimension`), value: formatAxleValue(tyreSet.dimension, tInventory) || emDash },
     {
       key: 'dot',
       label: t(`${prefix}.dot`),

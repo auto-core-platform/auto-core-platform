@@ -125749,6 +125749,17 @@
           "setLabel": {
             "type": "string"
           },
+          "setNumber": {
+            "type": "string",
+            "example": "TS-000036"
+          },
+          "sizes": {
+            "description": "Tyre sizes of the set; two for mixed fitment (front first), empty when unknown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "season": {
             "allOf": [
               {
@@ -125818,6 +125829,8 @@
           "scheduledStartAt",
           "tyreSetId",
           "setLabel",
+          "setNumber",
+          "sizes",
           "season",
           "dotWarning",
           "setSource",
@@ -126234,6 +126247,10 @@
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
           },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
+          },
           "weightClass": {
             "type": "string",
             "enum": [
@@ -126337,6 +126354,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee for the removed set on workshopOrderId (needs a configured fee)."
+          },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores the removed set’s `wheels` although one of them has another season than the set."
           },
           "incomingId": {
             "type": "string"
@@ -126457,6 +126478,10 @@
             "items": {
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
+          },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
           },
           "weightClass": {
             "type": "string",

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toAccess } from '@/access/access'
@@ -47,15 +47,17 @@ const factLinks = () => screen.queryAllByRole('link').filter((link) => link.getA
 
 describe('invoice facts', () => {
   afterEach(() => {
+    vi.unstubAllGlobals()
     cleanup()
     mockPermissions = []
     mockOtherSite = false
   })
 
-  it('links customer (with phone), workshop order and vehicle for members with read access', () => {
+  it('links customer, workshop order and vehicle for members with read access', () => {
     mockPermissions = ['customer.read', 'workshop.order.read', 'vehicle.read']
     renderFacts(invoice)
-    expect(screen.getByRole('link', { name: 'Ada Lovelace · +43 660 1234' })).toHaveAttribute('href', '/customers/cust-1')
+    expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/customers/cust-1')
+    expect(screen.getByTestId('document-facts')).toHaveTextContent('Ada Lovelace · +43 660 1234')
     expect(screen.getByRole('link', { name: 'WO-2026-0006' })).toHaveAttribute('href', '/workshop/orders/wo-1')
     expect(screen.getByRole('link', { name: 'W-12345A · VW Golf' })).toHaveAttribute('href', '/vehicles/veh-1')
   })
@@ -69,7 +71,7 @@ describe('invoice facts', () => {
   it('shows plain text without links when the member lacks read access', () => {
     renderFacts(invoice)
     expect(factLinks()).toHaveLength(0)
-    expect(screen.getByText('Ada Lovelace · +43 660 1234')).toBeInTheDocument()
+    expect(screen.getByTestId('document-facts')).toHaveTextContent('Ada Lovelace · +43 660 1234')
     expect(screen.getByText('W-12345A · VW Golf')).toBeInTheDocument()
     expect(screen.queryByText('WO-2026-0006')).not.toBeInTheDocument()
   })
@@ -79,6 +81,22 @@ describe('invoice facts', () => {
     renderFacts({ ...invoice, vehicle: null, vehicle_id: null, workshop_order_id: null })
     expect(factLinks()).toHaveLength(1)
     expect(screen.queryByText('Fahrzeug')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['money is open', { status: 'ISSUED', outstanding_amount: '120.00' }, ['Kunde', 'Fällig am']],
+    ['it is paid', { status: 'PAID', outstanding_amount: '0.00' }, ['Kunde', 'Fahrzeug']],
+    ['it is a draft', { status: 'DRAFT', outstanding_amount: '120.00' }, ['Kunde', 'Fahrzeug']],
+  ])('AUT-4781: on a phone WHEN %s THEN two facts stay, the others open with "Mehr"', (_case, state, shown) => {
+    vi.stubGlobal('innerWidth', 390)
+    mockPermissions = ['workshop.order.read']
+    renderFacts({ ...invoice, ...state } as Invoice)
+    const facts = within(screen.getByTestId('document-facts'))
+    const labels = () => facts.getAllByRole('term').map((term) => term.textContent)
+    expect(labels()).toEqual(shown)
+    fireEvent.click(facts.getByRole('button', { name: 'Mehr' }))
+    expect(labels()).toEqual(['Kunde', 'Fahrzeug', 'Auftrag', 'Fällig am'])
+    expect(facts.getByText('+43 660 1234')).toBeInTheDocument()
   })
 
   it('AUT-2848: at another site the order number comes with the invoice and no order read is made', () => {

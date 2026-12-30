@@ -22,6 +22,7 @@ import {
   type OutgoingCheck,
   type SwapDraft,
 } from './tyre-swap-model'
+import { confirmsSeasonMismatch } from '@/features/tyre-report/wheel-season'
 import { tyreOwnerNotice } from './tyre-owner'
 import { useOwnerConfirm } from './use-owner-confirm'
 
@@ -99,7 +100,7 @@ function useSwapChecks(order: SwapOrder, sets: readonly TyreSet[], draft: SwapDr
   const { warning, check } = useOutgoingWarning(draft.outgoingId)
   const { feeCents, billFee } = useStorageFeeChoice(true, order.id, incoming?.storageFeeOpen, draft.billStorageFee)
   const owners = useSwapOwners(sets, order.customerId, draft)
-  return { bin, incoming, warning, check, feeCents, billFee, ...owners }
+  return { bin, incoming, warning, check, orderId: order.id, feeCents, billFee, ...owners }
 }
 
 type BookingInput = {
@@ -120,7 +121,7 @@ function useSwapBooking({ order, draft, checks, blockedReason, onClose }: Bookin
 
   const run = async (measurement?: Measurement) => {
     if (swap.isPending || blockedReason) return
-    const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee, confirmOtherOwner: checks.outgoingOwner.confirmed }
+    const extras = { note: outboundWarningNote(checks.warning, '', t), measurement, billFee: checks.billFee, confirmOtherOwner: checks.outgoingOwner.confirmed, confirmSeasonMismatch: confirmsSeasonMismatch(measurement?.wheels, checks.incoming?.season ?? draft.season) }
     const body = buildSwapBody(draft, ctx, extras)
     const booked = await otherSet.runConfirmed((confirmation) =>
       swap.mutateAsync({ body: { ...body, ...confirmation }, idempotencyKey: idempotencyKey.current }))

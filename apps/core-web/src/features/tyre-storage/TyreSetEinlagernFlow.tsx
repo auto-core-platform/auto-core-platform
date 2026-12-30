@@ -92,6 +92,7 @@ function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Pr
     onSave: save,
     initial: prefill,
     season: draft.season || undefined,
+    seasonRecord: existing?.latestMeasurement,
     seasonAskedElsewhere: true,
     collapseDetails: Boolean(prefill),
     hideDiscard: true,

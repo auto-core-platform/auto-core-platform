@@ -27,7 +27,7 @@ vi.mock('@/api/tyre-storage', () => ({
 const worn = { status: 'URGENT', reasonCodes: ['TREAD_BELOW_LEGAL_MINIMUM'], minimumTreadMm: 1.4 }
 const stored = { id: 'winter', label: 'Winter 18', season: 'WINTER', status: 'IN_STORAGE', locationId: 'rack-1', binLabel: 'A3' }
 const wheels = ['FL', 'FR', 'RL', 'RR'].map((position) => ({
-  position, construction: 'RADIAL', winterMarking: 'NONE', brand: 'Michelin', model: '', dot: '2323',
+  position, season: 'SUMMER', construction: 'RADIAL', winterMarking: 'NONE', brand: 'Michelin', model: '', dot: '2323',
   size: position.startsWith('R') ? '255/40 R17' : '225/45 R17', evaluation: worn,
 }))
 const measurement = { measuredAt: '2026-04-01T08:00:00.000Z', weightClass: 'OVER_3500_KG', wheels }
