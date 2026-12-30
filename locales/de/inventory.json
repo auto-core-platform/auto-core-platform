@@ -1355,7 +1355,7 @@
       "cameraDenied": "Kein Kamerazugriff. Code eingeben.",
       "cameraUnavailable": "Keine Kamera. Code eingeben.",
       "codeLabel": "Code",
-      "codePlaceholder": "Code oder Link",
+      "codePlaceholder": "z. B. TS-000036",
       "open": "Öffnen",
       "close": "Schließen",
       "resolving": "Suche…",

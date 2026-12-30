@@ -2273,6 +2273,23 @@ describe('tyre set provider', () => {
     });
   });
 
+  it('WHEN searching the code printed on the label THEN the set id start is matched within the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('038AB8D5'));
+
+    const byCode = findMany.mock.calls.filter(([args]) =>
+      args.where.OR.some((clause: any) => clause.id),
+    );
+    expect(byCode.length).toBeGreaterThan(0);
+    for (const [{ where }] of byCode) {
+      expect(where.OR).toContainEqual({ id: { startsWith: '038ab8d5' } });
+      expect(where.tenant_id).toBe('tenant-a');
+    }
+  });
+
   it('scopes nested vehicle and customer filters to tenant_id and fails closed without sites', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     await provider(

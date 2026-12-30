@@ -15502,7 +15502,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Resolve a scanned label URL, set UUID or 8-character code */
+        /** Resolve a scanned label URL, set UUID, set number or 8-character code */
         get: operations["TyreStorageController_resolve"];
         put?: never;
         post?: never;
@@ -71035,7 +71035,7 @@ export interface operations {
     TyreStorageController_resolve: {
         parameters: {
             query: {
-                /** @description Label URL (any origin), tyre set UUID or 8-character code */
+                /** @description Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code */
                 code: string;
             };
             header?: never;
