@@ -488,6 +488,7 @@ export interface LockWorkshopRowsParams {
     | 'inventory_stocks';
   tenantId: string;
   ids: readonly string[];
+  /** For `workshop_tasks`: locks only tasks of an order at this site, and that order's row after all of them. */
   siteId?: string;
 }
 
@@ -512,7 +513,24 @@ export async function lockWorkshopRows(
         AND order_row.site_id = ${siteId}
         AND task.id IN (${Prisma.join(sortedIds)})
       ORDER BY task.id
-      FOR UPDATE
+      FOR UPDATE OF task
+    `;
+    // The callers read the order status and the sibling tasks under this lock. All tasks come first: a mechanic action
+    // or billing that holds a later task goes on to lock the order row.
+    // eslint-disable-next-line no-restricted-syntax -- line mutations share the global task/line/reservation lock order.
+    await tx.$queryRaw`
+      SELECT order_row.id
+      FROM workshop_orders AS order_row
+      WHERE order_row.tenant_id = ${tenantId}
+        AND order_row.site_id = ${siteId}
+        AND order_row.id IN (
+          SELECT task.workshop_order_id
+          FROM workshop_tasks AS task
+          WHERE task.tenant_id = ${tenantId}
+            AND task.id IN (${Prisma.join(sortedIds)})
+        )
+      ORDER BY order_row.id
+      FOR UPDATE OF order_row
     `;
     return;
   }

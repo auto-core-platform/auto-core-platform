@@ -80,8 +80,9 @@ describe('workshop line total cap (AUT-2495)', () => {
         items: [{ qty: 1, unitPrice: 3_000_000 }],
       }),
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
-    // Every task of the order is locked before the sum is read, so parallel saves cannot pass the cap together.
-    expect(queryRaw).toHaveBeenCalledTimes(1);
+    // Every task of the order, then the order row, is locked before the sum is read, so parallel saves cannot pass the
+    // cap together.
+    expect(queryRaw).toHaveBeenCalledTimes(2);
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
