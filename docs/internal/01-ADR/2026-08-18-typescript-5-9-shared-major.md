@@ -17,7 +17,8 @@ tags:
 ## Status
 
 **Accepted** — 2026-08-18 (original 5.9 pin)  
-**Amended** — 2026-08-25 (TypeScript 7 side-by-side migration)
+**Amended** — 2026-08-25 (TypeScript 7 side-by-side migration)  
+**Amended** — 2026-12-30 (compiler updated to TypeScript 7.1)
 
 ## Context
 
@@ -26,6 +27,8 @@ tags:
 TypeScript **7.0** ships a native Go compiler (`tsc` 7.x) but removes the programmatic compiler API that `typescript-eslint`, `ts-node`, and Nest bootstrap scripts still require. A naive Dependabot bump to `typescript@7` therefore breaks lint, OpenAPI generation, and CI.
 
 Microsoft’s recommended interim approach is to run **TypeScript 7 for compilation** and keep a **TypeScript 6 API shim** for ecosystem tools until TS 7.1 exposes a stable programmatic API ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)).
+
+TypeScript **7.1** (2026-12-17) ships a new programmatic API under separate entry points (`typescript/sync`, `typescript/async`, `typescript/ast`). It does not replace the TS 6 API that our tools import from `typescript`, and `typescript-eslint` 8.79 (`typescript <6.1.0`) and `ts-jest` 29.4 (`<7`) still require it. `typescript-eslint` supports 7.1 only through an experimental backend and needs TS 6 installed next to it. The shim therefore stays.
 
 ## Decision Drivers
 
@@ -40,7 +43,7 @@ Adopt Microsoft’s side-by-side layout at the workspace root:
 
 | Package | npm alias | Role |
 |---------|-----------|------|
-| `@typescript/native` | `npm:typescript@~7.0.2` | **Primary compiler** — `tsc` on PATH is 7.0.2 |
+| `@typescript/native` | `npm:typescript@~7.1.2` | **Primary compiler** — the build and type check scripts call its `bin/tsc` |
 | `typescript` | `npm:@typescript/typescript6@^6.0.2` | **Tooling shim** — satisfies `typescript-eslint`, `ts-node`, `ts-jest` peers; exposes `tsc6` |
 
 **Build commands**
@@ -56,6 +59,12 @@ Adopt Microsoft’s side-by-side layout at the workspace root:
 **TS 7 config hygiene**
 
 * Remove deprecated `baseUrl` from `tsconfig` paths (TS 7); paths remain relative to the config file.
+
+**TS 7.1 update (2026-12-30)**
+
+* Neither app needed a code or config change. 7.1 is stricter about type parameters in distributive conditional types and has new DOM types; both apps have 0 errors.
+* `apps/core-api` emits the same JavaScript as with 7.0.2, including decorator metadata.
+* Number of checkers for `apps/core-web`: with the `t()` signatures from PR #4210, `--checkers 1` stays the best value. One, two and four checkers take about the same time (28–30 s) and need 2.2, 2.7 and 3.1 GB.
 
 Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this shim layout.
 
@@ -80,20 +89,20 @@ Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this 
 
 ### Negative
 
-- Two TypeScript packages in the tree until TS 7.1 stabilizes the programmatic API.
+- Two TypeScript packages in the tree until the tools support the new TS 7 API.
 - `nest build` is replaced by direct `tsc` emit — Nest CLI watch/dev still bundles its own TS 5.9 for scaffolding only.
 - Agents and docs must distinguish `tsc` (7) vs `tsc6` (6 shim).
 
 ### Neutral
 
-- Patch/minor updates within `~7.0.2` and `^6.0.2` ranges remain allowed.
-- Revisit when `typescript-eslint` documents first-class TS 7 support (tracked: [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)).
+- Patch/minor updates within `~7.1.2` and `^6.0.2` ranges remain allowed.
+- Revisit when `typescript-eslint` works without TS 6 (tracked: [typescript-eslint#13496](https://github.com/typescript-eslint/typescript-eslint/issues/13496)) and `ts-jest` accepts TS 7.
 
 ## Alternatives Considered
 
 | Option | Pros | Cons |
 |--------|------|------|
-| TS 7 compile + TS 6 shim (chosen) | Official migration path; lint/tests keep working | Dual package until 7.1 API |
+| TS 7 compile + TS 6 shim (chosen) | Official migration path; lint/tests keep working | Dual package until the tools use the TS 7 API |
 | Pin both apps to TS 5.9 | Smallest change | Misses TS 7; Nest/eslint already diverged from 5.9 |
 | Force `typescript@7` everywhere | Single dependency | Breaks eslint, ts-node, ts-jest (PR #393) |
 
@@ -113,7 +122,7 @@ Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this 
 **Risk Mitigation**:
 
 - Run full PR Build Check workflow locally: lint, `tsc` build, unit tests, OpenAPI contract.
-- Keep Dependabot `ignore` on `typescript` semver-major until TS 7.1 ecosystem lands.
+- Keep Dependabot `ignore` on `typescript` semver-major until the tools support TS 7.
 
 ### Reversibility
 
@@ -128,8 +137,9 @@ Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this 
 ## References
 
 - [TypeScript 7.0 announcement — side-by-side with TS 6](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/#running-side-by-side-with-typescript-6.0)
+- [TypeScript 7.1 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/)
 - PR #393 (closed — naive TS 7 bump)
-- `typescript-eslint` TS 7 tracking: [#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)
+- `typescript-eslint` TS 7 tracking: [#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940) (closed), [#13457](https://github.com/typescript-eslint/typescript-eslint/issues/13457) (7.1, closed), [#13496](https://github.com/typescript-eslint/typescript-eslint/issues/13496) (removing the TS 6 dependency)
 
 ---
 
