@@ -7,6 +7,10 @@ export function prepareRowKey(item: Pick<TyrePrepareItem, 'workshopOrderId' | 't
   return `${item.workshopOrderId}:${item.tyreSetId}`
 }
 
+export function shelfReturnKey(entry: { tyreSetId: string }): string {
+  return `return:${entry.tyreSetId}`
+}
+
 /** "Regal · Fach", or the placeholder when the set has no bin. */
 export function formatPrepareBin(item: Pick<TyrePrepareItem, 'locationCode' | 'binLabel'>, emDash: string): string {
   return [item.locationCode, item.binLabel].filter(Boolean).join(' · ') || emDash

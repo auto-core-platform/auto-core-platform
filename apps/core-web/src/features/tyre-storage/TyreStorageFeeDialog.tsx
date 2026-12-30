@@ -12,7 +12,8 @@ import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { getErrorMessage } from '@/lib/error-utils'
-import { formatCurrency } from '@/lib/format'
+
+import { useStorageFeeAmountLabel } from './StorageFeeOption'
 
 /** AUT-4159: put a forgotten or new-season storage fee on an open order, without a new check-in. */
 export function TyreStorageFeeDialog({ tyreSet, onClose }: { tyreSet: TyreSet; onClose: () => void }) {
@@ -21,7 +22,7 @@ export function TyreStorageFeeDialog({ tyreSet, onClose }: { tyreSet: TyreSet; o
   const billFee = useBillTyreStorageFee()
   const [orderId, setOrderId] = useState('')
   const reason = orderId ? null : t('tyreStorage.fee.orderReason')
-  const cents = settings?.storageFeeCents
+  const amount = useStorageFeeAmountLabel(orderId, settings?.storageFeeCents)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -43,7 +44,7 @@ export function TyreStorageFeeDialog({ tyreSet, onClose }: { tyreSet: TyreSet; o
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             {tyreSet.label} · {tyreSet.number}
-            {cents == null ? null : ` · ${formatCurrency(cents / 100)}`}
+            {amount === null ? null : ` · ${amount}`}
           </p>
           <div className="space-y-2">
             <Label htmlFor="tyre-fee-order" className={REQUIRED_LABEL_CLASS}>{t('tyreStorage.fee.order')}</Label>

@@ -46,6 +46,12 @@ async function mockOrder(
   )
 }
 
+/** The menu that holds the documents: "Belege", on a phone "⋯". */
+async function openDocuments(page: Page, common = deCommon) {
+  const isPhone = page.viewportSize()!.width < 640
+  await new RecordPagePOM(page).header.getByRole('button', { name: isPhone ? common.peek.moreActions : common.recordPage.documents, exact: true }).click()
+}
+
 for (const { name, width, height } of SIZES) {
   for (const { language, sales, documents } of LOCALES) {
     test(`WHEN "${documents}" opens at ${name} px (${language}) THEN the QR code with its S: number is shown and fits`, async ({
@@ -61,7 +67,7 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       const card = page.getByTestId('sales-order-barcode')
       await expect(card).toHaveCount(0)
-      await page.getByRole('button', { name: documents, exact: true }).click()
+      await openDocuments(page, language === 'de' ? deCommon : enCommon)
       await expect(card).toBeVisible()
       await expect(card.getByText(sales.orders.detail.scannerCode)).toBeVisible()
       const image = card.getByRole('img', { name: SCANNER_NUMBER })
@@ -106,9 +112,9 @@ test('WHEN the pick list is chosen in the print menu at 375 px THEN its PDF down
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
   const recordPage = new RecordPagePOM(page)
-  await page.getByRole('button', { name: deCommon.recordPage.documents, exact: true }).click()
+  await openDocuments(page)
 
-  const menu = page.getByRole('menu')
+  const menu = page.getByRole('menu').getByRole('group', { name: deCommon.recordPage.documents })
   await expect(menu.getByRole('menuitem')).toHaveText([
     deSales.orders.detail.print.pickList,
     deSales.orders.detail.print.deliveryNote,

@@ -29,7 +29,7 @@ Small parts sales need no customer record. On the new order page, tick **Walk-in
 
 ## Invoicing someone else
 
-If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it with its address below the title under **Bill to**. Change it there with **Change**, or via Ctrl+K with **Change recipient**, until there is an invoice; **Customer** is the first entry there. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
+If the car or the customer has a different bill-to stored (leasing company, firm), a new sales order takes it over like a workshop order does. The detail page shows it with its address below the title under **Bill to**; on a phone, **More** opens the address. Change it there with **Change**, or via Ctrl+K with **Change recipient**, until there is an invoice; **Customer** is the first entry there. Payment terms, blocks and the credit limit apply to the recipient. The invoice draft also shows **for** with the name of the ordering customer.
 
 ## Work without a vehicle
 
@@ -46,7 +46,7 @@ A sales order has no mechanic planning and no time tracking. The import of open 
     **+ New order** opens `/sales-orders/new`. Search the customer. Add at least one line from inventory (description, qty, unit price, tax). Save fails with **Please add at least one item** if the grid is empty. **Create order** saves; for a quote the button says **Create quote**. Gross stays empty while the VAT is not settled yet; the reason is shown below it.
   </Step>
   <Step title="Work the draft">
-    Customer, vehicle and **Bill to** with the billing address stand below the title; **Change** opens all three. The lines follow, with **Add line** at their end. Ordered parts, invoice, down payments, notes and tasks stand to the right on a wide screen, otherwise below. Auto-save applies on complex documents. **⋯** on a line changes its VAT rate, puts picked parts back, and **Remove line item** removes the line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
+    Customer, vehicle and **Bill to** with the billing address stand below the title; **Change** opens all three. On a phone, **More** opens the address and **Change**. The lines follow, with **Add line** at their end. Ordered parts, invoice, down payments, notes and tasks stand to the right on a wide screen, otherwise below. Auto-save applies on complex documents. **⋯** on a line changes its VAT rate, puts picked parts back, and **Remove line item** removes the line at once; **Undo** in the message brings it back for a few seconds. For picked parts the page asks first, because they go back to their bin. You cannot edit after **INVOICED**.
   </Step>
   <Step title="Create the invoice draft">
     Bottom-right **Create Invoice**, then confirm. If that is not possible yet, the reason is shown there. **Cancel order** is at the status, **Delete** and **Reset picking** are in the **⋯** menu at the top right. From **DRAFT**, this confirms the sales order and creates a linked draft. From later statuses, it creates the linked draft without issuing it. The draft editor opens at `/sales/invoices/:id/edit`.
@@ -112,7 +112,7 @@ When a part is missing or on its way, the bar offers **Invoice in-stock only** (
 
 ## Printing documents
 
-On the order, **Documents** (also in Ctrl+K) offers three PDFs and, below them, the order's **Scanner code** as a QR code:
+On the order, **Documents** (on a phone in the **⋯** menu, also in Ctrl+K) offers three PDFs and, below them, the order's **Scanner code** as a QR code:
 
 - **Pick list**: bin, part, quantity and scanner code, sorted by bin.
 - **Delivery note**: without prices.

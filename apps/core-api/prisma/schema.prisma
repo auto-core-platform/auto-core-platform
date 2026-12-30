@@ -9312,7 +9312,7 @@ model TyreSetEvent {
   @@map("tyre_set_events")
 }
 
-/// AUT-1137 "Morgen vorbereiten": tick follows the order, not a day; kept out of the TyreSetEvent ledger.
+/// AUT-1137 "Morgen vorbereiten": tick follows the order (a later day reopens it, AUT-4198); kept out of the TyreSetEvent ledger.
 model TyreSetPreparation {
   id                    String        @id @default(uuid())
   tenant_id             String
@@ -9325,8 +9325,12 @@ model TyreSetPreparation {
   workshop_order        WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   prepared_by_user_id   String
   prepared_at           DateTime
+  /// AUT-4198: the order's start when the wheels were fetched; a later start means they go back.
+  prepared_for_start_at DateTime?
   unprepared_at         DateTime?
   unprepared_by_user_id String?
+  /// AUT-4198: set when the wheels were confirmed back on the shelf.
+  returned_at           DateTime?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 

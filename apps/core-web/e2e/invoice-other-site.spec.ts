@@ -79,6 +79,7 @@ for (const viewport of [
     await expect(invoicePage.mainAction).toHaveAttribute('data-action-id', 'invoice.switchSite')
     await invoicePage.expectNotOffered('invoice.recordTransfer')
     await expect(new InvoicePaymentPOM(page).card).toHaveCount(0)
+    if (viewport.width === 375) await invoicePage.showAllFacts()
     await expect(page.getByRole('link', { name: 'WO-2026-0031' })).toBeVisible()
     await expectNoPageScroll(page)
     expect(siteBoundReads).toEqual([])

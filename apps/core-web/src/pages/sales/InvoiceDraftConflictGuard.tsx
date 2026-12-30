@@ -14,7 +14,7 @@ function ConflictNotice({ invoiceId, onReload }: { invoiceId: string; onReload: 
     <div
       role="alert"
       data-testid="invoice-draft-conflict"
-      className="sticky top-2 z-20 mx-auto mb-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive bg-card p-4 shadow-sm"
+      className="sticky top-14 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive bg-card p-4 shadow-sm"
     >
       <div className="min-w-0 text-sm">
         <p className="font-semibold text-destructive">

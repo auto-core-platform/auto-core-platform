@@ -65,9 +65,9 @@ const LAYOUT = {
     summary: 'max-md:min-w-min max-md:flex-1',
     action: 'max-md:w-auto md:shrink-0 max-md:[&_:is(a,button)]:h-auto max-md:[&_:is(a,button)]:min-h-11 max-md:[&_:is(a,button)]:whitespace-normal',
     // A long reason must not push the amount aside.
-    reason: 'max-md:max-w-48',
+    reason: 'max-w-sm max-md:max-w-48',
     // The label above the amount: beside a button there is no width for both.
-    total: 'max-md:flex-col max-md:gap-0',
+    total: 'max-md:flex-col max-md:gap-0 max-sm:*:self-start',
   },
 }
 type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]

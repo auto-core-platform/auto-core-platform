@@ -89,8 +89,11 @@ test('WHEN the EU supply is picked on a phone draft THEN VAT is zero and the VIE
 
   await expect(card.getByRole('status')).toHaveText(TEXT.viesWarning)
   await expect(card.getByText(TEXT.proofTask)).toBeVisible()
-  const vat = page.getByText(deSales.invoices.draft.taxVat, { exact: true }).locator('xpath=following-sibling::*[1]')
-  await expect(vat).toContainText('0,00')
+  // A phone shows only gross in the bar: without VAT it is the net amount.
+  const gross = page.getByTestId('document-total-gross')
+  await expect(gross).toBeVisible()
+  await expect(gross).toContainText(/€\s100,00/)
+  await expect(page.getByTestId('document-total-tax')).toContainText(/€\s0,00/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   // Tall enough that the bottom navigation does not cover the lower part of the card.
   await page.setViewportSize({ width: 375, height: 1400 })

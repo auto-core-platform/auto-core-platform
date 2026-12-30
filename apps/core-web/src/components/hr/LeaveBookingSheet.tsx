@@ -490,7 +490,7 @@ function LeaveBookingForm({
       <SickInterruptionOffer state={interruption} />
 
       <LeaveYearSplitHint startOn={formState.startOn} endOn={formState.endOn} />
-      <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} />
+      <MissingHolidaysHint startOn={formState.startOn} endOn={formState.endOn} previewYear={previewState.preview?.missingHolidayYear} />
       <LeavePlannedOrdersHint name={employeeName} state={planned} />
 
       <div className='space-y-2'>

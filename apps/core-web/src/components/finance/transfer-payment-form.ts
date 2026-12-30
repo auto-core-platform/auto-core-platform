@@ -10,7 +10,7 @@ const MAX_AMOUNT_CENTS = 9_999_999_999
 const EURO_SIGN = /^€|€$/g
 
 /** Cents of a typed amount ("1.200,00", "€ 100", "60.5"), or null when the format is not recognised. */
-function readAmountCents(input: string): number | null {
+export function readAmountCents(input: string): number | null {
   const cents = parseEuroToCents(input.trim().replace(EURO_SIGN, ''))
   return cents === null || cents > MAX_AMOUNT_CENTS ? null : cents
 }

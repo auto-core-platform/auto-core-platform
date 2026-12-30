@@ -13,8 +13,8 @@ import { deSales } from '@/test/de-sales'
 import { withCheckout, type SalesOrderMainActionKind } from './sales-order-main-action'
 import { summarizeTax } from './sales-order-tax'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
+import { SalesOrderLiveTotals, useSalesOrderMainAction } from './SalesOrderTotalsBar'
 import { useSalesOrderSteps } from './use-sales-order-steps'
-import { SalesOrderTotalsBar } from './SalesOrderTotalsBar'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' | 'ACCOUNTING' }))
@@ -133,37 +133,37 @@ function Palette() {
   )
 }
 
-/** Header, bar and dialog as the page puts them together; without "Kassieren" the next step is `step`. */
+/** Frame and dialog as the page puts them together; without "Kassieren" the next step is `step`. */
 function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKind }) {
   const checkout = useSalesOrderCheckout(order, false)
   const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
   const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
   const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, busy: false, advancing: false, ...invoicing })
+  const mainAction = useSalesOrderMainAction(order, {
+    next, checkout, ...invoicing, supply: { kind: 'available' }, preparedOrderId: null,
+    openDownPaymentId: null, confirming: false, linesBlock: null, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
+  })
   return (
     <>
-      <RecordPage back={{ to: '/sales-orders', label: 'back' }} title="SO" statusLabel="Status" actions={actions}>lines</RecordPage>
-      <SalesOrderTotalsBar
-        order={order}
-        totals={{ summary: summarizeTax([{ net: 36, rate: 20 }]), subtotal: 36, discount: 0 }}
-        actions={{
-          next, checkout, ...invoicing, supply: { kind: 'available' }, outstanding: 'none', preparedOrderId: null,
-          openDownPaymentId: null, confirming: false, linesBlock: null, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
-        }}
-      />
+      <RecordPage back={{ to: '/sales-orders', label: 'back' }} title="SO" statusLabel="Status" actions={actions} mainAction={mainAction} totals="live">
+        <SalesOrderLiveTotals order={order} totals={{ summary: summarizeTax([{ net: 36, rate: 20 }]), subtotal: 36, discount: 0 }} outstanding="none" />
+      </RecordPage>
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />
     </>
   )
 }
 
 function renderPage(order: object = baseOrder, step: SalesOrderMainActionKind = 'createInvoice') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <Page order={order as SalesOrder} step={step} />
         <Palette />
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return client
 }
 
 const checkoutButton = () => screen.findByRole('button', { name: action })
@@ -346,9 +346,13 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
   ])('is not offered %s', async (_case, role, summary) => {
     auth.role = role
     server.summary = { ...server.summary, ...summary }
-    renderPage()
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    const client = renderPage()
+    await waitFor(() => {
+      expect(calls.length).toBeGreaterThan(0)
+      expect(client.isFetching()).toBe(0)
+    })
     expect(screen.queryByRole('button', { name: action })).toBeNull()
+    expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice }) !== null).toBe(role !== 'ACCOUNTING')
   })
 
   it('is offered in Cmd+K and opens the same dialog', async () => {

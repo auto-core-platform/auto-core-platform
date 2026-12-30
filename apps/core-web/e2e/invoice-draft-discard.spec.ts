@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { draftTitlePattern, openInvoiceDraft } from './utils/invoice-draft'
+import { heightOf } from './utils/height-of'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { trackErrors } from './utils/track-errors'
@@ -45,8 +47,12 @@ for (const locale of ['de', 'en'] as const) {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}/create-invoice`), (route) => route.fulfill(json(next, 201)))
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${next.id}`), (route) => route.fulfill(json(next)))
 
-    const discard = page.getByRole('button', { name: copy.invoices.draft.discard })
-    expect((await discard.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    const recordPage = new RecordPagePOM(page)
+    const discard = await recordPage.step('invoice.discardDraft')
+    await expect(discard).toHaveText(copy.invoices.draft.discard)
+    await expect(discard).toHaveClass(/text-destructive/)
+    await expect(page.getByRole('menuitem').last()).toHaveAttribute('data-action-id', 'invoice.discardDraft')
+    await expect.poll(heightOf(discard)).toBeGreaterThanOrEqual(44)
     await discard.click()
     await testInfo.attach(`invoice-draft-discard-confirm-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
     await confirmDiscard(page, copy)
@@ -54,14 +60,14 @@ for (const locale of ['de', 'en'] as const) {
     await expect(page).toHaveURL(new RegExp(`/sales-orders/${order.id}$`))
     await expect(page.getByText(copy.invoices.draft.discarded)).toBeVisible()
     expect(calls).toHaveLength(1)
-    const createInvoice = page.getByRole('button', { name: copy.orders.detail.createInvoice })
+    const createInvoice = await recordPage.step('salesOrder.createInvoice')
     await expect(createInvoice).toBeEnabled()
     await testInfo.attach(`invoice-draft-discard-order-free-${locale}-375`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 
     await createInvoice.click()
     await page.getByRole('alertdialog').getByRole('button', { name: copy.orders.detail.createInvoice }).click()
 
-    await expect(page.getByRole('heading', { name: draftTitlePattern(copy, next.draft_number) })).toBeVisible()
+    await expect(page.getByRole('heading', { name: draftTitlePattern(next.draft_number) })).toBeVisible()
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-draft-discard-new-draft-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -69,17 +75,16 @@ for (const locale of ['de', 'en'] as const) {
 
 test('WHEN the discard fails THEN the draft stays open with an error', async ({ page }, testInfo) => {
   const draft = createMockInvoiceDraft({ id: 'inv-draft-3316-error' })
-  const { copy } = await openInvoiceDraft(page, 'de', draft)
+  await openInvoiceDraft(page, 'de', draft)
   const calls = await mockDiscard(page, draft.id, 409)
 
-  await page.getByRole('button', { name: copy.invoices.draft.discard }).click()
+  await new RecordPagePOM(page).run('invoice.discardDraft')
   await confirmDiscard(page, deSales)
 
   await expect.poll(() => calls.length).toBe(1)
   await expect(page.getByText(deErrors.codes.HTTP_409)).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/sales/invoices/${draft.id}/edit$`))
-  await page.waitForTimeout(600) // the toast slides in by CSS transition
-  await testInfo.attach('invoice-draft-discard-error-de', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('invoice-draft-discard-error-de', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
 })
 
 test('WHEN a draft is open THEN Cmd+K offers the discard', async ({ page }, testInfo) => {
@@ -127,9 +132,9 @@ test('WHEN a sales draft row menu is used in the list THEN the draft is discarde
 
 test('WHEN ACCOUNTING opens a draft THEN there is no discard', async ({ page }, testInfo) => {
   await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'ACCOUNTING'))
-  const { copy, problems } = await openInvoiceDraft(page, 'de', createMockInvoiceDraft({ id: 'inv-draft-3316-read' }))
+  const { problems } = await openInvoiceDraft(page, 'de', createMockInvoiceDraft({ id: 'inv-draft-3316-read' }))
 
-  await expect(page.getByRole('button', { name: copy.invoices.draft.discard })).toHaveCount(0)
+  await new RecordPagePOM(page).expectOnlyOffered(['invoice.preview'])
   expect(problems).toEqual([])
   await testInfo.attach('invoice-draft-discard-accounting-hidden-de', { body: await page.screenshot(), contentType: 'image/png' })
 })

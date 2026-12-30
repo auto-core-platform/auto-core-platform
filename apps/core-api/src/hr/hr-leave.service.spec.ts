@@ -812,6 +812,7 @@ describe('HrLeaveService', () => {
       mockWorkdayService.countChargeable.mockResolvedValue({
         minutes: 4320,
         workdays: 8,
+        missingHolidayYear: null,
       });
     });
 
@@ -837,8 +838,29 @@ describe('HrLeaveService', () => {
             accruedMinutes: null,
           },
         ],
+        missingHolidayYear: null,
       });
       expect(mockPrisma.employeeLeaveBalance.upsert).not.toHaveBeenCalled();
+    });
+
+    it('AUT-4225: reports the year without holidays, also for the own preview', async () => {
+      mockIdentityService.resolveMe.mockResolvedValue({
+        id: 'emp-2',
+        annual_leave_minutes: 12000,
+        hired_on: null,
+      });
+      mockWorkdayService.countChargeable.mockResolvedValue({
+        minutes: 4320,
+        workdays: 8,
+        missingHolidayYear: 2026,
+      });
+
+      const result = await service.previewLeave({
+        startOn: query.startOn,
+        endOn: query.endOn,
+      });
+
+      expect(result.missingHolidayYear).toBe(2026);
     });
 
     it('AUT-3104: leaves the edited booking out of the booked total, within the tenant', async () => {

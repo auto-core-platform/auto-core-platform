@@ -57,6 +57,8 @@ export class TyreSwapService {
   ): Promise<string> {
     const { workshopOrderId, odometer, locationId, binLabel, rimType } = dto;
     const { note, wheels, weightClass, billStorageFee } = dto;
+    const { confirmOccupiedBin } = dto;
+    const { confirmSeasonMismatch } = dto;
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
@@ -79,6 +81,8 @@ export class TyreSwapService {
         wheels,
         weightClass,
         billStorageFee,
+        confirmOccupiedBin,
+        confirmSeasonMismatch,
       },
       scope,
       idempotency,
@@ -101,6 +105,8 @@ export class TyreSwapService {
       | 'wheels'
       | 'weightClass'
       | 'billStorageFee'
+      | 'confirmOccupiedBin'
+      | 'confirmSeasonMismatch'
     >,
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
@@ -243,6 +249,8 @@ function swapIdempotency(
     ...dto,
     confirmOtherSet: undefined,
     confirmOtherOwner: undefined,
+    confirmOccupiedBin: undefined,
+    confirmSeasonMismatch: undefined,
   };
   return key && userId
     ? { key, hash: hashTyreSetCreateRequest(request, userId, siteId) }

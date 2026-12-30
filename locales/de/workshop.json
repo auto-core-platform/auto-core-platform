@@ -166,6 +166,13 @@
     "pendingPhoto": "Bitte warten Sie, bis die Reifenfotos hochgeladen sind.",
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
     "includeSpare": "Reserverad erfassen",
+    "wheelCount": {
+      "label": "Anzahl Räder",
+      "option": "{{value}} Räder",
+      "axle": "Welche Achse",
+      "front": "Vorne",
+      "rear": "Hinten"
+    },
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadRequired": "Profiltiefe angeben",
     "treadNotNumber": "Zahl eingeben, z. B. 6,5",
@@ -241,7 +248,12 @@
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
     "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
-    "changeDetails": "ändern"
+    "changeDetails": "ändern",
+    "seasonMismatch": {
+      "title": "Saison weicht ab",
+      "useSet": "Als {{season}} speichern",
+      "keep": "Rad-Saison behalten"
+    }
   },
   "board": {
     "title": "Werkstattboard",

@@ -302,7 +302,11 @@ describe('HrLeaveRecalcService', () => {
     );
     const recalcResult = await realRecalc.recalculateActiveLeaves();
 
-    expect(preview).toEqual({ minutes: 5 * 540, workdays: 5 });
+    expect(preview).toEqual({
+      minutes: 5 * 540,
+      workdays: 5,
+      missingHolidayYear: 2027,
+    });
     expect(bookingMinutes).toBe(5 * 540);
     expect(recalcResult).toEqual({
       recalculatedLeaves: 0,

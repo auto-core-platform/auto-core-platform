@@ -1193,6 +1193,8 @@
       "bin": "Lagerplatz: {{value}}",
       "location": "Lagerort: {{value}}",
       "storedSince": "Eingelagert seit: {{value}}",
+      "preparedSince": "Bereitgestellt seit: {{value}}",
+      "returnedToShelf": "Zurückgestellt: {{value}}",
       "checkedOutAt": "Ausgelagert am: {{value}}",
       "disposedAt": "Entsorgt am: {{value}}",
       "plannedSwap": "Geplanter Wechsel: {{value}}",
@@ -1226,7 +1228,8 @@
         "STEEL": "Stahlfelge",
         "ALLOY": "Alufelge",
         "UNKNOWN": "nicht angegeben"
-      }
+      },
+      "seasonMismatch": "Abweichende Saison – {{wheels}}"
     },
     "printTag": {
       "number": "Nr.: {{value}}",
@@ -1243,7 +1246,8 @@
         "FL": "VL",
         "FR": "VR",
         "RL": "HL",
-        "RR": "HR"
+        "RR": "HR",
+        "SPARE": "Reserve"
       },
       "wheel": "Rad {{index}}/{{total}}",
       "qrAlt": "QR-Code zum Reifensatz"
@@ -1339,6 +1343,13 @@
       "urgentCount": "{{count}} dringend",
       "cmdMark": "Als bereitgestellt markieren",
       "cmdUnmark": "Bereitstellung zurücknehmen",
+      "returnTitle": "Zurück ins Regal ({{count}})",
+      "returnDone": "Erledigt",
+      "returnCancelled": "Storniert",
+      "returnMoved": "Verschoben",
+      "returnFinished": "Abgeschlossen",
+      "returnSaved": "Zurückgestellt",
+      "cmdReturned": "Zurück ins Regal erledigt",
       "columns": {
         "time": "Zeit",
         "bay": "Platz",
@@ -1459,11 +1470,28 @@
       "submit": "Verrechnen",
       "orderReason": "Bitte einen Auftrag wählen.",
       "billed": "Gebühr verrechnet",
-      "failed": "Gebühr nicht verrechnet"
+      "failed": "Gebühr nicht verrechnet",
+      "amountNet": "{{net}} netto",
+      "amountGross": "{{gross}} inkl. MwSt. ({{net}} netto)",
+      "line": {
+        "task": "Reifeneinlagerung",
+        "description": "Einlagerung {{wheels}}",
+        "withPeriod": "{{text}}, {{period}}",
+        "wheels": {
+          "SUMMER": "Sommerräder",
+          "WINTER": "Winterräder",
+          "ALL_SEASON": "Ganzjahresräder"
+        },
+        "period": {
+          "S": "Sommer {{year}}",
+          "W": "Winter {{year}}/{{next}}"
+        }
+      }
     },
     "binOccupancy": {
       "occupied": "Belegt durch {{occupants}}",
       "confirm": "Trotzdem belegen",
+      "takenTitle": "Fach belegt",
       "suggest": "Nächstes freies Fach: {{bin}}",
       "loadFailed": "Fachbelegung konnte nicht geladen werden."
     },
@@ -1587,6 +1615,23 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "elsewhere": {
+      "noneHere": "Kein Treffer in {{site}}.",
+      "single": "1 Satz in {{site}}: {{set}}",
+      "many_one": "{{count}} Satz an anderen Standorten:",
+      "many_other": "{{count}} Sätze an anderen Standorten:",
+      "more_one": "+{{count}} weiterer",
+      "more_other": "+{{count}} weitere"
+    },
+    "notFound": {
+      "title": "Diesen Reifensatz gibt es nicht (mehr)",
+      "otherSite": "Dieser Satz liegt in {{site}}",
+      "back": "Zum Reifenlager"
+    },
+    "axle": {
+      "front": "VA {{value}}",
+      "rear": "HA {{value}}"
     }
   },
   "unit": {

@@ -6,9 +6,9 @@ import type { Customer } from '../api/types'
 import type { DiscountType } from '@/api/types'
 import { hasDateOutOfRange } from '@/lib/invoice-date-plausibility'
 import { dueBeforeInvoiceDate } from '@/lib/invoice-due-date'
-import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import { discountError, discountToSend, type DraftDiscount } from '@/lib/invoice-discount'
-import { centsToMoney, computeMoneyTotals, lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
+import { draftLineNet, draftMoneyTotals } from '@/lib/invoice-draft-money'
+import { centsToMoney, roundMoney } from '@/lib/money'
 import { DEFAULT_INVOICE_TAX_RATES, invoiceLineHasError, invoiceTotalIsNegative } from '@/lib/invoice-line-validation'
 
 export interface InvoiceEditorItem {
@@ -38,39 +38,14 @@ export interface InvoiceEditorItem {
     >
 }
 
-/** Discount of one draft line in money; 0 for lines without a stored discount. */
-export function invoiceEditorLineDiscount(item: InvoiceEditorItem): number {
-    return calculateDiscountAmount(
-        item.quantity * item.unit_price || 0,
-        item.line_discount_type,
-        parseDiscountValue(item.line_discount_value),
-    )
-}
-
-function toMoneyLine(item: InvoiceEditorItem) {
-    // A line with unreadable input counts as 0 until it is fixed.
-    return {
-        id: item.tempId,
-        quantity: item.quantity || 0,
-        unitPrice: item.unit_price || 0,
-        grossUnitPrice: item.gross_unit_price,
-        taxRate: item.tax_rate,
-        discountType: item.line_discount_type,
-        discountValue: parseDiscountValue(item.line_discount_value),
-    }
-}
-
 /** The net of all lines after their own discounts: what the discount on the whole invoice is taken from. */
 function invoiceEditorSubtotal(items: InvoiceEditorItem[]): number {
-    return roundMoney(items.reduce((sum, item) => sum + roundMoney(lineNetBeforeGlobalDiscount(toMoneyLine(item))), 0))
+    return roundMoney(items.reduce((sum, item) => sum + draftLineNet(item), 0))
 }
 
 /** Draft totals, rounded as the server saves them. */
 function draftTotals(items: InvoiceEditorItem[], discount: DraftDiscount | null) {
-    const totals = computeMoneyTotals(
-        items.map(toMoneyLine),
-        discount ? { type: discount.type, value: parseDiscountValue(discount.value) } : undefined,
-    )
+    const totals = draftMoneyTotals(items, discount)
     const subtotal = invoiceEditorSubtotal(items)
     const net = centsToMoney(totals.netCents)
     return {
@@ -78,6 +53,7 @@ function draftTotals(items: InvoiceEditorItem[], discount: DraftDiscount | null)
         discountTotal: roundMoney(subtotal - net),
         net,
         taxTotal: centsToMoney(totals.taxCents),
+        taxes: totals.buckets.map(({ rate, taxCents }) => ({ rate, tax: centsToMoney(taxCents) })),
         total: centsToMoney(totals.grossCents),
     }
 }
@@ -111,8 +87,8 @@ function supplyRangeReversed(from: Date | null, to: Date | null): boolean {
     return Boolean(from && to && to < from)
 }
 
-function linesValid({ items, allowedTaxRates }: InvoiceDraftState): boolean {
-    return items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items)
+function linesValid({ items, allowedTaxRates, globalDiscount }: InvoiceDraftState): boolean {
+    return items.length > 0 && items.every(i => !invoiceLineHasError(i, allowedTaxRates)) && !invoiceTotalIsNegative(items, globalDiscount)
 }
 
 /** True when the draft may be issued. */

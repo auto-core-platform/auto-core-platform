@@ -83,6 +83,7 @@ async function mockSwapOrder(page: Page, { sets, details = {}, fail, occupiedBin
       const taken = url.searchParams.get('binLabel') === occupiedBin
       return json({ occupants: taken ? [{ id: 'other', number: 'TS-000028' }] : [], suggestedBinLabel: occupiedBin ? 'A4' : '' })
     }
+    if (path === `/api/workshop/orders/${ORDER_ID}/vat-rates`) return json({ PART: '20.00', LABOR: '20.00', FEE: '20.00' })
     if (path === '/api/tyre-sets/settings') return json({ storageFeeCents: feeCents ?? null, storageFeeCurrentPeriod: 'current' })
     const detailId = method === 'GET' ? /^\/api\/tyre-sets\/([0-9a-f-]{36})$/.exec(path)?.[1] : undefined
     if (detailId) return json(details[detailId] ?? sets.find((set) => set.id === detailId))

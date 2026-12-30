@@ -18,6 +18,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { useIsBelowWidth } from '@/hooks/use-mobile'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { creditNoteDisplayTitle } from './credit-note-title'
 import { creditNoteStatusLabel } from './credit-note-status-label'
@@ -105,6 +106,10 @@ function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNot
   const draftSteps = useCreditNoteDraftSteps(creditNote, draftActions, name)
   const work = useCreditNoteWork(creditNote, invoiceQuery, access, name)
   const reason = canEditDraft ? null : longReasonCard(creditNote, t('columns.reason'))
+  const phone = useIsBelowWidth(640)
+  // With their keys both keep what is typed when the phone is turned.
+  const details = canEditDraft ? <CreditNoteDetailsCard key="details" draft={draft} invoiceDate={invoiceDate} /> : null
+  const lines = <CreditNoteLines key="lines" creditNote={creditNote} originalInvoice={invoice} draft={draft} canEditDraft={canEditDraft} />
   const cards = [reason, ...work.cards, eInvoiceCard(creditNote)].filter(Boolean)
 
   return (
@@ -121,8 +126,7 @@ function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNot
         sideLabel={t('creditNotes.detail.creditInfo')}
         side={cards.length > 0 ? <>{cards}</> : null}
       >
-        {canEditDraft ? <CreditNoteDetailsCard draft={draft} invoiceDate={invoiceDate} /> : null}
-        <CreditNoteLines creditNote={creditNote} originalInvoice={invoice} draft={draft} canEditDraft={canEditDraft} />
+        {phone ? [lines, details] : [details, lines]}
       </RecordPage>
       <FinalizeDialog
         open={canEditDraft && draftActions.finalizeOpen}

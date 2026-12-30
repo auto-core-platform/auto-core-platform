@@ -174,7 +174,8 @@ function compareFractions(a: Fraction, b: Fraction): number {
 /** The whole document discount in units; 0 when there is none to give. */
 function documentDiscountUnits(subtotal: bigint, global: MoneyGlobalDiscount | undefined): bigint {
   if (!global?.type || global.value === null || global.value === undefined || subtotal <= 0n) return 0n
-  if (global.type === 'PERCENTAGE') return percentOfUnits(subtotal, global.value)
+  // As for a line: over 100 % cannot be saved, so while it is typed it counts as 100 %.
+  if (global.type === 'PERCENTAGE') return percentOfUnits(subtotal, Math.min(global.value, 100))
   const flat = toUnits(global.value)
   return flat < subtotal ? flat : subtotal
 }

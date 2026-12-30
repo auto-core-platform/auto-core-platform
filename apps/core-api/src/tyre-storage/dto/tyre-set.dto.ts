@@ -91,7 +91,11 @@ export class CreateTyreSetDto {
   @IsEnum(TyreSeason)
   season!: TyreSeason;
 
-  @ApiPropertyOptional({ default: 4 })
+  @ApiPropertyOptional({
+    default: 4,
+    description:
+      'With `wheels`: must equal their number, which is also the default.',
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -160,6 +164,14 @@ export class CreateTyreSetDto {
   wheels?: CreateTyreWheelDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
+
+  @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
     description: 'Weight class for the readings; defaults to UP_TO_3500_KG.',
   })
@@ -185,6 +197,14 @@ export class CreateTyreSetDto {
   @IsOptional()
   @IsBoolean()
   billStorageFee?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }
 
 export class UpdateTyreSetDto {
@@ -267,6 +287,16 @@ export class UpdateTyreSetDto {
 }
 
 export class TyreSetLocationActionDto {
+  @ApiPropertyOptional({
+    description:
+      'CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(6)
+  tyreCount?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -311,6 +341,14 @@ export class TyreSetLocationActionDto {
   @ValidateNested({ each: true })
   @Type(() => CreateTyreWheelDto)
   wheels?: CreateTyreWheelDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Stores `wheels` although one of them has another season than the set.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmSeasonMismatch?: boolean;
 
   @ApiPropertyOptional({
     enum: TyreVehicleWeightClass,
@@ -364,6 +402,14 @@ export class TyreSetLocationActionDto {
   @IsOptional()
   @IsBoolean()
   confirmOtherOwner?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  confirmOccupiedBin?: boolean;
 }
 
 export class BillTyreStorageFeeDto {
@@ -535,6 +581,23 @@ export class TyreSetResponseDto {
       'A fee billed now is due: for the current stay of a stored set, else for a check-in today.',
   })
   storageFeeOpen?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    description:
+      'The wheels of this stored set have stood at the staging place since then (AUT-4198).',
+  })
+  preparedSince?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'Set detail only: when the wheels were last put back on the shelf.',
+  })
+  returnedToShelfAt?: string | null;
 
   @ApiPropertyOptional({ type: [TyreSetEventResponseDto] })
   events?: TyreSetEventResponseDto[];
