@@ -88,7 +88,7 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing, onReus
     onSave: save,
     initial: prefill,
     season: draft.season || undefined,
-    seasonRecord: existing?.latestMeasurement ?? undefined,
+    seasonRecord: existing?.latestMeasurement,
     seasonAskedElsewhere: true,
     collapseDetails: Boolean(prefill),
     hideDiscard: true,

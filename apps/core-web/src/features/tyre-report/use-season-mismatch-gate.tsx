@@ -12,7 +12,7 @@ type Answer = 'keep' | 'set'
  * The form gives every wheel the set's season. A wheel that was recorded with another one is asked about before the
  * save: keep its season, or store it with the set's.
  */
-export function useSeasonMismatchGate(form: RefObject<HTMLFormElement | null>, recorded: Recorded | undefined) {
+export function useSeasonMismatchGate(form: RefObject<HTMLFormElement | null>, recorded: Recorded | null | undefined) {
   const { t } = useTranslation(['workshop', 'common'])
   const answer = useRef<Answer | null>(null)
   const [asked, setAsked] = useState<{ wheels: ReturnType<typeof otherSeasonWheels>; season: Payload['wheels'][number]['season'] } | null>(null)
