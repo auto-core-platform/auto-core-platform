@@ -17,6 +17,7 @@ const planner = {
   bays: [BAY],
   openings: [1, 2, 3, 4, 5].map((weekday) => ({ weekday, isClosed: false, openTime: '08:00', closeTime: '16:00' })),
   holidays: [],
+  mechanicDays: [{ mechanicId: FREE.id, date: DATE, freeMinutes: 480, orderCount: 0 }],
   employeesAway: [{ employeeId: SICK.id, name: SICK.name, startOn: DATE, endOn: '2026-12-08', leaveId: 'leave-1' }],
   bookings: [
     createMockPlannerBooking({
@@ -293,4 +294,57 @@ test.describe('AUT-2413: planner card menu on a touch tablet', () => {
     await testInfo.attach('planner-card-menu-touch-de-768', { body: await page.screenshot(), contentType: 'image/png' })
     expect(problems.filter((entry) => !entry.includes('502'))).toEqual([])
   })
+})
+
+test('AUT-4124: WHEN the order goes to a mechanic booked at that time THEN the planner asks, names the mechanic and can undo', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const problems: string[] = []
+  page.on('console', (msg) => msg.type() === 'error' && problems.push(`console: ${msg.text()}`))
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('response', (res) => res.status() >= 400 && problems.push(`http ${res.status()}: ${res.url()}`))
+  const base = planner.bookings[0]!
+  const data = {
+    ...planner,
+    employeesAway: [],
+    bookings: [
+      base,
+      {
+        ...base,
+        orderId: 'order-mech-2',
+        orderNumber: 'WO-2026-0011',
+        mechanicId: FREE.id,
+        mechanicName: FREE.name,
+        scheduledStartAt: '2026-12-07T07:00:00.000Z',
+        scheduledEndAt: '2026-12-07T10:00:00.000Z',
+      },
+    ],
+  }
+  const assigns = await setup(page, 200, data)
+  await openMenu(page)
+
+  const option = page.getByTestId(`planner-mechanic-option-${FREE.id}`)
+  await expect(option).toContainText('belegt 08:00–11:00')
+  await option.click()
+
+  const dialog = page.getByTestId('planner-busy-mechanic-dialog')
+  await expect(dialog).toContainText('Lukas Hofer ist am 07.12.2026 schon belegt')
+  await expect(dialog).toContainText('WO-2026-0011')
+  expect(assigns).toEqual([])
+  const confirm = dialog.getByRole('button', { name: 'Trotzdem zuweisen' })
+  await expect.poll(async () => Math.round((await confirm.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await testInfo.attach('planner-menu-booked-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await confirm.click()
+  await expect.poll(() => assigns).toEqual([{ orderId: ORDER_ID, mechanicId: FREE.id, expectedMechanicId: SICK.id }])
+  await expect(page.getByText('Lukas Hofer zugewiesen')).toBeVisible()
+  await testInfo.attach('planner-menu-assigned-undo-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await page.getByRole('button', { name: 'Rückgängig' }).click()
+  await expect.poll(() => assigns[1]).toEqual({ orderId: ORDER_ID, mechanicId: SICK.id, expectedMechanicId: FREE.id })
+  // The page must stay usable once the menu and the dialog are gone.
+  await page.getByTestId(`planner-booking-menu-${ORDER_ID}`).click()
+  await expect(option).toBeVisible()
+  await expect(page).toHaveURL(/\/workshop\/planner/)
+  expect(problems).toEqual([])
 })

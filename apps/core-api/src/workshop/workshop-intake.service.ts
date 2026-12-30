@@ -1,9 +1,15 @@
 import { loadExceptedCustomerIds } from '../customer/customer-block-exception.helpers.js';
 import type { CustomerBlockSubject } from '../customer/customer-block.helpers.js';
 import { findTaskIdsWithPickerlChecklist } from './workshop-pickerl.helpers.js';
+import {
+  loadBayRequirement,
+  type BayRequirement,
+  type RequirementTask,
+} from './workshop-planner.bay-requirement.js';
 import { loadWorkshopOrderVatRates } from './workshop-order-vat-rates.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
+import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
@@ -34,6 +40,7 @@ import { buildPayerProposal } from './workshop-payer-proposal.js';
 import { normalizeWorkshopOrder } from './workshop-order.helpers.js';
 import {
   computeWorkshopLaborSummary,
+  runningStartsByTask,
   sumTrackedHoursByTask,
 } from './workshop-labor-summary.helpers.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
@@ -53,9 +60,14 @@ import {
   generateNextWorkshopOrderNumber,
   type WorkshopIntakeServices,
 } from './workshop-intake.helpers.js';
+import { loadCancelledByName } from './workshop-order-cancelled-by.js';
+import { executeReopenCancelledOrder } from './workshop-order-reopen.helpers.js';
 import { findSimilarIntakeHits } from './workshop-search-suggestions.js';
+import { executeGetPartyChangeStatus } from './workshop-order-party-change.helpers.js';
 import { loadIntakeValueChanges } from './workshop-intake-values-history.helpers.js';
+import { loadOrderHistory } from './workshop-order-history.helpers.js';
 import { findLastKnownOdometer } from './workshop-odometer.helpers.js';
+import { findVehicleOpenOrders } from './workshop-vehicle-open-orders.helpers.js';
 import {
   executePickList,
   type PickListParams,
@@ -66,6 +78,7 @@ import {
 } from './workshop-pick-approval.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
   loadOrderApprovalLimitCheck,
@@ -87,6 +100,8 @@ export class WorkshopIntakeService {
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
+  private readonly vehicleDocuments?: VehicleDocumentService;
+  private readonly outbox?: NotificationOutboxService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -102,6 +117,8 @@ export class WorkshopIntakeService {
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
+    @Optional() vehicleDocuments?: VehicleDocumentService,
+    @Optional() outbox?: NotificationOutboxService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -116,6 +133,8 @@ export class WorkshopIntakeService {
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
+    this.vehicleDocuments = vehicleDocuments;
+    this.outbox = outbox;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -132,6 +151,8 @@ export class WorkshopIntakeService {
       defaultLocations: this.defaultLocations,
       estimateSignatures: this.estimateSignatures,
       bookingNotifications: this.bookingNotifications,
+      vehicleDocuments: this.vehicleDocuments,
+      outbox: this.outbox,
     };
   }
 
@@ -220,8 +241,27 @@ export class WorkshopIntakeService {
     return findLastKnownOdometer(services.prisma, tenantId, siteId, vehicleId);
   }
 
+  async vehicleOpenOrders(vehicleId: string) {
+    const services = this.getServices();
+    const tenantId = await services.tenantContext.getTenantId();
+    const siteId = await services.siteContext.getSiteId();
+    return findVehicleOpenOrders(
+      services.prisma,
+      { tenantId, siteId, vehicleId },
+      () => services.siteContext.listAuthorizedSiteIds(),
+    );
+  }
+
   async intakeChanges(id: string) {
     return loadIntakeValueChanges(this.getServices(), id);
+  }
+
+  async history(id: string) {
+    return loadOrderHistory(this.getServices(), id);
+  }
+
+  async partyChangeStatus(id: string) {
+    return executeGetPartyChangeStatus(this.getServices(), id);
   }
 
   async vatRates(id: string) {
@@ -254,6 +294,7 @@ export class WorkshopIntakeService {
       approvalLimitCheck,
       block_exception_customer_ids,
       pick_approval,
+      bayRequirement,
     } = await this.withDetailExtras(order);
     return {
       ...order,
@@ -261,6 +302,7 @@ export class WorkshopIntakeService {
       legacy_ids,
       approvalLimitCheck,
       pick_approval,
+      ...(bayRequirement && { bayRequirement }),
       labor_summary: computeWorkshopLaborSummary(tasks),
       ready_email_notice,
       block_exception_customer_ids,
@@ -277,9 +319,10 @@ export class WorkshopIntakeService {
       id: string;
       site_id?: string | null;
       approval_limit_cents?: number | null;
+      cancelled_by?: string | null;
       payer_approval_date?: Date | null;
       payer_approval_limit_cents?: number | null;
-      tasks?: Array<{ id: string; is_pickerl?: boolean }>;
+      tasks?: Array<{ id: string } & RequirementTask>;
       customer?: CustomerBlockSubject | null;
       bill_to_customer?: CustomerBlockSubject | null;
     },
@@ -291,9 +334,12 @@ export class WorkshopIntakeService {
       pick_approval: PickApproval | null;
       legacy_ids: LegacyId[];
       block_exception_customer_ids: string[];
+      bayRequirement?: BayRequirement;
+      cancelledByName: string | null;
       tasks: Array<
         NonNullable<T['tasks']>[number] & {
           trackedHours: number;
+          runningStartedAt: string[];
           has_pickerl_checklist: boolean;
         }
       >;
@@ -307,16 +353,15 @@ export class WorkshopIntakeService {
       { tenantId, entityType: ImportEntityType.OPEN_WORKSHOP_ORDER },
       [{ id: order.id }],
     );
-    const trackedHours = sumTrackedHoursByTask(
-      await services.prisma.laborEntry.findMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_task_id: { in: orderTasks.map((task) => task.id) },
-          ended_at: { not: null },
-        },
-        select: { workshop_task_id: true, started_at: true, ended_at: true },
-      }),
-    );
+    const laborEntries = await services.prisma.laborEntry.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_id: { in: orderTasks.map((task) => task.id) },
+      },
+      select: { workshop_task_id: true, started_at: true, ended_at: true },
+    });
+    const trackedHours = sumTrackedHoursByTask(laborEntries);
+    const runningStarts = runningStartsByTask(laborEntries);
     const withChecklist = await findTaskIdsWithPickerlChecklist(
       services.prisma,
       tenantId,
@@ -335,9 +380,20 @@ export class WorkshopIntakeService {
           order.id,
         )
       : null;
+    const bayRequirement = await loadBayRequirement(
+      services.prisma,
+      tenantId,
+      orderTasks,
+    );
     return {
       ...order,
+      ...(bayRequirement && { bayRequirement }),
       approvalLimitCheck,
+      cancelledByName: await loadCancelledByName(
+        services.prisma,
+        tenantId,
+        order.cancelled_by,
+      ),
       pick_approval: pickApprovals?.get(order.id) ?? null,
       block_exception_customer_ids: await loadExceptedCustomerIds(
         services.prisma,
@@ -348,6 +404,7 @@ export class WorkshopIntakeService {
       tasks: orderTasks.map((task) => ({
         ...task,
         trackedHours: trackedHours.get(task.id) ?? 0,
+        runningStartedAt: runningStarts.get(task.id) ?? [],
         has_pickerl_checklist: withChecklist.has(task.id),
       })),
     };
@@ -382,13 +439,25 @@ export class WorkshopIntakeService {
   }
 
   /** AUT-1159: SCHEDULED or INTAKE order without started work; writes `workshop_order.cancelled.v1`. */
-  async cancelOrder(id: string, dto?: CancelWorkshopOrderDto) {
+  async cancelOrder(id: string, dto?: Partial<CancelWorkshopOrderDto>) {
     const cancelled = await executeCancelWorkshopOrder(
       this.getServices(),
       id,
       dto,
     );
     return this.withDetailExtras(normalizeWorkshopOrder(cancelled));
+  }
+
+  /** AUT-4028: takes a cancellation back and names what could not be restored. */
+  async reopenCancelledOrder(id: string) {
+    const { order, conflicts } = await executeReopenCancelledOrder(
+      this.getServices(),
+      id,
+    );
+    return {
+      order: await this.withDetailExtras(normalizeWorkshopOrder(order)),
+      conflicts,
+    };
   }
 
   /** AUT-3202: ends a started order with a reason, billing nothing or the clocked time. */

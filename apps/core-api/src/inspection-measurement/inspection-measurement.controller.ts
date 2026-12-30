@@ -8,6 +8,7 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -15,6 +16,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { ApplyMeasurementImportDto } from './dto/apply-measurement-import.dto.js';
 import {
@@ -27,6 +29,7 @@ import { PreviewMeasurementImportDto } from './dto/preview-measurement-import.dt
 import { InspectionMeasurementService } from './inspection-measurement.service.js';
 
 @ApiTags('workshop-orders')
+@UseGuards(PermissionGuard)
 @Controller('workshop-orders')
 export class InspectionMeasurementController {
   constructor(

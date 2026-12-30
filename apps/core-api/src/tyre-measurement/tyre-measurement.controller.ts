@@ -9,7 +9,9 @@ import {
   Res,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -37,6 +39,7 @@ import { TyreStorageMediaService } from './tyre-storage-media.service.js';
 
 @ApiTags('tyre-measurements')
 @MechanicAccessible()
+@UseGuards(PermissionGuard)
 @Controller()
 export class TyreMeasurementController {
   constructor(

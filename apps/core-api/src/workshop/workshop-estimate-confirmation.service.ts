@@ -15,6 +15,7 @@ import { NotificationOutboxService } from '../notifications/notification-outbox.
 import { renderEstimateApprovalConfirmedEmail } from '../notifications/templates/customer-email-templates.js';
 import { wakeUpAfterCommit } from './workshop-estimate-email-queue.js';
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
+import { selectEstimate } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
 import { isCustomerEstimateSendEnabled } from './workshop-estimate.constants.js';
 import {
@@ -72,6 +73,7 @@ export class WorkshopEstimateConfirmationService {
       select: {
         version: true,
         snapshot: true,
+        declined_task_ids: true,
         legal_entity_id: true,
         estimate: {
           select: {
@@ -114,7 +116,9 @@ export class WorkshopEstimateConfirmationService {
       senderName: snapshot.seller.name,
       estimateNumber: version.estimate.estimate_number,
       version: version.version,
-      totalGross: snapshot.totals.total_gross,
+      // AUT-3886: a partial approval confirms the approved part, not the sent total.
+      totalGross: selectEstimate(snapshot, version.declined_task_ids).totals
+        .total_gross,
       approvedAt: input.approvedAt,
       documentLocale,
       greeting: buildEmailGreeting(recipient.customer, documentLocale),

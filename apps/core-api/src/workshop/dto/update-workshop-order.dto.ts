@@ -1,7 +1,10 @@
 import { AllowPastStartField } from './allow-past-start.decorator.js';
 import { BringTimeFieldsDto } from './bring-time.fields.js';
+import { KEY_TAG_MAX_LENGTH } from '../workshop-key-tag.js';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
@@ -25,6 +28,35 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @IsOptional()
   reportedIssue?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4030: corrects the customer; refused once signed, sent or invoiced.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4030: corrects the vehicle; refused once signed, sent or invoiced.',
+  })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsUUID()
+  vehicleId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description: 'Open orders of the new vehicle the user was warned about.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  confirmedOpenOrderIds?: string[];
 
   @ApiPropertyOptional()
   @IsString()
@@ -70,6 +102,17 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsString()
   @MaxLength(40)
   callbackPhone?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    maxLength: KEY_TAG_MAX_LENGTH,
+    description: 'Key tag number or hook (AUT-4041); null or blank clears it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(KEY_TAG_MAX_LENGTH)
+  keyTag?: string | null;
 
   @ApiPropertyOptional({
     nullable: true,

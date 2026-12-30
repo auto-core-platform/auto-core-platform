@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NotFoundException } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { LocationType } from '@prisma/client';
+import { LocationType, Prisma } from '@prisma/client';
 import { inventoryTermWhere } from '../inventory/inventory-search-where.js';
 
 describe('CatalogService Search (Mocked)', () => {
@@ -353,7 +353,7 @@ describe('CatalogService Search (Mocked)', () => {
       expect.objectContaining({
         where: expect.objectContaining({
           tenant_id: 'test-tenant-id',
-          OR: expect.arrayContaining([inventoryTermWhere(query)]),
+          OR: expect.arrayContaining([{ AND: [inventoryTermWhere(query)] }]),
         }),
       }),
     );
@@ -504,8 +504,16 @@ describe('CatalogService Search (Mocked)', () => {
         retail_price: 10,
         brand: null,
         stocks: [
-          { quantity_on_hand: 2, location: { code: 'A-01' } },
-          { quantity_on_hand: 3, location: { code: 'B-01' } },
+          {
+            quantity_on_hand: new Prisma.Decimal(2),
+            quantity_reserved: new Prisma.Decimal(2),
+            location: { code: 'A-01', type: 'bin', deletedAt: null },
+          },
+          {
+            quantity_on_hand: new Prisma.Decimal(3),
+            quantity_reserved: new Prisma.Decimal(1),
+            location: { code: 'B-01', type: 'bin', deletedAt: null },
+          },
         ],
       },
       {
@@ -544,6 +552,7 @@ describe('CatalogService Search (Mocked)', () => {
       expect.objectContaining({
         id: 'cat-1',
         quantityOnHand: 5,
+        quantityFree: 2,
         binLocation: 'A-01',
         brand: null,
       }),
@@ -598,10 +607,15 @@ describe('CatalogService Search (Mocked)', () => {
 
     await service.search('0986.494-123', 'mock-order-id');
 
-    const where = mockPrisma.catalogItem.findMany.mock.calls[0][0].where;
+    // Exact hits are read first, then the word matches.
+    const [exact, words] = mockPrisma.catalogItem.findMany.mock.calls.map(
+      (call) => call[0].where,
+    );
+    expect(exact.tenant_id).toBe('test-tenant-id');
+    const where = words;
     expect(where.tenant_id).toBe('test-tenant-id');
     expect(where.OR).toEqual([
-      inventoryTermWhere('0986.494-123'),
+      { AND: [inventoryTermWhere('0986.494-123')] },
       { ean: '0986.494-123' },
       { oem_normalized: { has: '0986494123' } },
     ]);

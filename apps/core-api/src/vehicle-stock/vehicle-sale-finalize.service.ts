@@ -274,9 +274,12 @@ export class VehicleSaleFinalizeService {
   private async storeSigningFacts(
     tx: Prisma.TransactionClient,
     tenantId: string,
-    { sale, persistedSiteId }: LockedSale,
+    { sale, persistedSiteId, lines }: LockedSale,
   ): Promise<void> {
-    const facts = await freezeKaufvertragSigningFacts(tx, tenantId, sale);
+    const facts = await freezeKaufvertragSigningFacts(tx, tenantId, {
+      ...sale,
+      lines,
+    });
     await tx.vehicleSale.updateMany({
       where: { id: sale.id, tenant_id: tenantId, site_id: persistedSiteId },
       data: { kaufvertrag_signing_facts: facts },

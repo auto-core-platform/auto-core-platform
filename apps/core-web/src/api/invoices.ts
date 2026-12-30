@@ -5,6 +5,7 @@ import { i18n } from '@/lib/i18n'
 import { recallConfirmation, withRecallBillingConfirmation } from '@/features/workshop/recall-billing'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
+import { invalidateOrderWarrantyClaims } from './warranty-claims'
 import type { CreateDraftInvoiceResponse, DiscountType, Invoice } from './types'
 import { workshopKeys } from './workshop'
 
@@ -23,6 +24,8 @@ export interface UpdateInvoiceDiscountPayload {
   globalDiscountType?: DiscountType | null
   globalDiscountValue?: number | null
   lineItems?: UpdateInvoiceDiscountLine[]
+  /** AUT-4064: agreed final price; the server computes the invoice discount. */
+  targetGross?: number
 }
 
 /** AUT-2023: the draft call may carry the advisor's reason for invoicing without an approved estimate. */
@@ -58,6 +61,7 @@ export function useCreateDraftInvoice(afterCreate?: (created: CreateDraftInvoice
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+      invalidateOrderWarrantyClaims(queryClient, orderId)
     },
   })
 }
@@ -160,6 +164,7 @@ export function useIssueInvoice() {
           queryKey: workshopKeys.order(invoice.workshop_order_id),
         })
         queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+        invalidateOrderWarrantyClaims(queryClient, invoice.workshop_order_id)
       }
     },
   })
@@ -173,7 +178,10 @@ function invalidateWorkshopInvoiceDraft(
   queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(invoiceId) })
   queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
   queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
-  if (orderId) queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+  if (orderId) {
+    queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+    invalidateOrderWarrantyClaims(queryClient, orderId)
+  }
 }
 
 /** AUT-2422: replaces the lines of a workshop draft by the current billable lines of its order. */
@@ -235,6 +243,8 @@ export async function generateAndDownloadInvoicePdf(
   options?: {
     onPoll?: (attempt: number) => void
     signal?: AbortSignal
+    /** AUT-3324: only read; generation is requested when the PDF is missing. */
+    readFirst?: boolean
   },
 ): Promise<Blob> {
   return generateAndDownloadPdfBlob({

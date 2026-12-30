@@ -34,7 +34,8 @@ export function buildDepotFilter(
     })),
   });
   const label = labelLookup ? parseTyreSetResolveInput(filter) : null;
-  if (label) {
+  // Set numbers are matched exactly above, independent of the label flag.
+  if (label && label.kind !== 'number') {
     conditions.push(
       label.kind === 'id'
         ? { id: label.id }

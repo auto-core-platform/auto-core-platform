@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -15,19 +15,21 @@ import { PlannerAwayBar } from '@/components/workshop/planner/PlannerAwayBar'
 import { PlannerOnlineRequestBar } from '@/components/workshop/planner/PlannerOnlineRequestBar'
 import { PlannerBookingSearch } from '@/components/workshop/planner/PlannerBookingSearch'
 import { onlineRequestsOutsideGrid } from '@/features/workshop/planner/online-requests-outside-grid'
-import { findPlannerBookingMatches } from '@/features/workshop/planner/planner-booking-search'
+import { usePlannerBookingSearch } from '@/features/workshop/planner/usePlannerBookingSearch'
 import { PlannerUnassignedBar, type PlannerUnassignedOrder } from '@/components/workshop/planner/PlannerUnassignedBar'
 import { PlannerOverlapNotice } from '@/components/workshop/planner/PlannerOverlapNotice'
-import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
+import { PlannerAffectedFocusContext, PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from '@/components/workshop/planner/planner-pending-moves'
 import { PlannerExtendContext, type PlannerExtendHandler } from '@/components/workshop/planner/planner-extend'
 import { PlannerRescheduleNoticeDialog } from '@/components/workshop/planner/PlannerRescheduleNoticeDialog'
 import { PlannerMoveAppointmentProvider } from '@/components/workshop/planner/PlannerMoveAppointmentProvider'
+import { PlannerCancelAppointmentProvider } from '@/components/workshop/planner/PlannerCancelAppointmentProvider'
 import { PlannerRescheduleNoticeContext } from '@/components/workshop/planner/planner-reschedule-notice'
 import { PlannerCreateSheet } from '@/components/workshop/planner/PlannerCreateSheet'
 import { PlannerOutsideHoursDialog } from '@/components/workshop/planner/PlannerOutsideHoursDialog'
 import { PlannerLoadError } from '@/components/workshop/planner/PlannerLoadError'
 import { PlannerEmptyState } from '@/components/workshop/planner/PlannerEmptyState'
 import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
+import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
@@ -83,6 +85,7 @@ type WorkshopPlannerPageViewProps = {
   setRowMode: (mode: PlannerRowMode) => void
   showDay: (date: string) => void
   anchorDate: string
+  queryRange: { from: string; to: string }
   shiftAnchor: (days: number) => void
   setAnchorDate: (date: string) => void
   pendingMoves: ReadonlySet<string>
@@ -95,6 +98,7 @@ type WorkshopPlannerPageViewProps = {
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   employeesAway: components['schemas']['PlannerEmployeeAwayDto'][]
+  mechanicDays: components['schemas']['PlannerMechanicDayDto'][]
   onlineRequests: components['schemas']['PlannerOnlineRequestDto'][]
   unassignedOrders: PlannerUnassignedOrder[]
   unassignedTotal: number
@@ -127,6 +131,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     setRowMode,
     showDay,
     anchorDate,
+    queryRange,
     shiftAnchor,
     setAnchorDate,
     pendingMoves,
@@ -139,6 +144,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     holidays,
     bookings,
     employeesAway,
+    mechanicDays,
     onlineRequests,
     unassignedOrders,
     unassignedTotal,
@@ -157,20 +163,13 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     setCreatePrefill(null)
     setCreateOpen(true)
   }, [setCreatePrefill, setCreateOpen])
-  const [searchQuery, setSearchQuery] = useState('')
   const away = usePlannerAway(
     bookings,
     employeesAway,
     visibleDatesFor(viewMode, anchorDate, weekDates),
     plannerTimezone,
   )
-  // Search only what the board renders: the "nur betroffene" filter hides bookings.
-  const matches = useMemo(
-    () => findPlannerBookingMatches(away.visibleBookings, searchQuery),
-    [away.visibleBookings, searchQuery],
-  )
-  const matchIds = useMemo(() => matches.map((booking) => booking.orderId), [matches])
-  const highlighted = useMemo(() => new Set(matchIds), [matchIds])
+  const search = usePlannerBookingSearch({ bookings, range: queryRange, anchorDate, timezone: plannerTimezone })
 
   return (
     <div className="space-y-6">
@@ -180,7 +179,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         description={subtitle}
         actions={
           <>
-            <PlannerBookingSearch value={searchQuery} onChange={setSearchQuery} matchIds={matchIds} />
+            <PlannerBookingSearch search={search} timezone={plannerTimezone} />
             <PlannerDateNav
               anchorDate={anchorDate}
               viewMode={viewMode}
@@ -190,6 +189,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
+            <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
               label={t('planner.page.createOrder')}
@@ -235,28 +235,32 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               setCreateOpen(true)
             }}
           />
-          <PlannerHighlightContext.Provider value={highlighted}>
-            <WorkshopPlannerBoard
-              showDay={showDay}
-              viewMode={viewMode}
-              rowMode={rowMode}
-              anchorDate={anchorDate}
-              pendingMoves={pendingMoves}
-              extendBooking={extendBooking}
-              bays={bays}
-              openings={openings}
-              holidays={holidays}
-              bookings={bookings}
-              employeesAway={employeesAway}
-              onlineRequests={onlineRequests}
-              plannerTimezone={plannerTimezone}
-              weekDates={weekDates}
-              daySlots={daySlots}
-              dayHours={dayHours}
-              createSheet={createSheet}
-              drag={drag}
-              away={away}
-            />
+          <PlannerHighlightContext.Provider value={search.highlighted}>
+            <PlannerMechanicContext.Provider
+              value={{ bookings, employeesAway, mechanicDays, timezone: plannerTimezone }}
+            >
+              <WorkshopPlannerBoard
+                showDay={showDay}
+                viewMode={viewMode}
+                rowMode={rowMode}
+                anchorDate={anchorDate}
+                pendingMoves={pendingMoves}
+                extendBooking={extendBooking}
+                bays={bays}
+                openings={openings}
+                holidays={holidays}
+                bookings={bookings}
+                employeesAway={employeesAway}
+                onlineRequests={onlineRequests}
+                plannerTimezone={plannerTimezone}
+                weekDates={weekDates}
+                daySlots={daySlots}
+                dayHours={dayHours}
+                createSheet={createSheet}
+                drag={drag}
+                away={away}
+              />
+            </PlannerMechanicContext.Provider>
           </PlannerHighlightContext.Provider>
         </>
       )}
@@ -334,17 +338,21 @@ function PlannerBoardProviders({
   pendingMoves,
   extendBooking,
   awayOrderIds,
+  focusedOrderIds,
   children,
 }: {
   pendingMoves: ReadonlySet<string>
   extendBooking?: PlannerExtendHandler
   awayOrderIds: ReadonlySet<string>
+  focusedOrderIds: ReadonlySet<string> | null
   children: ReactNode
 }) {
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
       <PlannerExtendContext.Provider value={extendBooking}>
-        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>{children}</PlannerAwayOrdersContext.Provider>
+        <PlannerAwayOrdersContext.Provider value={awayOrderIds}>
+          <PlannerAffectedFocusContext.Provider value={focusedOrderIds}>{children}</PlannerAffectedFocusContext.Provider>
+        </PlannerAwayOrdersContext.Provider>
       </PlannerExtendContext.Provider>
     </PlannerPendingMovesContext.Provider>
   )
@@ -380,10 +388,8 @@ function WorkshopPlannerBoard({
       pendingMoves={pendingMoves}
       extendBooking={extendBooking}
       awayOrderIds={away.affectedDayKeys}
+      focusedOrderIds={away.focusedIds}
     >
-      <PlannerMechanicContext.Provider
-        value={{ bookings, employeesAway, openings, holidays, timezone: plannerTimezone }}
-      >
       <div className="space-y-6">
       <PlannerOnlineRequestBar
         requests={onlineRequestsOutsideGrid(onlineRequests, bays, { viewMode, rowMode })}
@@ -419,7 +425,7 @@ function WorkshopPlannerBoard({
           weekDates={weekDates}
           openings={openings}
           holidays={holidays}
-          bookings={away.visibleBookings}
+          bookings={bookings}
           onlineRequests={onlineRequests}
           onDaySlotClick={createSheet.handleDaySlotClick}
           onWeekDayClick={createSheet.handleWeekDayClick}
@@ -431,7 +437,6 @@ function WorkshopPlannerBoard({
       <PlannerMoveMechanicPrompt conflict={drag.moveConflict} performReschedule={drag.performReschedule} onClose={drag.clearMoveConflict} />
       <PlannerOutsideHoursDialog drag={drag} timezone={plannerTimezone} />
       </div>
-      </PlannerMechanicContext.Provider>
     </PlannerBoardProviders>
   )
 }
@@ -441,7 +446,9 @@ export default function WorkshopPlannerPage() {
   return (
     <PlannerRescheduleNoticeContext.Provider value={page.rescheduleNotice.open}>
       <PlannerMoveAppointmentProvider>
-        <WorkshopPlannerPageContent {...page} />
+        <PlannerCancelAppointmentProvider>
+          <WorkshopPlannerPageContent {...page} />
+        </PlannerCancelAppointmentProvider>
       </PlannerMoveAppointmentProvider>
     </PlannerRescheduleNoticeContext.Provider>
   )

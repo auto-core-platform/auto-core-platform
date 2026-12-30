@@ -1,3 +1,7 @@
+import {
+  axleValue,
+  mergeAxleValues,
+} from '../../../tyre-storage/tyre-set-wheel-summary.js';
 import { Injectable } from '@nestjs/common';
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import type { CreateTyreWheelDto } from '../../../tyre-measurement/tyre-measurement.dto.js';
@@ -48,7 +52,8 @@ export class ScannerDepotWriteService {
     }
     const set = await this.read.findById(input.id, target);
     const location = await this.read.resolveStorage(code, target);
-    const dto = { locationId: location.id };
+    // The scanner cannot ask back; it stores into a shared bin as before.
+    const dto = { locationId: location.id, confirmOccupiedBin: true };
     if (set.status === 'IN_STORAGE') {
       await this.storage.move(set.id, dto);
     } else {
@@ -98,10 +103,13 @@ export class ScannerDepotWriteService {
     const dotCodes = DOT_POSITIONS.map(
       (_, index) => spec.dots[index] ?? set.dotCodes[index] ?? '',
     );
+    const brand = mergeAxleValues(spec.brand, set.brand);
+    const model = mergeAxleValues(spec.model, set.model);
+    const dimension = mergeAxleValues(spec.dimension, set.dimension);
     await this.storage.update(set.id, {
-      ...(spec.brand === undefined ? {} : { brand: spec.brand }),
-      ...(spec.model === undefined ? {} : { model: spec.model }),
-      ...(spec.dimension === undefined ? {} : { dimension: spec.dimension }),
+      ...(brand === undefined ? {} : { brand }),
+      ...(model === undefined ? {} : { model }),
+      ...(dimension === undefined ? {} : { dimension }),
       ...(spec.rimType === undefined ? {} : { rimType: spec.rimType }),
       ...(spec.dots.some((dot) => dot !== undefined) ? { dotCodes } : {}),
     });
@@ -130,9 +138,9 @@ function wheelOf(
     position: reading.position,
     treadMiddleMm: reading.profileDepth,
     season: set.season,
-    brand: set.brand,
-    model: set.model,
-    size: set.dimension,
+    brand: axleValue(set.brand, reading.position),
+    model: axleValue(set.model, reading.position),
+    size: axleValue(set.dimension, reading.position),
     dot: dot && isValidDot(dot, now) ? dot : null,
     damages: reading.damages,
   };

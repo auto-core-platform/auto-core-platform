@@ -19,7 +19,7 @@ import { PlannerBookingMenu } from './PlannerBookingMenu'
 import { PlannerBookingPeek } from './PlannerBookingPeek'
 import { PlannerMechanicContext } from './planner-mechanic-context'
 import { PlannerExtendContext, hasExtendTrigger } from './planner-extend'
-import { PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
+import { PlannerAffectedFocusContext, PlannerAwayOrdersContext, PlannerHighlightContext, PlannerPendingMovesContext } from './planner-pending-moves'
 import { PlannerTyreChip } from './PlannerTyreChip'
 import { isNoShow } from '@/features/workshop/no-show/no-show'
 import { useNowMinute } from '@/pages/workshop/useNowMinute'
@@ -260,9 +260,17 @@ function cardTone(booking: PlannerBooking, isMechanicAway: boolean, isConflict: 
   return 'border-border bg-card text-foreground'
 }
 
-/** AUT-4622: the work window stays on the card; the bring time is named below the car. */
+/** AUT-4622: the work window stays on the card; the bring time, or a waiting customer, is named below the car. */
 function BringNote({ booking, timezone }: { booking: PlannerBooking; timezone: string }) {
   const { t } = useTranslation('workshop')
+  // A waiting customer has no bring time of their own, so both share one line.
+  if (booking.customerWaits) {
+    return (
+      <p className="max-w-full truncate font-medium text-warning" data-testid={`planner-waits-${booking.orderId}`}>
+        {t('bringTime.waits')}
+      </p>
+    )
+  }
   if (!booking.bringAt) return null
   const sameDay = formatLocalDate(new Date(booking.bringAt), timezone) === formatLocalDate(new Date(booking.scheduledStartAt), timezone)
   const time = sameDay ? formatTimeInZone(booking.bringAt, timezone) : formatDateTime(booking.bringAt, { timeZone: timezone })
@@ -371,6 +379,21 @@ function overlayDragStyle(transform: Transform | null): React.CSSProperties | un
   return transform ? { transform: CSS.Translate.toString(transform) } : undefined
 }
 
+type AffectedFocus = 'affected' | 'other' | undefined
+
+/** Set only while the affected filter is on; the drag overlay keeps its normal look. */
+function useAffectedFocus(orderId: string, isDragging: boolean): AffectedFocus {
+  const focused = React.useContext(PlannerAffectedFocusContext)
+  if (!focused || isDragging) return undefined
+  return focused.has(orderId) ? 'affected' : 'other'
+}
+
+/** Shape cues, readable without colour: a heavy left bar for affected, a pale dashed fill for the rest (AUT-4138). */
+const AFFECTED_FOCUS_CLASS = {
+  affected: 'border-2 border-l-8 border-l-foreground',
+  other: 'border-dashed border-muted-foreground bg-muted opacity-70',
+}
+
 function blockClassName(opts: {
   booking: PlannerBooking
   isDragging: boolean
@@ -379,9 +402,10 @@ function blockClassName(opts: {
   isMechanicAway: boolean
   conflict: HoursConflict | null
   isHighlighted: boolean
+  focus: AffectedFocus
   week: PlannerBookingBlockProps['week']
 }) {
-  const { booking, isDragging, isDraggable, isActive, isMechanicAway, conflict, isHighlighted, week } = opts
+  const { booking, isDragging, isDraggable, isActive, isMechanicAway, conflict, isHighlighted, focus, week } = opts
   const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-26'
   return cn(
     'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
@@ -389,6 +413,7 @@ function blockClassName(opts: {
     isActive && 'touch-none',
     !isDragging && isActive && 'opacity-40',
     cardTone(booking, isMechanicAway, !!conflict),
+    focus && AFFECTED_FOCUS_CLASS[focus],
     isHighlighted && 'ring-2 ring-primary',
     isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
   )
@@ -501,6 +526,7 @@ export function PlannerBookingBlock({
   const hasMenu = React.useContext(PlannerMechanicContext) !== null
   const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
   const isMechanicAway = useIsMechanicAway(booking.orderId, week, date)
+  const focus = useAffectedFocus(booking.orderId, isDragging)
   const canExtend = React.useContext(PlannerExtendContext) !== undefined
   const reserveTrigger = shouldReserveTrigger(booking, { canExtend, week: !!week, isDragging })
   const lockedReason = useLockedRunningReason(booking, { isDragging, noDrag })
@@ -523,10 +549,11 @@ export function PlannerBookingBlock({
       data-testid={`planner-booking-${booking.orderId}`}
       data-order-id={booking.orderId}
       data-conflict={conflict ? 'true' : undefined}
+      data-affected-focus={focus}
       aria-busy={isMoving || undefined}
       title={lockedReason.title}
       onPointerDown={lockedReason.onPointerDown}
-      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, conflict, isHighlighted, week })}
+      className={blockClassName({ booking, isDragging, isDraggable, isActive: !!transform, isMechanicAway, conflict, isHighlighted, focus, week })}
       {...(isDraggable ? { ...listeners, ...attributes } : {})}
     >
       <BookingDetails booking={booking} timezone={timezone} isMoving={isMoving} isMechanicAway={isMechanicAway} conflict={conflict} week={week} date={date} reserveTrigger={reserveTrigger} showMenu={hasMenu && !isDragging} />

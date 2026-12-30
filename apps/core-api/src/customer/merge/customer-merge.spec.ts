@@ -184,6 +184,19 @@ describe('customer merge (AUT-2821)', () => {
     ]);
   });
 
+  it('leaves the collective invoice setting of the target alone (AUT-4526)', () => {
+    const source = customer({ id: 's', counter_collective_billing: true });
+    const target = customer({ id: 't', counter_collective_billing: false });
+
+    expect(
+      buildMergedCustomerData(
+        source,
+        target,
+        resolveFieldSources(source, target),
+      ),
+    ).not.toHaveProperty('counter_collective_billing');
+  });
+
   it('keeps the § 24 flag of either record (AUT-644)', () => {
     const flagged = customer({ id: 's', vat_flat_rate_farmer: true });
     const plain = customer({ id: 't', vat_flat_rate_farmer: false });
@@ -260,5 +273,43 @@ describe('customer merge (AUT-2821)', () => {
         privacy_objection: true,
       },
     });
+  });
+});
+
+describe('customer merge and vehicle files (AUT-3649)', () => {
+  it('moves the holder of a file, so it does not look like a previous one', async () => {
+    const updates: unknown[] = [];
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, model: string) => ({
+          findFirst: () => Promise.resolve(null),
+          findMany: () => Promise.resolve([]),
+          deleteMany: () => Promise.resolve({ count: 0 }),
+          updateMany: (args: unknown) => {
+            if (model === 'vehicleDocument') updates.push(args);
+            return Promise.resolve({ count: 0 });
+          },
+        }),
+      },
+    );
+
+    await moveCustomerRecords(
+      tx as never,
+      {
+        tenantId: 'tenant-1',
+        sourceId: 'source',
+        targetId: 'target',
+        fieldSources: {},
+        now: new Date(),
+      } as never,
+    );
+
+    expect(updates).toEqual([
+      {
+        where: { tenant_id: 'tenant-1', holder_customer_id: 'source' },
+        data: { holder_customer_id: 'target' },
+      },
+    ]);
   });
 });

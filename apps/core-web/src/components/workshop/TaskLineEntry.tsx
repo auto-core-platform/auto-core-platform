@@ -116,6 +116,10 @@ export function TaskLineEntry(props: Parameters<typeof useTaskLineEntry>[0]) {
               options={search.options}
               activeIndex={search.activeIndex}
               onPick={entry.pick}
+              onSearch={(value) => {
+                entry.type(value)
+                searchRef.current?.focus()
+              }}
               onRetry={search.retry}
             />
           )}

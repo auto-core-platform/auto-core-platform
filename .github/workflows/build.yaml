@@ -604,10 +604,12 @@ jobs:
 
       - name: Run unit tests in parallel
         # No Postgres service: no unit spec opens a database connection.
+        # A worker keeps memory of every file it ran. With two shards four of them outgrew the 16 GB runner, which then died
+        # or froze without a failing test. Above the limit Jest starts a fresh worker before the next file (AUT-4754).
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/auto_core_test
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/${{ strategy.job-total }} --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
+        run: npm test --workspace=core-api -- --ci --maxWorkers=4 --workerIdleMemoryLimit=2GB --cacheDirectory .jest-cache --shard=${{ matrix.shard }}/${{ strategy.job-total }} --testPathIgnorePatterns='document-branding-(pdf-parser|extraction-image-processor)\.spec\.ts$'
 
       - name: Run timing-sensitive unit tests serially
         if: matrix.shard == 1
@@ -1526,10 +1528,10 @@ jobs:
 
       - name: Fallow audit
         if: steps.override.outputs.skip != 'true'
-        uses: fallow-rs/fallow@24e8f4ba29795d510fa75364f3ed530817eb8e83 # v3.59.1
+        uses: fallow-rs/fallow@e36b983adf074a1382fb1041fa1a40068986a69d # v4.0.1
         with:
           command: audit
-          version: 3.57.0
+          version: 4.0.1
           gate: new-only
           # SARIF lands in the fallow-audit artifact. Code-scanning upload is off: audit SARIF has
           # several runs per category, which the CodeQL upload action rejects.

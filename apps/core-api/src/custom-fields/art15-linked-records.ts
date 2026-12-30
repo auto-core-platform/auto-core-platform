@@ -361,6 +361,24 @@ function fetchCustomerAdvances({ prisma, tenantId, customerId }: Scope) {
   });
 }
 
+/** AUT-3649: files added while the customer held the vehicle; also deleted ones, which are still stored. */
+function fetchVehicleDocuments({ prisma, tenantId, customerId }: Scope) {
+  return prisma.vehicleDocument.findMany({
+    where: { tenant_id: tenantId, holder_customer_id: customerId },
+    select: {
+      vehicle_id: true,
+      workshop_order_id: true,
+      category: true,
+      file_name: true,
+      mime_type: true,
+      size_bytes: true,
+      createdAt: true,
+      deleted_at: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
 function fetchVehicleReservations({ prisma, tenantId, customerId }: Scope) {
   return prisma.vehicle.findMany({
     where: { tenant_id: tenantId, reserved_for_customer_id: customerId },
@@ -676,7 +694,7 @@ async function fetchVehicleContactRecords({
   customerId,
 }: Scope) {
   const where = { tenant_id: tenantId, customer_id: customerId };
-  const [contacts, hidden, registrationDocuments] = await Promise.all([
+  const [contacts, hidden, registrationDocuments, calls] = await Promise.all([
     prisma.pickerlContactLog.findMany({
       where,
       select: {
@@ -713,8 +731,19 @@ async function fetchVehicleContactRecords({
       },
       orderBy: { createdAt: 'asc' },
     }),
+    prisma.customerCollectionContact.findMany({
+      where,
+      select: {
+        outcome: true,
+        note: true,
+        follow_up_on: true,
+        created_at: true,
+      },
+      orderBy: { created_at: 'asc' },
+    }),
   ]);
   return {
+    collection_contacts: calls,
     pickerl_contacts: contacts,
     pickerl_hidden_vehicles: hidden,
     registration_documents: registrationDocuments,
@@ -738,6 +767,7 @@ export async function fetchArt15LinkedRecords(
     vehicleReservations,
     vehicleDeposits,
     customerAdvances,
+    vehicleDocuments,
     vehicleOrders,
     estimates,
     loanerBookings,
@@ -762,6 +792,7 @@ export async function fetchArt15LinkedRecords(
     fetchVehicleReservations(scope),
     fetchVehicleDeposits(scope),
     fetchCustomerAdvances(scope),
+    fetchVehicleDocuments(scope),
     fetchArt15VehicleOrders(scope),
     fetchEstimates(scope),
     fetchLoanerBookings(scope),
@@ -799,6 +830,7 @@ export async function fetchArt15LinkedRecords(
     vehicle_deposits: vehicleDeposits,
     customer_advances: customerAdvances,
     vehicle_orders: vehicleOrders,
+    vehicle_documents: vehicleDocuments,
     estimates,
     loaner_bookings: loanerBookings,
     test_drives: testDrives,

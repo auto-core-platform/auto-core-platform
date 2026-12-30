@@ -22,9 +22,11 @@ Lint, typecheck/build, related unit tests and only new or changed e2e specs; ful
 - First, after `npm ci` or a change in `prisma/schema.prisma`: `npm exec --workspace=core-api -- prisma generate`
 - One unit test file: `npm test --workspace=core-api -- src/health.controller.spec.ts` or `npm test --workspace=core-web -- src/agents-md.test.ts`
 - Lint touched files: `npm exec --workspace=core-api -- eslint <files>` (same with `core-web`)
-- Types: `npm run typecheck:spec --workspace=core-api` (specs) and `npm run build --workspace=core-api`; `npm run build --workspace=core-web`
+- Types: `npm run typecheck:spec --workspace=core-api` (specs) and `npm run build --workspace=core-api`; `npm run typecheck --workspace=core-web` (3 GB, one run at a time; never `npx tsc`, it starts TypeScript 5.9)
 - Texts: `npm run i18n:check`
 - One UI e2e spec: `npm run build:e2e --workspace=core-web && npm run build:pwa --workspace=core-web`, then `npm exec --workspace=core-web -- playwright test e2e/<name>.spec.ts`
+- Code health: `npx -y fallow@4.0.1 audit --base origin/main --gate new-only` runs the same check as "Code Health (Fallow)" in CI (`version` in `.github/workflows/build.yaml`), after committing
+- Before importing across folders: `npx -y fallow@4.0.1 guard <files>` lists the zones a file may import from. Before deleting an export: `npx -y fallow@4.0.1 dead-code --trace <file>:<export>` lists its users
 
 ## Generated files
 
@@ -36,6 +38,7 @@ Never edit them or read them whole; `.ignore` hides most of them from searches (
 
 ## Frontend Patterns / UX
 
+- A page that shows one record uses `RecordPage` and its blocks (`apps/core-web/src/components/page/`), never its own header, side column or phone list: `docs/internal/03-Component-Specs/record-page.md`, guarded by `record-page.guard.test.ts`.
 - Hints the user needs to act, and legal/compliance texts, go into `InfoHint` (`apps/core-web/src/components/ui/info-hint.tsx`) and are never deleted when texts are shortened.
 - Disabled primary buttons say why: every disabled primary action shows its reason as one short visible line directly under the button (`DisabledReason`, `apps/core-web/src/components/ui/disabled-reason.tsx`, linked with `aria-describedby`, DE/EN, about 60 characters), never only as `title` or tooltip. No reason line while the action is enabled; one line per button, not per row. Required fields carry the marker (`REQUIRED_LABEL_CLASS` or "Label *") and `aria-required`. One required rule per field across dialogs: private customers need Vorname and Nachname, business customers Firmenname.
 - Action registry parity (`features/actions/registry-parity.test.ts`, ADR-0036): every page `Button`, menu item or `AlertDialogTrigger` with `onClick` is a registered action (`RegistryActionButton` or a registered `data-action-id`), so it is also in Strg+K. A page change is a `<Link>` / `Button asChild`, not an action. Only switches that do not change data may carry `data-action-exempt="ui-state"` (reload, load more, filter, expand, wizard step, clear a drawing, open a file picker, local draft edits such as a damage marker that are only autosaved): anything that saves, sends, uploads, retries a send, deletes or books is registered. The guard accepts only the literal value `ui-state`, never together with a `data-action-id`; the review checks every new mark. Path exceptions exist only for pages without Strg+K (public, login, demo), each with a comment.

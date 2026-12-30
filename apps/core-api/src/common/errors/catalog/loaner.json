@@ -326,6 +326,15 @@
     "public": true,
     "note": "Loaner booking and fleet gates (AUT-1995). The loaner screens show the message inline."
   },
+  "LOANER_VEHICLE_OPEN_ORDER": {
+    "en": "The vehicle is occupied by the open workshop order {{orderNumber}}.",
+    "de": "Der Wagen ist durch den offenen Auftrag {{orderNumber}} belegt.",
+    "public": true,
+    "params": [
+      "orderNumber"
+    ],
+    "note": "AUT-3996: an open workshop order on the loaner vehicle blocks booking and hand-over."
+  },
   "LOANER_HANDOVER_END_REQUIRED": {
     "en": "The reservation ended on {{plannedTo}}. Please enter a new return date.",
     "de": "Die Reservierung endete am {{plannedTo}}. Bitte ein neues Rückgabedatum eingeben.",

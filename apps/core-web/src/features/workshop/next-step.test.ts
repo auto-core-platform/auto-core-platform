@@ -163,3 +163,18 @@ describe('deriveNextStep with parts and the car at the customer (AUT-4742)', () 
     expect(step).toEqual({ kind: 'CAR_WITH_CUSTOMER', call })
   })
 })
+
+describe('deriveNextStep after declined work (AUT-3886)', () => {
+  const declined = { id: 'oil', status: 'DONE', customer_declined_at: '2026-10-12T08:00:00.000Z' }
+  const worked = { id: 'brakes', status: 'DONE', customer_declined_at: null }
+  const step = (status: string, tasks: Array<typeof declined | typeof worked>) => deriveNextStep({ order: { status, tasks }, checkInOpen: false })
+
+  it('asks to finish an order whose work is done but that is still in progress', () => {
+    expect(step('IN_PROGRESS', [declined, worked])).toEqual({ kind: 'FINISH_PENDING', taskId: 'brakes' })
+  })
+
+  it('leads to billing once completed, or when nothing was declined', () => {
+    expect(step('COMPLETED', [declined, worked])).toEqual({ kind: 'READY_FOR_BILLING' })
+    expect(step('IN_PROGRESS', [worked])).toEqual({ kind: 'READY_FOR_BILLING' })
+  })
+})

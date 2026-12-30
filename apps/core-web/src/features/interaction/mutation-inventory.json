@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.pick-line.not-found",
+      "owningHook": "useReportPickNotFound",
+      "sourceFile": "api/workshop-pick-not-found.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Reporting a missing part releases reservations and opens a recount; the server decides what is still on the bin."
+    },
+    {
       "operationId": "workshop.order.intake-undo",
       "owningHook": "useUndoIntake",
       "sourceFile": "api/workshop-intake-undo.ts",
@@ -626,6 +633,12 @@
       "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
     },
     {
+      "operationId": "customer.collective-billing",
+      "owningHook": "useUpdateCustomerCollectiveBilling",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The setting needs its own permission and decides how the customer is billed; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -1024,6 +1037,20 @@
       "serverConfirmedReason": "The approval is a document of the payer with an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.task.payer-change.preview",
+      "owningHook": "usePayerChangePreview",
+      "sourceFile": "api/workshop/payer-change.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saves nothing: the server computes the prices of the new payer, which the client cannot derive."
+    },
+    {
+      "operationId": "workshop.task.payer-change.undo",
+      "owningHook": "useUndoPayerChange",
+      "sourceFile": "api/workshop/payer-change.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server restores payer and prices from its history and refuses when the task changed or a line is billed."
+    },
+    {
       "operationId": "workshop.finding.phone-approve",
       "owningHook": "useApproveFindingByPhone",
       "sourceFile": "api/workshop-finding-phone.ts",
@@ -1322,6 +1349,20 @@
       "serverConfirmedReason": "Correcting a return only succeeds for the last return of the vehicle; the server checks the readings and updates the vehicle record."
     },
     {
+      "operationId": "loaner.damage.order",
+      "owningHook": "useOpenLoanerDamageOrder",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Linking a damage order records the cost bearer and takes the loaner out of service; the server checks that the order belongs to the car."
+    },
+    {
+      "operationId": "loaner.damage.repair",
+      "owningHook": "useRepairLoanerDamages",
+      "sourceFile": "api/loaner-vehicles.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Marking damages repaired removes them from later protocols and can free the car; the server decides the resulting vehicle status."
+    },
+    {
       "operationId": "loaner.recordContact",
       "owningHook": "useRecordLoanerContact",
       "sourceFile": "api/loaner-booking-contact.ts",
@@ -1560,6 +1601,13 @@
       "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
+      "operationId": "tyreStorage.customerInformed",
+      "owningHook": "useMarkCustomerInformed",
+      "sourceFile": "api/tyre-storage-customer-informed.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the desk role, the site and that the set is not disposed, and stamps the date with its own clock."
+    },
+    {
       "operationId": "tyreStorage.updateSettings",
       "owningHook": "useUpdateTyreStorageSettings",
       "sourceFile": "api/tyre-storage.ts",
@@ -1579,6 +1627,13 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
+    },
+    {
+      "operationId": "tyreStorage.returnToShelf",
+      "owningHook": "useTyreShelfReturn",
+      "sourceFile": "features/tyre-prepare/use-tyre-shelf-return.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the wheels are back is recorded on the set without undo; the server checks permission, tenant, site and that the preparation is unchanged."
     },
     {
       "operationId": "tyreStorage.swapSets",
@@ -1959,6 +2014,13 @@
       "serverConfirmedReason": "The server queues the customer email after the consent check or writes the audit entry; the planner must not clear the open-case marker before it confirms."
     },
     {
+      "operationId": "workshop.order.close-internal",
+      "owningHook": "useCloseInternalOrder",
+      "sourceFile": "api/internal-order-close.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks under a lock that only internal work is on the order and no invoice exists before it closes it."
+    },
+    {
       "operationId": "workshop.order.vehicleHandover",
       "owningHook": "useVehicleHandover",
       "sourceFile": "components/workshop/use-vehicle-handover.ts",
@@ -2127,6 +2189,20 @@
       "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
     },
     {
+      "operationId": "finance.receivables.flag.save",
+      "owningHook": "useSaveReceivableFlag",
+      "sourceFile": "api/receivable-flag.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The mark stops dunning. The server checks role, site and end date; the list changes only after it stored it."
+      },
+      {
+      "operationId": "receivables.contact.record",
+      "owningHook": "useRecordCollectionContact",
+      "sourceFile": "api/receivables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks role, customer and resubmission day and stamps author and time; the row shows the call only after it is stored."
+    },
+    {
       "operationId": "register.payment.pay",
       "owningHook": "usePayRegisterPayment",
       "sourceFile": "api/register-payments.ts",
@@ -2160,6 +2236,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A transfer changes the open amount and the invoice status. The server checks role, amount, date and period lock; the card shows the payment only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.transfer.record-customer",
+      "owningHook": "useRecordCustomerTransfer",
+      "sourceFile": "api/useCustomerTransfer.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "One transfer changes the open amount and status of several invoices. The server checks role, shares, date and period lock and books all or none; the dialog closes only after it confirmed."
     },
     {
       "operationId": "invoice.transfer.reverse",
@@ -2748,6 +2831,34 @@
       "sourceFile": "api/workshop-estimate-draft.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server creates the order, assigns the estimate number and sets the current prices."
+    },
+    {
+      "operationId": "workshop.order.document.upload",
+      "owningHook": "useUploadOrderDocument",
+      "sourceFile": "api/workshop/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file by its bytes, converts pictures and assigns the identity of the stored file."
+    },
+    {
+      "operationId": "workshop.order.document.category",
+      "owningHook": "useSetOrderDocumentCategory",
+      "sourceFile": "api/workshop/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a change of a file that was deleted meanwhile."
+    },
+    {
+      "operationId": "workshop.order.document.delete",
+      "owningHook": "useDeleteOrderDocument",
+      "sourceFile": "api/workshop/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records who deleted the file and when; the row shows both."
+    },
+    {
+      "operationId": "workshop.order.document.restore",
+      "owningHook": "useRestoreOrderDocument",
+      "sourceFile": "api/workshop/order-files.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the file is still deleted."
     }
   ]
 }

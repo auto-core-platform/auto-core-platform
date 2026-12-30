@@ -42,7 +42,7 @@ export class WorkshopPickListQueryDto {
 
   @ApiPropertyOptional({
     description:
-      'Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)',
+      'Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line)',
     example: 'open,partial',
   })
   @IsOptional()
@@ -50,6 +50,17 @@ export class WorkshopPickListQueryDto {
     message: 'pickState must be open, partial or both comma-separated',
   })
   pickState?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority)',
+    example: 'URGENT,HIGH',
+  })
+  @IsOptional()
+  @Matches(/^(URGENT|HIGH|NORMAL)(,(URGENT|HIGH|NORMAL))*$/, {
+    message: 'priority must be URGENT, HIGH, NORMAL or a comma-separated list',
+  })
+  priority?: string;
 
   @ApiPropertyOptional({
     enum: ['waiting'],

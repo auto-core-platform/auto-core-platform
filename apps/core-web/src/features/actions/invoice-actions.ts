@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ArrowRight, ArrowRightLeft, Download, Eye, Plus, Send, Trash2 } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, Download, Eye, FileCheck, Plus, Printer, Send, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
@@ -86,6 +86,21 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
 }
 
 const SENDABLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
+
+/** AUT-4065: the issued invoice goes to the print dialog from the workshop order. */
+export function invoicePrintAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<Pick<Invoice, 'status'>, { onPrint: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoicePrint,
+    kind: 'run',
+    label: t('invoices.detail.print'),
+    icon: Printer,
+    isAllowed: canOpenBackOfficeDetail,
+    isEnabled: (invoice) => SENDABLE_STATUSES.has(invoice.status),
+    run: (_invoice, { onPrint }) => onPrint(),
+  }
+}
 
 /** AUT-3332: mirrors `POST /invoices/:id/deliveries`; `sentBefore` names the button "send again". */
 export function invoiceSendAction(
@@ -234,6 +249,7 @@ export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefini
     id: ENTITY_ACTION_IDS.invoiceFinalize,
     kind: 'dialog',
     label: t('invoices.draft.finalize'),
+    icon: FileCheck,
     isAllowed: (access) => canOpenBackOfficeDetail(access) && canIssueInvoice(access),
     isEnabled: (invoice) => invoice.status === 'DRAFT',
     run: (_invoice, { openFinalize }) => openFinalize(),

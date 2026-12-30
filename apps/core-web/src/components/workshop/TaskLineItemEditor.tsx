@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
@@ -9,8 +9,11 @@ import { formatCurrency } from '@/lib/utils'
 import type { LaborResolveContext, LaborStandardTimeSource } from './labor-resolution'
 import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
+import { LineConflictNotice } from './LineConflictNotice'
 import { sumLineItems } from './task-line-item-edits'
 import { TaskLineEntry } from './TaskLineEntry'
+import { useLineArrangement } from './use-line-arrangement'
+import { useLineMarks } from './use-line-marks'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import { useLineItemUpdates } from './useLineItemUpdates'
@@ -42,12 +45,20 @@ export interface TaskLineItem {
   standardTimeFitmentId?: string | null
   /** AUT-4352: the unit price is the operation's fixed price; `standardAw` is the time of one unit. */
   isFixedPrice?: boolean
+  /** AUT-4775: given away on purpose, and the fitment note of the catalog with its check. */
+  isFreeOfCharge?: boolean
+  fitmentNotes?: string
+  fitmentConfirmedAt?: string
   actualHours?: number | null
   internalCostRate?: number | null
   /** Stock item of a part; a part without it is free text. */
   catalogItemId?: string | null
   /** AUT-640: cost bearer of a saved line; null takes the task's. */
   costBearer?: CostBearer | null
+  /** AUT-4062: percent the customer pays of a goodwill line. */
+  customerSharePct?: number | null
+  /** AUT-4062: payer or share changed here, so the next save sends them. */
+  bearerEdited?: boolean
   /** AUT-4070: the standard fee behind a fee line. */
   standardFeeId?: string | null
   /** AUT-4070: added by a trigger and not changed by hand since. */
@@ -141,11 +152,13 @@ function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLin
   const onOrder = useOnOrderPartLineRemoval(lineItems, !readOnly)
   const updates: TaskLineUpdates = {
     onRemove: (id) => onOrder.remove(id, () => staged.handleRemoveLineItem(id)),
+    onDescription: edits.updateLineItemDescription,
     onQuantity: edits.updateLineItemQuantity,
     onUnitPrice: edits.updateLineItemUnitPrice,
     onDiscount: edits.updateLineItemDiscount,
     onVat: edits.updateLineItemVat,
     onActualHours: edits.updateLaborActualHours,
+    onBearer: edits.updateLineItemBearer,
   }
   const removeDialogs = (
     <>
@@ -160,6 +173,16 @@ function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLin
 function hasMixedVat(lines: TaskLineItem[]): boolean {
   const rates = lines.map(({ taxRate }) => taxRate).filter((rate) => rate !== undefined)
   return new Set(rates).size > 1
+}
+
+/** Below the lines: the entry row, or the scanned parts of a task that takes no new ones. */
+function LineListEnd({ readOnly, ...entry }: ComponentProps<typeof TaskLineEntry> & { readOnly: boolean }) {
+  if (!readOnly) return <TaskLineEntry {...entry} />
+  return (
+    <div className="border-t px-3 text-sm empty:hidden">
+      <PartScanList taskId={entry.taskId} />
+    </div>
+  )
 }
 
 /** The labor, parts and fees of one task with the entry row at their end. */
@@ -183,6 +206,8 @@ export function TaskLineItemEditor({
   const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
+  const arrangementOf = useLineArrangement(workshopOrderId, taskId, lines)
+  const marksOf = useLineMarks(workshopOrderId, taskId)
 
   return (
     <div className="space-y-2" data-workshop-task-editor={taskId}>
@@ -196,8 +221,11 @@ export function TaskLineItemEditor({
               readOnly={readOnly}
               orderId={workshopOrderId}
               taskId={taskId}
+              taskCostBearer={taskCostBearer ?? 'CUSTOMER'}
               lineError={lineError}
               updates={updates}
+              arrangement={arrangementOf(item)}
+              marks={marksOf(item)}
               merged={mergedId === item.id}
               mixedVat={mixedVat}
               taskDone={taskDone}
@@ -205,25 +233,21 @@ export function TaskLineItemEditor({
           ))}
         </div>
         {lines.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">{t('taskLineEditor.empty')}</p>}
-        {readOnly ? (
-          <div className="border-t px-3 text-sm empty:hidden">
-            <PartScanList taskId={taskId} />
-          </div>
-        ) : (
-          <TaskLineEntry
-            taskId={taskId}
-            workshopOrderId={workshopOrderId}
-            laborContext={laborContext}
-            taskCostBearer={taskCostBearer}
-            onMerged={flash}
-          />
-        )}
+        <LineListEnd
+          readOnly={readOnly}
+          taskId={taskId}
+          workshopOrderId={workshopOrderId}
+          laborContext={laborContext}
+          taskCostBearer={taskCostBearer}
+          onMerged={flash}
+        />
         <div className="flex flex-wrap items-center gap-x-1 rounded-b-lg border-t bg-muted/30 px-1 py-1 not-has-[*]:hidden">
           {tools}
           <Subtotals lines={lines} />
         </div>
       </div>
       <LineItemTableError taskId={taskId} />
+      <LineConflictNotice taskId={taskId} lines={lines} updates={updates} readOnly={readOnly} />
       {removeDialogs}
     </div>
   )

@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import type {
+  InvoiceStatus,
   WarrantyClaim,
   WarrantyClaimLine,
   WarrantyClaimStatus,
@@ -7,7 +8,18 @@ import type {
   WorkshopLineItemType,
 } from '@prisma/client';
 
-export type WarrantyClaimRow = WarrantyClaim & { lines: WarrantyClaimLine[] };
+type ClaimInvoiceRow = {
+  id: string;
+  invoice_number: string | null;
+  draft_number: string;
+  status: InvoiceStatus;
+};
+
+export type WarrantyClaimRow = WarrantyClaim & {
+  lines: WarrantyClaimLine[];
+  /** AUT-4228: loaded on the order's claim reads only. */
+  invoice_items?: Array<{ invoice: ClaimInvoiceRow }>;
+};
 
 export type WarrantyClaimLineResponse = {
   id: string;
@@ -43,7 +55,27 @@ export type WarrantyClaimResponse = {
   createdAt: string;
   updatedAt: string;
   lines: WarrantyClaimLineResponse[];
+  invoices?: WarrantyClaimInvoiceResponse[];
 };
+
+export type WarrantyClaimInvoiceResponse = {
+  id: string;
+  /** The invoice number, or the draft number until it is issued. */
+  number: string;
+  status: InvoiceStatus;
+};
+
+/** The invoices whose lines carry the claim, each once. */
+function claimInvoices(
+  items: NonNullable<WarrantyClaimRow['invoice_items']>,
+): WarrantyClaimInvoiceResponse[] {
+  const byId = new Map(items.map(({ invoice }) => [invoice.id, invoice]));
+  return [...byId.values()].map((invoice) => ({
+    id: invoice.id,
+    number: invoice.invoice_number ?? invoice.draft_number,
+    status: invoice.status,
+  }));
+}
 
 function toIsoDay(value: Date): string {
   return value.toISOString().slice(0, 10);
@@ -62,6 +94,9 @@ export function toWarrantyClaimResponse(
   );
 
   return {
+    ...(row.invoice_items
+      ? { invoices: claimInvoices(row.invoice_items) }
+      : {}),
     id: row.id,
     workshopOrderId: row.workshop_order_id,
     type: row.type,

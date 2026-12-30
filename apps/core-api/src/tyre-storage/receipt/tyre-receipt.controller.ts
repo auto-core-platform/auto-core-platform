@@ -8,7 +8,9 @@ import {
   Res,
   UploadedFile,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
@@ -30,6 +32,7 @@ import {
 import { TyreReceiptService } from './tyre-receipt.service.js';
 
 @ApiTags('tyre-sets')
+@UseGuards(PermissionGuard)
 @Controller('tyre-sets/:id/events/:eventId/receipt')
 export class TyreReceiptController {
   constructor(private readonly receipts: TyreReceiptService) {}

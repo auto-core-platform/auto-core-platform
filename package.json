@@ -61,10 +61,12 @@
     "agent-eval:report": "npm run agent-eval:report --workspace=core-api",
     "ci": "npm run lint && npm test && npm run build",
     "test:e2e:fullstack": "npm run test:e2e:fullstack --workspace=core-web",
-    "test:e2e:agent": "npm run test:e2e:agent --workspace=core-api"
+    "test:e2e:agent": "npm run test:e2e:agent --workspace=core-api",
+    "money-rounding:check": "node tools/check-money-rounding.mjs",
+    "money-rounding:baseline": "node tools/check-money-rounding.mjs --update-baseline"
   },
   "devDependencies": {
-    "@typescript/native": "npm:typescript@~7.0.2",
+    "@typescript/native": "npm:typescript@~7.1.2",
     "js-yaml": "^4.3.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
@@ -79,13 +81,13 @@
     "mysql2": "^3.24.4",
     "deepmerge-ts": "^8.0.2",
     "js-yaml": "^4.3.2",
-    "@grpc/grpc-js": "^1.14.5",
+    "@grpc/grpc-js": "^1.14.7",
     "@firebase/firestore": {
-      "@grpc/grpc-js": "^1.14.5"
+      "@grpc/grpc-js": "^1.14.7"
     },
     "@firebase/app": "0.16.7",
     "@js-sdsl/ordered-map": "^4.4.2",
     "ip-address": "^10.7.4",
-    "ws": "^8.23.0"
+    "ws": "^8.23.4"
   }
 }

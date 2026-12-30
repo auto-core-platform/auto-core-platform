@@ -3,6 +3,8 @@ import { useInvoiceDeliveries, type InvoiceDelivery } from '@/api/invoice-delive
 import type { Invoice } from '@/api/types'
 import { useAccess } from '@/access/use-access'
 import { can } from '@/access/access'
+import { SIDE_ACTION } from '@/components/document/SideCardHeader'
+import { PageCard } from '@/components/page/PageCard'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/format'
 
@@ -40,7 +42,7 @@ function DeliveryHistory({ invoiceId }: { invoiceId: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="alert">
       <p className="text-sm text-destructive">{t('invoices.delivery.history.loadFailed')}</p>
-      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" onClick={() => void refetch()}>
+      <Button type="button" variant="outline" size="sm" className={SIDE_ACTION} data-action-exempt="ui-state" onClick={() => void refetch()}>
         {t('invoices.delivery.history.retry')}
       </Button>
     </div>
@@ -53,9 +55,8 @@ export function InvoiceDeliveryCard({ invoice }: { invoice: Invoice }) {
   const access = useAccess()
   if (invoice.status === 'DRAFT' || !can(access, 'invoice.read')) return null
   return (
-    <section className="space-y-2 rounded-lg border p-4" data-testid="invoice-delivery-history">
-      <h2 className="font-semibold">{t('invoices.delivery.history.title')}</h2>
+    <PageCard title={t('invoices.delivery.history.title')} testId="invoice-delivery-history">
       <DeliveryHistory invoiceId={invoice.id} />
-    </section>
+    </PageCard>
   )
 }

@@ -78,7 +78,7 @@ resource "google_cloud_run_v2_service" "core_api" {
       resources {
         limits = {
           cpu    = "1"
-          memory = "512Mi"
+          memory = "2Gi"
         }
         cpu_idle = var.cpu_idle
       }

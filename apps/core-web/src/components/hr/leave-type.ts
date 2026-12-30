@@ -21,6 +21,11 @@ export function deductsLeave(type: LeaveTypeValue): boolean {
   return type === 'VACATION'
 }
 
+/** Employees cancel only their own vacation; every other type was entered by the office, which keeps the record. */
+export function canSelfCancelLeaveType(type: LeaveTypeValue | undefined): boolean {
+  return deductsLeave(type ?? DEFAULT_LEAVE_TYPE)
+}
+
 const SUCCESS = 'border-success/30 bg-success/10 text-success'
 const INFO = 'border-info/30 bg-info/10 text-info'
 const WARNING = 'border-warning/40 bg-warning/10 text-warning'

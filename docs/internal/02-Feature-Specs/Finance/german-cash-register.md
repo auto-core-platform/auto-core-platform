@@ -109,7 +109,12 @@ Contract: [SIGN DE 2.2.3](https://workspace.fiskaly.com/specs/sign-de-v2.json), 
 - A `TEST` register works only in a non-production ACP environment or in a tenant marked as test tenant. Elsewhere a payment on it is refused: `422 FISCAL_REGISTER_NOT_LIVE`.
 - ACP warns an owner when the certificate of a TSS ends within 90 days or is no longer valid.
 
-Implemented (AUT-4492), server only and without a screen: the port `GermanTseProvider` and the adapter in `apps/core-api/src/cash-register/germany/`. Not yet checked against the real test environment (AUT-4494).
+Implemented (AUT-4492), server only and without a screen: the port `GermanTseProvider` and the adapter in `apps/core-api/src/cash-register/germany/`. Checked against the real test environment on 2026-12-30, from the setup to the closing and both auditor files. The recorded answers now behave like the real ones in these points:
+
+- A cancelled transaction needs a process type as well. ACP sends an empty `ABORT` receipt, which the TSE stores as `AVBelegabbruch`. Without it the provider answers `409 E_TX_NO_TYPE_DEFINED` and the transaction stays open.
+- The answer to a `PUT` carries the signature counter as a number, the answer to a `GET` as text. ACP accepts both.
+- The admin logout needs a JSON body (`{}`).
+- In a DSFinV-K closing `references` is left out when a movement has no document. The provider refuses an empty list, and with it the whole closing.
 
 - Switches: `FISKALY_SIGN_DE_ENABLED=true` for any call, and additionally `FISKALY_SIGN_DE_LIVE_ENABLED=true` for a `LIVE` register. Both are off by default.
 - API key and secret come from `FISKALY_CREDENTIALS_JSON` by the register's secret ref. The caller passes the admin PIN and must store the PUK that the setup hands out, both as secrets.
@@ -121,7 +126,7 @@ Implemented (AUT-4492), server only and without a screen: the port `GermanTsePro
 | Refund on a credit note, also for an old-system invoice | `RECEIPT` | `NULL`, negative | 5 | as paid out |
 | Bank deposit, change money, private movement, other money in, count difference | `RECEIPT` | `NULL` | 5 | `CASH` |
 | Small expense | `RECEIPT` | rate of the voucher, negative | rate of the voucher | `CASH` |
-| Abandoned before the end | state `CANCELLED` | – | – | – |
+| Abandoned before the end | `ABORT` without amounts, state `CANCELLED` | – | – | – |
 
 Setup and end of use (AUT-4687), `germany/german-register.service.ts`:
 

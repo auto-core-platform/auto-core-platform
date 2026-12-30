@@ -81,6 +81,11 @@ describe('CustomerService', () => {
     },
     customerMerge: { findFirst: jest.fn() },
     partsPriceGroup: { findFirst: jest.fn() },
+    tenant: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ counter_collective_billing_enabled: false }),
+    },
     registrationDocumentIntake,
     customer,
     auditLog,
@@ -350,6 +355,7 @@ describe('CustomerService', () => {
         workshop_orders: expect.objectContaining({ skip: 10, take: 10 }),
         invoices: expect.objectContaining({ skip: 10, take: 10 }),
       }),
+      omit: { counter_collective_billing: true },
     });
     expect(result.workshop_orders_meta).toEqual({
       page: 2,

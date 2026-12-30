@@ -4,6 +4,7 @@ import {
   CASHIERS,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
+  BACK_OFFICE_DEMO_ACCOUNTING,
   BACK_OFFICE_TECH,
   EVERY_ROLE,
   classified,
@@ -132,10 +133,17 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
-  'SiteController.listSites': op('site.read', BACK_OFFICE_DEMO, 'tenant'),
-  'SiteController.getSite': op('site.read', BACK_OFFICE_DEMO, 'tenant', [
-    'site_membership',
-  ]),
+  'SiteController.listSites': op(
+    'site.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'SiteController.getSite': op(
+    'site.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
   'SiteController.createSite': op('site.create', ADMINS, 'tenant'),
   'SiteController.updateSite': op('site.update', ADMINS, 'tenant'),
   'SiteController.deleteSite': op('site.delete', ADMINS, 'tenant', [

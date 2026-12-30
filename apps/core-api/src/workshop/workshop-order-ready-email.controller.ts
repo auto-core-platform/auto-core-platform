@@ -1,10 +1,19 @@
-import { Controller, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiNoContentResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { WorkshopReadyEmailNoticeDto } from './dto/workshop-ready-email-notice.dto.js';
 import { WorkshopOrderReadyEmailService } from './workshop-order-ready-email.service.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop')
 export class WorkshopOrderReadyEmailController {
   constructor(private readonly readyEmail: WorkshopOrderReadyEmailService) {}

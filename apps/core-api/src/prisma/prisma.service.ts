@@ -147,6 +147,8 @@ export class PrismaService
           erasure_response_completed_at: true,
           // AUT-4447: old values are only returned to the history and the Art. 15 export.
           field_history: true,
+          // AUT-4526: only read where the platform flag was checked.
+          counter_collective_billing: true,
         },
       },
     });

@@ -78,6 +78,7 @@ import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { useSalesOrderRecipient } from './useSalesOrderRecipient'
 import { SalesOrderRecipientFields } from './SalesOrderRecipientFields'
 import { SalesOrderBulkDiscount } from './SalesOrderBulkDiscount'
+import { tyreQuoteNote } from '@/features/tyre-storage/tyre-quote-link'
 
 /** Detail-page extras of the lines card: stock already picked per stored line and the per-line reset. */
 export type SalesOrderLinePicks = {
@@ -642,7 +643,7 @@ export function SalesOrderLinesCard({
           {headerAction}
         </div>
       </CardHeader>
-      <CardContent className="@container p-0">
+      <CardContent flush className="@container">
         <div role="table" aria-label={t('orders.create.tableAria')} data-quiet-lines={quiet}>
           <LineHeaderRow columns={columns} state={showState} tax={mixedRates} editable />
           {fields.length === 0 ? <NoLinesRow /> : null}
@@ -710,9 +711,10 @@ function cancelToList(event: MouseEvent, navigate: (to: string) => void | Promis
   void navigate('/sales-orders')
 }
 
-/** A correction of a legacy document starts with its number in the notes. */
-function initialNotes(t: TFunction<'sales'>, legacyDocNo: string | null): string {
-  return legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : ''
+/** A correction of a legacy document starts with its number in the notes, a tyre quote with season and size. */
+function initialNotes(t: TFunction<'sales'>, params: URLSearchParams): string {
+  const legacyDocNo = params.get('legacyDocNo')
+  return legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : tyreQuoteNote(params, t)
 }
 
 export default function SalesOrderCreate() {
@@ -722,7 +724,6 @@ export default function SalesOrderCreate() {
   }, [])
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
-  const legacyDocNo = searchParams.get('legacyDocNo')
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
@@ -730,7 +731,7 @@ export default function SalesOrderCreate() {
     defaultValues: {
       customer_id: '',
       vehicle_id: '',
-      notes: initialNotes(t, legacyDocNo),
+      notes: initialNotes(t, searchParams),
       items: [],
       quote_valid_until: initialQuoteValidUntil(searchParams),
     },

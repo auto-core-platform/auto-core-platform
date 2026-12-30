@@ -7,6 +7,7 @@ import { loadAccountingExportCandidates } from '../src/finance/accounting-export
 import { allocationRulesForProfile } from '../src/finance/accounting-export/accounting-export-allocation-rules.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileDunningHoldsSettings } from './helpers/invoice-lock-order.js';
 import { installFakeInvoiceArchiveStorage } from './invoice-branding-archive-test-utils.js';
 import {
   seedInvoiceReadyCustomer,
@@ -483,6 +484,59 @@ describe('Down payments (e2e)', () => {
     await reverse(finalCredit).expect(201);
   });
 
+  it('a tax-free case and a down payment exclude each other until it is cancelled (AUT-4790)', async () => {
+    const exportBuyer = await seedInvoiceReadyCustomer(basePrisma, tenantId);
+    await prisma.customer.update({
+      where: { id: exportBuyer.id },
+      data: { address_country: 'CH' },
+    });
+    const vehicleId = await stockVehicle('WVWAUT47900000001');
+    const saleId = (
+      await post('/vehicle-sales', {
+        vehicle_id: vehicleId,
+        customer_id: exportBuyer.id,
+        sale_price: 30000,
+      }).expect(201)
+    ).body.id as string;
+    // A margin car has no tax-free case; waiving the margin scheme opens it.
+    await api()
+      .put(`/api/vehicle-sales/${saleId}/margin-waiver`)
+      .set('Authorization', owner)
+      .send({ waived: true })
+      .expect(200);
+    const setTaxCase = (taxCase: string) =>
+      api()
+        .put(`/api/vehicle-sales/${saleId}/tax-case`)
+        .set('Authorization', owner)
+        .send({ taxCase });
+    const ask = () =>
+      post('/down-payments', { vehicleSaleId: saleId, amount: 10000 });
+
+    await setTaxCase('EXPORT').expect(200);
+    const refusedAsk = await ask().expect(422);
+    expect(refusedAsk.body.code).toBe('DOWN_PAYMENT_TAX_FREE_SALE');
+
+    await setTaxCase('DOMESTIC').expect(200);
+    const asked = await ask().expect(201);
+    const refusedCase = await setTaxCase('EXPORT').expect(409);
+    expect(refusedCase.body.code).toBe('DOWN_PAYMENT_BLOCKS_TAX_CASE');
+    expect(
+      (await prisma.vehicleSale.findFirstOrThrow({ where: { id: saleId } }))
+        .tax_case,
+    ).toBe('DOMESTIC');
+
+    const credit = await post(`/invoices/${asked.body.invoiceId}/credit-notes`, {
+      date: viennaToday(),
+      reason: 'Export sale',
+      mode: 'FULL',
+    }).expect(201);
+    await post(`/credit-notes/${credit.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut4790-${credit.body.id}`,
+    }).expect(201);
+    await setTaxCase('EXPORT').expect(200);
+  });
+
   it('takes the reservation deposit over into a paid down payment invoice', async () => {
     const vehicleId = await stockVehicle('WVWAUT33380000002');
     await api()
@@ -856,6 +910,18 @@ describe('Down payments (e2e)', () => {
         payoutOpen: true,
       });
     });
+
+    it('credits the down payment while a dunning approval holds the finance settings', async () => {
+      const { saleId, invoiceId } = await carSaleWithDownPayment(false);
+
+      const cancelled = await sendWhileDunningHoldsSettings(
+        { prisma: basePrisma, tenantPrisma: prisma, tenantId, invoiceId },
+        () => cancelSale(saleId),
+      );
+
+      expect(cancelled.status).toBe(201);
+      expect(await creditNotesOf(invoiceId)).toHaveLength(1);
+    }, 30_000);
 
     it('sales staff cannot cancel an order whose down payment has to be credited', async () => {
       const { saleId, invoiceId } = await carSaleWithDownPayment(false);

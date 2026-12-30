@@ -41,6 +41,7 @@ describe('CustomFieldsGdprService', () => {
         'customerPrivacyNoticeReceipt',
         'signatureRequest',
         'pickerlContactLog',
+        'customerCollectionContact',
         'pickerlHiddenVehicle',
         'registrationDocumentIntake',
         'notificationOutbox',
@@ -74,6 +75,7 @@ describe('CustomFieldsGdprService', () => {
       },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -356,6 +358,7 @@ describe('CustomFieldsGdprService', () => {
       },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -385,6 +388,7 @@ describe('CustomFieldsGdprService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn(),
       },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -467,6 +471,9 @@ describe('CustomFieldsGdprService', () => {
       where: { tenant_id: tenantId, customer_id: customerId },
       data: { custom_fields: {} },
     });
+    expect(prisma.customerCollectionContact.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, customer_id: customerId },
+    });
     expect(prisma.customerNote.deleteMany).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
@@ -506,6 +513,7 @@ describe('CustomFieldsGdprService', () => {
       invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
       $transaction: jest.fn(),
@@ -545,6 +553,7 @@ describe('CustomFieldsGdprService', () => {
       },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -577,6 +586,7 @@ describe('CustomFieldsGdprService', () => {
       customerContactPoint: { updateMany: jest.fn() },
       customerCommunicationState: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {
         findFirst: jest
@@ -612,6 +622,7 @@ describe('CustomFieldsGdprService', () => {
       customer: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       customFieldDefinition: { findMany: jest.fn().mockResolvedValue([]) },
       customerContactPoint: { findMany: jest.fn().mockResolvedValue([]) },
@@ -669,6 +680,7 @@ describe('CustomFieldsGdprService', () => {
       legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         findMany: jest
@@ -762,6 +774,7 @@ describe('CustomFieldsGdprService', () => {
       },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
@@ -862,6 +875,7 @@ describe('CustomFieldsGdprService', () => {
       legacyDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDeposit: { findMany: jest.fn().mockResolvedValue([]) },
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
@@ -919,6 +933,7 @@ describe('CustomFieldsGdprService', () => {
       vehicle: { ...empty(), updateMany: jest.fn() },
       vehicleDeposit: empty(),
       customerAdvance: empty(),
+      vehicleDocument: empty(),
       invoice: empty(),
       legacyDocument: empty(),
       workshopOrder: empty(),

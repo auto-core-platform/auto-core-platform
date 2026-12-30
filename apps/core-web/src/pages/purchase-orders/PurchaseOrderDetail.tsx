@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   usePurchaseOrder,
   useMarkPOSent,
@@ -16,7 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/error-utils";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoHint } from "@/components/ui/info-hint";
 import {
   DialogHeader,
   DialogTitle,
@@ -32,11 +32,25 @@ import {
   purchaseOrderReplacePartActionId,
 } from "@/features/actions/purchasing-vendor-actions";
 import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
-import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
-import { MissingCostNotice } from "./MissingCostNotice";
+import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
+import type { DocumentNotice } from "@/components/document/DocumentNotices";
+import type { PageAction } from "@/components/page/page-actions";
+import { PageCard } from "@/components/page/PageCard";
+import { RecordPage } from "@/components/page/RecordPage";
+import { useStableRun } from "@/features/actions/use-stable-run";
+import { usePageBreadcrumbs } from "@/hooks/usePageBreadcrumbs";
+import { RecordState } from "@/components/page/RecordState";
+import { StatusBadge } from "@/components/status/StatusBadge";
+import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
+import { useStatusLabel } from "@/lib/i18n/enum-labels";
+import { countMissingCost, MissingCostNotice } from "./MissingCostNotice";
 import { OrderFilesCard } from "./order-files/OrderFilesCard";
 import { PurchaseOrderSendDialog } from "./PurchaseOrderSendDialog";
-import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
+import { PurchaseOrderSide } from "./PurchaseOrderSide";
+import { usePurchaseOrderFacts } from "./use-purchase-order-facts";
+import { usePurchaseOrderSteps } from "./use-purchase-order-steps";
+import { usePurchaseOrderTotals } from "./use-purchase-order-totals";
+import { WithoutOrderBadge } from "./WithoutOrderBadge";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
 import { PurchaseOrderEditGate } from "./PurchaseOrderEditGate";
 import {
@@ -50,12 +64,10 @@ import {
 } from "./ReceiveOverDelivery";
 import { ReceiveWarehouseSelect } from "./ReceiveWarehouseSelect";
 import { useReceiveWarehouse } from "./receive-warehouse";
-import { PurchaseOrderReceipts } from "./PurchaseOrderReceipts";
 import {
   ReceiveDocumentFields,
   useReceiveDocument,
 } from "./ReceiveDocumentFields";
-import { PickupLabels } from "@/features/counter-parts/PickupLabels";
 import { LineItemsTable } from "./PurchaseOrderLineItems";
 import { ReceiveAllButton, ReceiveLines } from "./ReceiveGoodsLines";
 import { ReceiveScanField } from "./ReceiveScanField";
@@ -77,11 +89,9 @@ import {
   type ReplacementLineActions,
 } from "./replacement-line-actions";
 import { usePartReplacement } from "./usePartReplacement";
-import { DetailSkeleton } from "@/components/ui/skeleton-presets";
 import { formatDate } from "@/lib/format";
 import { PurchaseOrderCancelDialog } from "./PurchaseOrderCancelDialog";
 import { PartCancellationsCard } from "@/features/part-cancellations/PartCancellationsCard";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { guardDateSave } from "@/components/ui/date-guard";
 
 /** Palette handoff: opens a dialog once `ready`; a not-yet-ready action keeps its `?action=` param. */
@@ -151,41 +161,6 @@ function usePurchaseOrderUnbilledCount(po: PurchaseOrder | undefined) {
   return deliveredUnbilledCount(unbilledItems, po?.order_number);
 }
 
-function isPurchaseOrderNotFound(error: unknown): boolean {
-  return (error as { status?: number } | null)?.status === 404;
-}
-
-function purchaseOrderLoadState({
-  isLoading,
-  error,
-  found,
-  t,
-}: {
-  isLoading: boolean;
-  error: unknown;
-  found: boolean;
-  t: TFunction<"finance">;
-}) {
-  if (isLoading) return <DetailSkeleton label={t("shared.loading")} />;
-  const missing = isPurchaseOrderNotFound(error) || (!error && !found);
-  if (!error && found) return null;
-  const key = missing
-    ? "purchaseOrders.detail.notFound"
-    : "purchaseOrders.detail.loadError";
-  return (
-    <Empty>
-      <EmptyDescription>{t(key)}</EmptyDescription>
-      {missing ? (
-        <Button asChild variant="outline" className="min-h-11">
-          <Link to="/purchase-orders">
-            {t("purchaseOrders.detail.backToList")}
-          </Link>
-        </Button>
-      ) : null}
-    </Empty>
-  );
-}
-
 async function markPurchaseOrderSent(
   orderId: string,
   lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
@@ -202,14 +177,12 @@ async function markPurchaseOrderSent(
 }
 
 /** "Mark as sent" counts as pending from the click on, including the wait for a quantity save. */
-function useMarkAsSent(
-  lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>,
-  t: TFunction<"finance">,
-) {
+function useMarkAsSent(orderId: string, lineEditing: ReturnType<typeof usePurchaseOrderLineEditing>) {
+  const { t } = useTranslation("finance");
   const markAsSent = useMarkPOSent();
   const [isWaiting, setWaiting] = useState(false);
   const busyRef = useRef(false);
-  const run = async (orderId: string) => {
+  const run = useStableRun(async () => {
     if (busyRef.current) return;
     busyRef.current = true;
     setWaiting(true);
@@ -219,20 +192,146 @@ function useMarkAsSent(
       busyRef.current = false;
       setWaiting(false);
     }
-  };
-  return { run, isPending: isWaiting || markAsSent.isPending };
+  });
+  const start = useCallback(() => void run(), [run]);
+  return { run: start, isPending: isWaiting || markAsSent.isPending };
 }
 
-function PurchaseOrderCancelledNote({ po }: { po: PurchaseOrder }) {
+/** AUT-3294: the vendor still has the version from before a change or cancellation; sending it again settles it. */
+function useSupplierNotice(po: PurchaseOrder, resend: PageAction | undefined): DocumentNotice | null {
   const { t } = useTranslation("finance");
-  if (po.status !== "CANCELLED") return null;
+  if (!po.supplier_change_pending) return null;
+  const key = po.status === "CANCELLED" ? "cancelled" : "changed";
+  return {
+    id: "supplier-outdated",
+    tone: "warning",
+    content: <span data-testid="po-supplier-outdated">{t(`purchaseOrders.detail.supplierOutdated.${key}`)}</span>,
+    action: resend ? (
+      <Button type="button" variant="outline" size="sm" data-action-id={resend.id} onClick={resend.run}>
+        {resend.label}
+      </Button>
+    ) : undefined,
+  };
+}
+
+function usePurchaseOrderNotices(po: PurchaseOrder, actions: readonly PageAction[]): DocumentNotice[] {
+  const { t } = useTranslation("finance");
+  const supplier = useSupplierNotice(po, actions.find(({ id }) => id === ENTITY_ACTION_IDS.purchaseOrderResend));
+  const cancelled: DocumentNotice | null =
+    po.status === "CANCELLED"
+      ? {
+          id: "cancelled",
+          tone: "info",
+          content: (
+            <span data-testid="po-cancelled-note">
+              {t("purchaseOrders.detail.cancelledNote", {
+                date: po.cancelled_at ? formatDate(po.cancelled_at) : "–",
+                reason: po.cancel_reason ?? "–",
+              })}
+            </span>
+          ),
+        }
+      : null;
+  const missingCost: DocumentNotice | null =
+    po.status === "DRAFT" && countMissingCost(po.items) > 0
+      ? { id: "missing-cost", tone: "warning", content: <MissingCostNotice items={po.items} context="markSent" /> }
+      : null;
+  return [supplier, cancelled, missingCost].filter((notice) => notice !== null);
+}
+
+/** Marks beside the status: bought without an order, and what a draft without lines still needs. */
+function OrderBadges({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
   return (
-    <p className="text-sm text-muted-foreground" data-testid="po-cancelled-note">
-      {t("purchaseOrders.detail.cancelledNote", {
-        date: po.cancelled_at ? formatDate(po.cancelled_at) : "–",
-        reason: po.cancel_reason ?? "–",
-      })}
-    </p>
+    <>
+      <WithoutOrderBadge withoutOrder={po.without_order} />
+      {po.status === "DRAFT" && po.items.length === 0 && (
+        <InfoHint label={t("purchaseOrders.detail.noItemsHintLabel")} data-testid="po-no-items-hint">
+          {t("purchaseOrders.detail.noItemsHint")}
+        </InfoHint>
+      )}
+    </>
+  );
+}
+
+/** The line table, the dialogs and the steps of the order, which open and save each other. */
+function usePurchaseOrderPage(po: PurchaseOrder) {
+  const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
+  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
+  const mergeFeedback = useMergeFeedback();
+  const quickAdd = usePurchaseOrderQuickAdd({ po, id: po.id, onMerged: mergeFeedback.triggerMergeFeedback });
+  const lineEditing = usePurchaseOrderLineEditing(po, po.id);
+  const saveLines = useStableRun(lineEditing.flushPendingEdit);
+  const markAsSent = useMarkAsSent(po.id, lineEditing);
+  const page = usePurchaseOrderActionParams(po, setIsReceiveDialogOpen, setIsSendDialogOpen, quickAdd.itemInputRef);
+  const { openSend, openCancel } = page;
+  const handlers = useMemo(
+    () => ({
+      onSend: openSend,
+      onCancel: openCancel,
+      onReceive: () => setIsReceiveDialogOpen(true),
+      onMarkAsSent: markAsSent.run,
+    }),
+    [openSend, openCancel, markAsSent.run],
+  );
+  const unbilledCount = usePurchaseOrderUnbilledCount(po);
+  const { actions, setFileActions } = usePurchaseOrderSteps(po, {
+    unbilledCount,
+    isMarkingSent: markAsSent.isPending,
+    handlers,
+  });
+  return {
+    page, actions, setFileActions, unbilledCount, quickAdd, mergeFeedback, lineEditing, saveLines,
+    markSent: markAsSent.run,
+    sendDialog: { open: isSendDialogOpen, onOpenChange: setIsSendDialogOpen },
+    receiveDialog: { open: isReceiveDialogOpen, onOpenChange: setIsReceiveDialogOpen },
+  };
+}
+
+function PurchaseOrderRecord({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation("finance");
+  const order = usePurchaseOrderPage(po);
+  const { page, actions, lineEditing } = order;
+  const statusLabel = useStatusLabel(po.status);
+
+  return (
+    <>
+      <RecordPage
+        back={{ to: APP_ROUTE_PATHS.purchaseOrders, label: t("purchaseOrders.detail.backToList") }}
+        title={po.order_number}
+        status={<StatusBadge status={po.status} />}
+        statusLabel={t("purchaseOrders.detail.statusMenu", { status: statusLabel })}
+        badges={<OrderBadges po={po} />}
+        saveState={po.status === "DRAFT" ? <DocumentSaveIndicator status={lineEditing.saveStatus} /> : null}
+        actions={actions}
+        facts={usePurchaseOrderFacts(po)}
+        notices={usePurchaseOrderNotices(po, actions)}
+        totals={usePurchaseOrderTotals(po)}
+        sideLabel={t("purchaseOrders.detail.sideLabel")}
+        side={<PurchaseOrderSide po={po} unbilledCount={order.unbilledCount} />}
+      >
+        <OrderFilesCard po={po} beforeAction={order.saveLines} onActions={order.setFileActions} />
+        <LineItemsCard
+          po={po}
+          quickAdd={order.quickAdd}
+          mergeFeedback={order.mergeFeedback}
+          lineEditing={lineEditing}
+          editAccess={page}
+          lineActions={page.replacement.lineActions}
+        />
+        <PartCancellationsCard purchaseOrderId={po.id} />
+      </RecordPage>
+
+      <PurchaseOrderSendDialog
+        {...order.sendDialog}
+        po={po}
+        beforeSend={lineEditing.flushPendingEdit}
+        onMarkOnly={order.markSent}
+      />
+      <PurchaseOrderCancelDialog open={page.isCancelOpen} onOpenChange={page.setCancelOpen} po={po} />
+      <ReplacementDialog po={po} itemId={page.replacement.itemId} onClose={page.replacement.close} />
+      <ReceiveGoodsDialog {...order.receiveDialog} po={po} />
+    </>
   );
 }
 
@@ -243,100 +342,19 @@ export default function PurchaseOrderDetail() {
   }, []);
 
   const { id } = useParams<{ id: string }>();
-  const { data: po, isLoading, error } = usePurchaseOrder(id!);
-  useDocumentTitle(po?.order_number);
-  const [isReceiveDialogOpen, setIsReceiveDialogOpen] = useState(false);
-  const [isSendDialogOpen, setIsSendDialogOpen] = useState(false);
-
-  const mergeFeedback = useMergeFeedback();
-  const quickAdd = usePurchaseOrderQuickAdd({
-    po,
-    id,
-    onMerged: mergeFeedback.triggerMergeFeedback,
-  });
-  const lineEditing = usePurchaseOrderLineEditing(po, id);
-  const markAsSent = useMarkAsSent(lineEditing, t);
-  const editAccess = usePurchaseOrderActionParams(
-    po,
-    setIsReceiveDialogOpen,
-    setIsSendDialogOpen,
-    quickAdd.itemInputRef,
-  );
-
-  const poUnbilledCount = usePurchaseOrderUnbilledCount(po);
-
-  const loadState = purchaseOrderLoadState({
-    isLoading,
-    error,
-    found: Boolean(po),
-    t,
-  });
-  if (loadState || !po) return loadState;
-
-  const handleMarkAsSent = () => void markAsSent.run(po.id);
-
+  const query = usePurchaseOrder(id!);
+  const { data } = query;
+  useDocumentTitle(data?.order_number);
+  usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.purchaseOrders, currentLabel: data?.order_number ?? t("purchaseOrders.detail.breadcrumbFallback") });
   return (
-    <div className="space-y-8">
-      <PurchaseOrderHeader
-        po={po}
-        saveStatus={lineEditing.saveStatus}
-        unbilledCount={poUnbilledCount}
-        isMarkingSent={markAsSent.isPending}
-        onMarkAsSent={handleMarkAsSent}
-        onSend={editAccess.openSend}
-        onCancel={editAccess.openCancel}
-        onReceive={() => setIsReceiveDialogOpen(true)}
-      />
-
-      <PurchaseOrderCancelledNote po={po} />
-
-      <OrderFilesCard po={po} beforeAction={lineEditing.flushPendingEdit} />
-
-      <PartCancellationsCard purchaseOrderId={po.id} />
-
-      <MissingCostNotice items={po.items} context="markSent" active={po.status === "DRAFT"} />
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        <PurchaseOrderSummaryCards po={po} unbilledCount={poUnbilledCount} />
-
-        <div className="max-lg:order-3 lg:col-span-2">
-          <LineItemsCard
-            po={po}
-            quickAdd={quickAdd}
-            mergeFeedback={mergeFeedback}
-            lineEditing={lineEditing}
-            editAccess={editAccess}
-            lineActions={editAccess.replacement.lineActions}
-          />
-        </div>
-        <div className="max-lg:order-5 lg:col-span-3">
-          <PickupLabels order={po} />
-          <PurchaseOrderReceipts po={po} />
-        </div>
-      </div>
-
-      <PurchaseOrderSendDialog
-        open={isSendDialogOpen}
-        onOpenChange={setIsSendDialogOpen}
-        po={po}
-        beforeSend={lineEditing.flushPendingEdit}
-        onMarkOnly={handleMarkAsSent}
-      />
-
-      <PurchaseOrderCancelDialog
-        open={editAccess.isCancelOpen}
-        onOpenChange={editAccess.setCancelOpen}
-        po={po}
-      />
-
-      <ReplacementDialog po={po} itemId={editAccess.replacement.itemId} onClose={editAccess.replacement.close} />
-
-      <ReceiveGoodsDialog
-        open={isReceiveDialogOpen}
-        onOpenChange={setIsReceiveDialogOpen}
-        po={po}
-      />
-    </div>
+    <RecordState
+      query={query}
+      back={{ to: APP_ROUTE_PATHS.purchaseOrders, label: t("purchaseOrders.detail.backToList") }}
+      notFound={t("purchaseOrders.detail.notFound")}
+      failed={t("purchaseOrders.detail.loadError")}
+    >
+      {(po) => <PurchaseOrderRecord key={po.id} po={po} />}
+    </RecordState>
   );
 }
 
@@ -357,26 +375,18 @@ function LineItemsCard({
 }) {
   const { t } = useTranslation("finance");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">
-          {t("purchaseOrders.detail.lineItems")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 p-3">
-        <PurchaseOrderEditGate access={editAccess} />
-        {editAccess.editable && <QuickAddBar quickAdd={quickAdd} />}
-        <ReplacementLineActionsContext.Provider value={lineActions}>
-          <LineItemsTable
-            po={po}
-            highlightedRowId={mergeFeedback.highlightedRowId}
-            poppedQtyRowId={mergeFeedback.poppedQtyRowId}
-            editing={lineEditing}
-            editable={editAccess.editable}
-          />
-        </ReplacementLineActionsContext.Provider>
-      </CardContent>
-    </Card>
+    <PageCard title={t("purchaseOrders.detail.lineItems")} action={<PurchaseOrderEditGate access={editAccess} />} flush>
+      {editAccess.editable && <QuickAddBar quickAdd={quickAdd} />}
+      <ReplacementLineActionsContext.Provider value={lineActions}>
+        <LineItemsTable
+          po={po}
+          highlightedRowId={mergeFeedback.highlightedRowId}
+          poppedQtyRowId={mergeFeedback.poppedQtyRowId}
+          editing={lineEditing}
+          editable={editAccess.editable}
+        />
+      </ReplacementLineActionsContext.Provider>
+    </PageCard>
   );
 }
 

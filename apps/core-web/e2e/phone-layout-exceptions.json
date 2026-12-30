@@ -2,7 +2,6 @@
   "routesNotVisited": [
     "/",
     "/agent/supervision",
-    "/finance/credit-notes/:id",
     "/finance/invoices",
     "/hr",
     "/inventory/:itemId/ledger",
@@ -46,9 +45,6 @@
     ],
     "new purchase order": [
       "under 44px: combobox \"Lieferant\""
-    ],
-    "purchase order detail": [
-      "page scrolls sideways at 320px"
     ],
     "purchase orders list": [
       "under 44px: a \"PO-#-#\""

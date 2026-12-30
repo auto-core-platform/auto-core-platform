@@ -1,6 +1,6 @@
-import { ChevronRight, Plus, Search, StickyNote } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Search, StickyNote } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -13,10 +13,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { taskPartsState } from '@/features/workshop/task-part-count'
 import { formatNumber } from '@/lib/format'
+import { useNow } from '@/hooks/use-now'
+import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/workshop/clocked-time'
+import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
@@ -24,18 +28,23 @@ import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import type { UiTaskLineItem } from '../hooks/useWorkshopTaskLineItems'
 import { serviceDateOf, type LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
 import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
 import { DeductionDialog } from '@/components/workshop/DeductionDialog'
 import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-look'
-import { DocumentMoreMenu, menuEntry } from '@/components/document/DocumentMoreMenu'
+import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
+import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { TaskMechanicControl } from '@/components/workshop/TaskMechanicControl'
 import { TaskMechanicPaletteActions } from '@/components/workshop/TaskMechanicPaletteActions'
+import { TaskOrderPaletteActions } from '@/components/workshop/TaskOrderPaletteActions'
+import { TaskTitleEditor } from '@/components/workshop/TaskTitleEditor'
+import { useChangeTaskOrder } from '@/components/workshop/use-change-task-order'
 import { ENTITY_ACTION_IDS, findEntityActionById } from '@/features/actions/entity-action'
 import {
   sanitizeActionIdSegment,
@@ -155,6 +164,7 @@ export function TaskList({
         readOnly={sections.isLocked}
       />
       <TaskMechanicPaletteActions order={sections.order} tasks={sections.tasks} />
+      <TaskOrderPaletteActions order={sections.order} tasks={sections.tasks} readOnly={sections.isLocked} />
       <ReportedIssueLine
         order={sections.order}
         isLocked={sections.isLocked}
@@ -236,13 +246,18 @@ function RepairTasksCard({
       header: t('taskList.columns.task'),
       mobileArea: 'title',
       cell: (task, state) => (
-        <TaskTitleCell
-          task={task}
-          unsafe={unsafeTasks.has(task.id)}
-          expanded={state.expanded}
-          detailId={state.detailId}
-          onToggleExpanded={state.toggle}
-        />
+        <div className='min-w-0'>
+          <TaskTitleCell
+            orderId={order.id}
+            readOnly={isLocked}
+            task={task}
+            unsafe={unsafeTasks.has(task.id)}
+            expanded={state.expanded}
+            detailId={state.detailId}
+            onToggleExpanded={state.toggle}
+          />
+          <TaskClockedLine task={task} />
+        </div>
       ),
     },
     {
@@ -256,7 +271,7 @@ function RepairTasksCard({
       header: t('taskList.columns.hoursShort'),
       align: 'end',
       className: 'w-26',
-      cell: (task) => <TaskHoursCell totals={totalsOf(task)} />,
+      cell: (task) => <TaskHoursCell task={task} totals={totalsOf(task)} />,
     },
     {
       id: 'parts',
@@ -308,6 +323,7 @@ function RepairTasksCard({
           renderDetail={(task) => (
             <TaskRowDetails
               task={task}
+              taskIds={tasks.map((candidate) => candidate.id)}
               workshopOrderId={order.id}
               laborContext={laborContext}
               lineItems={toTaskLineItems(task)}
@@ -341,12 +357,16 @@ function RepairTasksCard({
 
 /** The expand toggle with the task title: the first column of the task table. */
 function TaskTitleCell({
+  orderId,
+  readOnly,
   task,
   unsafe,
   expanded,
   detailId,
   onToggleExpanded,
 }: {
+  orderId: string
+  readOnly: boolean
   task: WorkshopTask
   /** An open safety defect belongs to this task. */
   unsafe: boolean
@@ -355,6 +375,8 @@ function TaskTitleCell({
   onToggleExpanded: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const [renaming, setRenaming] = useState(false)
+  if (renaming) return <TaskTitleEditor orderId={orderId} task={task} onClose={() => setRenaming(false)} />
   return (
     <div className='flex min-w-0 items-center'>
       <button
@@ -376,6 +398,20 @@ function TaskTitleCell({
         {unsafe ? <Badge variant='destructive' className='ml-1 shrink-0'>{t('taskList.safetyDefect')}</Badge> : null}
         <TaskNoteMark notes={task.mechanicNotes} />
       </button>
+      {expanded && !readOnly ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='icon'
+          className='size-8 shrink-0 max-md:size-11 pointer-coarse:size-11'
+          aria-label={t('taskList.titleEdit')}
+          title={t('taskList.titleEdit')}
+          data-action-exempt='ui-state'
+          onClick={() => setRenaming(true)}
+        >
+          <Pencil className='size-3.5 text-muted-foreground' aria-hidden='true' />
+        </Button>
+      ) : null}
     </div>
   )
 }
@@ -392,11 +428,10 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   )
 }
 
-const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-
 /** Worked and planned hours; from the planned time on in yellow. */
-function TaskHoursCell({ totals: { laborActualHours: actual, laborStandardHours: standard } }: { totals: TaskTotals }) {
+function TaskHoursCell({ task, totals: { laborStandardHours: standard } }: { task: WorkshopTask; totals: TaskTotals }) {
   const { t } = useTranslation('workshop')
+  const actual = actualHoursNow(task, useNow(isClockRunning(task)))
   if (!(standard > 0) && !(actual > 0)) return <span data-nothing='' aria-label={t('taskList.noHours')}>–</span>
   const hours = { actual: formatNumber(actual, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
   const over = standard > 0 && actual >= standard
@@ -468,6 +503,7 @@ function ReportedIssueLine({ order, isLocked, onSave, onSavePriority }: Reported
           placeholder={t('taskList.reportedIssuePlaceholder')}
           value={issue}
           readOnly={isLocked}
+          saveOnLeave
           onEditStart={(value) => (knownIssue.current = value)}
           onSave={(value) => onSave(value, knownIssue.current)}
           emptyText={t('taskList.reportedIssueEmpty')}
@@ -589,20 +625,37 @@ type TaskRowActionsProps = {
   actionBinding: WorkOrderDetailActionBinding
 }
 
-/** "⋯" of an expanded task: deleting it, the same entry Cmd+K offers per task. */
-function TaskMoreMenu({ task, isLocked, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }: TaskRowActionsProps) {
+/** AUT-4061: "Nach oben" and "Nach unten" of one task. */
+function useTaskMoveEntries(orderId: string, taskId: string, taskIds: string[]): MenuEntry[] {
+  const { t } = useTranslation('workshop')
+  const { move, isPending } = useChangeTaskOrder(orderId, taskIds)
+  if (taskIds.length < 2) return []
+  const index = taskIds.indexOf(taskId)
+  return (['up', 'down'] as const).map((direction) => ({
+    id: `task-move-${direction}-${taskId}`,
+    label: t(direction === 'up' ? 'taskList.moveTaskUp' : 'taskList.moveTaskDown'),
+    icon: direction === 'up' ? ArrowUp : ArrowDown,
+    disabled: isPending || index === (direction === 'up' ? 0 : taskIds.length - 1),
+    danger: false,
+    run: () => void move(taskId, direction),
+  }))
+}
+
+/** "⋯" of an expanded task: moving and deleting it, the same entries Cmd+K offers per task. */
+function TaskMoreMenu({ task, taskIds, workshopOrderId, isLocked, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }: TaskRowActionsProps & { taskIds: string[]; workshopOrderId: string }) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
+  const moves = useTaskMoveEntries(workshopOrderId, task.id, taskIds)
   const { definitions, record, access } = actionBinding
   const context = { navigate, page: { requestDeleteTask: onTaskDelete } }
   const remove = findEntityActionById(definitions, `${ENTITY_ACTION_IDS.workOrderDeleteTask}.${sanitizeActionIdSegment(task.id)}`, record, context)
-  if (!remove || isLocked) return null
-  const entries = menuEntry(remove, record, context, access, { disabled: isDeletingTask || !canDeleteTask, danger: true })
+  if (isLocked) return null
+  const entries = remove ? menuEntry(remove, record, context, access, { disabled: isDeletingTask || !canDeleteTask, danger: true }) : []
   // Not locked, so an issued invoice is what keeps the task.
   const note = canDeleteTask ? null : t('taskList.deleteTaskInvoiced')
   return (
     <DocumentMoreMenu
-      entries={entries.map((entry) => ({ ...entry, label: t('taskList.deleteTask'), note }))}
+      entries={[...moves, ...entries.map((entry) => ({ ...entry, label: t('taskList.deleteTask'), note }))]}
       label={t('taskList.taskMenu', { title: task.title })}
       triggerClassName={cn(TASK_TOOL, 'px-2')}
     />
@@ -610,7 +663,7 @@ function TaskMoreMenu({ task, isLocked, onTaskDelete, canDeleteTask, isDeletingT
 }
 
 /** Below the entry line, quiet: parts that fit, a package, a deduction, and what is needed now and then. */
-function TaskTools({ vehicleId, onAddDeduction, ...props }: TaskRowActionsProps & { vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
+function TaskTools({ vehicleId, onAddDeduction, ...props }: TaskRowActionsProps & { taskIds: string[]; vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
   const { t } = useTranslation('workshop')
   const { task, isLocked, onOpenFitmentSearch, actionBinding, workshopOrderId } = props
   return (
@@ -677,7 +730,7 @@ const EMPTY_TASK_TOTALS = {
   hasLaborCostData: false,
 }
 
-export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): TaskLineItem[] {
+export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: UiTaskLineItem[] }): TaskLineItem[] {
   return (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -701,10 +754,15 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
     standardAw: item.standardAw ?? null,
     standardTimeSource: item.standardTimeSource ?? null,
     isFixedPrice: item.isFixedPrice,
+    isFreeOfCharge: item.isFreeOfCharge,
+    fitmentNotes: item.fitmentNotes,
+    fitmentConfirmedAt: item.fitmentConfirmedAt,
     actualHours: item.actualHours ?? null,
     internalCostRate: item.internalCostRate ?? null,
     catalogItemId: item.catalogItemId ?? null,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     standardFeeId: item.standardFeeId,
@@ -724,6 +782,7 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id' | 'lineItems'>): T
 
 type TaskRowDetailsProps = TaskRowActionsProps & {
   workshopOrderId: string
+  taskIds: string[]
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
@@ -732,6 +791,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
 
 function TaskRowDetails({
   task,
+  taskIds,
   workshopOrderId,
   laborContext,
   lineItems,
@@ -768,6 +828,7 @@ function TaskRowDetails({
           tools={
             <TaskTools
               {...rowActions}
+              taskIds={taskIds}
               workshopOrderId={workshopOrderId}
               vehicleId={laborContext.vehicleId}
               onAddDeduction={(line) => onTaskLineItemsChange(task.id, [...lineItems, line])}
@@ -777,6 +838,7 @@ function TaskRowDetails({
       </TaskCoreLinesContext.Provider>
 
       <div className='flex flex-wrap items-start gap-x-6 gap-y-1 text-sm empty:hidden'>
+        <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
         <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />

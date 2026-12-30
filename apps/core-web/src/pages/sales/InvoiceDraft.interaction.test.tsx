@@ -8,7 +8,6 @@ import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
 import commonDe from '../../../../../locales/de/common.json'
 import errorsDe from '../../../../../locales/de/errors.json'
-import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import InvoiceDraftEditPage from './InvoiceDraftEditPage'
@@ -26,7 +25,9 @@ const http = (status: number, body: unknown) => ({ ok: status < 400, status, jso
 
 const invoice = {
   id: 'inv-1',
+  updatedAt: '2026-09-21T10:00:00.000Z',
   status: 'DRAFT',
+  draft_number: 'RE-D-14',
   sales_order_id: 'so-1',
   customer_id: 'cust-1',
   customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace', email: 'ada@example.com' },
@@ -122,7 +123,7 @@ describe('Invoice draft interaction (AUT-896)', () => {
     const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: /Rechnung ausstellen/ })
     expect(confirm).toHaveAttribute('aria-busy', 'true')
     expect(confirm).toBeDisabled()
-    expect(screen.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')), hidden: true })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'RE-D-14', hidden: true })).toBeInTheDocument()
     expect(screen.queryByText('issued-invoice')).not.toBeInTheDocument()
     expect(held.filter((request) => request.method === 'PUT')).toHaveLength(1)
   })
@@ -171,21 +172,30 @@ describe('Invoice draft interaction (AUT-896)', () => {
     expect(screen.queryByText('Geheim')).not.toBeInTheDocument()
   })
 
-  it('AUT-3323: after a version conflict "reload" neither sends nor reports the change that was waiting', async () => {
-    const { container } = renderDraft()
+  it('AUT-3323: WHEN the draft is reloaded after a version conflict THEN it shows what the server has, and the waiting change is neither sent nor reported', async () => {
+    const { unmount } = renderDraft()
     await screen.findByText('Alt')
-    const price = () => container.querySelector<HTMLInputElement>('input[id$="-price"]')!
+    const price = () => document.querySelector<HTMLInputElement>('input[id$="-price"]')!
     fireEvent.change(price(), { target: { value: '11' } })
     await waitFor(() => expect(held).toHaveLength(1), { timeout: 3000 })
     fireEvent.change(price(), { target: { value: '12' } })
 
     held[0].respond(409, { code: 'INVOICE_DRAFT_VERSION_STALE', message: 'stale', params: { changedBy: 'Bernd B' } })
-    fireEvent.click(await screen.findByRole('button', { name: deSales.invoices.draft.conflict.reload }))
-    await screen.findByText('Alt')
-    // Longer than the autosave debounce: a change that survived the reload would be sent by now.
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 250)) })
+    expect(await screen.findByTestId('invoice-draft-conflict')).toHaveTextContent(
+      deSales.invoices.draft.conflict.changedBy.replace('{{name}}', 'Bernd B'),
+    )
+    await settle()
+    // Saved by someone else while the notice was already open.
+    currentInvoice = { ...currentInvoice, updatedAt: '2026-09-21T11:00:00.000Z', items: [{ ...invoice.items[0], unit_price: '99' }] }
+    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.conflict.reload }))
+    await waitFor(() => expect(price()).toHaveValue('99,00'))
+    expect(screen.queryByTestId('invoice-draft-conflict')).not.toBeInTheDocument()
 
-    expect(patches).toHaveLength(1)
+    // The next change builds on the version that was just loaded.
+    fireEvent.change(price(), { target: { value: '100' } })
+    await waitFor(() => expect(patches).toHaveLength(2), { timeout: 3000 })
+    expect(patches[1]).toMatchObject({ expectedUpdatedAt: '2026-09-21T11:00:00.000Z', items: [{ unitPrice: 100 }] })
+    unmount()
     expect(vi.mocked(toast.error).mock.calls.map(([title]) => title)).not.toContain(commonDe.documentSave.leaveError)
   })
 })

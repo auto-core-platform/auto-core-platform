@@ -16,6 +16,7 @@ interface EditableLineItem {
   isFixedPrice?: boolean;
   /** Null takes the cost bearer of the task. */
   costBearer?: CostBearer | null;
+  customerSharePct?: number | null;
 }
 
 /** A fixed-price labor line never adds up with a line priced by time (AUT-4352). */
@@ -61,7 +62,14 @@ function hasSameTerms(a: EditableLineItem, b: EditableLineItem, taskCostBearer: 
     // A EUR discount belongs to one line: merging would double the quantity but not the discount.
     !a.lineDiscountAmount &&
     !b.lineDiscountAmount &&
-    (a.costBearer ?? taskCostBearer) === (b.costBearer ?? taskCostBearer)
+    hasSamePayer(a, b, taskCostBearer)
+  );
+}
+
+function hasSamePayer(a: EditableLineItem, b: EditableLineItem, taskCostBearer: CostBearer): boolean {
+  return (
+    (a.costBearer ?? taskCostBearer) === (b.costBearer ?? taskCostBearer) &&
+    (a.customerSharePct ?? 0) === (b.customerSharePct ?? 0)
   );
 }
 

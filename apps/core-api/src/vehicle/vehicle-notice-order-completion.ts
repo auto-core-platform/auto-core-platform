@@ -103,6 +103,8 @@ export async function completeNoticesForOrder(
       tenant_id: tenantId,
       workshop_order_id: orderId,
       status: WorkshopTaskStatus.DONE,
+      // AUT-3886: a recall the customer declined was not carried out.
+      customer_declined_at: null,
     },
     select: { title: true },
   });
@@ -160,7 +162,7 @@ export async function reopenNoticesAfterCompletionUndo(
   }
 }
 
-/** Releases the notices planned by a campaign task that is being deleted, so they can be planned again. */
+/** Releases the notices planned by a campaign task that is deleted or declined, so they can be planned again. */
 export async function releaseNoticesForDeletedTask(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -191,6 +193,39 @@ export async function releaseNoticesForCancelledOrder(
   const planned = await plannedNotices(tx, tenantId, orderId);
   for (const notice of planned) {
     await unplanNotice(tx, tenantId, notice);
+  }
+}
+
+/** AUT-4028: the cancellation was taken back, so its notices are planned again unless planned elsewhere. */
+export async function replanNoticesForReopenedOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  noticeIds: string[],
+): Promise<void> {
+  if (noticeIds.length === 0) return;
+  const free = {
+    tenant_id: tenantId,
+    status: VehicleNoticeStatus.OPEN,
+    resolved_workshop_order_id: null,
+  };
+  const notices = await tx.vehicleNotice.findMany({
+    where: { ...free, id: { in: noticeIds } },
+  });
+  for (const before of notices) {
+    const { count } = await tx.vehicleNotice.updateMany({
+      where: { ...free, id: before.id },
+      data: { resolved_workshop_order_id: orderId },
+    });
+    if (count > 0) {
+      await writeNoticeAudit(tx, {
+        tenantId,
+        noticeId: before.id,
+        action: AuditLogAction.UPDATE,
+        before,
+        after: { ...before, resolved_workshop_order_id: orderId },
+      });
+    }
   }
 }
 

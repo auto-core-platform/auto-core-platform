@@ -1,11 +1,12 @@
 import type { TFunction } from 'i18next'
-import { ArrowLeftRight, Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
+import { ArrowLeftRight, Download, FileText, LogIn, LogOut, MoveRight, Pencil, PhoneCall, Plus, Printer, Receipt, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
   canBillTyreStorageFee,
+  canCreateSalesOrder,
   canCreateTyreSet,
   canPrintTyreSetTag,
   canRecordTyreMeasurement,
@@ -20,6 +21,8 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { buildActionDialogHref } from './use-action-dialog-param'
 import { workOrderDetailPath } from './work-order-detail-actions'
 import { can, type Access } from '@/access/access'
+import { tyreQuoteHref } from '@/features/tyre-storage/tyre-quote-link'
+import { tyreSetFindings } from '@/features/tyre-storage/tyre-outbound-warning'
 
 export type TyreSetRowActionContext = {
   navigate: NavigateFunction
@@ -44,7 +47,47 @@ export function createTyreSetTyreMeasurementAction(
   }
 }
 
-export type TyreSetDetailActionContext = {
+export type TyreSetCustomerInformedContext = { markInformed: (tyreSet: TyreSet) => void }
+
+/** AUT-4196: offered while the set has a tread or age finding. */
+export function createTyreSetCustomerInformedAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreSet, TyreSetCustomerInformedContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetCustomerInformed,
+    kind: 'run',
+    label: t('tyreStorage.replacement.markInformed'),
+    icon: PhoneCall,
+    isAllowed: canWriteTyreSet,
+    isEnabled: needsReplacement,
+    run: (record, context) => {
+      context.markInformed(record)
+    },
+  }
+}
+
+function needsReplacement(tyreSet: TyreSet): boolean {
+  return tyreSet.status !== 'DISPOSED' && tyreSetFindings(tyreSet) !== null
+}
+
+/** AUT-4196: the quote for new tyres, prefilled with the set's customer, season and size. */
+export function createTyreSetNewQuoteAction(t: TFunction<'inventory'>) {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetNewTyreQuote,
+    kind: 'navigate',
+    label: t('tyreStorage.replacement.quote'),
+    icon: FileText,
+    isAllowed: canCreateSalesOrder,
+    isEnabled: (record) => Boolean(record.customerId) && needsReplacement(record),
+    href: tyreQuoteHref,
+    run: (record, { navigate }) => {
+      navigate(tyreQuoteHref(record))
+    },
+  } satisfies EntityActionDefinition<TyreSet, { navigate: NavigateFunction }>
+}
+
+export type TyreSetDetailActionContext = TyreSetCustomerInformedContext & {
+  navigate: NavigateFunction
   openEdit: () => void
   printTag: () => void
   openAction: (action: 'check-in' | 'check-out' | 'move' | 'dispose') => void
@@ -125,6 +168,8 @@ export function createTyreSetDetailActions(
         context.openAction('dispose')
       },
     },
+    createTyreSetCustomerInformedAction(t) as TyreSetDetailActionDefinition,
+    createTyreSetNewQuoteAction(t) as TyreSetDetailActionDefinition,
   ]
 }
 
@@ -249,6 +294,31 @@ export function createTyreSwapAction(
     run: (record, context) => {
       if (context.page?.openSwap) context.page.openSwap()
       else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), ENTITY_ACTION_IDS.tyreSetSwap))
+    },
+  }
+}
+
+export type TyreStoreActionRecord = { orderId: string; storable: boolean }
+export type TyreStoreActionContext = {
+  navigate: NavigateFunction
+  /** The open order page opens its dialog; without it (palette) the action opens the order with `?action=<id>`. */
+  page?: { openStore?: () => void }
+}
+
+/** "Räder einlagern" of an open work order: the first set of a vehicle has no other entry there (AUT-4183). */
+export function createTyreStoreAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyreStoreActionRecord, TyreStoreActionContext> {
+  return {
+    id: ENTITY_ACTION_IDS.tyreSetStoreForOrder,
+    kind: 'dialog',
+    label: t('tyreStorage.summary.storeWheels'),
+    icon: Plus,
+    isAllowed: canCreateTyreSet,
+    isEnabled: (record) => record.storable,
+    run: (record, context) => {
+      if (context.page?.openStore) context.page.openStore()
+      else context.navigate(buildActionDialogHref(workOrderDetailPath(record.orderId), ENTITY_ACTION_IDS.tyreSetStoreForOrder))
     },
   }
 }

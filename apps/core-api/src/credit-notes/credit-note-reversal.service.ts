@@ -19,7 +19,6 @@ import {
   calendarDateInTimeZone,
   resolveSiteTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { restoreReversedCreditInvoice } from '../workshop/workshop-order-rebilling.helpers.js';
 import {
@@ -115,12 +114,10 @@ export class CreditNoteReversalService {
     );
 
     await this.prisma.$transaction(async (tx) => {
-      await this.creditNotesService.lockOriginalInvoice(
-        tx,
-        tenantId,
-        found.original_invoice_id,
-      );
-      await lockSitesAndAssertActive(tx, tenantId, [found.site_id]);
+      await this.creditNotesService.lockForCredit(tx, tenantId, {
+        siteIds: [found.site_id],
+        invoiceIds: [found.original_invoice_id],
+      });
       await this.applyReversal(tx, tenantId, id, dto);
     });
 

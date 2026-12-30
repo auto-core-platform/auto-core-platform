@@ -24,8 +24,9 @@ export type VehicleSaleFinancing = {
   contract_ends_on: string | null
   planned_handover_on: string | null
   /** What the invoice recipient still owes, and what the bank still owes. */
-  customer_open: string
-  bank_open: string
+  /** Null, like the bank's part before the invoice, while the loan on the trade-in has no amount. */
+  customer_open: string | null
+  bank_open: string | null
   approval_expires_before_handover: boolean
 }
 

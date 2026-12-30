@@ -82,7 +82,7 @@ describe('useWorkshopOrderActions concurrent change (AUT-4018)', () => {
     vi.mocked(workshopApi.fetchLatestWorkshopOrder).mockRejectedValue(new Error('offline'))
     const { result } = await refusedSave()
 
-    expect(result.current.failures).toEqual([{ field: 'reportedIssue', value: 'Bremsen Auspuff' }])
+    expect(result.current.failures).toEqual([{ field: 'reportedIssue', value: { text: 'Bremsen Auspuff', known: 'Bremsen' } }])
     expect(result.current.conflicts).toEqual([])
   })
 

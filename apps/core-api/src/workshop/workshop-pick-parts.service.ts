@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
 import { PushNotifierService } from '../push/push-notifier.service.js';
 import { enqueuePartsReadyNotices } from './workshop-pick-parts-ready.notification.js';
 import {
@@ -40,9 +41,14 @@ import {
   isOrderPickableNow,
   PICK_WRITE_ORDER_STATUSES,
 } from './workshop-pick-window.js';
+import { claimPickKey, rememberPickKey } from './workshop-pick-replay.js';
+import { lookupPickScanCode } from './workshop-pick-scan-lookup.js';
 import { releaseOrderedLineReservations } from './workshop-pick-release-ordered.helpers.js';
+import { reportPickBinNotFound } from './workshop-pick-not-found.helpers.js';
+import type { ReportPickNotFoundDto } from './dto/pick-not-found.dto.js';
 import {
   calculatePickAvailability,
+  findPickLineCoverage,
   reserveMissingPickQuantities,
 } from './workshop-pick-auto-reserve.helpers.js';
 import {
@@ -55,6 +61,7 @@ import {
   loadAndLockPickContext,
   resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
+import { bindReservationsToSourceBins } from './workshop-pick-source-bins.helpers.js';
 import type {
   LockRowsFn,
   MovedLineResult,
@@ -66,6 +73,8 @@ import type {
 } from './workshop-pick-allocation.helpers.js';
 
 import Decimal = Prisma.Decimal;
+import { loadStagedBoxes } from './workshop-pick-staged.js';
+import { loadOrderPartSuccessors } from './workshop-part-successors.js';
 
 export interface ValidateOrderStagingParams {
   tx: Prisma.TransactionClient;
@@ -257,6 +266,7 @@ export class WorkshopPickPartsService {
     private readonly siteContext: SiteContextService,
     @Inject(PushNotifierService)
     private readonly pushNotifier: PushNotifierService,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {
     void this.prisma;
     void this.ledgerService;
@@ -279,6 +289,27 @@ export class WorkshopPickPartsService {
     return { lines };
   }
 
+  /** AUT-4092: the boxes of the active site that still hold parts. */
+  async getStagedBoxes() {
+    return {
+      data: await loadStagedBoxes(
+        this.prisma,
+        await this.tenantContext.getTenantId(),
+        await this.siteContext.getSiteId(),
+      ),
+    };
+  }
+
+  /** AUT-4058: successors of the superseded parts on the order, for the line and the pick drawer. */
+  async getPartSuccessors(orderId: string) {
+    return loadOrderPartSuccessors(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
+    );
+  }
+
   /** "Aus Lager nehmen": frees the part line from its requisition/purchase-order binding so it can be picked. */
   async releaseOrderedLine(orderId: string, lineId: string) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Releasing ordered parts');
@@ -290,23 +321,66 @@ export class WorkshopPickPartsService {
     return { lineId, released: released.toString() };
   }
 
+  /** "Nicht gefunden" (AUT-4108): the bin holds less than the system says. */
+  async reportNotFound(
+    orderId: string,
+    lineId: string,
+    dto: ReportPickNotFoundDto,
+  ) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Reporting a missing part');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const uid = this.tenantContext.getAuthenticatedUser()?.userId;
+    const user = uid
+      ? await this.prisma.user.findFirst({
+          where: { firebaseUid: uid },
+          select: { id: true },
+        })
+      : null;
+    return this.prisma.$transaction((tx) =>
+      reportPickBinNotFound(tx, this.atpService, this.audit, {
+        tenantId,
+        siteId,
+        orderId,
+        lineId,
+        locationId: dto.locationId,
+        countedQuantity: new Decimal(dto.countedQuantity),
+        userId: user?.id ?? null,
+      }),
+    );
+  }
+
   /** Which of the given orders have a Fehlmenge at the active site (one request for a whole queue page). */
   async getPickShortageOrderIds(orderIds: string[]) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    const shortageOrderIds: string[] = [];
-    for (const orderId of new Set(orderIds)) {
-      const lines = await calculatePickAvailability(
-        this.prisma,
-        tenantId,
-        siteId,
-        orderId,
-      );
-      if (lines?.some((line) => Number(line.shortage) > 0)) {
-        shortageOrderIds.push(orderId);
-      }
-    }
-    return { shortageOrderIds };
+    // AUT-4116: one batched read for the page; counts every task, like the pick window.
+    const coverage = await findPickLineCoverage(
+      this.prisma,
+      tenantId,
+      siteId,
+      [...new Set(orderIds)],
+      { includeDoneTasks: true },
+    );
+    const short = new Set(
+      [...coverage.values()]
+        .filter((line) => line.shortage.gt(0))
+        .map((line) => line.orderId),
+    );
+    return {
+      shortageOrderIds: [...new Set(orderIds)].filter((id) => short.has(id)),
+    };
+  }
+
+  /** AUT-4097: the article behind a scanned code, for the message about a foreign part. */
+  async lookupScanCode(orderId: string, code: string) {
+    return lookupPickScanCode(
+      this.prisma,
+      await this.tenantContext.getTenantId(),
+      await this.siteContext.getSiteId(),
+      orderId,
+      code,
+    );
   }
 
   /** Staging totes of the active site with the holding order, and the free one to preselect. */
@@ -385,11 +459,18 @@ export class WorkshopPickPartsService {
     return { orderId };
   }
 
-  async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
+  /** With a key the booking happens once: a repeat answers like the first request (AUT-4085). */
+  async pickParts(
+    orderId: string,
+    dto: PickWorkshopPartsDto,
+    idempotencyKey?: string,
+  ) {
     return this.executePick(
       orderId,
       dto.destinationLocationId,
       aggregateRequestedPicks(dto.items),
+      undefined,
+      idempotencyKey === undefined ? undefined : { key: idempotencyKey, dto },
     );
   }
 
@@ -423,6 +504,7 @@ export class WorkshopPickPartsService {
     requestedPicks: Map<string, RequestedPick>,
     resolvePicks: ResolvePicksFn = (_tx, _tenantId, picks) =>
       Promise.resolve(picks),
+    replay?: { key: string; dto: PickWorkshopPartsDto },
   ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Picking workshop parts');
     const tenantId = await this.tenantContext.getTenantId();
@@ -430,6 +512,11 @@ export class WorkshopPickPartsService {
 
     const pushRowIds: string[] = [];
     const result = await this.prisma.$transaction(async (tx) => {
+      // Before any order check: a repeat must answer even after the first booking changed the order.
+      const booked =
+        replay &&
+        (await claimPickKey(tx, { tenantId, siteId, orderId, ...replay }));
+      if (booked) return booked;
       const { order, destinationLocation } =
         await this.validateOrderAndStagingLocation({
           tx,
@@ -456,6 +543,18 @@ export class WorkshopPickPartsService {
           movedLines: [] as MovedLineResult[],
         };
       }
+      await bindReservationsToSourceBins(
+        {
+          tx,
+          atp: this.atpService,
+          lockRows: lockRowsFn,
+          tenantId,
+          siteId,
+        },
+        lines,
+        reservationsByLine,
+        picks,
+      );
       await reserveMissingPickQuantities(
         tx,
         this.atpService,
@@ -499,6 +598,9 @@ export class WorkshopPickPartsService {
       });
 
       pushRowIds.push(...staged.pushRowIds);
+      if (replay) {
+        await rememberPickKey(tx, tenantId, replay.key, transferGroupId);
+      }
       return {
         id: order.id,
         stagingLocationId: destinationLocation.id,

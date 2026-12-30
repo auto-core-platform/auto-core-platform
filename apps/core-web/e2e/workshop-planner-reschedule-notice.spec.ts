@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { createMockBay, createMockCustomer, createMockWorkshopOrder } from './utils/mock-factories'
 
 const P = DE_WORKSHOP.planner
@@ -51,6 +52,13 @@ function collectErrors(page: Page, expectedRefusalPath?: string) {
   return errors
 }
 
+/** "Kunde informieren" reads the order for its promised pickup (AUT-4146); these cases promise none. */
+async function mockOrderRead(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) =>
+    route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } }),
+  )
+}
+
 async function openPlanner(page: Page, bookings: PlannerBooking[]) {
   await page.clock.setFixedTime(new Date('2026-08-17T04:00:00.000Z'))
   const planner = {
@@ -64,6 +72,7 @@ async function openPlanner(page: Page, bookings: PlannerBooking[]) {
     onlineRequests: [],
     bookings,
   }
+  await mockRescheduleNoticeStatus(page, '0011')
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
     route.fulfill({
       json: { timezone: planner.timezone, slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours: OPENINGS },
@@ -165,6 +174,7 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
         json: { code: 'RESCHEDULE_NOTICE_CONTACT_CONSENT_BLOCKED', message: 'blocked' },
       }),
     )
+    await mockOrderRead(page)
     await openPlanner(page, [customerBooking({ customerNotInformed: true })])
     await page.getByTestId('planner-booking-menu-0011').click()
     await page.getByTestId('planner-inform-customer-0011').click()
@@ -231,6 +241,7 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
         delete bookings[0]!.customerNotInformed
         await route.fulfill({ status: 204 })
       })
+      await mockOrderRead(page)
       await openPlanner(page, bookings)
       await expect(page.getByTestId('planner-booking-customer-not-informed')).toBeVisible()
       await testInfo.attach(`aut-2078-open-case-marker-de-375-${decision}`, { body: await page.screenshot(), contentType: 'image/png' })
@@ -240,6 +251,7 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
       const option = page.getByTestId(`planner-reschedule-notice-${decision}`)
       expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await option.click()
+      if (decision === 'PHONE') await page.getByTestId('planner-reschedule-notice-reached').click()
 
       await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
       await expect(page.getByTestId('planner-booking-customer-not-informed')).toHaveCount(0)
@@ -248,6 +260,40 @@ test.describe('AUT-2078: customer notice after the appointment moved', () => {
       await testInfo.attach(`aut-2078-case-resolved-de-375-${decision}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
+})
+
+test.describe('AUT-4147: what "Kunde informieren" shows', () => {
+  test('WHEN the customer refused emails and has no phone THEN the email is blocked with the reason and "not reached" keeps the case open', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectErrors(page)
+    let noticeCalls = 0
+    await page.route(AutoCorePage.apiRouteMatcher(NOTICE_PATH), async (route) => {
+      noticeCalls += 1
+      await route.fulfill({ status: 204 })
+    })
+    await mockOrderRead(page)
+    await openPlanner(page, [customerBooking({ customerNotInformed: true })])
+    await mockRescheduleNoticeStatus(page, '0011', { phone: null, emailBlock: 'NO_CONSENT' })
+    await page.getByTestId('planner-booking-menu-0011').click()
+    await page.getByTestId('planner-inform-customer-0011').click()
+
+    const email = page.getByTestId('planner-reschedule-notice-EMAIL')
+    await expect(email).toBeDisabled()
+    await expect(email).toHaveAccessibleDescription('Keine Zustimmung zu E-Mails')
+    await expect(page.getByTestId('planner-reschedule-notice-contact-phone')).toContainText('Keine Telefonnummer')
+    await expect(page.getByTestId('planner-reschedule-notice-contact-email')).toContainText('susi.sorglos@example.at')
+    const dialog = page.getByTestId('planner-reschedule-notice-dialog')
+    expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
+    await testInfo.attach('aut-4147-notice-dialog-blocked-email-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await page.getByTestId('planner-reschedule-notice-PHONE').click()
+    await page.getByTestId('planner-reschedule-notice-missed').click()
+
+    await expect(dialog).toBeHidden()
+    await expect(page.getByTestId('planner-booking-customer-not-informed')).toBeVisible()
+    expect(noticeCalls).toBe(0)
+    expect(errors).toEqual([])
+  })
 })
 
 test.describe('AUT-4120: take an accidental move back', () => {
@@ -371,5 +417,98 @@ test.describe('AUT-4120: take an accidental move back', () => {
     expect(notices).toEqual([])
     expect(errors).toEqual([])
     await testInfo.attach('aut-4120-undo-refused-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
+test.describe('AUT-4148: call off an appointment from the planner', () => {
+  const ORDER = createMockWorkshopOrder({ id: '0011', order_number: 'WO-2026-0011', status: 'SCHEDULED', tasks: [] })
+
+  for (const sendMail of [true, false]) {
+    test(`WHEN the appointment is called off ${sendMail ? 'with' : 'without'} mail at 375px THEN three clicks cancel it and the slot is free`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      const errors = collectErrors(page)
+      const bookings = [customerBooking()]
+      const cancelBodies: unknown[] = []
+      await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), (route) => route.fulfill({ json: ORDER }))
+      await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_PATH}/cancel-preview`), (route) =>
+        route.fulfill({ json: { stagedParts: [], customerNotice: { email: 'susi@example.com' } } }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher(`${ORDER_PATH}/cancel`), (route) => {
+        cancelBodies.push(route.request().postDataJSON())
+        bookings.length = 0
+        return route.fulfill({ json: { ...ORDER, status: 'CANCELLED' } })
+      })
+      await openPlanner(page, bookings)
+
+      await page.getByTestId('planner-booking-menu-0011').click()
+      await page.getByTestId('planner-cancel-appointment-0011').click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog.getByRole('radio', { name: 'Kunde abgesagt' })).toBeChecked()
+      expect(cancelBodies, 'nothing is sent before the advisor confirms').toEqual([])
+      const offer = dialog.getByRole('checkbox', { name: /Kunde per E-Mail absagen/ })
+      await expect(offer).toBeChecked()
+      // Unticking is the one extra click of the case without mail.
+      if (!sendMail) await offer.click()
+      await dialog.getByRole('button', { name: 'Stornieren' }).click()
+
+      await expect(dialog).toHaveCount(0)
+      await expect(page.getByTestId('planner-booking-menu-0011')).toHaveCount(0)
+      expect(cancelBodies).toEqual([
+        { reason: 'CUSTOMER_CANCELLED', ...(sendMail ? { notifyCustomer: true } : {}) },
+      ])
+      await testInfo.attach(`aut4148-planner-cancelled-${sendMail ? 'mail' : 'no-mail'}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+      expect(errors).toEqual([])
+    })
+  }
+})
+
+test.describe('AUT-4146: the promised pickup after a move', () => {
+  test('WHEN an appointment is moved past its promised pickup THEN one click takes the new time over and undo restores it', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 812 })
+    const errors = collectErrors(page)
+    // Promised for 09:30 local; the appointment now ends at 12:00.
+    const promised = `${MONDAY}T07:30:00.000Z`
+    let pickup = promised
+    const bookings = [customerBooking()]
+    const patches: Array<Record<string, unknown>> = []
+    await page.route(AutoCorePage.apiRouteMatcher(ORDER_PATH), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        const body = route.request().postDataJSON() as Record<string, unknown>
+        patches.push(body)
+        if (typeof body.pickupPromisedAt === 'string') pickup = body.pickupPromisedAt
+        if (body.scheduledStartAt) Object.assign(bookings[0]!, body)
+      }
+      await route.fulfill({
+        json: { id: '0011', status: 'SCHEDULED', pickup_promised_at: pickup, scheduled_end_at: bookings[0]!.scheduledEndAt },
+      })
+    })
+    await openPlanner(page, bookings)
+    await dragCard(page, page.getByTestId('planner-booking-0011'), page.getByTestId(`planner-slot-${BAY.id}__${MONDAY}T08:30:00.000Z`))
+    await page.setViewportSize({ width: 375, height: 812 })
+
+    const offer = page.getByTestId('planner-pickup-offer')
+    await expect(offer).toContainText('17.08.2026, 09:30')
+    await expect(offer).toContainText('17.08.2026, 12:00')
+    const adopt = offer.getByRole('button', { name: 'Neue Abholzeit übernehmen' })
+    await expect.poll(async () => Math.round((await adopt.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await testInfo.attach('aut-4146-pickup-offer-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await adopt.click()
+
+    await expect(page.getByTestId('planner-pickup-adopted')).toContainText('17.08.2026, 12:00')
+    expect(patches[1]).toEqual({ pickupPromisedAt: `${MONDAY}T10:00:00.000Z`, expectedPickupPromisedAt: promised })
+
+    await page.getByTestId('planner-reschedule-notice-undo').click()
+
+    await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
+    expect(patches[2]).toMatchObject({
+      scheduledStartAt: `${MONDAY}T05:30:00.000Z`,
+      pickupPromisedAt: promised,
+      expectedPickupPromisedAt: `${MONDAY}T10:00:00.000Z`,
+    })
+    expect(errors).toEqual([])
   })
 })

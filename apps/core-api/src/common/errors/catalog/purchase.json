@@ -764,5 +764,40 @@
     "en": "This order cannot be sent again.",
     "de": "Diese Bestellung kann nicht erneut gesendet werden.",
     "public": true
+  },
+  "SUPPLIER_E_INVOICE_ALREADY_CHECKED": {
+    "en": "This e-invoice has already been checked.",
+    "de": "Diese E-Rechnung wurde bereits geprüft.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
+    "en": "Choose at least one PDF or XML file.",
+    "de": "Wählen Sie mindestens eine PDF- oder XML-Datei.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_FILE_EMPTY": {
+    "en": "The file is empty.",
+    "de": "Die Datei ist leer.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_FILE_TOO_LARGE": {
+    "en": "The file is too large. The limit is 10 MB.",
+    "de": "Die Datei ist zu groß. Erlaubt sind 10 MB.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_FILE_TYPE_UNSUPPORTED": {
+    "en": "Only PDF and XML files are accepted.",
+    "de": "Nur PDF- und XML-Dateien sind erlaubt.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_NOT_STORED": {
+    "en": "The file could not be saved. Please upload it again.",
+    "de": "Die Datei wurde nicht gespeichert. Bitte erneut hochladen.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_XML_MISSING": {
+    "en": "This file contains no e-invoice XML.",
+    "de": "Diese Datei enthält kein E-Rechnungs-XML.",
+    "public": true
   }
 }

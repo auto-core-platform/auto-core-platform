@@ -234,6 +234,7 @@ describe('WorkshopPositionPlanService', () => {
       standardFee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopTask: {
         count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn(async (args) => {
           taskCreates.push(args);
           return { id: `task-${taskCreates.length}` };

@@ -290,6 +290,10 @@ describe('workshop order search: plate and part lines (AUT-2050)', () => {
     expect(json).not.toContain('CONSUMED');
   });
 
+  it('matches the key tag of the order (AUT-4041)', () => {
+    expect(clauses('Haken')).toContain('"key_tag":{"contains":"Haken"');
+  });
+
   it('keeps the tenant and site scope and adds no clause without a search', () => {
     expect(buildWorkshopOrderFindAllWhere('tenant-1', 'site-1', '  ')).toEqual({
       tenant_id: 'tenant-1',

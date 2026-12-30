@@ -27,6 +27,14 @@ describe('DocumentTotalsBar', () => {
     expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 
+  it('makes net the large amount of a document without VAT, and names it once', () => {
+    const open = { id: 'open', label: 'Offener Wert', text: '40,00 €', onPhone: true }
+    render(<DocumentTotalsBar net={LINES.net} leading={[open]} compactOnPhone primaryAction={null} />)
+    expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual(['Offener Wert', 'Netto'])
+    expect(screen.getByText('100,00 €')).toHaveClass('text-xl')
+    expect(screen.getByText('Offener Wert').parentElement).not.toHaveClass('max-md:hidden')
+  })
+
   it('shows the reason line under a disabled primary action and none while enabled', () => {
     const { rerender } = render(
       <DocumentTotalsBar

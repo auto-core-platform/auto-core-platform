@@ -16,6 +16,7 @@ import {
   toldTimeChanged,
   type SavedTimes,
 } from '@/components/workshop/planner/planner-reschedule-notice'
+import { pickupUndoPayload, type PickupChange } from '@/components/workshop/planner/planner-pickup-offer'
 import { planMoveSchedule, startingAt, type CapacityMoveRequest } from '@/features/workshop/capacity/capacity-move'
 import { moveErrorMessage } from '@/features/workshop/capacity/capacity-move-error'
 import { noticeSubject, noticeTarget, undoMovePayload, type CapacitySlot } from '@/features/workshop/capacity/capacity-move-undo'
@@ -37,9 +38,12 @@ function useAnnounceMove({ timezone, bays }: MoveWeek) {
 
   return (order: WorkshopOrder, previous: CapacitySlot, moved: CapacitySlot, saved: SavedTimes) => {
     const context = { bays, plannerTimezone: timezone }
-    const revert = async () => {
+    const revert = async (pickup?: PickupChange) => {
       try {
-        await updateOrder.mutateAsync(undoMovePayload(order, previous, moved, Date.now()))
+        await updateOrder.mutateAsync({
+          ...undoMovePayload(order, previous, moved, Date.now()),
+          ...pickupUndoPayload(pickup),
+        })
       } catch (error) {
         return (
           scheduleChangedMessage(error, t, (slot) => slotLabel(slot, context)) ??

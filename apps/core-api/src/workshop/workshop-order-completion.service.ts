@@ -137,7 +137,7 @@ export class WorkshopOrderCompletionService {
     let queuedOutboxId: string | null = null;
     const completion = await this.prisma.$transaction(async (tx) => {
       // AUT-3188: all task rows first, so the order completion lock never waits on a later task row.
-      // No siteId: that variant also locks the order row (planCompletion already checked the ids).
+      // No siteId: that variant also locks the order row, too early here (planCompletion already checked the ids).
       await lockWorkshopRows({
         tx,
         tableName: 'workshop_tasks',
@@ -331,7 +331,9 @@ export class WorkshopOrderCompletionService {
         site_id: siteId,
       },
       include: {
-        tasks: { select: { id: true, status: true } },
+        tasks: {
+          select: { id: true, status: true, customer_declined_at: true },
+        },
         invoices: { select: { id: true }, take: 1 },
       },
     });
@@ -405,11 +407,13 @@ export class WorkshopOrderCompletionService {
       );
     }
 
-    const simulatedStatuses = order.tasks.map((task) =>
-      taskIdsToComplete.includes(task.id)
-        ? WorkshopTaskStatus.DONE
-        : task.status,
-    );
+    const simulatedStatuses = order.tasks
+      .filter((task) => !task.customer_declined_at)
+      .map((task) =>
+        taskIdsToComplete.includes(task.id)
+          ? WorkshopTaskStatus.DONE
+          : task.status,
+      );
     const derivedNext = deriveOrderStatus(simulatedStatuses, order.status);
     const wouldCompleteAnyTask = taskIdsToComplete.some(
       (id) => tasksById.get(id)?.status !== WorkshopTaskStatus.DONE,

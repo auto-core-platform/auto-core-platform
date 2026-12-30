@@ -14,7 +14,7 @@ tags: [feature-spec, finance, en-16931, invoicing]
 
 Slice 1 of [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md) extends the [legal invoicing contract](legal-invoicing-and-credit-notes.md). Issue one STANDARD document, prove its XML before assigning a number and deliver the exact archived artifact. A failed delivery never changes the financial document. This draft specifies proposed fields and routes. It authorizes no activation.
 
-Use the [measured spike](structured-e-invoicing-spike.md) to separate offline validation from numbering and PDF packaging. The target release is ZUGFeRD 2.6 / Factur-X 1.10 EN 16931 from 2027-01-04, or XRechnung 3.0.2 CII with BR-DE. Both require approved versions and recipient fixtures. Keep existing eligible PDF flows. Inbound, OCR, UBL output, Peppol, Austrian ebInterface, margin taxation, public APIs and generic note mappings are outside this slice.
+Use the [measured spike](structured-e-invoicing-spike.md) to separate offline validation from numbering and PDF packaging. The target release is ZUGFeRD 2.6 / Factur-X 1.10 EN 16931 from 2027-01-04, or XRechnung 3.0.2 CII with BR-DE. Both require approved versions and recipient fixtures. Keep existing eligible PDF flows. OCR, UBL output, Peppol, Austrian ebInterface, margin taxation, public APIs and generic note mappings are outside this slice. Received supplier invoices are described under [Inbound supplier invoices](#inbound-supplier-invoices-aut-4301).
 
 ## User Stories
 
@@ -25,7 +25,7 @@ Use the [measured spike](structured-e-invoicing-spike.md) to separate offline va
 
 ## Requirements / Scenarios (WHEN/THEN)
 
-The IDs follow the ADR table. Extend the existing suite for each owning path with one parameterized test per row. EI17 and EI18 belong to inbound [AUT-4302](https://linear.app/auto-core-platform/issue/AUT-4302) and [AUT-4301](https://linear.app/auto-core-platform/issue/AUT-4301).
+The IDs follow the ADR table. Extend the existing suite for each owning path with one parameterized test per row. EI17 belongs to inbound [AUT-4302](https://linear.app/auto-core-platform/issue/AUT-4302).
 
 | Case and owner | WHEN | THEN |
 |---|---|---|
@@ -45,6 +45,7 @@ The IDs follow the ADR table. Extend the existing suite for each owning path wit
 | EI14 · AUT-4299, synthetic hybrid | A worker crashes after publishing XML but before publishing the hybrid | Retry preserves the XML generation and hash. No delivery occurs before pair verification. Different existing bytes cause quarantine. |
 | EI15 · AUT-4299 | The upload succeeded but generation or digest verification is missing | Staging survives cleanup. Only verified publication permits removal of the staging copy. |
 | EI16 · AUT-4300 | Another tenant or an unauthorized site requests a download or replay | No artifact, metadata or delivery is returned. |
+| EI18 · AUT-4301 | A received invoice fails a rule, or reuses the reference of an earlier one with other bytes | The receipt goes to `NEEDS_REVIEW` with a finding. The original stays, the earlier receipt is unchanged and nothing is booked. Test: `apps/core-api/test/aut4301-supplier-e-invoice-receipts.e2e-spec.ts`. |
 
 ### Eligibility and precedence
 
@@ -83,8 +84,8 @@ Resolve the persisted document site, its seller, the effective billed customer a
 | Service | Resource and execution contract |
 |---|---|
 | `pdf-worker` | 1 vCPU and **1 GiB**; 512 MiB was too small on Cloud Run ([measurement](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md#worker-memory-on-cloud-run-2026-12-25)). Start at `concurrency = 1`. Measure 2 and higher under G1 before enabling parallel jobs. Typst exits before pikepdf/qpdf runs for that job. No browser, JVM, KoSIT sidecar or per-document veraPDF call. |
-| `core-api` | Deployed today with 1 vCPU, 1 GiB and `concurrency = 40`. Renders purchase orders, stock transfers, weekly reports and previews in the request, at most one compile per instance until G1 supports more. No archived document, packaging or browser. |
-| Private KoSIT validator | Separate Cloud Run service, initially 1 vCPU, 1 GiB, `concurrency = 1`, one validation thread, `-Xmx224m`, `-XX:ActiveProcessorCount=1`, `-XX:+UseSerialGC`. Production `min-instances >= 1`. The cold CLI took 18.253 s. Load the pinned rules and pass a known validation probe before readiness. Reject traffic while warming. Keep schema, code-list and Schematron resolution offline. |
+| `core-api` | Deployed today with 1 vCPU, 2 GiB and `concurrency = 40`. Renders purchase orders, stock transfers, weekly reports and previews in the request, at most one compile per instance until G1 supports more. No archived document, packaging or browser. |
+| Private KoSIT validator | Separate Cloud Run service, initially 1 vCPU, 1 GiB, `concurrency = 1`, one validation thread, `-Xmx512m` for the three rule bundles, `-XX:ActiveProcessorCount=1`, `-XX:+UseSerialGC`. Production `min-instances >= 1`. The cold CLI took 18.253 s. Load the pinned rules and pass a known validation probe before readiness. Reject traffic while warming. Keep schema, code-list and Schematron resolution offline. |
 
 Only the `core-api` service identity may invoke the validator during lock-free preflight. Use internal ingress with a verified internal route, disable unauthenticated invocation and grant `roles/run.invoker` only to that identity on this service. Require a Google-signed OIDC ID token with the validator service URL as audience. Reject missing or mismatched tokens. Neither browser clients nor workers have invocation rights. No public raw daemon port. Use the [Cloud Run service identity contract](https://docs.cloud.google.com/run/docs/authenticating/service-to-service).
 
@@ -129,6 +130,19 @@ Use separate state machines. Financial status never depends on a delivery callba
 
 - AUT-4300 implements download and e-mail delivery. `GET /invoices|credit-notes/{id}/e-invoice` and `.../artifacts/{xml|hybrid}` read only verified archive generations of a `READY` publication, after tenant, persisted site and current site grants; the ordinary PDF route of a ZUGFeRD document returns the archived hybrid. `POST .../deliveries` (`Idempotency-Key`, recipient by customer reference) writes one outbox row, sent by the publication job. It is refused without the current release evidence and an `EInvoiceChannelApproval` of seller, profile and channel for that release, and both are checked again on dispatch. No route or screen creates approvals: they are recorded as activation evidence, so delivery stays locked until then. E-mail is the only channel, there is no batch output, and a send with an unknown outcome stays in `REVIEW`. No marketing consent applies to a transactional invoice mail.
 
+### Inbound supplier invoices (AUT-4301)
+
+API only. No screen, no list and no purchase draft yet: that is AUT-4302. Nothing here posts, pays or changes a vendor.
+
+- **Upload.** One to ten files per request, each PDF or XML by content and at most 10 MB, for one company of the caller's sites. Every file has its own result: `RECEIVED`, `DUPLICATE` or `REJECTED` with a code. A rejected file does not affect the others.
+- **Archive first.** The original is published create-only under tenant, company and SHA-256, read back and verified, before the receipt row exists and before anything is parsed. The same bytes for the same company give the existing receipt; the repeated upload is written to the audit log.
+- **Reading.** A PDF is opened in an isolated process with memory and time limits. The invoice XML is found by root element and namespace, not by file name (embedded files with the same name all count), and archived as its own object. XML is UTF-8, at most 5 MB, without any DOCTYPE or ENTITY.
+- **Profiles.** ZUGFeRD EN 16931, XRechnung CII and XRechnung UBL, chosen by the exact guideline in the file.
+- **Status.** `NO_E_INVOICE`: a PDF without invoice XML. `VALIDATION_PENDING`: the validator gave no trusted answer; `POST .../validate` repeats the check from the archived bytes. `NEEDS_REVIEW`: at least one finding of severity `error`. `VALID`: accepted, warnings allowed. An outage never decides the status.
+- **Findings.** `XML_MALFORMED`, `XML_DECLARATION_FORBIDDEN`, `XML_ENCODING_UNSUPPORTED`, `XML_TOO_LARGE`, `PDF_UNREADABLE`, `AMBIGUOUS_PAYLOAD`, `UNSUPPORTED_PROFILE`, `INVOICE_NUMBER_MISSING`, `RULE_FAILED` with the rule ID, `RECIPIENT_MISMATCH` and `REFERENCE_CONFLICT` with the earlier receipt.
+- **Recipient.** VAT IDs decide when the file and the company both have one, otherwise the names. The chosen company never changes.
+- **Reference.** Same company, same number (without spaces and case) and same supplier (VAT ID, tax number or name) with other bytes is a conflict of the later receipt. A lock on company and number makes this safe for parallel uploads.
+
 ## Database Impact
 
 ### New Tables / Columns
@@ -144,6 +158,8 @@ Proposed Prisma names use UUID strings for IDs, UTC DateTime for instants, datab
 | EInvoiceArtifact / e_invoice_artifacts | document_id, kind, bucket, object_key, object_generation String, sha256, size_bytes BigInt, media_type, verified_at. Unique tenant/document/kind and bucket/key/generation. Immutable for both invoices and credits. This is the authoritative generation and SHA-256 for credit artifacts. |
 | EInvoiceValidation / e_invoice_validations | document_id, kind, content_sha256, tool_version, bundle_version, bundle_sha256, outcome, rule_ids String[], report_sha256, protected_report_ref, checked_at. Append-only. Preflight evidence persists with successful commitment. Bind subsequent reports to the exact artifact digest. |
 | EInvoiceDispatch / e_invoice_dispatches | document_id, operation PUBLISH or EMAIL, request_key, request_sha256, state, lease_until?, attempt Int, retry_at?, protected_recipient_ref?, provider_ref?, error_code?, created_at. Unique tenant/document/operation/request_key. Transactional outbox with indexed state/retry_at and scoped claims. |
+| SupplierEInvoiceReceipt / supplier_e_invoice_receipts (AUT-4301) | legal_entity_id, source, status, filename, media_type, size_bytes, sha256, bucket, key and generation of the original and of the embedded XML, syntax, profile, facts of the file, findings Json, conflicting_receipt_id?, uploaded_by_user_id. Unique tenant/company/sha256. |
+| SupplierEInvoiceValidation / supplier_e_invoice_validations (AUT-4301) | receipt_id, content_sha256, profile, tool and bundle versions, bundle_sha256, outcome, rule_ids, report_sha256, checked_at. Append-only, one row per finished validator run. |
 
 ### Modified Tables
 
@@ -172,6 +188,10 @@ All routes below are internal under `/api`. Regenerate backend OpenAPI and web t
 | GET /invoices/{id}/e-invoice and /credit-notes/{id}/e-invoice | Existing document readers with download permission receive profile, state, safe rule IDs, verified kinds and timestamps. No GCS path or staging bytes. |
 | GET /invoices/{id}/e-invoice/artifacts/{kind} and the credit-notes equivalent | Authorize each read. Stream verified generation as application/xml or application/pdf with a safe filename and private no-store headers. Missing or out-of-scope document returns 404. Incomplete publication returns 409. |
 | POST /invoices/{id}/e-invoice/deliveries and the credit-notes equivalent | Require document access, explicit send permission and Idempotency-Key. Accept only an authorized recipient reference and EMAIL channel. Return 202 with delivery ID and status. Replays return the original result. Reject changed payload for the same key. |
+| POST /supplier-e-invoices | AUT-4301, `purchase.invoice.create`. Multipart `legalEntityId` and `files` (1 to 10). Returns one result per file in upload order. A company outside the caller's sites returns 404. |
+| GET /supplier-e-invoices/{id} | `purchase.invoice.read`. Status, provenance, facts, findings and validations. No storage location. Out of scope returns 404, also on the routes below. |
+| POST /supplier-e-invoices/{id}/validate | `purchase.invoice.create`. Repeats a pending check from the archived bytes; otherwise 409. |
+| GET /supplier-e-invoices/{id}/original and /xml | `purchase.invoice.read`. Verified bytes as attachment, nosniff and private no-store. |
 
 ### Modified Endpoints
 

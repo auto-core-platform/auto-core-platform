@@ -20,6 +20,7 @@ const SETTINGS = {
   }),
 };
 
+import { WORKSHOP_TASK_ORDER } from './workshop-line-item-order.js';
 describe('WorkshopBoardService.getBoardActive', () => {
   const start = new Date('2026-12-07T07:00:00.000Z');
   const end = new Date('2026-12-07T09:00:00.000Z');
@@ -149,7 +150,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
     });
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: 'tenant-1', site_id: 'site-1' },
-      include: { tasks: { orderBy: { createdAt: 'asc' } } },
+      include: { tasks: { orderBy: WORKSHOP_TASK_ORDER } },
     });
   });
 
@@ -1258,7 +1259,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
     }> = [],
     shelf = 10,
   ) {
-    // What `findUncoveredPickLineIds` reads: the PENDING_PICK catalog lines and the free stock in the bin.
+    // What `findPickLineCoverage` reads: the PENDING_PICK catalog lines and the free stock in the bin.
     const prisma = {
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
       laborEntry: { findMany: jest.fn().mockResolvedValue([]) },

@@ -57,6 +57,7 @@ export function LineHeaderRow({
   state,
   tax,
   editable,
+  totalLabel,
 }: {
   columns: string
   /** With the column that says where the part stands. */
@@ -64,6 +65,8 @@ export function LineHeaderRow({
   /** With the VAT column. */
   tax: boolean
   editable: boolean
+  /** Other name of the last column, e.g. where the amounts are not net. */
+  totalLabel?: string
 }) {
   const { t } = useTranslation('sales')
   return (
@@ -84,7 +87,7 @@ export function LineHeaderRow({
           {t('orders.create.columns.tax')}
         </span>
       )}
-      <span role="columnheader" className="text-right">{t('orders.create.columns.total')}</span>
+      <span role="columnheader" className="text-right">{totalLabel ?? t('orders.create.columns.total')}</span>
       {(editable || state) && <span role="columnheader" aria-hidden="true" />}
     </div>
   )

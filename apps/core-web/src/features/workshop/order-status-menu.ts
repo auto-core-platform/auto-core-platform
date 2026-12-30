@@ -35,7 +35,7 @@ export function cancelBlock(input: OrderMenuInput): OrderMenuBlock | null {
   return null
 }
 
-/** A cancelled order has no further step: its badge stays a plain label. */
-export function hasStatusMenu(status: string): boolean {
-  return status !== 'CANCELLED'
+/** A cancelled order only opens a menu while its cancellation can be taken back (AUT-4028). */
+export function hasStatusMenu(status: string, reopenOffered = false): boolean {
+  return status !== 'CANCELLED' || reopenOffered
 }

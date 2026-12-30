@@ -79,7 +79,6 @@ export function ResubmitProposalAction({ proposal }: { proposal: AgentProposal }
           size="sm"
           label={t('approvals.resubmit')}
           icon={RotateCcw}
-          iconClassName="mr-1.5"
           loading={pending}
           disabled={pending || reason !== null}
           whenUnavailable="disable"

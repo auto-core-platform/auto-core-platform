@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { mockCursorList, mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -71,13 +73,18 @@ for (const viewport of [
 
     await expect(page.getByTestId('invoice-site-badge')).toHaveText('Graz')
     await expect(page.getByTestId('invoice-other-site-notice')).toContainText('Gehört zu Graz')
-    await expect(page.getByRole('button', { name: 'Zu Graz wechseln' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Überweisung erfassen' })).toHaveCount(0)
+    const invoicePage = new RecordPagePOM(page)
+    const change = await invoicePage.step('invoice.switchSite')
+    await expect(change).toHaveText('Zu Graz wechseln')
+    await expect(invoicePage.mainAction).toHaveAttribute('data-action-id', 'invoice.switchSite')
+    await invoicePage.expectNotOffered('invoice.recordTransfer')
+    await expect(new InvoicePaymentPOM(page).card).toHaveCount(0)
+    if (viewport.width === 375) await invoicePage.showAllFacts()
     await expect(page.getByRole('link', { name: 'WO-2026-0031' })).toBeVisible()
     await expectNoPageScroll(page)
     expect(siteBoundReads).toEqual([])
     if (viewport.width === 375) {
-      const box = (await page.getByRole('button', { name: 'Zu Graz wechseln' }).boundingBox())!
+      const box = (await change.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach(`invoice-other-site-notice-de-${viewport.width}`, {
@@ -91,7 +98,7 @@ test('WHEN the accountant has no access to the invoice site THEN the notice says
   await page.setViewportSize({ width: 1280, height: 800 })
   await openGrazInvoice(page, [SITES[0]])
   await expect(page.getByTestId('invoice-other-site-notice')).toContainText('Kein Zugriff auf den Standort')
-  await expect(page.getByRole('button', { name: /wechseln/ })).toHaveCount(0)
+  await new RecordPagePOM(page).expectNotOffered('invoice.switchSite')
   await testInfo.attach('invoice-other-site-no-access-de-1280', {
     body: await page.screenshot(),
     contentType: 'image/png',
@@ -134,16 +141,17 @@ test('WHEN the switch is chosen THEN Graz is active and the transfer is recorded
     return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ invoiceId: INVOICE_ID, invoiceStatus: 'ISSUED', outstanding: '0.00', payment: null, bankPayments: [] }) })
   })
 
-  await page.getByRole('button', { name: 'Zu Graz wechseln' }).click()
+  await new RecordPagePOM(page).run('invoice.switchSite')
   await expect(page.getByTestId('invoice-other-site-notice')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Überweisung erfassen' }).click()
+  const payment = new InvoicePaymentPOM(page)
+  await payment.step('invoice.recordTransfer').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('Betrag (EUR)').fill('1566,72')
   await dialog.getByLabel('Referenz', { exact: true }).fill('Überweisung 12/2026')
   await dialog.getByRole('button', { name: 'Erfassen' }).click()
 
   expect((await transfer).status()).toBe(201)
-  await expect(page.getByTestId('invoice-payment-row')).toContainText('Überweisung (manuell)')
+  await expect(payment.rows).toContainText('Überweisung (manuell)')
   await testInfo.attach('invoice-other-site-transfer-recorded-de-1280', {
     body: await page.screenshot(),
     contentType: 'image/png',

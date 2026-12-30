@@ -9,6 +9,8 @@ import { CashRegisterModule } from '../cash-register/cash-register.module.js';
 import { CreditPayoutWayService } from './credit-payout-way.service.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
 import { TransferPaymentService } from './transfer-payment.service.js';
+import { CustomerTransferPaymentService } from './customer-transfer-payment.service.js';
+import { CustomerTransferPaymentsController } from './customer-transfer-payments.controller.js';
 import {
   SettlementController,
   FiscalReceiptsController,
@@ -37,10 +39,15 @@ export function selectFiskalySignAtProvider(
     DashboardRealtimeModule,
     CashRegisterModule,
   ],
-  controllers: [SettlementController, FiscalReceiptsController],
+  controllers: [
+    SettlementController,
+    FiscalReceiptsController,
+    CustomerTransferPaymentsController,
+  ],
   providers: [
     SettlementService,
     TransferPaymentService,
+    CustomerTransferPaymentService,
     CustomerCreditMovementService,
     CreditPayoutWayService,
     FiskalySignAtFixtureProvider,

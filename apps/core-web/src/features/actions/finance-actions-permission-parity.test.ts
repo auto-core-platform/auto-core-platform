@@ -10,7 +10,7 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createStockTransferDetailActions } from './stock-transfer-actions'
 
-const t = ((key: string) => key) as unknown as TFunction<never>
+const t = ((key: string) => key) as unknown as TFunction<'finance'>
 
 const ALL: readonly FixtureRole[] = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO']
 
@@ -23,23 +23,23 @@ const OWNER_ADMIN = ['OWNER', 'ADMIN']
 
 describe('finance and stock transfer registry gates', () => {
   it('keeps bank reconciliation actions for OWNER and ADMIN', () => {
-    const actions = createBankReconciliationActions(t as TFunction<'finance'>)
+    const actions = createBankReconciliationActions(t)
     expect(actions.length).toBeGreaterThan(0)
     for (const action of actions) expect(allowedRoles(action as never)).toEqual(OWNER_ADMIN)
   })
 
   it('keeps credit note finalize and void for OWNER and ADMIN', () => {
-    const actions = createCreditNoteDraftActions(t as TFunction<'finance'>)
+    const actions = createCreditNoteDraftActions(t)
     for (const action of Object.values(actions)) expect(allowedRoles(action as never)).toEqual(OWNER_ADMIN)
   })
 
   it('allows credit note create (list button and Cmd+K) for OWNER and ADMIN only', () => {
-    const { create } = createCreditNoteListActions(t as TFunction<'finance'>)
+    const { create } = createCreditNoteListActions(t)
     expect(allowedRoles(create as never)).toEqual(OWNER_ADMIN)
   })
 
   it('keeps settlement, reconcile and fiscal receipt cancel for OWNER and ADMIN', () => {
-    const actions = createInvoiceSettlementActions(t as TFunction<'finance'>)
+    const actions = createInvoiceSettlementActions(t)
     for (const action of Object.values(actions)) expect(allowedRoles(action as never)).toEqual(OWNER_ADMIN)
   })
 
@@ -70,7 +70,7 @@ describe('finance and stock transfer registry gates', () => {
   it('denies every gate to a member without a role', () => {
     const none = accessForRole(null)
     const definitions = [
-      ...createBankReconciliationActions(t as TFunction<'finance'>),
+      ...createBankReconciliationActions(t),
       ...createStockTransferDetailActions(t as never),
     ]
     for (const definition of definitions) expect(definition.isAllowed(none)).toBe(false)

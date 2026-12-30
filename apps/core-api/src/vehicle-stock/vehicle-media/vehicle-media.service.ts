@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -92,7 +93,8 @@ export class VehicleMediaService {
       main: DEFAULT_VEHICLE_MEDIA_MAIN_LIMITS,
       variants: portalVariants,
       limitInputPixels: VEHICLE_MEDIA_MAX_INPUT_PIXELS,
-    }).catch(() => {
+    }).catch((error: unknown) => {
+      if (error instanceof ServiceUnavailableException) throw error;
       throw vehiclePhotoUnreadable();
     });
 

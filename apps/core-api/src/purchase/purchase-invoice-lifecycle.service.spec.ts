@@ -320,6 +320,8 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
       const result = await service.remove('t-1', 'inv-1');
       expect(result).toEqual({ success: true });
+      // The order lines are locked before they change (AUT-4880).
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 't-1' },
         data: { quantity_invoiced: { decrement: 5 } },

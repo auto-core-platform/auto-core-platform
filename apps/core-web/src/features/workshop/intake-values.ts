@@ -4,7 +4,10 @@ import { eurosToCents } from '@/features/workshop/intake-commitments'
 import { formatCurrency, formatOdometerKm } from '@/lib/format'
 
 /** The values taken at intake that stay editable on the order until it is invoiced (AUT-3909). */
-export type IntakeValueField = 'callbackPhone' | 'approvalLimitCents' | 'odometer' | 'fuelLevel'
+export type IntakeValueField = 'callbackPhone' | 'approvalLimitCents' | 'odometer' | 'fuelLevel' | 'keyTag'
+
+/** The change history also lists a corrected customer or vehicle (AUT-4030). */
+export type OrderHistoryField = IntakeValueField | 'customer' | 'vehicle'
 
 export type IntakeValue = string | number | null
 
@@ -13,18 +16,26 @@ export const INTAKE_VALUE_LABEL_KEY = {
   approvalLimitCents: 'orderHeader.approvalLimit',
   odometer: 'orderHeader.mileage',
   fuelLevel: 'orderHeader.fuel',
+  keyTag: 'orderHeader.keyTag',
 } as const satisfies Record<IntakeValueField, string>
+
+export const HISTORY_LABEL_KEY = {
+  ...INTAKE_VALUE_LABEL_KEY,
+  customer: 'orderPage.facts.customer',
+  vehicle: 'orderPage.facts.vehicle',
+} as const satisfies Record<OrderHistoryField, string>
 
 const ORDER_COLUMN = {
   callbackPhone: 'callback_phone',
   approvalLimitCents: 'approval_limit_cents',
   odometer: 'odometer',
   fuelLevel: 'fuel_level',
+  keyTag: 'key_tag',
 } as const satisfies Record<IntakeValueField, keyof WorkshopOrder>
 
-/** Only the phone number and the approval limit can be removed again. */
+/** The phone number, the approval limit and the key tag can be removed again. */
 export function isClearable(field: IntakeValueField): boolean {
-  return field === 'callbackPhone' || field === 'approvalLimitCents'
+  return field === 'callbackPhone' || field === 'approvalLimitCents' || field === 'keyTag'
 }
 
 export function intakeValueOf(order: WorkshopOrder, field: IntakeValueField): IntakeValue {
@@ -33,7 +44,7 @@ export function intakeValueOf(order: WorkshopOrder, field: IntakeValueField): In
 }
 
 /** Display text of a value; null when it is not set. */
-export function intakeValueText(field: IntakeValueField, value: IntakeValue): string | null {
+export function intakeValueText(field: OrderHistoryField, value: IntakeValue): string | null {
   if (value === null) return null
   if (field === 'approvalLimitCents') return formatCurrency(Number(value) / 100)
   if (field === 'odometer') return formatOdometerKm(Number(value))
@@ -71,7 +82,7 @@ function parseFuelLevel(text: string): number | null {
 export function parseIntakeValue(field: IntakeValueField, raw: string): IntakeValue {
   const text = raw.trim()
   if (!text) return null
-  if (field === 'callbackPhone') return text
+  if (field === 'callbackPhone' || field === 'keyTag') return text
   if (field === 'odometer') return parseOdometer(text).value ?? null
   if (field === 'fuelLevel') return parseFuelLevel(text)
   const cents = eurosToCents(text)

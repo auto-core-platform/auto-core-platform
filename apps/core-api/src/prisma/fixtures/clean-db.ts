@@ -233,6 +233,20 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
   {
+    table: 'supplier_e_invoice_validations',
+    clean: (p) => p.supplierEInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'supplier_e_invoice_receipts',
+    clean: async (p) => {
+      // A receipt can point at an earlier one.
+      await p.supplierEInvoiceReceipt.updateMany({
+        data: { conflicting_receipt_id: null },
+      });
+      await p.supplierEInvoiceReceipt.deleteMany();
+    },
+  },
+  {
     table: 'e_invoice_dispatches',
     clean: (p) => p.eInvoiceDispatch.deleteMany(),
   },
@@ -785,6 +799,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.vehicleMileageEntry.deleteMany(),
   },
   {
+    table: 'customer_collection_contacts',
+    clean: (p) => p.customerCollectionContact.deleteMany(),
+  },
+  {
     table: 'pickerl_contact_logs',
     clean: (p) => p.pickerlContactLog.deleteMany(),
   },
@@ -906,6 +924,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inspection_report_identities',
     clean: (p) => p.inspectionReportIdentity.deleteMany(),
   },
+  { table: 'vehicle_documents', clean: (p) => p.vehicleDocument.deleteMany() },
   { table: 'vehicle_media', clean: (p) => p.vehicleMedia.deleteMany() },
   {
     table: 'vehicle_purchase_loan_amounts',

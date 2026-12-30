@@ -24,6 +24,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'LegacyDocument',
   'LoanerBooking',
   'PickerlContactLog',
+  'CustomerCollectionContact',
   'RegistrationDocumentIntake',
   'SalesOrder',
   'SignatureRequest',
@@ -96,6 +97,11 @@ export async function moveCustomerRecords(
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.customerAdvance.updateMany({ where, data });
   await tx.vehicleParty.updateMany({ where, data });
+  // AUT-3649: the same person, so their files must not look like a previous holder's.
+  await tx.vehicleDocument.updateMany({
+    where: { tenant_id: tenantId, holder_customer_id: sourceId },
+    data: { holder_customer_id: targetId },
+  });
   // AUT-4548: the order, its history and its signed PDFs move together.
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.vehicleOrder.updateMany({ where, data });
@@ -173,6 +179,7 @@ export async function moveCustomerRecords(
   await tx.signatureRequest.updateMany({ where, data });
   await tx.customerPrivacyNoticeReceipt.updateMany({ where, data });
   await tx.pickerlContactLog.updateMany({ where, data });
+  await tx.customerCollectionContact.updateMany({ where, data });
   await tx.pickerlHiddenVehicle.updateMany({ where, data });
   await tx.registrationDocumentIntake.updateMany({
     where: { tenant_id: tenantId, applied_customer_id: sourceId },

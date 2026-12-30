@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); not implemented"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -62,7 +62,7 @@ Details that follow from these decisions:
 | Accounting cannot issue invoices. Of the customer it can change only the payment terms (`customer.payment_terms.update`), not the other fields | `apps/core-api/src/permissions/operation-helpers.ts`, `operation-table.sales.ts` | New permissions, see [Roles](#roles). |
 | "Abzurechnen" lists completed orders without an invoice | `apps/core-api/src/sales/invoice-backlog.service.ts` | Gets a part for unbilled deliveries. |
 | Cancelling, editing and picking only stop for `CANCELLED`, `INVOICED` or an existing invoice | `sales/sales-order/sales-order.service.ts`, `sales/helpers/sales-order-update.helpers.ts`, `sales/sales-order/sales-pick.service.ts` | A delivered order would be open to all three. See [Order state](#order-state). |
-| Credit notes lock the original invoice first, then the site | `credit-notes/credit-notes.service.ts`, `credit-note-reversal.service.ts` | For this origin the order must change. See [Lock order](#lock-order). |
+| Credit notes lock site, finance settings, then the original invoice | `credit-notes/credit-notes.service.ts`, `credit-note-reversal.service.ts` | For this origin the sales orders and deliveries come before the invoice. See [Lock order](#lock-order). |
 | Reversal of a credit note looks for new billing only on workshop orders | `credit-notes/credit-note-reversal.rules.ts` | Needs a check for delivery lines. |
 
 ## Data Model
@@ -103,9 +103,9 @@ Handover, return, issuing, credit note and its reversal all lock in this order:
 
 > legal entity → site → finance settings → sales orders by id → deliveries by id → invoice → number series
 
-This is the order of ADR-0023 with deliveries added. Actions on an order that lock only site and order fit into it. Credit notes lock the invoice before the site today. For invoices of this origin they must use the order above; other invoices keep their order.
+This is the order of ADR-0023 with deliveries added. Actions on an order that lock only site and order fit into it. Credit notes and their reversal already use it (`CreditNotesService.lockForCredit`): site, finance settings, invoice.
 
-Payments lock the finance settings before the site today, so a deadlock with them is possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
+Payments use the same order: site, then finance settings (`lockSitesBeforeFinanceSettings`). Some other paths still lock the site `FOR UPDATE` while number allocation holds the finance settings, so a deadlock stays possible. Handover, return, issuing, credit note and reversal of this origin therefore repeat the whole transaction up to two times when the database reports a deadlock (`common/prisma/is-retryable-transaction-error.ts`). The idempotency key or the version check prevents a double booking. After that the user gets `409` with the request to try again. A test runs a handover and a payment at the same site at the same time.
 
 ### Amounts
 
@@ -120,6 +120,8 @@ Rule 3 differs from the workshop collective invoice, which adds amounts already 
 ### 1. Customer
 
 In the payment section of the customer: switch "Sammelrechnung monatlich". It cannot be on for a customer with payment "sofort". Switching it off affects new handovers only. Deliveries that already exist stay in the list and are billed.
+
+While the platform flag is off, customer answers of the API do not contain the setting. If the flag is switched off after use, the customer history and the audit log still show the changes made while it was on, because they record what really happened.
 
 ### 2. Handover
 
@@ -179,7 +181,7 @@ One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the f
 | See unbilled deliveries | yes | yes | yes | no |
 | Preview and issue | yes | yes | no | no |
 
-Two new operations are needed: one for this customer field and one for issuing a collective invoice. The first follows the pattern of `customer.payment_terms.update`, which has the same roles. It stays a separate operation, because it decides how a customer is billed and not when the customer pays. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
+Two new operations are needed: one for this customer field (`customer.collective_billing.update`) and one for issuing a collective invoice (`invoice.collective.issue`). The platform flag is `Tenant.counter_collective_billing_enabled`; only super admins switch it. The first follows the pattern of `customer.payment_terms.update`, which has the same roles. It stays a separate operation, because it decides how a customer is billed and not when the customer pays. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
 
 ## Edge Cases
 

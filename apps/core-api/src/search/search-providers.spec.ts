@@ -1605,10 +1605,22 @@ describe('workshop order provider and the TECH restriction', () => {
     ).search(ctx('Max'));
     const { where } = findMany.mock.calls[0][0];
     for (const clause of where.OR) {
-      if (clause.order_number) continue;
+      // Fields of the order itself are covered by the top-level tenant_id.
+      if (clause.order_number || clause.key_tag) continue;
       const nested = clause.customer ?? clause.vehicle;
       expect(nested.tenant_id).toBe('tenant-a');
     }
+  });
+
+  it('WHEN a key tag is typed THEN orders are found by it (AUT-4041)', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ workshopOrder: { findMany } } as never),
+      'workshop_order',
+    ).search(ctx('Haken 12'));
+    expect(findMany.mock.calls[0][0].where.OR).toContainEqual({
+      key_tag: { equals: 'Haken 12', mode: 'insensitive' },
+    });
   });
 
   it('WHEN office types "WO" THEN orders starting with WO- match (AUT-2610)', async () => {
@@ -1972,7 +1984,12 @@ describe('invoice and part providers', () => {
             defaultLocations: [],
             vendorArticles: [],
           } as never,
-          { sumAtp: () => ({ quantityAvailable: dec(1) }) } as never,
+          {
+            sumAtp: () => ({
+              quantityOnHand: dec(1),
+              quantityAvailable: dec(1),
+            }),
+          } as never,
           'site-a',
         );
 
@@ -2254,6 +2271,23 @@ describe('tyre set provider', () => {
     expect(where.OR).toContainEqual({
       number: { equals: 'TS-000042', mode: 'insensitive' },
     });
+  });
+
+  it('WHEN searching the code printed on the label THEN the set id start is matched within the tenant', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('038AB8D5'));
+
+    const byCode = findMany.mock.calls.filter(([args]) =>
+      args.where.OR.some((clause: any) => clause.id),
+    );
+    expect(byCode.length).toBeGreaterThan(0);
+    for (const [{ where }] of byCode) {
+      expect(where.OR).toContainEqual({ id: { startsWith: '038ab8d5' } });
+      expect(where.tenant_id).toBe('tenant-a');
+    }
   });
 
   it('scopes nested vehicle and customer filters to tenant_id and fails closed without sites', async () => {

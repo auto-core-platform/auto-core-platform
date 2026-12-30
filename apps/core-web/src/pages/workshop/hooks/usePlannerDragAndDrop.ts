@@ -6,7 +6,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import type { PlannerBooking } from '@/api/workshop'
-import { planPlannerDrop } from '@/features/workshop/planner/planner-drop-plan'
+import { planPlannerDrop, type PlannerDropOutcome } from '@/features/workshop/planner/planner-drop-plan'
 import type { OutsideHoursInfo } from '@/features/workshop/planner/planner-hours'
 import type { PlannerRescheduleRequest } from '@/features/workshop/planner/planner-drag-reschedule'
 import type { PlannerMoveMechanicConflict } from '@/features/workshop/planner/planner-mechanic-check'
@@ -68,6 +68,27 @@ export function usePlannerDragAndDrop(params: {
     setTargetLabel(null)
   }, [setTargetLabel])
 
+  /** Asks what the outcome needs asked (outside hours, mechanic), otherwise saves it. */
+  const applyOutcome = React.useCallback(
+    (outcome: PlannerDropOutcome, seen: SeenSlot | undefined) => {
+      if (outcome.kind === 'closedDay') {
+        toast.warning(
+          params.t('planner.page.closedDayDrop', {
+            date: formatDateLabel(outcome.date, params.plannerTimezone),
+          }),
+        )
+      } else if (outcome.kind === 'outsideHours') {
+        setPendingOutsideHours({ ...outcome.pending, seen })
+      } else if (outcome.kind === 'conflict') {
+        setMoveConflict({ ...outcome.conflict, seen })
+      } else if (outcome.kind === 'move') {
+        const { request } = outcome
+        void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs, seen)
+      }
+    },
+    [params],
+  )
+
   const handleDragEnd = React.useCallback(
     (event: DragEndEvent) => {
       setActiveBookingId(null)
@@ -87,22 +108,9 @@ export function usePlannerDragAndDrop(params: {
         bookings: params.bookings,
         employeesAway: params.employeesAway,
       })
-      if (outcome.kind === 'closedDay') {
-        toast.warning(
-          params.t('planner.page.closedDayDrop', {
-            date: formatDateLabel(outcome.date, params.plannerTimezone),
-          }),
-        )
-      } else if (outcome.kind === 'outsideHours') {
-        setPendingOutsideHours({ ...outcome.pending, seen })
-      } else if (outcome.kind === 'conflict') {
-        setMoveConflict({ ...outcome.conflict, seen })
-      } else if (outcome.kind === 'move') {
-        const { request } = outcome
-        void params.performReschedule(request.orderId, request.bayId, request.startIso, request.durationMs)
-      }
+      applyOutcome(outcome, seen)
     },
-    [params, setTargetLabel],
+    [params, setTargetLabel, applyOutcome],
   )
 
   const clearMoveConflict = React.useCallback(() => setMoveConflict(null), [])
@@ -132,6 +140,7 @@ export function usePlannerDragAndDrop(params: {
 
   return {
     performReschedule: params.performReschedule,
+    applyOutcome,
     moveConflict,
     clearMoveConflict,
     pendingOutsideHours,

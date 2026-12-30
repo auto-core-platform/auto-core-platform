@@ -20,6 +20,11 @@ import { discountedLineNet } from '../invoices/line-net.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
+import {
+  pricingBearers,
+  repriceApprovedLines,
+  syncPayerLaborRates,
+} from '../workshop/workshop-payer-prices.js';
 import { guardBilledLines } from '../workshop/workshop-billed-lines.js';
 import { assertSplitInvoicingAllowedFor } from '../workshop/workshop-cost-bearer.helpers.js';
 import { incrementTaskLineItemsVersion } from '../workshop/workshop-task-line-items.helpers.js';
@@ -40,6 +45,8 @@ import {
 import {
   WARRANTY_APPROVAL_ERROR_CODES,
   bearerForCustomerShare,
+  changedShares,
+  keptAtShopPrice,
   isApprovedStatus,
   isOrderSettled,
   supersededIds,
@@ -198,18 +205,21 @@ export class WarrantyApprovalService {
       await this.assertNotReplaced(tx, scope, requestId);
       const lines = await this.loadOrderLines(tx, scope.tenantId, orderId);
       const targets = applyTargets(row, lines, dto.restPayer);
-      await assertSplitInvoicingAllowedFor(
-        tx,
-        scope.tenantId,
-        targets.map((target) => target.costBearer),
-      );
-      for (const taskId of new Set(targets.map((target) => target.taskId))) {
-        await this.applyToTask(
-          tx,
-          scope,
-          taskId,
-          targets.filter((target) => target.taskId === taskId),
+      // Repricing changes what a share is worked out from, so the shares are settled on the new prices.
+      let applied = targets;
+      let changed = targets;
+      let kept = new Set<string>();
+      while (changed.length > 0) {
+        await this.applyToOrder(tx, { ...scope, orderId }, changed, kept);
+        const next = applyTargets(
+          row,
+          await this.loadOrderLines(tx, scope.tenantId, orderId),
+          dto.restPayer,
         );
+        changed = changedShares(applied, next);
+        kept = keptAtShopPrice(applied, changed);
+        const written = new Map(changed.map((t) => [t.lineItemId, t]));
+        applied = applied.map((t) => written.get(t.lineItemId) ?? t);
       }
       const after = await this.readOne(tx, scope, order, requestId);
       await this.audit(tx, scope, requestId, AuditLogAction.UPDATE, {
@@ -281,11 +291,35 @@ export class WarrantyApprovalService {
     );
   }
 
+  private async applyToOrder(
+    tx: Prisma.TransactionClient,
+    scope: Scope & { orderId: string },
+    targets: Target[],
+    kept: ReadonlySet<string>,
+  ): Promise<void> {
+    await assertSplitInvoicingAllowedFor(
+      tx,
+      scope.tenantId,
+      targets.map((target) => target.costBearer),
+    );
+    for (const taskId of new Set(targets.map((target) => target.taskId))) {
+      await this.applyToTask(
+        tx,
+        scope,
+        taskId,
+        targets.filter((target) => target.taskId === taskId),
+        kept,
+      );
+    }
+    await syncPayerLaborRates(tx, scope);
+  }
+
   private async applyToTask(
     tx: Prisma.TransactionClient,
-    scope: Scope,
+    scope: Scope & { orderId: string },
     taskId: string,
     targets: Target[],
+    kept: ReadonlySet<string>,
   ): Promise<void> {
     const task = await tx.workshopTask.findFirst({
       where: { id: taskId, tenant_id: scope.tenantId },
@@ -300,6 +334,7 @@ export class WarrantyApprovalService {
     });
     // A line on an issued invoice keeps its payer (AUT-4050).
     await guardBilledLines(tx, scope.tenantId, taskId, async () => {
+      const former = await pricingBearers(tx, { ...scope, taskId });
       for (const target of targets) {
         await tx.workshopTaskLineItem.updateMany({
           where: {
@@ -313,6 +348,13 @@ export class WarrantyApprovalService {
           },
         });
       }
+      await repriceApprovedLines(
+        tx,
+        { ...scope, taskId },
+        targets.map((target) => target.lineItemId),
+        former,
+        kept,
+      );
     });
   }
 

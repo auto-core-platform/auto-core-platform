@@ -4,6 +4,7 @@ import {
   CheckCheck,
   CircleCheck,
   FilePlus,
+  ListChecks,
   Mail,
   Plus,
   Printer,
@@ -222,7 +223,7 @@ function createFormAction(
 const canEditPurchaseBill = (access: Parameters<typeof can>[0]) =>
   canAny(access, ['purchase.invoice.create', 'purchase.invoice.update'])
 
-/** `purchaseBill.createDraft` and `purchaseBill.addLine` of the vendor bill form. */
+/** `purchaseBill.createDraft`, `purchaseBill.addLine` and `purchaseBill.takeAllDeliveries` of the vendor bill form. */
 export function createPurchaseBillFormActions(t: TFunction<'finance'>) {
   return {
     createDraft: createFormAction(
@@ -243,6 +244,13 @@ export function createPurchaseBillFormActions(t: TFunction<'finance'>) {
       Plus,
       canEditPurchaseBill,
       t('purchaseBills.form.addLineAction'),
+    ),
+    takeAllDeliveries: createFormAction(
+      ENTITY_ACTION_IDS.purchaseBillTakeAllDeliveries,
+      t('purchaseBills.form.takeAllDeliveries'),
+      ListChecks,
+      canEditPurchaseBill,
+      t('purchaseBills.form.takeAllDeliveriesAction'),
     ),
   }
 }

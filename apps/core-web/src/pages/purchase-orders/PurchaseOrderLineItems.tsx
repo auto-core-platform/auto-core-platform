@@ -164,8 +164,8 @@ export function LineItemsTable({
   }
 
   return (
-    <div className="border rounded-md overflow-x-auto">
-      <Table className="min-w-[640px]">
+    <div className="overflow-x-auto rounded-b-xl border-t">
+      <Table className="min-w-[640px] [&_td:first-child]:pl-4 [&_th:first-child]:pl-4">
         <TableHeader>
           <TableRow>
             <TableHead>{t("columns.sku")}</TableHead>

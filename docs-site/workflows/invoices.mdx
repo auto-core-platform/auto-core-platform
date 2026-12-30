@@ -35,7 +35,10 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
     **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen.
   </Accordion>
   <Accordion title="Rabatt im Rechnungsentwurf">
-    Im Entwurf aus einem Kundenauftrag hat jede Position ein Feld **Rabatt** (% oder €), bei der Summe steht **Rabatt auf die Rechnung**. Mehr als 100 % oder mehr als der Betrag wird am Feld abgelehnt. Ein leeres Feld entfernt den Rabatt. Vorschau und PDF zeigen beide Rabatte.
+    Im Entwurf aus einem Kundenauftrag hat jede Position ein Feld **Rabatt** (% oder €), unter den Positionen steht **Rabatt auf die Rechnung**. Mehr als 100 % oder mehr als der Betrag wird am Feld abgelehnt. Ein leeres Feld entfernt den Rabatt. Vorschau und PDF zeigen beide Rabatte. Kunde, Fälligkeit und Leistungsdatum öffnet **Ändern** oben.
+  </Accordion>
+  <Accordion title="Gesamtrabatt und Endpreis in der Werkstatt-Abrechnung">
+    Sobald der Rechnungsentwurf besteht, hat die **Abrechnung** am Werkstattauftrag die Felder **Rabatt gesamt** (% oder €) und **Endpreis brutto**. Beim Endpreis (z. B. € 300,00) berechnet das System den Rabatt. Lässt die USt. den Betrag nicht centgenau zu, steht der Restcent unter **Rundung**. Ändern Sie danach Positionen, bleibt der Rabattbetrag, der Endpreis gilt dann nicht mehr.
   </Accordion>
   <Accordion title="Umsatzsteuer und Zahlungsbedingungen">
     Die Rechnungsdetailseite zeigt **Zahlungsbedingungen** und den Block **Umsatzsteuer-Aufschlüsselung**. Jede Zeile lautet z. B. **20 % USt (Netto …)** — die Steuer kommt aus der Summe der Nettobeträge dieses Satzes, nicht aus gerundeten Einzelsteuern. Fehlt das Zahlungsziel am [Rechtsträger](/settings/legal-entities), bricht das Ausstellen mit **Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.** ab.

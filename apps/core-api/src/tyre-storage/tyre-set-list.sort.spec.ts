@@ -1,5 +1,6 @@
 import {
   buildTyreSetListOrderBy,
+  sortTyreSetIdsByCustomerName,
   TYRE_SET_LIST_SORT_FIELDS,
 } from './tyre-set-list.sort.js';
 
@@ -33,8 +34,45 @@ describe('buildTyreSetListOrderBy', () => {
     ]);
   });
 
-  it.each(TYRE_SET_LIST_SORT_FIELDS)('WHEN sorting by %s THEN it ends with id', (field) => {
-    const order = buildTyreSetListOrderBy(field, 'asc');
-    expect(order.at(-1)).toEqual({ id: 'asc' });
+  it.each(TYRE_SET_LIST_SORT_FIELDS)(
+    'WHEN sorting by %s THEN it ends with id',
+    (field) => {
+      const order = buildTyreSetListOrderBy(field, 'asc');
+      expect(order.at(-1)).toEqual({ id: 'asc' });
+    },
+  );
+});
+
+describe('sortTyreSetIdsByCustomerName (AUT-4177)', () => {
+  const row = (
+    id: string,
+    type: string,
+    company: string | null,
+    first = '',
+    last = '',
+  ) => ({
+    id,
+    customer: {
+      type,
+      company_name: company,
+      first_name: first,
+      last_name: last,
+    },
   });
+  // Displayed: "Karin Berger", "Leitner Bau GmbH (Karin Leitner)", "Taxi Nord".
+  const rows = [
+    row('taxi', 'COMPANY', 'Taxi Nord'),
+    row('leitner', 'COMPANY', 'Leitner Bau GmbH', 'Karin', 'Leitner'),
+    row('berger', 'PRIVATE', null, 'Karin', 'Berger'),
+  ];
+
+  it.each([
+    ['asc', ['berger', 'leitner', 'taxi']],
+    ['desc', ['taxi', 'leitner', 'berger']],
+  ] as const)(
+    'WHEN sorting %s THEN the displayed name decides',
+    (direction, ids) => {
+      expect(sortTyreSetIdsByCustomerName(rows, direction)).toEqual(ids);
+    },
+  );
 });

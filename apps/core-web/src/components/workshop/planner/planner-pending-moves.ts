@@ -8,3 +8,6 @@ export const PlannerAwayOrdersContext = createContext<ReadonlySet<string>>(new S
 
 /** Order ids matching the planner search; their cards are highlighted (AUT-2082). */
 export const PlannerHighlightContext = createContext<ReadonlySet<string>>(new Set())
+
+/** Affected order ids while the "nur betroffene" filter highlights them; null while it is off (AUT-4138). */
+export const PlannerAffectedFocusContext = createContext<ReadonlySet<string> | null>(null)

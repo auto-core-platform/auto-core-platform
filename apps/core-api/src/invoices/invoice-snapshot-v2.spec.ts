@@ -197,6 +197,7 @@ describe('buildInvoiceSnapshotV2', () => {
         currency: 'EUR',
         global_discount_type: null,
         global_discount_value: null,
+        global_discount_target_gross: null,
         total_net: new Prisma.Decimal('100.00'),
         total_tax: new Prisma.Decimal('20.00'),
         total_gross: new Prisma.Decimal('120.00'),
@@ -221,6 +222,7 @@ describe('buildInvoiceSnapshotV2', () => {
             catalog_item_id: null,
             workshop_task_line_item_id: null,
             is_shop_supplies: false,
+            is_free_of_charge: false,
             non_revenue: null,
             nova_details: null,
             price_source: null,
@@ -320,6 +322,7 @@ describe('buildInvoiceSnapshotV2', () => {
       invoice: buildInvoice({
         global_discount_type: DiscountType.PERCENTAGE,
         global_discount_value: new Prisma.Decimal('10.00'),
+        global_discount_target_gross: null,
         total_net: new Prisma.Decimal('81.00'),
         total_tax: new Prisma.Decimal('16.20'),
         total_gross: new Prisma.Decimal('97.20'),
@@ -917,6 +920,7 @@ function buildInvoice(overrides: Partial<InvoiceInput> = {}): InvoiceInput {
     currency: 'EUR',
     global_discount_type: null,
     global_discount_value: null,
+    global_discount_target_gross: null,
     total_net: new Prisma.Decimal('100.00'),
     total_tax: new Prisma.Decimal('20.00'),
     total_gross: new Prisma.Decimal('120.00'),
@@ -1024,6 +1028,7 @@ describe('down payments on the snapshot (AUT-3338)', () => {
       buildInvoice({
         global_discount_type: 'PERCENTAGE',
         global_discount_value: new Prisma.Decimal(10),
+        global_discount_target_gross: null,
       }),
     );
 
@@ -1404,6 +1409,7 @@ describe('invoice discount on the printed invoice (AUT-3334)', () => {
       invoice: buildInvoice({
         global_discount_type: globalDiscount ? DiscountType.FLAT_AMOUNT : null,
         global_discount_value: globalDiscount ? d(globalDiscount) : null,
+        global_discount_target_gross: null,
       }),
       seller,
       siteId: 'site-1',

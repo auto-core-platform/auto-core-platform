@@ -367,6 +367,9 @@ export async function createPipelineDryRunFixture(options?: {
           expect(DryRunStorage.isDryRun()).toBe(true);
           return { id: 'po-1' };
         }),
+      buildProposedPurchaseOrderPolicyContext: jest
+        .fn()
+        .mockResolvedValue({ amount_eur: 60 }),
       buildProposedPurchaseOrderExecutionContext: jest
         .fn()
         .mockResolvedValue({ site_id: 'site-1' }),

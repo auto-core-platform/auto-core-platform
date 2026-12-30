@@ -38,7 +38,7 @@ Out of scope: structured e-invoices (AUT-306), CH/CHF/QR bills, reverse-charge/i
 
 1. **Configure seller:** Settings → Legal entities → entity detail. Autosave incomplete settings; show readiness and missing fields. Activate issuance only after the selected country profile validates. Country remains immutable.
 2. **Issue invoice:** open an eligible source in its authorized site → draft invoice → review recipient, supply date and totals → Finalize/Issue. Reject missing fields with specific errors; successful commit freezes the snapshot and number. PDF retries use that snapshot.
-3. **Correct invoice:** invoice detail → top-right `+ Credit Note` → choose Full or line quantities, enter reason and date → autosaved draft → review original/new totals and “No stock return or refund” explanation → Finalize. Show linked original and remaining creditable quantities. A stale draft that exceeds the remaining balance fails without a number.
+3. **Correct invoice:** invoice detail → top-right `+ Credit Note` → choose Full or line quantities, enter reason and date → autosaved draft: reason and date, lines with quantity or price reduction and what can still be credited, totals with VAT per rate at the bottom → main button **Finalize** (its question says that no stock return and no refund follow); **Void draft** stands in “⋯”. Customer and original invoice are links below the title. The issued note offers one next step as main button: vehicle back into stock, then parts back into stock, then the PDF; **Reverse credit note** stands in “⋯” and names paid-out money, an earlier month and stock in its question. A step that is blocked says why at its button or menu entry. A stale draft that exceeds the remaining balance fails without a number.
 4. **Old document:** view its archived PDF or original version-1 snapshot. Do not enrich it using today's identity. If evidence is missing, show an actionable historical-document error rather than an invented legal invoice.
 
 ### Operational handling of mistaken credits
@@ -178,7 +178,7 @@ Required during implementation, not this Markdown-only change:
 ## UX Compliance
 
 - [ ] Settings stays in `SettingsPage` / `LegalEntitiesSettingsTab`; full legal name and country are clearly distinct from the site's label.
-- [ ] Page actions top-right; title/context/badges top-left; standard `text-2xl font-semibold tracking-tight` and `text-slate-500` typography.
+- [ ] Invoice and credit note use the page kit ([record-page](../../03-Component-Specs/record-page.md)): one main button in the bar at the end, documents and `+ Credit Note` in the menus of the title line. Lists keep their actions top-right.
 - [ ] Credit lists use DataTable, global visible-field search, sortable headers, shared StatusBadge and row-click detail. No Delete action; use explicit Void for drafts.
 - [ ] `+ Credit Note` follows entity-only creation labels. No cash/refund promise on commercial credit UI.
 - [ ] Multi-field seller/credit forms autosave at 750 ms with persistent Saving/Saved/Error; await pending saves before finalize. Single isolated edits use InlineEdit on blur.
@@ -196,8 +196,8 @@ Register CreditNote mutations in the Prisma realtime extension and frontend enti
 | Component | Location | Purpose |
 |---|---|---|
 | LegalEntitiesSettingsTab (modify) | `apps/core-web/src/components/settings/LegalEntitiesSettingsTab.tsx` | Seller form and readiness |
-| InvoiceDetailPage (modify) | `apps/core-web/src/pages/sales/InvoiceDetailPage.tsx` | Frozen seller/tax facts, credit entry and related documents |
-| CreditNoteDetailPage / CreditNotesPage (new) | `apps/core-web/src/pages/finance/` | Draft/final views and standard list |
+| InvoiceDetailPage (modify) | `apps/core-web/src/pages/sales/InvoiceDetailPage.tsx` | Lines, amounts with VAT per rate, payments, credit notes and delivery on the page kit; the credit note is created from the menu "New" |
+| CreditNoteDetailPage / CreditNotesPage (new) | `apps/core-web/src/pages/finance/` | Draft/final views with the page kit ([record-page](../../03-Component-Specs/record-page.md)) and standard list |
 | Credit API hooks (new) | `apps/core-web/src/api/useCreditNotes.ts` | Generated types and shared `creditNoteKeys` factory |
 | Snapshot and renderer (modify) | `apps/core-api/src/invoices/invoice-snapshot.ts`, `invoice-snapshot.resolver.ts`, `invoice-pdf.renderer.ts`, `invoice-pdf.layout.ts` | Version dispatch and immutable presentation |
 | Credit service/controller (new) | `apps/core-api/src/credit-notes/` | Commercial aggregate only; no inventory mutation |

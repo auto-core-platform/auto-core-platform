@@ -69,8 +69,10 @@ describe('no-show card menu (AUT-3766)', () => {
     vi.clearAllMocks()
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({ data: order, isError: false } as never)
     vi.mocked(noticeApi.useRecordRescheduleNotice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
+    vi.mocked(noticeApi.useRescheduleNoticeStatus).mockReturnValue({ data: undefined, isFetchedAfterMount: false } as never)
     vi.mocked(scheduleHook.useWorkshopOrderSchedule).mockReturnValue({ moveTarget: { orderId: 'o1' } } as never)
     vi.mocked(workshopApi.useCancelWorkshopOrder).mockReturnValue({ mutateAsync: cancelOrder, isPending: false } as never)
+    vi.mocked(workshopApi.useReopenCancelledOrder).mockReturnValue({ mutateAsync: vi.fn() } as never)
     vi.mocked(workshopApi.useWorkshopOrderCancelPreview).mockReturnValue({ data: { stagedParts: [] }, isLoading: false, isError: false } as never)
     vi.mocked(locationsApi.useLocations).mockReturnValue({ data: [], isLoading: false } as never)
     vi.mocked(cancellationApi.useOnOrderParts).mockReturnValue({ data: [] } as never)
@@ -97,7 +99,7 @@ describe('no-show card menu (AUT-3766)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /^(Cancel order|Auftrag stornieren|Stornieren)$/ }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    expect(cancelOrder).toHaveBeenCalledWith('o1')
+    expect(cancelOrder).toHaveBeenCalledWith({ id: 'o1', reason: 'NO_SHOW' })
   })
 
   it('WHEN a refetch of the loaded order fails THEN the open dialog stays', () => {

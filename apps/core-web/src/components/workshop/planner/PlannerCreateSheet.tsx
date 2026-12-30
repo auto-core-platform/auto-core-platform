@@ -18,6 +18,8 @@ import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-s
 import { plannerSubmitReason, usePlannerSlotChecks } from '@/features/workshop/planner/usePlannerSlotChecks'
 import { usePlannerSlotDayData } from '@/features/workshop/planner/usePlannerSlotDayData'
 import { PlannerSlotCheckNote } from '@/components/workshop/planner/PlannerSlotCheckNote'
+import { PlannerBayFitNote } from '@/components/workshop/planner/PlannerBayFitNote'
+import { sheetBayRequirement } from '@/features/workshop/planner/planner-bay-fit'
 import {
   isRunningOnSite,
   isTimeLockedOrder,
@@ -33,12 +35,12 @@ import type { PickerlPlan } from '@/features/workshop/planner/planner-pickerl-pl
 import { PlannerPickerlType } from '@/components/workshop/planner/PlannerPickerlType'
 import { usePlannerVehiclePrefill } from '@/features/workshop/planner/usePlannerVehiclePrefill'
 import { usePlannerAppointmentTypeSelection } from '@/features/workshop/planner/usePlannerAppointmentTypes'
-import { PlannerTimeFields } from '@/components/workshop/planner/PlannerTimeFields'
 import { BringTimeFields } from '@/components/workshop/bring-time/BringTimeFields'
 import { useNewBookingInputs } from '@/features/workshop/bring-time/use-new-booking-inputs'
+import { PlannerPickupField } from '@/components/workshop/planner/PlannerPickupField'
 import { PlannerScheduleNotes } from '@/components/workshop/planner/PlannerScheduleNotes'
 import { PlannerResourceFields } from '@/components/workshop/planner/PlannerResourceFields'
-import { PlannerDurationPicker } from '@/components/workshop/planner/PlannerDurationPicker'
+import { PlannerWhenFields } from '@/components/workshop/planner/PlannerWhenFields'
 import { MechanicAwayAlert } from '@/components/hr/MechanicAwayAlert'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
@@ -54,6 +56,8 @@ import {
 import type { components } from '@/api/generated/openapi'
 import { bookablePlannerBays, type PlannerBayLike } from '@/features/workshop/planner/planner-bay-label'
 import { guardDateSave } from '@/components/ui/date-guard'
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog'
+import { usePlannerCreateDiscard } from '@/features/workshop/planner/usePlannerCreateDiscard'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
 type PlannerHoliday = components['schemas']['PlannerHolidayDto']
@@ -102,8 +106,7 @@ export function PlannerCreateSheet({
   const { data: resources } = useWorkshopResources()
   const scheduledOrderId = open ? prefill?.orderId : undefined
 
-  const [search, setSearch] = useState('')
-  const debouncedSearch = useDebouncedSearch(search)
+  const { search, setSearch, debouncedSearch } = useDebouncedSearch()
   const [scheduleError, setScheduleError] = useScheduleError()
   const [heldBay, setHeldBay] = useState<{ requestId: string; message: string } | null>(null)
   const [selectedVehicle, setSelectedVehicle] = useState<PlannerSearchVehicle | null>(null)
@@ -111,7 +114,7 @@ export function PlannerCreateSheet({
   const [mechanicId, setMechanicId] = useState<string | null>(null)
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
-  const inputs = useNewBookingInputs()
+  const inputs = useNewBookingInputs(timezone, !scheduledOrderId)
   const { reportedIssue, setReportedIssue } = inputs
   const { createOrder, payerChoice, ...confirmation } = usePlannerCreateOrder(selectedVehicle, scheduledOrderId, startAt, timezone)
   const pickerl = usePlannerPickerlBooking(prefill, open)
@@ -160,6 +163,22 @@ export function PlannerCreateSheet({
     onOpenChange(nextOpen)
   }
 
+  const discard = usePlannerCreateDiscard({
+    open,
+    prefill,
+    input: {
+      search,
+      vehicle: selectedVehicle,
+      reportedIssue,
+      pickup: inputs.pickup.typed,
+      appointmentTypeId: typeSelection.typeId,
+      payerChanged: payerChoice.changed,
+      confirmationChosen: confirmation.chosen,
+      noticeTasksChanged: noticeTasks.changed,
+    },
+    onOpenChange: handleOpenChange,
+  })
+
   const { schedule, isPending: isScheduling } = useScheduleExistingOrder(
     orderMechanicId,
     (orderId) => {
@@ -183,7 +202,7 @@ export function PlannerCreateSheet({
     ignoreOrderId: scheduledOrderId,
   })
 
-  const submitReason = plannerSubmitReason({
+  const submitReason = inputs.pickup.gate(plannerSubmitReason({
     orderId: scheduledOrderId,
     vehicleSelected: Boolean(selectedVehicle),
     customerId: selectedVehicle?.customer?.id,
@@ -192,7 +211,7 @@ export function PlannerCreateSheet({
     endAt,
     bayCollision,
     checking: slotDays.status === 'loading',
-  })
+  }))
   const submitPending = createOrder.isPending || isScheduling || noticeTasks.attaching
 
   async function handleCreate() {
@@ -218,7 +237,7 @@ export function PlannerCreateSheet({
         scheduledEndAt: endAt,
         reportedIssue: reportedIssue || undefined,
         appointmentTypeId: typeSelection.payloadTypeId,
-        ...inputs.bringPayload,
+        ...inputs.payload,
         ...pickerl.payload,
         ...confirmation.startAttempt(),
       })
@@ -237,8 +256,8 @@ export function PlannerCreateSheet({
   const mechanics = resources?.mechanics ?? []
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
+    <Sheet open={open} onOpenChange={discard.requestOpenChange}>
+      <SheetContent onFocusCapture={discard.onFocusCapture} className="w-full overflow-y-auto sm:max-w-lg max-sm:flex max-sm:flex-col max-sm:gap-0 max-sm:pb-0 max-sm:pt-[calc(1.5rem+env(safe-area-inset-top,0px))] max-sm:[&>.sheet-close]:top-[calc(1rem+env(safe-area-inset-top,0px))] max-sm:[&_button]:min-h-11 max-sm:[&_input]:min-h-11">
         <SheetHeader className="space-y-0 sm:min-h-28 sm:pr-72">
           <div>
             <SheetTitle>{labels.title}</SheetTitle>
@@ -267,28 +286,38 @@ export function PlannerCreateSheet({
             bays={bookablePlannerBays(bays)}
             mechanics={mechanics}
             bayId={bayId}
-            onBayChange={setBayId}
+            onBayChange={discard.edit(setBayId)}
             mechanicId={mechanicId}
-            onMechanicChange={setMechanicId}
+            onMechanicChange={discard.edit(setMechanicId)}
+          />
+
+          <PlannerBayFitNote
+            requirement={sheetBayRequirement(scheduledOrderId, scheduledOrder, typeSelection.types, typeSelection.typeId)}
+            bayId={bayId}
+            bays={bays}
+            bookings={slotDays.bookings}
+            onlineRequests={slotDays.onlineRequests}
+            startAt={startAt}
+            endAt={endAt}
+            ignoreOrderId={scheduledOrderId}
+            occupancyKnown={slotDays.status === 'ready'}
+            onSwitch={discard.edit(setBayId)}
           />
 
           <PlannerPickerlType visible={pickerl.active} />
 
-          <PlannerDurationPicker
+          <PlannerWhenFields
             selection={typeSelection}
             scheduledOrderId={scheduledOrderId}
+            bayId={bayId}
             window={{ startAt, endAt, openings, holidays, timezone }}
-            onEndChange={setEndAt}
+            timeLocked={timeLocked}
+            onBayChange={discard.edit(setBayId)}
+            onStartChange={discard.edit(setStartAt)}
+            onEndChange={discard.edit(setEndAt)}
           />
-          <PlannerTimeFields
-            timezone={timezone}
-            startAt={startAt}
-            endAt={endAt}
-            disabled={timeLocked}
-            onStartChange={setStartAt}
-            onEndChange={setEndAt}
-          />
-          <BringTimeFields hidden={!!scheduledOrderId} {...inputs.bringProps} startAt={startAt} timezone={timezone} />
+          <BringTimeFields hidden={!!scheduledOrderId} value={inputs.bringProps.value} onChange={discard.edit(inputs.bringProps.onChange)} startAt={startAt} timezone={timezone} />
+          <PlannerPickupField pickup={inputs.pickup} endAt={endAt} />
           <PlannerScheduleNotes
             timeLocked={timeLocked}
             error={scheduleError}
@@ -299,7 +328,11 @@ export function PlannerCreateSheet({
             pending={isScheduling}
           />
 
-          {confirmation.option}
+          {confirmation.renderOption({
+            ...inputs.payload,
+            reportedIssue,
+            appointmentTypeId: typeSelection.payloadTypeId,
+          })}
 
           {!scheduledOrderId && (
           <div className="space-y-2">
@@ -363,6 +396,7 @@ export function PlannerCreateSheet({
             reason={submitReason} pending={submitPending} onClick={guardDateSave(handleCreate)} />
         </SheetFooter>
       </SheetContent>
+      <DiscardChangesDialog {...discard.confirmProps} />
     </Sheet>
   )
 }
@@ -397,12 +431,13 @@ function applyPlannerPrefill(prefill: PlannerCreatePrefill, setters: PrefillSett
   setters.setReportedIssue((current) => prefill.reportedProblem ?? current)
 }
 
-/** The search text after a short pause, so typing does not query on every key; clearing applies at once. */
-function useDebouncedSearch(search: string): string {
+/** The search text and the same after a short pause, so typing does not query on every key; clearing applies at once. */
+function useDebouncedSearch() {
+  const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(search), search ? 250 : 0)
     return () => clearTimeout(timer)
   }, [search])
-  return debounced
+  return { search, setSearch, debouncedSearch: debounced }
 }

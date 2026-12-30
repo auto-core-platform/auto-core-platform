@@ -2,6 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import rolePermissions from '../src/access/role-permissions.generated.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 
 /** AUT-3318: several payments (transfer, cash, card) on one invoice until nothing is open. */
@@ -100,7 +101,12 @@ async function openInvoice(page: Page, payments: Payment[], options: { width?: n
   await mockScopeContextHandshake(page)
   await json('/api/me/sites', () => [])
   await json('/api/saved-views', () => [])
-  await json(`/api/sales/invoices/${INVOICE_ID}`, () => ({ ...invoice, status: statusOf(payments) }))
+  await json(`/api/sales/invoices/${INVOICE_ID}`, () => ({
+    ...invoice,
+    status: statusOf(payments),
+    paid_amount: (1200 - Number(openAmount(payments))).toFixed(2),
+    outstanding_amount: openAmount(payments),
+  }))
   await json(`/api/invoices/${INVOICE_ID}/credit-notes`, () => ({
     originalInvoiceId: INVOICE_ID,
     coverageStatus: 'NONE',
@@ -134,14 +140,14 @@ async function openInvoice(page: Page, payments: Payment[], options: { width?: n
   return { posted }
 }
 
-const record = (page: Page) => page.getByRole('button', { name: 'Abrechnung erfassen' })
+const record = (page: Page) => new InvoicePaymentPOM(page).record
 
 test.describe('Split payment at the cash desk (AUT-3318)', () => {
   for (const width of [1280, 375]) {
     test(`WHEN € 500 came by transfer and € 700 is paid in cash at ${width}px THEN nothing is open`, async ({ page }, testInfo) => {
       const { posted } = await openInvoice(page, [{ method: 'BANK_TRANSFER', amount: '500.00', reference: 'Anzahlung' }], { width })
       await expect(page.getByLabel('Betrag (EUR)')).toHaveValue('700,00')
-      await expect(page.getByText('Offen: € 700,00')).toBeVisible()
+      await expect(page.getByTestId('invoice-total-outstanding')).toContainText(/€\s700,00/)
       await testInfo.attach(`aut-3318-rest-after-transfer-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await page.getByLabel('Externe Belegnr.').fill('K-700')
@@ -150,7 +156,7 @@ test.describe('Split payment at the cash desk (AUT-3318)', () => {
       await record(page).click()
 
       await expect(record(page)).toHaveCount(0)
-      await expect(page.getByText('Offen:')).toHaveCount(0)
+      await expect(page.getByTestId('invoice-total-outstanding')).toHaveCount(0)
       await expect(page.getByTestId('invoice-payment-row')).toHaveCount(2)
       expect(posted).toEqual([expect.objectContaining({ method: 'CASH', amount: '700.00', externalReceiptNumber: 'K-700' })])
       await testInfo.attach(`aut-3318-transfer-plus-cash-paid-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })

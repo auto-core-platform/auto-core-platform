@@ -1361,6 +1361,7 @@
       "SUPPLIER_PRICE_LIST": "Lieferanten-Preisliste",
       "SalesOrder": "Kundenauftrag",
       "SalesOrderItem": "Kundenauftragsposition",
+      "SupplierEInvoiceReceipt": "Eingegangene E-Rechnung",
       "ScannerIntegration": "Scanner-Anbindung",
       "Site": "Standort",
       "SiteMembership": "Standortzuordnung",

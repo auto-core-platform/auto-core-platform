@@ -9,6 +9,7 @@ import {
   Post,
   UploadedFiles,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import {
@@ -18,6 +19,7 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { RegistrationIntakeService } from './registration-intake.service.js';
 import { RegistrationIntakeUploadInterceptor } from './registration-intake-upload.interceptor.js';
@@ -36,6 +38,7 @@ import {
 
 @ApiTags('workshop')
 @ApiBearerAuth()
+@UseGuards(PermissionGuard)
 @Controller('workshop/registration-intakes')
 export class RegistrationIntakeController {
   constructor(private readonly registrationIntake: RegistrationIntakeService) {}

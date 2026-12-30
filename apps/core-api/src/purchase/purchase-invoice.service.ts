@@ -42,6 +42,7 @@ import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-pay
 import {
   aggregatePoItemTotals,
   assertPurchaseInvoiceInput,
+  billTransaction,
   calculateLineAmounts,
   replacementLineItems,
   resolvePurchaseTaxPolicy,
@@ -60,6 +61,13 @@ import {
   COMPANY_LINE_SELECT,
 } from './purchase-invoice-company.js';
 import { savedPostingDate } from './purchase-posting-date.js';
+import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
+import {
+  complainedUnits,
+  DELIVERY_RECEIPT_SELECT,
+  receiptDeliveries,
+  type ReceivedUnits,
+} from './purchase-receipt-deliveries.js';
 import { billLegalEntityIds } from './purchase-invoice-period.js';
 import { loadEffectiveLockDate } from '../finance/fiscal-lock.helpers.js';
 
@@ -95,10 +103,14 @@ type UnbilledOrderItem = Prisma.PurchaseOrderItemGetPayload<{
   };
 }> & {
   purchase_invoice_lines?: Array<{ quantity: Prisma.Decimal }>;
-  receipt_lines?: Array<{ receipt: { delivery_note_number: string | null } }>;
+  receipt_lines: ReceivedUnits[];
 };
 
-function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
+function toUnbilledReceiptItem(
+  item: UnbilledOrderItem,
+  complained: ReceivedUnits[],
+  invoiceId?: string,
+) {
   const own = invoiceId ? (item.purchase_invoice_lines ?? []) : [];
   const billedElsewhere = own.reduce(
     (rest, line) => rest.minus(line.quantity),
@@ -111,6 +123,7 @@ function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
         Decimal.max(item.quantity_received, billedElsewhere),
       )
     : new Decimal(0);
+  const deliveries = receiptDeliveries([...item.receipt_lines, ...complained]);
   return {
     purchaseOrderItemId: item.id,
     purchaseOrderId: item.purchase_order_id,
@@ -120,24 +133,18 @@ function toUnbilledReceiptItem(item: UnbilledOrderItem, invoiceId?: string) {
     catalogItemName: item.catalog_item.name,
     quantityReceived: Number(item.quantity_received),
     quantityInvoiced: Number(item.quantity_invoiced),
+    quantityBilledElsewhere: billedElsewhere.toNumber(),
     quantityPending: Math.max(0, pending.toNumber()),
     quantityAwaited: Math.max(0, awaited.toNumber()),
     lastUnitCost: item.unit_cost === null ? null : Number(item.unit_cost),
     priceEstimated: item.cost_estimated,
-    deliveryNoteNumbers: deliveryNoteNumbers(item.receipt_lines),
+    deliveryNoteNumbers: [
+      ...new Set(deliveries.flatMap((row) => row.deliveryNoteNumber ?? [])),
+    ],
+    deliveries,
     unit: item.catalog_item.unit,
     onCurrentInvoice: own.length > 0,
   };
-}
-
-function deliveryNoteNumbers(
-  lines: Array<{ receipt: { delivery_note_number: string | null } }> = [],
-): string[] {
-  return [
-    ...new Set(
-      lines.flatMap((line) => line.receipt.delivery_note_number ?? []),
-    ),
-  ];
 }
 
 /** Who did a step of the bill's history. */
@@ -290,7 +297,10 @@ export class PurchaseInvoiceService {
         catalog_item: true,
         receipt_lines: {
           where: { tenant_id: tenantId, receipt: { reversed_at: null } },
-          select: { receipt: { select: { delivery_note_number: true } } },
+          select: {
+            quantity: true,
+            receipt: { select: DELIVERY_RECEIPT_SELECT },
+          },
         },
         ...(invoiceId && {
           purchase_invoice_lines: {
@@ -302,8 +312,11 @@ export class PurchaseInvoiceService {
       },
     });
 
+    const complained = await complainedUnits(this.prisma, tenantId, poItems);
     return poItems
-      .map((item) => toUnbilledReceiptItem(item, invoiceId))
+      .map((item) =>
+        toUnbilledReceiptItem(item, complained.get(item.id) ?? [], invoiceId),
+      )
       .filter(
         (row) =>
           row.quantityPending > 0 ||
@@ -319,11 +332,13 @@ export class PurchaseInvoiceService {
         catalogItemName: row.catalogItemName,
         quantityReceived: row.quantityReceived,
         quantityInvoiced: row.quantityInvoiced,
+        quantityBilledElsewhere: row.quantityBilledElsewhere,
         quantityPending: row.quantityPending,
         quantityAwaited: row.quantityAwaited,
         lastUnitCost: row.lastUnitCost,
         priceEstimated: row.priceEstimated,
         deliveryNoteNumbers: row.deliveryNoteNumbers,
+        deliveries: row.deliveries,
         unit: row.unit,
       }));
   }
@@ -551,13 +566,15 @@ export class PurchaseInvoiceService {
     const poItemTotals = aggregatePoItemTotals(items);
     const userId = await this.currentUserId(tenantId);
 
-    const invoice = await this.prisma.$transaction(async (tx) => {
+    const invoice = await billTransaction(this.prisma, async (tx) => {
       await this.assertVendorInvoiceNumberUnique(
         tx,
         tenantId,
         data.vendorId,
         data.vendorInvoiceNumber,
       );
+      // Sorted like the goods receipt does, so the two cannot deadlock (AUT-4880).
+      await lockPurchaseOrderItems(tx, tenantId, [...poItemTotals.keys()]);
       await this.validateAndGetPoItems(
         tx,
         tenantId,
@@ -634,7 +651,7 @@ export class PurchaseInvoiceService {
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
-    const updatedInvoice = await this.prisma.$transaction(async (tx) => {
+    const updatedInvoice = await billTransaction(this.prisma, async (tx) => {
       // Atomic lock: only a DRAFT at the revision the caller loaded (AUT-3259).
       if (!(await claimDraftRevision(tx, tenantId, id, expectedRevision))) {
         throw new BadRequestException(
@@ -676,6 +693,11 @@ export class PurchaseInvoiceService {
       const rollbackItems: Array<[string, number]> = existingInvoice.lines
         .filter((l) => l.purchase_order_item_id)
         .map((l) => [l.purchase_order_item_id as string, Number(l.quantity)]);
+      // Old and new items in one sorted lock, like a goods receipt, so the two cannot deadlock (AUT-4880).
+      await lockPurchaseOrderItems(tx, tenantId, [
+        ...rollbackItems.map(([poItemId]) => poItemId),
+        ...poItemTotals.keys(),
+      ]);
       await this.adjustPoItemInvoicedQuantities(
         tx,
         tenantId,

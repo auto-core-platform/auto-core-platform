@@ -16,3 +16,6 @@ export function receiptQuantitiesLabel(receipt: PurchaseReceipt, po: PurchaseOrd
     })
     .join(", ");
 }
+
+/** Date, delivery note, quantities, who: side by side only where the card is wide enough. */
+export const RECEIPT_COLUMNS = "@min-[36rem]/receipts:grid-cols-[7rem_1fr_1fr_10rem] @min-[36rem]/receipts:gap-x-4";

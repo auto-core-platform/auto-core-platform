@@ -108,7 +108,7 @@ for (const viewport of VIEWPORTS) {
       await expect(start).toBeVisible()
 
       session.expected.goneTask = true
-      await ok(await office.post(`/api/workshop/orders/${orderId}/cancel`, { headers }))
+      await ok(await office.post(`/api/workshop/orders/${orderId}/cancel`, { headers, data: { reason: 'DUPLICATE' } }))
       await expect(tablet.getByText(workshopDe.mechanic.taskDetail.notFound)).toBeVisible({ timeout: 20_000 })
       await expect(start).toHaveCount(0)
       await session.shot('mechanic-live-cancelled')

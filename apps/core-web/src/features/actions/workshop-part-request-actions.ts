@@ -1,4 +1,4 @@
-import { Link2, PackageCheck, PackageOpen, Undo2 } from 'lucide-react'
+import { Ban, Link2, PackageCheck, PackageOpen, Replace, SearchX, Undo2 } from 'lucide-react'
 
 import { canManageWorkshopTasks, canPickWorkshopParts } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -14,6 +14,7 @@ type WorkshopPartRequestRunContext = {
   open: (actionId: string) => void
   cancel: (lineItemId: string) => void
   issue?: (lineItemId: string) => void
+  exclude?: (lineItemId: string) => void
 }
 
 export function workshopPartRequestCancelActionId(lineItemId: string): string {
@@ -57,6 +58,31 @@ export function createWorkshopPartRequestCancelAction(
       label: entry.label,
       icon: Undo2,
       run: (_record, context) => context.cancel(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartRequestExcludeActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartRequestExclude}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Ausnehmen": take one free-text part of the service advisor out of picking (AUT-4089). */
+export function createWorkshopPartRequestExcludeAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, WorkshopPartRequestRunContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartRequestExclude,
+    kind: 'run',
+    label: state.label,
+    icon: Ban,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartRequestExcludeActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Ban,
+      run: (_record, context) => context.exclude?.(entry.lineItemId),
     })),
     run: () => {},
   }
@@ -112,6 +138,31 @@ export function createWorkshopPartLineTakeFromStockAction(
   }
 }
 
+export function workshopPartLineNotFoundActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineNotFound}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Nicht gefunden": pick the part that is missing from its bin (AUT-4108). */
+export function createWorkshopPartLineNotFoundAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { reportNotFound: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineNotFound,
+    kind: 'run',
+    label: state.label,
+    icon: SearchX,
+    isAllowed: canPickWorkshopParts,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineNotFoundActionId(entry.lineItemId),
+      label: entry.label,
+      icon: SearchX,
+      run: (_record, context) => context.reportNotFound(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
 export function workshopPartLineReturnStagedActionId(lineItemId: string): string {
   return `${ENTITY_ACTION_IDS.workshopPartLineReturnStaged}.${sanitizeActionIdSegment(lineItemId)}`
 }
@@ -157,6 +208,31 @@ export function createWorkshopPartLineUndoIssueAction(
       label: entry.label,
       icon: Undo2,
       run: (_record, context) => context.undoIssue?.(entry.lineItemId),
+    })),
+    run: () => {},
+  }
+}
+
+export function workshopPartLineReplaceSuccessorActionId(lineItemId: string): string {
+  return `${ENTITY_ACTION_IDS.workshopPartLineReplaceSuccessor}.${sanitizeActionIdSegment(lineItemId)}`
+}
+
+/** "Durch Nachfolger ersetzen": swap a superseded part of the order for the current one (AUT-4058). */
+export function createWorkshopPartLineReplaceSuccessorAction(
+  state: WorkshopPartRequestPaletteState,
+): EntityActionDefinition<Record<string, never>, { replaceWithSuccessor?: (lineItemId: string) => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopPartLineReplaceSuccessor,
+    kind: 'run',
+    label: state.label,
+    icon: Replace,
+    isAllowed: canManageWorkshopTasks,
+    isEnabled: () => state.entries.length > 0,
+    children: state.entries.map((entry) => ({
+      id: workshopPartLineReplaceSuccessorActionId(entry.lineItemId),
+      label: entry.label,
+      icon: Replace,
+      run: (_record, context) => context.replaceWithSuccessor?.(entry.lineItemId),
     })),
     run: () => {},
   }

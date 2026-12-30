@@ -76,6 +76,7 @@ function createServices(overrides?: {
       findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
     },
     storageLocation: tx.storageLocation,
+    workshopBookingRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopEstimateVersion: tx.workshopEstimateVersion,
     laborEntry: {
       findMany: jest.fn().mockResolvedValue([
@@ -123,6 +124,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-1',
+          quantity: 2,
           quantity_staged: 2,
           location_id: 'bin-a1',
           workshop_task_line_item: {
@@ -173,6 +175,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-1',
+          quantity: 1,
           quantity_staged: 1,
           location_id: 'bin-inactive',
           workshop_task_line_item: {
@@ -211,6 +214,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-1',
+          quantity: 2,
           quantity_staged: 2,
           location_id: 'bin-a1',
           workshop_task_line_item: { catalog_item_id: 'cat-1' },
@@ -260,6 +264,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-1',
+          quantity: 2,
           quantity_staged: 2,
           location_id: 'bin-a1',
           workshop_task_line_item: { catalog_item_id: 'cat-1' },
@@ -283,6 +288,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-1',
+          quantity: 2,
           quantity_staged: 2,
           location_id: 'bin-inactive',
           workshop_task_line_item: { catalog_item_id: 'cat-1' },
@@ -305,6 +311,7 @@ describe('workshop-order-cancel.helpers (AUT-3124)', () => {
       reservations: [
         {
           id: 'res-open',
+          quantity: 0,
           quantity_staged: 0,
           location_id: 'bin-a1',
           status: PartsReservationStatus.OPEN,
@@ -340,12 +347,118 @@ describe('cancellation ends sent estimate versions (AUT-3873)', () => {
 
   it('refuses the cancellation when a version it saw as sent was approved meanwhile', async () => {
     const { services, tx } = createServices();
-    tx.workshopEstimateVersion.findMany.mockResolvedValueOnce([{ id: 'ver-1' }]);
+    tx.workshopEstimateVersion.findMany.mockResolvedValueOnce([
+      { id: 'ver-1' },
+    ]);
     tx.workshopEstimateVersion.findFirst.mockResolvedValue({ id: 'ver-1' });
 
-    await expect(executeCancelWorkshopOrder(services, 'wo-1')).rejects.toMatchObject({
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1'),
+    ).rejects.toMatchObject({
       status: 409,
     });
     expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancel reason and what it releases (AUT-4028)', () => {
+  const reserved = {
+    id: 'res-1',
+    quantity: 2,
+    quantity_consumed: 0,
+    quantity_returned: 0,
+    quantity_staged: 0,
+    location_id: 'bin-a1',
+    workshop_task_line_item: {
+      id: 'line-1',
+      workshop_task_id: 'task-1',
+      catalog_item_id: 'cat-1',
+      description: 'Bremsbelagsatz',
+      quantity: 2,
+      part_execution_status: 'PENDING_PICK',
+      line_discount_value: null,
+    },
+  };
+
+  it('stores reason, note and a snapshot of the released lines', async () => {
+    const { services, tx } = createServices({ reservations: [reserved] });
+
+    await executeCancelWorkshopOrder(services, 'wo-1', {
+      reason: 'OTHER',
+      note: '  Auto verkauft  ',
+    });
+
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: WorkshopOrderStatus.CANCELLED,
+          cancel_reason: 'OTHER',
+          cancel_note: 'Auto verkauft',
+          cancelled_at: expect.any(Date),
+        }),
+      }),
+    );
+    expect(tx.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          cancel_snapshot: expect.objectContaining({
+            status: WorkshopOrderStatus.INTAKE,
+            lines: [
+              expect.objectContaining({
+                id: 'line-1',
+                quantity: '2',
+                reserved: '2',
+              }),
+            ],
+          }),
+        },
+      }),
+    );
+  });
+
+  it('keeps no way back for an internal cancellation without a reason', async () => {
+    const { services, tx } = createServices({ reservations: [reserved] });
+
+    await executeCancelWorkshopOrder(services, 'wo-1');
+
+    expect(tx.workshopOrder.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { cancel_snapshot: expect.anything() },
+      }),
+    );
+  });
+
+  it('names the appointment, estimates and reserved parts in the preview', async () => {
+    const { services, tx } = createServices({
+      order: {
+        status: WorkshopOrderStatus.SCHEDULED,
+        site_id: 'site-1',
+        scheduled_start_at: new Date('2030-01-08T08:00:00Z'),
+        bay: { name: 'Lift 2' },
+      },
+      reservations: [
+        { ...reserved, quantity_staged: 0 },
+        { ...reserved, id: 'res-2', quantity: 1 },
+      ],
+    });
+    tx.workshopEstimateVersion.findMany.mockResolvedValue([
+      { version: 2, status: 'SENT' },
+    ]);
+
+    const preview = await executeGetCancelPreview(services, 'wo-1');
+
+    expect(preview.appointment).toEqual({
+      startAt: '2030-01-08T08:00:00.000Z',
+      bayName: 'Lift 2',
+    });
+    expect(preview.estimates).toEqual([{ versionNumber: 2, status: 'SENT' }]);
+    expect(preview.reservedParts).toEqual([
+      {
+        lineItemId: 'line-1',
+        description: 'Bremsbelagsatz',
+        quantity: 3,
+        unit: null,
+      },
+    ]);
   });
 });

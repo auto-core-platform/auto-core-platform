@@ -56,6 +56,7 @@ describe('TyreStorageService', () => {
         findFirst: jest.fn().mockResolvedValue(null),
       },
       storageLocation: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findFirst: jest.fn().mockResolvedValue({
           id: locationId,
           site_id: siteId,
@@ -80,6 +81,11 @@ describe('TyreStorageService', () => {
       },
       tyreSetDisposal: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      tyreSetPreparation: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
       },
       tyreSetSequence: {
         upsert: jest.fn().mockResolvedValue({ current: 1 }),
@@ -273,6 +279,37 @@ describe('TyreStorageService', () => {
         }),
       });
       clock.setOverride(null);
+    });
+  });
+
+  describe('number of wheels (AUT-4180)', () => {
+    const measuredPair = (['RL', 'RR'] as const).map((position) => ({
+      position,
+      treadMiddleMm: 5,
+      season: 'WINTER' as const,
+    }));
+
+    it('refuses a number that differs from the measured wheels', async () => {
+      await expect(
+        service.create({
+          customerId,
+          label: 'Pair',
+          season: 'WINTER',
+          tyreCount: 4,
+          wheels: measuredPair,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'TYRE_SET_COUNT_MISMATCH' },
+      });
+      expect(mockPrisma.tyreSet.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps four as the default without measured wheels', async () => {
+      await service.create({ customerId, label: 'Plain', season: 'WINTER' });
+
+      expect(mockPrisma.tyreSet.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ tyre_count: 4 }),
+      });
     });
   });
 
@@ -846,14 +883,14 @@ describe('TyreStorageService', () => {
   describe('binOccupancy (AUT-2095)', () => {
     it('lists IN_STORAGE sets of the same bin, scoped to tenant, site and rack', async () => {
       mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([{ bin_label: 'R-01' }, { bin_label: 'R-03' }])
         .mockResolvedValueOnce([
           {
             id: setId,
             number: 'TS-000004',
             customer: { first_name: 'Max', last_name: 'Mustermann' },
           },
-        ])
-        .mockResolvedValueOnce([{ bin_label: 'R-01' }, { bin_label: 'R-03' }]);
+        ]);
 
       const result = await service.binOccupancy({
         locationId,
@@ -867,14 +904,49 @@ describe('TyreStorageService', () => {
         ],
         suggestedBinLabel: 'R-02',
       });
-      expect(mockPrisma.tyreSet.findMany.mock.calls[0][0].where).toEqual({
+      expect(mockPrisma.tyreSet.findMany.mock.calls[1][0].where).toEqual({
         tenant_id: tenantId,
         site_id: siteId,
         location_id: locationId,
         status: 'IN_STORAGE',
         id: { not: userId },
-        bin_label: 'R-01',
+        bin_label: { in: ['R-01'] },
       });
+    });
+
+    it('never suggests the own bin of the set that is moved (AUT-4187)', async () => {
+      mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([{ bin_label: 'P-01' }])
+        .mockResolvedValueOnce([{ bin_label: 'P-02' }]);
+
+      const result = await service.binOccupancy({
+        locationId,
+        movingSetId: setId,
+      });
+
+      expect(result.suggestedBinLabel).toBe('P-03');
+      expect(mockPrisma.tyreSet.findMany.mock.calls[1][0].where).toEqual({
+        tenant_id: tenantId,
+        site_id: siteId,
+        location_id: locationId,
+        status: 'IN_STORAGE',
+        id: setId,
+      });
+    });
+
+    it('never suggests the own bin when the typed prefix is padded differently (AUT-4187)', async () => {
+      mockPrisma.tyreSet.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ bin_label: 'R01-01' }])
+        .mockResolvedValueOnce([]);
+
+      const result = await service.binOccupancy({
+        locationId,
+        binLabel: 'R1-02',
+        movingSetId: setId,
+      });
+
+      expect(result.suggestedBinLabel).toBe('R1-02');
     });
 
     it('returns no occupants and a suggestion for an empty bin field', async () => {
@@ -1043,6 +1115,9 @@ describe('TyreStorageService', () => {
         create: jest.fn().mockResolvedValue({ id: 'line-1' }),
       };
       mockPrisma.invoice = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma.tenant = {
+        findUnique: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+      };
     });
 
     afterEach(() => clock.setOverride(null));
@@ -1062,7 +1137,7 @@ describe('TyreStorageService', () => {
           workshop_task_id: 'task-1',
           type: 'FEE',
           item_no: 'EINL',
-          description: 'Einlagerung Saison',
+          description: 'Einlagerung Saison, Winter 2026/27',
           cost_bearer: 'CUSTOMER',
         }),
         select: { id: true },
@@ -1098,6 +1173,10 @@ describe('TyreStorageService', () => {
         billStorageFee: true,
       });
 
+      expect(mockPrisma.tenant.findUnique).toHaveBeenCalledWith({
+        where: { id: tenantId },
+        select: { default_locale: true },
+      });
       expect(mockPrisma.workshopTask.create).toHaveBeenCalledWith({
         data: {
           tenant_id: tenantId,

@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
+import { lockWorkshopTasks } from '../purchase/purchase-lock.helpers.js';
 
 /** Requested date outside ± 5 years around today (AUT-1914). */
 export const WORKSHOP_DATE_OUT_OF_RANGE = 'WORKSHOP_DATE_OUT_OF_RANGE';
@@ -120,6 +121,8 @@ export async function applyBoardHandover(
     return;
   }
 
+  // By id, as every other writer of several tasks.
+  await lockWorkshopTasks(tx, tenantId, running.taskIds);
   for (const taskId of running.taskIds) {
     const owner =
       running.entries.find((entry) => entry.taskId === taskId)?.employeeId ??

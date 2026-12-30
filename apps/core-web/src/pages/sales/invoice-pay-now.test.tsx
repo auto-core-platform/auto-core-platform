@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toAccess } from '@/access/access'
@@ -7,7 +8,6 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import InvoiceDetailPage from './invoice-detail-page-content'
 
 let invoice: Invoice
-vi.mock('@/components/finance/dunning/record-section', () => ({ InvoiceDunningSection: () => null }))
 vi.mock('@/api/sales', () => ({ useInvoice: () => ({ data: invoice, isPending: false, isLoading: false, isError: false }) }))
 vi.mock('@/api/useCreditNotes', () => ({ useInvoiceCreditContext: () => ({ data: undefined }) }))
 vi.mock('@/api/useInvoiceSettlement', () => ({ useInvoiceSettlement: () => ({ data: undefined }) }))
@@ -16,17 +16,9 @@ vi.mock('@/access/use-access', () => ({
 }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: () => ({ download: vi.fn(), isLoading: false }) }))
 vi.mock('./use-invoice-site', () => ({ useInvoiceSite: () => ({ isOtherSite: true }) }))
-vi.mock('./InvoiceDetailHeader', () => ({ InvoiceDetailHeader: () => null }))
-vi.mock('./InvoiceOtherSiteNotice', () => ({ InvoiceOtherSiteNotice: () => null }))
-vi.mock('./InvoiceLineItemsCard', () => ({ InvoiceLineItemsCard: () => null }))
-vi.mock('./InvoiceHandoverCard', () => ({ InvoiceHandoverCard: () => null }))
-vi.mock('./invoice-info-links', () => ({
-  InvoiceCustomerRow: () => null,
-  InvoiceOriginOrderRow: () => null,
-  InvoiceVehicleRow: () => null,
-}))
+vi.mock('./InvoiceSide', () => ({ InvoiceSide: () => null }))
 
-const NOTICE = 'Sofort fällig – Zahlung erfassen.'
+const NOTICE = 'Sofort fällig'
 
 function show(overrides: Partial<Invoice>) {
   invoice = {
@@ -34,16 +26,18 @@ function show(overrides: Partial<Invoice>) {
     customer: { type: 'PRIVATE', first_name: 'Ada', last_name: 'Lovelace' },
     items: [],
     status: 'FINALIZED',
-    date: '2026-12-01T00:00:00.000Z',
-    due_date: '2026-12-01T00:00:00.000Z',
+    date: '2099-01-05T00:00:00.000Z',
+    due_date: '2099-01-05T00:00:00.000Z',
     outstanding_amount: '119.00',
     payment_terms: { days: 0 },
     ...overrides,
   } as unknown as Invoice
   render(
-    <MemoryRouter>
-      <InvoiceDetailPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <InvoiceDetailPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 
@@ -55,6 +49,12 @@ describe('invoice of a customer who pays immediately (AUT-4520)', () => {
   it('asks for the payment while the invoice is open', () => {
     show({})
     expect(screen.getByText(NOTICE)).toBeInTheDocument()
+  })
+
+  it('says how late it is instead once the day has passed', () => {
+    show({ date: '2026-01-05T00:00:00.000Z', due_date: '2026-01-05T00:00:00.000Z' })
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    expect(screen.getByText(/^Überfällig/)).toBeInTheDocument()
   })
 
   it('does not ask for an on-account invoice', () => {

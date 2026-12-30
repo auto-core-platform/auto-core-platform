@@ -71,7 +71,7 @@ export class NotificationOutboxRetentionService {
           lt: new Date(now.getTime() - NOTIFICATION_BODY_RETENTION_MS),
         },
       },
-      data: { body: null, body_purged_at: now },
+      data: { body: null, calendar_ics: null, body_purged_at: now },
     });
     if (result.count > 0) {
       this.logger.log(

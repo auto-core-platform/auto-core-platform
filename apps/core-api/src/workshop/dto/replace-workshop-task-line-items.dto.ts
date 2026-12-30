@@ -40,6 +40,15 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsUUID()
   id?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another.',
+  })
+  @IsOptional()
+  @IsUUID()
+  clientKey?: string;
+
   @ApiProperty({ enum: WorkshopLineItemType })
   @IsEnum(WorkshopLineItemType)
   type!: WorkshopLineItemType;
@@ -192,6 +201,14 @@ export class ReplaceWorkshopTaskLineItemDto {
   @IsOptional()
   @IsBoolean()
   isFixedPrice?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  isFreeOfCharge?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',

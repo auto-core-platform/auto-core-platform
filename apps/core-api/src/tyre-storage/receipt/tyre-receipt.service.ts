@@ -1,3 +1,4 @@
+import { customerNameWithContact } from '../../common/format/customer-name.js';
 import {
   ConflictException,
   Injectable,
@@ -78,6 +79,7 @@ const EVENT_SELECT = {
       customer: {
         select: {
           company_name: true,
+          type: true,
           first_name: true,
           last_name: true,
           preferred_language: true,
@@ -420,9 +422,7 @@ export class TyreReceiptService {
     return {
       receiptNo: receiptNumber(event.id),
       occurredAt: event.occurred_at,
-      customerName:
-        customer.company_name?.trim() ||
-        `${customer.first_name} ${customer.last_name}`.trim(),
+      customerName: customerNameWithContact(customer),
       vehicle: vehicle
         ? {
             plate: vehicle.plate,

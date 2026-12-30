@@ -54,6 +54,10 @@ import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { draftRecipientUidThreshold } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import { invoiceNotDraft } from '../common/errors/invoice-state-errors.js';
+import {
+  loadInvoiceWarrantyClaims,
+  warrantyClaimsSnapshot,
+} from '../invoices/invoice-warranty-claims.js';
 
 @Injectable()
 export class SalesService {
@@ -352,8 +356,14 @@ export class SalesService {
       tenantId,
       invoice,
     );
+    const warrantyClaims = await loadInvoiceWarrantyClaims(
+      this.prisma,
+      tenantId,
+      invoice,
+    );
     return omitInvoiceSnapshot({
       ...ordered,
+      ...warrantyClaimsSnapshot(warrantyClaims),
       // AUT-4300: only a structured document has an e-invoice to show.
       has_e_invoice: Boolean(eInvoiceDocument),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).

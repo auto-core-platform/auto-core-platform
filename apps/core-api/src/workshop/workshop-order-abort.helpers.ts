@@ -182,14 +182,15 @@ async function writeAbortEvent(
     orderId: string;
     fromStatus: WorkshopOrderStatus;
     charge: WorkshopAbortCharge;
+    round?: number;
   },
 ): Promise<void> {
-  const { charge, ...input } = event;
+  const { charge, round, ...input } = event;
   if (charge === WorkshopAbortCharge.NOTHING) {
     await appendWorkshopOrderCancelledDomainEvent(
       tx,
       services.domainEventStore,
-      input,
+      { ...input, round },
     );
     return;
   }
@@ -298,6 +299,7 @@ export async function executeAbortWorkshopOrder(
       orderId: id,
       fromStatus: existing.status,
       charge: dto.charge,
+      round: existing.cancel_round,
     });
     return tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: persistedSiteId },

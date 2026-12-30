@@ -7,6 +7,7 @@ import {
   WorkshopOrderStatus,
   WorkshopTaskStatus,
 } from '@prisma/client';
+import { findActorUserId } from '../loaner-vehicles/loaner-actor.helpers.js';
 import type { OnlineBookingEmailResult } from '../online-booking/online-booking-notification.service.js';
 import { dropDetachedDraftLines } from '../purchase/part-cancellation/part-cancellation.draft-lines.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
@@ -16,6 +17,10 @@ import type {
   CancelWorkshopOrderPreviewItemDto,
   CancelWorkshopOrderPreviewResponseDto,
 } from './dto/cancel-workshop-order.dto.js';
+import {
+  captureCancelSnapshot,
+  loadCancelLosses,
+} from './workshop-order-cancel-snapshot.js';
 import {
   findSentEstimateVersionIds,
   withdrawOpenEstimatesInTx,
@@ -134,6 +139,10 @@ export async function loadActiveSiteOrderForCancel(
     site_id: string | null;
     purpose: WorkshopOrderPurpose;
     staging_location_id: string | null;
+    scheduled_start_at: Date | null;
+    reschedule_notice_from_start_at: Date | null;
+    bay: { name: string } | null;
+    cancel_round: number;
   };
 }> {
   assertWorkshopTaskWriteRole(
@@ -152,6 +161,10 @@ export async function loadActiveSiteOrderForCancel(
       site_id: true,
       purpose: true,
       staging_location_id: true,
+      scheduled_start_at: true,
+      reschedule_notice_from_start_at: true,
+      bay: { select: { name: true } },
+      cancel_round: true,
     },
   });
   if (!existing) {
@@ -169,10 +182,8 @@ export async function executeGetCancelPreview(
   services: WorkshopIntakeServices,
   id: string,
 ): Promise<CancelWorkshopOrderPreviewResponseDto> {
-  const { tenantId, persistedSiteId } = await loadActiveSiteOrderForCancel(
-    services,
-    id,
-  );
+  const { tenantId, persistedSiteId, existing } =
+    await loadActiveSiteOrderForCancel(services, id);
 
   const reservations = await services.prisma.partsReservation.findMany({
     where: {
@@ -235,6 +246,7 @@ export async function executeGetCancelPreview(
   });
 
   return {
+    ...(await loadCancelLosses(services.prisma, tenantId, id, existing)),
     stagedParts,
     customerNotice: recipient ? { email: recipient.email } : null,
     ...(await loadAbortTimeFacts(services.prisma, tenantId, id)),
@@ -250,7 +262,8 @@ export async function executeGetCancelPreview(
 export async function executeCancelWorkshopOrder(
   services: WorkshopIntakeServices,
   id: string,
-  dto?: CancelWorkshopOrderDto,
+  // Internal callers (discarded or copied quotes) give no reason and cannot be taken back.
+  dto?: Partial<CancelWorkshopOrderDto>,
 ): Promise<WorkshopOrderWithRelations> {
   const { tenantId, persistedSiteId, existing } =
     await loadActiveSiteOrderForCancel(services, id);
@@ -280,6 +293,12 @@ export async function executeCancelWorkshopOrder(
     id,
   );
 
+  const cancelledBy = await findActorUserId(
+    services.prisma,
+    services.tenantContext,
+    tenantId,
+  );
+
   let mail: OnlineBookingEmailResult | null = null;
   const cancelled = await services.prisma.$transaction(async (tx) => {
     const updated = await tx.workshopOrder.updateMany({
@@ -292,6 +311,7 @@ export async function executeCancelWorkshopOrder(
       data: {
         status: WorkshopOrderStatus.CANCELLED,
         reschedule_notice_from_start_at: null,
+        ...cancelRecordData(dto, cancelledBy),
       },
     });
     if (updated.count === 0) {
@@ -300,6 +320,15 @@ export async function executeCancelWorkshopOrder(
       );
     }
     await assertNothingStarted(tx, tenantId, id);
+    // Read before anything is released.
+    await storeCancelSnapshot(tx, dto, {
+      tenantId,
+      siteId: persistedSiteId,
+      orderId: id,
+      status: existing.status,
+      rescheduleNoticeFrom: existing.reschedule_notice_from_start_at,
+      withdrawnEstimates: sentEstimateVersionIds.length > 0,
+    });
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
     // Counted before the release below resets the staged quantities.
     const stagedCount = await tx.partsReservation.count({
@@ -346,6 +375,7 @@ export async function executeCancelWorkshopOrder(
         siteId: persistedSiteId,
         orderId: id,
         fromStatus: existing.status,
+        round: existing.cancel_round,
       },
     );
     // After the guarded status update: a second click never gets here, so there is one mail at most.
@@ -353,8 +383,17 @@ export async function executeCancelWorkshopOrder(
       mail = await queueCancelNoticeInTx(
         tx,
         requireNotifications(services),
-        { tenantId, siteId: persistedSiteId, orderId: id },
+        {
+          tenantId,
+          siteId: persistedSiteId,
+          orderId: id,
+          statusBefore: existing.status,
+        },
         dto.customerMessage,
+        services.outbox && {
+          outbox: services.outbox,
+          actorUserId: cancelledBy,
+        },
       );
     }
     return tx.workshopOrder.findFirstOrThrow({
@@ -366,6 +405,41 @@ export async function executeCancelWorkshopOrder(
     await requireNotifications(services).wakeUp(mail, tenantId);
   }
   return cancelled;
+}
+
+function cancelRecordData(
+  dto: Partial<CancelWorkshopOrderDto> | undefined,
+  cancelledBy: string | null,
+) {
+  return {
+    cancelled_at: new Date(),
+    cancelled_by: cancelledBy,
+    cancel_reason: dto?.reason ?? null,
+    cancel_note: dto?.note?.trim() || null,
+  };
+}
+
+/** Only a cancellation by a person, which names a reason, can be taken back (AUT-4028). */
+async function storeCancelSnapshot(
+  tx: Prisma.TransactionClient,
+  dto: Partial<CancelWorkshopOrderDto> | undefined,
+  order: Omit<
+    Parameters<typeof captureCancelSnapshot>[1],
+    'customerNotified'
+  > & {
+    siteId: string;
+  },
+): Promise<void> {
+  if (!dto?.reason) return;
+  const { siteId, ...input } = order;
+  const snapshot = await captureCancelSnapshot(tx, {
+    ...input,
+    customerNotified: dto.notifyCustomer === true,
+  });
+  await tx.workshopOrder.updateMany({
+    where: { id: input.orderId, tenant_id: input.tenantId, site_id: siteId },
+    data: { cancel_snapshot: snapshot },
+  });
 }
 
 function requireNotifications(

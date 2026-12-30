@@ -36,6 +36,7 @@ import {
   workshopOrderAlreadyInvoiced,
 } from '../common/errors/invoice-state-errors.js';
 import { linePriceResponseFields } from './workshop-line-pricing.js';
+import { lineMarkResponseFields } from './workshop-line-mark-fields.js';
 import { discountedLineNet } from '../invoices/line-net.js';
 
 export type WorkshopOrderWithTasks = Prisma.WorkshopOrderGetPayload<{
@@ -157,6 +158,7 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
     appointment_type: { name: string };
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
+  stagingLocation?: { code: string | null } | null;
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
       loaner_vehicle: {
@@ -261,6 +263,7 @@ function onOrderQuantityField(line: LineWithReservations) {
 type LineWithCatalogItem = {
   catalog_item?: {
     ean: string | null;
+    oem_normalized?: string[];
     unit: string;
     cost_price?: Prisma.Decimal | null;
   } | null;
@@ -291,10 +294,17 @@ function belowCostField(
   return cost != null && price.gt(0) && net.lt(cost) ? { belowCost: true } : {};
 }
 
-/** AUT-2052/2057: EAN and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
+/** AUT-2052/2057/4097: EAN, OE codes and unit of the linked catalog item (order detail only), for scan matching and pick quantities. */
 function catalogItemFields(line: LineWithCatalogItem) {
   return line.catalog_item
-    ? { ean: line.catalog_item.ean, unit: line.catalog_item.unit }
+    ? {
+        ean: line.catalog_item.ean,
+        unit: line.catalog_item.unit,
+        // Left out of the JSON for an article without OE numbers.
+        oemCodes: line.catalog_item.oem_normalized?.length
+          ? line.catalog_item.oem_normalized
+          : undefined,
+      }
     : {};
 }
 
@@ -302,6 +312,11 @@ function catalogItemFields(line: LineWithCatalogItem) {
  * AUT-2404: whether the line keeps its task from being completed. Same predicate as the server gate
  * (`listBlockingPartLineIds`), so the dialog and the 409 never disagree. Only for part lines with loaded reservations.
  */
+/** AUT-4089: only excluded lines carry the field. */
+function pickExclusionField(line: { pick_excluded?: boolean }) {
+  return line.pick_excluded ? { pickExcluded: true } : {};
+}
+
 function blocksCompletionField(
   line: LineWithReservations & {
     id: string;
@@ -380,6 +395,18 @@ function withoutPurchasePrice<L extends object>(line: L): L {
   };
 }
 
+/** AUT-3996: the loaner-fleet id of the order's car moves from the vehicle relation to the order. */
+function vehicleFields(vehicle: WorkshopOrderWithRelations['vehicle']) {
+  if (!vehicle) return { vehicle };
+  const { loaner_fleet_entry, ...rest } = vehicle as typeof vehicle & {
+    loaner_fleet_entry?: { id: string } | null;
+  };
+  return {
+    ...(loaner_fleet_entry ? { loanerVehicleId: loaner_fleet_entry.id } : {}),
+    vehicle: omitCustomFields(stripVehicleIdentityResolutionState(rest)),
+  };
+}
+
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const {
     loaner_bookings,
@@ -387,8 +414,12 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     site,
     // The raw snapshot repeats storage internals and old contact data; only the offer leaves the server.
     intake_snapshot,
+    cancel_snapshot,
+    mileage_before_intake,
+    stagingLocation,
     ...rest
   } = order;
+  void mileage_before_intake;
   return {
     // Storage internals of the payer approval PDF stay on the server; the name is enough to offer it.
     ...omitColumn(
@@ -398,7 +429,10 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
       ),
       'payer_approval_recorded_at',
     ),
+    // AUT-4106: the job tote is named where staged parts are shown (order detail).
+    ...(stagingLocation ? { stagingToteCode: stagingLocation.code } : {}),
     intakeUndoOffered: Boolean(intake_snapshot),
+    cancelReopenOffered: Boolean(cancel_snapshot),
     ...orderTaxRateFields(site),
     ...orderCoreLineFields({ ...order, site }),
     onlineBookingRequest: online_booking_request
@@ -415,9 +449,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     customer: order.customer
       ? omitCustomFields(order.customer)
       : order.customer,
-    vehicle: order.vehicle
-      ? omitCustomFields(stripVehicleIdentityResolutionState(order.vehicle))
-      : order.vehicle,
+    ...vehicleFields(order.vehicle),
     tasks:
       order.tasks?.map((task) => ({
         ...task,
@@ -431,6 +463,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             itemNo: line.item_no,
             description: line.description,
             requestedText: line.requested_text ?? null,
+            ...pickExclusionField(line),
             replacesItemNo: line.replaces_item_no ?? null,
             replacementListPrice:
               line.replacement_list_price?.toString() ?? null,
@@ -463,6 +496,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
               line.standard_aw != null ? Number(line.standard_aw) : null,
             standardTimeSource: line.standard_time_source ?? null,
             isFixedPrice: line.is_fixed_price === true,
+            ...lineMarkResponseFields(line),
             actualHours:
               line.actual_hours != null ? Number(line.actual_hours) : null,
             internalCostRate:

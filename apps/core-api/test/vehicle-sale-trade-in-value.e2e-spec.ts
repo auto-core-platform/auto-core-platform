@@ -296,6 +296,29 @@ describe('Trade-in worth less at the handover (e2e, AUT-4602)', () => {
     expect(await agree(3000)).toBe('20000.00');
   });
 
+  it('AUT-4791: names no open amount and prints no statement while the loan amount is unknown', async () => {
+    const sold = await invoiceWithTradeIn({ receive: false });
+    const proposed = await propose(sold.saleId, 6800).expect(201);
+    await sign(sold.saleId, proposed.body.revaluations[0].id).expect(201);
+
+    await put(`/vehicle-purchases/${sold.purchaseId}/loan`, {
+      bank: 'Demo Bank',
+      contract_number: 'LOAN-2',
+    }).expect(200);
+
+    const state = await get(valuePath(sold.saleId)).expect(200);
+    expect(state.body).toMatchObject({
+      open_amount: null,
+      loan_amount_missing: true,
+    });
+    const statement = await get(
+      `${valuePath(sold.saleId)}/statement/pdf`,
+    ).expect(422);
+    expect(statement.body.code).toBe(
+      'VEHICLE_SALE_TRADE_IN_LOAN_AMOUNT_UNKNOWN',
+    );
+  });
+
   it('books 6,800 after the invoice: 1,200 more owed, VAT unchanged, exported once', async () => {
     const sold = await invoiceWithTradeIn({ receive: true });
     expect(await outstanding(sold.invoice.id)).toBe('12000.00');

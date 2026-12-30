@@ -193,7 +193,7 @@ describe('TaskLineItemEditor labor metadata', () => {
                   brand: 'ZF',
                   description: 'Brake Pads',
                   retailPrice: 74,
-                  quantityOnHand: 14,
+                  quantityOnHand: 14, quantityFree: 14,
                 },
               ]
             : [],

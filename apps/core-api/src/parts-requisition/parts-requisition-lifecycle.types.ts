@@ -46,6 +46,7 @@ export type ShortageLine = {
   item_no: string;
   description: string;
   quantity: Prisma.Decimal;
+  pick_not_found_bin?: string | null;
   catalog_item_id: string | null;
   catalog_item: {
     cost_price: Prisma.Decimal | null;

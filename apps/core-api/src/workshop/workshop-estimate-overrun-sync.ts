@@ -3,6 +3,11 @@ import {
   syncStandardFees,
   type StandardFeeScope,
 } from '../standard-fee/standard-fee.sync.js';
+import { lockTasksForStandardFees } from './workshop-order-tasks-lock.js';
+import {
+  needsPayerLaborRates,
+  syncPayerLaborRates,
+} from './workshop-payer-prices.js';
 import type { EstimatePricing } from './workshop-estimate-lines.helpers.js';
 import { loadEstimatePricing } from './workshop-estimate-pricing.js';
 import { Logger } from '@nestjs/common';
@@ -24,14 +29,18 @@ import {
   buildCurrentEstimateForBaseline,
   collectEstimateSourceLines,
 } from './workshop-estimate-lines.helpers.js';
+import { approvedSnapshot } from './workshop-estimate-selection.js';
 import type { WorkshopEstimateSnapshot } from './workshop-estimate-snapshot.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 
 const logger = new Logger('WorkshopEstimateOverrunSync');
 
 export const ORDER_LINES_SELECT = {
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       id: true,
       cost_bearer: true,
@@ -75,16 +84,30 @@ export async function syncWorkshopEstimateOverrunAfterWrite(
 ): Promise<void> {
   try {
     const siteId = await siteContext.getSiteId();
-    await syncStandardFeesBestEffort(prisma, {
-      tenantId,
-      siteId,
-      orderId: workshopOrderId,
-    });
+    const scope = { tenantId, siteId, orderId: workshopOrderId };
+    await syncPayerLaborRatesBestEffort(prisma, scope);
+    await syncStandardFeesBestEffort(prisma, scope);
     await detectOverrunForOrder(prisma, tenantId, siteId, workshopOrderId);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.warn(
       `Overrun check skipped for order ${workshopOrderId} after a write: ${reason}`,
+    );
+  }
+}
+
+/** AUT-4749: the same writers get the payer's labor rate on new lines of warranty and goodwill tasks. */
+async function syncPayerLaborRatesBestEffort(
+  prisma: PrismaService,
+  scope: StandardFeeScope,
+): Promise<void> {
+  try {
+    if (!(await needsPayerLaborRates(prisma, scope))) return;
+    await prisma.$transaction((tx) => syncPayerLaborRates(tx, scope));
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logger.warn(
+      `Payer labor rates not updated for order ${scope.orderId}: ${reason}`,
     );
   }
 }
@@ -96,7 +119,10 @@ async function syncStandardFeesBestEffort(
 ): Promise<void> {
   try {
     if (!(await hasStandardFees(prisma, scope.tenantId))) return;
-    await prisma.$transaction((tx) => syncStandardFees(tx, scope));
+    await prisma.$transaction(async (tx) => {
+      await lockTasksForStandardFees(tx, scope);
+      await syncStandardFees(tx, scope);
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     logger.warn(
@@ -118,7 +144,7 @@ async function detectOverrunForOrder(
       estimate: { workshop_order_id: workshopOrderId },
     },
     orderBy: { version: 'desc' },
-    select: { id: true, snapshot: true },
+    select: { id: true, snapshot: true, declined_task_ids: true },
   });
   if (!baseline?.snapshot) {
     return;
@@ -133,7 +159,11 @@ async function detectOverrunForOrder(
   await applyOverrunState(
     prisma,
     tenantId,
-    { id: baseline.id, snapshot: baseline.snapshot },
+    {
+      id: baseline.id,
+      snapshot: baseline.snapshot,
+      declined_task_ids: baseline.declined_task_ids,
+    },
     order,
     await readOverrunThresholdPct(prisma, tenantId),
     await loadEstimatePricing(prisma, tenantId, siteId),
@@ -142,7 +172,7 @@ async function detectOverrunForOrder(
 
 /** The live overrun warning of an order against its approved baseline, and the gross total of the order now. */
 export function evaluateOverrun(
-  baseline: { snapshot: Prisma.JsonValue },
+  baseline: { snapshot: Prisma.JsonValue; declined_task_ids?: string[] },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
   pricing: EstimatePricing,
@@ -150,7 +180,10 @@ export function evaluateOverrun(
   warning: WorkshopEstimateOverrunWarning | null;
   currentGross: Prisma.Decimal;
 } {
-  const snapshot = baseline.snapshot as unknown as WorkshopEstimateSnapshot;
+  const snapshot = approvedSnapshot(
+    baseline.snapshot as unknown as WorkshopEstimateSnapshot,
+    baseline.declined_task_ids,
+  );
   const { lines: currentLines, totalGross: currentTotalGross } =
     buildCurrentEstimateForBaseline(
       collectEstimateSourceLines(order.tasks),
@@ -176,7 +209,11 @@ export function evaluateOverrun(
 export async function applyOverrunState(
   prisma: PrismaService,
   tenantId: string,
-  baseline: { id: string; snapshot: Prisma.JsonValue },
+  baseline: {
+    id: string;
+    snapshot: Prisma.JsonValue;
+    declined_task_ids?: string[];
+  },
   order: Prisma.WorkshopOrderGetPayload<{ select: typeof ORDER_LINES_SELECT }>,
   thresholdPct: string,
   pricing: EstimatePricing,

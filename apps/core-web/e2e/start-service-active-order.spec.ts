@@ -54,6 +54,7 @@ async function openStartService(page: Page, createStatus: number, createBody: un
   await mockJson(page, `/api/tyre-sets/by-customer/${vehicle.customer.id}`, [])
   await mockEmptyPayerProposal(page)
   await mockJson(page, '/api/workshop/orders/last-odometer', { odometer: null, recordedAt: null, orderNumber: null, source: null })
+  await mockJson(page, '/api/workshop/orders/vehicle-open', { orders: [] })
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [], customers: [] } })
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', { data: [] })

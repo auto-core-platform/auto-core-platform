@@ -5,6 +5,9 @@ import { createMockWorkshopOrder } from './utils/mock-factories'
 import { checkoutTask } from './utils/checkout-abrechnung'
 import { trackErrors } from './utils/track-errors'
 import { controlsShorterThan44, pageOverflow } from './utils/phone-layout'
+import { framedPdf } from './utils/preview-frame'
+import { previewPdf } from './utils/preview-pdf'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enCommon from '../../../locales/en/common.json' with { type: 'json' }
@@ -116,13 +119,66 @@ async function mockOrderAndInvoice(
   })
 }
 
-async function openIssueDialog(page: Page, language: 'de' | 'en') {
+/** After the issue the server answers with the issued invoice, its PDF and what is left to pay. */
+async function mockIssuedOrder(page: Page, issueRequests: string[], pdfRequests: string[]) {
+  const json = (path: string, body: () => unknown) =>
+    page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body()) }),
+    )
+  const invoice = () => ({
+    id: invoiceId,
+    status: issueRequests.length ? 'ISSUED' : 'DRAFT',
+    invoice_number: issueRequests.length ? 'RE-2026-0011' : null,
+    draft_number: 'RE-D-2024',
+    items: [],
+    customer: { id: 'c1', type: 'PRIVATE', first_name: 'Erika', last_name: 'Muster' },
+    total_net: defaultTotals.net,
+    total_tax: defaultTotals.tax,
+    total_gross: defaultTotals.gross,
+  })
+  await json(`/api/sales/invoices/${invoiceId}`, invoice)
+  // The order's id makes the page load the order again, as with the real answer.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/issue`), (route) => {
+    issueRequests.push(route.request().method())
+    const body = JSON.stringify({ ...invoice(), workshop_order_id: orderId })
+    return route.fulfill({ status: 200, contentType: 'application/json', body })
+  })
+  await json(`/api/workshop/orders/${orderId}`, () => ({
+    ...createMockWorkshopOrder({ id: orderId, order_number: 'WO-2026-2024', status: issueRequests.length ? 'INVOICED' : 'COMPLETED' }),
+    invoice: { id: invoiceId },
+    loanerBooking: null,
+  }))
+  await json(`/api/invoices/${invoiceId}/deliveries`, () => ({ deliveries: [] }))
+  await json(`/api/invoices/workshop-orders/${orderId}/checkout`, () => ({
+    siteId: 'site-1',
+    recipientName: 'Erika Muster',
+    recipientEmail: null,
+    gross: defaultTotals.gross,
+    downPayments: '0.00',
+    amountToPay: defaultTotals.gross,
+    paymentWay: 'EXTERNAL_KASSE',
+    registers: [],
+    blockers: [],
+    invoice: { id: invoiceId, status: invoice().status, number: invoice().invoice_number },
+    createsDrafts: false,
+    openDrafts: [],
+  }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/preview`), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/pdf', body: previewPdf([['ENTWURF', 'Rechnung']]) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${invoiceId}/pdf`), (route) => {
+    pdfRequests.push(route.request().method())
+    return route.fulfill({ status: 200, contentType: 'application/pdf', body: previewPdf([['RE-2026-0011']]) })
+  })
+}
+
+async function openIssueDialog(page: Page, language: 'de' | 'en', billingButton?: string) {
   if (language === 'en') {
     await page.addInitScript((key) => window.localStorage.setItem(key, 'en'), UI_LANGUAGE_STORAGE_KEY)
   }
   const copy = language === 'en' ? enWorkshop : deWorkshop
   await new AutoCorePage(page, copy.checkout.primaryAction).navigate(`/workshop/orders/${orderId}`)
-  await page.getByRole('button', { name: copy.checkout.primaryAction, exact: true }).click()
+  await page.getByRole('button', { name: billingButton ?? copy.checkout.primaryAction, exact: true }).click()
   await page.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
   const dialog = page.getByRole('alertdialog')
   await expect(dialog.getByRole('heading', { name: copy.checkoutSummary.issue })).toBeVisible()
@@ -154,6 +210,44 @@ test.describe('Rechnung ausstellen needs confirmation (AUT-2024)', () => {
     await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
     await expect.poll(() => issueRequests).toEqual(['PATCH'])
     expect(errors()).toEqual([])
+  })
+
+  test('AUT-4065 DE 375px: preview in the dialog, issue, then print, mail and collect in the order', async ({ page }, testInfo) => {
+    const issueRequests: string[] = []
+    const pdfRequests: string[] = []
+    const errors = flowErrors(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockOrderAndInvoice(page, issueRequests)
+    await mockIssuedOrder(page, issueRequests, pdfRequests)
+    const { dialog, copy } = await openIssueDialog(page, 'de', deWorkshop.checkoutPay.invoiceOnly)
+
+    const preview = dialog.getByRole('button', { name: copy.checkoutSummary.previewDraft, exact: true })
+    expect(await controlsShorterThan44(dialog), 'dialog controls under 44px').toEqual([])
+    await preview.click()
+    const frame = page.getByTestId('invoice-preview-frame')
+    expect(await framedPdf(frame)).toContain('ENTWURF')
+    await page.keyboard.press('Escape')
+    await expect(frame).toHaveCount(0)
+    expect(issueRequests).toEqual([])
+
+    await dialog.getByRole('button', { name: copy.checkoutSummary.issue, exact: true }).click()
+    const actions = page.getByTestId('issued-invoice-actions')
+    await expect(actions.getByRole('button')).toHaveText([deSales.invoices.detail.print, deSales.invoices.detail.mail])
+    // The payment is the main button of the finished order.
+    const mainAction = page.getByTestId('workshop-order-main-action')
+    const collect = mainAction.getByRole('button', { name: deWorkshop.checkoutPay.collect, exact: true })
+    await expect(collect).toBeVisible()
+    expect(await pageOverflow(page)).toBe(0)
+    expect(await controlsShorterThan44(actions), 'order actions under 44px').toEqual([])
+    await testInfo.attach('aut-4065-issued-invoice-actions-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // Checked before printing. The requests of the browser's own PDF viewer (preview frame) are not the app's.
+    expect(errors().filter((error) => !/^requestfailed: (chrome|chrome-extension):/.test(error))).toEqual([])
+    await actions.getByRole('button', { name: deSales.invoices.detail.print, exact: true }).click()
+    const printFrame = page.locator('#print-pdf-frame')
+    await expect(printFrame).toHaveAttribute('src', /^blob:/)
+    expect(pdfRequests).toEqual(['GET'])
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}`))
   })
 
   test('AUT-3985 DE 375px: a loaner that is still out is asked about before invoicing', async ({ page }, testInfo) => {

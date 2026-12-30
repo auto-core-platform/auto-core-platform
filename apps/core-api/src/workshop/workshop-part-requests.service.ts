@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import {
   WorkshopLineItemType,
-  WorkshopOrderStatus,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
@@ -20,15 +19,19 @@ import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { orderPartPriceColumns } from './workshop-line-pricing.js';
+import { OPEN_FREE_PART_LINE_WHERE } from './workshop-free-part-lines.js';
+import { writePartLineAudit } from './workshop-part-line-audit.js';
+import { PICK_WRITE_ORDER_STATUSES } from './workshop-pick-window.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { lockRequisitionTask } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { proposeCoreLines } from './workshop-core-lines.js';
-
-const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  WorkshopOrderStatus.INTAKE,
-  WorkshopOrderStatus.IN_PROGRESS,
-];
+import {
+  ASSIGNMENT_COLUMNS,
+  linkedLineIds,
+  recordAssignment,
+  undoPartRequestAssignment,
+} from './workshop-part-request-undo.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The warehouse list keeps cancelled requests visible for this long (AUT-2506). */
@@ -38,9 +41,27 @@ function cancelled(status: WorkshopPartLineExecutionStatus | null): boolean {
   return status === WorkshopPartLineExecutionStatus.CANCELLED;
 }
 
+/** The vehicle decides which article fits, so the assign dialog names it (AUT-4110). */
+function requestVehicle(
+  vehicle: { make: string; model: string; plate: string | null } | null,
+): { vehicleName: string; plate: string | null } {
+  return {
+    vehicleName: [vehicle?.make, vehicle?.model].filter(Boolean).join(' '),
+    plate: vehicle?.plate ?? null,
+  };
+}
+
+/** Who wrote an open free-text line: only mechanic requests carry an execution status. */
+function requestSource(
+  status: WorkshopPartLineExecutionStatus | null,
+): WorkshopPartRequestDto['source'] {
+  if (cancelled(status)) return null;
+  return status === null ? 'SERVICE_ADVISOR' : 'MECHANIC';
+}
+
 /**
- * Part requests of mechanics that matched no catalog article (status REQUESTED, AUT-1483): parts staff see them
- * here and link each to a catalog article, which makes the line pickable (AUT-2048).
+ * Parts without a catalog article: requests of mechanics (status REQUESTED, AUT-1483) and free-text lines of the
+ * service advisor (AUT-4089). Parts staff link each to a catalog article, which makes the line pickable (AUT-2048).
  */
 @Injectable()
 export class WorkshopPartRequestsService {
@@ -60,10 +81,10 @@ export class WorkshopPartRequestsService {
     const rows = await this.prisma.workshopTaskLineItem.findMany({
       where: {
         tenant_id: tenantId,
-        type: WorkshopLineItemType.PART,
-        catalog_item_id: null,
         ...(status === 'cancelled'
           ? {
+              type: WorkshopLineItemType.PART,
+              catalog_item_id: null,
               part_execution_status: WorkshopPartLineExecutionStatus.CANCELLED,
               updatedAt: {
                 gte: new Date(Date.now() - CANCELLED_WINDOW_DAYS * DAY_MS),
@@ -71,11 +92,11 @@ export class WorkshopPartRequestsService {
               workshop_task: { workshop_order: { site_id: siteId } },
             }
           : {
-              part_execution_status: WorkshopPartLineExecutionStatus.REQUESTED,
+              ...OPEN_FREE_PART_LINE_WHERE,
               workshop_task: {
                 workshop_order: {
                   site_id: siteId,
-                  status: { in: OPEN_ORDER_STATUSES },
+                  status: { in: PICK_WRITE_ORDER_STATUSES },
                 },
               },
             }),
@@ -99,6 +120,7 @@ export class WorkshopPartRequestsService {
               select: {
                 id: true,
                 order_number: true,
+                vehicle: { select: { make: true, model: true, plate: true } },
                 mechanic: { select: { name: true } },
               },
             },
@@ -111,6 +133,7 @@ export class WorkshopPartRequestsService {
         lineItemId: row.id,
         orderId: row.workshop_task.workshop_order.id,
         orderNumber: row.workshop_task.workshop_order.order_number,
+        ...requestVehicle(row.workshop_task.workshop_order.vehicle),
         taskId: row.workshop_task.id,
         taskTitle: row.workshop_task.title,
         itemNo: row.item_no,
@@ -127,6 +150,7 @@ export class WorkshopPartRequestsService {
         cancelledAt: cancelled(row.part_execution_status)
           ? row.updatedAt.toISOString()
           : null,
+        source: requestSource(row.part_execution_status),
       })),
     };
   }
@@ -151,11 +175,9 @@ export class WorkshopPartRequestsService {
           workshop_task: { workshop_order: { site_id: siteId } },
         },
         select: {
+          ...ASSIGNMENT_COLUMNS,
           id: true,
           workshop_task_id: true,
-          description: true,
-          requested_text: true,
-          part_execution_status: true,
           catalog_item_id: true,
           workshop_task: {
             select: {
@@ -183,7 +205,9 @@ export class WorkshopPartRequestsService {
         );
       }
       if (
-        !OPEN_ORDER_STATUSES.includes(line.workshop_task.workshop_order.status)
+        !PICK_WRITE_ORDER_STATUSES.includes(
+          line.workshop_task.workshop_order.status,
+        )
       ) {
         throw new UnprocessableEntityException(
           'The workshop order no longer takes parts.',
@@ -199,6 +223,7 @@ export class WorkshopPartRequestsService {
         );
       }
 
+      const coreLineIdsBefore = await linkedLineIds(tx, tenantId, line.id);
       // Conditional on the open state so two parts clerks assigning at once cannot overwrite each other.
       const claimed = await tx.workshopTaskLineItem.updateMany({
         where: {
@@ -229,6 +254,7 @@ export class WorkshopPartRequestsService {
             catalogItem.id,
           )),
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+          pick_excluded: false,
         },
       });
       if (claimed.count !== 1) {
@@ -247,6 +273,13 @@ export class WorkshopPartRequestsService {
         },
       });
       await proposeCoreLines(tx, { tenantId, lineIds: [line.id] });
+      await recordAssignment(tx, {
+        tenantId,
+        lineItemId: line.id,
+        catalogItemId: catalogItem.id,
+        before: line,
+        coreLineIdsBefore,
+      });
       await tx.workshopTask.updateMany({
         where: { id: line.workshop_task_id, tenant_id: tenantId },
         data: { line_items_version: { increment: 1 } },
@@ -273,5 +306,77 @@ export class WorkshopPartRequestsService {
       id: lineItemId,
       partExecutionStatus: WorkshopPartLineExecutionStatus.PENDING_PICK,
     };
+  }
+
+  /** "Rückgängig" after linking an article (AUT-4110). */
+  async undoAssign(lineItemId: string): Promise<{ id: string }> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Assigning part requests');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const orderId = await this.prisma.$transaction((tx) =>
+      undoPartRequestAssignment(tx, this.atp, { tenantId, siteId, lineItemId }),
+    );
+    await syncWorkshopEstimateOverrunAfterWrite(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+      orderId,
+    );
+    return { id: lineItemId };
+  }
+
+  /**
+   * AUT-4089: takes a free-text line of the service advisor out of picking (external part or pure cost line), or
+   * back in. Billing and the order lines stay as they are. Mechanic requests are cancelled instead (AUT-2506).
+   */
+  async setPickExclusion(
+    lineItemId: string,
+    excluded: boolean,
+  ): Promise<{ id: string; pickExcluded: boolean }> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Excluding part lines');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+
+    await this.prisma.$transaction(async (tx) => {
+      const line = await tx.workshopTaskLineItem.findFirst({
+        where: {
+          id: lineItemId,
+          tenant_id: tenantId,
+          type: WorkshopLineItemType.PART,
+          workshop_task: { workshop_order: { site_id: siteId } },
+        },
+        select: { id: true, description: true, workshop_task_id: true },
+      });
+      if (!line) {
+        throw new NotFoundException(`Part request ${lineItemId} was not found`);
+      }
+      const claimed = await tx.workshopTaskLineItem.updateMany({
+        where: {
+          id: line.id,
+          tenant_id: tenantId,
+          catalog_item_id: null,
+          part_execution_status: null,
+        },
+        data: { pick_excluded: excluded },
+      });
+      if (claimed.count !== 1) {
+        throw new UnprocessableEntityException(
+          'Only free-text part lines can be excluded from picking.',
+        );
+      }
+      await tx.workshopTask.updateMany({
+        where: { id: line.workshop_task_id, tenant_id: tenantId },
+        data: { line_items_version: { increment: 1 } },
+      });
+      await writePartLineAudit(tx, {
+        tenantId,
+        lineId: line.id,
+        label: line.description,
+        source: 'workshop.part-request.exclusion',
+        before: { pick_excluded: !excluded },
+        after: { pick_excluded: excluded },
+      });
+    });
+    return { id: lineItemId, pickExcluded: excluded };
   }
 }

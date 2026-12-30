@@ -2,11 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { createMockCreditNote, createMockInvoiceCreditContext } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
-import { DE_SALES } from './helpers/de-sales'
 import { deErrorCode } from './helpers/de-errors'
-import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 
@@ -81,7 +80,7 @@ async function openDialog(page: Page, lang: 'de' | 'en', width: number, onPost: 
     route.fulfill({ json: createMockCreditNote({ id: 'cn-2943', originalInvoiceId: INVOICE_ID, status: 'DRAFT', remainingLines: REMAINING_LINES }) }),
   )
   await page.goto(`/sales/invoices/${INVOICE_ID}`)
-  await page.getByRole('button', { name: (lang === 'de' ? DE_SALES : enSales).invoices.detail.creditNote }).click()
+  await new RecordPagePOM(page).run('invoice.createCreditNote')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
   return dialog

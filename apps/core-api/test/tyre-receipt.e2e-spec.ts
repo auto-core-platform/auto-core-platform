@@ -91,6 +91,8 @@ describe('Tyre storage receipt (e2e)', () => {
       .send({
         locationId: rackId,
         binLabel,
+        // The fixtures share a bin (AUT-4187).
+        confirmOccupiedBin: true,
         odometer: 45210,
         note: 'Kratzer an Felge',
         wheels: (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
@@ -313,6 +315,44 @@ describe('Tyre storage receipt (e2e)', () => {
     }
   });
 
+  it('names a business customer as company with contact person on the receipt (AUT-4177)', async () => {
+    const company = await tenantPrisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        type: 'COMPANY',
+        company_name: 'Leitner Bau GmbH',
+        first_name: 'Karin',
+        last_name: 'Leitner',
+      },
+    });
+    const created = await api()
+      .post('/api/tyre-sets')
+      .set(auth())
+      .send({
+        customerId: company.id,
+        locationId: rackId,
+        label: 'Company receipt',
+        season: 'WINTER',
+      })
+      .expect(201);
+    const event = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: created.body.id,
+        event_type: 'CHECK_IN',
+      },
+    });
+    const spy = jest.spyOn(app.get(TyreReceiptRenderer), 'render');
+    try {
+      await generate(created.body.id, event.id).expect(200);
+      expect(spy.mock.calls[0][1].customerName).toBe(
+        'Leitner Bau GmbH (Karin Leitner)',
+      );
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('generates a frozen PDF for a CHECK_IN and reprints the identical bytes', async () => {
     const { setId, eventId } = await checkedInSet('Frozen receipt');
     const first = await generate(setId, eventId).expect(200);
@@ -367,7 +407,7 @@ describe('Tyre storage receipt (e2e)', () => {
     await api()
       .post(`/api/tyre-sets/${setId}/move`)
       .set(auth())
-      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .send({ locationId: rack2Id, binLabel: 'z-1', confirmOccupiedBin: true })
       .expect(200);
     const after = await download(setId, eventId).expect(200);
     expect((after.body as Buffer).equals(before.body as Buffer)).toBe(true);
@@ -564,7 +604,7 @@ describe('Tyre storage receipt (e2e)', () => {
     await api()
       .post(`/api/tyre-sets/${setId}/move`)
       .set(auth())
-      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .send({ locationId: rack2Id, binLabel: 'z-1', confirmOccupiedBin: true })
       .expect(200);
     const renderer = app.get(TyreReceiptRenderer);
     const spy = jest.spyOn(renderer, 'render');

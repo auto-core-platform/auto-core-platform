@@ -14,13 +14,14 @@ import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFl
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { useTyreFeeColumn } from '@/features/tyre-storage/use-tyre-fee-column'
-import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
+import { useTyreStorageListColumns } from '@/features/tyre-storage/use-tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
   tyreStorageExportFailedMessage,
 } from '@/features/tyre-storage/tyre-storage-list-export'
 import { DataTable } from '@/components/data-table/DataTable'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
+import { TyreSetsElsewhereHint } from '@/features/tyre-storage/TyreSetsElsewhereHint'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
 
@@ -31,7 +32,6 @@ export default function TyreStorageListPage() {
   }, [])
 
   const navigate = useNavigate()
-  const emDash = t('shared.emDash')
   const {
     search,
     setSearch,
@@ -51,6 +51,8 @@ export default function TyreStorageListPage() {
     setDueTo,
     fee,
     setFee,
+    condition,
+    setCondition,
     createOpen,
     setCreateOpen,
     storageLocations,
@@ -62,13 +64,11 @@ export default function TyreStorageListPage() {
     dueCount,
     access,
     listRef,
+    elsewhereParams,
   } = useTyreStorageListPage()
 
   const feeColumn = useTyreFeeColumn(fee, access)
-  const columns = useMemo(
-    () => createTyreStorageListColumns({ t, emDash, viewMode, feeCell: feeColumn.feeCell }),
-    [emDash, viewMode, t, feeColumn.feeCell],
-  )
+  const columns = useTyreStorageListColumns(viewMode, feeColumn.feeCell)
 
   const exportDueCsv = useCallback(async () => {
     await exportDueTyreSetsCsv(
@@ -160,6 +160,8 @@ export default function TyreStorageListPage() {
         onDueToChange={setDueTo}
         fee={fee}
         onFeeChange={setFee}
+        condition={condition}
+        onConditionChange={setCondition}
         storageLocations={storageLocations}
       />
 
@@ -183,6 +185,8 @@ export default function TyreStorageListPage() {
           className="min-h-11"
         />
       </div>
+
+      <TyreSetsElsewhereHint params={elsewhereParams} />
 
       <TyreStorageListResults viewMode={viewMode} rows={rows} isLoading={isLoading}>
         <DataTable

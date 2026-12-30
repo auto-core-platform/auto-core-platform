@@ -61,6 +61,8 @@ export type WorkshopOrderListRow = {
   customer: string
   vehicle: string
   plate?: string | null
+  /** AUT-4041 */
+  keyTag?: string | null
   openedAt: string
   total?: number | null
   status: WorkshopOrder['status']
@@ -126,6 +128,8 @@ export type WorkshopOrderRowActionContext = {
   cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
   /** Marks the order's reserved loaner as no-show (same mutation as the loaner page). */
   markLoanerNoShow?: (bookingId: string) => void | Promise<void>
+  /** AUT-3996: marks loaner damages repaired, from the order page and Cmd+K. */
+  repairLoanerDamages?: (vehicleId: string, damageIds: string[], release: boolean) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {
@@ -146,6 +150,8 @@ export interface AssignMechanicNames {
   to: string | null
   /** Warning for a mechanic who is on leave or not clocked in today; shown instead of the plain success toast. */
   absentHint?: string | null
+  /** Replaces the plain success toast, e.g. with one that offers undo (planner card menu, AUT-4124). */
+  announce?: () => void
 }
 
 type AssignMechanicPayload = {
@@ -193,6 +199,10 @@ export async function runAssignWorkshopOrderMechanic(
     }
     if (mechanicId && names.absentHint) {
       toast.warning(names.absentHint)
+      return
+    }
+    if (names.announce) {
+      names.announce()
       return
     }
     toast.success(
@@ -419,7 +429,7 @@ export async function runGenerateWorkshopJobCardPdf(
     const blob = res.enqueued
       ? await downloadWorkshopPdf(row.id, { poll: true })
       : await downloadWorkshopPdf(row.id)
-    const fileName = `job-card-${row.orderNo}`
+    const fileName = translate('orderDetail.toast.jobCardFileName', { orderNo: row.orderNo })
       .replace(/[^a-z0-9]/gi, '_')
       .toLowerCase()
     triggerBlobDownload(blob, `${fileName}.pdf`)

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { DataTableSuggestionContext, DataTableSuggestions } from '@/components/data-table/data-table-suggestions'
 import { PartStatusBadge } from '@/components/inventory/PartStatusBadge'
 import { Button } from '@/components/ui/button'
 import { formatNumber } from '@/lib/format'
 import { partBrandDescription } from '@/lib/part-line-text'
 import { cn, formatCurrency } from '@/lib/utils'
-import type { LineOption } from './line-suggestion-options'
+import type { LineHits, LineOption } from './line-suggestion-options'
 
 export type LineSearchState = 'searching' | 'failed' | 'ready'
 
@@ -17,21 +18,29 @@ const GROUPS = {
   freeText: 'taskLineEditor.freeTextGroup',
 } as const
 
+/** "Meinten Sie" offers parts, and a click types the name into the field again. */
+const PART_SUGGESTIONS = { type: 'part', applyAsSearch: true } as const
+
 const HOURS_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 const MIN_SPACE_BELOW = 280
 
 export const suggestionId = (listId: string, option: LineOption) => `${listId}-${option.key}`
 
-function Choice({ title, note, aside }: { title: ReactNode; note?: ReactNode; aside?: ReactNode }) {
+function Choice({ title, note, hint, aside }: { title: ReactNode; note?: ReactNode; hint?: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex w-full min-w-0 items-center justify-between gap-3">
       <div className="min-w-0">
         <div className="truncate font-medium">{title}</div>
         {note ? <div className="truncate text-xs text-muted-foreground">{note}</div> : null}
+        {hint ? <div className="text-xs font-medium">{hint}</div> : null}
       </div>
       {aside ? <div className="shrink-0 text-right text-xs text-muted-foreground">{aside}</div> : null}
     </div>
   )
+}
+
+function supersededHint(by: LineHits['parts'][number]['supersededBy'], t: TFunction<'workshop'>) {
+  return by ? t('taskLineEditor.supersededBy', { sku: by.supplierPartNumber, qty: formatNumber(by.quantityOnHand) }) : null
 }
 
 function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): ReactNode {
@@ -49,6 +58,7 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
       return (
         <Choice
           title={partBrandDescription(part.brand, part.description)}
+          hint={supersededHint(part.supersededBy, t)}
           note={
             <>
               {part.supplierPartNumber}
@@ -59,7 +69,7 @@ function choiceOf(option: LineOption, text: string, t: TFunction<'workshop'>): R
           aside={
             <>
               <div>{formatCurrency(part.retailPrice ?? 0)}</div>
-              <div>{t('taskLineEditor.stock', { qty: formatNumber(part.quantityOnHand) })}</div>
+              <div>{t('taskLineEditor.stockFree', { free: formatNumber(part.quantityFree), total: formatNumber(part.quantityOnHand) })}</div>
             </>
           }
         />
@@ -91,11 +101,12 @@ interface LineSuggestionsProps {
   options: readonly LineOption[]
   activeIndex: number
   onPick: (option: LineOption) => void
+  onSearch: (text: string) => void
   onRetry: () => void
 }
 
 /** Hits for the typed text. The entry field keeps the focus and moves the mark with the arrow keys. */
-export function LineSuggestions({ id, text, state, options, activeIndex, onPick, onRetry }: LineSuggestionsProps) {
+export function LineSuggestions({ id, text, state, options, activeIndex, onPick, onSearch, onRetry }: LineSuggestionsProps) {
   const { t } = useTranslation('workshop')
   const boxRef = useRef<HTMLDivElement>(null)
   const up = useOpensUp(boxRef)
@@ -109,6 +120,7 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' })
   }, [activeId])
   const nothingFound = options.every((option) => option.kind === 'freeText')
+  const noParts = options.every((option) => option.kind !== 'part')
   return (
     <div
       ref={boxRef}
@@ -127,6 +139,11 @@ export function LineSuggestions({ id, text, state, options, activeIndex, onPick,
         </div>
       )}
       {state === 'ready' && nothingFound && <p role="status" className="px-2 py-2 text-muted-foreground">{t('taskLineEditor.noResults')}</p>}
+      {state === 'ready' && noParts && (
+        <DataTableSuggestionContext.Provider value={PART_SUGGESTIONS}>
+          <DataTableSuggestions term={text} onApplySearch={onSearch} />
+        </DataTableSuggestionContext.Provider>
+      )}
       <div id={id} role="listbox" aria-label={t('taskLineEditor.suggestionsAria')} data-testid="line-suggestions">
         {options.map((option, index) => (
           <div key={option.key} role="presentation">

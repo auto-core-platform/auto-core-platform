@@ -466,6 +466,17 @@ export class PurchaseInvoiceCursorPageResponseDto {
   meta!: ListCursorPageMetaDto;
 }
 
+export class UnbilledReceiptDeliveryDto {
+  @ApiProperty({ example: '2026-11-28' })
+  receivedOn!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  deliveryNoteNumber!: string | null;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class UnbilledReceiptItemDto {
   @ApiProperty()
   purchaseOrderItemId!: string;
@@ -495,6 +506,11 @@ export class UnbilledReceiptItemDto {
   @ApiProperty()
   quantityInvoiced!: number;
 
+  @ApiProperty({
+    description: 'Billed without the lines of the bill being edited.',
+  })
+  quantityBilledElsewhere!: number;
+
   @ApiProperty()
   quantityPending!: number;
 
@@ -522,6 +538,13 @@ export class UnbilledReceiptItemDto {
     description: 'Delivery note numbers of the receipts of this line.',
   })
   deliveryNoteNumbers!: string[];
+
+  @ApiProperty({
+    type: [UnbilledReceiptDeliveryDto],
+    description:
+      'Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here.',
+  })
+  deliveries!: UnbilledReceiptDeliveryDto[];
 
   @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
   unit!: string;

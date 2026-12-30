@@ -3,6 +3,7 @@ import type { PlannerBooking } from '../src/api/workshop'
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import { mockRescheduleNoticeStatus } from './helpers/reschedule-notice-status'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { heightOf } from './utils/height-of'
@@ -73,6 +74,7 @@ type Setup = {
 
 /** Mocks planner, order and notice endpoints; returns what was sent and the unexpected browser errors. */
 async function mockApi(page: Page, setup: Setup = {}) {
+  await mockRescheduleNoticeStatus(page, ORDER_ID)
   const sent: { patch: Record<string, unknown> | null; notice: unknown } = { patch: null, notice: null }
   const errors: string[] = []
   const expectedFailure = (status: number) => status === setup.patchStatus || status === setup.plannerStatus
@@ -202,6 +204,7 @@ test.describe('AUT-3766: a customer who did not come, resolved from the board', 
     await fillDate(page, '02.02.2027')
     await page.getByTestId('move-save').click()
     await page.getByTestId('planner-reschedule-notice-PHONE').click()
+    await page.getByTestId('planner-reschedule-notice-reached').click()
 
     await expect(card).toHaveCount(0)
     expect(sent.patch).toMatchObject({ bayId: BAY.id, scheduledStartAt: TARGET_START, scheduledEndAt: TARGET_END })
@@ -233,6 +236,7 @@ test.describe('AUT-4118: move an appointment to any day', () => {
       expect(sent.patch).not.toHaveProperty('mechanicId')
       await testInfo.attach(`aut-4118-planner-moved-notice-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByTestId('planner-reschedule-notice-PHONE').click()
+      await page.getByTestId('planner-reschedule-notice-reached').click()
       await expect(page.getByTestId('planner-reschedule-notice-dialog')).toBeHidden()
       expect(sent.notice).toEqual({ decision: 'PHONE' })
       expect(errors).toEqual([])

@@ -36,6 +36,13 @@ export function getOrderedQuantity(entry: WorkshopPickAvailabilityLine | undefin
   return Number.isFinite(ordered) && ordered > 0 ? ordered : 0
 }
 
+/** The bound quantity split into "Bedarf gemeldet" (nothing sent to the supplier) and "Bestellt" (AUT-4112). */
+export function splitOrderedQuantity(entry: WorkshopPickAvailabilityLine | undefined) {
+  const bound = getOrderedQuantity(entry)
+  const requested = Math.min(bound, Number(entry?.requested) || 0)
+  return { requested, onOrder: Math.round((bound - requested) * 1000) / 1000 }
+}
+
 /** "Aus Lager nehmen" is offered when a releasable part of the line is ordered while free stock exists. */
 export function canTakeFromStock(entry: WorkshopPickAvailabilityLine | undefined): boolean {
   return Number(entry?.releasable) > 0 && Number(entry?.available) > 0

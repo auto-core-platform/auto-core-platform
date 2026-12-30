@@ -8,6 +8,7 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
 import { mockPartPrices } from './utils/mock-part-prices'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 
 test.beforeEach(({ page }) => mockPartPrices(page))
 
@@ -78,6 +79,9 @@ test.beforeEach(async ({ page }) => {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-at-site'), (route) => route.fulfill({ json: [] }))
 })
 
+/** The line under the main button of an order. */
+const reason = (page: Page) => page.getByTestId('document-totals').getByTestId('disabled-reason')
+
 test.describe('Sales order for a blocked customer (AUT-3361)', () => {
   test.use({ viewport: PHONE })
 
@@ -144,8 +148,8 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await page.goto(`/sales-orders/${ORDER_ID}`)
 
     await expect(page.getByTestId('sales-order-customer-block')).toContainText(REASON)
-    await expect(page.locator('#sales-order-main-action-reason')).toHaveText(deSales.orders.detail.createInvoiceBlocked)
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toHaveAccessibleDescription(
+    await expect(reason(page)).toHaveText(deSales.orders.detail.createInvoiceBlocked)
+    await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toHaveAccessibleDescription(
       deSales.orders.detail.createInvoiceBlocked,
     )
     expect(errors).toEqual([])
@@ -163,9 +167,9 @@ test.describe('Sales order for a blocked customer (AUT-3361)', () => {
     await shot(page, testInfo, 'sales-order-block-none-create-de-375')
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
-    await expect(page.getByRole('button', { name: deSales.orders.detail.createInvoice })).toBeVisible()
+    await expect(await new RecordPagePOM(page).step('salesOrder.createInvoice')).toBeEnabled()
     await expect(page.getByTestId('sales-order-customer-block')).toHaveCount(0)
-    await expect(page.locator('#sales-order-main-action-reason')).toHaveCount(0)
+    await expect(reason(page)).toHaveCount(0)
     expect(errors).toEqual([])
   })
 

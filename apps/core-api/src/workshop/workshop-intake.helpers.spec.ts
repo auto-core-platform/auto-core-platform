@@ -726,6 +726,7 @@ describe('workshop-intake.helpers', () => {
             .mockResolvedValue({ id: 'wo-1', order_number: 'WO-1' }),
         },
         customer: { findFirst: jest.fn().mockResolvedValue(null) },
+        vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 1000 }) },
       } as any;
 
       const result = await insertWorkshopOrder({
@@ -2175,7 +2176,10 @@ describe('workshop-intake.helpers', () => {
                 type: 'PART',
                 quantity: 1,
                 unit_price: 1,
-                catalog_item: { ean: '4006381333931' },
+                catalog_item: {
+                  ean: '4006381333931',
+                  oem_normalized: ['06J115403Q'],
+                },
                 parts_reservations: [],
               },
               {
@@ -2200,13 +2204,16 @@ describe('workshop-intake.helpers', () => {
 
       const lines = result.tasks[0].lineItems;
       expect(lines[0].ean).toBe('4006381333931');
+      expect(lines[0].oemCodes).toEqual(['06J115403Q']);
       expect(lines[1]).not.toHaveProperty('ean');
+      expect(lines[1]).not.toHaveProperty('oemCodes');
       expect(
         findFirst.mock.calls[0][0].include.tasks.include.line_items.include
           .catalog_item,
       ).toEqual({
         select: {
           ean: true,
+          oem_normalized: true,
           unit: true,
           cost_price: true,
           is_starter_battery: true,

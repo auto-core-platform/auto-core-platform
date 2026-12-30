@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { WorkshopResourcesResponse } from '@/api/workshop'
-import { buildContextMechanicOptions } from './planner-mechanic-options'
+import { buildContextMechanicOptions, rankBySlot } from './planner-mechanic-options'
+import { plannerBooking } from '@/test/planner-booking.fixture'
 import type { PlannerMechanicContextValue } from './planner-mechanic-context'
 
 const context = {
   bookings: [],
   employeesAway: [],
-  openings: [],
-  holidays: [],
+  mechanicDays: [],
   timezone: 'Europe/Vienna',
 } as unknown as PlannerMechanicContextValue
 
@@ -27,6 +27,20 @@ describe('planner mechanic options', () => {
     const options = buildContextMechanicOptions(resources, context, '2030-01-07', slot)
 
     expect(options.map((option) => option.id)).toEqual(['a'])
+  })
+
+  it('AUT-4124: ranks free before booked before absent and ignores the order itself', () => {
+    const option = (id: string, away = false) => ({ id, name: id, away, orderCount: 0, remainingMinutes: null })
+    const card = plannerBooking('0010', '08:00', '09:00', { mechanicId: 'free' })
+    const other = plannerBooking('0011', '08:30', '10:00', { mechanicId: 'booked' })
+
+    const ranked = rankBySlot([option('away', true), option('booked'), option('free')], [card, other], card)
+
+    expect(ranked.map((row) => [row.id, row.busy?.orderNumber ?? null])).toEqual([
+      ['free', null],
+      ['booked', other.orderNumber],
+      ['away', null],
+    ])
   })
 
   it('AUT-3066: is empty without resources', () => {

@@ -74,6 +74,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'WorkshopPlannerController.search': op(
+    'workshop.planner.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'WorkshopPlannerController.listNextSlots': op(
     'workshop.planner.read',
     BACK_OFFICE_DEMO,
@@ -149,6 +154,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrdersController.vehicleOpenOrders': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrdersController.findOne': op(
     'workshop.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -160,6 +170,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopOrdersController.intakeChanges': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'WorkshopOrdersController.history': op(
     'workshop.order.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
@@ -186,6 +201,45 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'WorkshopOrderDocumentController.list': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'WorkshopOrderDocumentController.content': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'WorkshopOrderDocumentController.photoContent': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'WorkshopOrderDocumentController.upload': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderDocumentController.setCategory': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderDocumentController.remove': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderDocumentController.restore': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopOrdersController.undoOrderNotes': op(
     'workshop.order.notes.undo',
     BACK_OFFICE_DEMO,
@@ -204,6 +258,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrdersController.cancelOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrdersController.reopenCancelledOrder': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrdersController.partyChangeStatus': op(
     'workshop.order.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -274,6 +340,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.getPartSuccessors': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.getStagedBoxes': op(
+    'workshop.order.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'WorkshopOrderTasksController.getPickShortages': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
@@ -286,7 +363,19 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.lookupPickScanCode': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.pickParts': op(
+    'workshop.parts.pick',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.reportPickNotFound': op(
     'workshop.parts.pick',
     BACK_OFFICE_DEMO,
     'site',
@@ -311,6 +400,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WorkshopOrderTasksController.assignPartRequest': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.undoPartRequestAssignment': op(
+    'workshop.parts.pick',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderTasksController.setPartPickExclusion': op(
     'workshop.parts.pick',
     BACK_OFFICE,
     'site',
@@ -341,6 +442,36 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site', 'business_state'],
   ),
   'WorkshopOrderTasksController.updateTask': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.reorderTasks': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.reorderTaskLines': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.copyTaskLine': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.previewPayerChange': op(
+    'workshop.task.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.undoPayerChange': op(
     'workshop.task.update',
     BACK_OFFICE_DEMO,
     'site',
@@ -382,6 +513,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'WorkshopOrderTasksController.replaceTaskLineItems': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.setLineFreeOfCharge': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderTasksController.confirmLineFitment': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
     'site',
@@ -582,6 +725,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopEstimateController.quoteSelection': op(
+    'workshop.estimate.decide',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopDeclinedWorkController.list': op(
+    'workshop.estimate.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
   'WorkshopEstimateController.recordOverrunNotice': op(
     'workshop.overrun.notify',
     BACK_OFFICE,
@@ -695,6 +849,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrderRescheduleNoticeController.record': op(
     'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderRescheduleNoticeController.status': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopOrderRescheduleNoticeController.preview': op(
+    'workshop.order.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopAppointmentConfirmationController.preview': op(
+    'workshop.ready_email.resend',
     BACK_OFFICE,
     'site',
     ['document_site'],
@@ -875,6 +1047,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'LoanerVehiclesController.update': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageOrder': op(
+    'loaner.vehicle.update',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerVehiclesController.damageRepairs': op(
     'loaner.vehicle.update',
     BACK_OFFICE,
     'site',
@@ -1208,6 +1390,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.markCustomerInformed': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.previewSwapReminders': op(
     'tyre.set.update',
     BACK_OFFICE,
@@ -1269,6 +1457,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.elsewhere': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.binOccupancy': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

@@ -26,6 +26,8 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     'confirmedOpenOrderIds',
     // AUT-4624: "other payer" after a refused one, on this tab too.
     'billToCustomerId',
+    // AUT-3911: "Wer zahlt?".
+    'defaultCostBearer',
     'overrideCustomerBlock',
     'blockOverrideReason',
     // AUT-3922: the due §57a ticked on this tab too.

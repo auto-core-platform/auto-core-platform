@@ -5,7 +5,6 @@ import { TradeInRevaluationController } from '../vehicle-stock/trade-in-revaluat
 import { VehicleSaleController } from '../vehicle-stock/vehicle-sale.controller.js';
 import { VehicleMediaController } from '../vehicle-stock/vehicle-media/vehicle-media.controller.js';
 import { VehicleListingController } from '../vehicle/listing/vehicle-listing.controller.js';
-import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { PermissionGuard } from './permission.guard.js';
 import { legacyAccessOfRole } from './permission-resolver.js';
 import type { PermissionResolver } from './permission-resolver.js';
@@ -80,17 +79,13 @@ describe('vehicle sale, listing and media permission guard (AUT-2354)', () => {
     VehicleSaleController,
     VehicleListingController,
     VehicleMediaController,
-  ])(
-    'guards %p with PermissionGuard and keeps it off the exemption list',
-    (controller) => {
-      const guards = Reflect.getMetadata(
-        GUARDS_METADATA,
-        controller,
-      ) as unknown[];
-      expect(guards).toContain(PermissionGuard);
-      expect(UNGUARDED_PROTECTED_CONTROLLERS).not.toContain(controller.name);
-    },
-  );
+  ])('guards %p with PermissionGuard', (controller) => {
+    const guards = Reflect.getMetadata(
+      GUARDS_METADATA,
+      controller,
+    ) as unknown[];
+    expect(guards).toContain(PermissionGuard);
+  });
 
   it.each(WRITES)('refuses ACCOUNTING on %p.%s with 403', async (c, h) => {
     const { ctx } = routeOf([c, h], 'POST');

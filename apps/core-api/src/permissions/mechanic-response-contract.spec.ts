@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { ApiRootModule } from '../api-root.module.js';
-import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { OPERATION_TABLE } from './operation-table.js';
 import { listRegisteredRoutes } from './route-inventory.js';
 
@@ -113,14 +112,12 @@ describe('mechanic-accessible routes (AUT-2493)', () => {
     expect(mechanicRoutes.length).toBeGreaterThan(10);
   });
 
-  it('gives every mechanic-accessible route of a guard-exempt controller an operation-table entry that lists TECH', () => {
-    const exempt = new Set<string>(UNGUARDED_PROTECTED_CONTROLLERS);
+  it('keeps the operation table aligned with mechanic-accessible routes', () => {
     const problems = mechanicRoutes.flatMap((route) => {
-      if (!exempt.has(route.controller.name)) return [];
       const entry = (OPERATION_TABLE as Record<string, unknown>)[route.id];
       if (!entry)
         return [
-          `${route.id}: guard-exempt and mechanic-accessible, but no operation-table entry`,
+          `${route.id}: mechanic-accessible, but no operation-table entry`,
         ];
       const legacy = (entry as { legacy?: readonly string[] }).legacy;
       return legacy && !legacy.includes('TECH')

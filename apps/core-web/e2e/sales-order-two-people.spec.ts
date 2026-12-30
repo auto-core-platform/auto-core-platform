@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Page, type TestInfo } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { heightOf } from './utils/height-of'
 import { createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { pageOverflow } from './utils/phone-layout'
 import { mockScopeContextHandshake } from './utils/scope-context-handshake'
@@ -162,7 +163,7 @@ test.describe('Two people in the same sales order (AUT-3355)', () => {
     await expect(anna.page.getByText(deErrors.codes.SALES_ORDER_STALE).first()).toBeVisible()
     expect(server.lines()).toEqual(['Bremsscheibe vorne:100', 'BMW Filter:12'])
     const save = notice.getByRole('button', { name: conflictText.save })
-    expect((await save.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(save)).toBeGreaterThanOrEqual(44)
     expect(await pageOverflow(anna.page)).toBeLessThanOrEqual(0)
     await attach(anna.page, testInfo, 'sales-order-conflict-merged-de-375')
 

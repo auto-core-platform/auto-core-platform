@@ -14,8 +14,7 @@ import { MoveAppointmentDialog } from '@/components/workshop/reschedule/MoveAppo
 import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { BoardNoShowContext, type BoardNoShowAction } from './board-no-show-context'
-import { OrderCancelDialog } from './components/OrderCancelDialog'
-import { hasOrderStagedParts, useWorkshopOrderCancel } from './hooks/useWorkshopOrderCancel'
+import { OrderCancelStep } from './components/OrderCancelStep'
 import { useWorkshopOrderSchedule } from './hooks/useWorkshopOrderSchedule'
 
 type Request = { orderId: string; action: BoardNoShowAction }
@@ -40,14 +39,6 @@ function MoveStep({ order, onClose, onNotice }: StepProps & { onNotice: (notice:
   )
 }
 
-function CancelStep({ order, onClose }: StepProps) {
-  const cancel = useWorkshopOrderCancel(order.id, hasOrderStagedParts(order), true)
-  useEffect(() => {
-    if (!cancel.open) onClose()
-  }, [cancel.open, onClose])
-  return <OrderCancelDialog cancel={cancel} />
-}
-
 /** The dialogs of the order page, opened from the card: the order is loaded first, so their rules stay the same. */
 function NoShowDialog({
   request,
@@ -68,7 +59,7 @@ function NoShowDialog({
   }, [isError, order, onClose, t])
   if (!order) return null
   if (request.action === 'move') return <MoveStep order={order} onClose={onClose} onNotice={onNotice} />
-  if (request.action === 'cancel') return <CancelStep order={order} onClose={onClose} />
+  if (request.action === 'cancel') return <OrderCancelStep order={order} reason="NO_SHOW" onClose={onClose} />
   return (
     <WorkshopOrderIntakeDialog
       open

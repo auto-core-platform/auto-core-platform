@@ -13,6 +13,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { changeUiLanguage } from '@/lib/i18n'
 import { toast } from 'sonner'
 import { formatDate } from '@/lib/format'
+import { CardPlaceContext } from '@/lib/utils'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { runPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import PurchaseOrderDetail from './PurchaseOrderDetail'
@@ -90,6 +91,31 @@ const draftPurchaseOrder = {
   ],
 }
 
+const MENUS = {
+  status: /^(Status ändern|Change status)/,
+  documents: deCommon.recordPage.documents,
+  more: deCommon.peek.moreActions,
+}
+const menuButton = (menu: keyof typeof MENUS) => screen.queryByRole('button', { name: MENUS[menu] })
+const openMenu = (menu: keyof typeof MENUS) => fireEvent.keyDown(menuButton(menu)!, { key: 'Enter' })
+/** Names of the entries of a menu, or none while it has nothing to offer. */
+const entriesOf = (menu: keyof typeof MENUS) => {
+  if (!menuButton(menu)) return []
+  openMenu(menu)
+  const names = screen.getAllByRole('menuitem').map((entry) => entry.textContent)
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+  return names
+}
+/** Chooses a step out of a menu; it runs once the menu is closed. */
+const choose = async (menu: keyof typeof MENUS, name: string) => {
+  openMenu(menu)
+  fireEvent.click(screen.getByRole('menuitem', { name }))
+  // One turn for the closing menu, also with fake timers.
+  if (vi.isFakeTimers()) await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  else await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+}
+const mainButton = () => within(screen.getByTestId('document-totals')).queryByRole('button')
+
 describe('PurchaseOrderDetail autosave', () => {
   let queryClient: QueryClient
   let updateItem: ReturnType<typeof vi.fn>
@@ -100,6 +126,7 @@ describe('PurchaseOrderDetail autosave', () => {
       defaultOptions: { queries: { retry: false } },
     })
     vi.clearAllMocks()
+    asMock(purchaseOrderApi.useDeletePurchaseOrder).mockReturnValue({ mutateAsync: vi.fn() })
     updateItem = vi.fn().mockResolvedValue({})
     markAsSent = vi.fn().mockResolvedValue({})
 
@@ -183,7 +210,7 @@ describe('PurchaseOrderDetail autosave', () => {
     })
     expect(updateItem).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+    await choose('status', deFinance.actions.markAsSent)
 
     await act(async () => {
       await Promise.resolve()
@@ -345,10 +372,22 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('load states', () => {
     // Regression: the loading state was a bare text block instead of a skeleton.
     it('WHEN the purchase order is loading THEN a Skeleton is shown instead of the loading text', async () => {
-      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isLoading: true, error: null })
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isPending: true, error: null })
       const { container } = renderPage()
       expect(await screen.findByRole('status')).toHaveTextContent(deFinance.shared.loading)
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
+    })
+
+    // Regression: without a network the page loaded forever.
+    it('WHEN there is no network THEN it says so and offers a second try and the way back', () => {
+      const refetch = vi.fn()
+      asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({ data: undefined, isPending: true, fetchStatus: 'paused', error: null, refetch })
+      renderPage()
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(screen.getByText(deFinance.purchaseOrders.detail.loadError)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: deFinance.purchaseOrders.detail.backToList })).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: deCommon.recordPage.retry }))
+      expect(refetch).toHaveBeenCalledTimes(1)
     })
 
     // Regression: the missing order was a bare text block, not the shared Empty.
@@ -397,13 +436,15 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
 
       expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
-      expect(screen.getByText('Lieferant: Bosch Automotive')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Bosch Automotive' })).toHaveAttribute('href', '/vendors/vendor-1')
       expect(screen.getByText(formatDate('2026-08-18T00:00:00.000Z'))).toBeInTheDocument()
       expect(screen.getByText('sales@bosch.test')).toBeInTheDocument()
       expect(screen.getByText('Konto: K-77')).toBeInTheDocument()
-      expect(screen.getByText('0 Positionen')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: deFinance.actions.markAsSent })).toBeEnabled()
-      expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+      expect(mainButton()).toHaveTextContent(deFinance.actions.send)
+      expect(entriesOf('status')).toEqual([deFinance.actions.markAsSent])
+      expect(screen.getByRole('button', { name: detail.viewPdf })).toBeEnabled()
+      // Nothing to bill yet: the count stands in the blocked step.
+      expect(entriesOf('more')).toEqual([deFinance.actions.receiveGoods, 'Eingangsrechnung anlegen (0 Positionen)', detail.deleteDraft])
     })
 
     it('AUT-2574: an inactive vendor disables send and mark-as-sent and says why', () => {
@@ -414,11 +455,13 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
 
       const reason = screen.getByText(deFinance.purchaseOrders.detail.vendorInactiveReason)
-      for (const name of [deFinance.actions.send, deFinance.actions.markAsSent]) {
-        const button = screen.getByRole('button', { name })
-        expect(button).toBeDisabled()
-        expect(button).toHaveAttribute('aria-describedby', reason.id)
-      }
+      expect(mainButton()).toHaveTextContent(deFinance.actions.send)
+      expect(mainButton()).toBeDisabled()
+      expect(mainButton()).toHaveAttribute('aria-describedby', reason.id)
+      openMenu('status')
+      const markAsSent = screen.getByRole('menuitem', { name: new RegExp(deFinance.actions.markAsSent) })
+      expect(markAsSent).toHaveAttribute('aria-disabled', 'true')
+      expect(markAsSent).toHaveTextContent(deFinance.purchaseOrders.detail.vendorInactiveReason)
     })
 
     it('AUT-2574: an active vendor shows no inactive reason', () => {
@@ -435,18 +478,56 @@ describe('PurchaseOrderDetail behavior', () => {
     it('hides the draft-only actions for a sent order and keeps goods receipt on a completed order (AUT-3292)', () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       const { unmount } = renderPage()
-      expect(screen.queryByRole('button', { name: deFinance.actions.markAsSent })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+      expect(entriesOf('status')).toEqual([deFinance.actions.cancelOrder])
+      expect(mainButton()).toHaveTextContent(deFinance.actions.receiveGoods)
       unmount()
 
       setPo({ ...draftPurchaseOrder, status: 'COMPLETED' })
       const completed = renderPage()
-      expect(screen.getByRole('button', { name: deFinance.actions.receiveGoods })).toBeInTheDocument()
+      expect(entriesOf('more')).toContain(deFinance.actions.receiveGoods)
       completed.unmount()
 
       setPo({ ...draftPurchaseOrder, status: 'CANCELLED' })
       renderPage()
-      expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
+      expect(mainButton()).toBeNull()
+      expect(entriesOf('more')).not.toContain(deFinance.actions.receiveGoods)
+    })
+
+    it.each([
+      ['DRAFT', 0, deFinance.actions.send],
+      ['SENT', 0, deFinance.actions.receiveGoods],
+      ['PARTIAL', 0, deFinance.actions.receiveGoods],
+      // A first delivery can be billed, but the rest is still to come.
+      ['PARTIAL', 1, deFinance.actions.receiveGoods],
+      ['COMPLETED', 1, 'Eingangsrechnung anlegen (1 Position)'],
+      ['COMPLETED', 0, null],
+      ['CANCELLED', 0, null],
+      ['CANCELLED', 1, null],
+    ] as const)('WHEN the order is %s with %i unbilled receipts THEN the one main button is %s', (status, unbilled, name) => {
+      setPo({ ...draftPurchaseOrder, status })
+      setUnbilled(unbilled ? [{ purchaseOrderNumber: 'PO-2026-0001' }] : [])
+      renderPage()
+      expect(mainButton()?.textContent ?? null).toBe(name)
+      if (status === 'PARTIAL' && unbilled) expect(entriesOf('more')).toContain('Eingangsrechnung anlegen (1 Position)')
+    })
+
+    it('WHEN a draft has no lines THEN sending and receiving are blocked and say what to do', () => {
+      setPo({ ...draftPurchaseOrder, items: [] })
+      renderPage()
+      expect(mainButton()).toBeDisabled()
+      expect(mainButton()).toHaveAccessibleDescription(detail.noItemsReason)
+      expect(screen.getByTestId('po-no-items-hint')).toBeInTheDocument()
+      openMenu('more')
+      expect(screen.getByRole('menuitem', { name: new RegExp(deFinance.actions.receiveGoods) })).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    it('WHEN a line has no price THEN the totals are incomplete, never 0', () => {
+      setPo({ ...draftPurchaseOrder, items: [{ ...draftPurchaseOrder.items[0], unit_cost: null }] })
+      renderPage()
+      expect(screen.getByTestId('po-total-net')).toHaveTextContent(detail.valueIncomplete)
+      expect(screen.getByTestId('po-open-value')).toHaveTextContent(detail.valueIncomplete)
+      expect(screen.getByTestId('po-lines-without-cost')).toHaveTextContent('1 Position ohne EK')
+      expect(screen.getByTestId('po-missing-cost-markSent')).toBeInTheDocument()
     })
 
     it.each(['DRAFT', 'SENT', 'PARTIAL'] as const)(
@@ -458,18 +539,17 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(screen.getByRole('heading', { name: 'PO-2026-0001' })).toBeInTheDocument()
         expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
         expect(screen.queryByTestId('po-edit-order')).not.toBeInTheDocument()
-        for (const name of [deFinance.actions.markAsSent, deFinance.actions.receiveGoods, detail.editOrder]) {
-          expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
-        }
+        expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+        expect(mainButton()).toBeNull()
+        expect(screen.getByRole('button', { name: detail.viewPdf })).toBeEnabled()
+        // Reading is all that is left.
+        for (const menu of ['status', 'more'] as const) expect(menuButton(menu)).toBeNull()
         expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
       },
     )
 
     describe('AUT-1573 delete draft from the header menu', () => {
-      const openMenu = async () => {
-        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
-        fireEvent.click(await screen.findByRole('menuitem', { name: detail.deleteDraft }))
-      }
+      const chooseDelete = () => choose('more', detail.deleteDraft)
       const confirm = () =>
         fireEvent.click(
           within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.actions.delete }),
@@ -477,7 +557,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
       it('WHEN the draft delete is confirmed THEN it is deleted and the list opens', async () => {
         renderPage()
-        await openMenu()
+        await chooseDelete()
         expect(deleteOrderAsync).not.toHaveBeenCalled()
         confirm()
         await vi.waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/purchase-orders'))
@@ -487,7 +567,7 @@ describe('PurchaseOrderDetail behavior', () => {
 
       it('WHEN the confirmation is cancelled THEN nothing is deleted', async () => {
         renderPage()
-        await openMenu()
+        await chooseDelete()
         fireEvent.click(
           within(screen.getByRole('alertdialog')).getByRole('button', { name: deCommon.actions.cancel }),
         )
@@ -498,26 +578,24 @@ describe('PurchaseOrderDetail behavior', () => {
       it('WHEN the delete fails THEN the error is shown and the detail stays', async () => {
         deleteOrderAsync.mockRejectedValue(new Error('boom'))
         renderPage()
-        await openMenu()
+        await chooseDelete()
         confirm()
         await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.purchaseOrders.list.deleteFailed))
         expect(navigateMock).not.toHaveBeenCalledWith('/purchase-orders')
       })
 
-      it.each(['SENT', 'PARTIAL', 'COMPLETED'] as const)('offers a %s order the PDF but no delete', async (status) => {
+      it.each(['SENT', 'PARTIAL', 'COMPLETED'] as const)('offers a %s order the PDF but no delete', (status) => {
         setPo({ ...draftPurchaseOrder, status })
         renderPage()
-        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
-        expect(await screen.findByRole('menuitem', { name: detail.viewPdf })).toBeInTheDocument()
-        expect(screen.queryByRole('menuitem', { name: detail.deleteDraft })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: detail.viewPdf })).toBeEnabled()
+        expect(entriesOf('more')).not.toContain(detail.deleteDraft)
       })
 
-      it('offers a read-only role the PDF but no delete', async () => {
+      it('offers a read-only role the PDF but no delete', () => {
         roleMock.role = 'DEMO'
         renderPage()
-        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
-        expect(await screen.findByRole('menuitem', { name: detail.viewPdf })).toBeInTheDocument()
-        expect(screen.queryByRole('menuitem', { name: detail.deleteDraft })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: detail.viewPdf })).toBeEnabled()
+        expect(entriesOf('more')).not.toContain(detail.deleteDraft)
       })
 
       it('WHEN "PDF ansehen" is chosen THEN the order PDF is fetched in the UI language', async () => {
@@ -527,8 +605,7 @@ describe('PurchaseOrderDetail behavior', () => {
         vi.spyOn(window, 'open').mockReturnValue(tab as never)
         URL.createObjectURL = vi.fn(() => 'blob:po-pdf')
         renderPage()
-        fireEvent.pointerDown(screen.getByTestId('po-more-menu'), { button: 0, ctrlKey: false })
-        fireEvent.click(await screen.findByRole('menuitem', { name: detail.viewPdf }))
+        fireEvent.click(screen.getByRole('button', { name: detail.viewPdf }))
         await vi.waitFor(() => expect(tab.location.href).toBe('blob:po-pdf'))
         expect(purchaseOrderApi.fetchPurchaseOrderPdf).toHaveBeenCalledWith('po-1', 'de')
       })
@@ -553,21 +630,25 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       expect(screen.queryByTestId('po-invoice-links')).not.toBeInTheDocument()
       expect(screen.queryByText(detail.invoices)).not.toBeInTheDocument()
+      expect(screen.queryByTestId('po-bills-card')).not.toBeInTheDocument()
     })
 
     it('disables the bill button without unbilled receipts of this order', () => {
       setUnbilled([{ purchaseOrderNumber: 'PO-OTHER' }])
       renderPage()
-      expect(screen.getByRole('button', { name: /Eingangsrechnung anlegen \(0 Positionen\)/ })).toBeDisabled()
+      openMenu('more')
+      expect(screen.getByRole('menuitem', { name: /Eingangsrechnung anlegen \(0 Positionen\)/ })).toHaveAttribute('aria-disabled', 'true')
     })
 
     it('counts unbilled receipts of this order and navigates to the bill form', () => {
+      setPo({ ...draftPurchaseOrder, status: 'COMPLETED' })
       setUnbilled([{ purchaseOrderNumber: 'PO-2026-0001' }, { purchaseOrderNumber: 'PO-OTHER' }])
       renderPage()
 
       expect(purchaseInvoiceApi.useUnbilledReceipts).toHaveBeenCalledWith('vendor-1', undefined, { purchaseOrderId: 'po-1' })
       const button = screen.getByRole('button', { name: 'Eingangsrechnung anlegen (1 Position)' })
       expect(button).toBeEnabled()
+      expect(screen.getByTestId('po-unbilled-count')).toHaveTextContent('1 Position')
       fireEvent.click(button)
       expect(navigateMock).toHaveBeenCalledWith('/purchase-bills/new?vendorId=vendor-1&poId=po-1')
     })
@@ -815,7 +896,7 @@ describe('PurchaseOrderDetail behavior', () => {
       openEditor()
       fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '6' } })
       fireEvent.blur(screen.getByRole('textbox', { name: 'Menge BRK-001' }))
-      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+      await choose('status', deFinance.actions.markAsSent)
       await advance(1000)
       expect(markAsSentAsync).not.toHaveBeenCalled()
 
@@ -836,26 +917,26 @@ describe('PurchaseOrderDetail behavior', () => {
     }
     const typeQuantity = (value: string) =>
       fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value } })
-    const markAsSentButton = () => screen.getByRole('button', { name: deFinance.actions.markAsSent })
+    const markAsSent = () => choose('status', deFinance.actions.markAsSent)
 
     it('WHEN the save is rejected THEN the order is not marked as sent until the line was opened again', async () => {
       const save = holdSave()
       renderPage()
       openEditor()
       typeQuantity('100000')
-      fireEvent.click(markAsSentButton())
+      await markAsSent()
       await save.reject()
       await advance(0)
       expect(markAsSentAsync).not.toHaveBeenCalled()
       expect(toast.error).toHaveBeenCalledWith(detail.toast.quantityNotSaved)
 
-      fireEvent.click(markAsSentButton())
+      await markAsSent()
       await advance(0)
       expect(markAsSentAsync).not.toHaveBeenCalled()
 
       openEditor()
       fireEvent.keyDown(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { key: 'Escape' })
-      fireEvent.click(markAsSentButton())
+      await markAsSent()
       await advance(0)
       expect(markAsSentAsync).toHaveBeenCalledWith('po-1')
     })
@@ -883,8 +964,9 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       openEditor()
       typeQuantity('6')
-      fireEvent.click(markAsSentButton())
-      expect(markAsSentButton()).toBeDisabled()
+      await markAsSent()
+      openMenu('status')
+      expect(screen.getByRole('menuitem', { name: deFinance.actions.markAsSent })).toHaveAttribute('aria-disabled', 'true')
       act(() => {
         runPurchaseOrderDetailMarkSent('po-1')
       })
@@ -1120,7 +1202,7 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('mark as sent', () => {
     it('shows the promise toast with the three messages', async () => {
       renderPage()
-      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+      await choose('status', deFinance.actions.markAsSent)
       await act(async () => {
         await Promise.resolve()
       })
@@ -1137,7 +1219,7 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
       openEditor()
       fireEvent.change(screen.getByRole('textbox', { name: 'Menge BRK-001' }), { target: { value: '0' } })
-      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsSent }))
+      await choose('status', deFinance.actions.markAsSent)
       await act(async () => {
         await Promise.resolve()
       })
@@ -1151,7 +1233,8 @@ describe('PurchaseOrderDetail behavior', () => {
         isPending: true,
       })
       renderPage()
-      expect(screen.getByRole('button', { name: deFinance.actions.markAsSent })).toBeDisabled()
+      openMenu('status')
+      expect(screen.getByRole('menuitem', { name: deFinance.actions.markAsSent })).toHaveAttribute('aria-disabled', 'true')
     })
   })
 
@@ -1510,6 +1593,12 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.click(screen.getByRole('button', { name: deFinance.actions.receiveGoods }))
       return within(screen.getByRole('dialog'))
     }
+    /** On a completed order receiving is no longer the next step: it stands in "⋯". */
+    const openDialogFromMenu = async () => {
+      renderPage()
+      await choose('more', deFinance.actions.receiveGoods)
+      return within(screen.getByRole('dialog'))
+    }
 
     describe('AUT-3298: damaged and wrong parts at receipt', () => {
       const text = deFinance.supplierReturns.receive
@@ -1594,9 +1683,9 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(receiveMutate.mock.calls[0][0].items).toEqual([{ itemId: 'item-full', quantity: 2, overDelivery: 'ACCEPT' }])
       })
 
-      it('WHEN the order is completed THEN its full lines are listed at once, targeting the warehouse', () => {
+      it('WHEN the order is completed THEN its full lines are listed at once, targeting the warehouse', async () => {
         setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [{ ...full, job_reservation: job }] })
-        const dialog = openDialog()
+        const dialog = await openDialogFromMenu()
 
         expect(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ })).toBeInTheDocument()
         expect(dialog.getByTestId('receive-target')).toHaveTextContent('→ Teilelager')
@@ -1605,10 +1694,10 @@ describe('PurchaseOrderDetail behavior', () => {
         expect(dialog.getByTestId('disabled-reason')).toHaveTextContent(detail.receiveDialog.quantityRequired)
       })
 
-      it('WHEN a full line is complained about THEN only a surplus is offered and nothing else is booked', () => {
+      it('WHEN a full line is complained about THEN only a surplus is offered and nothing else is booked', async () => {
         setPo({ ...draftPurchaseOrder, status: 'COMPLETED', items: [full] })
         succeedWith(receiveMutate)
-        const dialog = openDialog()
+        const dialog = await openDialogFromMenu()
         fireEvent.change(dialog.getByRole('textbox', { name: /Empfangsmenge OF-100/ }), { target: { value: '1' } })
         fireEvent.click(dialog.getByRole('button', { name: /Reklamieren: OF-100/ }))
         fireEvent.change(dialog.getByRole('textbox', { name: /Betroffene Menge: OF-100/ }), { target: { value: '1' } })
@@ -2295,8 +2384,8 @@ describe('PurchaseOrderDetail behavior', () => {
   describe('cancel order (AUT-2575)', () => {
     const sentOrder = { ...draftPurchaseOrder, status: 'SENT' as const, sent_at: '2026-12-14T10:00:00.000Z' }
     const cancelCopy = detail.cancel
-    const openCancelDialog = (name: string) => {
-      fireEvent.click(screen.getByRole('button', { name }))
+    const openCancelDialog = async (name: string) => {
+      await choose('status', name)
       return screen.getByTestId('po-cancel-dialog')
     }
 
@@ -2304,7 +2393,7 @@ describe('PurchaseOrderDetail behavior', () => {
       setPo(sentOrder)
       renderPage()
 
-      const dialog = openCancelDialog(deFinance.actions.cancelOrder)
+      const dialog = await openCancelDialog(deFinance.actions.cancelOrder)
       const submit = within(dialog).getByRole('button', { name: new RegExp(`^${cancelCopy.submit}$`) })
       expect(submit).toBeDisabled()
       expect(within(dialog).getByTestId('disabled-reason')).toHaveTextContent(cancelCopy.reasonRequired)
@@ -2320,7 +2409,7 @@ describe('PurchaseOrderDetail behavior', () => {
       )
     })
 
-    it('WHEN the order is partly delivered THEN the action is "Rest stornieren" and the delivered quantity stays', () => {
+    it('WHEN the order is partly delivered THEN the action is "Rest stornieren" and the delivered quantity stays', async () => {
       setPo({
         ...sentOrder,
         status: 'PARTIAL',
@@ -2328,7 +2417,7 @@ describe('PurchaseOrderDetail behavior', () => {
       })
       renderPage()
 
-      const dialog = openCancelDialog(deFinance.actions.cancelRest)
+      const dialog = await openCancelDialog(deFinance.actions.cancelRest)
       expect(within(dialog).getByRole('button', { name: cancelCopy.submitRest })).toBeInTheDocument()
       expect(within(dialog).getByRole('heading')).toHaveTextContent('Rest von PO-2026-0001 stornieren')
     })
@@ -2336,13 +2425,13 @@ describe('PurchaseOrderDetail behavior', () => {
     it('WHEN the order is a DRAFT or the role is read-only THEN there is no cancel action', () => {
       setPo(draftPurchaseOrder)
       const { unmount } = renderPage()
-      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
+      expect(entriesOf('status')).toEqual([deFinance.actions.markAsSent])
       unmount()
 
       setPo(sentOrder)
       roleMock.role = 'DEMO'
       renderPage()
-      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
+      expect(menuButton('status')).toBeNull()
     })
 
     it('WHEN the order is CANCELLED THEN it is read-only with the reason, and offers no cancel, receive or edit', () => {
@@ -2356,8 +2445,8 @@ describe('PurchaseOrderDetail behavior', () => {
 
       expect(screen.getByTestId('po-read-only-note')).toHaveTextContent(detail.readOnlyCancelled)
       expect(screen.getByTestId('po-cancelled-note')).toHaveTextContent('Fehlbestellung')
-      expect(screen.queryByRole('button', { name: deFinance.actions.cancelOrder })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: deFinance.actions.receiveGoods })).not.toBeInTheDocument()
+      for (const menu of ['status', 'more'] as const) expect(menuButton(menu)).toBeNull()
+      expect(mainButton()).toBeNull()
       expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
     })
   })
@@ -2386,7 +2475,7 @@ describe('PurchaseOrderDetail behavior', () => {
       renderPage()
 
       expect(screen.queryByTestId('po-supplier-outdated')).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: actions.resend })).toBeInTheDocument()
+      expect(entriesOf('more')).toContain(actions.resend)
     })
 
     it('WHEN a sent order was cancelled THEN the header offers to send the cancellation', () => {
@@ -2478,7 +2567,7 @@ describe('PurchaseOrderReceipts', () => {
     asMock(purchaseOrderApi.usePurchaseOrderReceipts).mockReturnValue(query)
     return render(
       <MemoryRouter>
-        <PurchaseOrderReceipts po={po as never} />
+        <CardPlaceContext value="side"><PurchaseOrderReceipts po={po as never} /></CardPlaceContext>
       </MemoryRouter>,
     )
   }
@@ -2524,9 +2613,12 @@ describe('PurchaseOrderReceipts', () => {
     expect(rows[1].textContent).not.toContain('@')
   })
 
-  it('shows the empty state without receipts', () => {
+  it('shows no card in the side panel without receipts', () => {
     renderReceipts({ isLoading: false, isError: false, data: [] })
-    expect(screen.getByText(detail.receipts.empty)).toBeInTheDocument()
+    expect(screen.queryByText(detail.receipts.title)).not.toBeInTheDocument()
+    cleanup()
+    renderReceipts({ isLoading: false, isError: true, data: undefined })
+    expect(screen.getByText(detail.receipts.title)).toBeInTheDocument()
   })
 
   it('shows an error message when the receipts cannot be loaded', () => {

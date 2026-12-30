@@ -5,6 +5,7 @@ import {
   invoiceDetailActions,
   invoiceDiscardDraftAction,
   invoiceFinalizeAction,
+  invoicePrintAction,
   invoiceSendAction,
   invoiceOpenWorkshopOrderAction,
 } from '../invoice-actions'
@@ -69,5 +70,6 @@ export const registeredSalesActions = () => [
   invoiceDiscardDraftAction(t),
   invoiceFinalizeAction(t),
   invoiceSendAction(t, false),
+  invoicePrintAction(t),
   invoiceOpenWorkshopOrderAction(t),
 ]

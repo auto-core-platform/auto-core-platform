@@ -21,7 +21,9 @@ const receipt = (poId: string, number: string, itemId: string, name: string) => 
   catalogItemName: name,
   quantityReceived: 2,
   quantityInvoiced: 0,
+  quantityBilledElsewhere: 0,
   quantityPending: 2,
+  deliveries: [{ receivedOn: '2026-11-28', deliveryNoteNumber: null, quantity: 2 }],
   lastUnitCost: 40,
   unit: 'pcs',
 })

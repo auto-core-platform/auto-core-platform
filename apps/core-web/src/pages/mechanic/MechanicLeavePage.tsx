@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { type LeaveRequest, useCancelLeave, useHrMe, useMyLeave } from '@/api/hr'
 import { leaveCancelDescription, leaveCancelTitle } from '@/features/actions/hr-actions'
 import { LeaveBookingSheet } from '@/components/hr/LeaveBookingSheet'
+import { leaveTypeLabelKey } from '@/components/hr/leave-type'
 import { LeaveReminderAlert } from '@/components/hr/LeaveReminderAlert'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -48,6 +49,7 @@ function BookingCard({
         <p className='font-medium'>
           {formatIsoDateOnly(booking.startOn)} – {formatIsoDateOnly(booking.endOn)}
         </p>
+        <p className='text-sm' data-testid='mechanic-leave-type'>{t(leaveTypeLabelKey(booking.leaveType))}</p>
         {booking.note ? <p className='text-sm text-muted-foreground'>{booking.note}</p> : null}
         <StatusBadge status={booking.status} />
       </div>

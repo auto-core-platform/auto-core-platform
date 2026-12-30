@@ -1,7 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { RegisterIntakeDto } from './dto/register-intake.dto.js';
-import { intakeCustomerName } from './workshop-intake-customer-match.helpers.js';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import {
   assertIntakeVinFreeOrConfirmed,
   computeCustomerId,
@@ -45,7 +45,7 @@ describe('intake conflicts name a company first (AUT-3687)', () => {
       'Karin Leitner',
     ],
   ])('names %s', (_case, customer, expected) => {
-    expect(intakeCustomerName(customer)).toBe(expected);
+    expect(customerNameWithContact(customer)).toBe(expected);
   });
 
   it('uses that name in the customer match conflict', async () => {

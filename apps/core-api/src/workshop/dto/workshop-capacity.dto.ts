@@ -141,6 +141,17 @@ export class WorkshopCapacityAbsentMechanicDto {
   dayPart!: LeaveDayPart;
 }
 
+export class WorkshopCapacityPendingLeaveDto {
+  @ApiProperty({ example: 1, description: 'Open requests that cost hours.' })
+  count!: number;
+
+  @ApiProperty({
+    example: 8.5,
+    description: 'Hours approval would take from availableHours.',
+  })
+  hours!: number;
+}
+
 export class WorkshopCapacityDayDto {
   @ApiProperty({ type: String, format: 'date', example: '2026-10-12' })
   date!: string;
@@ -173,7 +184,8 @@ export class WorkshopCapacityDayDto {
 
   @ApiProperty({
     example: 22,
-    description: 'Site-wide free hours: available minus booked, never below 0.',
+    description:
+      'Site-wide free hours: available minus booked, never below 0. Today only the time from now (site timezone) is free.',
   })
   freeHours!: number;
 
@@ -224,6 +236,14 @@ export class WorkshopCapacityDayDto {
     description: 'Mechanics on booked leave that day with their day part.',
   })
   absentMechanics?: WorkshopCapacityAbsentMechanicDto[];
+
+  @ApiPropertyOptional({
+    type: () => WorkshopCapacityPendingLeaveDto,
+    nullable: true,
+    description:
+      'Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names.',
+  })
+  pendingLeave?: WorkshopCapacityPendingLeaveDto | null;
 }
 
 export class WorkshopCapacityTotalsDto {
@@ -236,7 +256,7 @@ export class WorkshopCapacityTotalsDto {
   @ApiProperty({
     example: 122.5,
     description:
-      'Free hours from today on (past days no longer count), never below 0.',
+      'Free hours from now on: past days and the passed part of today do not count. Never below 0.',
   })
   freeHours!: number;
 
@@ -264,7 +284,11 @@ export class WorkshopCapacityCellDto {
   })
   bookedHours!: number;
 
-  @ApiProperty({ example: 3 })
+  @ApiProperty({
+    example: 3,
+    description:
+      'Capacity minus booked, never below 0. Today only the time from now (site timezone) is free.',
+  })
   freeHours!: number;
 
   @ApiProperty({

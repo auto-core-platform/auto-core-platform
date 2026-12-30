@@ -62,6 +62,9 @@ describe('PendingActionExecutorService', () => {
       purchase_order_id: 'po-1',
       status: 'DRAFT',
     }),
+    buildProposedPurchaseOrderPolicyContext: jest
+      .fn()
+      .mockResolvedValue({ amount_eur: 60 }),
     buildProposedPurchaseOrderExecutionContext: jest
       .fn()
       .mockResolvedValue({ site_id: 'site-1' }),
@@ -118,6 +121,13 @@ describe('PendingActionExecutorService', () => {
   });
 
   describe('purchase_order.propose_draft', () => {
+    it('takes the policy amount from the purchase service', async () => {
+      const executor = service.resolve('purchase_order.propose_draft');
+      await expect(executor.buildPolicyContext({})).resolves.toEqual({
+        amount_eur: 60,
+      });
+    });
+
     it('binds site in execution context and delegates apply to purchase service', async () => {
       const executor = service.resolve('purchase_order.propose_draft');
       const context = await executor.buildExecutionContext?.({});

@@ -32,7 +32,7 @@ import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { RegisterPayoutService } from '../cash-register/movements/register-payout.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreditPayoutWayService } from './credit-payout-way.service.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import { hasUnfinishedPayment } from './settlement-provider.helpers.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -218,13 +218,13 @@ export class CustomerCreditMovementService {
       });
     } else {
       await this.prisma.$transaction(async (tx) => {
+        await lockSitesBeforeFinanceSettings(tx, ctx.tenantId, [ctx.siteId]);
         await lockFinanceSettingsAndAssertOpen(
           tx,
           ctx.tenantId,
           new Date(bookingDate),
           pre.legal_entity_id,
         );
-        await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
         await book(tx, null);
       });
     }
@@ -262,13 +262,13 @@ export class CustomerCreditMovementService {
     }
     const pre = await this.loadInvoice(this.prisma, ctx, invoiceId);
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, ctx.tenantId, [ctx.siteId]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         ctx.tenantId,
         new Date(dto.bookingDate),
         pre.legal_entity_id,
       );
-      await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
       const source = await this.loadInvoice(tx, ctx, invoiceId);
       const target = await this.loadInvoice(tx, ctx, dto.targetInvoiceId, true);
       assertCreditCovers(source, amount);
@@ -357,8 +357,8 @@ export class CustomerCreditMovementService {
       ctx.tenantId,
     );
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, ctx.tenantId, [ctx.siteId]);
       await lockFinanceSettings(tx, ctx.tenantId);
-      await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
       const payment = await tx.payment.findFirst({
         where: {
           id: paymentId,
@@ -520,13 +520,13 @@ export class CustomerCreditMovementService {
     }
     const pre = await this.loadInvoice(this.prisma, ctx, invoiceId);
     await this.prisma.$transaction(async (tx) => {
+      await lockSitesBeforeFinanceSettings(tx, ctx.tenantId, [ctx.siteId]);
       await lockFinanceSettingsAndAssertOpen(
         tx,
         ctx.tenantId,
         new Date(dto.bookingDate),
         pre.legal_entity_id,
       );
-      await lockSitesAndAssertActive(tx, ctx.tenantId, [ctx.siteId]);
       const target = await this.loadInvoice(tx, ctx, invoiceId, true);
       const balance = computeInvoiceBalance(target);
       if (

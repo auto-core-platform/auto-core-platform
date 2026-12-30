@@ -8629,6 +8629,79 @@
         ]
       }
     },
+    "/api/invoices/payer-availability": {
+      "get": {
+        "operationId": "InvoicesController_getPayerAvailability",
+        "parameters": [
+          {
+            "name": "cost_bearer",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WARRANTY",
+                "GOODWILL"
+              ]
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayerAvailabilityDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
+    "/api/invoices/workshop-orders/{orderId}/close-internal": {
+      "post": {
+        "operationId": "InvoicesController_closeInternalOrder",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalOrderCloseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Invoices"
+        ]
+      }
+    },
     "/api/invoices/drafts": {
       "post": {
         "operationId": "InvoicesController_createDraft",
@@ -10476,6 +10549,47 @@
           }
         },
         "summary": "Change the payment terms of a customer (accounting, admin, owner)",
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/collective-billing": {
+      "patch": {
+        "operationId": "CustomerController_updateCollectiveBilling",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerCollectiveBillingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Switch the monthly collective invoice of a customer (accounting, admin, owner)",
         "tags": [
           "Customer"
         ]
@@ -12334,6 +12448,24 @@
             }
           },
           {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -12413,7 +12545,9 @@
               "enum": [
                 "dueDate",
                 "daysOverdue",
-                "outstanding"
+                "outstanding",
+                "invoiceNumber",
+                "customer"
               ]
             }
           }
@@ -12524,6 +12658,24 @@
             }
           },
           {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -12601,6 +12753,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListReceivableCustomersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/contacts": {
+      "post": {
+        "operationId": "ReceivablesController_recordContact",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReceivableContactDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableContactDto"
                 }
               }
             }
@@ -12689,6 +12881,24 @@
               "minimum": 1,
               "maximum": 5,
               "type": "number"
+            }
+          },
+          {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -12945,6 +13155,24 @@
             }
           },
           {
+            "name": "flag",
+            "required": false,
+            "in": "query",
+            "description": "Only items marked as disputed or as instalments.",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableFlagKind"
+            }
+          },
+          {
+            "name": "followUpDue",
+            "required": false,
+            "in": "query",
+            "description": "Only customers whose latest contact has a resubmission day of today or earlier.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "legalEntityId",
             "required": false,
             "in": "query",
@@ -12999,6 +13227,137 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/{invoiceId}/flag": {
+      "put": {
+        "operationId": "ReceivableFlagController_set",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetReceivableFlagDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableFlagDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      },
+      "delete": {
+        "operationId": "ReceivableFlagController_clear",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statements": {
+      "get": {
+        "operationId": "CustomerStatementController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerStatementListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+      "get": {
+        "operationId": "CustomerStatementController_download",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -18447,6 +18806,53 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/selection": {
+      "post": {
+        "description": "Read-only: returns net, VAT and gross without the declined optional tasks. It never consumes the token.",
+        "operationId": "PublicEstimateApprovalController_quote",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicEstimateSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The totals of the selection."
+          },
+          "404": {
+            "description": "The link is not valid."
+          },
+          "410": {
+            "description": "The link has expired or was used."
+          },
+          "422": {
+            "description": "The selection is not possible."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Price a selection of tasks of a sent estimate",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",
@@ -18773,6 +19179,18 @@
         "operationId": "WorkshopController_getPlanner",
         "parameters": [
           {
+            "name": "allDatedUnassigned",
+            "required": false,
+            "in": "query",
+            "description": "Day list (AUT-4145): unassignedOrders holds every order without a bay that has a slot in the range, without the limit; orders without a start are left out.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "bayId",
             "required": false,
             "in": "query",
@@ -18853,6 +19271,59 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IntakeDayResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/planner/search": {
+      "get": {
+        "operationId": "WorkshopPlannerController_search",
+        "parameters": [
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Start of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "minLength": 2,
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "End of the range the planner shows.",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlannerSearchResponseDto"
                 }
               }
             }
@@ -19380,12 +19851,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19495,7 +19975,7 @@
             "name": "sortField",
             "required": false,
             "in": "query",
-            "description": "Field name to sort by",
+            "description": "Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last.",
             "schema": {
               "type": "string"
             }
@@ -19670,12 +20150,21 @@
             "name": "matchExactNumber",
             "required": false,
             "in": "query",
-            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state or waiting tasks.",
+            "description": "AUT-4021: `true` also returns the order whose number equals `search`, whatever its status, schedule, KVA state, mechanic or waiting tasks.",
             "schema": {
               "type": "string",
               "enum": [
                 "true"
               ]
+            }
+          },
+          {
+            "name": "mechanicIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -19841,9 +20330,19 @@
             "name": "pickState",
             "required": false,
             "in": "query",
-            "description": "Pick progress facet, comma-separated: open (no line staged yet), partial (some lines staged)",
+            "description": "Pick progress facet, comma-separated: open (nothing picked yet), partial (something picked, also part of a line)",
             "schema": {
               "example": "open,partial",
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "required": false,
+            "in": "query",
+            "description": "Priority facet, comma-separated: URGENT, HIGH, NORMAL (includes orders without a priority)",
+            "schema": {
+              "example": "URGENT,HIGH",
               "type": "string"
             }
           },
@@ -19907,7 +20406,7 @@
                         "data": {
                           "type": "array",
                           "items": {
-                            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                            "$ref": "#/components/schemas/WorkshopPickListRowDto"
                           }
                         }
                       }
@@ -19951,6 +20450,38 @@
           }
         },
         "summary": "Last known odometer of a vehicle (order history, else vehicle record)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/vehicle-open": {
+      "get": {
+        "operationId": "WorkshopController_vehicleOpenOrders",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "description": "Vehicle picked in the intake.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOpenOrdersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open and completed, not invoiced orders of a vehicle at the sites of the caller",
         "tags": [
           "Workshop"
         ]
@@ -20052,6 +20583,37 @@
           }
         },
         "summary": "History of callback number, approval limit, odometer and fuel level changes",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/history": {
+      "get": {
+        "operationId": "WorkshopController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderHistoryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, problem and handover",
         "tags": [
           "Workshop"
         ]
@@ -20230,6 +20792,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/party-change": {
+      "get": {
+        "operationId": "WorkshopController_partyChangeStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderPartyChangeStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Whether customer and vehicle of the order can still be changed (AUT-4030)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/cancel-preview": {
       "get": {
         "operationId": "WorkshopController_getCancelPreview",
@@ -20315,6 +20908,37 @@
           }
         },
         "summary": "Cancel a scheduled or checked-in order before work starts (AUT-1159)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/reopen-cancelled": {
+      "post": {
+        "operationId": "WorkshopController_reopenCancelledOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenWorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take the cancellation of a workshop order back; taken bays and missing stock are reported (AUT-4028)",
         "tags": [
           "Workshop"
         ]
@@ -20628,7 +21252,7 @@
             }
           }
         },
-        "summary": "Open mechanic part requests without a catalog article",
+        "summary": "Open parts without a catalog article (mechanic and advisor)",
         "tags": [
           "Workshop"
         ]
@@ -20663,6 +21287,64 @@
           }
         },
         "summary": "Link a part request to a catalog article so it can be picked",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/assign/undo": {
+      "post": {
+        "operationId": "WorkshopController_undoPartRequestAssignment",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The request is open again."
+          }
+        },
+        "summary": "Undo the article assignment of a part request",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/part-requests/{lineItemId}/pick-exclusion": {
+      "post": {
+        "operationId": "WorkshopController_setPartPickExclusion",
+        "parameters": [
+          {
+            "name": "lineItemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopPartPickExclusionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The exclusion is stored."
+          }
+        },
+        "summary": "Exclude a free-text part line from picking, or take it back",
         "tags": [
           "Workshop"
         ]
@@ -20946,6 +21628,28 @@
         ]
       }
     },
+    "/api/workshop/pick-staged": {
+      "get": {
+        "operationId": "WorkshopController_getStagedBoxes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopStagedBoxesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Boxes of the active site that still hold staged parts, longest standing first (AUT-4092)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-shortages": {
       "get": {
         "operationId": "WorkshopController_getPickShortages",
@@ -21010,6 +21714,37 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/part-successors": {
+      "get": {
+        "operationId": "WorkshopController_getPartSuccessors",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Last part of the supersession chain for each superseded part on the order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPartSuccessorsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-lines/{lineId}/release-ordered": {
       "post": {
         "operationId": "WorkshopController_releaseOrderedPickLine",
@@ -21038,6 +21773,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReleaseOrderedPickLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/pick-lines/{lineId}/not-found": {
+      "post": {
+        "operationId": "WorkshopController_reportPickNotFound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPickNotFoundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reports that a bin holds less than the system says: frees the reservation, flags the bin for a recount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PickNotFoundResponseDto"
                 }
               }
             }
@@ -21104,6 +21888,46 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/pick-scan-code": {
+      "get": {
+        "operationId": "WorkshopController_lookupPickScanCode",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Article behind a scanned code, null when unknown.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPickScanCodeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -21112,6 +21936,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": false,
+            "in": "header",
+            "description": "Key of one booking, chosen by the device. A repeat with the same key and body books nothing and returns the first answer.",
             "schema": {
               "type": "string"
             }
@@ -21134,6 +21967,257 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PickWorkshopPartsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/task-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTasks",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTasksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-order": {
+      "patch": {
+        "operationId": "WorkshopController_reorderTaskLines",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderWorkshopTaskLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/copy": {
+      "post": {
+        "operationId": "WorkshopController_copyTaskLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/free-of-charge": {
+      "post": {
+        "operationId": "WorkshopController_setLineFreeOfCharge",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkshopLineFreeOfChargeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/fitment-check": {
+      "post": {
+        "operationId": "WorkshopController_confirmLineFitment",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWorkshopLineFitmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
                 }
               }
             }
@@ -21261,6 +22345,104 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/preview": {
+      "post": {
+        "operationId": "WorkshopController_previewPayerChange",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewWorkshopPayerChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopPayerChangePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Old and new line prices for another cost bearer or payer",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/price-change/undo": {
+      "post": {
+        "operationId": "WorkshopController_undoPayerChange",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoWorkshopPayerChangeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Restore payer, prices and discounts of one payer change",
         "tags": [
           "Workshop"
         ]
@@ -22738,6 +23920,46 @@
         ]
       }
     },
+    "/api/workshop/estimates/{versionId}/selection-quote": {
+      "post": {
+        "operationId": "WorkshopEstimateController_quoteSelection",
+        "parameters": [
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkshopEstimateSelectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopEstimateSelectionQuoteDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/estimates/{versionId}/approve-advisor": {
       "post": {
         "operationId": "WorkshopEstimateController_recordAdvisorDecision",
@@ -22998,6 +24220,39 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/vehicles/{vehicleId}/declined-work": {
+      "get": {
+        "operationId": "WorkshopDeclinedWorkController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopDeclinedWorkDto"
+                  }
                 }
               }
             }
@@ -23471,6 +24726,344 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/documents": {
+      "get": {
+        "operationId": "WorkshopController_listDocuments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderDocumentsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WorkshopController_uploadDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "REPORT",
+                      "INSURANCE",
+                      "PHOTO",
+                      "OTHER"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/documents/{documentId}": {
+      "patch": {
+        "operationId": "WorkshopController_setDocumentCategory",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleDocumentCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "delete": {
+        "operationId": "WorkshopController_deleteDocument",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/documents/{documentId}/restore": {
+      "post": {
+        "operationId": "WorkshopController_restoreDocument",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "WorkshopController_documentContent",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/photos/{mediaId}/content": {
+      "get": {
+        "operationId": "WorkshopController_orderPhotoContent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/reschedule-notice/status": {
+      "get": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_status",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopRescheduleNoticeStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/reschedule-notice/preview": {
+      "get": {
+        "operationId": "WorkshopOrderRescheduleNoticeController_preview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentMailPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/reschedule-notice": {
       "post": {
         "operationId": "WorkshopOrderRescheduleNoticeController_record",
@@ -23497,6 +25090,37 @@
         "responses": {
           "204": {
             "description": "The decision is recorded in the communication timeline; an email is queued for EMAIL."
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/appointment-confirmation/preview": {
+      "post": {
+        "operationId": "WorkshopAppointmentConfirmationController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewAppointmentConfirmationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentMailPreviewDto"
+                }
+              }
+            }
           }
         },
         "tags": [
@@ -24450,6 +26074,86 @@
         "summary": "List brake measurement imports for workshop order",
         "tags": [
           "workshop-orders"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damage-order": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/loaner-vehicles/{id}/damage-repairs": {
+      "post": {
+        "operationId": "LoanerVehiclesController_damageRepairs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoanerDamageRepairDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoanerDamageWriteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -33804,6 +35508,187 @@
         ]
       }
     },
+    "/api/supplier-e-invoices": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_upload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "legalEntityId",
+                  "files"
+                ],
+                "properties": {
+                  "legalEntityId": {
+                    "type": "string",
+                    "description": "Receiving company."
+                  },
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "PDF or XML files, 10 MB each."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceUploadResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Receive and check supplier e-invoices",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/validate": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_validate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Repeat a check that is still pending",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/original": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getOriginal",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/xml": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getXml",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
     "/api/labor/search": {
       "get": {
         "operationId": "LaborController_search",
@@ -37432,6 +39317,278 @@
           }
         },
         "summary": "Mark a notice done or dismissed, linking the workshop order",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents": {
+      "get": {
+        "operationId": "VehicleDocumentController_list",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopOrderDocumentsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleDocumentController_upload",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "REPORT",
+                      "INSURANCE",
+                      "PHOTO",
+                      "OTHER"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}": {
+      "patch": {
+        "operationId": "VehicleDocumentController_setCategory",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVehicleDocumentCategoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "delete": {
+        "operationId": "VehicleDocumentController_remove",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/restore": {
+      "post": {
+        "operationId": "VehicleDocumentController_restore",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_content",
+        "parameters": [
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/workshop-photos/{mediaId}/content": {
+      "get": {
+        "operationId": "VehicleDocumentController_photoContent",
+        "parameters": [
+          {
+            "name": "mediaId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
         "tags": [
           "Vehicles"
         ]
@@ -45279,6 +47436,72 @@
         ]
       }
     },
+    "/api/tyre-sets/elsewhere": {
+      "get": {
+        "operationId": "TyreStorageController_elsewhere",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "One set, for a link that was not found.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Same free text as the tyre storage list.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSeason"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSetStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetElsewhereResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where matching sets lie at the other sites of the caller",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/search": {
       "get": {
         "operationId": "TyreStorageController_search",
@@ -45369,6 +47592,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "movingSetId",
+            "required": false,
+            "in": "query",
+            "description": "Set that is being moved (Umlagern): no occupant, and its own bin is never suggested",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -45393,6 +47626,19 @@
       "get": {
         "operationId": "TyreStorageController_cappedCount",
         "parameters": [
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
           {
             "name": "cursor",
             "required": false,
@@ -45578,6 +47824,19 @@
       "get": {
         "operationId": "TyreStorageController_list",
         "parameters": [
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
           {
             "name": "cursor",
             "required": false,
@@ -45824,7 +48083,7 @@
             "name": "code",
             "required": true,
             "in": "query",
-            "description": "Label URL (any origin), tyre set UUID or 8-character code",
+            "description": "Label URL (any origin), tyre set UUID, set number (TS-000036 or 36) or 8-character code",
             "schema": {
               "maxLength": 2048,
               "type": "string"
@@ -45843,7 +48102,7 @@
             }
           }
         },
-        "summary": "Resolve a scanned label URL, set UUID or 8-character code",
+        "summary": "Resolve a scanned label URL, set UUID, set number or 8-character code",
         "tags": [
           "tyre-sets"
         ]
@@ -46015,6 +48274,37 @@
             }
           }
         },
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/customer-informed": {
+      "post": {
+        "operationId": "TyreStorageController_markCustomerInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record that the customer was told the tyres need replacing (AUT-4196)",
         "tags": [
           "tyre-sets"
         ]
@@ -46441,6 +48731,18 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "returned",
+            "required": false,
+            "in": "query",
+            "description": "The wheels are back on the shelf; recorded on the set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -48007,6 +50309,78 @@
         "summary": "Sign fiscal cancellation receipt (OWNER/ADMIN)",
         "tags": [
           "FiscalReceipts"
+        ]
+      }
+    },
+    "/api/customers/{customerId}/transfer-payments/candidates": {
+      "get": {
+        "operationId": "CustomerTransferPaymentsController_candidates",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerTransferCandidatesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open invoices of a customer that a bank transfer can be split over (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CustomerTransferPayments"
+        ]
+      }
+    },
+    "/api/customers/{customerId}/transfer-payments": {
+      "post": {
+        "operationId": "CustomerTransferPaymentsController_record",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCustomerTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerTransferResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record one bank transfer of a customer on several open invoices (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "CustomerTransferPayments"
         ]
       }
     },
@@ -56301,6 +58675,9 @@
           "quantity_available": {
             "type": "number"
           },
+          "quantity_on_hand": {
+            "type": "number"
+          },
           "availability_clamped": {
             "type": "boolean",
             "description": "Set when a bin is reserved above on-hand and availability is shown as 0 (AUT-3123)"
@@ -56531,6 +58908,9 @@
             ]
           },
           "quantity_available": {
+            "type": "number"
+          },
+          "quantity_on_hand": {
             "type": "number"
           },
           "availability_clamped": {
@@ -60296,6 +62676,27 @@
           "reason"
         ]
       },
+      "UnbilledReceiptDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "receivedOn": {
+            "type": "string",
+            "example": "2026-11-28"
+          },
+          "deliveryNoteNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "receivedOn",
+          "deliveryNoteNumber",
+          "quantity"
+        ]
+      },
       "UnbilledReceiptItemDto": {
         "type": "object",
         "properties": {
@@ -60325,6 +62726,10 @@
           "quantityInvoiced": {
             "type": "number"
           },
+          "quantityBilledElsewhere": {
+            "type": "number",
+            "description": "Billed without the lines of the bill being edited."
+          },
           "quantityPending": {
             "type": "number"
           },
@@ -60348,6 +62753,13 @@
               "type": "string"
             }
           },
+          "deliveries": {
+            "description": "Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnbilledReceiptDeliveryDto"
+            }
+          },
           "unit": {
             "type": "string",
             "description": "Catalog unit of the item (pcs, l, m, kg, set)"
@@ -60362,11 +62774,13 @@
           "catalogItemName",
           "quantityReceived",
           "quantityInvoiced",
+          "quantityBilledElsewhere",
           "quantityPending",
           "quantityAwaited",
           "lastUnitCost",
           "priceEstimated",
           "deliveryNoteNumbers",
+          "deliveries",
           "unit"
         ]
       },
@@ -62579,6 +64993,12 @@
           "description": {
             "type": "string"
           },
+          "notFoundBin": {
+            "type": "string",
+            "nullable": true,
+            "example": "Fach 05",
+            "description": "Bin where the picker did not find the part (AUT-4108)."
+          },
           "lineQuantity": {
             "type": "string",
             "example": "4.000"
@@ -62715,6 +65135,7 @@
           "workshopTaskLineItemId",
           "itemNo",
           "description",
+          "notFoundBin",
           "lineQuantity",
           "consumedQuantity",
           "activeCommitment",
@@ -66267,6 +68688,10 @@
           "requires_approval": {
             "type": "boolean"
           },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -67366,6 +69791,37 @@
         ],
         "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on."
       },
+      "WarrantyClaimType": {
+        "type": "string",
+        "enum": [
+          "GARANTIE",
+          "KULANZ",
+          "GEWAEHRLEISTUNG"
+        ]
+      },
+      "InvoiceWarrantyClaimDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyClaimType"
+              }
+            ]
+          },
+          "external_reference": {
+            "type": "string",
+            "description": "The manufacturer's reference, once entered."
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ]
+      },
       "InvoicePaymentState": {
         "type": "string",
         "enum": [
@@ -67707,6 +70163,13 @@
             "type": "string",
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
+          },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
           },
           "date": {
             "format": "date-time",
@@ -68218,6 +70681,13 @@
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
           },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
+          },
           "date": {
             "format": "date-time",
             "type": "string"
@@ -68453,6 +70923,13 @@
           "payer_missing": {
             "type": "boolean",
             "description": "No payer is configured for a draft yet."
+          },
+          "payer_names": {
+            "description": "Who is billed for this cost bearer, as far as known.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -68460,7 +70937,8 @@
           "total_net",
           "total_tax",
           "total_gross",
-          "payer_missing"
+          "payer_missing",
+          "payer_names"
         ]
       },
       "OrderCostBearerSummaryDto": {
@@ -68601,6 +71079,41 @@
           "task_proposals",
           "task_payers",
           "possible_payers"
+        ]
+      },
+      "PayerAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "MISSING",
+              "AMBIGUOUS"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "InternalOrderCloseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "INVOICED"
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "status"
         ]
       },
       "CreateDraftInvoiceDto": {
@@ -68766,6 +71279,13 @@
             "type": "string",
             "nullable": true,
             "description": "The warranty claim all linked lines of the invoice share; null with several claims (see the items)."
+          },
+          "warranty_claims": {
+            "description": "AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceWarrantyClaimDto"
+            }
           },
           "date": {
             "format": "date-time",
@@ -68991,6 +71511,11 @@
           "globalDiscountValue": {
             "type": "number",
             "nullable": true
+          },
+          "targetGross": {
+            "type": "number",
+            "nullable": true,
+            "description": "Final gross price; the server computes the invoice discount. Not with the global discount fields."
           },
           "lineItems": {
             "type": "array",
@@ -70774,6 +73299,10 @@
           "requires_approval": {
             "type": "boolean"
           },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -71013,6 +73542,23 @@
             "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
           }
         }
+      },
+      "UpdateCustomerCollectiveBillingDto": {
+        "type": "object",
+        "properties": {
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales."
+          },
+          "expected_values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT)."
+          }
+        },
+        "required": [
+          "counter_collective_billing"
+        ]
       },
       "ErasureBlockerPageDto": {
         "type": "object",
@@ -73891,6 +76437,39 @@
           "DAYS_91_PLUS"
         ]
       },
+      "ReceivableFlagKind": {
+        "type": "string",
+        "enum": [
+          "COMPLAINT",
+          "INSTALMENT_AGREEMENT"
+        ]
+      },
+      "ReceivableFlagDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31"
+          }
+        },
+        "required": [
+          "kind",
+          "note",
+          "until"
+        ]
+      },
       "ReceivableRowDto": {
         "type": "object",
         "properties": {
@@ -74000,6 +76579,14 @@
           "payoutOpen": {
             "type": "boolean",
             "description": "A cancelled order: this customer credit still has to be paid back."
+          },
+          "flag": {
+            "description": "Active mark of the item; absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagDto"
+              }
+            ]
           },
           "dunningLevel": {
             "type": "number",
@@ -74117,6 +76704,50 @@
           "days91Plus"
         ]
       },
+      "CollectionContactOutcome": {
+        "type": "string",
+        "enum": [
+          "REACHED",
+          "NO_ANSWER",
+          "PAYMENT_PROMISED",
+          "INVOICE_NOT_RECEIVED"
+        ]
+      },
+      "ReceivableContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionContactOutcome"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "followUpOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "outcome",
+          "note",
+          "followUpOn",
+          "createdAt",
+          "actorName"
+        ]
+      },
       "ReceivableCustomerRowDto": {
         "type": "object",
         "properties": {
@@ -74156,6 +76787,23 @@
           },
           "buckets": {
             "$ref": "#/components/schemas/ReceivableBucketAmountsDto"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastContact": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableContactDto"
+              }
+            ]
           }
         },
         "required": [
@@ -74167,7 +76815,10 @@
           "oldestDueDate",
           "invoiceCount",
           "nonEurInvoiceCount",
-          "buckets"
+          "buckets",
+          "phone",
+          "email",
+          "lastContact"
         ]
       },
       "ListReceivableCustomersResponseDto": {
@@ -74186,6 +76837,31 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "RecordReceivableContactDto": {
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CollectionContactOutcome"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "followUpOn": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-28",
+            "description": "Resubmission day (Vienna). Not in the past, at most one year ahead."
+          }
+        },
+        "required": [
+          "outcome"
         ]
       },
       "ReceivableSummaryBucketDto": {
@@ -74228,6 +76904,11 @@
             "type": "string",
             "example": "0.00"
           },
+          "totalDisputed": {
+            "type": "string",
+            "example": "0.00",
+            "description": "Disputed share of the total outstanding amount."
+          },
           "invoiceCount": {
             "type": "number",
             "description": "Open invoices only; credit rows are not counted."
@@ -74261,6 +76942,7 @@
           "referenceDate",
           "totalOutstanding",
           "totalOverdue",
+          "totalDisputed",
           "invoiceCount",
           "nonEurInvoiceCount",
           "totalCustomerCredit",
@@ -74436,6 +77118,70 @@
         },
         "required": [
           "method"
+        ]
+      },
+      "SetReceivableFlagDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableFlagKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
+          "until": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day the mark holds (YYYY-MM-DD)."
+          },
+          "replaceBlock": {
+            "type": "boolean",
+            "description": "Confirms that an active dunning block for another reason is replaced."
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "CustomerStatementEntryDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "example": "Kontoauszug-2026-12-30-Muster-GmbH.pdf"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "legalEntityName",
+          "filename"
+        ]
+      },
+      "CustomerStatementListDto": {
+        "type": "object",
+        "properties": {
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerStatementEntryDto"
+            }
+          }
+        },
+        "required": [
+          "statements"
         ]
       },
       "DashboardRevenuePeriodDto": {
@@ -80704,6 +83450,68 @@
           "transfers"
         ]
       },
+      "PartSupplyOpenTransferDto": {
+        "type": "object",
+        "properties": {
+          "transferId": {
+            "type": "string"
+          },
+          "transferNumber": {
+            "type": "string"
+          },
+          "fromSiteName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "APPROVED",
+              "SHIPPED"
+            ]
+          }
+        },
+        "required": [
+          "transferId",
+          "transferNumber",
+          "fromSiteName",
+          "status"
+        ]
+      },
+      "PartLineStockDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "RESERVED",
+              "PARTIAL",
+              "MISSING"
+            ],
+            "description": "RESERVED: held for the line. PARTIAL: only part is covered. MISSING: nothing is."
+          },
+          "missingQty": {
+            "type": "number",
+            "description": "Quantity neither reservation nor free stock of the site covers."
+          },
+          "openTransfers": {
+            "description": "Open transfers of this work order for the article; empty for a covered line.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartSupplyOpenTransferDto"
+            }
+          }
+        },
+        "required": [
+          "lineId",
+          "state",
+          "missingQty",
+          "openTransfers"
+        ]
+      },
       "PartSupplyDto": {
         "type": "object",
         "properties": {
@@ -80720,11 +83528,19 @@
             "items": {
               "type": "string"
             }
+          },
+          "stock": {
+            "description": "Where open part lines of a work order stand (AUT-4057); empty for sales orders.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PartLineStockDto"
+            }
           }
         },
         "required": [
           "lines",
-          "missingLineIds"
+          "missingLineIds",
+          "stock"
         ]
       },
       "PublicEstimateQuestionDto": {
@@ -80737,6 +83553,20 @@
         },
         "required": [
           "question"
+        ]
+      },
+      "PublicEstimateSelectionDto": {
+        "type": "object",
+        "properties": {
+          "declined_task_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "declined_task_keys"
         ]
       },
       "PublicEstimateDecision": {
@@ -80768,6 +83598,13 @@
           "typed_full_name": {
             "type": "string",
             "maxLength": 120
+          },
+          "declined_task_keys": {
+            "description": "Keys of the optional tasks the customer declines while approving the rest.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "legal_blocks_accepted": {
             "type": "boolean",
@@ -81617,6 +84454,35 @@
           "mechanicName"
         ]
       },
+      "BayKind": {
+        "type": "string",
+        "enum": [
+          "LIFT",
+          "ALIGNMENT",
+          "WASH",
+          "OTHER"
+        ]
+      },
+      "PlannerBayRequirementDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BayKind"
+              }
+            ]
+          },
+          "typeName": {
+            "type": "string",
+            "description": "Appointment type that needs this bay kind."
+          }
+        },
+        "required": [
+          "kind",
+          "typeName"
+        ]
+      },
       "TyreSeason": {
         "type": "string",
         "enum": [
@@ -81741,6 +84607,10 @@
             "type": "boolean",
             "description": "Key drop (AUT-4622)."
           },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none was promised."
+          },
           "customer": {
             "nullable": true,
             "type": "object",
@@ -81776,6 +84646,14 @@
               "$ref": "#/components/schemas/PlannerBookingWarningDto"
             }
           },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); absent without one.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
+          },
           "tyreSets": {
             "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
             "type": "array",
@@ -81793,6 +84671,32 @@
           "scheduledStartAt",
           "scheduledEndAt",
           "vehicle"
+        ]
+      },
+      "PlannerMechanicDayDto": {
+        "type": "object",
+        "properties": {
+          "mechanicId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Site-local date (YYYY-MM-DD)."
+          },
+          "freeMinutes": {
+            "type": "number",
+            "description": "Free minutes, the same figure as on the capacity grid."
+          },
+          "orderCount": {
+            "type": "number",
+            "description": "Orders counted against that day."
+          }
+        },
+        "required": [
+          "mechanicId",
+          "date",
+          "freeMinutes",
+          "orderCount"
         ]
       },
       "PlannerOnlineRequestDto": {
@@ -81891,6 +84795,10 @@
           "loanerCar": {
             "type": "boolean",
             "description": "A loaner car is booked for the order."
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "description": "Pickup time promised to the customer; absent when none."
           }
         },
         "required": [
@@ -81941,6 +84849,13 @@
               "$ref": "#/components/schemas/PlannerBookingDto"
             }
           },
+          "mechanicDays": {
+            "description": "Per mechanic of the site and local date of the range, independent of the bay filter.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerMechanicDayDto"
+            }
+          },
           "onlineRequests": {
             "type": "array",
             "items": {
@@ -81968,6 +84883,7 @@
           "holidays",
           "employeesAway",
           "bookings",
+          "mechanicDays",
           "onlineRequests",
           "unassignedOrders",
           "unassignedTotal"
@@ -82035,6 +84951,74 @@
         "required": [
           "timezone",
           "orders"
+        ]
+      },
+      "PlannerSearchHitDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleName": {
+            "type": "string",
+            "nullable": true
+          },
+          "reportedIssue": {
+            "type": "string",
+            "nullable": true
+          },
+          "onPlanner": {
+            "type": "boolean",
+            "description": "True when the order has a card on the planner (active and with a bay)."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "onPlanner"
+        ]
+      },
+      "PlannerSearchResponseDto": {
+        "type": "object",
+        "properties": {
+          "visibleOrderIds": {
+            "description": "Matching orders with a card in the shown range.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "hits": {
+            "description": "Matching appointments without a card in the shown range: next ones first, then past ones, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerSearchHitDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More appointments match than are listed."
+          }
+        },
+        "required": [
+          "visibleOrderIds",
+          "hits",
+          "hasMore"
         ]
       },
       "PlannerFreeSlotDto": {
@@ -82115,6 +85099,25 @@
           "dayPart"
         ]
       },
+      "WorkshopCapacityPendingLeaveDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "example": 1,
+            "description": "Open requests that cost hours."
+          },
+          "hours": {
+            "type": "number",
+            "example": 8.5,
+            "description": "Hours approval would take from availableHours."
+          }
+        },
+        "required": [
+          "count",
+          "hours"
+        ]
+      },
       "WorkshopCapacityDayDto": {
         "type": "object",
         "properties": {
@@ -82153,7 +85156,7 @@
           "freeHours": {
             "type": "number",
             "example": 22,
-            "description": "Site-wide free hours: available minus booked, never below 0."
+            "description": "Site-wide free hours: available minus booked, never below 0. Today only the time from now (site timezone) is free."
           },
           "utilizationPercent": {
             "type": "number",
@@ -82194,6 +85197,16 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCapacityAbsentMechanicDto"
             }
+          },
+          "pendingLeave": {
+            "nullable": true,
+            "description": "Leave requests awaiting a decision; availableHours still counts these mechanics in full. No names.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCapacityPendingLeaveDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82224,7 +85237,7 @@
           "freeHours": {
             "type": "number",
             "example": 122.5,
-            "description": "Free hours from today on (past days no longer count), never below 0."
+            "description": "Free hours from now on: past days and the passed part of today do not count. Never below 0."
           },
           "utilizationPercent": {
             "type": "number",
@@ -82385,7 +85398,8 @@
           },
           "freeHours": {
             "type": "number",
-            "example": 3
+            "example": 3,
+            "description": "Capacity minus booked, never below 0. Today only the time from now (site timezone) is free."
           },
           "isOverbooked": {
             "type": "boolean",
@@ -82471,7 +85485,8 @@
           },
           "freeHours": {
             "type": "number",
-            "example": 3
+            "example": 3,
+            "description": "Capacity minus booked, never below 0. Today only the time from now (site timezone) is free."
           },
           "isOverbooked": {
             "type": "boolean",
@@ -83889,6 +86904,10 @@
           "requires_approval": {
             "type": "boolean"
           },
+          "counter_collective_billing": {
+            "type": "boolean",
+            "description": "Monthly collective invoice for counter sales. Only present while the platform flag is on."
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -84973,6 +87992,14 @@
             "nullable": true,
             "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
+          "defaultCostBearer": {
+            "description": "Who pays new tasks of the order. Other than CUSTOMER needs split invoicing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
           "vehicleId": {
             "type": "string",
             "format": "uuid"
@@ -85426,6 +88453,10 @@
             "nullable": true,
             "description": "The mechanic's own request text kept after linking a catalog article."
           },
+          "pickExcluded": {
+            "type": "boolean",
+            "description": "AUT-4089: free-text part taken out of picking (external part or cost line)."
+          },
           "replacesItemNo": {
             "type": "string",
             "nullable": true,
@@ -85469,6 +88500,13 @@
             "type": "string",
             "nullable": true,
             "description": "EAN of the linked catalog item (order detail and pick list); used to match scanner input."
+          },
+          "oemCodes": {
+            "description": "OE numbers of the linked catalog item, upper case without separators (order detail and pick list); used to match scanner input.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "unitPrice": {
             "type": "number"
@@ -85547,6 +88585,19 @@
           "isFixedPrice": {
             "type": "boolean",
             "description": "LABOR line priced with a fixed price: qty counts units, standardAw holds the hours of one unit."
+          },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "The line is given away on purpose."
+          },
+          "fitmentNotes": {
+            "type": "string",
+            "description": "Fitment note of the parts catalog."
+          },
+          "fitmentConfirmedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the fitment note was confirmed as checked."
           },
           "standardTimeSource": {
             "type": "string",
@@ -85698,6 +88749,16 @@
             "type": "boolean",
             "description": "AUT-3204: §57a inspection task, independent of the title."
           },
+          "is_mandatory": {
+            "type": "boolean",
+            "description": "AUT-3886: the customer cannot decline this task on its own in an estimate."
+          },
+          "customer_declined_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "AUT-3886: the customer declined this task in a partial approval."
+          },
           "has_pickerl_checklist": {
             "type": "boolean",
             "description": "Order detail and order-edit responses: the task carries the §57a preparation checklist."
@@ -85717,6 +88778,13 @@
           "trackedHours": {
             "type": "number",
             "description": "Closed clocked time of the task in hours (AUT-2468). Order and order-edit responses; display, never billed. Feeds labor_summary.totals.actual_hours when no actual hours were entered; efficiency and cost use manual hours only."
+          },
+          "runningStartedAt": {
+            "description": "Start times of the running clocked entries of the task (AUT-4060). Not part of trackedHours; clients count them up to now.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -86092,6 +89160,14 @@
           "id": {
             "type": "string"
           },
+          "bayRequirement": {
+            "description": "Bay kind the appointment type of the order needs (AUT-4141); order detail only.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlannerBayRequirementDto"
+              }
+            ]
+          },
           "order_number": {
             "type": "string"
           },
@@ -86112,6 +89188,16 @@
               "CUSTOMER_REPAIR",
               "STOCK_PREP"
             ]
+          },
+          "default_cost_bearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "AUT-3911: who pays the new tasks of the order."
           },
           "estimateState": {
             "type": "string",
@@ -86301,6 +89387,10 @@
             "type": "string",
             "nullable": true
           },
+          "key_tag": {
+            "type": "string",
+            "nullable": true
+          },
           "approval_limit_cents": {
             "type": "number",
             "nullable": true
@@ -86318,6 +89408,11 @@
           "staging_location_id": {
             "type": "string",
             "nullable": true
+          },
+          "stagingToteCode": {
+            "type": "string",
+            "nullable": true,
+            "description": "Code of the job tote (order detail)."
           },
           "stagingLocationId": {
             "type": "string",
@@ -86393,6 +89488,32 @@
             "type": "boolean",
             "description": "AUT-3915: the order came from an accepted appointment that can be put back."
           },
+          "cancelReopenOffered": {
+            "type": "boolean",
+            "description": "AUT-4028: the cancellation can be taken back."
+          },
+          "cancelled_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancelledByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "cancel_reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "nullable": true
+          },
+          "cancel_note": {
+            "type": "string",
+            "nullable": true
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -86456,6 +89577,10 @@
                 "$ref": "#/components/schemas/WorkshopOrderLoanerBookingSummaryDto"
               }
             ]
+          },
+          "loanerVehicleId": {
+            "type": "string",
+            "description": "AUT-3996: set when the car of the order belongs to the loaner fleet."
           },
           "labor_summary": {
             "description": "Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0.",
@@ -86669,6 +89794,195 @@
           "meta"
         ]
       },
+      "WorkshopPickListVehicleDto": {
+        "type": "object",
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "year": {
+            "type": "number"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "make",
+          "model",
+          "year",
+          "plate"
+        ]
+      },
+      "WorkshopPickListQuantityDto": {
+        "type": "object",
+        "properties": {
+          "picked": {
+            "type": "number"
+          },
+          "required": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "picked",
+          "required"
+        ]
+      },
+      "WorkshopPickListStagingDto": {
+        "type": "object",
+        "properties": {
+          "done": {
+            "type": "number",
+            "description": "Lines already staged or issued."
+          },
+          "total": {
+            "type": "number",
+            "description": "Pickable lines without the cancelled ones."
+          },
+          "started": {
+            "type": "number",
+            "description": "Lines with something in the box, not fully staged yet."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "partial",
+              "ready"
+            ]
+          },
+          "quantity": {
+            "description": "Only for a single pickable line that is staged in part.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickListQuantityDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "started",
+          "state"
+        ]
+      },
+      "WorkshopPickListProgressDto": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "number",
+            "description": "Lines still to do."
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "open",
+          "total"
+        ]
+      },
+      "WorkshopPickListRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ],
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company or person name; null for dealer stock."
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/WorkshopPickListVehicleDto"
+          },
+          "mechanic_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "staging_location_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "box_to_return": {
+            "type": "boolean",
+            "description": "Cancelled or stopped: the box only has to be put back."
+          },
+          "pick_stage": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "RETURN"
+            ],
+            "nullable": true
+          },
+          "pick_approval": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "DECLINED"
+            ],
+            "nullable": true
+          },
+          "staging": {
+            "$ref": "#/components/schemas/WorkshopPickListStagingDto"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/WorkshopPickListProgressDto"
+          }
+        },
+        "required": [
+          "id",
+          "order_number",
+          "status",
+          "priority",
+          "customer_name",
+          "vehicle",
+          "mechanic_name",
+          "scheduled_start_at",
+          "staging_location_id",
+          "box_to_return",
+          "pick_stage",
+          "pick_approval",
+          "staging",
+          "progress"
+        ]
+      },
       "LastOdometerResponseDto": {
         "type": "object",
         "properties": {
@@ -86700,6 +90014,56 @@
           "orderNumber"
         ]
       },
+      "VehicleOpenOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SCHEDULED",
+              "INTAKE",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "INVOICED",
+              "CANCELLED"
+            ]
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "activeSite": {
+            "type": "boolean",
+            "description": "True for an order of the active site."
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "status",
+          "siteName",
+          "activeSite"
+        ]
+      },
+      "VehicleOpenOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenOrderDto"
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ]
+      },
       "WorkshopOrderIntakeChangeDto": {
         "type": "object",
         "properties": {
@@ -86709,7 +90073,10 @@
               "callbackPhone",
               "approvalLimitCents",
               "odometer",
-              "fuelLevel"
+              "fuelLevel",
+              "keyTag",
+              "customer",
+              "vehicle"
             ]
           },
           "before": {
@@ -86768,6 +90135,91 @@
           "data"
         ]
       },
+      "WorkshopOrderHistoryChangeDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "enum": [
+              "status",
+              "appointmentStart",
+              "appointmentEnd",
+              "pickupTime",
+              "mechanic",
+              "reportedIssue",
+              "handover"
+            ]
+          },
+          "before": {
+            "type": "string",
+            "nullable": true,
+            "description": "Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists."
+          },
+          "after": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ]
+      },
+      "WorkshopOrderHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "CHANGED"
+            ]
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "bySystem": {
+            "type": "boolean",
+            "description": "True for a change no person made (job or public link)."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderHistoryChangeDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "kind",
+          "actorName",
+          "bySystem",
+          "changes"
+        ]
+      },
+      "WorkshopOrderHistoryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderHistoryEntryDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkshopOrderVatRatesResponseDto": {
         "type": "object",
         "properties": {
@@ -86816,6 +90268,24 @@
           "reportedIssue": {
             "type": "string"
           },
+          "customerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the customer; refused once signed, sent or invoiced."
+          },
+          "vehicleId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4030: corrects the vehicle; refused once signed, sent or invoiced."
+          },
+          "confirmedOpenOrderIds": {
+            "description": "Open orders of the new vehicle the user was warned about.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           "notes": {
             "type": "string"
           },
@@ -86843,6 +90313,12 @@
             "nullable": true,
             "maxLength": 40,
             "description": "Callback number for this order; null or blank clears it."
+          },
+          "keyTag": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 20,
+            "description": "Key tag number or hook (AUT-4041); null or blank clears it."
           },
           "approvalLimitCents": {
             "type": "number",
@@ -87055,6 +90531,34 @@
           "block"
         ]
       },
+      "WorkshopOrderPartyChangeStatusDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "False for an invoiced, cancelled or stock preparation order: nothing to offer."
+          },
+          "block": {
+            "type": "string",
+            "enum": [
+              "SIGNED",
+              "ESTIMATE_SENT",
+              "INVOICE"
+            ],
+            "nullable": true,
+            "description": "Why customer and vehicle are fixed; null while changeable."
+          },
+          "vehicleBlocked": {
+            "type": "boolean",
+            "description": "Only the vehicle is fixed: the order holds records of that car."
+          }
+        },
+        "required": [
+          "available",
+          "block",
+          "vehicleBlocked"
+        ]
+      },
       "UndoIntakeSlotDto": {
         "type": "object",
         "properties": {
@@ -87089,6 +90593,65 @@
             ]
           }
         }
+      },
+      "CancelWorkshopOrderPreviewAppointmentDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "startAt",
+          "bayName"
+        ]
+      },
+      "CancelWorkshopOrderPreviewEstimateDto": {
+        "type": "object",
+        "properties": {
+          "versionNumber": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SENT",
+              "APPROVED"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "status"
+        ]
+      },
+      "CancelWorkshopOrderPreviewReservedPartDto": {
+        "type": "object",
+        "properties": {
+          "lineItemId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineItemId",
+          "description",
+          "quantity",
+          "unit"
+        ]
       },
       "CancelWorkshopOrderPreviewLocationDto": {
         "type": "object",
@@ -87186,7 +90749,8 @@
         "properties": {
           "email": {
             "type": "string",
-            "description": "Address the confirmation was sent to."
+            "nullable": true,
+            "description": "Address the cancellation can be mailed to; null when the customer has to be called."
           }
         },
         "required": [
@@ -87196,6 +90760,27 @@
       "CancelWorkshopOrderPreviewResponseDto": {
         "type": "object",
         "properties": {
+          "appointment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewAppointmentDto"
+              }
+            ]
+          },
+          "estimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewEstimateDto"
+            }
+          },
+          "reservedParts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewReservedPartDto"
+            }
+          },
           "stagedParts": {
             "type": "array",
             "items": {
@@ -87204,7 +90789,7 @@
           },
           "customerNotice": {
             "nullable": true,
-            "description": "Set when the order has a confirmed online booking and a future appointment.",
+            "description": "Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer.",
             "type": "object",
             "allOf": [
               {
@@ -87223,6 +90808,9 @@
           }
         },
         "required": [
+          "appointment",
+          "estimates",
+          "reservedParts",
           "stagedParts",
           "customerNotice",
           "trackedMinutes",
@@ -87249,6 +90837,21 @@
       "CancelWorkshopOrderDto": {
         "type": "object",
         "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER_CANCELLED",
+              "NO_SHOW",
+              "DUPLICATE",
+              "OTHER"
+            ],
+            "description": "Why the order is cancelled (AUT-4028)."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Free text added to the reason; stays internal."
+          },
           "returnLocationId": {
             "type": "string",
             "format": "uuid",
@@ -87263,14 +90866,83 @@
           },
           "notifyCustomer": {
             "type": "boolean",
-            "description": "Email the cancellation to the customer whose online booking was confirmed (AUT-3784). Refused with 422 when that mail cannot be written."
+            "description": "Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written."
           },
           "customerMessage": {
             "type": "string",
             "maxLength": 500,
             "description": "Staff message added to the cancellation email."
           }
-        }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "ReopenWorkshopOrderPartConflictDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Quantity that could not be reserved again."
+          }
+        },
+        "required": [
+          "description",
+          "quantity"
+        ]
+      },
+      "ReopenWorkshopOrderConflictsDto": {
+        "type": "object",
+        "properties": {
+          "bayName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bay that is taken meanwhile; the order came back without it."
+          },
+          "appointmentPast": {
+            "type": "boolean",
+            "description": "The appointment time has already passed."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReopenWorkshopOrderPartConflictDto"
+            }
+          },
+          "estimateWithdrawn": {
+            "type": "boolean",
+            "description": "Sent estimates stay expired and must be sent again."
+          },
+          "customerNotified": {
+            "type": "boolean",
+            "description": "The customer had been emailed about the cancellation."
+          }
+        },
+        "required": [
+          "bayName",
+          "appointmentPast",
+          "parts",
+          "estimateWithdrawn",
+          "customerNotified"
+        ]
+      },
+      "ReopenWorkshopOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/WorkshopOrderResponseDto"
+          },
+          "conflicts": {
+            "$ref": "#/components/schemas/ReopenWorkshopOrderConflictsDto"
+          }
+        },
+        "required": [
+          "order",
+          "conflicts"
+        ]
       },
       "AbortWorkshopOrderDto": {
         "type": "object",
@@ -87523,6 +91195,14 @@
           "orderNumber": {
             "type": "string"
           },
+          "vehicleName": {
+            "type": "string",
+            "description": "Make and model, empty when unknown."
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
           "taskId": {
             "type": "string"
           },
@@ -87558,12 +91238,23 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the request was cancelled (CANCELLED rows only)."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SERVICE_ADVISOR",
+              "MECHANIC"
+            ],
+            "nullable": true,
+            "description": "Who wrote the part (open rows only)."
           }
         },
         "required": [
           "lineItemId",
           "orderId",
           "orderNumber",
+          "vehicleName",
+          "plate",
           "taskId",
           "taskTitle",
           "itemNo",
@@ -87572,7 +91263,8 @@
           "mechanicName",
           "requestedAt",
           "status",
-          "cancelledAt"
+          "cancelledAt",
+          "source"
         ]
       },
       "WorkshopPartRequestListDto": {
@@ -87599,6 +91291,18 @@
         },
         "required": [
           "catalogItemId"
+        ]
+      },
+      "SetWorkshopPartPickExclusionDto": {
+        "type": "object",
+        "properties": {
+          "excluded": {
+            "type": "boolean",
+            "description": "true: external part or cost line, not picked; false: undo"
+          }
+        },
+        "required": [
+          "excluded"
         ]
       },
       "AddWorkshopCoreLineDto": {
@@ -87678,6 +91382,66 @@
           "stillNeeded"
         ]
       },
+      "WorkshopStagedBoxDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "toteCode": {
+            "type": "string"
+          },
+          "toteName": {
+            "type": "string"
+          },
+          "mechanicName": {
+            "type": "string",
+            "nullable": true
+          },
+          "stagedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Last booking of parts into the box."
+          },
+          "stagedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Standing for more than two days."
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "toteCode",
+          "toteName",
+          "mechanicName",
+          "stagedAt",
+          "stagedByName",
+          "overdue"
+        ]
+      },
+      "WorkshopStagedBoxesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopStagedBoxDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "WorkshopPickShortagesResponseDto": {
         "type": "object",
         "properties": {
@@ -87704,11 +91468,19 @@
           "number": {
             "type": "string",
             "example": "PO-2026-0007"
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "example": "2026-12-22",
+            "description": "Expected delivery day of the purchase order."
           }
         },
         "required": [
           "id",
-          "number"
+          "number",
+          "expectedDeliveryDate"
         ]
       },
       "WorkshopPickAvailabilityLocationDto": {
@@ -87737,6 +91509,46 @@
           "code",
           "name",
           "parentName"
+        ]
+      },
+      "WorkshopPickAvailabilityBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "example": "A-01"
+          },
+          "name": {
+            "type": "string",
+            "example": "Regal A, Fach 01"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name of the parent location (warehouse or shelf)."
+          },
+          "planned": {
+            "type": "string",
+            "example": "1",
+            "description": "Taken from this bin when the pick names none."
+          },
+          "available": {
+            "type": "string",
+            "example": "3",
+            "description": "The most the line can take from this bin."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "planned",
+          "available"
         ]
       },
       "WorkshopPickAvailabilityLineDto": {
@@ -87769,7 +91581,12 @@
           "ordered": {
             "type": "string",
             "example": "4",
-            "description": "Quantity bound to an open requisition or purchase order. Not pickable until released (AUT-2762)."
+            "description": "Quantity bound to an open requisition or purchase order, without delivered pieces. Not pickable until released (AUT-2762)."
+          },
+          "requested": {
+            "type": "string",
+            "example": "1",
+            "description": "Part of `ordered` not ordered yet: only requisitioned or on a draft purchase order."
           },
           "releasable": {
             "type": "string",
@@ -87778,7 +91595,7 @@
           },
           "purchaseOrder": {
             "nullable": true,
-            "description": "Purchase order carrying the ordered quantity; null while only requisitioned.",
+            "description": "Sent purchase order carrying the ordered quantity; null while nothing has been sent.",
             "type": "object",
             "allOf": [
               {
@@ -87795,6 +91612,13 @@
                 "$ref": "#/components/schemas/WorkshopPickAvailabilityLocationDto"
               }
             ]
+          },
+          "bins": {
+            "description": "Bins the line can be picked from; those with a planned quantity first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPickAvailabilityBinDto"
+            }
           }
         },
         "required": [
@@ -87804,9 +91628,11 @@
           "reserved",
           "available",
           "ordered",
+          "requested",
           "releasable",
           "purchaseOrder",
-          "location"
+          "location",
+          "bins"
         ]
       },
       "WorkshopPickAvailabilityResponseDto": {
@@ -87821,6 +91647,131 @@
         },
         "required": [
           "lines"
+        ]
+      },
+      "CatalogPartSupersededByDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "quantityOnHand": {
+            "type": "number",
+            "description": "Stock of the successor at the active site"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "supplierPartNumber",
+          "quantityOnHand"
+        ]
+      },
+      "CatalogPartSearchItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
+          },
+          "supplierPartNumber": {
+            "type": "string"
+          },
+          "oemNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantityOnHand": {
+            "type": "number"
+          },
+          "quantityFree": {
+            "type": "number",
+            "description": "Unreserved stock in the bins of the active site (AUT-4057)."
+          },
+          "binLocation": {
+            "type": "string",
+            "nullable": true
+          },
+          "costPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "retailPrice": {
+            "type": "number",
+            "nullable": true
+          },
+          "discontinued": {
+            "type": "boolean",
+            "description": "Deactivated stock item with stock left (AUT-3143)"
+          },
+          "supersededBy": {
+            "description": "Last part of the supersession chain of a superseded stock item (AUT-4058)",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CatalogPartSupersededByDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "catalogItemId",
+          "supplierPartNumber",
+          "oemNumber",
+          "description",
+          "brand",
+          "quantityOnHand",
+          "quantityFree",
+          "binLocation",
+          "costPrice",
+          "retailPrice"
+        ]
+      },
+      "WorkshopPartSuccessorDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The superseded stock item on the order"
+          },
+          "successor": {
+            "$ref": "#/components/schemas/CatalogPartSearchItemDto"
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "successor"
+        ]
+      },
+      "WorkshopPartSuccessorsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPartSuccessorDto"
+            }
+          }
+        },
+        "required": [
+          "data"
         ]
       },
       "ReleaseOrderedPickLineResponseDto": {
@@ -87839,6 +91790,93 @@
         "required": [
           "lineId",
           "released"
+        ]
+      },
+      "ReportPickNotFoundDto": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the picker looked into."
+          },
+          "countedQuantity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "How many are really there."
+          }
+        },
+        "required": [
+          "locationId",
+          "countedQuantity"
+        ]
+      },
+      "PickNotFoundBinDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "available": {
+            "type": "string",
+            "example": "2"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "parentName",
+          "available"
+        ]
+      },
+      "PickNotFoundResponseDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedQuantity": {
+            "type": "string",
+            "example": "3",
+            "description": "On-hand quantity of the bin at the time of the report."
+          },
+          "countNumber": {
+            "type": "string",
+            "example": "INV-2026-0007",
+            "description": "Stock count that holds the bin for a recount."
+          },
+          "otherBins": {
+            "description": "Other bins of the site with free stock of the article.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickNotFoundBinDto"
+            }
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "locationId",
+          "expectedQuantity",
+          "countNumber",
+          "otherBins"
         ]
       },
       "WorkshopStagingToteDto": {
@@ -87886,6 +91924,39 @@
           "suggestedLocationId"
         ]
       },
+      "WorkshopPickScanPartDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "brand"
+        ]
+      },
+      "WorkshopPickScanCodeResponseDto": {
+        "type": "object",
+        "properties": {
+          "part": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPickScanPartDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "part"
+        ]
+      },
       "PickWorkshopPartsLineDto": {
         "type": "object",
         "properties": {
@@ -87901,7 +91972,8 @@
           },
           "sourceLocationId": {
             "type": "string",
-            "format": "uuid"
+            "format": "uuid",
+            "description": "Storage bin to take this quantity from; one line may be listed once per bin. Without it the bin is chosen by the server."
           }
         },
         "required": [
@@ -88004,6 +92076,90 @@
           "movedLines"
         ]
       },
+      "ReorderWorkshopTasksDto": {
+        "type": "object",
+        "properties": {
+          "taskIds": {
+            "description": "All task ids of the order in their new order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "taskIds"
+        ]
+      },
+      "ReorderWorkshopTaskLinesDto": {
+        "type": "object",
+        "properties": {
+          "lineIds": {
+            "description": "All line ids of the task in their new order; cancelled lines may be left out.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "lineIds"
+        ]
+      },
+      "SetWorkshopLineFreeOfChargeDto": {
+        "type": "object",
+        "properties": {
+          "freeOfCharge": {
+            "type": "boolean",
+            "description": "true gives the line away: price 0, no discount. false takes the mark off; a price of 0 then counts as missing."
+          }
+        },
+        "required": [
+          "freeOfCharge"
+        ]
+      },
+      "ConfirmWorkshopLineFitmentDto": {
+        "type": "object",
+        "properties": {
+          "itemNo": {
+            "type": "string",
+            "description": "Part number the user saw; refused when it changed meanwhile."
+          }
+        },
+        "required": [
+          "itemNo"
+        ]
+      },
+      "WorkshopPriceDecisionDto": {
+        "type": "object",
+        "properties": {
+          "choice": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "KEEP"
+            ]
+          },
+          "recalculateManual": {
+            "type": "boolean",
+            "description": "With NEW: also recalculate the prices entered by hand."
+          },
+          "state": {
+            "type": "string",
+            "description": "State returned by the preview. When the task or a new price changed since, nothing is saved: 409 WORKSHOP_PAYER_CHANGE_STALE."
+          },
+          "changeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id chosen by the client, to undo this change."
+          }
+        },
+        "required": [
+          "choice",
+          "state",
+          "changeId"
+        ]
+      },
       "SafetyDefectAnswerDto": {
         "type": "object",
         "properties": {
@@ -88027,6 +92183,10 @@
             "type": "string",
             "nullable": true,
             "description": "The notes the edit started from (AUT-4382). When the stored notes differ from both this and mechanicNotes, nothing is saved: 409 WORKSHOP_TASK_NOTES_STALE. Omit to overwrite."
+          },
+          "isMandatory": {
+            "type": "boolean",
+            "description": "AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own."
           },
           "mechanicId": {
             "type": "string",
@@ -88056,6 +92216,14 @@
             "nullable": true,
             "description": "AUT-4587: payer of the warranty or goodwill lines of this task; null = the proposal."
           },
+          "priceDecision": {
+            "description": "AUT-4749: with a changed cost bearer or payer: take over the new prices or keep the old ones. Without it, parts keep their price and labor follows the payer.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopPriceDecisionDto"
+              }
+            ]
+          },
           "estimateOverrideReason": {
             "type": "string",
             "maxLength": 500,
@@ -88078,6 +92246,139 @@
             "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
           }
         }
+      },
+      "PreviewWorkshopPayerChangeDto": {
+        "type": "object",
+        "properties": {
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "WARRANTY",
+              "GOODWILL",
+              "INTERNAL"
+            ]
+          },
+          "payerCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        }
+      },
+      "WorkshopUnresolvedPriceLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "lineId",
+          "description",
+          "unitPrice"
+        ]
+      },
+      "WorkshopPayerPriceLineDto": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "Entered by hand: stays unless asked."
+          },
+          "oldUnitPrice": {
+            "type": "string"
+          },
+          "newUnitPrice": {
+            "type": "string"
+          },
+          "oldDiscountPercent": {
+            "type": "string",
+            "nullable": true
+          },
+          "newDiscountPercent": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "lineId",
+          "itemNo",
+          "description",
+          "manual",
+          "oldUnitPrice",
+          "newUnitPrice",
+          "oldDiscountPercent",
+          "newDiscountPercent"
+        ]
+      },
+      "WorkshopPayerChangePreviewDto": {
+        "type": "object",
+        "properties": {
+          "unresolved": {
+            "description": "Labor at a payer rate with no customer price to go back to: it keeps its rate.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopUnresolvedPriceLineDto"
+            }
+          },
+          "state": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopPayerPriceLineDto"
+            }
+          },
+          "oldTotal": {
+            "type": "string",
+            "description": "Net of the task now."
+          },
+          "newTotal": {
+            "type": "string",
+            "description": "Net of the task with the new prices."
+          },
+          "newTotalWithManual": {
+            "type": "string",
+            "description": "Net when hand-entered prices are recalculated."
+          }
+        },
+        "required": [
+          "unresolved",
+          "state",
+          "lines",
+          "oldTotal",
+          "newTotal",
+          "newTotalWithManual"
+        ]
+      },
+      "UndoWorkshopPayerChangeDto": {
+        "type": "object",
+        "properties": {
+          "changeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "changeId"
+        ]
       },
       "LaborPauseReason": {
         "type": "string",
@@ -88260,6 +92561,11 @@
             "format": "uuid",
             "description": "Existing line id for in-place update; omit to insert."
           },
+          "clientKey": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Caller key of a new line: it becomes the line id, so sending the line again updates it instead of adding another."
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -88344,6 +92650,10 @@
           "isFixedPrice": {
             "type": "boolean",
             "description": "LABOR line at a fixed price: unitPrice is the fixed price and standardAw the hours of one unit. Omit to keep it."
+          },
+          "isFreeOfCharge": {
+            "type": "boolean",
+            "description": "New LABOR or PART line given away on purpose; only with a price of 0. Saved lines use the free-of-charge route."
           },
           "catalogItemId": {
             "type": "string",
@@ -89818,6 +94128,11 @@
             "type": "string",
             "nullable": true
           },
+          "approved_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross of the approved part when tasks were declined."
+          },
           "snapshot_sha256": {
             "type": "string",
             "nullable": true
@@ -90219,6 +94534,32 @@
           "data"
         ]
       },
+      "WorkshopEstimateTaskChoiceDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Position of the task in the sent estimate."
+          },
+          "title": {
+            "type": "string"
+          },
+          "mandatory": {
+            "type": "boolean",
+            "description": "The customer cannot decline the task on its own."
+          },
+          "declined": {
+            "type": "boolean",
+            "description": "Declined in a partial approval."
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "mandatory",
+          "declined"
+        ]
+      },
       "WorkshopEstimateDocumentDto": {
         "type": "object",
         "properties": {
@@ -90516,6 +94857,11 @@
             "type": "string",
             "nullable": true
           },
+          "approved_total_gross": {
+            "type": "string",
+            "nullable": true,
+            "description": "Gross of the approved part when tasks were declined."
+          },
           "snapshot_sha256": {
             "type": "string",
             "nullable": true
@@ -90570,6 +94916,13 @@
               }
             ]
           },
+          "tasks": {
+            "description": "Tasks of the sent version; empty for drafts.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopEstimateTaskChoiceDto"
+            }
+          },
           "estimate_id": {
             "type": "string"
           },
@@ -90618,6 +94971,7 @@
           "approval",
           "customer_questions",
           "revoked_approvals",
+          "tasks",
           "estimate_id",
           "estimate_number",
           "workshop_order_id"
@@ -91090,6 +95444,42 @@
           "customerHasEmail"
         ]
       },
+      "WorkshopEstimateSelectionDto": {
+        "type": "object",
+        "properties": {
+          "declined_task_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "declined_task_keys"
+        ]
+      },
+      "WorkshopEstimateSelectionQuoteDto": {
+        "type": "object",
+        "properties": {
+          "total_net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "total_net",
+          "total_tax",
+          "total_gross"
+        ]
+      },
       "RecordWorkshopEstimateDecisionDto": {
         "type": "object",
         "properties": {
@@ -91109,10 +95499,17 @@
             ],
             "description": "How the customer answered the workshop. The customer link is not a channel here."
           },
+          "declined_task_keys": {
+            "description": "Keys of the optional tasks the customer declined while approving the rest. Only with APPROVED.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "amount_quoted_gross": {
             "type": "string",
             "example": "192.00",
-            "description": "Gross amount the customer was quoted. It must equal the gross total of the sent version."
+            "description": "Gross amount the customer was quoted. It must equal the gross total of the sent version, or of the selection when tasks are declined."
           },
           "note": {
             "type": "string",
@@ -91382,6 +95779,40 @@
         "required": [
           "mode",
           "total_gross"
+        ]
+      },
+      "WorkshopDeclinedWorkDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "declined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gross": {
+            "type": "string",
+            "example": "240.00",
+            "description": "Gross as recommended."
+          },
+          "estimate_number": {
+            "type": "string"
+          },
+          "workshop_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "declined_at",
+          "gross",
+          "estimate_number",
+          "workshop_order_id",
+          "order_number"
         ]
       },
       "WorkshopResumeWaitingTasksResponseDto": {
@@ -91695,6 +96126,223 @@
           "orderId"
         ]
       },
+      "VehicleDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "REPORT",
+              "INSURANCE",
+              "PHOTO",
+              "OTHER"
+            ]
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deletedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null for a file added at the vehicle itself."
+          },
+          "workshopOrderNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "previousHolder": {
+            "type": "boolean",
+            "description": "Added while someone else held the vehicle; may name the previous holder."
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "uploadedAt",
+          "uploadedBy",
+          "deletedAt",
+          "deletedBy",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "previousHolder"
+        ]
+      },
+      "WorkshopOrderPhotoDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "CHECK_IN",
+              "TASK"
+            ]
+          },
+          "taskTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "workshopOrderNumber": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "taskTitle",
+          "workshopOrderId",
+          "workshopOrderNumber",
+          "mimeType",
+          "uploadedAt",
+          "uploadedBy"
+        ]
+      },
+      "WorkshopOrderDocumentsDto": {
+        "type": "object",
+        "properties": {
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleDocumentDto"
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopOrderPhotoDto"
+            }
+          }
+        },
+        "required": [
+          "documents",
+          "photos"
+        ]
+      },
+      "SetVehicleDocumentCategoryDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "REPORT",
+              "INSURANCE",
+              "PHOTO",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "category"
+        ]
+      },
+      "WorkshopRescheduleNoticeStatusDto": {
+        "type": "object",
+        "properties": {
+          "pending": {
+            "type": "boolean"
+          },
+          "previousStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "emailBlock": {
+            "type": "string",
+            "enum": [
+              "NO_CUSTOMER",
+              "NO_CONSENT",
+              "CONSENT_WITHDRAWN",
+              "PROCESSING_RESTRICTED",
+              "NO_ADDRESS",
+              "INVALID_ADDRESS",
+              "VEHICLE_INCOMPLETE",
+              "WORKSHOP_INCOMPLETE"
+            ],
+            "nullable": true,
+            "description": "Why no email can be sent; null when it can."
+          }
+        },
+        "required": [
+          "pending"
+        ]
+      },
+      "WorkshopAppointmentMailPreviewDto": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true,
+            "description": "The mail text as it will be sent; null when no mail can be built."
+          }
+        },
+        "required": [
+          "subject",
+          "text"
+        ]
+      },
       "RecordRescheduleNoticeDto": {
         "type": "object",
         "properties": {
@@ -91710,6 +96358,44 @@
         },
         "required": [
           "decision"
+        ]
+      },
+      "PreviewAppointmentConfirmationDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "startAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bringAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "customerWaits": {
+            "type": "boolean"
+          },
+          "keyDrop": {
+            "type": "boolean"
+          },
+          "pickupPromisedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reportedIssue": {
+            "type": "string"
+          },
+          "appointmentTypeId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt"
         ]
       },
       "WorkshopAppointmentConfirmationDto": {
@@ -91798,6 +96484,9 @@
           "key_count": {
             "type": "number"
           },
+          "key_tag": {
+            "type": "string"
+          },
           "warning_lights": {
             "type": "array",
             "items": {
@@ -91878,6 +96567,7 @@
           "damage_markers_json",
           "items_left",
           "key_count",
+          "key_tag",
           "warning_lights",
           "odometer",
           "fuel_level",
@@ -92007,6 +96697,12 @@
             "minimum": 0,
             "maximum": 10,
             "nullable": false
+          },
+          "key_tag": {
+            "type": "string",
+            "maxLength": 20,
+            "nullable": false,
+            "description": "Key tag number or hook (AUT-4041); '' clears it."
           },
           "warning_lights": {
             "nullable": false,
@@ -93002,6 +97698,64 @@
           "createdAt"
         ]
       },
+      "LoanerDamageOrderDto": {
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The returned booking whose new damages the order repairs."
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "costBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "INSURANCE",
+              "COMPANY"
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "orderId",
+          "costBearer"
+        ]
+      },
+      "LoanerDamageWriteResponseDto": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "number",
+            "description": "Number of damages updated."
+          }
+        },
+        "required": [
+          "updated"
+        ]
+      },
+      "LoanerDamageRepairDto": {
+        "type": "object",
+        "properties": {
+          "damageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "release": {
+            "type": "boolean",
+            "description": "Also set a vehicle that is in the workshop free again."
+          }
+        },
+        "required": [
+          "damageIds"
+        ]
+      },
       "LoanerPickerlDto": {
         "type": "object",
         "properties": {
@@ -93018,6 +97772,27 @@
         "required": [
           "dueMonth",
           "latestValidUntil"
+        ]
+      },
+      "LoanerOpenOrderPeriodDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Missing: no known end."
+          }
+        },
+        "required": [
+          "orderNumber",
+          "from"
         ]
       },
       "LoanerVehicleResponseDto": {
@@ -93078,6 +97853,17 @@
           "prepareAfterReturn": {
             "type": "boolean"
           },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car right now (fleet list)."
+          },
+          "openOrderPeriods": {
+            "description": "Times open workshop orders keep the car (fleet list).",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoanerOpenOrderPeriodDto"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -93110,6 +97896,10 @@
           },
           "available": {
             "type": "boolean"
+          },
+          "openOrderNumber": {
+            "type": "string",
+            "description": "Open workshop order that keeps the car in the period."
           }
         },
         "required": [
@@ -93191,6 +97981,10 @@
           },
           "note": {
             "type": "string"
+          },
+          "repairOrderId": {
+            "type": "string",
+            "nullable": true
           },
           "hasPhoto": {
             "type": "boolean",
@@ -98114,7 +102908,11 @@
           "open_amount": {
             "type": "string",
             "nullable": true,
-            "description": "Still open on the invoice; null for a draft."
+            "description": "Still open on the invoice; null for a draft or while the loan amount is missing."
+          },
+          "loan_amount_missing": {
+            "type": "boolean",
+            "description": "The recorded loan of the trade-in car has no amount yet."
           },
           "trade_in": {
             "nullable": true,
@@ -98137,6 +102935,7 @@
           "blocked_code",
           "invoice_number",
           "open_amount",
+          "loan_amount_missing",
           "trade_in",
           "revaluations"
         ]
@@ -100432,6 +105231,14 @@
             "nullable": true,
             "description": "Payer. Omitted: the valid payer of the vehicle, else the customer default bill-to; null: no bill-to."
           },
+          "defaultCostBearer": {
+            "description": "Who pays new tasks of the order. Other than CUSTOMER needs split invoicing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
           "scheduledStartAt": {
             "type": "string"
           },
@@ -100778,6 +105585,30 @@
           "netAmount"
         ]
       },
+      "WarrantyClaimInvoiceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "description": "Invoice number, or the draft number until it is issued"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status"
+        ]
+      },
       "WarrantyClaimResponseDto": {
         "type": "object",
         "properties": {
@@ -100892,6 +105723,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/WarrantyClaimLineResponseDto"
+            }
+          },
+          "invoices": {
+            "description": "AUT-4228: invoices whose lines carry this claim",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimInvoiceResponseDto"
             }
           }
         },
@@ -102332,6 +107170,18 @@
           "blocksCompletion": {
             "type": "boolean",
             "description": "True while this part line is not yet issued and blocks completing the task."
+          },
+          "unit": {
+            "type": "string",
+            "description": "Unit of the linked catalog item."
+          },
+          "stagedQty": {
+            "type": "number",
+            "description": "Quantity lying ready in the job tote, when above zero."
+          },
+          "consumedQty": {
+            "type": "number",
+            "description": "Quantity already issued, when above zero."
           }
         },
         "required": [
@@ -104869,6 +109719,328 @@
           "state"
         ]
       },
+      "SupplierEInvoiceUploaderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "SupplierEInvoiceFactsDto": {
+        "type": "object",
+        "properties": {
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "issueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-15"
+          },
+          "typeCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "380"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR"
+          },
+          "guidelineId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerTaxNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "buyerVatId": {
+            "type": "string",
+            "nullable": true
+          },
+          "grandTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          }
+        },
+        "required": [
+          "invoiceNumber",
+          "issueDate",
+          "typeCode",
+          "currency",
+          "guidelineId",
+          "sellerName",
+          "sellerVatId",
+          "sellerTaxNumber",
+          "buyerName",
+          "buyerVatId",
+          "grandTotal"
+        ]
+      },
+      "SupplierEInvoiceFindingDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "AMBIGUOUS_PAYLOAD",
+              "INVOICE_NUMBER_MISSING",
+              "PDF_UNREADABLE",
+              "RECIPIENT_MISMATCH",
+              "REFERENCE_CONFLICT",
+              "RULE_FAILED",
+              "UNSUPPORTED_PROFILE",
+              "XML_DECLARATION_FORBIDDEN",
+              "XML_ENCODING_UNSUPPORTED",
+              "XML_MALFORMED",
+              "XML_TOO_LARGE"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ]
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "Rule of the validator, for RULE_FAILED."
+          },
+          "receiptId": {
+            "type": "string",
+            "description": "The earlier receipt, for REFERENCE_CONFLICT."
+          }
+        },
+        "required": [
+          "code",
+          "severity"
+        ]
+      },
+      "SupplierEInvoiceValidationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "ACCEPT",
+              "REJECT"
+            ]
+          },
+          "profileCode": {
+            "type": "string"
+          },
+          "profileVersion": {
+            "type": "string"
+          },
+          "toolVersion": {
+            "type": "string"
+          },
+          "bundleVersion": {
+            "type": "string"
+          },
+          "bundleSha256": {
+            "type": "string"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "reportSha256": {
+            "type": "string"
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "checkedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "profileCode",
+          "profileVersion",
+          "toolVersion",
+          "bundleVersion",
+          "bundleSha256",
+          "contentSha256",
+          "reportSha256",
+          "ruleIds",
+          "checkedAt"
+        ]
+      },
+      "SupplierEInvoiceReceiptDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_PENDING",
+              "VALID",
+              "NEEDS_REVIEW",
+              "NO_E_INVOICE"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "UPLOAD"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "application/pdf",
+              "application/xml"
+            ]
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "type": "string"
+          },
+          "uploadedBy": {
+            "$ref": "#/components/schemas/SupplierEInvoiceUploaderDto"
+          },
+          "hasXml": {
+            "type": "boolean",
+            "description": "False for a PDF without an invoice inside."
+          },
+          "syntax": {
+            "type": "string",
+            "enum": [
+              "CII",
+              "UBL"
+            ],
+            "nullable": true
+          },
+          "profileCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "profileVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "facts": {
+            "$ref": "#/components/schemas/SupplierEInvoiceFactsDto"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceFindingDto"
+            }
+          },
+          "validations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceValidationDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "status",
+          "source",
+          "filename",
+          "mediaType",
+          "sizeBytes",
+          "sha256",
+          "uploadedAt",
+          "uploadedBy",
+          "hasXml",
+          "syntax",
+          "profileCode",
+          "profileVersion",
+          "facts",
+          "findings",
+          "validations"
+        ]
+      },
+      "SupplierEInvoiceUploadResultDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "RECEIVED",
+              "DUPLICATE",
+              "REJECTED"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "Why the file was not received."
+          },
+          "receipt": {
+            "$ref": "#/components/schemas/SupplierEInvoiceReceiptDto"
+          }
+        },
+        "required": [
+          "filename",
+          "outcome"
+        ]
+      },
+      "SupplierEInvoiceUploadResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceUploadResultDto"
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
       "LaborOperationSearchItemDto": {
         "type": "object",
         "properties": {
@@ -107226,66 +112398,6 @@
           "standardHours",
           "hourlyRate",
           "categoryName"
-        ]
-      },
-      "CatalogPartSearchItemDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "catalogItemId": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Stock item id when the hit is a stock item; null for a master-part hit (free text when added)."
-          },
-          "supplierPartNumber": {
-            "type": "string"
-          },
-          "oemNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "description": {
-            "type": "string"
-          },
-          "brand": {
-            "type": "string",
-            "nullable": true
-          },
-          "quantityOnHand": {
-            "type": "number"
-          },
-          "binLocation": {
-            "type": "string",
-            "nullable": true
-          },
-          "costPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "retailPrice": {
-            "type": "number",
-            "nullable": true
-          },
-          "discontinued": {
-            "type": "boolean",
-            "description": "Deactivated stock item with stock left (AUT-3143)"
-          }
-        },
-        "required": [
-          "id",
-          "catalogItemId",
-          "supplierPartNumber",
-          "oemNumber",
-          "description",
-          "brand",
-          "quantityOnHand",
-          "binLocation",
-          "costPrice",
-          "retailPrice"
         ]
       },
       "CatalogSearchMetaDto": {
@@ -113979,13 +119091,20 @@
             "items": {
               "$ref": "#/components/schemas/LeavePreviewPartDto"
             }
+          },
+          "missingHolidayYear": {
+            "type": "number",
+            "nullable": true,
+            "description": "First year of the range without any holiday at the charged site: holidays then count as leave.",
+            "example": null
           }
         },
         "required": [
           "workdays",
           "minutesCharged",
           "bookable",
-          "parts"
+          "parts",
+          "missingHolidayYear"
         ]
       },
       "LeavePlannedOrderDto": {
@@ -117999,6 +123118,9 @@
           "publicApiWriteEnabled": {
             "type": "boolean"
           },
+          "counterCollectiveBillingEnabled": {
+            "type": "boolean"
+          },
           "memberCount": {
             "type": "number"
           },
@@ -118025,6 +123147,7 @@
           "isActive",
           "customFieldsEnabled",
           "publicApiWriteEnabled",
+          "counterCollectiveBillingEnabled",
           "memberCount",
           "onboarding",
           "hasOwner",
@@ -118184,6 +123307,9 @@
             "type": "boolean"
           },
           "publicApiWriteEnabled": {
+            "type": "boolean"
+          },
+          "counterCollectiveBillingEnabled": {
             "type": "boolean"
           }
         }
@@ -121488,6 +126614,21 @@
             "type": "string",
             "nullable": true
           },
+          "actorName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staff member who recorded the event."
+          },
+          "fromPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set left, e.g. \"RL-A · V-1\"."
+          },
+          "toPlace": {
+            "type": "string",
+            "nullable": true,
+            "description": "Rack and Fach the set reached, or where it was inspected."
+          },
           "previousOwnerName": {
             "type": "string",
             "description": "OWNER_CHANGED only; omitted without customer.read."
@@ -122029,6 +127170,12 @@
             "format": "date-time",
             "description": "When the season-swap reminder was last mailed (AUT-2100)."
           },
+          "customerInformedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the customer was last told that the tyres need replacing (AUT-4196)."
+          },
           "binLabel": {
             "type": "string",
             "nullable": true
@@ -122042,6 +127189,17 @@
           "storageFeeOpen": {
             "type": "boolean",
             "description": "A fee billed now is due: for the current stay of a stored set, else for a check-in today."
+          },
+          "preparedSince": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The wheels of this stored set have stood at the staging place since then (AUT-4198)."
+          },
+          "returnedToShelfAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Set detail only: when the wheels were last put back on the shelf."
           },
           "events": {
             "type": "array",
@@ -122307,6 +127465,17 @@
           "setLabel": {
             "type": "string"
           },
+          "setNumber": {
+            "type": "string",
+            "example": "TS-000036"
+          },
+          "sizes": {
+            "description": "Tyre sizes of the set; two for mixed fitment (front first), empty when unknown.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "season": {
             "allOf": [
               {
@@ -122359,6 +127528,15 @@
             "type": "string",
             "nullable": true,
             "description": "Send back as expectedPreparedAt when unticking."
+          },
+          "occasion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reported issue and planned tasks of the appointment."
+          },
+          "maybe": {
+            "type": "boolean",
+            "description": "Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them."
           }
         },
         "required": [
@@ -122367,12 +127545,68 @@
           "scheduledStartAt",
           "tyreSetId",
           "setLabel",
+          "setNumber",
+          "sizes",
           "season",
           "dotWarning",
           "setSource",
           "needsSetChoice",
           "setAssignable",
-          "prepared"
+          "prepared",
+          "occasion",
+          "maybe"
+        ]
+      },
+      "TyreShelfReturnDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "setLabel": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "preparedAt": {
+            "type": "string",
+            "description": "Send back as expectedPreparedAt when done."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CANCELLED",
+              "MOVED",
+              "FINISHED"
+            ]
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "workshopOrderId",
+          "orderNumber",
+          "plate",
+          "setLabel",
+          "locationCode",
+          "binLabel",
+          "preparedAt",
+          "reason"
         ]
       },
       "TyrePrepareListResponseDto": {
@@ -122397,13 +127631,81 @@
             "items": {
               "$ref": "#/components/schemas/TyrePrepareItemDto"
             }
+          },
+          "returns": {
+            "description": "Prepared wheels to put back, independent of the target day.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreShelfReturnDto"
+            }
           }
         },
         "required": [
           "targetDate",
           "leadWorkingDays",
           "state",
-          "items"
+          "items",
+          "returns"
+        ]
+      },
+      "TyreSetElsewhereRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetStatus"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "siteName",
+          "status",
+          "locationCode",
+          "binLabel"
+        ]
+      },
+      "TyreSetElsewhereResponseDto": {
+        "type": "object",
+        "properties": {
+          "activeSiteName": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "description": "All matches; `data` holds the first few."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetElsewhereRowDto"
+            }
+          }
+        },
+        "required": [
+          "activeSiteName",
+          "total",
+          "data"
         ]
       },
       "TyreSetSearchHitDto": {
@@ -122441,6 +127743,12 @@
           "binLabel": {
             "type": "string",
             "nullable": true
+          },
+          "preparedSince": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Prepared, so not in its bin at the moment (AUT-4198)."
           }
         },
         "required": [
@@ -122450,7 +127758,8 @@
           "status",
           "vehiclePlate",
           "locationCode",
-          "binLabel"
+          "binLabel",
+          "preparedSince"
         ]
       },
       "TyreSetSearchResponseDto": {
@@ -122736,7 +128045,8 @@
           },
           "tyreCount": {
             "type": "number",
-            "default": 4
+            "default": 4,
+            "description": "With `wheels`: must equal their number, which is also the default."
           },
           "rimType": {
             "allOf": [
@@ -122781,6 +128091,10 @@
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
           },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
+          },
           "weightClass": {
             "type": "string",
             "enum": [
@@ -122798,6 +128112,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -122885,6 +128203,10 @@
             "type": "boolean",
             "description": "Puts the storage fee for the removed set on workshopOrderId (needs a configured fee)."
           },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores the removed set’s `wheels` although one of them has another season than the set."
+          },
           "incomingId": {
             "type": "string"
           },
@@ -122906,6 +128228,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Hands out outgoingId although it belongs to another customer than the order."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -122977,6 +128303,10 @@
       "TyreSetLocationActionDto": {
         "type": "object",
         "properties": {
+          "tyreCount": {
+            "type": "number",
+            "description": "CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels."
+          },
           "locationId": {
             "type": "string"
           },
@@ -123004,6 +128334,10 @@
             "items": {
               "$ref": "#/components/schemas/CreateTyreWheelDto"
             }
+          },
+          "confirmSeasonMismatch": {
+            "type": "boolean",
+            "description": "Stores `wheels` although one of them has another season than the set."
           },
           "weightClass": {
             "type": "string",
@@ -123037,6 +128371,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         }
       },
@@ -124773,6 +130111,121 @@
         },
         "required": [
           "idempotencyKey"
+        ]
+      },
+      "CustomerTransferCandidateDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "outstanding": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "dueDate",
+          "outstanding"
+        ]
+      },
+      "CustomerTransferCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Oldest due date first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerTransferCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "TransferAllocationDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          }
+        },
+        "required": [
+          "invoiceId",
+          "amount"
+        ]
+      },
+      "RecordCustomerTransferDto": {
+        "type": "object",
+        "properties": {
+          "idempotencyKey": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookingDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-14"
+          },
+          "amount": {
+            "type": "string",
+            "example": "60.00",
+            "description": "EUR, up to the open amount."
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "Short reference. No personal data."
+          },
+          "allocations": {
+            "description": "Share per invoice; the shares add up to `amount`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferAllocationDto"
+            }
+          },
+          "confirmWarnings": {
+            "type": "boolean",
+            "description": "Book although the date raised PAYMENT_CONFIRMATION_REQUIRED."
+          }
+        },
+        "required": [
+          "idempotencyKey",
+          "bookingDate",
+          "amount",
+          "reference",
+          "allocations"
+        ]
+      },
+      "CustomerTransferResultDto": {
+        "type": "object",
+        "properties": {
+          "invoiceIds": {
+            "description": "Invoices that got a payment.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "invoiceIds"
         ]
       },
       "RegisterOutageReportDto": {

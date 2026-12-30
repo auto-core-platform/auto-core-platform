@@ -1,7 +1,8 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
+import { invoiceKeys } from './sales'
 import { workshopKeys } from './workshop/keys'
 import type {
   CreateWarrantyClaimPayload,
@@ -18,8 +19,14 @@ export const warrantyClaimKeys = {
   lists: (orderId: string) => [...warrantyClaimKeys.all, 'list', orderId] as const,
   list: (orderId: string, status?: WarrantyClaimStatus) =>
     [...warrantyClaimKeys.lists(orderId), status ?? 'all'] as const,
-  detail: (orderId: string, claimId: string) =>
-    [...warrantyClaimKeys.all, 'detail', orderId, claimId] as const,
+  details: (orderId: string) => [...warrantyClaimKeys.all, 'detail', orderId] as const,
+  detail: (orderId: string, claimId: string) => [...warrantyClaimKeys.details(orderId), claimId] as const,
+}
+
+/** AUT-4228: a claim names its invoices, so billing an order makes its cached claims stale. */
+export function invalidateOrderWarrantyClaims(queryClient: QueryClient, orderId: string) {
+  void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
+  void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.details(orderId) })
 }
 
 const claimsUrl = (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/warranty-claims`
@@ -222,6 +229,8 @@ export function useUpdateWarrantyClaim() {
       payload: UpdateWarrantyClaimPayload
     }) => updateWarrantyClaim(orderId, claimId, payload),
     onSuccess: (claim, { orderId, claimId }) => {
+      // AUT-4228: the invoice shows the claim's manufacturer reference.
+      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claimId), claim)
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
@@ -229,6 +238,7 @@ export function useUpdateWarrantyClaim() {
     // A save that failed may still have been applied, and a timeout does not say whether it was. The
     // claim is read again instead of trusting the cache.
     onError: (_error, { orderId, claimId }) => {
+      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },

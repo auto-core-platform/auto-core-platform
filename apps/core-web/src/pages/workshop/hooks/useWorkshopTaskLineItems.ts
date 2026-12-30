@@ -15,8 +15,18 @@ import type {
 import { getErrorBody, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
+import {
+  addTaskLineConflicts,
+  changedLineValues,
+  clearTaskLineConflicts,
+  removeTaskLineConflicts,
+  sameInput,
+  type LineConflict,
+} from '@/lib/task-line-conflicts'
 import { detectLineEdit, markTaskLineItemEdit, setTaskLineItemError } from '@/lib/task-line-item-errors'
-import { linesToSend, nextSavedLines, type SavedLines } from './rebaseStandardFeeLines'
+import { markPriceEdits, withSavedPrices } from './line-price-edits'
+import { adoptSavedIds, clientKeyFields, isClientTempLineItemId } from './line-client-keys'
+import { linesToSend, nextSavedLines, type FeeField, type SavedLines } from './rebaseStandardFeeLines'
 
 export interface TaskLineItemInput {
   id?: string
@@ -38,14 +48,25 @@ export interface TaskLineItemInput {
   revenueAccountName?: string
   /** Kept on the optimistic row, so a line of another payer is not merged into while it saves. */
   costBearer?: WorkshopTaskLineItem['costBearer']
+  customerSharePct?: number | null
+  bearerEdited?: boolean
+  priceEdited?: boolean
+  discountEdited?: boolean
+  feeEdits?: FeeField[]
   /** Kept on the optimistic row, so a package text line is not flagged while it saves. */
   packageVersionId?: string | null
   taxRate?: number
   taxReason?: string | null
   partExecutionStatus?: string | null
+  /** Part line a core or deposit line hangs on. */
+  linkedLineId?: string | null
   standardTimeSource?: ReplaceWorkshopTaskLineItemPayload['standardTimeSource'] | null
   standardTimeFitmentId?: string | null
   isFixedPrice?: boolean
+  /** AUT-4775: kept on the optimistic row; the server stores them through their own routes. */
+  isFreeOfCharge?: boolean
+  fitmentNotes?: string
+  fitmentConfirmedAt?: string
   lineDiscountPercent?: number
   lineDiscountAmount?: number
   priceSource?: ReplaceWorkshopTaskLineItemPayload['priceSource']
@@ -58,10 +79,19 @@ function deductionUiFields({ deductionReason, revenueAccountName }: TaskLineItem
   return { deductionReason: deductionReason ?? undefined, revenueAccountName }
 }
 
+/** A saved line, or the optimistic row of one that is being saved. */
+export type UiTaskLineItem = WorkshopTaskLineItem & {
+  /** AUT-4062: kept until the save answers, so a following edit sends the payer again. */
+  bearerEdited?: boolean
+  priceEdited?: boolean
+  discountEdited?: boolean
+  feeEdits?: FeeField[]
+}
+
 export function buildUiLineItems(
   taskId: string,
   items: TaskLineItemInput[],
-): WorkshopTaskLineItem[] {
+): UiTaskLineItem[] {
   return items.map((item, index) => ({
     id: item.id ?? `tmp-${taskId}-${index}`,
     type: item.type,
@@ -77,6 +107,11 @@ export function buildUiLineItems(
     catalogItemId: item.catalogItemId ?? null,
     packageVersionId: item.packageVersionId,
     costBearer: item.costBearer,
+    customerSharePct: item.customerSharePct,
+    bearerEdited: item.bearerEdited,
+    priceEdited: item.priceEdited,
+    discountEdited: item.discountEdited,
+    feeEdits: item.feeEdits,
     taxRate: item.taxRate,
     taxReason: item.taxReason,
     standardFeeId: item.standardFeeId ?? undefined,
@@ -85,6 +120,10 @@ export function buildUiLineItems(
     standardTimeSource: item.standardTimeSource ?? null,
     standardTimeFitmentId: item.standardTimeFitmentId ?? null,
     isFixedPrice: item.isFixedPrice,
+    // A typed price takes the mark off, as the server does.
+    isFreeOfCharge: item.unitPrice === 0 ? item.isFreeOfCharge : undefined,
+    fitmentNotes: item.fitmentNotes,
+    fitmentConfirmedAt: item.fitmentConfirmedAt,
     lineDiscountPercent: item.lineDiscountPercent,
     lineDiscountAmount: item.lineDiscountAmount,
     priceSource: item.priceSource,
@@ -94,8 +133,9 @@ export function buildUiLineItems(
   }))
 }
 
-function isClientTempLineItemId(id: string): boolean {
-  return id.startsWith('tmp-') || id.startsWith('li-')
+/** AUT-4062: untouched payers stay as stored, so a switched-off split does not refuse other edits. */
+function lineBearerFields({ bearerEdited, costBearer, customerSharePct }: TaskLineItemInput) {
+  return bearerEdited ? { costBearer: costBearer ?? null, customerSharePct: customerSharePct ?? null } : {}
 }
 
 /** Lines without a rate (new ones) leave it to the server's prefill. */
@@ -146,8 +186,8 @@ function newDeductionFields({
 export function buildApiLineItemsPayload(
   items: TaskLineItemInput[],
 ): ReplaceWorkshopTaskLineItemPayload[] {
-  return withoutCancelledLineItems(items).map(
-    ({
+  return withoutCancelledLineItems(items).map((item) => {
+    const {
       id,
       type,
       itemNo,
@@ -171,36 +211,37 @@ export function buildApiLineItemsPayload(
       deductionReason,
       revenueGroupId,
       isFixedPrice,
-    }) => {
-      const payload: ReplaceWorkshopTaskLineItemPayload = {
-        type,
-        itemNo,
-        description,
-        qty,
-        unitPrice,
-        laborOperationId,
-        standardAw: standardAw ?? null,
-        actualHours: actualHours ?? null,
-        internalCostRate: internalCostRate ?? null,
-        ...lineVatFields({ taxRate, taxReason }),
-        ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
-        ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
-      }
+    } = item
+    const payload: ReplaceWorkshopTaskLineItemPayload = {
+      type,
+      itemNo,
+      description,
+      qty,
+      unitPrice,
+      laborOperationId,
+      standardAw: standardAw ?? null,
+      actualHours: actualHours ?? null,
+      internalCostRate: internalCostRate ?? null,
+      ...lineVatFields({ taxRate, taxReason }),
+      ...(lineDiscountPercent === undefined ? {} : { lineDiscountPercent }),
+      ...(lineDiscountAmount === undefined ? {} : { lineDiscountAmount }),
+      ...lineBearerFields(item),
+    }
 
-      if (id && !isClientTempLineItemId(id)) {
-        payload.id = id
-      } else {
-        // Only new lines send these; saved lines keep theirs on the server.
-        Object.assign(
-          payload,
-          newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
-          newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
-        )
-      }
+    if (id && !isClientTempLineItemId(id)) {
+      payload.id = id
+    } else {
+      // Only new lines send these; saved lines keep theirs on the server.
+      Object.assign(
+        payload,
+        clientKeyFields(id),
+        newLineFields({ type, catalogItemId, standardTimeSource, standardTimeFitmentId, priceSource, standardFeeId, isFixedPrice }),
+        newDeductionFields({ grossUnitPrice, deductionReason, revenueGroupId }),
+      )
+    }
 
-      return payload
-    },
-  )
+    return payload
+  })
 }
 
 function readSavedTask(updatedOrder: WorkshopOrder, taskId: string): WorkshopTask | undefined {
@@ -217,11 +258,9 @@ function pickExpectedVersion(saved: number | undefined, refetched: number | unde
   return Math.max(saved ?? 0, refetched ?? 0)
 }
 
-/** Only a stale version (or a 409 without a specific code); coded domain rejections keep their own message. */
+/** AUT-4067: only the stale version; every other refusal keeps its own reason. */
 function isVersionConflict(error: unknown): boolean {
-  if (getErrorStatus(error) !== 409) return false
-  const code = getErrorBody(error)?.code
-  return !code || code === 'HTTP_409' || code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
+  return getErrorBody(error)?.code === 'WORKSHOP_LINE_ITEMS_VERSION_CONFLICT'
 }
 
 /** A coded error keeps its own translated reason; a bare 400 gets the line-specific text. */
@@ -262,9 +301,19 @@ export function useWorkshopTaskLineItems({
   const lineItemSaveSeq = useRef<Record<string, number>>({})
   const lineItemsVersionByTaskRef = useRef<Record<string, number>>({})
   const saveChainByTaskRef = useRef<Record<string, Promise<boolean | null>>>({})
-  /** Per task, how many saves run and the lines to go back to when the last of them fails. */
-  const runningByTaskRef = useRef<Record<string, { saves: number; lines: WorkshopTask['lineItems'] }>>({})
+  /** Per task, how many saves run, the lines to go back to when the last of them fails, and the answers and line ids before them. */
+  const runningByTaskRef = useRef<
+    Record<string, { saves: number; lines: WorkshopTask['lineItems']; countAtStart: number; shownIds: ReadonlySet<string | undefined> }>
+  >({})
   const savedLinesByTaskRef = useRef<Record<string, SavedLines>>({})
+  /** AUT-4067: what was typed and is not saved yet, the latest value per input, with the save that sends it. */
+  const unsavedInputsRef = useRef<Record<string, { input: LineConflict; saveSeq: number }[]>>({})
+
+  const unsavedInputs = (taskId: string) => unsavedInputsRef.current[taskId] ?? []
+  const keepUnsavedInputs = (taskId: string, typed: LineConflict[], saveSeq: number) => {
+    const older = unsavedInputs(taskId).filter((old) => !typed.some((input) => sameInput(input, old.input)))
+    unsavedInputsRef.current[taskId] = [...older, ...typed.map((input) => ({ input, saveSeq }))]
+  }
 
   const setTaskLineItemOverride = (taskId: string, lineItems: WorkshopTask['lineItems'] | undefined) => {
     const next = { ...overrides.current }
@@ -275,11 +324,24 @@ export function useWorkshopTaskLineItems({
   }
   const removeTaskLineItemOverride = (taskId: string) => setTaskLineItemOverride(taskId, undefined)
 
+  /** The next save starts from the order as the server has it. */
+  const forgetSaves = (taskId: string) => {
+    removeTaskLineItemOverride(taskId)
+    delete lineItemsVersionByTaskRef.current[taskId]
+    delete saveChainByTaskRef.current[taskId]
+    delete runningByTaskRef.current[taskId]
+    delete savedLinesByTaskRef.current[taskId]
+  }
+
   const renderedTask = (taskId: string) => getTasks?.().find((task) => task.id === taskId)
 
   const startSave = (taskId: string, linesBefore: WorkshopTask['lineItems']) => {
     const current = runningByTaskRef.current[taskId]
-    const running = current && current.saves > 0 ? current : { saves: 0, lines: linesBefore }
+    const countAtStart = savedLinesByTaskRef.current[taskId]?.count ?? 0
+    const running =
+      current && current.saves > 0
+        ? current
+        : { saves: 0, lines: linesBefore, countAtStart, shownIds: new Set(linesBefore?.map((line) => line.id)) }
     running.saves += 1
     runningByTaskRef.current[taskId] = running
     return running
@@ -297,7 +359,7 @@ export function useWorkshopTaskLineItems({
     currentTask: WorkshopTask | undefined,
     taskId: string,
     items: TaskLineItemInput[],
-    options?: { returnLocationId?: string },
+    options: { returnLocationId?: string; isAdd?: boolean } = {},
   ): Promise<boolean> => {
     if (isLocked || !orderId) return false
 
@@ -305,17 +367,16 @@ export function useWorkshopTaskLineItems({
     lineItemSaveSeq.current[taskId] = saveSeq
 
     const previousItems = overrides.current[taskId] ?? currentTask?.lineItems ?? []
-    const nextItemsForUi = buildUiLineItems(taskId, items)
+    const marked = markPriceEdits(previousItems, items)
+    const nextItemsForUi = buildUiLineItems(taskId, marked)
     // Read at edit time: it tells which lines the user was looking at.
     const linesPinned = overrides.current[taskId] !== undefined
-    const edit = {
-      savedCount: savedLinesByTaskRef.current[taskId]?.count ?? 0,
-      seen: previousItems,
-      next: items,
-    }
-
     setTaskLineItemOverride(taskId, nextItemsForUi)
 
+    // An added line stays with the entry field or the scan list; a merged quantity was never typed.
+    const typedValues = options.isAdd ? [] : changedLineValues(previousItems, items)
+    removeTaskLineConflicts(taskId, typedValues)
+    keepUnsavedInputs(taskId, typedValues, saveSeq)
     markTaskLineItemEdit(taskId, detectLineEdit(previousItems, items))
     setTaskLineItemError(taskId, null)
 
@@ -328,13 +389,21 @@ export function useWorkshopTaskLineItems({
       )
 
       try {
+        const saved = savedLinesByTaskRef.current[taskId]
+        // Lines the running saves have created are saved lines from now on.
+        const edit = {
+          savedCount: running.countAtStart,
+          seen: adoptSavedIds(saved, previousItems),
+          next: adoptSavedIds(saved, marked),
+          shownIds: running.shownIds,
+        }
         const updatedOrder = await replaceTaskLineItems.mutateAsync({
           orderId,
           taskId,
           expectedLineItemsVersion,
           // A save that answered after this edit may have changed the standard fee lines.
-          items: buildApiLineItemsPayload(linesToSend(savedLinesByTaskRef.current[taskId], edit)),
-          returnLocationId: options?.returnLocationId,
+          items: buildApiLineItemsPayload(withSavedPrices(saved, running.countAtStart, linesToSend(saved, edit))),
+          returnLocationId: options.returnLocationId,
         })
 
         const savedTask = readSavedTask(updatedOrder, taskId)
@@ -344,20 +413,36 @@ export function useWorkshopTaskLineItems({
           running.lines = savedTask.lineItems
         }
 
+        // A later save contains what the earlier ones typed.
+        unsavedInputsRef.current[taskId] = unsavedInputs(taskId).filter((entry) => entry.saveSeq > saveSeq)
         if (lineItemSaveSeq.current[taskId] === saveSeq) removeTaskLineItemOverride(taskId)
         return true
       } catch (error: unknown) {
         if (isVersionConflict(error)) {
-          delete lineItemsVersionByTaskRef.current[taskId]
-          delete saveChainByTaskRef.current[taskId]
-          delete runningByTaskRef.current[taskId]
-          delete savedLinesByTaskRef.current[taskId]
-          removeTaskLineItemOverride(taskId)
+          // Also of the edits queued behind this save: they are not sent any more.
+          const refused = unsavedInputs(taskId).map((entry) => entry.input)
+          delete unsavedInputsRef.current[taskId]
+          forgetSaves(taskId)
           await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+          // What was typed again meanwhile is newer.
+          addTaskLineConflicts(
+            taskId,
+            refused.filter((input) => !unsavedInputs(taskId).some((entry) => sameInput(entry.input, input))),
+          )
           toast.error(
             i18n.t('taskLineItems.toast.conflictStale', { ns: 'workshop' }),
           )
           throw error
+        }
+
+        // AUT-4067: the task is gone; show the order as it is now.
+        if (getErrorStatus(error) === 404) {
+          delete unsavedInputsRef.current[taskId]
+          forgetSaves(taskId)
+          clearTaskLineConflicts(taskId)
+          await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+          toast.error(lineItemsErrorMessage(error, 404))
+          return false
         }
 
         // The lines pinned below belong to the version just sent, also when no save has succeeded yet.
@@ -365,6 +450,7 @@ export function useWorkshopTaskLineItems({
 
         if (lineItemSaveSeq.current[taskId] !== saveSeq) return null
 
+        delete unsavedInputsRef.current[taskId]
         setTaskLineItemOverride(taskId, running.lines)
 
         const message = lineItemsErrorMessage(error, getErrorStatus(error))
@@ -396,16 +482,15 @@ export function useWorkshopTaskLineItems({
   ): Promise<boolean> => {
     const cached = orderId ? queryClient.getQueryData<WorkshopOrder>(workshopKeys.order(orderId)) : undefined
     const task = cached?.tasks?.find((candidate) => candidate.id === taskId) ?? renderedTask(taskId)
-    return saveTaskLineItems(task, taskId, update(overrides.current[taskId] ?? task?.lineItems ?? []))
+    const items = update(overrides.current[taskId] ?? task?.lineItems ?? [])
+    return saveTaskLineItems(task, taskId, items, { isAdd: true })
   }
 
   const clearTaskLineItemOverrides = (taskId: string) => {
-    removeTaskLineItemOverride(taskId)
+    forgetSaves(taskId)
     delete lineItemSaveSeq.current[taskId]
-    delete lineItemsVersionByTaskRef.current[taskId]
-    delete saveChainByTaskRef.current[taskId]
-    delete runningByTaskRef.current[taskId]
-    delete savedLinesByTaskRef.current[taskId]
+    delete unsavedInputsRef.current[taskId]
+    clearTaskLineConflicts(taskId)
   }
 
   return {

@@ -5,8 +5,9 @@ import type { AvailabilityKind } from './loaner-availability'
 import { LoanerBookVehicleButton, type LoanerFleetButtonProps } from './LoanerBookVehicleButton'
 import type { FleetRow } from './loaner-fleet-rows'
 
-function busyText(kind: AvailabilityKind, t: TFunction<'workshop'>) {
+function busyText(kind: AvailabilityKind, t: TFunction<'workshop'>, orderNumber: string | undefined) {
   if (kind === 'overdue') return t('loaner.finder.state.overdue')
+  if (kind === 'order') return t('loaner.availability.openOrder', { orderNumber })
   return kind === 'maintenance' ? t('loaner.availability.maintenance') : t('loaner.availability.busy')
 }
 
@@ -22,11 +23,13 @@ export function withPeriodColumn(
 function periodColumn({
   t,
   kinds,
+  orderNumbers,
   buttonProps,
   onBook,
 }: {
   t: TFunction<'workshop'>
   kinds: ReadonlyMap<string, AvailabilityKind>
+  orderNumbers?: ReadonlyMap<string, string | undefined>
   buttonProps: LoanerFleetButtonProps
   onBook: (vehicleId: string) => void
 }): ColumnDef<FleetRow> {
@@ -36,7 +39,7 @@ function periodColumn({
     cell: ({ row }) => {
       const kind = kinds.get(row.original.id)
       if (!kind) return null
-      if (kind !== 'free') return <span className='text-sm text-muted-foreground'>{busyText(kind, t)}</span>
+      if (kind !== 'free') return <span className='text-sm text-muted-foreground'>{busyText(kind, t, orderNumbers?.get(row.original.id))}</span>
       return (
         <LoanerBookVehicleButton
           vehicle={row.original}

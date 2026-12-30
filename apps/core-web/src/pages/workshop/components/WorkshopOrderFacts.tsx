@@ -16,6 +16,7 @@ import { phoneDigits } from '@/pages/vehicles/gewaehrleistung-due-search'
 import type { useWorkshopTechAssignment } from '../hooks/useWorkshopTechAssignment'
 import { OrderIntakeValueField } from './OrderIntakeValueField'
 import { getOrderBillTo } from './OrderParties'
+import { OrderPartyChange } from './OrderPartyChange'
 import { OrderPickupField } from './OrderPickupField'
 
 const FACT_LINK =
@@ -61,6 +62,7 @@ function CustomerFact({ order }: { order: WorkshopOrder }) {
         t('orderHeader.dealerStock')
       )}
       {customer?.phone ? <CallCustomer phone={customer.phone} /> : null}
+      {customer ? <OrderPartyChange order={order} party="customer" /> : null}
     </Fact>
   )
 }
@@ -77,7 +79,8 @@ function CallbackFact({ order }: { order: WorkshopOrder }) {
   )
 }
 
-function VehicleFact({ order: { vehicle } }: { order: WorkshopOrder }) {
+function VehicleFact({ order }: { order: WorkshopOrder }) {
+  const { vehicle } = order
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const label = formatVehicleLabel(vehicle)
@@ -91,7 +94,10 @@ function VehicleFact({ order: { vehicle } }: { order: WorkshopOrder }) {
     <Fact label={t('orderPage.facts.vehicle')} testId="order-fact-vehicle">
       {label ? <RecordLink {...link}>{label}</RecordLink> : null}
       {/* Without make and model the plate is what leads to the vehicle. */}
-      {label ? plate : <RecordLink {...link}>{plate}</RecordLink>}
+      <span className="inline-flex flex-wrap items-center gap-x-2">
+        {label ? plate : <RecordLink {...link}>{plate}</RecordLink>}
+        <OrderPartyChange order={order} party="vehicle" />
+      </span>
     </Fact>
   )
 }
@@ -169,6 +175,11 @@ export function WorkshopOrderFacts({ order, tech }: { order: WorkshopOrder; tech
         <Fact label={t('orderPage.facts.odometer')}>
           <OrderIntakeValueField order={order} field="odometer" canEdit={editable} />
         </Fact>
+        {editable || order.key_tag ? (
+          <Fact label={t('orderHeader.keyTag')} testId="order-fact-key-tag">
+            <OrderIntakeValueField order={order} field="keyTag" canEdit={editable} />
+          </Fact>
+        ) : null}
         {billTo ? <Fact label={t('orderPage.facts.billTo')} testId="order-fact-bill-to">{billTo.name}</Fact> : null}
         <WorkFacts order={order} tech={tech} editable={editable} />
       </dl>

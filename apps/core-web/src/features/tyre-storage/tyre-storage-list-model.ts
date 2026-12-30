@@ -14,6 +14,8 @@ export type TyreStorageListFilterState = {
   dueTo: string
   /** `OPEN` = stored sets without a fee for the current season; otherwise the all-value. */
   fee: string
+  /** `LOW_TREAD` / `TOO_OLD`; otherwise the all-value. */
+  condition: string
 }
 
 export type TyreSetListQueryParams = {
@@ -25,6 +27,7 @@ export type TyreSetListQueryParams = {
   dueFrom?: string
   dueTo?: string
   feeOpen?: 'true'
+  condition?: 'LOW_TREAD' | 'TOO_OLD'
   pageSize?: number
   page?: number
   sortField?: string
@@ -49,11 +52,22 @@ export function buildTyreSetListParams(
     dueFrom: filters.dueFrom || undefined,
     dueTo: filters.dueTo || undefined,
     feeOpen: filters.fee === TYRE_STORAGE_FEE_OPEN ? 'true' : undefined,
+    condition: optionalFilter(filters.condition) as TyreSetListQueryParams['condition'],
     pageSize: queryParams.pageSize,
     page: queryParams.page,
     sortField: queryParams.sortField,
     sortDirection: queryParams.sortField ? queryParams.sortDirection : undefined,
   }
+}
+
+/**
+ * The lookup at other sites for an empty search (AUT-4189). Rack, due date and fee belong to the active site, and
+ * the lookup cannot filter by condition (AUT-4196), so with one of them set nothing is asked.
+ */
+export function tyreSetElsewhereParams(params: TyreSetListQueryParams) {
+  const { search, season, status, customerId, locationId, dueFrom, dueTo, feeOpen, condition } = params
+  if (!search?.trim() || locationId || dueFrom || dueTo || feeOpen || condition) return null
+  return { search, season, status, customerId }
 }
 
 export function filterCustomerStorageLocations(locations: StorageLocation[]): StorageLocation[] {
@@ -84,7 +98,7 @@ export function formatStorageLocationOption(location: Pick<StorageLocation, 'cod
 export function countActiveTyreStorageFilters(
   filters: Pick<
     TyreStorageListFilterState,
-    'customerId' | 'season' | 'status' | 'locationId' | 'dueFrom' | 'dueTo' | 'fee'
+    'customerId' | 'season' | 'status' | 'locationId' | 'dueFrom' | 'dueTo' | 'fee' | 'condition'
   >,
 ): number {
   return [
@@ -95,6 +109,7 @@ export function countActiveTyreStorageFilters(
     Boolean(filters.dueFrom),
     Boolean(filters.dueTo),
     filters.fee === TYRE_STORAGE_FEE_OPEN,
+    filters.condition !== TYRE_STORAGE_FILTER_ALL,
   ].filter(Boolean).length
 }
 

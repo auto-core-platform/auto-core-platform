@@ -36,7 +36,10 @@ import {
   proposeEstimateSendInputSchema,
   type ProposeEstimateSendInput,
 } from './workshop-estimate-send-propose.schema.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 
 export type EstimateSendProposeLinePreview = {
   description: string;
@@ -80,7 +83,7 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
     select: { make: true, model: true },
   },
   tasks: {
-    orderBy: { sequence: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     select: {
       line_items: {
         orderBy: WORKSHOP_LINE_ITEM_ORDER,
@@ -98,6 +101,8 @@ const ORDER_FOR_ESTIMATE_SEND_SELECT = {
           tax_rate: true,
           part_execution_status: true,
           fitment_notes: true,
+          fitment_confirmed_at: true,
+          free_of_charge: true,
           package_version_id: true,
         },
       },
@@ -480,7 +485,7 @@ export class WorkshopEstimateSendProposeService {
       throw new UnprocessableEntityException({
         code: 'ESTIMATE_CUSTOMER_SEND_BLOCKED',
         message:
-          'The estimate cannot be sent to the customer until zero-price and claimed-fitment lines are resolved.',
+          'The estimate cannot be sent until every line has a price and fitment is checked.',
         blockers: sendBlockers,
       });
     }

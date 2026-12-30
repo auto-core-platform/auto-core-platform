@@ -93,6 +93,7 @@
     "REQUESTED": "Angefragt",
     "PENDING_PICK": "Zu kommissionieren",
     "STAGED": "Bereitgelegt",
+    "NOT_COLLECTED": "Nicht abgeholt",
     "CONSUMED": "Verbaut",
     "APPROVED": "Freigegeben",
     "SHIPPED": "Versendet",
@@ -746,6 +747,7 @@
     "payment_terms_days": "Zahlungsziel (Tage)",
     "payment_terms_text": "Zahlungsbedingungen",
     "payment_mode": "Zahlung",
+    "counter_collective_billing": "Sammelrechnung monatlich",
     "credit_limit": "Kreditlimit",
     "default_bill_to_customer_id": "Standard-Rechnungsempfänger",
     "labor_price_group_id": "Preisgruppe Arbeit",
@@ -875,6 +877,9 @@
       "type": "Kundentyp"
     },
     "workshoporder": {
+      "line_free_of_charge": "Position kostenlos",
+      "line_fitment_confirmed": "Passung geprüft",
+      "key_tag": "Schlüsselanhänger",
       "workshop_note": "Hinweis an die Werkstatt",
       "part_quantity": "Teilemenge",
       "part_returned": "Zurück ins Lager",
@@ -906,6 +911,8 @@
       "removed_lines": "Entfernte Positionen",
       "moved_lines": "Umgebuchte Positionen",
       "moved_to_cost_bearer": "Kosten trägt jetzt",
+      "payer_name": "Zahler",
+      "line_prices": "Positionspreise",
       "move_reason": "Grund der Umbuchung"
     },
     "workshoptask": {
@@ -917,6 +924,7 @@
       "sequence": "Reihenfolge"
     },
     "workshopcheckin": {
+      "key_tag": "Schlüsselanhänger",
       "odometer": "Kilometerstand",
       "fuel_level": "Tankstand",
       "revision": "Revision",
@@ -933,6 +941,8 @@
       "acknowledgement_text": "Bestätigungstext"
     },
     "workshoptasklineitem": {
+      "free_of_charge": "Kostenlos",
+      "fitment_confirmed_at": "Passung geprüft am",
       "workshop_task_id": "Aufgabe",
       "part_execution_status": "Teilestatus",
       "item_no": "Artikelnummer",
@@ -973,6 +983,8 @@
       "WHOLE_EURO": "Voller Euro"
     },
     "moved_to_cost_bearer": {
+      "CUSTOMER": "Kunde",
+      "WARRANTY": "Garantie",
       "GOODWILL": "Kulanz",
       "INTERNAL": "Intern"
     },

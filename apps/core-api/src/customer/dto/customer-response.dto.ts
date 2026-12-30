@@ -83,6 +83,13 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty({ required: false })
   requires_approval?: boolean;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'Monthly collective invoice for counter sales. Only present while the platform flag is on.',
+  })
+  counter_collective_billing?: boolean;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   address_street?: string | null;
 

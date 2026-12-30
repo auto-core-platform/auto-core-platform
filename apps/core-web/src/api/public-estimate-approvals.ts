@@ -60,7 +60,13 @@ export interface PublicEstimateView {
     order_number: string
     odometer: number | null
   }
+  /** AUT-3886: tasks of the estimate; optional ones can be declined one by one. */
+  tasks?: Array<{ key: string; title: string; mandatory: boolean }>
+  /** AUT-3886: tasks declined in the recorded answer. */
+  declined_task_keys?: string[]
   lines: Array<{
+    /** AUT-3886: the task of the line; absent on the surcharge line. */
+    task_key?: string
     type: string
     item_no: string
     description: string
@@ -72,6 +78,7 @@ export interface PublicEstimateView {
     gross: string
     /** AUT-4352: a labor line at a fixed price; its quantity is not hours. */
     is_fixed_price?: boolean
+    is_free_of_charge?: boolean
     /** AUT-3889: the line's discount; the percent only for a percent discount. */
     discount_percent?: string
     discount_amount?: string
@@ -225,4 +232,19 @@ export function submitPublicEstimateDecision(
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
+}
+
+export type PublicEstimateSelection = Pick<PublicEstimateView, 'lines' | 'totals'>
+
+/** The amounts without the declined tasks, computed by the server. Records nothing. */
+export function quotePublicEstimateSelection(token: string, declinedTaskKeys: string[]): Promise<PublicEstimateSelection> {
+  return request<PublicEstimateSelection>(
+    token,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ declined_task_keys: declinedTaskKeys }),
+    },
+    '/selection',
+  )
 }

@@ -16,7 +16,7 @@ import {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   type EstimateDeclineReason,
-  type Prisma,
+  Prisma,
   TyreWheelPosition,
   WorkshopEstimateStatus,
   type WorkshopOrderStatus,
@@ -71,8 +71,15 @@ import {
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import {
   projectPublicEstimate,
+  projectPublicSelection,
   type PublicEstimateView,
 } from './public-estimate-approval.projection.js';
+import {
+  partialApprovalOf,
+  type PartialApproval,
+  WorkshopEstimatePartialApprovalService,
+} from '../workshop-estimate-partial-approval.service.js';
+import { estimateTaskChoices } from '../workshop-estimate-selection.js';
 import { WorkshopEstimateSignatureService } from '../workshop-estimate-signature.service.js';
 
 /** Request facts kept as evidence on a decision. Truncated to the column sizes the evidence row allows. */
@@ -115,6 +122,8 @@ export type PublicEstimateReadResult = PublicEstimateView & {
   online_order_available: boolean;
   /** Null while the estimate can still be decided. */
   decision: PublicEstimateRecordedDecision | null;
+  /** AUT-3886: keys of the tasks declined in a partial approval. */
+  declined_task_keys: string[];
   workshop_phone: string | null;
 };
 
@@ -143,6 +152,7 @@ export class PublicEstimateApprovalService {
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
     private readonly mediaStorage: MechanicMediaStorage,
     private readonly estimateRealtime: EstimateRealtimeService,
+    private readonly partialApprovals: WorkshopEstimatePartialApprovalService,
     private readonly confirmations: WorkshopEstimateConfirmationService,
     private readonly pdfs: WorkshopEstimatePdfService,
     @Optional()
@@ -163,13 +173,19 @@ export class PublicEstimateApprovalService {
     );
     const approval = await this.resolve(rawToken, now, true);
     const snapshot = await this.loadReadableSnapshot(approval);
+    const declined = await this.loadDeclinedTasks(approval, snapshot);
     return {
       ...projectPublicEstimate(snapshot),
+      ...projectPublicSelection(
+        snapshot,
+        declined.map((task) => task.task_id),
+      ),
       online_order_available: isOnlineOrderAllowed(
         snapshot.customer.type,
         approval.order,
       ),
       decision: approval.decided ? await this.loadDecision(approval) : null,
+      declined_task_keys: declined.map((task) => task.key),
       workshop_phone: approval.workshopPhone,
     };
   }
@@ -240,6 +256,41 @@ export class PublicEstimateApprovalService {
     await this.estimateRealtime.emitVersion(
       approval.tenantId,
       approval.versionId,
+    );
+  }
+
+  /** The amounts of a selection, computed as the decision and the invoice compute them. Changes nothing. */
+  async quote(
+    rawToken: string,
+    declinedTaskKeys: string[],
+    now = new Date(),
+  ): Promise<Pick<PublicEstimateView, 'lines' | 'totals'>> {
+    this.assertWellFormed(rawToken);
+    this.consumeTokenRate(
+      rawToken,
+      'quote',
+      ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
+      now,
+    );
+    const approval = await this.resolve(rawToken, now);
+    const snapshot = await this.loadReadableSnapshot(approval);
+    const selection = partialApprovalOf(snapshot, declinedTaskKeys);
+    return projectPublicSelection(snapshot, selection.declinedTaskIds);
+  }
+
+  /** The tasks the customer declined in an already recorded answer, so the page shows what was approved. */
+  private async loadDeclinedTasks(
+    approval: ResolvedApproval,
+    snapshot: WorkshopEstimateSnapshot,
+  ) {
+    if (!approval.decided) return [];
+    const version = await this.prisma.workshopEstimateVersion.findFirst({
+      where: { tenant_id: approval.tenantId, id: approval.versionId },
+      select: { declined_task_ids: true },
+    });
+    const declined = new Set(version?.declined_task_ids);
+    return estimateTaskChoices(snapshot).filter((task) =>
+      declined.has(task.task_id),
     );
   }
 
@@ -366,6 +417,10 @@ export class PublicEstimateApprovalService {
     const input = decisionInput(dto);
     const approval = await this.resolve(rawToken, now);
     const version = await this.loadDecidableVersion(approval);
+    const selection = partialApprovalOf(
+      version.snapshot,
+      input.approve ? dto.declined_task_keys : undefined,
+    );
     const confirmation = await this.prisma.$transaction(async (tx) => {
       const closed = await lockOrderAndCheckClosed(
         tx,
@@ -378,7 +433,14 @@ export class PublicEstimateApprovalService {
       if (input.approve) {
         await this.assertOnlineOrderAllowed(tx, approval, version);
       }
-      return this.recordDecision(tx, approval, version, input, request, now);
+      return this.recordDecision(
+        tx,
+        approval,
+        version,
+        { ...input, selection },
+        request,
+        now,
+      );
     });
     await this.confirmations.wakeUp(
       confirmation?.id ?? null,
@@ -424,7 +486,7 @@ export class PublicEstimateApprovalService {
     tx: Prisma.TransactionClient,
     approval: ResolvedApproval,
     version: DecidableVersion,
-    input: DecisionInput,
+    input: DecisionInput & { selection: PartialApproval },
     request: PublicApprovalRequestMeta,
     now: Date,
   ): Promise<QueuedConfirmation | null> {
@@ -433,6 +495,16 @@ export class PublicEstimateApprovalService {
     await this.signatures?.cancelDecidedInTx(tx, {
       tenantId: approval.tenantId,
       versionId: approval.versionId,
+      actorUserId: null,
+    });
+    await this.partialApprovals.applyInTx(tx, {
+      tenantId: approval.tenantId,
+      siteId: version.site_id,
+      orderId: version.workshop_order_id,
+      versionId: approval.versionId,
+      decidedAt: now,
+      selection: input.selection,
+      approved: input.approve,
       actorUserId: null,
     });
     const created = await this.createEvidence(
@@ -546,7 +618,7 @@ export class PublicEstimateApprovalService {
     tx: Prisma.TransactionClient,
     approval: ResolvedApproval,
     version: DecidableVersion,
-    input: DecisionInput,
+    input: DecisionInput & { selection: PartialApproval },
     request: PublicApprovalRequestMeta,
     now: Date,
   ) {
@@ -573,7 +645,9 @@ export class PublicEstimateApprovalService {
           request.acceptLanguage,
           MAX_ACCEPT_LANGUAGE_LENGTH,
         ),
-        amount_quoted_gross: version.total_gross,
+        amount_quoted_gross: input.selection.declinedTaskIds.length
+          ? new Prisma.Decimal(input.selection.approvedGross)
+          : version.total_gross,
         decline_reason: input.declineReason,
         decline_comment: input.declineComment,
       },
@@ -754,7 +828,7 @@ export class PublicEstimateApprovalService {
 
   private consumeTokenRate(
     rawToken: string,
-    kind: 'read' | 'decision' | 'question',
+    kind: 'read' | 'quote' | 'decision' | 'question',
     limit: number,
     now: Date,
   ): void {

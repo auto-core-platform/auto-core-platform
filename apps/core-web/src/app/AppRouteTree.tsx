@@ -271,6 +271,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopPickToteSlip} element={<LightDocumentRoute><Lazy.WorkshopPickToteSlipPage /></LightDocumentRoute>} />
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<RequirePermission anyOf={['workshop.board.read']}><Lazy.WorkshopBoard /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<RequirePermission anyOf={['workshop.planner.read']}><Lazy.WorkshopPlannerPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.workshopPlannerDayList} element={<RequirePermission anyOf={['workshop.planner.read']}><LightDocumentRoute><Lazy.PlannerDayListPage /></LightDocumentRoute></RequirePermission>} />
                 <Route element={<LazyNamespaceLayout namespaces={['hr']} />}>
                   <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<RequirePermission anyOf={['workshop.capacity.read']}><Lazy.WorkshopCapacityPage /></RequirePermission>} />
                 </Route>
@@ -315,7 +316,7 @@ export function MechanicRoutes() {
                 <Route path={MECHANIC_ROUTE_PATHS.times} element={<Lazy.MechanicTimesPage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.root} element={<Navigate to={MECHANIC_ROUTE_PATHS.queue} replace />} />
-                <Route path={APP_ROUTE_PATHS.workshopOrderDetail} element={<Lazy.MechanicTyreReportPage />} />
+                <Route path={APP_ROUTE_PATHS.workshopOrderDetail} element={<Lazy.MechanicOrderPage />} />
                 <Route path={APP_ROUTE_PATHS.tyreStorageDetail} element={<Lazy.TyreSetDetailPage />} />
               </Route>
               <Route path="*" element={<Lazy.NotFoundPage />} />

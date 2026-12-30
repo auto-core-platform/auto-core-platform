@@ -62,8 +62,11 @@ export const DE_WORKSHOP = {
   taskList: {
     fitmentSearch: deWorkshop.taskList.fitmentSearch,
     reportedIssue: deWorkshop.taskList.reportedIssue,
+    priority: deWorkshop.taskList.priority,
   },
+  orderPriorityBadge: deWorkshop.orderPriorityBadge,
   planner: {
+    bayFit: deWorkshop.planner.bayFit,
     page: deWorkshop.planner.page,
     createSheet: deWorkshop.planner.createSheet,
     quickRegister: deWorkshop.planner.quickRegister,
@@ -95,6 +98,8 @@ export const DE_WORKSHOP = {
   pick: {
     queue: deWorkshop.pick.queue,
     drawer: deWorkshop.pick.drawer,
+    notFound: deWorkshop.pick.notFound,
+    staged: deWorkshop.pick.staged,
     requests: deWorkshop.pick.requests,
   },
   warranty: {

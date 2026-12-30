@@ -208,6 +208,7 @@ export async function appendWorkshopOrderCancelledDomainEvent(
     siteId: string;
     orderId: string;
     fromStatus: WorkshopOrderStatus;
+    round?: number;
     occurredAt?: Date;
     traceId?: string;
   },
@@ -217,7 +218,10 @@ export async function appendWorkshopOrderCancelledDomainEvent(
     siteId: input.siteId,
     entityId: input.orderId,
     eventType: DOMAIN_EVENT_TYPES.workshopOrderCancelledV1,
-    occurrenceKey: workshopOrderCancelledOccurrenceKey(input.orderId),
+    occurrenceKey: workshopOrderCancelledOccurrenceKey(
+      input.orderId,
+      input.round,
+    ),
     occurredAt: input.occurredAt ?? new Date(),
     traceId: input.traceId ?? randomUUID(),
     payload: buildWorkshopOrderCancelledPayload({

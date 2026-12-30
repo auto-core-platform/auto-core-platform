@@ -10,15 +10,26 @@ import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
 import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
+import * as vehicleStockApi from '@/api/vehicle-stock'
 import { triggerBlobDownload } from '@/lib/download'
+import { chooseFromMoreMenu } from '@/test/more-menu'
+import { toast } from 'sonner'
 import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
+const finalize = vi.fn()
+const voidDraft = vi.fn()
+const updateDraft = vi.fn()
 let mockActiveRole: 'OWNER' | 'SALES' | 'ACCOUNTING' = 'OWNER'
 
 vi.mock('@/api/useCreditNotes')
 vi.mock('@/api/sales')
+vi.mock('@/api/vehicle-stock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/vehicle-stock')>()),
+  useVehicleSaleReversal: vi.fn(() => ({ data: undefined })),
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(() => 'toast-1') } }))
 vi.mock('@/lib/download', () => ({
   triggerBlobDownload: vi.fn(),
 }))
@@ -30,9 +41,18 @@ vi.mock('@/hooks/usePdfDownload', () => ({
     isDownloading: false,
   }),
 }))
+vi.mock('@/api/e-invoice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/e-invoice')>()),
+  useEInvoiceStatus: () => ({
+    data: { structured: true, publication: 'READY', kinds: ['xml', 'pdf'], deliveries: [], recipient_email: 'test@example.com' },
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}))
 const autoSave = vi.hoisted(() => ({
   save: undefined as undefined | ((snapshot: unknown, signal: AbortSignal) => Promise<void>),
   trigger: vi.fn(),
+  flush: vi.fn(async () => true),
   markInvalid: vi.fn(),
 }))
 
@@ -41,6 +61,7 @@ vi.mock('@/hooks/useDebouncedAutoSave', () => ({
     saveStatus: 'idle',
     triggerAutoSave: autoSave.trigger,
     markInvalid: autoSave.markInvalid,
+    flush: autoSave.flush,
     clearPendingSave: vi.fn(),
     abortInFlightSave: vi.fn(),
   }),
@@ -132,26 +153,17 @@ let stockReturnsQuery: Record<string, unknown> = stockReturnState('0', '1')
 
 function renderPage(
   creditNote: CreditNoteResponseDto = makeCreditNote(),
-  query: Record<string, unknown> = { data: creditNote, isLoading: false, isError: false, error: null },
+  query: Record<string, unknown> = { data: creditNote, isPending: false, isError: false, error: null },
   invoice: Invoice = makeInvoice(),
 ) {
   asMock(creditNotesApi.useCreditNote).mockReturnValue(query)
-  asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  })
+  asMock(creditNotesApi.useUpdateCreditNoteDraft).mockReturnValue({ mutateAsync: updateDraft, isPending: false })
   asMock(creditNotesApi.useCreditNoteReversalState).mockReturnValue({
     data: { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false },
   })
   asMock(creditNotesApi.useReverseCreditNote).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
-  asMock(creditNotesApi.useFinalizeCreditNote).mockReturnValue({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  })
-  asMock(creditNotesApi.useVoidCreditNote).mockReturnValue({
-    mutateAsync: vi.fn(),
-    isPending: false,
-  })
+  asMock(creditNotesApi.useFinalizeCreditNote).mockReturnValue({ mutateAsync: finalize, isPending: false })
+  asMock(creditNotesApi.useVoidCreditNote).mockReturnValue({ mutateAsync: voidDraft, isPending: false })
   asMock(salesApi.useInvoice).mockReturnValue({
     data: invoice,
     isLoading: false,
@@ -165,6 +177,7 @@ function renderPage(
       <MemoryRouter initialEntries={['/finance/credit-notes/cn-1']}>
         <Routes>
           <Route path="/finance/credit-notes/:id" element={<CreditNoteDetailPage />} />
+          <Route path="/sales/invoices/:id" element={<p>invoice page</p>} />
         </Routes>
           <EntityActionConfirmHost />
       </MemoryRouter>
@@ -190,13 +203,32 @@ describe('CreditNoteDetailPage', () => {
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
   })
 
-  it('AUT-1343: WHEN a draft is open THEN heading and browser title name the invoice and customer, not an id', async () => {
+  it.each([[true, 'stands in the side panel'], [false, 'is absent']])('WHEN hasEInvoice is %s THEN the e-invoice card %s', (hasEInvoice) => {
+    renderPage(makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', hasEInvoice }))
+    const side = screen.queryByRole('complementary', { name: deFinance.creditNotes.detail.creditInfo })
+    const card = screen.queryByTestId('e-invoice-document')
+    if (!hasEInvoice) return expect(card).toBeNull()
+    expect(side).toContainElement(card)
+    expect(within(card!).getByRole('heading', { name: deCommon.eInvoice.document.title })).toBeInTheDocument()
+  })
+
+  it('WHEN the invoice is margin taxed THEN the VAT stands without a rate', () => {
+    const snapshot = { tax_rate: '0.00', net: '50.00', tax: '0.00' } as unknown as CreditNoteResponseDto['items'][number]['snapshot']
+    const items = [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '1', snapshot }]
+    const creditNote = makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', totalTax: '0.00', totalGross: '50.00', items })
+    renderPage(creditNote, undefined, { ...makeInvoice(), tax_mode: 'MARGIN_SCHEME' })
+    expect(screen.getByTestId('credit-note-total-tax')).toBeInTheDocument()
+    expect(screen.queryByTestId('document-total-tax-0')).toBeNull()
+  })
+
+  it('AUT-1343: WHEN a draft is open THEN facts and browser title name the invoice and customer, not an id', async () => {
     renderPage()
 
-    const expected = 'Entwurf zu RE-2026-0001 · Test Customer'
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(expected)
-    expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('cn-1')
-    await waitFor(() => expect(document.title).toContain(expected))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Gutschrift-Entwurf$/)
+    expect(screen.getByTestId('credit-note-back-to-invoice')).toHaveTextContent('RE-2026-0001')
+    expect(screen.getByRole('link', { name: 'Test Customer' })).toHaveAttribute('href', '/customers/cust-1')
+    await waitFor(() => expect(document.title).toContain('Entwurf zu RE-2026-0001 · Test Customer'))
+    expect(document.title).not.toContain('cn-1')
   })
 
   it('AUT-1347: WHEN the loaded invoice has no customer THEN the page renders without a customer row', () => {
@@ -229,10 +261,13 @@ describe('CreditNoteDetailPage', () => {
     expect(input).toHaveValue('0,25')
   })
 
-  it('AUT-1338: WHEN a finalized credit note has decimal quantities THEN they show de-AT without raw dots', () => {
+  it.each([
+    { status: 'DRAFT', shown: '0,75' },
+    { status: 'FINALIZED', shown: '0,25' },
+  ] as const)('AUT-1338: WHEN a $status credit note has decimal quantities THEN they show de-AT without raw dots', ({ status, shown }) => {
     renderPage(
       makeCreditNote({
-        status: 'FINALIZED',
+        status,
         items: [
           { id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '0.250', snapshot: null },
         ],
@@ -243,18 +278,19 @@ describe('CreditNoteDetailPage', () => {
             originalNet: '1.00',
             originalTax: '0.19',
             remainingQuantity: '0.750',
-            remainingNet: '1.00',
-            remainingTax: '0.19',
-            remainingGross: '1.19',
+            remainingNet: '0.75',
+            remainingTax: '0.14',
+            remainingGross: '0.89',
           },
         ],
       }),
     )
 
-    expect(screen.getByText('0,25')).toBeInTheDocument()
-    expect(screen.getByText('0,75')).toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
     expect(screen.queryByText('0.250')).not.toBeInTheDocument()
     expect(screen.queryByText('0.750')).not.toBeInTheDocument()
+    // What is left to credit only helps while the quantity can still be changed.
+    expect(screen.queryAllByRole('columnheader', { name: deFinance.creditNotes.detail.remaining })).toHaveLength(status === 'DRAFT' ? 1 : 0)
   })
 
   it('AUT-1336: WHEN the draft date field is shown THEN it cannot be set after today', () => {
@@ -379,17 +415,89 @@ describe('CreditNoteDetailPage', () => {
 
   // Regression: the loading state was a bare text block instead of a skeleton.
   it('WHEN the credit note is loading THEN a Skeleton is shown instead of the loading text', async () => {
-    const { container } = renderPage(undefined, { data: undefined, isLoading: true, isError: false, error: null })
+    const { container } = renderPage(undefined, { data: undefined, isPending: true, isError: false, error: null })
 
-    expect(await screen.findByRole('status')).toHaveTextContent(deFinance.creditNotes.detail.loading)
+    expect(await screen.findByRole('status')).toHaveTextContent(deCommon.shell.loading)
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
   })
 
   // Regression: the missing credit note was a bare muted text block, not the shared Empty.
   it('WHEN the credit note does not exist THEN the shared Empty is shown with the German text', () => {
-    const { container } = renderPage(undefined, { data: undefined, isLoading: false, isError: true, error: null })
+    const { container } = renderPage(undefined, { data: undefined, isPending: false, isError: true, error: null })
 
     expect(container.querySelector('[data-slot="empty"]')).toHaveTextContent(deFinance.creditNotes.detail.notFound)
+    expect(screen.getByRole('link', { name: deFinance.creditNotes.detail.backToList })).toHaveAttribute('href', '/finance/credit-notes')
+  })
+
+  it('WHEN the credit note cannot be loaded THEN a second try is offered', () => {
+    const refetch = vi.fn()
+    renderPage(undefined, { data: undefined, isPending: false, isFetching: false, error: new Error('offline'), refetch })
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.recordPage.retry }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
+})
+
+describe('CreditNoteDetailPage finalize and void', () => {
+  const { detail } = deFinance.creditNotes
+  beforeEach(() => {
+    vi.clearAllMocks()
+    updateDraft.mockResolvedValue({ version: 2 })
+    finalize.mockResolvedValue({})
+    voidDraft.mockResolvedValue({})
+  })
+  afterEach(cleanup)
+
+  const mainButton = () => within(screen.getByTestId('page-main-action')).getByRole('button')
+  const confirm = async (name: string) => fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }))
+
+  it('WHEN the main button is confirmed THEN the draft is saved and finalized with the saved version', async () => {
+    renderPage()
+    expect(mainButton()).toHaveTextContent(detail.actions.finalize)
+    fireEvent.click(mainButton())
+    expect(finalize).not.toHaveBeenCalled()
+    await confirm(detail.finalizeDialog.confirm)
+
+    await waitFor(() => expect(finalize).toHaveBeenCalledWith({ id: 'cn-1', payload: { expectedVersion: 2, idempotencyKey: expect.any(String) } }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(detail.toast.finalized))
+  })
+
+  it('WHEN finalizing fails THEN the reason shows and the button stays', async () => {
+    finalize.mockRejectedValue(new Error())
+    renderPage()
+    fireEvent.click(mainButton())
+    await confirm(detail.finalizeDialog.confirm)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.toast.finalizeFailed))
+    expect(toast.success).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: detail.actions.finalize, hidden: true })).toBeEnabled()
+  })
+
+  it('WHEN the reason is missing THEN the main button is blocked and says why', () => {
+    renderPage(makeCreditNote({ reason: '' }))
+    expect(mainButton()).toBeDisabled()
+    expect(mainButton()).toHaveAccessibleDescription(detail.toast.reasonRequired)
+  })
+
+  it('WHEN voiding is chosen in the menu and confirmed THEN the draft is voided and the invoice opens', async () => {
+    renderPage()
+    await chooseFromMoreMenu(deCommon.peek.moreActions, detail.actions.void)
+    await screen.findByRole('alertdialog')
+    expect(voidDraft).not.toHaveBeenCalled()
+    await confirm(detail.voidDialog.confirm)
+
+    expect(await screen.findByText('invoice page')).toBeInTheDocument()
+    expect(voidDraft).toHaveBeenCalledWith({ id: 'cn-1', payload: { expectedVersion: 1 } })
+  })
+
+  it('WHEN voiding fails THEN the reason shows and the draft stays open', async () => {
+    voidDraft.mockRejectedValue(new Error())
+    renderPage()
+    await chooseFromMoreMenu(deCommon.peek.moreActions, detail.actions.void)
+    await confirm(detail.voidDialog.confirm)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(detail.toast.voidFailed))
+    expect(screen.queryByText('invoice page')).not.toBeInTheDocument()
   })
 })
 
@@ -447,7 +555,17 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(mockPostPdfDownload).not.toHaveBeenCalled()
   })
 
-  it('hides Print and shows a short hint when no PDF was generated yet', () => {
+  it('says so when the PDF cannot be loaded', async () => {
+    asMock(creditNotesApi.downloadCreditNotePdf).mockRejectedValue(new Error())
+    renderPage(makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', pdfGeneratedAt: '2026-03-02T00:00:00.000Z' }))
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deFinance.creditNotes.detail.toast.pdfFailed, expect.anything()))
+    expect(triggerBlobDownload).not.toHaveBeenCalled()
+  })
+
+  it('blocks the PDF with a short reason when none was generated yet', () => {
     renderPage(
       makeCreditNote({
         status: 'FINALIZED',
@@ -456,15 +574,9 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       }),
     )
 
-    expect(
-      screen.queryByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }),
-    ).not.toBeInTheDocument()
-    expect(
-      screen.getByText(deFinance.creditNotes.detail.pdfNotGeneratedHint),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByText(deFinance.creditNotes.detail.finalizedHint),
-    ).not.toBeInTheDocument()
+    const download = screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf })
+    expect(download).toBeDisabled()
+    expect(download).toHaveAccessibleDescription(deFinance.creditNotes.detail.pdfNotGeneratedHint)
     expect(mockPostPdfDownload).not.toHaveBeenCalled()
   })
 
@@ -489,7 +601,7 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('offers an admin the retry hint next to Print when PDF generation failed', () => {
+  it('offers an admin the retry hint and runs the PDF again when its generation failed', () => {
     mockActiveRole = 'OWNER'
     renderPage(
       makeCreditNote({
@@ -503,12 +615,11 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.getByText(deFinance.creditNotes.detail.pdfFailedHint),
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }),
-    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deFinance.creditNotes.detail.actions.downloadPdf }))
+    expect(mockPostPdfDownload).toHaveBeenCalledWith(expect.objectContaining({ postUrl: '/api/credit-notes/cn-1/pdf' }))
   })
 
-  it('shows no write actions and omits the read-only draft hint on a draft', () => {
+  it('shows no write actions on a draft', () => {
     renderPage(makeCreditNote({ status: 'DRAFT' }))
 
     expect(
@@ -517,15 +628,14 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
     expect(
       screen.queryByRole('button', { name: deFinance.creditNotes.detail.actions.void }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.queryByText(deFinance.creditNotes.detail.draftEditHint),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCommon.peek.moreActions })).not.toBeInTheDocument()
   })
 
   describe('stock return hint', () => {
     beforeEach(() => {
       mockActiveRole = 'OWNER'
       stockReturnsQuery = stockReturnState('0', '1')
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data: undefined })
     })
     const stockInvoice = (catalogItemId: string | null): Invoice => {
       const invoice = makeInvoice()
@@ -578,6 +688,65 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       expect(hint).toHaveTextContent(`1 × ${lineDescription} eingebucht am 02.03.2026`)
       expect(hint).toHaveTextContent(`Noch offen: 1 × ${lineDescription}`)
       expect(link()).toHaveAttribute('href', '/inventory/cat-1/ledger?receive=1&quantity=1&creditNote=cn-1')
+    })
+
+    const main = () => screen.getByTestId('page-main-action')
+    const downloadPdf = deFinance.creditNotes.detail.actions.downloadPdf
+
+    it('WHEN one item has to come back THEN booking it is the main button and the PDF stands beside it', () => {
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      expect(within(main()).getByRole('link')).toBe(link())
+      expect(screen.getByRole('button', { name: downloadPdf })).toBeEnabled()
+    })
+
+    it('WHEN it is not known yet whether an item has to come back THEN no step is the main button and the PDF is reachable', () => {
+      stockReturnsQuery = { data: undefined, isError: false, isLoading: true, refetch: vi.fn() }
+      renderPage(finalized(), undefined, stockInvoice('cat-1'))
+      expect(screen.queryByTestId('page-main-action')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: downloadPdf })).toBeEnabled()
+    })
+
+    it('WHEN it is not known yet whether the vehicle comes back THEN booking the item is not offered, and is the main button afterwards', () => {
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data: undefined, isLoading: true })
+      const invoice = { ...stockInvoice('cat-1'), vehicle_sale_id: 'sale-1' } as Invoice
+      renderPage(finalized(), undefined, invoice)
+      expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`1 × ${lineDescription}`)
+      expect(screen.queryByTestId('page-main-action')).not.toBeInTheDocument()
+      expect(link()).not.toBeInTheDocument()
+      cleanup()
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data: undefined, isLoading: false })
+      renderPage(finalized(), undefined, invoice)
+      expect(within(main()).getByRole('link')).toBe(link())
+    })
+
+    it('WHEN the vehicle comes back first THEN booking the item stays reachable in the notice', () => {
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({
+        data: { saleId: 'sale-1', saleNumber: 'VS-2026-0001', vehicleId: 'veh-1', status: 'INVOICED', eligible: true, blockedCode: null, tradeIn: null },
+      })
+      renderPage(finalized(), undefined, { ...stockInvoice('cat-1'), vehicle_sale_id: 'sale-1' } as Invoice)
+      expect(within(main()).getByRole('button')).toHaveTextContent(deFinance.creditNotes.detail.vehicleReturn.action)
+      // The vehicle has the first line; the parts stand behind "+1".
+      fireEvent.click(screen.getByRole('button', { name: deCommon.documentNotices.more_one.replace('{{count}}', '1') }))
+      expect(within(screen.getByTestId('document-notices')).getByRole('link', { name: deFinance.creditNotes.detail.stockReturn.action })).toBeInTheDocument()
+    })
+
+    it('WHEN several items have to come back THEN the notice counts them and each has its own button in the card', () => {
+      const second = 'inv-line-2'
+      const line = (itemId: string) => ({ itemId, creditedQuantity: '1', bookedQuantity: '0', remainingQuantity: '1', lastBookedAt: null })
+      stockReturnsQuery = { data: { creditNumber: 'CN-2026-0001', lines: [line('cat-1'), line('cat-2')] }, isError: false, refetch: vi.fn() }
+      const invoice = stockInvoice('cat-1')
+      renderPage(
+        { ...finalized(), items: [lineItemId, second].map((id) => ({ id: `cn-${id}`, originalInvoiceItemId: id, quantity: '1', snapshot: null })) },
+        undefined,
+        { ...invoice, items: [...invoice.items, { ...invoice.items[0], id: second, description: 'Brake disc', catalog_item_id: 'cat-2' }] },
+      )
+      expect(screen.getByText('2 Artikel zurück ins Lager buchen?')).toBeInTheDocument()
+      const links = within(screen.getByTestId('credit-note-stock-return-hint')).getAllByRole('link')
+      expect(links.map((entry) => entry.getAttribute('href'))).toEqual([
+        '/inventory/cat-1/ledger?receive=1&quantity=1&creditNote=cn-1',
+        '/inventory/cat-2/ledger?receive=1&quantity=1&creditNote=cn-1',
+      ])
+      expect(within(main()).getByRole('button', { name: downloadPdf })).toBeInTheDocument()
     })
 
     it.each(['OWNER', 'ACCOUNTING', 'SALES'] as const)('WHEN everything is booked THEN %s sees it done without a link', (role) => {

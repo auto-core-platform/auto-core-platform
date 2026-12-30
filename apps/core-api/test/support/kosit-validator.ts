@@ -57,7 +57,8 @@ export function startValidator(
   const child: ChildProcess = spawn(
     'java',
     [
-      '-Xmx224m',
+      // Same heap as the Dockerfile.
+      '-Xmx512m',
       '-cp',
       validatorJar(),
       join(validatorDirectory, 'KositValidatorService.java'),

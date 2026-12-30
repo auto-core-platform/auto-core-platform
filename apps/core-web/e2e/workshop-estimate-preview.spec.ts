@@ -175,6 +175,51 @@ test.describe('Workshop order: Kostenvoranschlag Vorschau am Entwurf', () => {
     })
   })
 
+  test('AUT-4774 DE 375px: a named line without a price opens its closed task and focuses the price field', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const corePage = new AutoCorePage(page, 'Order')
+    const writes = await mockDraftOrder(page)
+    const order = createMockWorkshopOrder({
+      id: ORDER_ID,
+      order_number: 'WO-2026-0777',
+      status: 'INTAKE',
+      tasks: [
+        {
+          id: 'TASK-BRAKES',
+          title: 'Bremsen',
+          done: false,
+          status: 'NOT_STARTED',
+          mechanicNotes: '',
+          lineItems: [{ id: 'line-brake', type: 'LABOR', itemNo: 'LAB-BRAKE', description: 'Bremsentest', qty: 1, unitPrice: 0 }],
+        },
+      ],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(ESTIMATES), async (route) => {
+      const estimate = {
+        ...draftEstimate(),
+        customer_send_blockers: [{ code: 'ZERO_UNIT_PRICE', source_line_id: 'line-brake', item_no: 'LAB-BRAKE', description: 'Bremsentest' }],
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [estimate] }) })
+    })
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}`)
+    const price = page.locator('[data-line-item-id="line-brake"] [data-line-price] input')
+    await expect(price).toBeHidden()
+
+    const entry = page.getByRole('link', { name: 'Preis fehlt: Bremsentest' })
+    await expect.poll(async () => Math.round((await entry.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await entry.click()
+
+    await expect(price).toBeFocused()
+    await expect(price).toBeInViewport()
+    expect(await pageOverflow(page)).toBe(0)
+    expect(writes).toEqual([])
+    await testInfo.attach('aut-4774-estimate-blocker-jump-price-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
   test('shows an error when the preview cannot be rendered', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Order')
     const writes = await mockDraftOrder(page)

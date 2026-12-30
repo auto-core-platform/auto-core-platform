@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchWorkshopEstimatePreview, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
+import { fetchWorkshopEstimatePreview, type WorkshopEstimate, type WorkshopEstimateVersionSummary } from '@/api/workshop-estimates'
 import { PdfDocumentPreview } from '@/components/pdf/PdfDocumentPreview'
+import { EstimateSendBlockerNote } from '@/components/workshop/EstimateSendBlockerNote'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -45,9 +46,12 @@ function PreviewBody({ version }: { version: WorkshopEstimateVersionSummary }) {
 /** The unsent draft as the customer will see it. Read-only: closing it leaves status, number and snapshot untouched. */
 export function EstimatePreviewDialog({
   version,
+  blockers = [],
   onClose,
 }: {
   version: WorkshopEstimateVersionSummary | null
+  /** AUT-4774: what still keeps the draft from being sent. */
+  blockers?: WorkshopEstimate['customer_send_blockers']
   onClose: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -60,6 +64,7 @@ export function EstimatePreviewDialog({
         <DialogHeader>
           <DialogTitle>{t('estimateCard.previewTitle', { version: shown?.version })}</DialogTitle>
         </DialogHeader>
+        {version && <EstimateSendBlockerNote blockers={blockers} testId='estimate-preview-send-blockers' />}
         {version && <PreviewBody key={version.id} version={version} />}
       </DialogContent>
     </Dialog>

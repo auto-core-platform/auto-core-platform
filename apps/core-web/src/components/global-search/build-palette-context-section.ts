@@ -8,7 +8,7 @@ import { requestLoanerReturn } from '@/features/actions/loaner-return-request'
 import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { BookingRequestHistoryItem, BookingRequestItem } from '@/api/online-booking'
-import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerDamage, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { createBookingRequestActions } from '@/features/actions/booking-request-actions'
 import {
@@ -20,6 +20,7 @@ import {
   LOANER_VEHICLE_SEARCH_PARAM,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
+import { createLoanerDamageActions, type LoanerDamageActionRecord } from '@/features/actions/loaner-damage-actions'
 import { createLoanerFeeActions } from '@/features/actions/loaner-fee-actions'
 import type { OpenLoanerFee } from '@/api/loaner-fees'
 import { createLoanerHistoryActions, isWhoHadAnswerShown } from '@/features/actions/loaner-history-actions'
@@ -34,7 +35,7 @@ import type { VehiclePartyResponse } from '@/api/vehicles'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { createVehicleNoticePaletteActions } from '@/features/actions/vehicle-notice-actions'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
-import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, isTyreStorableOrder, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
@@ -87,7 +88,7 @@ import { createWorkOrderMeasurementActions } from '@/features/actions/work-order
 import { createWarrantyApprovalActions } from '@/features/actions/warranty-approval-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
-import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import { createTyreOutboundAssignAction, createTyreOutboundRemoveAction, createTyreSetTyreMeasurementAction, createTyreStoreAction, createTyreSwapAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
 import {
   createVehicleCostActions,
@@ -108,6 +109,8 @@ import {
   type PaletteContextActionSection,
 } from './global-search-context-actions'
 import { createToteSlipPrintAction } from '@/features/workshop/tote-slip'
+import { createPlannerDayListPrintAction } from '@/features/workshop/planner/planner-day-list-actions'
+import { isStepBlocked } from '@/features/actions/blocked-steps'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -132,7 +135,10 @@ type PaletteRecords = {
   workOrderSignature?: { request: SignatureRequest | null; options: SignatureOptions | null }
   warrantyClaims?: WarrantyClaim[]
   warrantyApprovals?: WarrantyApproval[]
+  orderDamageRepair?: LoanerDamageActionRecord | null
   loanerFleet?: LoanerVehicle[]
+  /** Known damages of the focused loaner fleet row. */
+  loanerDamages?: LoanerDamage[]
   loanerBookings?: LoanerBooking[]
   loanerFees?: OpenLoanerFee[]
   bookingRequests?: BookingRequestItem[]
@@ -255,6 +261,21 @@ function warrantyPaletteItems(
   return [...claimItems, ...approvalItems]
 }
 
+/** "Damage repaired?" of a finished damage order (AUT-3996). */
+function damageRepairItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const repair = input.records.orderDamageRepair
+  if (!repair) return []
+  return mapRegistryActionsToPalette(
+    createLoanerDamageActions(input.translations.workshop).filter(
+      (action) => action.id === ENTITY_ACTION_IDS.loanerDamageRelease,
+    ),
+    input.access,
+    repair,
+    input.runContexts.workshop,
+    () => '',
+  )
+}
+
 function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   const order = input.records.order
   if (!order) return []
@@ -354,6 +375,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const storeItems = mapRegistryActionsToPalette(
+    [createTyreStoreAction(input.translations.inventory)],
+    input.access,
+    { orderId: order.id, storable: isTyreStorableOrder(order, order.customer) },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const outboundRecord = {
     orderId: order.id,
     bookable: (order.status === 'SCHEDULED' || order.status === 'INTAKE') && Boolean(order.scheduled_start_at),
@@ -410,9 +438,11 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...rescheduleNoticeItems,
     ...warrantyItems,
     ...swapItems,
+    ...storeItems,
     ...outboundItems,
     ...bookLoanerItems,
     ...loanerItems,
+    ...damageRepairItems(input),
   ]
 }
 
@@ -442,7 +472,21 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describe,
   )
-  return [...fleetItems, ...bookingItems, ...loanerFeeItems(input, describe)]
+  const damageItems = loanerDamageItems(input, vehicle.id, describe)
+  return [...fleetItems, ...bookingItems, ...damageItems, ...loanerFeeItems(input, describe)]
+}
+
+/** "Repariert" per known damage of the focused car (AUT-3996). */
+function loanerDamageItems(input: PaletteSectionInput, vehicleId: string, describe: () => string): PaletteContextAction[] {
+  return mapRegistryActionsToPalette(
+    createLoanerDamageActions(input.translations.workshop).filter(
+      (action) => action.id === ENTITY_ACTION_IDS.loanerDamageRepaired,
+    ),
+    input.access,
+    { id: vehicleId, loanerVehicleId: vehicleId, damages: input.records.loanerDamages ?? [] },
+    input.runContexts.workshop,
+    describe,
+  )
 }
 
 /** Open loaner cost of the fleet page: invoice draft and waiver, one entry per open loan. */
@@ -523,6 +567,18 @@ function toteSlipItems(input: PaletteSectionInput): PaletteContextAction[] {
     { orderId: input.ref.id },
     {},
     () => input.translations.workshop('toteSlip.title'),
+  )
+}
+
+/** The planner day list: prints the list like its page button. */
+function plannerDayListItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const label = input.translations.workshop('planner.dayList.print')
+  return mapRegistryActionsToPalette(
+    [createPlannerDayListPrintAction(label)],
+    input.access,
+    {},
+    {},
+    () => input.translations.workshop('planner.dayList.title'),
   )
 }
 
@@ -766,6 +822,7 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   loaner_history: loanerHistoryItems,
   pick_tote_slip: toteSlipItems,
+  planner_day_list: plannerDayListItems,
   booking_request: bookingRequestItems,
   credit_note: creditNoteItems,
   credit_note_request: () => [],
@@ -814,9 +871,14 @@ export function buildPaletteContextSection(
   translations: PaletteContextTranslations,
   runContexts: PaletteContextRunContexts,
   mountedActions: PaletteContextAction[] = [],
+  /** Steps the open page has blocked: they stay visible but cannot run past it from here. */
+  blockedIds: readonly string[] = [],
 ): PaletteContextActionSection | null {
+  // A page built with `useRecordActions` offers its steps itself: the same step is listed once, as the page runs it.
+  const items = [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions]
+    .map((item) => (isStepBlocked(blockedIds, item.id) ? { ...item, disabled: true } : item))
   const filtered = filterPaletteContextActions(
-    [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions],
+    [...new Map(items.map((item) => [item.id, item])).values()],
     query,
   )
   if (filtered.length === 0) return null

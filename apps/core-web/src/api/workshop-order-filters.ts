@@ -7,6 +7,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   vehicle_id: 'vehicleId',
   statuses: 'statuses',
   estimate_state: 'estimateStates',
+  mechanicId: 'mechanicIds',
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   workshop_day: 'workshopDay',
@@ -17,6 +18,9 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   pickup_ready: 'readyForPickup',
   match_exact_number: 'matchExactNumber',
 }
+
+/** `filter_mechanicId` value for orders without a mechanic (AUT-4025). */
+export const NO_MECHANIC_FILTER_VALUE = 'none'
 
 /**
  * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna
@@ -30,7 +34,7 @@ export function resolveWorkshopOrderDays(queryParams: DataTableQueryParams, toda
   }
 }
 
-export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'pickup', 'ready', 'all'] as const
+export const WORKSHOP_ORDER_QUICK_FILTERS = ['open', 'today', 'waiting', 'pickup', 'ready', 'cancelled', 'all'] as const
 export type WorkshopOrderQuickFilter = (typeof WORKSHOP_ORDER_QUICK_FILTERS)[number]
 
 /** The list shows open orders unless the URL says otherwise (`filter_status`). */
@@ -63,6 +67,8 @@ function quickFilterApiFilters(quick: WorkshopOrderQuickFilter): FilterParam[] {
       return [{ field: 'pickup_ready', value: 'true' }]
     case 'ready':
       return [{ field: 'statuses', value: 'COMPLETED' }]
+    case 'cancelled':
+      return [{ field: 'statuses', value: 'CANCELLED' }]
     case 'all':
       return []
   }

@@ -1,3 +1,4 @@
+import { loanerDamageRepairedActionId } from '@/features/actions/loaner-damage-actions'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { createElement } from 'react'
@@ -6,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { WHO_HAD_ANSWER_ATTRIBUTE } from '@/features/actions/loaner-history-actions'
 import type { FixtureRole } from '@/access/role-permissions'
-import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import type { LoanerBooking, LoanerDamage, LoanerVehicle } from '@/api/loaner-vehicles'
 import type { CustomerErasureStatus } from '@/api/customer-gdpr'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { Invoice, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
@@ -32,6 +33,7 @@ import {
 import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
 import { toast } from 'sonner'
+import type { PaletteContextAction } from './global-search-context-actions'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
@@ -93,7 +95,7 @@ function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
 afterEach(cleanup)
 
 describe('vendor palette context (AUT-1836)', () => {
-  function vendorSection(linkedRecordsCount: number) {
+  function vendorSection(linkedRecordsCount: number, mounted: PaletteContextAction[] = [], blocked: string[] = []) {
     const navigate = vi.fn()
     const vendor = { id: 'vendor-1', name: 'Hella', linked_records_count: linkedRecordsCount } as never
     return buildPaletteContextSection(
@@ -103,8 +105,23 @@ describe('vendor palette context (AUT-1836)', () => {
       { vendor },
       translations,
       { vendor: { navigate, onDelete: vi.fn() } } as never,
+      mounted,
+      blocked,
     )
   }
+
+  it('greys out a step of its own that the open page has blocked', () => {
+    const items = vendorSection(0, [], [ENTITY_ACTION_IDS.vendorDelete])?.items ?? []
+    expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.vendorDelete])
+    expect(items.length).toBeGreaterThan(1)
+  })
+
+  it('lists a step once that the open page offers too, and adds what only the page has', () => {
+    const own = vendorSection(0)!.items
+    const ids = (items: PaletteContextAction[] = []) => items.map((item) => item.id)
+    const pageOnly = { ...own[0]!, id: 'vendor.onlyOnPage' }
+    expect(ids(vendorSection(0, [...own, pageOnly])?.items)).toEqual([...ids(own), 'vendor.onlyOnPage'])
+  })
 
   it.each([
     [0, true],
@@ -297,6 +314,17 @@ describe('work order Räderwechsel page and palette parity (AUT-2097)', () => {
       expect(paletteItem('ADMIN', { ...booked, status: 'IN_PROGRESS' }, vi.fn(), id)?.disabled ?? true).toBeTruthy()
     },
   )
+
+  it('offers Räder einlagern on open orders under the create gate and opens the order with ?action (AUT-4183)', () => {
+    const id = ENTITY_ACTION_IDS.tyreSetStoreForOrder
+    const navigate = vi.fn()
+    paletteItem('SALES', order, navigate, id)!.onSelect()
+    expect(navigate).toHaveBeenCalledWith(`/workshop/orders/order-1?action=${id}`)
+    for (const role of ['TECH', 'ACCOUNTING', 'DEMO', null] as const) expect(paletteItem(role, order, vi.fn(), id)).toBeUndefined()
+    for (const closed of [{ ...order, status: 'COMPLETED' as const }, { ...order, status: 'INVOICED' as const }, { ...order, purpose: 'STOCK_PREP' as const }]) {
+      expect(paletteItem('ADMIN', closed, vi.fn(), id)?.disabled ?? true).toBeTruthy()
+    }
+  })
 
   it('offers no Räderwechsel on a locked order', () => {
     expect(paletteItem('ADMIN', { ...order, status: 'INVOICED' })).toBeUndefined()
@@ -927,22 +955,57 @@ describe('tote slip print in Cmd+K (AUT-2058)', () => {
   })
 })
 
+describe('planner day list print in Cmd+K (AUT-4145)', () => {
+  it('prints the day list from Cmd+K on the day list page', () => {
+    const navigate = vi.fn()
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    try {
+      const section = buildPaletteContextSection(
+        { entity: 'planner_day_list', id: '' },
+        accessForRole('SALES'),
+        '',
+        {},
+        translations,
+        {
+          workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+          customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+          vehicle: { navigate, t: translations.vehicles },
+          estimate: { navigate },
+          tyreSet: { navigate },
+          creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+          salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        },
+      )
+      expect(section?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.workshopPlannerDayListPrint])
+      section!.items[0]!.onSelect()
+      expect(printSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      printSpy.mockRestore()
+    }
+  })
+})
+
 describe('loaner fleet vehicle maintenance in Cmd+K', () => {
   const fleet = [
     { id: 'loaner-1', displayName: 'Scala', status: 'AVAILABLE', active: true },
     { id: 'loaner-2', displayName: 'Golf', status: 'MAINTENANCE', active: true },
   ] as unknown as LoanerVehicle[]
 
-  function fleetSection(role: FixtureRole, id: string, loanerBookings: LoanerBooking[] = []) {
+  function fleetSection(
+    role: FixtureRole,
+    id: string,
+    loanerBookings: LoanerBooking[] = [],
+    damage: { loanerDamages?: LoanerDamage[]; repairLoanerDamages?: () => void } = {},
+  ) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'loaner_vehicle', id },
       accessForRole(role),
       '',
-      { loanerFleet: fleet, loanerBookings },
+      { loanerFleet: fleet, loanerBookings, loanerDamages: damage.loanerDamages },
       translations,
       {
-        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop, repairLoanerDamages: damage.repairLoanerDamages },
         customer: { navigate, onDelete: vi.fn(), t: translations.customers },
         vehicle: { navigate, t: translations.vehicles },
         estimate: { navigate },
@@ -988,6 +1051,16 @@ describe('loaner fleet vehicle maintenance in Cmd+K', () => {
     expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerVehicleAvailable)
     items.find((item) => item.id === ENTITY_ACTION_IDS.loanerVehicleMaintenance)?.onSelect()
     expect(navigate).toHaveBeenCalledWith('/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerVehicle.maintenance')
+  })
+
+  // AUT-3996: "Repariert" is in Cmd+K, one entry per known damage of the focused car.
+  it('offers "repaired" per known damage of the focused loaner', () => {
+    const loanerDamages = [{ id: 'damage-1', zone: 'REAR', note: 'Delle' }] as unknown as LoanerDamage[]
+    const repaired = (role: FixtureRole, damage: { loanerDamages?: LoanerDamage[] }) =>
+      fleetSection(role, 'loaner-1', [], damage).items.find((item) => item.id === ENTITY_ACTION_IDS.loanerDamageRepaired)
+    expect(repaired('SALES', { loanerDamages })?.children?.map((child) => child.id)).toEqual([loanerDamageRepairedActionId('damage-1')])
+    expect(repaired('TECH', { loanerDamages })).toBeUndefined()
+    expect(repaired('SALES', {})).toBeUndefined()
   })
 
   it('offers "available again" instead of "in workshop" for a vehicle in the workshop', () => {
@@ -1600,4 +1673,23 @@ describe('vehicle data fetch in Cmd+K (AUT-3644)', () => {
   it('offers nothing without a provider', () => {
     expect(items(false).map((item) => item.id)).not.toContain('vehicle.fetchData')
   })
+})
+
+it('WHEN the open page offers a step itself THEN Cmd+K lists it once, as the page runs it', () => {
+  const vehicle = { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024, vin: 'WVWZZZSYNTH000001' }
+  const fromPalette = vi.fn()
+  const fromPage = vi.fn()
+  const build = (mounted: Parameters<typeof buildPaletteContextSection>[6]) =>
+    buildPaletteContextSection(
+      { entity: 'vehicle', id: vehicle.id }, accessForRole('ADMIN'), '',
+      { vehicle, vehicleIdentityAvailable: true } as never, translations,
+      { vehicle: { navigate: fromPalette, t: translations.vehicles } } as never, mounted,
+    )?.items ?? []
+  const before = build([])
+  const step = before.find((item) => item.id === 'vehicle.fetchData')!
+  const after = build([{ ...step, onSelect: fromPage }])
+  expect(after).toHaveLength(before.length)
+  after.find((item) => item.id === step.id)!.onSelect()
+  expect(fromPage).toHaveBeenCalledTimes(1)
+  expect(fromPalette).not.toHaveBeenCalled()
 })

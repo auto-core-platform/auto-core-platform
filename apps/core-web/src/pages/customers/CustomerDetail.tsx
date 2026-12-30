@@ -39,6 +39,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { CustomerFreeInvoiceLink } from './CustomerFreeInvoiceLink'
 import { CustomerMergeDialog } from './merge/CustomerMergeDialog'
 import { RecordTasksCard } from '@/components/tasks/RecordTasksCard'
+import { CustomerFileStatement } from '@/components/finance/customer-statement'
 import { DunningRecordSection } from '@/components/finance/dunning/record-section'
 
 export default function CustomerDetail() {
@@ -139,6 +140,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
               <CustomerStartService customer={customer} vehicles={customer.vehicles ?? []} />
               {newSalesOrder}
               <CustomerFreeInvoiceLink customerId={customer.id} />
+              <CustomerFileStatement customerId={customer.id} />
               <RegistryActionButton
                 variant='secondary'
                 className='max-sm:min-h-11'

@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { completedOrderWithLoaner, flowErrors, json } from './utils/stale-draft-world'
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
-import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
 /** AUT-2634: billing panel title by state, stale hint up front, deep-link from the draft page, primary confirm. */
 const invoiceId = 'inv-aut-2634'
@@ -72,7 +72,7 @@ for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 812 })
       await mockWorld(page, issueCalls)
       await page.goto(`/sales/invoices/${invoiceId}`)
-      await page.getByRole('button', { name: deSales.invoices.detail.issueInOrder }).click()
+      await new RecordPagePOM(page).run('invoice.openWorkshopOrder')
 
       await expect(page).toHaveURL(new RegExp(`/workshop/orders/${orderId}`))
       const dialog = page.getByRole('alertdialog')
@@ -98,7 +98,7 @@ for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 812 })
       await mockWorld(page, issueCalls, true)
       await page.goto(`/sales/invoices/${invoiceId}`)
-      await page.getByRole('button', { name: deSales.invoices.detail.issueInOrder }).click()
+      await new RecordPagePOM(page).run('invoice.openWorkshopOrder')
 
       await expect(page.getByText(deWorkshop.checkout.toast.issueBlockedByCustomer.replace('{{reason}}', 'Offene Posten')).first()).toBeVisible()
       await expect(page.getByRole('alertdialog')).toHaveCount(0)
@@ -111,7 +111,7 @@ for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 812 })
       await mockWorld(page, issueCalls)
       await page.goto(`/sales/invoices/${invoiceId}`)
-      await expect(page.getByRole('button', { name: deSales.invoices.detail.issueInOrder })).toBeVisible()
+      await expect(new RecordPagePOM(page).mainAction).toHaveAttribute('data-action-id', 'invoice.openWorkshopOrder')
       expect(issueCalls).toEqual([])
       await testInfo.attach(`aut-2634-draft-page-no-issue-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     })

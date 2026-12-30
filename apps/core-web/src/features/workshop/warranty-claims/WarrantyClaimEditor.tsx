@@ -62,6 +62,7 @@ import type { OrderBilling } from "./claim-billing";
 import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
+import { ClaimInvoices } from "./ClaimInvoices";
 import { useClaimBrand } from "./use-claim-brand";
 
 type WarrantyClaimEditorProps = {
@@ -331,6 +332,7 @@ export function WarrantyClaimEditor({
       </div>
 
       <ClaimPayerPanel claim={claim} payer={payer} buttonProps={claimActionButtonProps} />
+      {payer.dialog}
 
       {statusNotice && <p className="rounded-md bg-muted/50 px-4 py-3 text-sm text-muted-foreground">{statusNotice}</p>}
 
@@ -494,6 +496,8 @@ export function WarrantyClaimEditor({
           </div>
         </div>
       </div>
+
+      <ClaimInvoices invoices={claim.invoices} />
 
       <ClaimBrandSection
         claim={claim}

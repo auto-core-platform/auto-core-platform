@@ -177,6 +177,61 @@ describe('Workshop planner booking (e2e)', () => {
     expect(statuses).toEqual([201, 409]);
   });
 
+  it('AUT-4130: stores the promised pickup and the waiting customer, and the planner shows the latter', async () => {
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Tiguan',
+        year: 2023,
+        vin: `VIN-PLAN-PICKUP-${Date.now()}`,
+      },
+    });
+
+    // Derived from the clock: far enough ahead to be in the future and clear of the other bookings here.
+    const day = new Date(Date.now() + 400 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const pickupAt = `${day}T14:00:00.000Z`;
+
+    const created = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: `${day}T08:00:00.000Z`,
+        scheduledEndAt: `${day}T09:00:00.000Z`,
+        pickupPromisedAt: pickupAt,
+        customerWaits: true,
+      })
+      .expect(201);
+
+    const stored = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: created.body.id, tenant_id: tenantId },
+    });
+    expect(stored.pickup_promised_at?.toISOString()).toBe(pickupAt);
+    expect(stored.customer_waits).toBe(true);
+
+    const planner = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: `${day}T00:00:00.000Z`,
+        to: `${day}T23:59:59.999Z`,
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(planner.body.bookings).toEqual([
+      expect.objectContaining({
+        orderId: created.body.id,
+        customerWaits: true,
+      }),
+    ]);
+  });
+
   it('rejects create and reschedule into the past with 422 SCHEDULE_START_IN_PAST (AUT-2062)', async () => {
     const vehicle = await prisma.vehicle.create({
       data: {
@@ -439,6 +494,77 @@ describe('Workshop planner booking (e2e)', () => {
       noBayInRange.id,
     ]);
     expect(res.body.unassignedTotal).toBeGreaterThanOrEqual(1);
+  });
+
+  it('AUT-4141: the planner reports the bay kind the appointment type task of an order needs', async () => {
+    const type = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: `Achsvermessung ${Date.now()}`,
+        default_duration_minutes: 60,
+        required_bay_kind: 'ALIGNMENT',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'VW',
+        model: 'Up',
+        year: 2021,
+        vin: `VIN-AUT4141-${Date.now()}`,
+      },
+    });
+    const start = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000);
+    start.setUTCHours(9, 0, 0, 0);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    // The task is what a booking with this type creates; the bay is no alignment stand.
+    const order = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-AUT4141-${Date.now()}`,
+        status: 'SCHEDULED',
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+        bay_id: bayId,
+        scheduled_start_at: start,
+        scheduled_end_at: end,
+      },
+    });
+    await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: order.id,
+        title: type.name,
+      },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({
+        from: new Date(start.getTime() - 60 * 60 * 1000).toISOString(),
+        to: end.toISOString(),
+      })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const rows = res.body.bookings as Array<{
+      orderId: string;
+      bayRequirement?: unknown;
+    }>;
+    expect(
+      rows.find((row) => row.orderId === order.id)?.bayRequirement,
+    ).toEqual({ kind: 'ALIGNMENT', typeName: type.name });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/workshop/orders/${order.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detail.body.bayRequirement).toEqual({
+      kind: 'ALIGNMENT',
+      typeName: type.name,
+    });
   });
 
   it('flags a mechanic double booking on the planner without leaking other tenants or sites', async () => {

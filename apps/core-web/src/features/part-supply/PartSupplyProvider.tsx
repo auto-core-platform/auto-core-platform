@@ -25,14 +25,17 @@ export function PartSupplyProvider({
   useEffect(() => {
     void ensureNamespaceLoaded('workshop')
   }, [])
+  // What is missing and where it stands, only as long as it is known to be up to date.
+  const current = isError || isPlaceholderData ? undefined : data
   const value = useMemo(
     () => ({
       lines: new Map((data?.lines ?? []).map((line) => [line.lineId, markAfterPromised(line, promisedAt)])),
-      missingLineIds: data && !isError && !isPlaceholderData ? new Set(data.missingLineIds) : null,
+      missingLineIds: current ? new Set(current.missingLineIds) : null,
+      stock: new Map((current?.stock ?? []).map((line) => [line.lineId, line])),
       isError,
       retry: () => void refetch(),
     }),
-    [data, promisedAt, isError, isPlaceholderData, refetch],
+    [data, current, promisedAt, isError, refetch],
   )
   return <PartSupplyContext.Provider value={value}>{children}</PartSupplyContext.Provider>
 }

@@ -34,6 +34,9 @@ const receipt = (id: string, siteName: string | null) => ({
   pendingAmount: 10,
   units: ['pcs'],
   deliveryNoteNumbers: [],
+  deliveryDates: [],
+  hasUndatedGoods: false,
+  hasOffer: true,
   priceEstimated: false,
 })
 

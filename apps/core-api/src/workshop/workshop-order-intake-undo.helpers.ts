@@ -20,6 +20,7 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { parseAppointmentSlot } from './workshop-schedule.service.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
@@ -174,8 +175,13 @@ async function releaseIntakeReservations(
         in: snapshot.deferredLines.map((line) => line.id),
       },
     },
-    select: { id: true, workshop_task_line_item_id: true },
+    select: {
+      id: true,
+      workshop_task_line_item_id: true,
+      workshop_task_line_item: { select: { workshop_task_id: true } },
+    },
   });
+  await lockReservationsForRelease(tx, tenantId, reservations);
   for (const reservation of reservations) {
     await services.partsRequisitionService.releaseReservation(
       reservation.id,
@@ -204,6 +210,28 @@ async function releaseIntakeReservations(
   for (const taskId of new Set(released.map((line) => line.workshop_task_id))) {
     await syncLinkedCoreLines(tx, tenantId, taskId);
   }
+}
+
+/**
+ * AUT-4041: the draft follows the restored key tag. Otherwise it keeps the taken-back one, and a draft save counts it as
+ * unchanged. Snapshots from before the key tag existed leave both alone.
+ */
+async function restoreDraftKeyTag(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  snapshot: IntakeSnapshot,
+): Promise<void> {
+  const { key_tag: keyTag } = snapshot.order;
+  if (keyTag === undefined) return;
+  await tx.workshopCheckIn.updateMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: WorkshopCheckInStatus.DRAFT,
+    },
+    data: { key_tag: keyTag ?? '', revision: { increment: 1 } },
+  });
 }
 
 /** The reading typed at intake belongs to the wrong car; later readings are left alone. */
@@ -276,6 +304,7 @@ export async function executeUndoIntake(
     }
     await releaseIntakeReservations(services, tx, tenantId, snapshot);
     await restoreVehicleMileage(tx, tenantId, order, snapshot);
+    await restoreDraftKeyTag(tx, tenantId, id, snapshot);
     await appendWorkshopOrderStatusChangedDomainEvent(
       tx,
       services.domainEventStore,

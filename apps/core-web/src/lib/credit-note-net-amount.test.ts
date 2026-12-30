@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   previewAmountGross,
+  previewRowGross,
   resolveNetAmount,
   sumAmountPreview,
   toAmountApiLines,
@@ -40,6 +41,20 @@ describe('credit-note-net-amount', () => {
   it('previews gross with VAT and the exact remaining gross when everything is credited', () => {
     expect(previewAmountGross(line(''), 200)).toBe(240)
     expect(previewAmountGross(line(''), 890)).toBe(1068)
+  })
+
+  // Net, rate and gross as the server's halfUpTax calculates them.
+  it.each([
+    ['1,45', 10, 1.6],
+    ['42,50', 19, 50.58],
+  ])('rounds the VAT of %s net at %i %% half up like the server', (value, taxRate, gross) => {
+    const row = { ...line(value), taxRate, remainingNet: '100.00', remainingTax: '19.00', remainingGross: '119.00' }
+    expect(previewRowGross(row)).toBe(gross)
+    expect(sumAmountPreview([row])).toBe(gross)
+  })
+
+  it('rounds a typed third decimal half up', () => {
+    expect(resolveNetAmount('1,005')).toBe(1.01)
   })
 
   it('builds API lines and the preview sum from valid rows, amounts and quantities combined', () => {

@@ -15,6 +15,8 @@ type ColumnOptions = {
   t: TFunction<'inventory'>
   emDash: string
   viewMode: TyreStorageListViewMode
+  /** Tablet: plate, customer and bin lead the table, so they need no sideways scroll (AUT-4174). */
+  tablet?: boolean
   /** "Gebühr verrechnen" per row; only the "Gebühr offen" list passes it. */
   feeCell?: (tyreSet: TyreSet) => ReactNode
 }
@@ -53,6 +55,7 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
     },
     {
       accessorKey: 'season',
+      meta: { hideOnTablet: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.season')} />
       ),
@@ -65,7 +68,10 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.status')} />
       ),
       cell: ({ row }) => (
-        <StatusBadge status={row.original.status} label={formatTyreSetStatusLabel(row.original.status)} />
+        <span className="flex flex-wrap gap-1">
+          <StatusBadge status={row.original.status} label={formatTyreSetStatusLabel(row.original.status)} />
+          {row.original.preparedSince ? <StatusBadge status="RECOMMENDED" label={t('tyreStorage.prepare.prepared')} /> : null}
+        </span>
       ),
     },
     {
@@ -87,6 +93,7 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
     },
     {
       accessorKey: 'plannedSwapOn',
+      meta: { hideOnTablet: true },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.swapDue')} />
       ),
@@ -106,6 +113,13 @@ function feeColumn(t: TFunction<'inventory'>, feeCell: NonNullable<ColumnOptions
     ),
     cell: ({ row }) => feeCell(row.original),
   }
+}
+
+const TABLET_LEADING_KEYS = ['vehiclePlate', 'customerName', 'binLabel']
+
+function tabletRank(column: ColumnDef<TyreSet>): number {
+  const index = 'accessorKey' in column ? TABLET_LEADING_KEYS.indexOf(String(column.accessorKey)) : -1
+  return index === -1 ? TABLET_LEADING_KEYS.length : index
 }
 
 /** Column definitions for the tyre storage list; due view adds phone and email. */
@@ -157,6 +171,9 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
   columns.push(...sharedTyreSetColumns(options))
   if (options.feeCell) {
     columns.push(feeColumn(options.t, options.feeCell))
+  }
+  if (options.tablet) {
+    columns.sort((a, b) => tabletRank(a) - tabletRank(b))
   }
   // The due view is a fixed, unpaged list: no sort arrows that would do nothing.
   return options.viewMode === 'due'

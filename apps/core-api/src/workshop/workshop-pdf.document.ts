@@ -26,6 +26,10 @@ import {
   workshopOdometerText,
   workshopVehicleHeading,
 } from './workshop-pdf.content.js';
+import {
+  workshopPlanningBlocks,
+  workshopTaskAssignmentBlocks,
+} from './workshop-pdf-planning.document.js';
 import { isOrderEditable } from './workshop-order.helpers.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 
@@ -77,6 +81,7 @@ function vehicleBlocks(
 }
 
 function taskBlock(
+  order: WorkshopOrderForPdf,
   task: WorkshopOrderForPdf['tasks'][number],
   copy: WorkshopPdfCopy,
   documentLocale: DisplayLanguage,
@@ -121,7 +126,9 @@ function taskBlock(
   const card: TypstBlock = {
     type: 'box',
     blocks: [
-      { type: 'text', text: task.title, style: 'strong' },
+      // An empty box the mechanic ticks on paper.
+      { type: 'checklist', items: [{ label: task.title, checked: false }] },
+      ...workshopTaskAssignmentBlocks(order, task, copy),
       ...notes,
       ...table,
     ],
@@ -135,11 +142,14 @@ function taskBlocks(
   copy: WorkshopPdfCopy,
   documentLocale: DisplayLanguage,
 ): TypstBlock[] {
-  const tasks = order.tasks ?? [];
+  // AUT-3886: the job card holds approved work only.
+  const tasks = (order.tasks ?? []).filter(
+    (task) => !task.customer_declined_at,
+  );
   return [
     { type: 'section', text: copy.tasksSectionTitle },
     ...(tasks.length
-      ? tasks.map((task) => taskBlock(task, copy, documentLocale))
+      ? tasks.map((task) => taskBlock(order, task, copy, documentLocale))
       : [
           {
             type: 'text',
@@ -191,6 +201,17 @@ function barcode(orderNumber: string): TypstBlock[] {
       ? { ...block, value: orderNumber, align: 'left' }
       : block,
   );
+}
+
+/** AUT-4041: where the key hangs, above everything the mechanic reads. */
+function keyTagBlocks(
+  keyTag: string | null | undefined,
+  copy: WorkshopPdfCopy,
+): TypstBlock[] {
+  if (!keyTag) return [];
+  return [
+    { type: 'text', text: `${copy.keyTagLabel}: ${keyTag}`, style: 'strong' },
+  ];
 }
 
 /** The job card with its check-in evidence as a document. */
@@ -266,6 +287,8 @@ export async function buildWorkshopOrderDocument(
           style: 'muted',
         },
         ...barcode(orderNumber),
+        ...keyTagBlocks(order.key_tag, copy),
+        ...workshopPlanningBlocks(order, copy, documentLocale),
         {
           type: 'columns',
           columns: [customerBlocks(order, copy), vehicleBlocks(order, copy)],

@@ -80,6 +80,7 @@ export const MANUALLY_AUDITED_ENTITY_TYPES: readonly string[] = [
   'ScannerIntegration',
   'SignatureRequest',
   'StaffTask',
+  'SupplierEInvoiceReceipt',
   'TenantApiKey',
   'TyreSet',
   'VehicleNotice',

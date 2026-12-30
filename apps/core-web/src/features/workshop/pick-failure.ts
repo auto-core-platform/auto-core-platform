@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { workshopKeys } from '@/api/workshop'
 import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { normalizeApiError } from '@/api/api-error'
+import { isNetworkError } from '@/api/network-error'
 import type { WorkshopRequiredPartLine } from '@/features/workshop/pick-utils'
 
 export interface PickLineError {
@@ -52,8 +53,8 @@ export interface PickFailureContext {
   error: unknown
   orderId: string
   lines: WorkshopRequiredPartLine[]
-  /** Translated fallbacks for conflict, missing order and any other failure. */
-  texts: { conflict: string; notFound: string; failed: string }
+  /** Translated fallbacks for conflict, missing order, lost answer and any other failure. */
+  texts: { conflict: string; notFound: string; failed: string; noAnswer: string }
   queryClient: QueryClient
   onClose: () => void
   onLineError: (error: PickLineError & { text: string }) => void
@@ -68,9 +69,18 @@ function handlePickConflict({ error, orderId, texts, queryClient }: PickFailureC
   void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
 }
 
+/** AUT-4083: sent but unanswered may be booked all the same: never sent again on its own, but reloaded to check. */
+function handleUnansweredPick({ orderId, texts, queryClient }: PickFailureContext) {
+  toast.error(texts.noAnswer)
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.pickAvailability(orderId) })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+}
+
 /** Reports a failed pick: conflicts refetch, a missing order closes the drawer, a short line is marked in its row. */
 export function handlePickFailure(context: PickFailureContext) {
   const { error, lines, texts } = context
+  if (isNetworkError(error)) return handleUnansweredPick(context)
   const status = getErrorStatus(error)
   if (status === 409) return handlePickConflict(context)
   if (status === 404) {

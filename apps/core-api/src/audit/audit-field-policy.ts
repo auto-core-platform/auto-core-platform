@@ -86,6 +86,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'legacy_restricted_at',
     'payment_terms_days',
     'payment_mode',
+    'counter_collective_billing',
     'credit_limit',
     'parts_discount_percent',
     'erasure_requested_at',
@@ -155,12 +156,14 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'cost_bearer',
     'scheduled_date',
     'sequence',
+    'position',
     'line_items_version',
     ...TIMESTAMPS,
   ],
   /** AUT-2656: description, item number and request/fitment texts stay out; the line's description is read live. */
   WorkshopTaskLineItem: [
     'type',
+    'position',
     'part_execution_status',
     'quantity',
     'unit_price',
@@ -174,8 +177,11 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'internal_cost_rate',
     'stock_prep_cost',
     'deferred_part_reservation',
+    'pick_excluded',
     'cost_bearer',
     'customer_share_pct',
+    'free_of_charge',
+    'fitment_confirmed_at',
     ...TIMESTAMPS,
   ],
   /** AUT-4521: structured values of a task; its free text is never part of an audit payload. */
@@ -199,6 +205,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'event',
     'note_changed',
   ],
+  /** AUT-4301: repeated upload of the same file; nothing out of the file. */
+  SupplierEInvoiceReceipt: ['event'],
 };
 
 /** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */
@@ -268,6 +276,7 @@ export const AUDIT_FULL_ROW_ENTITY_TYPES: ReadonlySet<string> = new Set([
   'VehicleLedgerEntry',
   'VehicleNovaEntry',
   'VehicleMedia',
+  'VehicleDocument',
   'VehicleInspectionRecord',
   'PickerlContactLog',
   'VehicleMileageEntry',

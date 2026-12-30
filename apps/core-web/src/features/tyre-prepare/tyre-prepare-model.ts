@@ -7,6 +7,10 @@ export function prepareRowKey(item: Pick<TyrePrepareItem, 'workshopOrderId' | 't
   return `${item.workshopOrderId}:${item.tyreSetId}`
 }
 
+export function shelfReturnKey(entry: { tyreSetId: string }): string {
+  return `return:${entry.tyreSetId}`
+}
+
 /** "Regal · Fach", or the placeholder when the set has no bin. */
 export function formatPrepareBin(item: Pick<TyrePrepareItem, 'locationCode' | 'binLabel'>, emDash: string): string {
   return [item.locationCode, item.binLabel].filter(Boolean).join(' · ') || emDash
@@ -39,6 +43,11 @@ export function sortPrepareItems(items: readonly TyrePrepareItem[], sort: Prepar
     const primary = sort === 'bin' ? compareBin(a, b) : byTime
     return primary || byTime || a.orderNumber.localeCompare(b.orderNumber)
   })
+}
+
+/** Rows somebody has to fetch; `maybe` rows are stored wheels of a visit without a tyre reason (AUT-4163). */
+export function neededPrepareItems(items: readonly TyrePrepareItem[]): TyrePrepareItem[] {
+  return items.filter((item) => !item.maybe)
 }
 
 export function countOpen(items: readonly TyrePrepareItem[]): number {

@@ -4,12 +4,13 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
+import deWorkshop from '../../../../../locales/de/workshop.json'
 import type { components } from '@/api/generated/openapi'
 import type { TyreSet } from '@/api/tyre-storage'
 import { fillTreads, TREAD_LABEL } from '@/features/tyre-report/tyre-report.test-helpers'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
 import { registerGermanUiForTests } from '@/test/german-ui'
-import { LAST_LOCATION_STORAGE_KEY } from './tyre-einlagern-model'
+import { LAST_LOCATION_STORAGE_KEY, seasonToStore } from './tyre-einlagern-model'
 import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
 
 type Measurement = components['schemas']['TyreMeasurementResponseDto']
@@ -62,6 +63,7 @@ vi.mock('@/api/locations', () => ({
 vi.mock('@/api/workshop', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/workshop')>()),
   useWorkshopOrders: () => ({ data: { data: mocks.orders }, isLoading: false }),
+  useWorkshopOrderVatRates: (orderId: string | undefined) => ({ data: orderId ? { FEE: '20.00' } : undefined }),
 }))
 vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => <div data-testid="customer-search" /> }))
@@ -102,7 +104,9 @@ function chooseSeason(season: string) {
   fireEvent.change(screen.getByLabelText(e.season), { target: { value: season } })
 }
 
+const customerDefault = mocks.customer
 beforeEach(() => {
+  mocks.customer = customerDefault
   Object.assign(Element.prototype, {
     hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
   })
@@ -419,7 +423,7 @@ describe('TyreSetEinlagernFlow', () => {
       mocks.orders = [order]
       renderFlow({ existing: storedSet })
       await pickOrderAndSave()
-      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*45,00/ })).toBeChecked()
+      expect(await screen.findByRole('checkbox', { name: /Einlagerungsgebühr.*54,00 inkl\. MwSt\. \(€\s45,00 netto\)/ })).toBeChecked()
       fillTreads('5')
       fireEvent.click(screen.getByRole('button', { name: e.submit }))
       await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
@@ -570,6 +574,42 @@ describe('TyreSetEinlagernFlow', () => {
       expect(mocks.create.mock.calls[0][0].body).toMatchObject({ locationId: 'rack-2', binLabel: 'R-01' })
     })
 
+    it('asks when the server finds the bin taken meanwhile and repeats the create with the confirmation (AUT-4187)', async () => {
+      mocks.create.mockRejectedValueOnce({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+      const ask = await screen.findByRole('alertdialog', { name: occ.takenTitle })
+      expect(ask).toHaveTextContent('Fach R-01 ist gerade von Huber belegt. R-05 ist frei.')
+      expect(onOpenChange).not.toHaveBeenCalled()
+      fireEvent.click(within(ask).getByRole('button', { name: occ.confirm }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(e.success))
+      const [first, second] = mocks.create.mock.calls.map(([input]) => input)
+      expect(first.body).not.toHaveProperty('confirmOccupiedBin')
+      expect(second.body).toMatchObject({ binLabel: 'R-01', confirmOccupiedBin: true })
+      expect(second.idempotencyKey).toBe(first.idempotencyKey)
+    })
+
+    it('stores nothing and keeps the flow open when the question is declined (AUT-4187)', async () => {
+      mocks.create.mockRejectedValue({ status: 409, data: { code: 'TYRE_BIN_OCCUPIED', params: { bin: 'R-01', occupant: 'Huber', freeBin: 'R-05' } } })
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+      await fillStorage('R-01')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+      const ask = await screen.findByRole('alertdialog', { name: occ.takenTitle })
+      fireEvent.click(within(ask).getByRole('button', { name: 'Abbrechen' }))
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+      expect(mocks.create).toHaveBeenCalledTimes(1)
+      expect(onOpenChange).not.toHaveBeenCalled()
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(screen.getByLabelText(e.bin)).toHaveValue('R-01')
+    })
+
     it('sends nothing while the occupancy check of a just typed bin is still running', async () => {
       mocks.occupancy = { occupants: [occupiedBy], suggestedBinLabel: 'R-02' }
       renderFlow({ customerId: 'cust-1' })
@@ -641,6 +681,203 @@ describe('TyreSetEinlagernFlow', () => {
       expect(screen.getByLabelText(e.bin)).toHaveValue('R-02')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByRole('checkbox', { name: occ.confirm })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('number of wheels (AUT-4180)', () => {
+    const count = deWorkshop.tyreReport.wheelCount
+    const option = (value: number) => screen.getByRole('radio', { name: count.option.replace('{{value}}', String(value)) })
+    const tread = (wheel: string) => screen.getByLabelText(`${wheel} ${TREAD_LABEL}`)
+    const fill = (wheels: string[], value: string) => {
+      for (const wheel of wheels) fireEvent.change(tread(wheel), { target: { value } })
+    }
+    async function openNewWinterSet() {
+      renderFlow({ customerId: 'cust-1' })
+      await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+      chooseSeason('WINTER')
+      await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+      await chooseRack(/R2/)
+    }
+    async function savedBody() {
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      return mocks.create.mock.calls[0][0].body as components['schemas']['CreateTyreSetDto']
+    }
+    const positions = (body: components['schemas']['CreateTyreSetDto']) => body.wheels?.map((wheel) => wheel.position)
+
+    it('starts with four wheels and no axle question', async () => {
+      await openNewWinterSet()
+      expect(option(4)).toBeChecked()
+      expect(screen.queryByRole('radio', { name: count.front })).not.toBeInTheDocument()
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      expect(await savedBody()).toMatchObject({ tyreCount: 4 })
+    })
+
+    it.each([
+      ['front', count.front, ['Vorne links', 'Vorne rechts'], ['FL', 'FR']],
+      ['rear', count.rear, ['Hinten links', 'Hinten rechts'], ['RL', 'RR']],
+    ])('stores two %s wheels without values for the other two', async (_axle, axle, wheels, expected) => {
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      expect(screen.getByRole('radio', { name: count.front })).toBeChecked()
+      fireEvent.click(screen.getByRole('radio', { name: axle }))
+      expect(screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '\\$&')))).toHaveLength(2)
+      expect(screen.queryByRole('checkbox', { name: deWorkshop.tyreReport.rearDiffers })).not.toBeInTheDocument()
+      fill(wheels, '6')
+      const body = await savedBody()
+      expect(body.tyreCount).toBe(2)
+      expect(positions(body)).toEqual(expected)
+    })
+
+    it('stores five wheels with the spare', async () => {
+      await openNewWinterSet()
+      fireEvent.click(option(5))
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad'], '5')
+      const body = await savedBody()
+      expect(body.tyreCount).toBe(5)
+      expect(positions(body)).toEqual(['FL', 'FR', 'RL', 'RR', 'SPARE'])
+    })
+
+    it('keeps typed treads while the number changes', async () => {
+      await openNewWinterSet()
+      fill(['Vorne links', 'Hinten links'], '3')
+      fireEvent.click(option(2))
+      expect(tread('Vorne links')).toHaveValue('3')
+      fireEvent.click(option(5))
+      expect(tread('Vorne links')).toHaveValue('3')
+      expect(tread('Hinten links')).toHaveValue('3')
+    })
+
+    it('gives wheels that come back the details of the current season, not the previous ones', async () => {
+      const set = (season: 'WINTER' | 'SUMMER', brand: string): TyreSet => ({
+        ...storedSet, id: season, season, status: 'DISPOSED',
+        latestMeasurement: { ...winterMeasurement, wheels: winterMeasurement.wheels.map((wheel) => ({ ...wheel, season, brand })) },
+      })
+      mocks.vehicleSets = { data: [set('WINTER', 'Winterbrand'), set('SUMMER', 'Summerbrand')] }
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      chooseSeason('SUMMER')
+      fireEvent.click(option(4))
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      const body = await savedBody()
+      expect(body.wheels?.map((wheel) => wheel.brand)).toEqual(Array(4).fill('Summerbrand'))
+    })
+
+    it('saves after a server error on a wheel that is then left out', async () => {
+      mocks.create.mockRejectedValueOnce({
+        response: { status: 400, data: { code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'RL' } } },
+      })
+      await openNewWinterSet()
+      fill(['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(tread('Hinten links')).toBeEnabled())
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      fireEvent.click(option(2))
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2))
+    })
+
+    it('sends nothing while a tread of the chosen wheels is missing', async () => {
+      await openNewWinterSet()
+      fireEvent.click(option(2))
+      fill(['Vorne links'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(tread('Vorne rechts')).toHaveAttribute('aria-invalid', 'true'))
+      expect(mocks.create).not.toHaveBeenCalled()
+    })
+
+    it('does not ask about the season of a wheel that is no longer saved', async () => {
+      const summerRear = winterMeasurement.wheels.map((wheel) => (wheel.position === 'RL' ? { ...wheel, season: 'SUMMER' as const } : wheel))
+      renderFlow({ existing: { ...storedSet, latestMeasurement: { ...winterMeasurement, wheels: summerRear } } })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R1'))
+      fireEvent.click(option(2))
+      fill(['Vorne links', 'Vorne rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    it('starts a stored two-wheel set with its rear axle and checks it in with that number', async () => {
+      const rear = winterMeasurement.wheels.filter((wheel) => wheel.position === 'RL' || wheel.position === 'RR')
+      renderFlow({ existing: { ...storedSet, tyreCount: 2, latestMeasurement: { ...winterMeasurement, wheels: rear } } })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R1'))
+      expect(option(2)).toBeChecked()
+      expect(screen.getByRole('radio', { name: count.rear })).toBeChecked()
+      fill(['Hinten links', 'Hinten rechts'], '5')
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+      expect(mocks.action.mock.calls[0][0].body).toMatchObject({ tyreCount: 2 })
+    })
+  })
+
+  describe('opened from a work order (AUT-4183)', () => {
+    const order = { id: 'order-1', vehicleId: 'veh-1', odometer: 88000 }
+    const openOrder = { id: 'order-1', order_number: 'WO-2026-0080', odometer: 88000, status: 'INTAKE', createdAt: '2026-01-01T08:00:00.000Z' }
+
+    it('prefills order, km, season by the time of year, the only rack and its next free bin, and stores them', async () => {
+      mocks.orders = [openOrder]
+      mocks.locations = [{ id: 'rack-1', code: 'R1', type: 'customer_storage' }]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await waitFor(() => expect(screen.getByLabelText(e.bin)).toHaveValue('R-02'))
+      expect(screen.getByLabelText(e.season)).toHaveValue(seasonToStore())
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('88000')
+      expect(screen.getByRole('combobox', { name: e.order })).toHaveTextContent('WO-2026-0080')
+      fillTreads('4,5')
+      await waitFor(() => expect(screen.getByRole('button', { name: e.submit })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: e.submit }))
+      await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+      expect(mocks.create.mock.calls[0][0].body).toMatchObject({
+        workshopOrderId: 'order-1', odometer: 88000, season: seasonToStore(), locationId: 'rack-1', binLabel: 'R-02',
+      })
+    })
+
+    it('keeps a bin the member cleared and fills no rack while several exist', async () => {
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await screen.findByRole('combobox', { name: e.rack })
+      expect(screen.getByLabelText(e.bin)).toHaveValue('')
+      await chooseRack(/R2/)
+      await waitFor(() => expect(screen.getByLabelText(e.bin)).toHaveValue('R-02'))
+      fireEvent.change(screen.getByLabelText(e.bin), { target: { value: '' } })
+      expect(screen.getByLabelText(e.bin)).toHaveValue('')
+    })
+
+    it('closes an untouched dialog without asking', async () => {
+      const { onOpenChange } = renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await waitFor(() => expect(screen.getByLabelText(e.label)).not.toHaveValue(''))
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    })
+
+    it('drops the order and its km when another vehicle is picked', async () => {
+      mocks.orders = [openOrder]
+      mocks.customer = { ...mocks.customer, vehicles: [{ id: 'veh-1', make: 'VW', model: 'Golf' }, { id: 'veh-2', make: 'VW', model: 'Polo' }] }
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1', order })
+      await screen.findByRole('option', { name: /Polo/ })
+      mocks.orders = []
+      fireEvent.change(screen.getByLabelText(e.vehicle), { target: { value: 'veh-2' } })
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('')
+      expect(screen.getByRole('combobox', { name: e.order })).not.toHaveTextContent('WO-2026-0080')
+    })
+  })
+
+  describe('opened from a vehicle (AUT-4183)', () => {
+    const booked = { id: 'order-2', order_number: 'WO-LATER', odometer: 1, status: 'SCHEDULED', scheduledStartAt: '2999-01-01T08:00:00.000Z', createdAt: '2026-01-01T08:00:00.000Z' }
+    const done = { id: 'order-3', order_number: 'WO-DONE', odometer: 2, status: 'INVOICED', createdAt: '2026-01-01T08:00:00.000Z' }
+    const open = { id: 'order-1', order_number: 'WO-2026-0081', odometer: 98000, status: 'IN_PROGRESS', createdAt: '2026-01-01T08:00:00.000Z' }
+
+    it('suggests the open order of the vehicle with its km, not a later booking or a billed one', async () => {
+      mocks.orders = [booked, done, open]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1' })
+      await waitFor(() => expect(screen.getByRole('combobox', { name: e.order })).toHaveTextContent('WO-2026-0081'))
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('98000')
+    })
+
+    it('suggests none while two orders are open and none is today', async () => {
+      mocks.orders = [open, { ...open, id: 'order-4', order_number: 'WO-2026-0082' }]
+      renderFlow({ customerId: 'cust-1', vehicleId: 'veh-1' })
+      await waitFor(() => expect(screen.getByLabelText(e.label)).toBeInTheDocument())
+      expect(screen.getByRole('combobox', { name: e.order })).not.toHaveTextContent('WO-2026')
+      expect(screen.getByLabelText(e.odometer)).toHaveValue('')
     })
   })
 

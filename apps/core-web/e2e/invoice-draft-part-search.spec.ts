@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openInvoiceDraft } from './utils/invoice-draft'
+import { openInvoiceDraft, openLineMenu } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 import { mockPartPrices } from './utils/mock-part-prices'
 
@@ -40,12 +40,12 @@ test.describe('Invoice draft part search (AUT-1612)', () => {
   })
 
   test('WHEN a part is picked on a line with quantity -2 THEN the quantity is 1', { tag: ['@golden-invoice'] }, async ({ page }, testInfo) => {
-    const { copy, problems } = await openPartSearch(page)
+    const { problems } = await openPartSearch(page)
 
     await page.getByRole('dialog').getByText('Ölfilter Porsche').click()
 
     await expect(page.getByRole('dialog')).toBeHidden()
-    await expect(page.getByLabel(copy.invoiceEditor.lineItemsTable.qty, { exact: true })).toHaveValue('1')
+    await expect(page.locator('#line-0-quantity')).toHaveValue('1')
     expect(problems).toEqual([])
     await testInfo.attach('part-search-quantity-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
@@ -57,10 +57,10 @@ test.describe('Invoice draft part search (AUT-1612)', () => {
     await page.getByRole('dialog').getByText('Ölfilter Porsche').click()
 
     await expect(page.getByRole('dialog')).toBeHidden()
-    const rate = page.getByLabel(copy.invoiceEditor.lineItemsTable.tax, { exact: true })
-    await expect(rate).toContainText('19')
+    const menu = await openLineMenu(page, copy, 1)
+    await expect(menu.getByRole('menuitemradio')).toHaveText(['19 %', '7 %', '0 %'])
+    await expect(menu.getByRole('menuitemradio', { name: '19 %' })).toBeChecked()
     expect(problems).toEqual([])
-    await rate.evaluate((node) => node.scrollIntoView({ block: 'center' }))
     await testInfo.attach('aut-4343-part-search-german-rate-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
 })

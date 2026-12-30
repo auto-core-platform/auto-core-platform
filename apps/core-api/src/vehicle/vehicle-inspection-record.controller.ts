@@ -8,12 +8,14 @@ import {
   Param,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
 import { VehicleInspectionRecordService } from './vehicle-inspection-record.service.js';
@@ -23,6 +25,7 @@ import {
   VehicleInspectionRecordResponseDto,
 } from './dto/vehicle-inspection-record.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('vehicles/:vehicleId/inspection-records')
 @RequireCapability('pickerl57a')
 export class VehicleInspectionRecordController {

@@ -672,6 +672,36 @@ describe('Workshop capacity week (e2e)', () => {
     }
   });
 
+  it.each([
+    ['07:00', '05', 9.5],
+    ['12:00', '10', 5],
+    ['16:30', '14', 0.5],
+  ])(
+    'AUT-3837: at %s local time today offers at most the hours still ahead',
+    async (time, utcHour, hoursAhead) => {
+      // Tuesday of the fixed week; Vienna is UTC+2.
+      pinClock(`2026-10-13T${utcHour}:${time.slice(3)}:00.000Z`);
+      try {
+        const week = await getWeek(`?weekStart=${WEEK_START}`);
+        const active = week.bays.filter((bay) => bay.isActive);
+
+        for (const row of [...active, ...week.mechanics]) {
+          expect(row.days[1].freeHours).toBeLessThanOrEqual(hoursAhead);
+        }
+        expect(week.days[1].freeHours).toBeLessThanOrEqual(
+          hoursAhead * active.length,
+        );
+        // Monday has passed: the week sum counts from Tuesday on.
+        const fromToday = week.days
+          .slice(1)
+          .reduce((sum, day) => sum + day.availableHours, 0);
+        expect(week.totals.freeHours).toBeLessThanOrEqual(fromToday);
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
+
   it('uses the shortened Saturday window', async () => {
     const week = await getWeek(`?weekStart=${WEEK_START}`);
 
@@ -765,6 +795,79 @@ describe('Workshop capacity week (e2e)', () => {
     expect(row?.days[3]).toMatchObject({ capacityHours: 8, absence: null });
     // Saturday and Sunday are no working days in the schedule.
     expect(row?.days[5]).toMatchObject({ capacityHours: 0, absence: null });
+  });
+
+  it('AUT-4144: gives the planner the same free minutes per mechanic and day as the capacity grid', async () => {
+    const week = await getWeek(`?weekStart=${WEEK_START}`);
+    // Monday and Tuesday local (CEST).
+    const planner = await request(app.getHttpServer())
+      .get(
+        '/api/workshop/planner?from=2026-10-11T22:00:00.000Z&to=2026-10-13T22:00:00.000Z',
+      )
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    const dates = [WEEK_START, '2026-10-13'];
+    const expected = week.mechanics.flatMap((mechanic) =>
+      mechanic.days
+        .filter((day) => dates.includes(day.date))
+        .map((day) => ({
+          mechanicId: mechanic.id,
+          date: day.date,
+          freeMinutes: Math.round(day.freeHours * 60),
+          orderCount: day.orders.length,
+        })),
+    );
+    const { mechanicDays } = planner.body as { mechanicDays: unknown[] };
+    expect(mechanicDays).toEqual(expected);
+    // 8 h from the schedule minus 2.5 h booked; booked leave on Tuesday.
+    expect(mechanicDays).toContainEqual({
+      mechanicId,
+      date: WEEK_START,
+      freeMinutes: 330,
+      orderCount: 1,
+    });
+    expect(mechanicDays).toContainEqual({
+      mechanicId,
+      date: '2026-10-13',
+      freeMinutes: 0,
+      orderCount: 0,
+    });
+  });
+
+  it('AUT-3835: shows an open leave request without name or reason and changes hours only on approval', async () => {
+    const before = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+    const request = await prisma.leaveRequest.create({
+      data: {
+        tenant_id: tenantId,
+        employee_id: mechanicId,
+        start_on: new Date(`${WEEK_START}T00:00:00.000Z`),
+        end_on: new Date(`${WEEK_START}T00:00:00.000Z`),
+        status: LeaveRequestStatus.REQUESTED,
+        minutes_charged: 480,
+        note: 'Family matter',
+      },
+    });
+    try {
+      const open = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+      expect(open).toEqual({
+        ...before,
+        pendingLeave: { count: 1, hours: 8 },
+      });
+      expect(JSON.stringify(open)).not.toMatch(/Capacity Mechanic|Family/);
+
+      await prisma.leaveRequest.update({
+        where: { id: request.id },
+        data: { status: LeaveRequestStatus.BOOKED },
+      });
+      const approved = (await getWeek(`?weekStart=${WEEK_START}`)).days[0];
+      expect(approved).toMatchObject({
+        availableHours: 0,
+        pendingLeave: null,
+      });
+    } finally {
+      await prisma.leaveRequest.delete({ where: { id: request.id } });
+    }
   });
 
   it('collects orders without a mechanic in their own row and leaves out inactive and foreign mechanics (AUT-1904)', async () => {

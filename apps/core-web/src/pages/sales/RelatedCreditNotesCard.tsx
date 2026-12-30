@@ -1,14 +1,15 @@
+import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageCard } from '@/components/page/PageCard'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { creditNoteStatusLabel } from '@/pages/finance/credit-note-status-label'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
-import { cn, formatCurrency } from '@/lib/utils'
+import { CardPlaceContext, cn, formatCurrency } from '@/lib/utils'
 
-/** Number (linked), reason, amount and status of each credit note; `stacked` for a narrow column. */
+/** Number (linked), reason, amount and status of each credit note; `stacked` for a narrow column. In a side panel they are lines without a frame. */
 export function CreditNoteRows({
   creditNotes,
   stacked = false,
@@ -18,12 +19,14 @@ export function CreditNoteRows({
 }) {
   const { t } = useTranslation('sales')
   const { t: tFinance } = useTranslation('finance')
+  const isSide = useContext(CardPlaceContext) === 'side'
 
   return creditNotes.map((creditNote) => (
     <div
       key={creditNote.id}
       className={cn(
-        'flex flex-col gap-2 rounded-md border px-4 py-3',
+        'flex flex-col',
+        isSide ? 'gap-1 border-t pt-2 first:border-t-0 first:pt-0' : 'gap-2 rounded-md border px-4 py-3',
         !stacked && 'sm:flex-row sm:items-center sm:justify-between sm:gap-3',
       )}
     >
@@ -54,13 +57,8 @@ export function RelatedCreditNotesCard({ creditContext }: { creditContext?: Invo
   if (!creditContext || creditContext.creditNotes.length === 0) return null
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{t('invoices.detail.relatedCreditNotes')}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <CreditNoteRows creditNotes={creditContext.creditNotes} />
-      </CardContent>
-    </Card>
+    <PageCard title={t('invoices.detail.relatedCreditNotes')} testId="invoice-credit-notes">
+      <CreditNoteRows creditNotes={creditContext.creditNotes} stacked />
+    </PageCard>
   )
 }

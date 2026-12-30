@@ -236,3 +236,17 @@ describe('PlannerBookingBlock no-show (AUT-3766)', () => {
     expect(within(screen.getByTestId('planner-peek-0094')).getByText(/^(No-show|Nicht erschienen)$/)).toBeVisible()
   })
 })
+
+describe('PlannerBookingBlock waiting customer (AUT-4130)', () => {
+  it('WHEN the customer waits THEN the card says so', () => {
+    renderBlock({ ...plannerBooking('0090', '08:00', '09:00'), customerWaits: true })
+
+    expect(screen.getByTestId('planner-waits-0090')).toHaveTextContent(/^(Customer waits|Customer is waiting|Kunde wartet)$/)
+  })
+
+  it('WHEN the customer does not wait THEN the card has no such mark', () => {
+    renderBlock(plannerBooking('0091', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-waits-0091')).toBeNull()
+  })
+})

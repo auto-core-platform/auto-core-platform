@@ -15,6 +15,24 @@ function location(type: StorageLocation['type']): StorageLocation {
   return { id: 'loc-1', name: 'Rack', code: 'R1', type }
 }
 
+describe('condition filter (AUT-4196)', () => {
+  const filters = {
+    search: '', season: TYRE_STORAGE_FILTER_ALL, status: TYRE_STORAGE_FILTER_ALL, locationId: TYRE_STORAGE_FILTER_ALL,
+    dueFrom: '', dueTo: '', fee: TYRE_STORAGE_FILTER_ALL,
+  }
+
+  it('sends the picked condition to the list API and counts it as an active filter', () => {
+    const picked = { ...filters, condition: 'LOW_TREAD' }
+    expect(buildTyreSetListParams(picked, { page: 1, pageSize: 25 }).condition).toBe('LOW_TREAD')
+    expect(countActiveTyreStorageFilters(picked)).toBe(1)
+  })
+
+  it('sends nothing while all conditions are shown', () => {
+    const all = { ...filters, condition: TYRE_STORAGE_FILTER_ALL }
+    expect(buildTyreSetListParams(all, { page: 1, pageSize: 25 }).condition).toBeUndefined()
+  })
+})
+
 describe('buildTyreSetListParams', () => {
   it('omits ALL sentinels and blank strings from the API query', () => {
     expect(
@@ -28,6 +46,7 @@ describe('buildTyreSetListParams', () => {
           dueFrom: '',
           dueTo: '2026-12-01',
           fee: TYRE_STORAGE_FILTER_ALL,
+          condition: TYRE_STORAGE_FILTER_ALL,
         },
         { page: 2, pageSize: 25 },
       ),
@@ -51,6 +70,7 @@ describe('buildTyreSetListParams sorting', () => {
     dueFrom: '',
     dueTo: '',
     fee: TYRE_STORAGE_FILTER_ALL,
+    condition: TYRE_STORAGE_FILTER_ALL,
   }
 
   it('WHEN a column sort is active THEN sortField and sortDirection reach the API params', () => {
@@ -82,13 +102,13 @@ describe('fee filter (AUT-2099)', () => {
 
   it('sends feeOpen only for the open-fee filter', () => {
     const page = { page: 1, pageSize: 25 }
-    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FEE_OPEN }, page).feeOpen).toBe('true')
-    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FILTER_ALL }, page).feeOpen).toBeUndefined()
+    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FEE_OPEN, condition: TYRE_STORAGE_FILTER_ALL }, page).feeOpen).toBe('true')
+    expect(buildTyreSetListParams({ ...base, fee: TYRE_STORAGE_FILTER_ALL, condition: TYRE_STORAGE_FILTER_ALL }, page).feeOpen).toBeUndefined()
   })
 
   it('counts the fee filter as active', () => {
-    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FEE_OPEN })).toBe(1)
-    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FILTER_ALL })).toBe(0)
+    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FEE_OPEN, condition: TYRE_STORAGE_FILTER_ALL })).toBe(1)
+    expect(countActiveTyreStorageFilters({ ...base, fee: TYRE_STORAGE_FILTER_ALL, condition: TYRE_STORAGE_FILTER_ALL })).toBe(0)
   })
 })
 

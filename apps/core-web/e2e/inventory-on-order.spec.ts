@@ -169,6 +169,8 @@ test('WHEN a part with an open order is staged in the purchase-order quick add T
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) => route.fulfill({ json: createMockListResponse([vendor]) }));
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) => route.fulfill({ json: createMockListResponse([{ ...item, ...{ quantity_on_order: 4, on_order_sources: [PO_SOURCE] } }]) }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), (route) => route.fulfill({ json: [] }));
+  // The staged line asks for the supplier's article number of the part.
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/articles`), (route) => route.fulfill({ json: [] }));
   await new AutoCorePage(page, 'Bestellung').navigate('/purchase-orders/po-1576');
 
   await page.getByPlaceholder('Teilenummer oder Bezeichnung suchen…').fill('OF-1007');

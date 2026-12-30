@@ -22,3 +22,19 @@ export function discountedLineNet(line: NetLine): Prisma.Decimal {
         : new Prisma.Decimal(line.line_discount_value),
   });
 }
+
+/** Line net after its own discount, rounded half up to cents. Callers do not round it again. */
+export function roundedLineNet(line: NetLine): Prisma.Decimal {
+  return discountedLineNet(line).toDecimalPlaces(
+    2,
+    Prisma.Decimal.ROUND_HALF_UP,
+  );
+}
+
+/** Sum of the rounded line nets (without a document discount). */
+export function sumRoundedLineNets(lines: readonly NetLine[]): Prisma.Decimal {
+  return lines.reduce(
+    (sum, line) => sum.add(roundedLineNet(line)),
+    new Prisma.Decimal(0),
+  );
+}

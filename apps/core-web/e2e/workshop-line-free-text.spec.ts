@@ -95,6 +95,27 @@ for (const { lang, copy, text, option, width } of cases) {
   })
 }
 
+test('WHEN a mistyped part finds nothing THEN "Meinten Sie" offers the similar part and a click searches for it (375px)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const hit = { type: 'part', id: 'part-pads', title: 'Bremsbeläge vorne', subtitle: 'BP-1026-HEL', href: '/inventory/part-pads/ledger', score: 0.3, fuzzy: true }
+  await openTaskLineEditor(page, baseOrder, { width: 375, height: 812, lang: 'de', taskTitle: 'Ölwechsel und Inspektion' })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: `${JSON.stringify({ type: 'part', results: [hit] })}\n` }),
+  )
+  const field = page.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder })
+  await field.fill('Bremsbelege')
+
+  const offer = page.getByRole('button', { name: hit.title })
+  await expect(offer).toBeInViewport({ ratio: 1 })
+  await expect.poll(async () => Math.round((await offer.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await testInfo.attach('aut-4055-did-you-mean-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+  await offer.click()
+  await expect(field).toHaveValue(hit.title)
+  await expect(field).toBeFocused()
+  expect(errors.filter((e) => !/^502: |Failed to load resource/.test(e))).toEqual([])
+})
+
 test('WHEN a part is priced under its purchase price THEN its row says so without the price (375px)', async ({ page }, testInfo) => {
   const errors = trackErrors(page)
   const order = {
@@ -140,7 +161,7 @@ test('WHEN a part that is on the order at a special price is added again THEN it
     route.fulfill(
       json({
         labor: [],
-        parts: [{ id: 'cat-1', catalogItemId: 'cat-1', supplierPartNumber: 'OF-1025-VAL', oemNumber: null, brand: null, description: 'Ölfilter', quantityOnHand: 14, retailPrice: 85 }],
+        parts: [{ id: 'cat-1', catalogItemId: 'cat-1', supplierPartNumber: 'OF-1025-VAL', oemNumber: null, brand: null, description: 'Ölfilter', quantityOnHand: 14, quantityFree: 14, retailPrice: 85 }],
         meta: { laborCount: 0, partCount: 1, limit: 20 },
       }),
     ),
@@ -151,7 +172,7 @@ test('WHEN a part that is on the order at a special price is added again THEN it
 
   const addPartAgain = async () => {
     await page.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder }).fill('OF-1025')
-    await page.getByRole('option', { name: /Bestand/ }).click()
+    await page.getByRole('option', { name: /frei/ }).click()
     await expect(page.getByTestId('staged-part-price')).toBeVisible()
     await page.getByRole('button', { name: deWorkshop.taskLineEditor.add }).click()
   }

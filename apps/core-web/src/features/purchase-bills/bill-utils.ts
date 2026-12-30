@@ -2,6 +2,7 @@ import type { PurchaseInvoiceLine, PurchaseInvoiceLineDto, UnbilledReceiptItem }
 import { generateId } from '@/lib/id'
 import { formatNumber } from '@/lib/format'
 import { parseEuroInput } from '@/lib/euro-input'
+import { deliveryOffer, type DeliveryOffer } from './delivered-until'
 import { grossCents, lineQuantityIssue, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
 import { parseUnitPrice } from '@/lib/unit-price'
@@ -205,19 +206,45 @@ export function calculateTotalDifference(documentTotal: string, grandTotal: numb
 /** An order line with nothing delivered and unbilled: it is billed before the goods (AUT-4594). */
 const isAwaitedOnly = (item: UnbilledReceiptItem) => item.quantityPending <= 0 && (item.quantityAwaited ?? 0) > 0
 
-/** Counts one order line into the summary of its order. */
-function addToSummary(summary: ReceiptSummary, item: UnbilledReceiptItem): void {
-  if (isAwaitedOnly(item)) summary.awaitedLineCount = (summary.awaitedLineCount ?? 0) + 1
-  else summary.lineCount += 1
-  summary.pendingQuantity += item.quantityPending
-  summary.pendingAmount += item.quantityPending * (item.lastUnitCost ?? 0)
-  summary.priceEstimated ||= Boolean(item.priceEstimated)
-  // Lines of one order can arrive on different delivery notes.
-  summary.deliveryNoteNumbers = [...new Set([...summary.deliveryNoteNumbers, ...(item.deliveryNoteNumbers ?? [])])]
-  if (!summary.units.includes(item.unit)) summary.units = [...summary.units, item.unit].sort()
+const mergeUnique = (current: string[], added: string[]) => [...new Set([...current, ...added])]
+
+/** Counts the line as ordered or delivered; false when nothing of it belongs into the summary. */
+function countLine(summary: ReceiptSummary, item: UnbilledReceiptItem, isOffered: boolean): boolean {
+  if (isAwaitedOnly(item)) {
+    summary.awaitedLineCount = (summary.awaitedLineCount ?? 0) + 1
+    return true
+  }
+  if (isOffered) summary.lineCount += 1
+  return isOffered
 }
 
-export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): ReceiptSummary[] {
+/** Delivery notes of the line; with a day only those of the deliveries on offer. */
+function deliveryNotesOf(item: UnbilledReceiptItem, offer: DeliveryOffer, until: string): string[] {
+  if (!until) return item.deliveryNoteNumbers ?? []
+  return offer.deliveries.flatMap((delivery) => delivery.deliveryNoteNumber ?? [])
+}
+
+/** Adds one order line to the summary of its order; with a day only what arrived up to it. */
+function addToSummary(summary: ReceiptSummary, item: UnbilledReceiptItem, until: string): void {
+  const offer = deliveryOffer(item, until)
+  const isOffered = !until || offer.quantity > 0
+  if (!countLine(summary, item, isOffered)) return
+  summary.hasOffer ||= isOffered
+  summary.pendingQuantity += offer.quantity
+  summary.pendingAmount += offer.quantity * (item.lastUnitCost ?? 0)
+  summary.priceEstimated ||= Boolean(item.priceEstimated)
+  // Lines of one order can arrive on different delivery notes.
+  summary.deliveryNoteNumbers = mergeUnique(summary.deliveryNoteNumbers, deliveryNotesOf(item, offer, until))
+  summary.deliveryDates = mergeUnique(
+    summary.deliveryDates,
+    offer.deliveries.map((delivery) => delivery.receivedOn),
+  ).sort()
+  summary.hasUndatedGoods ||= offer.hasUndated
+  summary.units = mergeUnique(summary.units, [item.unit]).sort()
+}
+
+/** One entry per order. With a day (`until`) an order without a delivery up to it stays in the list with `hasOffer: false`. */
+export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[], until = ''): ReceiptSummary[] {
   const grouped = new Map<string, ReceiptSummary>()
 
   for (const item of unbilledItems) {
@@ -230,9 +257,12 @@ export function groupReceiptSummaries(unbilledItems: UnbilledReceiptItem[]): Rec
       pendingAmount: 0,
       units: [],
       deliveryNoteNumbers: [],
+      deliveryDates: [],
+      hasUndatedGoods: false,
+      hasOffer: false,
       priceEstimated: false,
     }
-    addToSummary(summary, item)
+    addToSummary(summary, item, until)
     grouped.set(item.purchaseOrderId, summary)
   }
 

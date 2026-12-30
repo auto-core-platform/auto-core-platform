@@ -15,7 +15,8 @@ import {
   type EinlagernStep,
 } from './tyre-einlagern-model'
 import { useBinOccupancyGate } from './use-bin-occupancy-gate'
-import { useEinlagernAutofill } from './use-einlagern-flow'
+import { useEinlagernAutofill, type EinlagernOrder } from './use-einlagern-flow'
+import { useOrderBinPrefill } from './use-order-bin-prefill'
 
 type CustomerWithVehicles = NormalizedCustomer & { vehicles?: components['schemas']['VehicleSummaryDto'][] }
 
@@ -24,6 +25,8 @@ type DataInput = {
   customerId: string | null | undefined
   draft: EinlagernDraft
   hydrate: (patch: Partial<EinlagernDraft>) => void
+  /** Set when the dialog was opened from a work order: rack and bin are prefilled too. */
+  order?: EinlagernOrder
 }
 
 /** Measurement prefill and same-season sets, both derived from the vehicle's sets. */
@@ -36,7 +39,7 @@ function useVehicleSetHints(existing: TyreSet | null | undefined, draft: Einlage
 }
 
 /** Customer vehicles, racks, swap settings and the prefill measurement; also runs the one-time autofill. */
-export function useEinlagernData({ existing, customerId, draft, hydrate }: DataInput) {
+export function useEinlagernData({ existing, customerId, draft, hydrate, order }: DataInput) {
   const presetCustomer = useCustomer<CustomerWithVehicles>(existing ? '' : (customerId ?? '')).data
   const selectedCustomer = useCustomer<CustomerWithVehicles>(existing ? '' : (draft.customer?.id ?? '')).data
   const vehicles = selectedCustomer?.vehicles ?? []
@@ -44,6 +47,7 @@ export function useEinlagernData({ existing, customerId, draft, hydrate }: DataI
   const storageLocations = (locations ?? []).filter((location) => location.type === 'customer_storage')
   const settings = useTyreStorageSettings().data
   useEinlagernAutofill({ draft, hydrate, existing, presetCustomer, vehicles, settings, locations: storageLocations })
+  useOrderBinPrefill({ enabled: Boolean(order), draft, hydrate, locations: storageLocations })
   const { prefill, sameSeasonSets } = useVehicleSetHints(existing, draft)
   return { vehicles, storageLocations, prefill, sameSeasonSets }
 }

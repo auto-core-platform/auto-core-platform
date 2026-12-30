@@ -53,6 +53,12 @@ import {
   WORKSHOP_ORDER_BLOCKER_SELECT,
   findBlockerSortedOrderIds,
 } from './workshop-order-blocker-sort.js';
+import {
+  assertWorkshopOrderSortField,
+  buildMechanicWhere,
+  emptyLastSort,
+  findEmptyLastPage,
+} from './workshop-order-list-sort.js';
 import { withMissingPartLineIds } from './workshop-missing-parts.js';
 import {
   resolveWorkshopDayWindow,
@@ -60,7 +66,10 @@ import {
   type WorkshopDayWindow,
 } from './workshop-order-day-filter.js';
 import { boardPickupWhere } from './workshop-board-pickup.helpers.js';
-import { WORKSHOP_LINE_ITEM_ORDER } from './workshop-line-item-order.js';
+import {
+  WORKSHOP_LINE_ITEM_ORDER,
+  WORKSHOP_TASK_ORDER,
+} from './workshop-line-item-order.js';
 import { workshopOrderNotFound } from './workshop-order-other-site.helpers.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 import { toViennaDayString } from '../vehicle/pickerl/pickerl-date.util.js';
@@ -178,7 +187,8 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
   bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   approver_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
-  vehicle: true,
+  // AUT-3996: says whether the order is on a car of the loaner fleet.
+  vehicle: { include: { loaner_fleet_entry: { select: { id: true } } } },
   online_booking_request: {
     select: {
       createdAt: true,
@@ -208,7 +218,7 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
     },
   },
   tasks: {
-    orderBy: { createdAt: 'asc' },
+    orderBy: WORKSHOP_TASK_ORDER,
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },
     },
@@ -242,8 +252,9 @@ export function buildLineReservationsInclude(tenantId: string) {
 export function buildOrderDetailInclude(tenantId: string) {
   return {
     ...ORDER_WITH_INVOICE_RELATIONS,
+    stagingLocation: { select: { code: true } },
     tasks: {
-      orderBy: { createdAt: 'asc' },
+      orderBy: WORKSHOP_TASK_ORDER,
       include: {
         line_items: {
           orderBy: WORKSHOP_LINE_ITEM_ORDER,
@@ -252,6 +263,7 @@ export function buildOrderDetailInclude(tenantId: string) {
               select: {
                 unit: true,
                 ean: true,
+                oem_normalized: true,
                 cost_price: true,
                 is_starter_battery: true,
               },
@@ -292,6 +304,8 @@ export interface FindAllWorkshopOrdersParams {
   pickupBefore?: string;
   /** KVA-Stand filter (AUT-1927). */
   estimateStates?: string;
+  /** AUT-4025: comma-separated mechanic ids; `none` keeps orders without a mechanic. */
+  mechanicIds?: string;
   /** AUT-2034, AUT-4022: `true` keeps orders with a waiting task or a sent, unanswered estimate. */
   waitingTasks?: string;
   /** AUT-4022: `true` adds to `workshopDay` earlier appointments and pickups promised up to that day. */
@@ -381,7 +395,7 @@ function buildCombinedWhere(
   scope: { tenantId: string; siteId: string },
   params: Pick<
     FindAllWorkshopOrdersParams,
-    'waitingTasks' | 'includeDue' | 'readyForPickup'
+    'waitingTasks' | 'includeDue' | 'readyForPickup' | 'mechanicIds'
   >,
   dayWindow: WorkshopDayWindow | undefined,
 ): Prisma.WorkshopOrderWhereInput {
@@ -391,6 +405,7 @@ function buildCombinedWhere(
     ...(dayWindow ? [dayWhere(dayWindow)] : []),
     ...(params.readyForPickup === 'true' ? [boardPickupWhere()] : []),
     ...(params.waitingTasks === 'true' ? [buildWaitingWhere(scope)] : []),
+    ...(params.mechanicIds ? [buildMechanicWhere(params.mechanicIds)] : []),
   ];
   return conditions.length > 0 ? { AND: conditions } : {};
 }
@@ -517,6 +532,8 @@ function workshopOrderSortKey(
       return { customer: { last_name: sortDirection } };
     case 'vehicle':
       return { vehicle: { make: sortDirection } };
+    case 'scheduledStartAt':
+      return { scheduled_start_at: { sort: sortDirection, nulls: 'last' } };
     default:
       return { createdAt: sortDirection };
   }
@@ -658,6 +675,7 @@ export async function executeFindAllWorkshopOrders(
   siteId: string,
   params: FindAllWorkshopOrdersParams,
 ) {
+  assertWorkshopOrderSortField(params.sortField);
   const { page, pageSize, skip } = resolveFindAllPagination(
     params.page,
     params.pageSize,
@@ -708,6 +726,19 @@ async function findWorkshopOrderListPage(
   params: FindAllWorkshopOrdersParams,
   { skip, pageSize }: { skip: number; pageSize: number },
 ) {
+  const segmented = emptyLastSort(
+    params.sortField,
+    params.sortDirection ?? 'desc',
+  );
+  if (segmented) {
+    return findEmptyLastPage(
+      prisma,
+      { tenant_id: tenantId, site_id: siteId },
+      where,
+      segmented,
+      { skip, pageSize, include: ORDER_LIST_INCLUDE },
+    );
+  }
   if (params.sortField !== BLOCKER_SORT_FIELD) {
     return prisma.workshopOrder.findMany({
       where: { AND: [where], tenant_id: tenantId, site_id: siteId },

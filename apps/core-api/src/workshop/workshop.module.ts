@@ -54,6 +54,9 @@ import { WorkshopCheckInService } from './workshop-check-in.service.js';
 import { WorkshopCheckInMediaService } from './workshop-check-in-media.service.js';
 import { WorkshopCheckInOrphanUploadCleanupService } from './workshop-check-in-orphan-upload-cleanup.service.js';
 import { SignatureModule } from '../signature/signature.module.js';
+import { WorkshopDeclinedWorkController } from './workshop-declined-work.controller.js';
+import { WorkshopDeclinedWorkService } from './workshop-declined-work.service.js';
+import { WorkshopEstimatePartialApprovalService } from './workshop-estimate-partial-approval.service.js';
 import { WorkshopEstimateSignatureService } from './workshop-estimate-signature.service.js';
 import { WorkshopEstimateSignatureOptionsService } from './workshop-estimate-signature-options.service.js';
 import { AutosignModule } from '../integrations/autosign/autosign.module.js';
@@ -70,11 +73,16 @@ import { WorkshopExtraWorkResolutionService } from './workshop-extra-work-resolu
 import { WorkshopWaitingTasksService } from './workshop-waiting-tasks.service.js';
 import { WorkshopWaitingTasksController } from './workshop-waiting-tasks.controller.js';
 import { WorkshopAppointmentConfirmationController } from './workshop-appointment-confirmation.controller.js';
+import { WorkshopAppointmentConfirmationPreviewService } from './workshop-appointment-confirmation-preview.service.js';
 import { WorkshopAppointmentConfirmationService } from './workshop-appointment-confirmation.service.js';
 import { WorkshopCarAwayController } from './workshop-car-away.controller.js';
 import { WorkshopCarAwayService } from './workshop-car-away.service.js';
 import { WorkshopOrderHandoverController } from './workshop-order-handover.controller.js';
 import { WorkshopOrderHandoverService } from './workshop-order-handover.service.js';
+import { WorkshopOrderDocumentController } from './workshop-order-document.controller.js';
+import { WorkshopOrderDocumentService } from './workshop-order-document.service.js';
+import { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
 import { WorkshopPayerApprovalController } from './workshop-payer-approval.controller.js';
 import { WorkshopPayerApprovalService } from './workshop-payer-approval.service.js';
 import { WorkshopOrderReadyEmailController } from './workshop-order-ready-email.controller.js';
@@ -165,12 +173,14 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopKpiPersonReportController,
     WorkshopKpiTargetsController,
     WorkshopEstimateController,
+    WorkshopDeclinedWorkController,
     WorkshopWaitingTasksController,
     WorkshopOrderReadyEmailController,
     WorkshopOrderCustomerContactController,
     WorkshopOrderHandoverController,
     WorkshopCarAwayController,
     WorkshopPayerApprovalController,
+    WorkshopOrderDocumentController,
     WorkshopOrderRescheduleNoticeController,
     WorkshopAppointmentConfirmationController,
     WorkshopCheckInController,
@@ -200,6 +210,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInOrphanUploadCleanupService,
     MechanicMediaStorage,
     WorkshopEstimateApprovalService,
+    WorkshopEstimatePartialApprovalService,
+    WorkshopDeclinedWorkService,
     WorkshopEstimateRevocationService,
     WorkshopEstimateSignatureService,
     WorkshopEstimateSignatureOptionsService,
@@ -219,8 +231,12 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOrderHandoverService,
     WorkshopCarAwayService,
     WorkshopPayerApprovalService,
+    VehicleDocumentStorage,
+    VehicleDocumentService,
+    WorkshopOrderDocumentService,
     WorkshopOrderRescheduleNoticeService,
     WorkshopAppointmentConfirmationService,
+    WorkshopAppointmentConfirmationPreviewService,
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,
     WorkshopIntakeService,

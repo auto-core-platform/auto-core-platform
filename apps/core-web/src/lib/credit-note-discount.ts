@@ -1,5 +1,6 @@
 import type { components } from '@/api/generated/openapi'
 import { parseDecimalInput } from '@/lib/decimal-input'
+import { roundMoney } from '@/lib/money'
 
 export type DiscountUnit = components['schemas']['DistributeCreditDiscountDto']['unit']
 export type DiscountProposal = components['schemas']['CreditDiscountDistributionResponseDto']
@@ -14,7 +15,7 @@ export function readDiscountInput(
 ): { request: DiscountRequest } | { error: DiscountInputError } | null {
   if (!text.trim()) return null
   const parsed = parseDecimalInput(text)
-  const value = parsed === null ? '0.00' : (Math.round(parsed * 100) / 100).toFixed(2)
+  const value = parsed === null ? '0.00' : roundMoney(parsed).toFixed(2)
   if (Number(value) <= 0) return { error: 'creditNotes.validation.invalidAmount' }
   if (unit === 'PERCENT' && Number(value) > 100) return { error: 'creditNotes.validation.invalidPercent' }
   return { request: { unit, value } }
@@ -29,5 +30,5 @@ export function toInputDecimal(value: string, language: string): string {
 export function discountInUnit(proposal: DiscountProposal, unit: DiscountUnit): string {
   if (unit === 'GROSS') return proposal.discountGross
   if (unit === 'NET') return proposal.discountNet
-  return ((Number(proposal.discountNet) / Number(proposal.eligibleNet)) * 100).toFixed(2)
+  return roundMoney((Number(proposal.discountNet) / Number(proposal.eligibleNet)) * 100).toFixed(2)
 }

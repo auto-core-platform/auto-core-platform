@@ -37,6 +37,8 @@ const { EInvoiceArchiveReader } =
   await import('../e-invoice/e-invoice-archive.reader.js');
 const { InvoiceTaxCaseService } =
   await import('./tax-case/invoice-tax-case.service.js');
+const { InternalOrderCloseService } =
+  await import('./internal-order-close.service.js');
 
 describe('InvoicesController', () => {
   let controller: InstanceType<typeof InvoicesController>;
@@ -101,6 +103,7 @@ describe('InvoicesController', () => {
           useValue: { legalPdf: jest.fn(async () => null) },
         },
         { provide: InvoiceTaxCaseService, useValue: {} },
+        { provide: InternalOrderCloseService, useValue: { close: jest.fn() } },
       ],
     })
       .overrideGuard(InvoicePreviewThrottlerGuard)

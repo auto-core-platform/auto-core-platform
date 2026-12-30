@@ -82,6 +82,7 @@ test.describe('AUT-2499: status menu in the work order header', () => {
       const dialog = page.getByRole('alertdialog')
       await expect(dialog).toContainText('Auftrag stornieren?')
       await testInfo.attach(`aut2499-status-cancel-confirm-de-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('radio', { name: 'Kunde abgesagt' }).click()
       await dialog.getByRole('button', { name: 'Stornieren' }).click()
 
       await expect(header(page)).toContainText('Storniert')
@@ -118,6 +119,7 @@ test.describe('AUT-2499: status menu in the work order header', () => {
 
     const { menu } = await openMenu(page)
     await menu.getByTestId('order-status-item-workOrder.cancel').click()
+    await page.getByRole('alertdialog').getByRole('radio', { name: 'Kunde abgesagt' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Stornieren' }).click()
 
     const toast = page.getByText('Dieser Auftrag kann nicht mehr storniert werden.')

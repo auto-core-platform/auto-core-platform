@@ -75,6 +75,7 @@ function setup(options: {
         .mockResolvedValue({ split_invoicing_enabled: options.split ?? true }),
     },
     workshopOrder: {
+      findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn().mockResolvedValue({
         status: options.orderStatus ?? 'IN_PROGRESS',
         billing_round: 0,

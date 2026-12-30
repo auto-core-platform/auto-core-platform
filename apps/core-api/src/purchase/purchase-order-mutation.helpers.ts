@@ -21,6 +21,7 @@ import {
 import {
   assertActiveTargetSiteMembership,
   assertPersistedSiteId,
+  lockSites,
   lockSitesAndAssertActive,
 } from '../site/document-retarget.helpers.js';
 import { recomputeRequisitionStatus } from '../parts-requisition/parts-requisition.helpers.js';
@@ -50,6 +51,7 @@ import {
   toPurchaseOrderItemNestedCreateData,
 } from './purchase-order-guards.helpers.js';
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
+import { lockPurchaseOrderForChange } from './purchase-order-locks.js';
 import { markSupplierOutdated } from './purchase-order-supplier-change.js';
 import { recordPurchaseCreateAudit } from './purchase-order-audit.helpers.js';
 import { executeFindOnePurchaseOrder } from './purchase-order-query.helpers.js';
@@ -363,9 +365,28 @@ async function loadAndAssertOrderForMarkAsSent(
     order.site_id,
     'Purchase order site ownership is required',
   );
-  await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+  await lockSitesAndAssertActive(
+    tx,
+    tenantId,
+    [persistedSiteId],
+    'FOR NO KEY UPDATE',
+  );
 
   return { order, persistedSiteId };
+}
+
+/**
+ * The site before the rows of the order, as when ordering shortages. `FOR NO KEY UPDATE`: a job cancellation that
+ * holds a slice of this order still books stock at the site.
+ */
+export async function lockPurchaseOrderForSending(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  orderId: string,
+): Promise<void> {
+  await lockSites(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
+  await lockPurchaseOrderForChange(tx, tenantId, orderId);
 }
 
 export async function executeMarkAsSent(
@@ -375,7 +396,7 @@ export async function executeMarkAsSent(
   siteId: string,
   orderAtRequestStart: boolean,
 ) {
-  await lockPurchaseOrderHeader(tx, tenantId, id);
+  await lockPurchaseOrderForSending(tx, tenantId, siteId, id);
 
   const { order, persistedSiteId } = await loadAndAssertOrderForMarkAsSent(
     tx,
@@ -385,16 +406,12 @@ export async function executeMarkAsSent(
     orderAtRequestStart,
   );
 
-  const itemIds = order.items.map((i) => i.id);
-  await lockPurchaseOrderItems(tx, tenantId, itemIds);
-
   const linkedReservations = order.items
     .map((item) => item.parts_reservation)
     .filter((reservation): reservation is NonNullable<typeof reservation> =>
       Boolean(reservation),
     );
   const reservationIds = linkedReservations.map((r) => r.id);
-  await lockPartsReservations(tx, tenantId, reservationIds);
 
   await guardedStatusUpdate(bindStatusUpdateMany(tx.purchaseOrder), {
     id,
@@ -434,7 +451,7 @@ export async function executeRemovePurchaseOrder(
   tenantId: string,
   siteId: string,
 ): Promise<{ id: string }> {
-  await lockPurchaseOrderHeader(tx, tenantId, id);
+  await lockPurchaseOrderForChange(tx, tenantId, id);
 
   const order = await tx.purchaseOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
@@ -459,9 +476,6 @@ export async function executeRemovePurchaseOrder(
   }
 
   assertPurchaseOrderCanBeDeleted(order);
-
-  const itemIds = order.items.map((i) => i.id);
-  await lockPurchaseOrderItems(tx, tenantId, itemIds);
 
   const linkedReservations = order.items
     .map((item) => item.parts_reservation)
@@ -500,8 +514,7 @@ export async function executeDeleteItemFromPurchaseOrder(
   complaintForBilledGoods = false,
   { supplierAlreadyInformed = false } = {},
 ) {
-  await lockPurchaseOrderHeader(tx, tenantId, orderId);
-  await lockPurchaseOrderItems(tx, tenantId, [itemId]);
+  await lockPurchaseOrderForChange(tx, tenantId, orderId, [itemId]);
 
   const po = await tx.purchaseOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },

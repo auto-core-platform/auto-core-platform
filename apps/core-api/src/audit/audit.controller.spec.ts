@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuditController } from './audit.controller.js';
 import { AuditService } from './audit.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import { QueryAuditLogsDto } from './dto/index.js';
@@ -67,6 +68,7 @@ describe('AuditController', () => {
       controllers: [AuditController],
       providers: [
         { provide: AuditService, useValue: service },
+        { provide: PermissionResolver, useValue: {} },
         { provide: TenantContextService, useValue: tenantContext },
       ],
     }).compile();

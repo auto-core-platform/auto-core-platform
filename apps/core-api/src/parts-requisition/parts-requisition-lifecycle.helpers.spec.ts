@@ -263,6 +263,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
         workshopTaskLineItemId: 'line-1',
         itemNo: 'PART-100',
         description: 'Oil Filter',
+        notFoundBin: null,
         lineQuantity: '5',
         consumedQuantity: '0',
         activeCommitment: '2',
@@ -734,7 +735,11 @@ describe('parts-requisition-lifecycle.helpers', () => {
       });
       expect(tx.$queryRaw).toHaveBeenCalled();
       expect(atpService.releaseOnHand).toHaveBeenCalledWith(
-        { stockId: 'stock-1', quantity: new Prisma.Decimal(3) },
+        {
+          stockId: 'stock-1',
+          quantity: new Prisma.Decimal(3),
+          siteId: expect.any(String),
+        },
         tx,
       );
     });

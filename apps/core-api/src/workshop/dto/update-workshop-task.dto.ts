@@ -3,6 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -11,10 +12,12 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SafetyDefectAnswerDto } from './safety-defect.dto.js';
+import { WorkshopPriceDecisionDto } from './workshop-payer-prices.dto.js';
 import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
 
 export class UpdateWorkshopTaskDto {
   @IsString()
+  @IsNotEmpty()
   @IsOptional()
   title?: string;
 
@@ -36,6 +39,14 @@ export class UpdateWorkshopTaskDto {
   @IsOptional()
   @MaxLength(EXPECTED_TASK_NOTES_MAX_LENGTH)
   expectedMechanicNotes?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-3886: true makes the task mandatory on estimates sent from now on: the customer cannot decline it on its own.',
+  })
+  @IsBoolean()
+  @IsOptional()
+  isMandatory?: boolean;
 
   @ApiPropertyOptional({
     format: 'uuid',
@@ -77,6 +88,16 @@ export class UpdateWorkshopTaskDto {
   @IsUUID()
   @IsOptional()
   payerCustomerId?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => WorkshopPriceDecisionDto,
+    description:
+      'AUT-4749: with a changed cost bearer or payer: take over the new prices or keep the old ones. Without it, parts keep their price and labor follows the payer.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WorkshopPriceDecisionDto)
+  priceDecision?: WorkshopPriceDecisionDto;
 
   @ApiPropertyOptional({
     maxLength: 500,

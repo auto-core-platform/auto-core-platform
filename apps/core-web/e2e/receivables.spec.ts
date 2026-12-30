@@ -5,6 +5,8 @@ import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
 import { collectFlowErrors } from './helpers/flow-errors'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { InvoicePaymentPOM } from './pom/InvoicePaymentPOM'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import { bankSuggestion, bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
 import { createMockCreditNote, createMockCustomerDetailResponse } from './utils/mock-factories'
 import {
@@ -83,6 +85,8 @@ function filtered(params: URLSearchParams, withCredit = false) {
       (!params.get('bucket') || item.bucket === params.get('bucket')) &&
       (params.get('overdueOnly') !== 'true' || item.daysOverdue > 0) &&
       (!params.get('customerId') || item.customerId === params.get('customerId')) &&
+      (!params.get('siteId') || item.siteId === params.get('siteId')) &&
+      (!params.get('legalEntityId') || item.legalEntityId === params.get('legalEntityId')) &&
       (!params.get('search') || matchesSearch(item, params.get('search')!)),
   )
 }
@@ -123,6 +127,9 @@ function customersOf(rows: Row[]) {
       invoiceCount: own.length,
       nonEurInvoiceCount: 0,
       buckets: { notDue: '0.00', days1To30: '0.00', days31To60: '0.00', days61To90: '0.00', days91Plus: '0.00' },
+      phone: null as string | null,
+      email: null as string | null,
+      lastContact: null as null | Record<string, unknown>,
     }
   })
 }
@@ -134,13 +141,26 @@ async function mockReceivables(
   options: { rows?: Row[]; withCredit?: boolean; failList?: boolean; handshakePost?: () => typeof E2E_SCOPE_CONTEXT } = {},
 ): Promise<Requests> {
   const requests: Requests = { list: [], summary: [], csv: [] }
+  const flags = new Map<string, { kind: string; note: string | null; until: string | null }>()
   if (options.handshakePost) await mockScopeContextHandshake(page, { onPost: options.handshakePost })
   else await ensureDefaultScopeContextHandshake(page)
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
   const source = options.rows ?? ROWS
   const ofCustomer = (params: URLSearchParams) =>
     source.filter((item) => !params.get('customerId') || item.customerId === params.get('customerId'))
-  const pick = (params: URLSearchParams) => (options.rows ? ofCustomer(params) : filtered(params, options.withCredit))
+  const pick = (params: URLSearchParams) =>
+    (options.rows ? ofCustomer(params) : filtered(params, options.withCredit))
+      .map((item) => ({ ...item, ...(flags.has(item.id) ? { flag: flags.get(item.id) } : {}) }))
+      .filter((item) => !params.get('flag') || flags.get(item.id)?.kind === params.get('flag'))
+  await page.route('**/api/finance/receivables/*/flag', (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-2)!
+    if (route.request().method() === 'DELETE') {
+      flags.delete(id)
+      return route.fulfill({ status: 204 })
+    }
+    flags.set(id, route.request().postDataJSON())
+    return route.fulfill(json(flags.get(id)))
+  })
   const page_ = (data: unknown[], url: URL, total?: number) => ({
     data,
     meta: {
@@ -167,7 +187,9 @@ async function mockReceivables(
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => {
     const url = new URL(route.request().url())
     requests.summary.push(url)
-    return route.fulfill(json(summaryOf(pick(url.searchParams))))
+    const rows = pick(url.searchParams)
+    const disputed = rows.filter((item) => flags.get(item.id)?.kind === 'COMPLAINT')
+    return route.fulfill(json({ ...summaryOf(rows), totalDisputed: sum(disputed) }))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/deposits'), (route) => route.fulfill(json({ items: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/export.csv'), (route) => {
@@ -260,6 +282,20 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-tenant-switch-de-1280')
   })
 
+  test('WHEN an invoice is partly paid THEN the phone list shows the invoice amount under the open amount', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const partlyPaid = { ...row('inv-9', 'RE-1009', CUSTOMER_A, 'Muster GmbH', 'DAYS_1_30', '700.00', 12), gross: '1200.00', paid: '500.00' }
+    await mockReceivables(page, { rows: [partlyPaid] })
+    await page.goto('/finance/receivables')
+    const ofGross = page.getByTestId('receivable-of-gross')
+    await ofGross.scrollIntoViewIfNeeded()
+    await expect(ofGross).toContainText('1.200,00')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    await attach(page, testInfo, 'receivables-partial-payment-de-375')
+    expect(errors).toEqual([])
+  })
+
   test('the CSV download carries the active filter', async ({ page }, testInfo) => {
     const requests = await mockReceivables(page)
     await page.goto('/finance/receivables?bucket=DAYS_1_30')
@@ -280,6 +316,50 @@ test.describe('Receivables page (AUT-1076)', () => {
     await attach(page, testInfo, 'receivables-bank-flag-on-de-1280')
   })
 
+  test('WHEN only Graz is shown THEN the sum equals the API figure for that site', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 })
+    const errors = collectFlowErrors(page)
+    const vienna = { id: '33333333-3333-4333-8333-333333333333', code: 'W', name: 'Wien', legalEntityId: '44444444-4444-4444-8444-444444444444', legalEntityName: 'Auto Wien GmbH' }
+    const graz = { id: '55555555-5555-4555-8555-555555555555', code: 'G', name: 'Graz', legalEntityId: '66666666-6666-4666-8666-666666666666', legalEntityName: 'Auto Graz GmbH' }
+    const rows = ROWS.map((item, index) => {
+      const site = index === 0 ? graz : vienna
+      return { ...item, siteId: site.id, siteName: site.name, legalEntityId: site.legalEntityId, legalEntityName: site.legalEntityName }
+    })
+    const requests = await mockReceivables(page, { rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [vienna, graz] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => {
+      const url = new URL(route.request().url())
+      requests.summary.push(url)
+      const siteId = url.searchParams.get('siteId')
+      return route.fulfill({ json: summaryOf(rows.filter((item) => !siteId || item.siteId === siteId)) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) => {
+      const siteId = new URL(route.request().url()).searchParams.get('siteId')
+      const data = rows.filter((item) => !siteId || item.siteId === siteId)
+      const meta = { nextCursor: null, hasNextPage: false, limit: 50, totalCount: data.length, scopeContextDigest: e2eActiveScopeContextDigest(page) }
+      return route.fulfill({ json: { data, meta } })
+    })
+    await page.goto('/finance/receivables')
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
+
+    const filter = page.getByRole('combobox', { name: t.filters.site })
+    await expect.poll(async () => Math.round((await filter.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(page.getByRole('combobox', { name: t.filters.company })).toBeVisible()
+    await filter.click()
+    await page.getByRole('option', { name: graz.name }).click()
+
+    await expect(page).toHaveURL(new RegExp(`siteId=${graz.id}`))
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('700,00')
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    expect(requests.summary.at(-1)?.searchParams.get('siteId')).toBe(graz.id)
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    expect(errors).toEqual([])
+    await page.getByText('RE-1001').first().scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-site-filter-de-375')
+  })
+
   test('the customers tab lists customers and opens that customer\'s invoices', async ({ page }, testInfo) => {
     await mockReceivables(page)
     await page.goto('/finance/receivables')
@@ -292,6 +372,161 @@ test.describe('Receivables page (AUT-1076)', () => {
     await expect(page).not.toHaveURL(/tab=customers/)
     await expect(page.getByText('RE-1003').first()).toBeVisible()
     await expect(page.getByText('RE-1001')).toHaveCount(0)
+  })
+
+  test('WHEN three customers are called THEN each row keeps the contact and the due filter shows who is left', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const names = ['Muster GmbH', 'Beta GmbH', 'Gamma GmbH']
+    const ids = [CUSTOMER_A, CUSTOMER_B, '33333333-3333-4333-8333-333333333333']
+    const rows = ids.map((id, index) => row(`inv-${index}`, `RE-200${index}`, id, names[index], 'DAYS_1_30', '100.00', 5))
+    await mockReceivables(page, { rows })
+    const contacts = new Map<string, Record<string, unknown>>()
+    // A fixed browser clock: the dialog and the mock then agree on "today" at any time of day.
+    const today = '2026-12-07'
+    await page.clock.setFixedTime(new Date(`${today}T10:00:00.000Z`))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/customers'), (route) => {
+      const onlyDue = new URL(route.request().url()).searchParams.get('followUpDue') === 'true'
+      const data = customersOf(rows)
+        .map((item) => ({ ...item, phone: '+43 660 1234567', email: 'buchhaltung@example.com', lastContact: contacts.get(item.customerId) ?? null }))
+        .filter((item) => !onlyDue || item.lastContact?.followUpOn === today)
+      return route.fulfill({
+        json: { data, meta: { nextCursor: null, hasNextPage: false, limit: 50, scopeContextDigest: e2eActiveScopeContextDigest(page) } },
+      })
+    })
+    await page.route(/\/api\/finance\/receivables\/customers\/[^/]+\/contacts$/, (route) => {
+      const customerId = new URL(route.request().url()).pathname.split('/').at(-2)!
+      const body = route.request().postDataJSON() as { outcome: string; note?: string; followUpOn?: string }
+      contacts.set(customerId, {
+        outcome: body.outcome,
+        note: body.note ?? null,
+        followUpOn: body.followUpOn ?? null,
+        createdAt: `${today}T10:00:00.000Z`,
+        actorName: 'Anna Huber',
+      })
+      return route.fulfill({ status: 201, json: contacts.get(customerId) })
+    })
+    await page.goto('/finance/receivables?tab=customers')
+
+    const card = (name: string) => page.getByRole('listitem').filter({ hasText: name })
+    await expect(card(names[0]).getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+436601234567')
+    await expect(card(names[0]).getByRole('link', { name: 'buchhaltung@example.com' })).toHaveAttribute('href', 'mailto:buchhaltung@example.com')
+
+    for (const [index, name] of names.entries()) {
+      await card(name).getByRole('button', { name: t.contact.record }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('combobox').click()
+      await page.getByRole('option', { name: t.contact.outcomes.PAYMENT_PROMISED }).click()
+      await dialog.getByRole('textbox', { name: t.contact.note }).fill(`Notiz ${name}`)
+      // Only the first one is due today; the others are next week.
+      if (index === 0) {
+        const [year, month, day] = today.split('-')
+        await dialog.getByRole('textbox', { name: t.contact.followUpOn }).fill(`${day}.${month}.${year}`)
+        await attach(page, testInfo, 'receivables-contact-dialog-de-375')
+      } else {
+        await dialog.getByTestId('collection-follow-up-week').click()
+      }
+      await dialog.getByRole('button', { name: deCommon.actions.save }).click()
+      await expect(dialog).toBeHidden()
+      await expect(card(name).getByText(`Notiz ${name}`)).toBeVisible()
+    }
+
+    await page.getByRole('button', { name: t.filters.followUpDue }).click()
+    await expect(page).toHaveURL(/followUpDue=true/)
+    await expect(card(names[1])).toHaveCount(0)
+    await expect(card(names[2])).toHaveCount(0)
+    await expect(card(names[0])).toBeVisible()
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await card(names[0]).scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-follow-up-due-de-375')
+    expect(errors, 'console errors and failed API responses').toEqual([])
+  })
+
+  test('WHEN one payment is recorded for three invoices of a customer THEN each balance drops by its share', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = collectFlowErrors(page)
+    const rows: Row[] = [
+      row('inv-6', 'RE-2001', CUSTOMER_A, 'Muster GmbH', 'DAYS_91_PLUS', '300.00', 120),
+      row('inv-7', 'RE-2002', CUSTOMER_A, 'Muster GmbH', 'DAYS_31_60', '200.00', 40),
+      row('inv-8', 'RE-2003', CUSTOMER_A, 'Muster GmbH', 'DAYS_1_30', '100.00', 10),
+    ]
+    await mockReceivables(page, { rows })
+    const bodies: Array<{ amount: string; allocations: Array<{ invoiceId: string; amount: string }> }> = []
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}/transfer-payments/candidates`), (route) =>
+      route.fulfill({
+        json: {
+          items: rows.map((item) => ({ invoiceId: item.id, invoiceNumber: item.invoiceNumber, dueDate: item.dueDate, outstanding: item.outstanding })),
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_A}/transfer-payments`), (route) => {
+      const body = route.request().postDataJSON() as (typeof bodies)[number]
+      bodies.push(body)
+      // The stand-in books the shares; like the API, its list then holds only what is still open.
+      for (const share of body.allocations) {
+        const index = rows.findIndex((candidate) => candidate.id === share.invoiceId)
+        const rest = Number(rows[index].outstanding) - Number(share.amount)
+        if (rest > 0) rows[index].outstanding = rest.toFixed(2)
+        else rows.splice(index, 1)
+      }
+      return route.fulfill({ status: 201, json: { invoiceIds: body.allocations.map((share) => share.invoiceId) } })
+    })
+
+    await page.goto(`/finance/receivables?customerId=${CUSTOMER_A}`)
+    await expect(page.getByText('RE-2001').first()).toBeVisible()
+    await page.getByRole('button', { name: t.customerPayment.action }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: deFinance.settlement.transfer.amount }).fill('550,00')
+    await dialog.getByRole('textbox', { name: deFinance.settlement.transfer.reference, exact: false }).fill('Sammelzahlung')
+    await expect(dialog.getByRole('textbox', { name: /RE-2001/ })).toHaveValue('300,00')
+    await expect(dialog.getByRole('textbox', { name: /RE-2002/ })).toHaveValue('200,00')
+    await expect(dialog.getByRole('textbox', { name: /RE-2003/ })).toHaveValue('50,00')
+    const submit = dialog.getByRole('button', { name: deFinance.settlement.transfer.submit })
+    await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    const scroll = await dialog.evaluate((element) => ({ width: element.scrollWidth, client: element.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+    await attach(page, testInfo, 'receivables-customer-payment-dialog-de-375')
+
+    await submit.click()
+    await expect(dialog).toBeHidden()
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0].amount).toBe('550.00')
+    // THEN the two oldest are paid and gone, and the third keeps 50,00.
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('50,00')
+    await expect(page.getByText('RE-2001')).toHaveCount(0)
+    await expect(page.getByText('RE-2002')).toHaveCount(0)
+    await expect(page.getByText('RE-2003').first()).toBeVisible()
+    await page.getByText('RE-2003').first().scrollIntoViewIfNeeded()
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'receivables-customer-payment-booked-de-375')
+  })
+
+  test('downloads the statement of a customer from the customers tab on a phone', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockReceivables(page)
+    const statements = `/api/finance/receivables/customers/${CUSTOMER_A}`
+    await page.route(AutoCorePage.apiRouteMatcher(`${statements}/statements`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ statements: [{ legalEntityId: 'le-1', legalEntityName: 'Werkstatt GmbH', filename: 'Kontoauszug-Werkstatt.pdf' }] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`${statements}/statement.pdf`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7' }),
+    )
+    const errors = collectFlowErrors(page)
+    await page.goto('/finance/receivables?tab=customers')
+    const button = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: 'Muster GmbH' }).getByRole('button', { name: t.statement.action })
+    const download = page.waitForEvent('download')
+    await button.first().click()
+    expect((await download).suggestedFilename()).toBe('Kontoauszug-Werkstatt.pdf')
+    await expect(page).toHaveURL(/tab=customers/)
+    await expect.poll(async () => Math.round((await button.first().boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    expect(errors).toEqual([])
+    await attach(page, testInfo, 'receivables-customer-statement-de-375')
   })
 
   test('a member without the permission gets no nav entry and the no-access state', async ({ page }, testInfo) => {
@@ -391,6 +626,41 @@ test.describe('Receivables page (AUT-1076)', () => {
       await attach(page, testInfo, `receivables-credit-row-de-${width}`)
     })
   }
+
+  test('AUT-4209 WHEN an item is marked, filtered and unmarked THEN list and sums follow at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await mockReceivables(page)
+    const errors = collectFlowErrors(page)
+    await page.goto('/finance/receivables')
+    const add = page.getByRole('button', { name: t.flag.addFor.replace('{{number}}', 'RE-1001') })
+    await expect(add).toBeVisible()
+    await expect.poll(async () => Math.round((await add.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await add.click()
+    const dialog = page.getByRole('dialog', { name: t.flag.title })
+    await dialog.getByLabel(t.flag.note).fill('Lackschaden reklamiert')
+    await attach(page, testInfo, 'receivables-flag-dialog-de-375')
+    await dialog.getByRole('button', { name: t.flag.save }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText('Lackschaden reklamiert')).toBeVisible()
+    await expect(page.getByTestId('receivables-total-disputed')).toContainText('700,00')
+
+    await page.getByRole('combobox', { name: t.filters.flag }).click()
+    await page.getByRole('option', { name: t.flag.kinds.COMPLAINT }).click()
+    await expect(page).toHaveURL(/flag=COMPLAINT/)
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    await page.getByText('Lackschaden reklamiert').scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-flag-filtered-de-375')
+
+    await page.getByRole('button', { name: t.flag.editFor.replace('{{number}}', 'RE-1001') }).click()
+    await dialog.getByRole('button', { name: t.flag.clear }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByText(t.emptyFiltered)).toBeVisible()
+    await expect(page.getByTestId('receivables-total-disputed')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
 
   test('is usable at 390px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 })
@@ -645,7 +915,7 @@ test.describe('Receivables are current after a booking (AUT-4203)', () => {
       await readBeforeBooking(page)
 
       await page.getByText('RE-1001').first().click()
-      await page.getByRole('button', { name: deFinance.settlement.transfer.record }).click()
+      await new InvoicePaymentPOM(page).step('invoice.recordTransfer').click()
       const dialog = page.getByRole('dialog')
       await dialog.getByLabel(deFinance.settlement.transfer.amount).fill('600,00')
       await dialog.getByLabel(deFinance.settlement.transfer.reference, { exact: true }).fill('Teilzahlung')
@@ -688,7 +958,7 @@ test.describe('Receivables are current after a booking (AUT-4203)', () => {
     await page.getByRole('option', { name: deFinance.settlement.methodCard }).click()
     await page.getByLabel(deFinance.settlement.transfer.amount).fill('600,00')
     await page.getByLabel(deFinance.settlement.externalReceiptNo).fill('K-4711')
-    await page.getByRole('button', { name: deFinance.actions.recordSettlement }).click()
+    await new InvoicePaymentPOM(page).record.click()
     await expect(page.getByText(deFinance.settlement.toast.recorded)).toBeVisible()
   }
 
@@ -723,8 +993,7 @@ test.describe('Receivables are current after a booking (AUT-4203)', () => {
       return route.fulfill({ json: note })
     })
     await go(page, `/finance/credit-notes/${note.id}`)
-    const label = deFinance.creditNotes.detail.actions.finalize
-    await page.getByRole('button', { name: label, exact: true }).click()
+    await new RecordPagePOM(page).run('creditNote.finalize')
     await page.getByRole('alertdialog').getByRole('button', { name: deFinance.creditNotes.detail.finalizeDialog.confirm }).click()
     await expect(page.getByText(deFinance.creditNotes.detail.toast.finalized)).toBeVisible()
   }

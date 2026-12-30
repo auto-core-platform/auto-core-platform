@@ -18,6 +18,10 @@ vi.mock('@/components/customers/OverdueInvoicesHint', () => ({
 vi.mock('@/api/workshop')
 vi.mock('@/api/workshop-intake-undo', () => ({ useUndoIntake: () => ({ mutateAsync: vi.fn(), isPending: false }) }))
 vi.mock('@/api/vehicles')
+// AUT-3911: "Wer zahlt?" is covered in IntakeWhoPays.test.tsx; off here.
+vi.mock('@/api/useFinance', () => ({ useFinanceSettings: () => ({ data: undefined }) }))
+vi.mock('@/api/payer-availability', () => ({ usePayerAvailability: () => ({ data: undefined }) }))
+vi.mock('./IntakeWhoPays', () => ({ IntakeWhoPays: () => null }))
 vi.mock('@/access/use-access', async () => {
   const { accessForRole } = await import('@/access/test-access')
   return { useAccess: () => accessForRole('ADMIN') }
@@ -96,6 +100,7 @@ const createButton = () => screen.getByRole('button', { name: oi.createOrder })
 describe('WorkshopOrderIntakeDialog – Zulassungsschein (AUT-3910)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(workshopApi.useVehicleOpenOrders).mockReturnValue({ data: { orders: [] }, isError: false } as never)
     vi.mocked(workshopApi.usePayerProposal).mockReturnValue({ data: undefined, isError: false } as never)
     vi.mocked(vehiclesApi.useSetVehiclePayer).mockReturnValue({ mutateAsync: vi.fn() } as never)
     createRegistrationOrder.mockResolvedValue({ workshopOrderId: 'order-9' })

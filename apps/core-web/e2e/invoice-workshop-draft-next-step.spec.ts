@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { RecordPagePOM } from './pom/RecordPagePOM'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import { mockScopeContextHandshake } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -63,10 +64,11 @@ for (const width of [375]) {
     await page.setViewportSize({ width, height: 812 })
     await openDraft(page)
 
-    const card = page.getByTestId('invoice-workshop-order-card')
-    await expect(card.getByText('WO-2026-0005')).toBeVisible()
-    const next = card.getByRole('button', { name: deSales.invoices.detail.issueInOrder })
-    await expect(next).toBeVisible()
+    await new RecordPagePOM(page).showAllFacts()
+    await expect(page.getByRole('link', { name: 'WO-2026-0005' })).toBeVisible()
+    const next = await new RecordPagePOM(page).step('invoice.openWorkshopOrder')
+    await expect(next).toHaveText(deSales.invoices.detail.issueInOrder)
+    await expect(new RecordPagePOM(page).mainAction).toHaveAttribute('data-action-id', 'invoice.openWorkshopOrder')
     const box = (await next.boundingBox())!
     expect(box.x + box.width).toBeLessThanOrEqual(width)
     if (width < 768) expect(box.height).toBeGreaterThanOrEqual(44)
@@ -85,14 +87,14 @@ for (const width of [375]) {
 
 /** AUT-1596: heading, breadcrumb and tab title show the draft number, never an ID fragment. */
 for (const width of [375, 1280]) {
-  test(`WHEN a workshop draft opens at ${width}px THEN heading, breadcrumb and tab title read the draft number`, async ({ page }, testInfo) => {
+  test(`WHEN a workshop draft opens at ${width}px THEN heading, tab title and the breadcrumb of the wide screen read the draft number`, async ({ page }, testInfo) => {
     const errors = collectFlowErrors(page)
     await page.setViewportSize({ width, height: 812 })
     await openDraft(page)
 
     const title = deSales.shared.invoiceDraftTitle.replace('{{number}}', 'RE-D-13')
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(title)).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(title)).toBeVisible({ visible: width > 640 })
     await expect(page).toHaveTitle(new RegExp(title))
     await expect(page.getByText(/Rechnung inv-wd/)).toHaveCount(0)
     expect(errors).toEqual([])

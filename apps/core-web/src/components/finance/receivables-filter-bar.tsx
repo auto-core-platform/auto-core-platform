@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { hasReceivablesFilter, type ReceivablesFilter } from '@/lib/receivables-filter'
+import { hasReceivablesFilter, RECEIVABLE_FLAG_KINDS, type ReceivablesFilter } from '@/lib/receivables-filter'
 import { ReceivablesDunningFilters } from './dunning/receivables-dunning-filters'
 import { useDunningVisible } from './dunning/use-dunning-visible'
+import { ReceivablesScopeFilters } from './receivables-scope-filters'
 import { ReceivablesSearchField } from './receivables-search-field'
 
 const ALL = 'all'
@@ -59,6 +60,7 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
   return (
     <div role='group' aria-label={t('receivables.filters.region')} className='flex flex-wrap items-start gap-2'>
       <ReceivablesSearchField key={resets} value={filter.search ?? ''} onChange={onSearchChange} />
+      <ReceivablesScopeFilters filter={filter} onPatch={patch} />
       <Button
         type='button'
         variant={filter.overdueOnly ? 'default' : 'outline'}
@@ -77,6 +79,16 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
       >
         {t('receivables.filters.creditOnly')}
       </Button>
+      <Button
+        type='button'
+        variant={filter.followUpDue ? 'default' : 'outline'}
+        className='min-h-11'
+        aria-pressed={Boolean(filter.followUpDue)}
+        data-action-exempt='ui-state'
+        onClick={() => patch({ followUpDue: filter.followUpDue ? undefined : true })}
+      >
+        {t('receivables.filters.followUpDue')}
+      </Button>
       <Select
         value={filter.customerType ?? ALL}
         onValueChange={(value) => patch({ customerType: value === 'PRIVATE' || value === 'COMPANY' ? value : undefined })}
@@ -88,6 +100,22 @@ export function ReceivablesFilterBar({ filter, onChange, onSearchChange }: Props
           <SelectItem value={ALL}>{t('receivables.filters.allTypes')}</SelectItem>
           <SelectItem value='PRIVATE'>{t('receivables.filters.PRIVATE')}</SelectItem>
           <SelectItem value='COMPANY'>{t('receivables.filters.COMPANY')}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select
+        value={filter.flag ?? ALL}
+        onValueChange={(value) => patch({ flag: RECEIVABLE_FLAG_KINDS.find((kind) => kind === value) })}
+      >
+        <SelectTrigger className='min-h-11 w-full sm:w-44' aria-label={t('receivables.filters.flag')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>{t('receivables.filters.allFlags')}</SelectItem>
+          {RECEIVABLE_FLAG_KINDS.map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              {t(`receivables.flag.kinds.${kind}`)}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <MinOutstandingField value={filter.minOutstanding} onChange={(minOutstanding) => patch({ minOutstanding })} />

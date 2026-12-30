@@ -22,6 +22,7 @@ import {
   hasMissingLoanPapers,
   loadTradeInLoanSplit,
 } from './loan/vehicle-loan.queries.js';
+import { creditAfterLoan } from './loan/vehicle-loan.split.js';
 import { toSplitDto } from './loan/vehicle-loan.mapper.js';
 import { netAmountDue } from './vehicle-trade-in.js';
 import { saleReservationDeposit } from './vehicle-reservation.js';
@@ -256,7 +257,16 @@ export class VehicleSaleService {
       authorizedSiteIds,
     );
     const entries = await this.ledger.listForVehicle(sale.vehicle_id);
-    const financing = await this.financingView(sale, tenantId, tradeIn);
+    const tradeInLoan = await loadTradeInLoanSplit(
+      this.prisma,
+      tenantId,
+      tradeIn,
+    );
+    // AUT-4601: with a loan only the seller's part of the trade-in comes off; null while unknown.
+    const tradeInCredit = tradeIn
+      ? creditAfterLoan(tradeIn.purchase_price, tradeInLoan)
+      : new Prisma.Decimal(0);
+    const financing = await this.financingView(sale, tenantId, tradeInCredit);
     const actualValueApplies = await this.tradeInActualValueApplies(
       sale,
       tenantId,
@@ -266,11 +276,6 @@ export class VehicleSaleService {
       tenantId,
       entries,
       tradeInExcess(actualValueApplies ? tradeIn : null),
-    );
-    const tradeInLoan = await loadTradeInLoanSplit(
-      this.prisma,
-      tenantId,
-      tradeIn,
     );
     // AUT-4550: what the buyer pays, money paid for them included.
     const amountToPay = sale.total_gross ?? sale.sale_price;
@@ -288,11 +293,8 @@ export class VehicleSaleService {
       total_gross: amountToPay,
       reservation_deposit: saleReservationDeposit(sale),
       reservation_deposit_held: await this.isDepositHeld(sale, tenantId),
-      // AUT-4601: with a loan only the seller's part of the trade-in comes off the price.
-      amount_due_preview: netAmountDue(
-        amountToPay,
-        tradeInLoan?.customerShare ?? tradeIn?.purchase_price ?? null,
-      ),
+      amount_due_preview:
+        tradeInCredit && netAmountDue(amountToPay, tradeInCredit),
       trade_in_loan: toSplitDto(tradeInLoan),
       loan_papers_missing: await hasMissingLoanPapers(
         this.prisma,
@@ -322,13 +324,12 @@ export class VehicleSaleService {
         sale_price: Prisma.Decimal;
       },
     tenantId: string,
-    tradeIn: { purchase_price: Prisma.Decimal } | null,
+    tradeInCredit: Prisma.Decimal | null,
   ) {
     return loadFinancingView(this.prisma, tenantId, sale, {
       total: sale.total_gross ?? sale.sale_price,
-      settled: new Prisma.Decimal(saleReservationDeposit(sale) ?? 0).plus(
-        tradeIn?.purchase_price ?? 0,
-      ),
+      settled:
+        tradeInCredit && tradeInCredit.plus(saleReservationDeposit(sale) ?? 0),
     });
   }
 

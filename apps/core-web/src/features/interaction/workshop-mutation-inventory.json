@@ -60,10 +60,40 @@
       "serverConfirmedReason": "The approval carries an uploaded PDF; the server checks the order status and the file."
     },
     {
+      "operationId": "workshop.task.payer-change.preview",
+      "owningHook": "usePayerChangePreview",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saves nothing: the server computes the prices of the new payer, which the client cannot derive."
+    },
+    {
+      "operationId": "workshop.task.payer-change.undo",
+      "owningHook": "useUndoPayerChange",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server restores payer and prices from its history and refuses when the task changed or a line is billed."
+    },
+    {
       "operationId": "workshop.order.update",
       "owningHook": "useUpdateWorkshopOrder",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Patches may change bay, mechanic, or schedule on shared planner resources; availability and conflicts are validated server-side."
+    },
+    {
+      "operationId": "workshop.task.reorder",
+      "owningHook": "useReorderWorkshopTasks",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stores the order, re-sorts draft invoices and refuses a stale list."
+    },
+    {
+      "operationId": "workshop.task.line-items.reorder",
+      "owningHook": "useReorderWorkshopTaskLines",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server stores the order, re-sorts draft invoices and refuses a stale list."
+    },
+    {
+      "operationId": "workshop.task.line-items.copy",
+      "owningHook": "useCopyWorkshopTaskLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The copy gets a server id and reserves stock; the client cannot predict either."
     },
     {
       "operationId": "workshop.task.create",
@@ -112,6 +142,18 @@
       "owningHook": "useAssignWorkshopPartRequest",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Linking a request to a catalog article reserves stock and re-prices the line; the server decides availability."
+    },
+    {
+      "operationId": "workshop.part-request.assign-undo",
+      "owningHook": "useUndoWorkshopPartRequestAssignment",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Undoing an assignment releases stock and restores the price; the server refuses it once the part is picked or ordered."
+    },
+    {
+      "operationId": "workshop.part-request.pick-exclusion",
+      "owningHook": "useSetWorkshopPartPickExclusion",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Excluding a part line from picking is audited and may race a warehouse assignment; the server decides whether it is still free text."
     },
     {
       "operationId": "workshop.part-request.cancel",
@@ -397,10 +439,52 @@
       "serverConfirmedReason": "Version-checked inverse restore; concurrency and authorization are enforced on the server."
     },
     {
+      "operationId": "workshop.order.reopen-cancelled",
+      "owningHook": "useReopenCancelledOrder",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Taking a cancellation back re-checks the bay and reserves parts again; only the server knows the result."
+    },
+    {
       "operationId": "workshop.order.ready-email.resend",
       "owningHook": "useReadyEmailResend",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Customer delivery resend triggers external email delivery."
+    },
+    {
+      "operationId": "workshop.order.document.upload",
+      "owningHook": "useUploadOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file by its bytes, converts pictures and assigns the identity of the stored file."
+    },
+    {
+      "operationId": "workshop.order.document.category",
+      "owningHook": "useSetOrderDocumentCategory",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses a change of a file that was deleted meanwhile."
+    },
+    {
+      "operationId": "workshop.order.document.delete",
+      "owningHook": "useDeleteOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server records who deleted the file and when; the row shows both."
+    },
+    {
+      "operationId": "workshop.order.document.restore",
+      "owningHook": "useRestoreOrderDocument",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Only the server knows whether the file is still deleted."
+    },
+    {
+      "operationId": "workshop.task.line-items.free-of-charge",
+      "owningHook": "useSetWorkshopLineFree",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks billed lines and recalculates price, discount and standard fees of the order."
+    },
+    {
+      "operationId": "workshop.task.line-items.fitment-check",
+      "owningHook": "useConfirmWorkshopLineFitment",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks that the line still holds the shown part and records who confirmed it and when."
     }
   ]
 }

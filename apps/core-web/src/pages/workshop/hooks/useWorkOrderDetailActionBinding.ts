@@ -19,7 +19,7 @@ import {
   type WorkOrderDetailRecord,
 } from '@/features/actions/work-order-detail-actions'
 import type { WorkOrderDetailActionBinding } from '../components/WorkOrderDetailActionButton'
-import { useSupplementaryBilling } from './useSupplementaryBilling'
+import { useOrderBillingSteps } from './useOrderBillingSteps'
 import type { useWorkshopCheckout } from './useWorkshopCheckout'
 
 /** Actions whose gate needs the loaded invoice status. */
@@ -56,6 +56,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   requestDeleteTask: (taskId: string) => void
   requestCancel: () => void
   requestIntakeUndo: () => void
+  requestReopenCancelled: () => void
   requestAbort: () => void
   finishOrder: () => void
 }
@@ -75,14 +76,16 @@ export function useWorkOrderDetailActionBinding({
   requestDeleteTask,
   requestCancel,
   requestIntakeUndo,
+  requestReopenCancelled,
   requestAbort,
   finishOrder,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const newTaskInputRef = useRef<HTMLInputElement>(null)
-  const supplementary = useSupplementaryBilling(order.id)
+  const { supplementary, internalClose } = useOrderBillingSteps(order.id)
   const requestSupplementaryBilling = supplementary.request
+  const requestCloseWithoutInvoice = internalClose.request
   const definitions = useMemo(() => createWorkOrderDetailActions(t), [t])
   const noticesQuery = useVehicleNotices(order.vehicle.id, 'OPEN')
   const addNoticeTask = useAddNoticeTask(order.vehicle.id, order.id)
@@ -105,6 +108,7 @@ export function useWorkOrderDetailActionBinding({
     status: order.status,
     purpose: order.purpose,
     intakeUndoOffered: isIntakeUndoOffered(order),
+    cancelReopenOffered: order.cancelReopenOffered,
     approvalLimit: order.approvalLimitCheck,
     invoice: order.invoice,
     tasks: checkout.tasks,
@@ -159,9 +163,11 @@ export function useWorkOrderDetailActionBinding({
         reopenTask: handleReopenTask,
         requestCancel,
         requestIntakeUndo,
+        requestReopenCancelled,
         requestAbort,
         finishOrder,
         requestSupplementaryBilling,
+        requestCloseWithoutInvoice,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
         openPackagePicker,
@@ -186,9 +192,11 @@ export function useWorkOrderDetailActionBinding({
       requestDeleteTask,
       requestCancel,
       requestIntakeUndo,
+      requestReopenCancelled,
       requestAbort,
       finishOrder,
       requestSupplementaryBilling,
+      requestCloseWithoutInvoice,
       runAddNoticeTask,
       setIsCheckoutOpen,
     ],
@@ -212,5 +220,5 @@ export function useWorkOrderDetailActionBinding({
     [handlePreviewDraft, handleRegenerateDraft, handleDiscardDraft, checkout.draftMaintenancePending, checkout.draftPreviewPending],
   )
   const actionBinding: WorkOrderDetailActionBinding = { definitions, record, access, draft }
-  return { actionBinding, newTaskInputRef, supplementary }
+  return { actionBinding, newTaskInputRef, supplementary, internalClose }
 }

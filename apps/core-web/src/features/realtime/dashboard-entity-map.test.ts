@@ -26,6 +26,7 @@ import {
   vehicleStockKeys,
 } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendor-keys";
+import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { workshopKeys } from "@/api/workshop";
 import { workshopEstimateKeys } from "@/api/workshop-estimates";
 import { workshopCommunicationKeys } from "@/api/workshop-communications";
@@ -79,12 +80,13 @@ describe("dashboard realtime entity mapping", () => {
     ]);
   });
 
-  it("AUT-3829: a capacity signal reloads every shown capacity week and the free-slot search", () => {
+  it("AUT-3829: a capacity signal reloads every shown capacity week, the free-slot search and the planner", () => {
     const keys = getQueryKeysToInvalidateForEntity({ type: "WORKSHOP_CAPACITY" });
 
     expect(keys).toEqual([
       [...workshopKeys.all, "capacity"],
       [...workshopKeys.all, "free-slots"],
+      workshopKeys.planner(),
       workshopKeys.holidaysAll(),
     ]);
     const client = new QueryClient();
@@ -92,6 +94,8 @@ describe("dashboard realtime entity mapping", () => {
     const slots = workshopKeys.freeSlots({ hours: 3 });
     client.setQueryData(week, {});
     client.setQueryData(slots, {});
+    const planner = workshopKeys.planner("2027-01-10T23:00:00.000Z", "2027-01-11T23:00:00.000Z");
+    client.setQueryData(planner, {});
     const holidays = workshopKeys.holidays("2027-01-01", "2027-12-31");
     client.setQueryData(holidays, {});
     client.setQueryData(workshopKeys.settings(), {});
@@ -99,6 +103,7 @@ describe("dashboard realtime entity mapping", () => {
     expect(client.getQueryState(week)?.isInvalidated).toBe(true);
     expect(client.getQueryState(slots)?.isInvalidated).toBe(true);
     expect(client.getQueryState(holidays)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(planner)?.isInvalidated).toBe(true);
     expect(client.getQueryState(workshopKeys.settings())?.isInvalidated).toBe(false);
     expect(
       isEntityUpdatedPayload({
@@ -114,6 +119,7 @@ describe("dashboard realtime entity mapping", () => {
     expect(getDomainQueryKeysForEntityType("WORKSHOP_ORDER")).toEqual([
       workshopKeys.all,
       mechanicQueueKeys.all,
+      tyrePrepareKeys.all,
     ]);
   });
 

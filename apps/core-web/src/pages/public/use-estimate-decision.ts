@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { i18n } from '@/lib/i18n'
 import { PublicEstimateApprovalError, submitPublicEstimateDecision } from '@/api/public-estimate-approvals'
 import type { PublicEstimateDecisionResult, PublicEstimateView } from '@/api/public-estimate-approvals'
 import { DecisionOutcomeUnknownError, mayHaveArrived, recoverFailedDecision } from './public-estimate-recovery'
@@ -42,6 +43,10 @@ export function useEstimateDecision({
   const messageFor = (cause: unknown) => {
     if (cause instanceof DecisionOutcomeUnknownError) return t('publicEstimateApproval.noConnection')
     const failure = decisionFailure(cause)
+    // AUT-3886: a refusal of the chosen tasks says what is wrong with them.
+    if (failure !== 'unknown' && cause instanceof PublicEstimateApprovalError && /^ESTIMATE_(TASK|SELECTION)_/.test(cause.code ?? '')) {
+      return i18n.t(`workshop:publicEstimateApproval.errors.codes.${cause.code}`, { defaultValue: describeStatus(cause) })
+    }
     if (failure === 'incomplete') return t('publicEstimateApproval.validation422')
     if (failure === 'status') return describeStatus(cause)
     return t('publicEstimateApproval.submitFailed')

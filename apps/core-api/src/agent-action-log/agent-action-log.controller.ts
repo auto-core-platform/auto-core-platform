@@ -1,5 +1,6 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AgentActionLogSubjectService } from './agent-action-log-subject.service.js';
 import { AgentActionLogAuthorization } from './agent-action-log.authorization.js';
 import { AgentActionLogService } from './agent-action-log.service.js';
@@ -10,6 +11,7 @@ import {
 } from './dto/index.js';
 
 @ApiTags('Agent Actions')
+@UseGuards(PermissionGuard)
 @Controller('agent-actions')
 export class AgentActionLogController {
   constructor(

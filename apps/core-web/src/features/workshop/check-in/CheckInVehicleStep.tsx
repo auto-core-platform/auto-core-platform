@@ -145,6 +145,18 @@ export function CheckInVehicleStep({
           />
         </div>
         <div className="space-y-2">
+          <Label htmlFor="check-in-key-tag">{t('checkIn.fields.keyTag')}</Label>
+          <Input
+            id="check-in-key-tag"
+            className="min-h-11 max-w-[160px]"
+            autoComplete="off"
+            maxLength={20}
+            disabled={readOnly}
+            value={draft.key_tag ?? ''}
+            onChange={(event) => onPatch({ key_tag: event.target.value })}
+          />
+        </div>
+        <div className="space-y-2">
           <Label htmlFor="check-in-warning-lights">{t('checkIn.fields.warningLights')}</Label>
           <Input
             id="check-in-warning-lights"

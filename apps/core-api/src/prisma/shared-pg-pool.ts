@@ -29,6 +29,18 @@ export function getSharedRuntimePool(): Pool {
   return sharedPool;
 }
 
+/** Read-only: unlike `getSharedRuntimePool` it neither opens the pool nor counts as an owner. */
+export function sharedRuntimePoolStats():
+  { total: number; idle: number; waiting: number } | undefined {
+  return (
+    sharedPool && {
+      total: sharedPool.totalCount,
+      idle: sharedPool.idleCount,
+      waiting: sharedPool.waitingCount,
+    }
+  );
+}
+
 export async function releaseSharedRuntimePool(): Promise<void> {
   if (ownerCount === 0) {
     return;

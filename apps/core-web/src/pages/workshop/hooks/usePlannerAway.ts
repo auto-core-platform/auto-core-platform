@@ -28,10 +28,6 @@ export function usePlannerAway(
     [bookings, datesKey, employeesAway, timezone],
   )
   const filterActive = onlyAffected && affectedIds.size > 0
-  const visibleBookings = useMemo(
-    () => (filterActive ? bookings.filter((booking) => affectedIds.has(booking.orderId)) : bookings),
-    [bookings, affectedIds, filterActive],
-  )
 
   return {
     awayDays,
@@ -39,6 +35,7 @@ export function usePlannerAway(
     affectedDayKeys,
     onlyAffected: filterActive,
     toggleOnlyAffected: () => setOnlyAffected((value) => !value),
-    visibleBookings,
+    /** The filter highlights instead of hiding, so occupied times stay visible (AUT-4138). */
+    focusedIds: filterActive ? affectedIds : null,
   }
 }

@@ -1,16 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
-import { fetchJsonWithAuth } from './api-error'
+import { fetchJsonWithAuth, throwApiResponseError } from './api-error'
 import { authSessionKeys } from './auth-session'
 import { i18n } from '@/lib/i18n'
 import { refreshInfiniteLists } from '@/lib/infinite-list-query'
-import { throwHttpError } from '@/lib/error-utils'
+import { getErrorCode, throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
 import { tyreOutboundKeys } from './tyre-outbound'
 import { tyrePrepareKeys } from './tyre-prepare'
 import { workshopKeys } from './workshop'
 import type { CursorListQueryParams } from './cursor-list'
+import { TYRE_STORAGE_QUERY_ROOT } from './tyre-storage-query-root'
 import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
@@ -21,10 +22,10 @@ export type TyreSetListResponse = {
 }
 
 export type TyreBinOccupancy = components['schemas']['TyreBinOccupancyResponseDto']
-export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string }
+export type TyreBinOccupancyParams = { locationId: string; binLabel: string; excludeSetId?: string; movingSetId?: string }
 
 export const tyreStorageKeys = {
-  all: ['tyre-sets'] as const,
+  all: TYRE_STORAGE_QUERY_ROOT,
   lists: () => [...tyreStorageKeys.all, 'list'] as const,
   list: (params: Record<string, string | number | undefined>) =>
     [...tyreStorageKeys.lists(), params] as const,
@@ -43,8 +44,9 @@ export const tyreStorageKeys = {
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
   disposal: (id: string) => [...tyreStorageKeys.all, 'disposal', id] as const,
   search: (term: string) => [...tyreStorageKeys.all, 'search', term] as const,
+  binOccupancies: () => [...tyreStorageKeys.all, 'bin-occupancy'] as const,
   binOccupancy: (params: TyreBinOccupancyParams) =>
-    [...tyreStorageKeys.all, 'bin-occupancy', params] as const,
+    [...tyreStorageKeys.binOccupancies(), params] as const,
 }
 
 export type TyreSetOffsetListParams = {
@@ -57,10 +59,25 @@ export type TyreSetOffsetListParams = {
   dueTo?: string
   /** Stored sets whose storage fee is not billed for the current season. */
   feeOpen?: 'true'
+  condition?: 'LOW_TREAD' | 'TOO_OLD'
   page?: number
   pageSize?: number
   sortField?: string
   sortDirection?: 'asc' | 'desc'
+}
+
+const TYRE_SET_FILTER_PARAMS = ['search', 'status', 'season', 'customerId', 'locationId', 'dueFrom', 'dueTo', 'feeOpen', 'condition', 'page', 'pageSize'] as const
+
+function tyreSetListQuery(params: TyreSetOffsetListParams): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const key of TYRE_SET_FILTER_PARAMS) {
+    if (params[key]) query.set(key, String(params[key]))
+  }
+  if (params.sortField) {
+    query.set('sortField', params.sortField)
+    query.set('sortDirection', params.sortDirection ?? 'asc')
+  }
+  return query
 }
 
 export function useTyreSets(
@@ -68,21 +85,7 @@ export function useTyreSets(
   /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
   options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
 ) {
-  const query = new URLSearchParams()
-  if (params.search) query.set('search', params.search)
-  if (params.status) query.set('status', params.status)
-  if (params.season) query.set('season', params.season)
-  if (params.customerId) query.set('customerId', params.customerId)
-  if (params.locationId) query.set('locationId', params.locationId)
-  if (params.dueFrom) query.set('dueFrom', params.dueFrom)
-  if (params.dueTo) query.set('dueTo', params.dueTo)
-  if (params.feeOpen) query.set('feeOpen', params.feeOpen)
-  if (params.page) query.set('page', String(params.page))
-  if (params.pageSize) query.set('pageSize', String(params.pageSize))
-  if (params.sortField) {
-    query.set('sortField', params.sortField)
-    query.set('sortDirection', params.sortDirection ?? 'asc')
-  }
+  const query = tyreSetListQuery(params)
   const scopeDigest = options?.scopeDigest
 
   return useQuery<TyreSetListResponse>({
@@ -109,7 +112,7 @@ export function useTyreSet(id: string | undefined) {
     enabled: Boolean(id),
     queryFn: async () => {
       const response = await fetchWithAuth(`/api/tyre-sets/${id}`)
-      if (!response.ok) throw new Error('Failed to load tyre set')
+      if (!response.ok) await throwApiResponseError(response, 'Failed to load tyre set')
       return response.json()
     },
   })
@@ -172,6 +175,12 @@ export function useSendTyreSwapReminders() {
   })
 }
 
+/** A save refused for a taken bin: the field behind the question then shows who holds it and which one is free. */
+function refreshTakenBin(queryClient: QueryClient, error: unknown) {
+  if (getErrorCode(error) !== 'TYRE_BIN_OCCUPIED') return
+  void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.binOccupancies() })
+}
+
 export function useCreateTyreSet() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -193,6 +202,7 @@ export function useCreateTyreSet() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       if (variables.body.wheels?.length) {
@@ -271,6 +281,7 @@ export function useTyreSetAction() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.detail(variables.id) })
@@ -331,6 +342,7 @@ export function useSwapTyreSets() {
       }
       return response.json() as Promise<TyreSet>
     },
+    onError: (error) => refreshTakenBin(queryClient, error),
     onSuccess: (_data, { body }) => {
       queryClient.invalidateQueries({ queryKey: tyreStorageKeys.all })
       invalidateAfterCheckOut(queryClient)
@@ -349,6 +361,7 @@ export function useTyreBinOccupancy(params: TyreBinOccupancyParams) {
   const query = new URLSearchParams({ locationId: params.locationId })
   if (params.binLabel) query.set('binLabel', params.binLabel)
   if (params.excludeSetId) query.set('excludeSetId', params.excludeSetId)
+  if (params.movingSetId) query.set('movingSetId', params.movingSetId)
   return useQuery<TyreBinOccupancy>({
     queryKey: tyreStorageKeys.binOccupancy(params),
     enabled: Boolean(params.locationId),

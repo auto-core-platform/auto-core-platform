@@ -25,6 +25,15 @@ export function dropGewaehrleistungDueLists(queryClient: QueryClient): void {
 }
 
 /**
+ * AUT-4198: a cancelled, stopped or moved order changes "Zurück ins Regal". The key is the root of `tyrePrepareKeys`,
+ * spelled out: importing `../tyre-prepare` here would add startup chunks.
+ */
+function refreshTyrePrepare(queryClient: QueryClient): void {
+  const queryKey = ['tyre-prepare']
+  void queryClient.invalidateQueries({ queryKey })
+}
+
+/**
  * AUT-4465: accepting an appointment answers with the same order. The check-in page reads the stored detail, which
  * stays fresh for a while, so it takes the new plain values at once. The answer has fewer fields than the detail
  * (tracked hours, approval limit check): nested values wait for the reload.
@@ -107,6 +116,10 @@ export const useUpdateWorkshopOrder = () => {
       mechanicId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
+      /** AUT-4030: corrects customer or vehicle; refused once signed, sent or invoiced. */
+      customerId?: string
+      vehicleId?: string
+      confirmedOpenOrderIds?: string[]
       /** The payer; null clears it. Refused once the order is invoiced. */
       billToCustomerId?: string | null
       /** AUT-4624: exception for a blocked new payer. */
@@ -121,6 +134,8 @@ export const useUpdateWorkshopOrder = () => {
       approvalLimitCents?: number | null
       odometer?: number
       fuelLevel?: number
+      /** AUT-4041: null removes the key tag. */
+      keyTag?: string | null
       confirmLowerOdometer?: boolean
       bringAt?: string | null
       customerWaits?: boolean
@@ -170,6 +185,7 @@ export const useUpdateWorkshopOrder = () => {
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
       // A moved appointment changes the stand of a warranty-due case.
       dropGewaehrleistungDueLists(queryClient)
+      refreshTyrePrepare(queryClient)
       // Awaited: the planner sends the appointment it shows with the next move (AUT-4121).
       return queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
     },
@@ -265,24 +281,34 @@ export interface CancelWorkshopOrderPreviewItem {
   resolutionSource: 'origin' | 'default' | 'none'
 }
 
-export interface CancelWorkshopOrderPreviewResponse {
+export type CancelReason = components['schemas']['CancelWorkshopOrderDto']['reason']
+
+export type CancelWorkshopOrderLosses = Pick<
+  components['schemas']['CancelWorkshopOrderPreviewResponseDto'],
+  'appointment' | 'estimates' | 'reservedParts'
+>
+
+export type ReopenConflicts = components['schemas']['ReopenWorkshopOrderConflictsDto']
+
+export interface CancelWorkshopOrderPreviewResponse extends Partial<CancelWorkshopOrderLosses> {
   stagedParts: CancelWorkshopOrderPreviewItem[]
-  customerNotice?: { email: string } | null
+  /** `email: null`: no confirmed address, the customer has to be called (AUT-4148). */
+  customerNotice?: { email: string | null } | null
   trackedMinutes?: number
   suggestedHourlyRate?: number | null
 }
 
 export type AbortWorkshopOrderInput = components['schemas']['AbortWorkshopOrderDto'] & { id: string }
 
-export type CancelWorkshopOrderInput =
-  | string
-  | {
-      id: string
-      returnLocationId?: string
-      returnLocations?: Array<{ reservationId: string; locationId: string }>
-      notifyCustomer?: boolean
-      customerMessage?: string
-    }
+export type CancelWorkshopOrderInput = {
+  id: string
+  reason: CancelReason
+  note?: string
+  returnLocationId?: string
+  returnLocations?: Array<{ reservationId: string; locationId: string }>
+  notifyCustomer?: boolean
+  customerMessage?: string
+}
 
 export const useWorkshopOrderCancelPreview = (orderId: string, enabled: boolean) =>
   useQuery<CancelWorkshopOrderPreviewResponse>({
@@ -302,6 +328,10 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   queryClient.invalidateQueries({ queryKey: VEHICLE_NOTICES_QUERY_ROOT })
   queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
   queryClient.setQueryData(workshopKeys.order(order.id), order)
+  // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
+  queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.capacityAll() })
+  refreshTyrePrepare(queryClient)
   dropGewaehrleistungDueLists(queryClient)
 }
 
@@ -311,25 +341,37 @@ export const useCancelWorkshopOrder = () => {
   return useMutation({
     mutationKey: ['workshop', 'order', 'cancel'],
     mutationFn: async (input: CancelWorkshopOrderInput) => {
-      const id = typeof input === 'string' ? input : input.id
-      const body =
-        typeof input === 'string'
-          ? undefined
-          : JSON.stringify({
-              ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
-              ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
-              ...(input.notifyCustomer
-                ? { notifyCustomer: true, customerMessage: input.customerMessage }
-                : {}),
-            })
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/cancel`, {
+      const body = JSON.stringify({
+        reason: input.reason,
+        ...(input.note ? { note: input.note } : {}),
+        ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
+        ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+        ...(input.notifyCustomer ? { notifyCustomer: true, customerMessage: input.customerMessage } : {}),
+      })
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${input.id}/cancel`, {
         method: 'POST',
-        ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
+        headers: { 'Content-Type': 'application/json' },
+        body,
       })
       if (!response.ok) throw await parseErrorResponse(response, 'Failed to cancel workshop order')
       return normalizeOrder(await response.json())
     },
     onSuccess: (order) => applyClosedOrder(queryClient, order),
+  })
+}
+
+/** AUT-4028 "Storno aufheben": the answer names what could not be restored. */
+export const useReopenCancelledOrder = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'reopen-cancelled'],
+    mutationFn: async (id: string) => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}/reopen-cancelled`, { method: 'POST' })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to reopen workshop order')
+      const json = (await response.json()) as { order: unknown; conflicts: ReopenConflicts }
+      return { order: normalizeOrder(json.order as Parameters<typeof normalizeOrder>[0]), conflicts: json.conflicts }
+    },
+    onSuccess: ({ order }) => applyClosedOrder(queryClient, order),
   })
 }
 

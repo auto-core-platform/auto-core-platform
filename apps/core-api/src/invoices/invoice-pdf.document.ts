@@ -32,6 +32,10 @@ import {
   type FormatDate,
 } from './invoice-pdf.content.js';
 import {
+  rowsByWarrantyClaim,
+  warrantyClaimRows,
+} from './invoice-pdf.warranty-claims.js';
+import {
   amountDueAfterOffset,
   type InvoiceSnapshot,
 } from './invoice-snapshot.js';
@@ -267,6 +271,7 @@ function metaBlock(parts: Parts): TypstBlock {
       ...supplyRows(parts),
       ...orderNumberRows(parts),
       ...payerReferenceRows(parts),
+      ...warrantyClaimRows(snapshot, copy),
       ...(terms ? [field(copy.t('invoice.paymentTermsLabel'), terms)] : []),
     ],
   };
@@ -337,7 +342,7 @@ function fixedPriceSuffix(
   { copy }: Parts,
   item: InvoiceSnapshot['items'][number],
 ): string {
-  if (!item.is_fixed_price) return '';
+  if (!item.is_fixed_price || item.is_free_of_charge) return '';
   const key =
     Number(item.unit_price) === 0
       ? 'invoice.lineFreeOfCharge'
@@ -384,8 +389,22 @@ function descriptionText(
     : text;
 }
 
+/** AUT-4775: a line given away says so where its amount stands. */
+function priceCells(
+  { copy, numbers }: Parts,
+  item: InvoiceSnapshot['items'][number],
+): [string, string] {
+  if (item.is_free_of_charge) {
+    return ['–', copy.t('invoice.lineFreeOfCharge')];
+  }
+  return [
+    numbers.formatUnitPrice(item.unit_price),
+    numbers.formatAmount(item.line_total),
+  ];
+}
+
 function itemsTable(parts: Parts): TypstBlock {
-  const { snapshot, copy, numbers } = parts;
+  const { snapshot, copy } = parts;
   return {
     type: 'table',
     columns: [
@@ -402,12 +421,11 @@ function itemsTable(parts: Parts): TypstBlock {
       },
       { label: copy.t('invoice.totalHeader'), width_mm: 28, align: 'right' },
     ],
-    rows: snapshot.items.map((item) => ({
+    rows: rowsByWarrantyClaim(snapshot, copy, (item) => ({
       cells: [
         descriptionText(parts, item),
         quantityText(parts, item),
-        numbers.formatUnitPrice(item.unit_price),
-        numbers.formatAmount(item.line_total),
+        ...priceCells(parts, item),
       ],
     })),
   };

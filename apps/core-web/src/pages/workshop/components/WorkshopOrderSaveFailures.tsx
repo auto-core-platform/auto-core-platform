@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { WorkshopOrder } from '@/api/types'
 import { FieldSaveFailures } from '@/features/interaction/use-optimistic-field-save'
+import { useBeforeUnloadGuard } from '@/hooks/useBeforeUnloadGuard'
 import type { useWorkshopOrderActions } from '../hooks/useWorkshopOrderActions'
 import { OrderFieldConflictDialog } from './OrderFieldConflictDialog'
 
@@ -16,6 +17,8 @@ type Props = {
  */
 export function WorkshopOrderSaveFailures({ order, actions }: Props) {
   const { t } = useTranslation('workshop')
+  // The refused text only lives in this tab.
+  useBeforeUnloadGuard(actions.failures.length > 0)
   return (
     <>
       <FieldSaveFailures
@@ -25,6 +28,12 @@ export function WorkshopOrderSaveFailures({ order, actions }: Props) {
         }
         onRetry={actions.retry}
         onDismiss={actions.dismiss}
+        retryLabel={t('orderDetail.saveAgain')}
+        detail={({ value }) => (
+          <p className="w-full whitespace-pre-wrap break-words text-foreground" data-testid="unsaved-text">
+            {value.text}
+          </p>
+        )}
       />
       <OrderFieldConflictDialog conflict={actions.conflicts[0]} onResolve={actions.resolveConflict} />
     </>

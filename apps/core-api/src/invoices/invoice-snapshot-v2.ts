@@ -24,6 +24,11 @@ import type {
   InvoiceDocumentReferences,
   InvoiceLineReferences,
 } from './invoice-document-references.helpers.js';
+import {
+  snapshotLineClaims,
+  warrantyClaimsSnapshot,
+  type InvoiceWarrantyClaim,
+} from './invoice-warranty-claims.js';
 import type { ResolvedAccountingAllocation } from '../finance/accounting-profile/accounting-profile.types.js';
 import { assertMarginSchemeSellerCountrySupported } from './margin-scheme-legal-notes.js';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
@@ -161,6 +166,10 @@ export type InvoiceSnapshotV2Item = {
   tax_reason?: string;
   /** AUT-4352: the line is a fixed price; absent otherwise. */
   is_fixed_price?: boolean;
+  /** AUT-4775: the line is given away; absent otherwise. */
+  is_free_of_charge?: boolean;
+  /** AUT-4228: warranty claim of the line; absent otherwise. */
+  warranty_claim_id?: string;
   line_discount_type: string | null;
   line_discount_value: string | null;
   net: string;
@@ -249,6 +258,8 @@ export type InvoiceSnapshotV2 = {
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
   /** AUT-4588: order number and approval of the payer; absent without any. */
   payer_reference?: InvoicePayerReference;
+  /** AUT-4228: claims of the lines, oldest first; absent without any. */
+  warranty_claims?: InvoiceWarrantyClaim[];
   /** AUT-4423: absent without a value and on older snapshots. */
   order_number?: string;
   mileage?: number;
@@ -303,6 +314,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   description: string;
   taxReason?: string | null;
   isFixedPrice?: boolean;
+  isFreeOfCharge?: boolean;
   revenueGroupName: string | null;
   accountingAllocation: ResolvedAccountingAllocation;
   nonRevenue?: InvoiceItemNonRevenue | null;
@@ -315,6 +327,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
 
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;
+  warrantyClaims?: InvoiceWarrantyClaim[];
   documentReferences?: InvoiceDocumentReferences;
   invoice: Invoice & {
     items: InvoiceItem[];
@@ -485,6 +498,37 @@ function computeGrossPriceRounding(
   );
 }
 
+/** VAT rounding leaves at most a few cents; a larger gap means the lines changed since the price was agreed. */
+const AGREED_PRICE_TOLERANCE = new Prisma.Decimal('0.05');
+
+/**
+ * AUT-4064: what the rounding row adds so that the invoice states the agreed final price. Down payment
+ * deductions are money already paid and do not count towards that price.
+ */
+function computeAgreedPriceRounding(
+  lines: readonly InvoiceBilledLineInput[],
+  netForLine: (id: string) => Prisma.Decimal | undefined,
+  agreedGross: Prisma.Decimal | null | undefined,
+): Prisma.Decimal {
+  const none = new Prisma.Decimal(0);
+  if (!agreedGross) return none;
+  const billed = lines.filter((line) => !line.discountExempt);
+  const gap = buildTaxBreakdown(
+    billed.map((line) => ({
+      taxRate: line.taxRate,
+      net: (netForLine(line.id) ?? none).toDecimalPlaces(
+        2,
+        Prisma.Decimal.ROUND_HALF_UP,
+      ),
+      coreTax: coreTax(line.coreValueNet, line.taxRate),
+    })),
+  ).reduce(
+    (rest, bucket) => rest.sub(bucket.gross),
+    agreedGross.sub(computeGrossPriceRounding(billed, netForLine)),
+  );
+  return gap.abs().lte(AGREED_PRICE_TOLERANCE) ? gap : none;
+}
+
 /** AUT-3338: the lines of an issued snapshot that deduct a down payment. */
 export function downPaymentLineIds(snapshot: unknown): Set<string> {
   const lines = (snapshot as { down_payments?: { line_id: string }[] } | null)
@@ -586,6 +630,7 @@ export function computeStandardInvoiceTotals(
   lines: readonly InvoiceBilledLineInput[],
   globalDiscountType: DiscountType | null = null,
   globalDiscountValue: Prisma.Decimal | null = null,
+  agreedGross: Prisma.Decimal | null = null,
 ): StandardInvoiceTotals {
   const amounts = computeStandardInvoiceBilledLineAmounts(
     lines,
@@ -599,9 +644,9 @@ export function computeStandardInvoiceTotals(
     totalNet = totalNet.add(toMoney(bucket.net));
     totalTax = totalTax.add(toMoney(bucket.tax));
   }
-  const roundingAmount = computeInvoiceRounding(
-    lines,
-    (id) => amounts.get(id)?.net,
+  const netForLine = (id: string) => amounts.get(id)?.net;
+  const roundingAmount = computeInvoiceRounding(lines, netForLine).add(
+    computeAgreedPriceRounding(lines, netForLine, agreedGross),
   );
   return {
     totalNet,
@@ -857,7 +902,10 @@ function withoutLeftoverCents(
 }
 
 function buildSnapshotAmounts(
-  invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
+  invoice: Pick<
+    Invoice,
+    'tax_mode' | 'total_gross' | 'global_discount_target_gross'
+  >,
   items: InvoiceSnapshotV2Item[],
   lineAllocations: LineAllocationInput[],
   netByLine: ReadonlyMap<string, Prisma.Decimal>,
@@ -895,8 +943,16 @@ function buildSnapshotAmounts(
     (sum, bucket) => sum.add(toMoney(bucket.tax)),
     new Prisma.Decimal(0),
   );
-  const roundingAmount = computeInvoiceRounding(lineAllocations, (id) =>
-    netByLine.get(id),
+  const netForLine = (id: string) => netByLine.get(id);
+  const roundingAmount = computeInvoiceRounding(
+    lineAllocations,
+    netForLine,
+  ).add(
+    computeAgreedPriceRounding(
+      lineAllocations,
+      netForLine,
+      invoice.global_discount_target_gross,
+    ),
   );
   return {
     tax_breakdown: taxBreakdown,
@@ -1036,6 +1092,7 @@ export function buildInvoiceSnapshotV2(
   );
   const netByLine = withoutLeftoverCents(invoice, discountable, allocated);
 
+  const lineClaim = snapshotLineClaims(invoice.items, input.warrantyClaims);
   const snapshotItems: InvoiceSnapshotV2Item[] = lineAllocations.map(
     (line, index) => {
       const net = netByLine.get(line.id) ?? new Prisma.Decimal(0);
@@ -1050,6 +1107,7 @@ export function buildInvoiceSnapshotV2(
         id: line.id,
         ...(line.taxReason ? { tax_reason: line.taxReason } : {}),
         ...(line.isFixedPrice ? { is_fixed_price: true } : {}),
+        ...(line.isFreeOfCharge ? { is_free_of_charge: true } : {}),
         position: index,
         description: line.description,
         quantity: quantityString(line.quantity),
@@ -1077,6 +1135,7 @@ export function buildInvoiceSnapshotV2(
           : {}),
         ...coreSnapshotFields(line),
         ...line.references,
+        ...lineClaim(line.id),
       };
     },
   );
@@ -1115,6 +1174,7 @@ export function buildInvoiceSnapshotV2(
       : null,
     ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     ...payerReferenceSnapshot(input.payerReference),
+    ...warrantyClaimsSnapshot(input.warrantyClaims),
     ...input.documentReferences,
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),

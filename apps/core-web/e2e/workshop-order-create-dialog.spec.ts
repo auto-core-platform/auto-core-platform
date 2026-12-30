@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson } from './helpers/quick-register'
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
+import { trackErrors } from './utils/track-errors'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -30,13 +31,19 @@ async function mockDetailPage(page: Page, id: string) {
 
 type Answer = (route: Route) => Promise<void>
 
-async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = []) {
+async function openCreateDialog(
+  page: Page,
+  answer: Answer,
+  listed: unknown[] = [],
+  { orders, prefill = true }: { orders?: unknown[]; prefill?: boolean } = {},
+) {
   const posts: string[] = []
   await mockJson(page, '/api/me/sites', [])
   await mockJson(page, '/api/saved-views', [])
   await mockJson(page, '/api/workshop/search', { data: { vehicles: [VEHICLE], customers: [] } })
   await mockJson(page, '/api/vehicles/veh-1/notices', { data: [], open_count: 0 })
   await mockEmptyLastOdometer(page)
+  if (orders) await mockJson(page, '/api/workshop/orders/vehicle-open', { orders })
   const listedOrder = listed[0] as { id: string } | undefined
   if (listedOrder) await mockDetailPage(page, listedOrder.id)
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/capped-count'), (route) =>
@@ -54,8 +61,10 @@ async function openCreateDialog(page: Page, answer: Answer, listed: unknown[] = 
   const dialog = page.getByRole('dialog', { name: oi.title })
   await dialog.getByLabel(oi.searchLabel, { exact: true }).fill('Skoda')
   await dialog.getByRole('button', { name: /Skoda Octavia/ }).first().click()
-  await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
-  await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+  if (prefill) {
+    await dialog.getByLabel(oi.odometerPlaceholder).fill('12000')
+    await dialog.getByLabel(oi.fuelPlaceholder).fill('50')
+  }
   return { dialog, posts }
 }
 
@@ -99,7 +108,7 @@ for (const viewport of VIEWPORTS) {
       })
     }
 
-    test('WHEN the answer is pending THEN the button is locked with "Wird angelegt…" under it', async ({ page }, testInfo) => {
+    test('WHEN the answer is pending THEN the button is locked with "Wird angelegt…" under it and Escape keeps the dialog (AUT-4044)', async ({ page }, testInfo) => {
       let release: () => void = () => undefined
       const held = new Promise<void>((resolve) => { release = resolve })
       const { dialog } = await openCreateDialog(page, async (route) => {
@@ -110,6 +119,9 @@ for (const viewport of VIEWPORTS) {
 
       await expect(dialog.getByRole('button', { name: oi.createOrder })).toBeDisabled()
       await expect(dialog.getByTestId('disabled-reason')).toHaveText(oi.reason.creating)
+      await page.keyboard.press('Escape')
+      await expect(dialog.getByRole('button', { name: oi.cancel })).toBeDisabled()
+      await expect(page.getByRole('alertdialog')).toHaveCount(0)
       await expect(dialog).toBeVisible()
       await testInfo.attach(`order-create-pending-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
       release()
@@ -161,3 +173,42 @@ for (const viewport of VIEWPORTS) {
     })
   })
 }
+
+test.describe('AUT-4029 open orders of the picked vehicle at 375px', () => {
+  test.use({ viewport: VIEWPORTS[0] })
+
+  test('WHEN a car with an open, a finished and an other-site order is picked THEN each is named before any input and the problem becomes a task of the open order', async ({ page }, testInfo) => {
+    const texts = oi.vehicleOrders
+    const open = { id: 'wo-89', orderNumber: 'WO-2026-0089', status: 'INTAKE', siteName: 'Graz', activeSite: true }
+    const done = { id: 'wo-85', orderNumber: 'WO-2026-0085', status: 'COMPLETED', siteName: 'Graz', activeSite: true }
+    const elsewhere = { id: 'wo-70', orderNumber: 'WO-2026-0070', status: 'IN_PROGRESS', siteName: 'Wien', activeSite: false }
+    const tasks: string[] = []
+    const errors = trackErrors(page)
+    await mockDetailPage(page, open.id)
+    await mockJson(page, '/api/vehicles/veh-1', VEHICLE)
+    await mockJson(page, '/api/customers/cus-1', VEHICLE.customer)
+    await openCreateDialog(page, reject(409), [], { orders: [open, done, elsewhere], prefill: false })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${open.id}/tasks`), (route) => {
+      tasks.push(route.request().postData() ?? '')
+      return route.fulfill({ status: 201, json: { id: 'task-1' } })
+    })
+    const dialog = page.getByRole('dialog', { name: oi.title })
+    const notice = dialog.getByTestId('intake-vehicle-orders')
+    await expect(notice).toContainText('Offener Auftrag WO-2026-0089 (Annahme)')
+    await expect(notice).toContainText('Fertig, nicht verrechnet: WO-2026-0085')
+    await expect(notice).toContainText('Offen in Wien: WO-2026-0070 (In Bearbeitung)')
+    await expect(dialog.getByLabel(oi.odometerPlaceholder)).toHaveValue('')
+    await expect(notice.getByText('Offener Auftrag WO-2026-0089 (Annahme)')).toBeInViewport()
+    await expect(notice.getByRole('button', { name: texts.addTask })).toBeDisabled()
+    for (const button of await notice.getByRole('link', { name: texts.view }).all()) {
+      await expect.poll(async () => (await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
+    await testInfo.attach('aut-4029-vehicle-open-orders-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+    await dialog.getByLabel(oi.notesLabel, { exact: true }).fill('Bremsen quietschen')
+    await notice.getByRole('button', { name: texts.addTask }).click()
+    await expect(page).toHaveURL(/\/workshop\/orders\/wo-89$/)
+    expect(tasks.map((body) => JSON.parse(body))).toEqual([{ title: 'Bremsen quietschen' }])
+    expect(errors).toEqual([])
+  })
+})
