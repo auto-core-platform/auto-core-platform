@@ -139,14 +139,24 @@ describe('MechanicLeavePage', () => {
     expect(toast.success).toHaveBeenCalledWith('Urlaub storniert')
   })
 
-  it('AUT-1433: cancelling a manager-booked Krankenstand names the type and promises no credit', async () => {
+  it('AUT-4223: names Krankenstand on the card and offers no cancel', async () => {
     mockLeaveByYear({ current: [booking('sick', tenantDay(5), 'BOOKED', 'SICK')], next: [] })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Stornieren' }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('Abwesenheit stornieren')
-    expect(dialog).toHaveTextContent(/Krankenstand von Lukas Hofer, .+–.+ stornieren\?/)
-    expect(dialog.textContent).not.toContain('gutgeschrieben')
+    expect(await screen.findByTestId('mechanic-leave-type')).toHaveTextContent('Krankenstand')
+    expect(screen.queryByRole('button', { name: 'Stornieren' })).toBeNull()
+  })
+
+  it('AUT-4223: keeps cancel for own vacation next to an office-entered type', async () => {
+    mockLeaveByYear({
+      current: [booking('vacation', tenantDay(10)), booking('school', tenantDay(5), 'BOOKED', 'VOCATIONAL_SCHOOL')],
+      next: [],
+    })
+    renderPage()
+    const [vacation, school] = await screen.findAllByTestId('mechanic-leave-booking')
+    expect(vacation).toHaveTextContent('Urlaub')
+    expect(within(vacation!).getByRole('button', { name: 'Stornieren' })).toBeVisible()
+    expect(school).toHaveTextContent('Berufsschule')
+    expect(within(school!).queryByRole('button', { name: 'Stornieren' })).toBeNull()
   })
 
   it('lists and cancels leave booked for next year', async () => {

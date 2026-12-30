@@ -926,6 +926,7 @@
     "LEASE_EXPIRED": "Lease abgelaufen.",
     "LEAVE_BEFORE_HIRE_DATE": "Urlaub kann nicht vor dem Eintrittsdatum ({{hiredOn}}) beginnen.",
     "LEAVE_CANCELLED_NOT_EDITABLE": "Stornierter Urlaub kann nicht bearbeitet werden.",
+    "LEAVE_CANCEL_OFFICE_ONLY": "Diese Abwesenheit kann nur das Büro stornieren.",
     "LEAVE_CARRYOVER_YEAR_INVALID": "Übertrag ist nur für das heurige oder das Vorjahr möglich.",
     "LEAVE_END_BEFORE_START": "Ende liegt vor Beginn.",
     "LEAVE_FORFEIT_ALREADY_REVERTED": "Diese Streichung wurde bereits rückgängig gemacht.",

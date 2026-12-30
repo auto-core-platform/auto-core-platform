@@ -29,7 +29,10 @@ function SearchHit({ hit }: { hit: TyreSetSearchHit }) {
             {[hit.number, place].filter(Boolean).join(' · ')}
           </span>
         </span>
-        <StatusBadge status={hit.status} label={formatTyreSetStatusLabel(hit.status)} />
+        <span className="flex flex-col items-end gap-1">
+          <StatusBadge status={hit.status} label={formatTyreSetStatusLabel(hit.status)} />
+          {hit.preparedSince ? <StatusBadge status="RECOMMENDED" label={t('tyreStorage.prepare.prepared')} /> : null}
+        </span>
       </Link>
     </li>
   )

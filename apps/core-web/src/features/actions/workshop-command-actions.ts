@@ -153,6 +153,8 @@ export function createWorkshopCommandActions<
 
 export type TyrePrepareActionRecord = {
   prepared: boolean
+  /** A row of "Zurück ins Regal": only "Erledigt" applies. */
+  returnDue?: boolean
 }
 
 export type TyrePrepareActionContext = {
@@ -171,7 +173,7 @@ export function createTyrePrepareActions(
       label: t('tyreStorage.prepare.cmdMark'),
       icon: Check,
       isAllowed: canPrepareTyreSet,
-      isEnabled: (record) => !record.prepared,
+      isEnabled: (record) => !record.returnDue && !record.prepared,
       run: (_record, context) => {
         void context.toggle?.()
       },
@@ -182,7 +184,18 @@ export function createTyrePrepareActions(
       label: t('tyreStorage.prepare.cmdUnmark'),
       icon: RotateCcw,
       isAllowed: canPrepareTyreSet,
-      isEnabled: (record) => record.prepared,
+      isEnabled: (record) => !record.returnDue && record.prepared,
+      run: (_record, context) => {
+        void context.toggle?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePrepareReturned,
+      kind: 'run',
+      label: t('tyreStorage.prepare.cmdReturned'),
+      icon: Check,
+      isAllowed: canPrepareTyreSet,
+      isEnabled: (record) => record.returnDue === true,
       run: (_record, context) => {
         void context.toggle?.()
       },

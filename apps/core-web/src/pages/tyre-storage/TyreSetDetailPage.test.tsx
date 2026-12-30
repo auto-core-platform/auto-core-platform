@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
+vi.mock('@/api/tyre-storage-customer-informed', () => ({ useMarkCustomerInformed: () => ({ mutate: vi.fn(), isPending: false }) }))
 const { useElsewhere, retryElsewhere } = vi.hoisted(() => ({ useElsewhere: vi.fn(), retryElsewhere: vi.fn() }))
 vi.mock('@/api/tyre-storage-elsewhere', () => ({ useTyreSetsElsewhere: useElsewhere }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
@@ -102,6 +103,22 @@ function renderPage(search = '') {
 }
 
 describe('TyreSetDetailPage', () => {
+  it.each([
+    ['preparedSince', 'preparedSince'],
+    ['returnedToShelfAt', 'returnedToShelf'],
+  ] as const)('WHEN the set has %s THEN the storage card says so (AUT-4198)', async (field, key) => {
+    state.tyreSet[field] = '2026-01-02T10:00:00Z'
+    renderPage()
+    const label = deInventory.tyreStorage.detail[key].split(':')[0]
+    expect(await screen.findByText(new RegExp(`^${label}:`))).toBeVisible()
+  })
+
+  it('WHEN the set was never prepared THEN neither staging line shows (AUT-4198)', async () => {
+    renderPage()
+    await screen.findByText(deInventory.tyreStorage.detail.storageTitle)
+    expect(screen.queryByText(/Bereitgestellt seit|Zurückgestellt/)).not.toBeInTheDocument()
+  })
+
   it('shows a localized error instead of endless loading and retries the failed request', async () => {
     state.isError = true
     renderPage()

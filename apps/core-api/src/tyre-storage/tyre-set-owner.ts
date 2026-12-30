@@ -81,7 +81,8 @@ export async function reassignTyreSetOwner(
       site_id: input.siteId,
       customer_id: input.fromCustomerId,
     },
-    data: { customer_id: input.toCustomerId },
+    // The new owner was never told anything about these tyres (AUT-4196).
+    data: { customer_id: input.toCustomerId, customer_informed_at: null },
   });
   if (updated.count === 0) {
     throw new ConflictException({ code: 'TYRE_SET_STATE_CHANGED' });

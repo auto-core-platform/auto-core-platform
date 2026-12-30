@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 const download = vi.hoisted(() => vi.fn())
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
 
+vi.mock('@/api/tyre-storage-customer-informed', () => ({ useMarkCustomerInformed: () => ({ mutate: vi.fn(), isPending: false }) }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: download }))
 vi.mock('sonner', () => ({ toast: toasts }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))

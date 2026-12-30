@@ -85,6 +85,8 @@ function filtered(params: URLSearchParams, withCredit = false) {
       (!params.get('bucket') || item.bucket === params.get('bucket')) &&
       (params.get('overdueOnly') !== 'true' || item.daysOverdue > 0) &&
       (!params.get('customerId') || item.customerId === params.get('customerId')) &&
+      (!params.get('siteId') || item.siteId === params.get('siteId')) &&
+      (!params.get('legalEntityId') || item.legalEntityId === params.get('legalEntityId')) &&
       (!params.get('search') || matchesSearch(item, params.get('search')!)),
   )
 }
@@ -309,6 +311,50 @@ test.describe('Receivables page (AUT-1076)', () => {
     await page.goto('/finance/receivables')
     await expect(page.getByRole('link', { name: t.bankLink })).toHaveAttribute('href', '/finance/bank-reconciliation')
     await attach(page, testInfo, 'receivables-bank-flag-on-de-1280')
+  })
+
+  test('WHEN only Graz is shown THEN the sum equals the API figure for that site', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 844 })
+    const errors = collectFlowErrors(page)
+    const vienna = { id: '33333333-3333-4333-8333-333333333333', code: 'W', name: 'Wien', legalEntityId: '44444444-4444-4444-8444-444444444444', legalEntityName: 'Auto Wien GmbH' }
+    const graz = { id: '55555555-5555-4555-8555-555555555555', code: 'G', name: 'Graz', legalEntityId: '66666666-6666-4666-8666-666666666666', legalEntityName: 'Auto Graz GmbH' }
+    const rows = ROWS.map((item, index) => {
+      const site = index === 0 ? graz : vienna
+      return { ...item, siteId: site.id, siteName: site.name, legalEntityId: site.legalEntityId, legalEntityName: site.legalEntityName }
+    })
+    const requests = await mockReceivables(page, { rows })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [vienna, graz] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables/summary'), (route) => {
+      const url = new URL(route.request().url())
+      requests.summary.push(url)
+      const siteId = url.searchParams.get('siteId')
+      return route.fulfill({ json: summaryOf(rows.filter((item) => !siteId || item.siteId === siteId)) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/finance/receivables'), (route) => {
+      const siteId = new URL(route.request().url()).searchParams.get('siteId')
+      const data = rows.filter((item) => !siteId || item.siteId === siteId)
+      const meta = { nextCursor: null, hasNextPage: false, limit: 50, totalCount: data.length, scopeContextDigest: e2eActiveScopeContextDigest(page) }
+      return route.fulfill({ json: { data, meta } })
+    })
+    await page.goto('/finance/receivables')
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('2.000,00')
+
+    const filter = page.getByRole('combobox', { name: t.filters.site })
+    await expect.poll(async () => Math.round((await filter.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+    await expect(page.getByRole('combobox', { name: t.filters.company })).toBeVisible()
+    await filter.click()
+    await page.getByRole('option', { name: graz.name }).click()
+
+    await expect(page).toHaveURL(new RegExp(`siteId=${graz.id}`))
+    await expect(page.getByTestId('receivables-total-outstanding')).toContainText('700,00')
+    await expect(page.getByText('RE-1003')).toHaveCount(0)
+    await expect(page.getByText('RE-1001').first()).toBeVisible()
+    expect(requests.summary.at(-1)?.searchParams.get('siteId')).toBe(graz.id)
+    const scroll = await page.evaluate(() => ({ width: document.body.scrollWidth, client: document.body.clientWidth }))
+    expect(scroll.width).toBeLessThanOrEqual(scroll.client + 1)
+    expect(errors).toEqual([])
+    await page.getByText('RE-1001').first().scrollIntoViewIfNeeded()
+    await attach(page, testInfo, 'receivables-site-filter-de-375')
   })
 
   test('the customers tab lists customers and opens that customer\'s invoices', async ({ page }, testInfo) => {

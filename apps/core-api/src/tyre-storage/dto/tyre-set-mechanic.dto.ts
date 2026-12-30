@@ -35,6 +35,14 @@ export class TyreSetSearchHitDto {
 
   @ApiProperty({ nullable: true, type: String })
   binLabel!: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'Prepared, so not in its bin at the moment (AUT-4198).',
+  })
+  preparedSince!: string | null;
 }
 
 export class TyreSetSearchResponseDto {

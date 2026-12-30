@@ -4,8 +4,9 @@ import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from './client'
 import { useAcceptBookingRequest } from './online-booking'
+import { tyrePrepareKeys } from './tyre-prepare'
 import { vehicleGewaehrleistungKeys } from './vehicle-stock'
-import { dropGewaehrleistungDueLists, useCancelWorkshopOrder, useCreateWorkshopOrder, useUpdateWorkshopOrder } from './workshop'
+import { dropGewaehrleistungDueLists, useAbortWorkshopOrder, useCancelWorkshopOrder, useCreateWorkshopOrder, useUpdateWorkshopOrder } from './workshop'
 
 vi.mock('./client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./client')>()),
@@ -46,5 +47,23 @@ describe('dropGewaehrleistungDueLists (AUT-3663)', () => {
     await result.current.mutateAsync(variables)
 
     expect(client.getQueryData(hidden)).toBeUndefined()
+  })
+})
+
+describe('tyre prepare list after an order change (AUT-4198)', () => {
+  it.each([
+    ['cancelling', useCancelWorkshopOrder, { id: 'wo-1', reason: 'CUSTOMER_REQUEST' }],
+    ['stopping', useAbortWorkshopOrder, { id: 'wo-1', reason: 'CUSTOMER_REQUEST' }],
+    ['moving', useUpdateWorkshopOrder, { id: 'wo-1', scheduledStartAt: '2030-01-01T09:00:00.000Z' }],
+  ])('WHEN %s an order THEN the cached list is outdated', async (_case, useHook, variables) => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify({ id: 'wo-1' }), { status: 200 }))
+    const client = new QueryClient()
+    client.setQueryData(tyrePrepareKeys.list('site-1', undefined), { items: [], returns: [] })
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children)
+    const { result } = renderHook(useHook as () => UseMutationResult<unknown, Error, unknown>, { wrapper })
+
+    await result.current.mutateAsync(variables)
+
+    expect(client.getQueryState(tyrePrepareKeys.list('site-1', undefined))?.isInvalidated).toBe(true)
   })
 })

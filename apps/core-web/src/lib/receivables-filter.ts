@@ -27,6 +27,8 @@ export type ReceivablesFilter = {
   dueTo?: string
   customerType?: 'PRIVATE' | 'COMPANY'
   customerId?: string
+  siteId?: string
+  legalEntityId?: string
   /** Invoice number, customer name or outstanding amount. */
   search?: string
   /** Only while dunning is on: the dunning level (1-5) and whether dunning is blocked. */
@@ -44,14 +46,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/
 const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+const matching = (value: string | null, pattern: RegExp) => (value && pattern.test(value) ? value : undefined)
+
 /** Reads the filter from the URL; a hand-edited value the API would refuse is dropped. */
 export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilter {
   const bucket = params.get('bucket')
   const customerType = params.get('customerType')
-  const minOutstanding = params.get('minOutstanding')
-  const dueFrom = params.get('dueFrom')
-  const dueTo = params.get('dueTo')
-  const customerId = params.get('customerId')
   const dunningLevel = Number(params.get('dunningLevel'))
   return {
     dunningLevel: DUNNING_FILTER_LEVELS.find((level) => level === dunningLevel),
@@ -60,16 +60,18 @@ export function parseReceivablesFilter(params: URLSearchParams): ReceivablesFilt
     bucket: RECEIVABLE_BUCKETS.find((value) => value === bucket),
     overdueOnly: params.get('overdueOnly') === 'true' ? true : undefined,
     creditOnly: params.get('creditOnly') === 'true' ? true : undefined,
-    minOutstanding: minOutstanding && AMOUNT.test(minOutstanding) ? minOutstanding : undefined,
-    dueFrom: dueFrom && DAY.test(dueFrom) ? dueFrom : undefined,
-    dueTo: dueTo && DAY.test(dueTo) ? dueTo : undefined,
+    minOutstanding: matching(params.get('minOutstanding'), AMOUNT),
+    dueFrom: matching(params.get('dueFrom'), DAY),
+    dueTo: matching(params.get('dueTo'), DAY),
     customerType: customerType === 'PRIVATE' || customerType === 'COMPANY' ? customerType : undefined,
-    customerId: customerId && UUID.test(customerId) ? customerId : undefined,
+    customerId: matching(params.get('customerId'), UUID),
+    siteId: matching(params.get('siteId'), UUID),
+    legalEntityId: matching(params.get('legalEntityId'), UUID),
     search: params.get('search')?.trim().slice(0, RECEIVABLES_SEARCH_MAX_LENGTH) || undefined,
   }
 }
 
-const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'search', 'dunningLevel', 'dunningBlocked', 'flag'] as const
+const FILTER_KEYS = ['bucket', 'overdueOnly', 'creditOnly', 'minOutstanding', 'dueFrom', 'dueTo', 'customerType', 'customerId', 'siteId', 'legalEntityId', 'search', 'dunningLevel', 'dunningBlocked', 'flag'] as const
 
 /** Writes the filter into the URL, keeping every other parameter (tab, sort). */
 export function withReceivablesFilter(params: URLSearchParams, filter: ReceivablesFilter): URLSearchParams {
@@ -101,6 +103,8 @@ export function receivablesFilterQuery(filter: ReceivablesFilter): URLSearchPara
   if (filter.dueTo) search.set('dueTo', filter.dueTo)
   if (filter.customerType) search.set('customerType', filter.customerType)
   if (filter.customerId) search.set('customerId', filter.customerId)
+  if (filter.siteId) search.set('siteId', filter.siteId)
+  if (filter.legalEntityId) search.set('legalEntityId', filter.legalEntityId)
   if (filter.search) search.set('search', filter.search)
   if (filter.dunningLevel) search.set('dunningLevel', String(filter.dunningLevel))
   if (filter.dunningBlocked) search.set('dunningBlocked', 'true')

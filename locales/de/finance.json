@@ -2673,7 +2673,11 @@
       "allLevels": "Alle Mahnstufen",
       "dunningBlocked": "Mahnsperre",
       "flag": "Kennzeichen",
-      "allFlags": "Alle Kennzeichen"
+      "allFlags": "Alle Kennzeichen",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2688,6 +2692,8 @@
       "bucket": "Alter",
       "dunning": "Mahnung",
       "flag": "Kennzeichen",
+      "site": "Standort",
+      "company": "Firma",
       "invoiceDate": "Rechnungsdatum",
       "gross": "Rechnungsbetrag",
       "paid": "Bezahlt",

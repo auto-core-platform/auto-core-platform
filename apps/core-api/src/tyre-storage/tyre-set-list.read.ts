@@ -99,6 +99,7 @@ export async function queryTyreSetsForList<T>(
   toResponse: (row: TyreSetListRow) => T,
   canReadCustomer: boolean,
   feeOpenClauses?: TyreSetFeeOpenClauses,
+  conditionIds?: string[] | null,
 ): Promise<{
   data: T[];
   meta: { total: number; page: number; pageSize: number; pageCount: number };
@@ -107,7 +108,13 @@ export async function queryTyreSetsForList<T>(
   const pageSize =
     query.pageSize && query.pageSize > 0 ? Math.min(query.pageSize, 100) : 25;
   const skip = tyreSetListSkipOffset(query, pageSize);
-  const where = buildTyreSetListWhere(tenantId, siteId, query, feeOpenClauses);
+  const where = buildTyreSetListWhere(
+    tenantId,
+    siteId,
+    query,
+    feeOpenClauses,
+    conditionIds,
+  );
 
   const include = tyreSetListInclude(canReadCustomer);
   // Without `customer.read` the order must not follow names either: it falls back to last changed.

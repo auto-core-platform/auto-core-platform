@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LeaveRequestStatus } from '@prisma/client';
+import { LeaveRequestStatus, LeaveType } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
@@ -1257,6 +1257,7 @@ describe('HrLeaveService', () => {
           employee_id: 'emp-1',
           start_on: new Date('2026-12-01T00:00:00.000Z'),
           status,
+          leave_type: 'VACATION',
         });
         mockPrisma.leaveRequest.update.mockResolvedValue({
           id: 'leave-1',
@@ -1329,6 +1330,31 @@ describe('HrLeaveService', () => {
       );
       expect(result.cancelReason).toBe(expected);
     });
+
+    it.each(
+      Object.values(LeaveType).filter((type) => type !== LeaveType.VACATION),
+    )(
+      'refuses self-cancel of own %s with LEAVE_CANCEL_OFFICE_ONLY (AUT-4223)',
+      async (leaveType) => {
+        mockTenantContext.getAuthenticatedUser.mockReturnValue({
+          role: 'TECH',
+        });
+        mockIdentityService.resolveMe.mockResolvedValue({ id: 'emp-1' });
+        mockPrisma.leaveRequest.findFirst.mockResolvedValue({
+          id: 'leave-1',
+          employee_id: 'emp-1',
+          start_on: new Date('2026-12-01T00:00:00.000Z'),
+          status: LeaveRequestStatus.BOOKED,
+          leave_type: leaveType,
+        });
+
+        await expect(service.cancelLeave('leave-1')).rejects.toMatchObject({
+          status: 403,
+          response: { code: 'LEAVE_CANCEL_OFFICE_ONLY' },
+        });
+        expect(mockPrisma.leaveRequest.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('rejects when non-admin employee tries to cancel another employee leave', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({

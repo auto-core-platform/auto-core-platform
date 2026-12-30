@@ -52,6 +52,7 @@ export function toTyreSetListRowDto(
     storedSince: row.stored_since?.toISOString().slice(0, 10) ?? null,
     plannedSwapOn: row.planned_swap_on?.toISOString().slice(0, 10) ?? null,
     swapRemindedAt: row.swap_reminded_at?.toISOString() ?? null,
+    customerInformedAt: row.customer_informed_at?.toISOString() ?? null,
     binLabel: row.bin_label,
     storageFeePeriod: billedStorageFeePeriod(row),
     ...(canReadCustomer

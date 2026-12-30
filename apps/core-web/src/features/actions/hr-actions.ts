@@ -1,4 +1,4 @@
-import { deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/components/hr/leave-type'
+import { canSelfCancelLeaveType, deductsLeave, leaveTypeLabelKey, type LeaveTypeValue } from '@/components/hr/leave-type'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
@@ -144,7 +144,7 @@ function canCancelLeaveBooking(
   today: string,
 ): boolean {
   return (booking.status === 'BOOKED' || booking.status === 'REQUESTED') && (
-    isManager || (booking.employeeId === employeeId && booking.startOn >= today)
+    isManager || (booking.employeeId === employeeId && booking.startOn >= today && canSelfCancelLeaveType(booking.leaveType))
   )
 }
 

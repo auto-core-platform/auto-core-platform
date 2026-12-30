@@ -2673,7 +2673,11 @@
       "allLevels": "All dunning levels",
       "dunningBlocked": "Dunning block",
       "flag": "Mark",
-      "allFlags": "All marks"
+      "allFlags": "All marks",
+      "site": "Site",
+      "company": "Company",
+      "allSites": "All sites",
+      "allCompanies": "All companies"
     },
     "columns": {
       "invoiceNumber": "Invoice",
@@ -2688,6 +2692,8 @@
       "bucket": "Age",
       "dunning": "Dunning",
       "flag": "Mark",
+      "site": "Site",
+      "company": "Company",
       "invoiceDate": "Invoice date",
       "gross": "Invoice amount",
       "paid": "Paid",

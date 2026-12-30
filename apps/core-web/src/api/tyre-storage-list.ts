@@ -25,6 +25,7 @@ function cursorFilters(filters: TyreSetOffsetListParams) {
     dueFrom: filters.dueFrom,
     dueTo: filters.dueTo,
     feeOpen: filters.feeOpen,
+    condition: filters.condition,
   }
 }
 

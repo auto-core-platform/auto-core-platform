@@ -1117,7 +1117,10 @@
         "onVehicle": "Am Fahrzeug",
         "disposed": "Entsorgt",
         "fee": "Gebühr",
-        "feeOpen": "Gebühr offen"
+        "feeOpen": "Gebühr offen",
+        "condition": "Zustand",
+        "lowTread": "Profil zu gering",
+        "tooOld": "Reifen zu alt"
       },
       "columns": {
         "number": "Nummer",
@@ -1193,6 +1196,8 @@
       "bin": "Lagerplatz: {{value}}",
       "location": "Lagerort: {{value}}",
       "storedSince": "Eingelagert seit: {{value}}",
+      "preparedSince": "Bereitgestellt seit: {{value}}",
+      "returnedToShelf": "Zurückgestellt: {{value}}",
       "checkedOutAt": "Ausgelagert am: {{value}}",
       "disposedAt": "Entsorgt am: {{value}}",
       "plannedSwap": "Geplanter Wechsel: {{value}}",
@@ -1293,7 +1298,6 @@
         "tooOld": "Reifenalter über der Grenze",
         "values": "Niedrigste Profiltiefe {{tread}} mm",
         "age": "Reifenalter {{count}} Monate",
-        "customer": "Kunde informieren?",
         "noteMark": "Trotz Warnung ausgegeben ({{details}})"
       }
     },
@@ -1341,6 +1345,13 @@
       "urgentCount": "{{count}} dringend",
       "cmdMark": "Als bereitgestellt markieren",
       "cmdUnmark": "Bereitstellung zurücknehmen",
+      "returnTitle": "Zurück ins Regal ({{count}})",
+      "returnDone": "Erledigt",
+      "returnCancelled": "Storniert",
+      "returnMoved": "Verschoben",
+      "returnFinished": "Abgeschlossen",
+      "returnSaved": "Zurückgestellt",
+      "cmdReturned": "Zurück ins Regal erledigt",
       "columns": {
         "time": "Zeit",
         "bay": "Platz",
@@ -1606,6 +1617,14 @@
       "keep": "Nicht übertragen",
       "transferred": "Räder übertragen",
       "transferFailed": "Übertragen fehlgeschlagen"
+    },
+    "replacement": {
+      "title": "Reifen ersetzen empfohlen",
+      "call": "Anrufen: {{phone}}",
+      "quote": "Angebot für neue Reifen",
+      "markInformed": "Kunde informiert",
+      "informedOn": "Kunde informiert am {{date}}",
+      "informFailed": "Speichern fehlgeschlagen"
     },
     "elsewhere": {
       "noneHere": "Kein Treffer in {{site}}.",

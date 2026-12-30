@@ -29,6 +29,7 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
   const listParams = useMemo(
     () => buildTyreSetListParams(filters, queryParams),
     [
+      filters.condition,
       filters.customerId,
       filters.dueFrom,
       filters.dueTo,

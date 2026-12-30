@@ -54,6 +54,7 @@ import {
   queryTyreSetsForList,
   tyreSetListInclude,
 } from './tyre-set-list.read.js';
+import { loadTyreSetIdsByCondition } from './tyre-set-condition.js';
 import {
   assertOtherOwnerConfirmed,
   loadOwnerChangeNames,
@@ -87,6 +88,11 @@ import {
   type StorageFeeState,
 } from './tyre-storage-fee.helpers.js';
 import { withStorageFeeOpen } from './tyre-set-fee-open.js';
+import {
+  loadReturnedToShelfAt,
+  withPreparedSince,
+} from './tyre-set-staging.read.js';
+import { closePreparationsOnPlacing } from './tyre-set-staging.close.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import {
   assertBinFree,
@@ -253,6 +259,12 @@ export class TyreStorageService {
       (row) => toTyreSetListRowDto(row, canReadCustomer),
       canReadCustomer,
       settings ? feeOpenPeriodClauses(settings, this.clock.now()) : null,
+      await loadTyreSetIdsByCondition(
+        this.prisma,
+        { tenantId, siteId },
+        query.condition,
+        this.clock.now(),
+      ),
     );
     const latest = await loadLatestTyreMeasurements(
       this.prisma,
@@ -261,11 +273,15 @@ export class TyreStorageService {
     );
     return {
       ...result,
-      data: await withStorageFeeOpen(
+      data: await withPreparedSince(
         this.prisma,
-        this.feeScope(tenantId),
-        result.data.map((row) =>
-          withLatestMeasurement(row, latest.get(row.id)),
+        { tenantId, siteId },
+        await withStorageFeeOpen(
+          this.prisma,
+          this.feeScope(tenantId),
+          result.data.map((row) =>
+            withLatestMeasurement(row, latest.get(row.id)),
+          ),
         ),
       ),
     };
@@ -471,13 +487,20 @@ export class TyreStorageService {
       [id],
     );
     const latestMeasurement = latest.get(id);
-    const [fee] = await withStorageFeeOpen(
+    const [fee] = await withPreparedSince(
       this.prisma,
-      this.feeScope(tenantId),
-      [this.toResponse(row, canReadCustomer, latestMeasurement)],
+      { tenantId, siteId },
+      await withStorageFeeOpen(this.prisma, this.feeScope(tenantId), [
+        this.toResponse(row, canReadCustomer, latestMeasurement),
+      ]),
     );
     const response = {
       ...fee,
+      returnedToShelfAt: await loadReturnedToShelfAt(
+        this.prisma,
+        { tenantId, siteId },
+        id,
+      ),
       /** The page loads consent data only for sets that have it (AUT-4168). */
       hasDisposalRecord: Boolean(row._count?.disposals),
     };
@@ -743,6 +766,26 @@ export class TyreStorageService {
       this.tenantContext,
       ctx.tenantId,
     );
+  }
+
+  /** AUT-4196: the desk told the customer that the tyres need replacing. */
+  async markCustomerInformed(id: string) {
+    assertTyreStorageWrite(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const updated = await this.prisma.tyreSet.updateMany({
+      where: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: { not: 'DISPOSED' },
+      },
+      data: { customer_informed_at: this.clock.now() },
+    });
+    if (updated.count === 0) {
+      throw new NotFoundException(`Tyre set ${id} not found`);
+    }
+    return this.findOne(id);
   }
 
   async update(id: string, dto: UpdateTyreSetDto) {
@@ -1104,6 +1147,13 @@ export class TyreStorageService {
       data: locationEventData(draft),
     });
     await this.writeEventMeasurement(tx, draft, event.id);
+    await closePreparationsOnPlacing(tx, {
+      tenantId,
+      tyreSetId: set.id,
+      eventType: draft.eventType,
+      userId: draft.userId,
+      at: this.clock.now(),
+    });
     await applyStorageFee(
       tx,
       { tenantId, siteId: draft.siteId, tyreSetId: set.id },

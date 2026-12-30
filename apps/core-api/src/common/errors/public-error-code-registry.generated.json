@@ -3988,6 +3988,10 @@
       "public": true,
       "params": []
     },
+    "LEAVE_CANCEL_OFFICE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_CARRYOVER_YEAR_INVALID": {
       "public": true,
       "params": []

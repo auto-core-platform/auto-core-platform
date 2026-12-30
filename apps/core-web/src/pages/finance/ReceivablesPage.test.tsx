@@ -19,6 +19,12 @@ const session = vi.hoisted(() => ({
   role: 'ACCOUNTING' as FixtureRole,
   bankReconciliationEnabled: false,
   digest: 'tenant-a' as string | undefined,
+  sites: [] as { id: string; code: string; name: string; legalEntityId: string; legalEntityName: string }[],
+}))
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: session.sites }),
+  useSiteDirectory: () => ({ data: session.sites }),
 }))
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
@@ -166,6 +172,7 @@ beforeEach(() => {
   session.role = 'ACCOUNTING'
   session.bankReconciliationEnabled = false
   session.digest = 'tenant-a'
+  session.sites = []
   vi.mocked(fetchWithAuth).mockReset()
   vi.mocked(fetchCursorListPage).mockReset()
   vi.mocked(triggerBlobDownload).mockReset()
@@ -181,6 +188,64 @@ beforeEach(() => {
 afterEach(() => {
   restoreLayout()
   cleanup()
+})
+
+const VIENNA = { id: '33333333-3333-4333-8333-333333333333', code: 'W', name: 'Wien', legalEntityId: '44444444-4444-4444-8444-444444444444', legalEntityName: 'Auto Wien GmbH' }
+const GRAZ = { id: '55555555-5555-4555-8555-555555555555', code: 'G', name: 'Graz', legalEntityId: '66666666-6666-4666-8666-666666666666', legalEntityName: 'Auto Graz GmbH' }
+
+async function choose(filterName: string, option: string) {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: filterName }), { key: 'ArrowDown' })
+  fireEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+describe('ReceivablesPage site and company (AUT-4213)', () => {
+  it('offers no filter and no column with one site', async () => {
+    session.sites = [VIENNA]
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByRole('combobox', { name: t.filters.site })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: t.filters.company })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.columns.site)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.columns.company)).not.toBeInTheDocument()
+  })
+
+  it('offers only the site when both sites belong to one company', async () => {
+    session.sites = [VIENNA, { ...GRAZ, legalEntityId: VIENNA.legalEntityId, legalEntityName: VIENNA.legalEntityName }]
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.getByRole('combobox', { name: t.filters.site })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: t.filters.company })).not.toBeInTheDocument()
+  })
+
+  it('names site and company per row and says the sums cover all sites', async () => {
+    session.sites = [VIENNA, GRAZ]
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([invoice('a', { siteName: GRAZ.name, legalEntityName: GRAZ.legalEntityName })]) as never,
+    )
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(await screen.findByText(GRAZ.name)).toBeInTheDocument()
+    expect(screen.getByText(GRAZ.legalEntityName)).toBeInTheDocument()
+    expect(screen.getByTestId('site-scope-note')).toHaveTextContent(deCommon.siteScope.all)
+  })
+
+  it.each([
+    { filterName: t.filters.site, option: GRAZ.name, param: `siteId=${GRAZ.id}` },
+    { filterName: t.filters.company, option: GRAZ.legalEntityName, param: `legalEntityId=${GRAZ.legalEntityId}` },
+  ])('writes $filterName into the URL, list, sums, customers and CSV', async ({ filterName, option, param }) => {
+    session.sites = [VIENNA, GRAZ]
+    renderPage()
+    await screen.findByText('RE-a')
+    await choose(filterName, option)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(param))
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(param))
+    await waitFor(() => expect(calls(fetchWithAuth).some((url) => url.includes(`/summary?${param}`))).toBe(true))
+    expect(screen.queryByTestId('site-scope-note')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: t.export }))
+    await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain(`/export.csv?${param}`))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: t.tabs.customers }), { button: 0 })
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(`/customers?${param}`))
+  })
 })
 
 describe('ReceivablesPage', () => {

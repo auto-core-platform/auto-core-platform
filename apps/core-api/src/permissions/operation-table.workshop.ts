@@ -1369,6 +1369,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.markCustomerInformed': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.previewSwapReminders': op(
     'tyre.set.update',
     BACK_OFFICE,

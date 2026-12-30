@@ -31,6 +31,9 @@ function build(exact: unknown[] = [], partial: unknown[] = []) {
     {
       tyreSet: { findMany: findSets },
       storageLocation: { findMany: findRacks },
+      tyreSetPreparation: {
+        findMany: jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]),
+      },
     } as unknown as PrismaService,
     {
       getAuthenticatedUser: () => ({ role: 'TECH' }),

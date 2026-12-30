@@ -1640,6 +1640,79 @@ describe('Tyre storage (e2e)', () => {
     });
   });
 
+  it('AUT-4196: the desk records that the customer was informed; TECH gets 403; a disposed set 404', async () => {
+    const created = await createMeasuredSet('Informed set', vehicleId);
+    expect(created.customerInformedAt).toBeNull();
+    await asTech(async () => {
+      await setAction(created.id, 'customer-informed', {}).expect(403);
+    });
+    const informed = await setAction(
+      created.id,
+      'customer-informed',
+      {},
+    ).expect(200);
+    expect(informed.body.customerInformedAt).toEqual(expect.any(String));
+    const read = await request(app.getHttpServer())
+      .get(`/api/tyre-sets/${created.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(read.body.customerInformedAt).toBe(informed.body.customerInformedAt);
+
+    await tenantPrisma.tyreSet.updateMany({
+      where: { id: created.id, tenant_id: tenantId },
+      data: { status: 'DISPOSED' },
+    });
+    await setAction(created.id, 'customer-informed', {}).expect(404);
+  });
+
+  it('AUT-4196: the list filters by worn tread, in offset, cursor and count reads', async () => {
+    const worn = await createMeasuredSet('Condition worn', vehicleId);
+    const good = await createMeasuredSet('Condition good', vehicleId);
+    for (const [set, depth] of [
+      [worn, 1.5],
+      [good, 7],
+    ] as const) {
+      await setAction(set.id, 'inspect', {
+        wheels: [wheelAt('FL', depth)],
+      }).expect(200);
+    }
+    const get = (path: string) =>
+      request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${authToken}`);
+    const listed = await get(
+      '/api/tyre-sets?condition=LOW_TREAD&search=Condition',
+    ).expect(200);
+    expect(listed.body.data.map((row: { id: string }) => row.id)).toEqual([
+      worn.id,
+    ]);
+    const old = await get(
+      '/api/tyre-sets?condition=TOO_OLD&search=Condition',
+    ).expect(200);
+    expect(old.body.data).toEqual([]);
+    // The web list pages by cursor and shows the capped count next to it.
+    const scopeContext = (
+      await request(app.getHttpServer())
+        .post('/api/auth/scope-context')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+        .expect(200)
+    ).body.scopeContext as string;
+    const scoped = (path: string) =>
+      get(path).set(SCOPE_CONTEXT_HEADER, scopeContext).expect(200);
+    const cursor = await scoped(
+      '/api/tyre-sets?condition=LOW_TREAD&search=Condition&pagination=cursor',
+    );
+    expect(cursor.body.data.map((row: { id: string }) => row.id)).toEqual([
+      worn.id,
+    ]);
+    const count = await scoped(
+      '/api/tyre-sets/capped-count?condition=LOW_TREAD&search=Condition',
+    );
+    expect(count.body).toMatchObject({ count: 1 });
+    await get('/api/tyre-sets?condition=BROKEN').expect(400);
+  });
+
   it('AUT-4182: TECH cannot dispose, delete, edit, create or bill the fee', async () => {
     const created = await createMeasuredSet('TECH no dispose', vehicleId);
     await asTech(async () => {
@@ -2824,7 +2897,7 @@ describe('Tyre storage (e2e)', () => {
       }
     });
 
-    it('keeps the tick when the order moves to the next day', async () => {
+    it('AUT-4198: a move to a later day reopens the tick and keeps it when moved back', async () => {
       await tenantPrisma.workshopOrder.update({
         where: { id: orderMon },
         data: { scheduled_start_at: viennaNine(TUE) },
@@ -2836,8 +2909,13 @@ describe('Tyre storage (e2e)', () => {
         );
         expect(row).toMatchObject({
           workshopOrderId: orderMon,
-          prepared: true,
+          prepared: false,
         });
+        expect(tue.body.returns).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ tyreSetId: setStored, reason: 'MOVED' }),
+          ]),
+        );
         const mon = await list({ date: MON }).expect(200);
         expect(
           mon.body.items.map((item: { tyreSetId: string }) => item.tyreSetId),
@@ -2933,6 +3011,109 @@ describe('Tyre storage (e2e)', () => {
       await list({ date: '07.12.2026' }).expect(400);
     });
 
+    it('AUT-4198: cancelling or moving a prepared order lists "Zurück ins Regal" until it is done', async () => {
+      const vehicle = await createPlateSearchVehicle('W-PREP-BACK');
+      const set = await createStoredSet('Back to rack', {
+        vehicle,
+        bin: 'P-01',
+      });
+      const order = await createOrder({ vehicle });
+      const read = (path: string, token = authToken) =>
+        request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+      const entry = async () => {
+        const res = await list({ date: MON }).expect(200);
+        return res.body.returns.find(
+          (item: { tyreSetId: string }) => item.tyreSetId === set,
+        );
+      };
+      const done = (preparedAt: string) =>
+        request(app.getHttpServer())
+          .delete(`/api/tyre-sets/${set}/preparations`)
+          .query({
+            workshopOrderId: order,
+            expectedPreparedAt: preparedAt,
+            returned: 'true',
+          })
+          .set('Authorization', `Bearer ${authToken}`);
+      const update = (data: {
+        status?: 'CANCELLED' | 'SCHEDULED';
+        scheduled_start_at?: Date;
+      }) => tenantPrisma.workshopOrder.update({ where: { id: order }, data });
+
+      await tick(set, order).expect(200);
+      expect(await entry()).toBeUndefined();
+      const detail = await read(`/api/tyre-sets/${set}`);
+      expect(detail.body.preparedSince).toEqual(expect.any(String));
+      const hits = await read('/api/tyre-sets/search?q=W-PREP-BACK');
+      expect(hits.body.data[0].preparedSince).toBe(detail.body.preparedSince);
+
+      // Moved to the next day: the wheels go back and the new day shows the row as open.
+      await update({ scheduled_start_at: viennaNine(TUE) });
+      expect(await entry()).toMatchObject({
+        reason: 'MOVED',
+        binLabel: 'P-01',
+        locationCode: 'TYRE-RACK',
+      });
+      const tue = await list({ date: TUE }).expect(200);
+      expect(
+        tue.body.items.find(
+          (item: { tyreSetId: string }) => item.tyreSetId === set,
+        ),
+      ).toMatchObject({ prepared: false });
+
+      await update({ status: 'CANCELLED' });
+      const cancelled = await entry();
+      expect(cancelled).toMatchObject({ reason: 'CANCELLED' });
+      const other = await list({ date: MON }, otherAuthToken).expect(200);
+      expect(JSON.stringify(other.body)).not.toContain(set);
+      await asRole('ACCOUNTING', async () => {
+        await done(cancelled.preparedAt).expect(403);
+      });
+
+      await done(cancelled.preparedAt).expect(200);
+      expect(await entry()).toBeUndefined();
+      const after = await read(`/api/tyre-sets/${set}`);
+      expect(after.body.preparedSince).toBeUndefined();
+      expect(after.body.returnedToShelfAt).toEqual(expect.any(String));
+      const row = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+        where: { tyre_set_id: set, workshop_order_id: order },
+      });
+      expect(row.returned_at).not.toBeNull();
+      expect(row.unprepared_by_user_id).toBe(userId);
+    });
+
+    it('AUT-4198: a finished order is listed, and placing the set closes its mark', async () => {
+      const vehicle = await createPlateSearchVehicle('W-PREP-DONE');
+      const set = await createStoredSet('Finished order', { vehicle });
+      const order = await createOrder({ vehicle });
+      await tick(set, order).expect(200);
+      await tenantPrisma.workshopOrder.update({
+        where: { id: order },
+        data: { status: 'COMPLETED' },
+      });
+
+      const res = await list({ date: MON }).expect(200);
+      expect(res.body.returns).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ tyreSetId: set, reason: 'FINISHED' }),
+        ]),
+      );
+
+      await request(app.getHttpServer())
+        .post(`/api/tyre-sets/${set}/check-out`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+        .expect(200);
+      const mark = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+        where: { tyre_set_id: set, workshop_order_id: order },
+      });
+      expect(mark.unprepared_at).not.toBeNull();
+      expect(mark.returned_at).toBeNull();
+    });
+
     it('reads 50 rows with a constant number of statements', async () => {
       const bulkVehicles = await Promise.all(
         Array.from({ length: 49 }, (_, index) =>
@@ -2948,7 +3129,8 @@ describe('Tyre storage (e2e)', () => {
         expect(res.body.items.length).toBeGreaterThanOrEqual(49);
       });
       // AUT-4163 reads the order tasks and the tyre change type once each.
-      expect(statements).toBeLessThanOrEqual(27);
+      // AUT-4198 adds the return list: prepared marks with their relations and the placing events.
+      expect(statements).toBeLessThanOrEqual(33);
     });
   });
 

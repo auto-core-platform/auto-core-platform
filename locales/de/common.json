@@ -1029,5 +1029,14 @@
     "more_other": "{{count}} weitere Hinweise anzeigen",
     "less": "Weniger Hinweise anzeigen",
     "details": "Details"
+  },
+  "tyreQuote": {
+    "note": "Neue Reifen: {{season}}",
+    "noteWithSize": "Neue Reifen: {{season}}, {{size}}",
+    "season": {
+      "WINTER": "Winter",
+      "SUMMER": "Sommer",
+      "ALL_SEASON": "Ganzjahr"
+    }
   }
 }

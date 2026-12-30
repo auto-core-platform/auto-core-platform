@@ -47211,6 +47211,19 @@
         "operationId": "TyreStorageController_cappedCount",
         "parameters": [
           {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
+          {
             "name": "cursor",
             "required": false,
             "in": "query",
@@ -47395,6 +47408,19 @@
       "get": {
         "operationId": "TyreStorageController_list",
         "parameters": [
+          {
+            "name": "condition",
+            "required": false,
+            "in": "query",
+            "description": "Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "LOW_TREAD",
+                "TOO_OLD"
+              ]
+            }
+          },
           {
             "name": "cursor",
             "required": false,
@@ -47837,6 +47863,37 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/customer-informed": {
+      "post": {
+        "operationId": "TyreStorageController_markCustomerInformed",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record that the customer was told the tyres need replacing (AUT-4196)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/{id}/storage-fee": {
       "post": {
         "operationId": "TyreStorageController_billStorageFee",
@@ -48258,6 +48315,18 @@
             "in": "path",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "returned",
+            "required": false,
+            "in": "query",
+            "description": "The wheels are back on the shelf; recorded on the set.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
             }
           },
           {
@@ -125843,6 +125912,12 @@
             "format": "date-time",
             "description": "When the season-swap reminder was last mailed (AUT-2100)."
           },
+          "customerInformedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the customer was last told that the tyres need replacing (AUT-4196)."
+          },
           "binLabel": {
             "type": "string",
             "nullable": true
@@ -125856,6 +125931,17 @@
           "storageFeeOpen": {
             "type": "boolean",
             "description": "A fee billed now is due: for the current stay of a stored set, else for a check-in today."
+          },
+          "preparedSince": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The wheels of this stored set have stood at the staging place since then (AUT-4198)."
+          },
+          "returnedToShelfAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Set detail only: when the wheels were last put back on the shelf."
           },
           "events": {
             "type": "array",
@@ -126213,6 +126299,58 @@
           "maybe"
         ]
       },
+      "TyreShelfReturnDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "setLabel": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "preparedAt": {
+            "type": "string",
+            "description": "Send back as expectedPreparedAt when done."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "CANCELLED",
+              "MOVED",
+              "FINISHED"
+            ]
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "workshopOrderId",
+          "orderNumber",
+          "plate",
+          "setLabel",
+          "locationCode",
+          "binLabel",
+          "preparedAt",
+          "reason"
+        ]
+      },
       "TyrePrepareListResponseDto": {
         "type": "object",
         "properties": {
@@ -126235,13 +126373,21 @@
             "items": {
               "$ref": "#/components/schemas/TyrePrepareItemDto"
             }
+          },
+          "returns": {
+            "description": "Prepared wheels to put back, independent of the target day.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreShelfReturnDto"
+            }
           }
         },
         "required": [
           "targetDate",
           "leadWorkingDays",
           "state",
-          "items"
+          "items",
+          "returns"
         ]
       },
       "TyreSetElsewhereRowDto": {
@@ -126339,6 +126485,12 @@
           "binLabel": {
             "type": "string",
             "nullable": true
+          },
+          "preparedSince": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "Prepared, so not in its bin at the moment (AUT-4198)."
           }
         },
         "required": [
@@ -126348,7 +126500,8 @@
           "status",
           "vehiclePlate",
           "locationCode",
-          "binLabel"
+          "binLabel",
+          "preparedSince"
         ]
       },
       "TyreSetSearchResponseDto": {
