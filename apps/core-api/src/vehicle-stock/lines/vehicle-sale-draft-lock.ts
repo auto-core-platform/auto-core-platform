@@ -35,7 +35,7 @@ export async function lockSaleDraft(
     'Vehicle sale site ownership is required',
   );
   // Same order as finalize and the trade-in: site first, then the sale row.
-  await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+  await lockSitesAndAssertActive(tx, tenantId, [siteId], 'FOR NO KEY UPDATE');
   const locked = await tx.vehicleSale.updateMany({
     where: {
       id: saleId,
