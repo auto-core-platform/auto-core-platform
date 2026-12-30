@@ -525,6 +525,59 @@ describe('Tyre storage (e2e)', () => {
       .expect(400);
   });
 
+  it('AUT-4187: the second save into a bin is asked, spellings match, the move suggestion skips the own bin', async () => {
+    const server = app.getHttpServer();
+    const create = (binLabel: string, extra: Record<string, unknown> = {}) =>
+      request(server)
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          customerId,
+          vehicleId,
+          locationId: storageLocation3Id,
+          label: `Bin ${binLabel}`,
+          season: 'WINTER',
+          binLabel,
+          ...extra,
+        });
+
+    const results = await Promise.all([create('Z-01'), create('Z-1')]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    const stored = results.find((res) => res.status === 201)!.body;
+    const refused = results.find((res) => res.status === 409)!.body;
+    expect(refused.code).toBe('TYRE_BIN_OCCUPIED');
+    expect(refused.params).toMatchObject({
+      occupant: 'Pilot Customer',
+      freeBin: expect.stringMatching(/^Z-0?2$/),
+    });
+
+    await create('z-01').expect(409);
+    await create('z-01', { confirmOccupiedBin: true }).expect(201);
+    const other = (await create('Z-02').expect(201)).body;
+
+    const move = (body: Record<string, unknown>) =>
+      request(server)
+        .post(`/api/tyre-sets/${other.id}/move`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ locationId: storageLocation3Id, ...body });
+    // The moved set still lies in Z-02, so that bin is not offered as free.
+    expect((await move({ binLabel: 'Z-1' }).expect(409)).body).toMatchObject({
+      code: 'TYRE_BIN_OCCUPIED',
+      params: { freeBin: expect.stringMatching(/^Z-0?3$/) },
+    });
+    expect((await move({ binLabel: 'z-2' }).expect(422)).body.code).toBe(
+      'TYRE_MOVE_DESTINATION_SAME',
+    );
+    await move({ binLabel: 'Z-1', confirmOccupiedBin: true }).expect(200);
+
+    const occupancy = await request(server)
+      .get('/api/tyre-sets/bin-occupancy')
+      .query({ locationId: storageLocation3Id, movingSetId: stored.id })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(occupancy.body.suggestedBinLabel).not.toMatch(/^Z-0?1$/);
+  });
+
   it('rejects storage locations from another site', async () => {
     await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -827,6 +880,45 @@ describe('Tyre storage (e2e)', () => {
         (row: { id: string }) => row.id === branchSet.id,
       ),
     ).toBe(false);
+  });
+
+  it('AUT-4189: names matches at other authorized sites only, never of another tenant, and refuses TECH', async () => {
+    const label = `Elsewhere ${randomUUID()}`;
+    const set = await createPlateSearchSet(vehicleId, branchSiteId, label);
+    const elsewhere = (query: object, token = authToken) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets/elsewhere')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`);
+
+    // No membership on the branch site yet: nothing is told about it.
+    await elsewhere({ search: label })
+      .expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ total: 0, data: [] }));
+
+    const membership = await tenantPrisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
+    });
+    try {
+      for (const query of [{ search: label }, { id: set.id }]) {
+        const res = await elsewhere(query).expect(200);
+        expect(res.body).toMatchObject({
+          total: 1,
+          data: [{ id: set.id, label, siteName: 'Branch site' }],
+        });
+      }
+      await elsewhere({ search: label }, otherAuthToken)
+        .expect(200)
+        .expect(({ body }) => expect(body.total).toBe(0));
+      await asTech(async () => {
+        await elsewhere({ search: label }).expect(403);
+      });
+    } finally {
+      await tenantPrisma.siteMembership.delete({
+        where: { id: membership.id },
+      });
+      await tenantPrisma.tyreSet.delete({ where: { id: set.id } });
+    }
   });
 
   it('lists ON_VEHICLE sets for the Am Fahrzeug filter including legacy RETURNED rows', async () => {
@@ -2046,6 +2138,62 @@ describe('Tyre storage (e2e)', () => {
         expect(await counts()).toEqual(before);
       },
     );
+
+    const wheelsAt = (...positions: string[]) =>
+      positions.map((position) => ({ ...fourWheels()[0], position }));
+
+    it.each([
+      [['RL', 'RR']],
+      [['FL', 'FR', 'RL', 'RR', 'SPARE']],
+    ])(
+      'takes the number of wheels from the measured wheels %s',
+      async (positions) => {
+        const res = await postSet(
+          baseBody(`Count ${positions.length}`, {
+            wheels: wheelsAt(...positions),
+          }),
+        ).expect(201);
+        expect(res.body.tyreCount).toBe(positions.length);
+      },
+    );
+
+    it('refuses a number of wheels that differs from the measured wheels and writes nothing', async () => {
+      const before = await counts();
+      const res = await postSet(
+        baseBody('Count mismatch', {
+          tyreCount: 4,
+          wheels: wheelsAt('FL', 'FR'),
+        }),
+      ).expect(400);
+      expect(res.body.code).toBe('TYRE_SET_COUNT_MISMATCH');
+      expect(await counts()).toEqual(before);
+    });
+
+    it('changes the number of wheels with a matching CHECK_IN only', async () => {
+      const set = await postSet(
+        baseBody('Count check-in', { wheels: fourWheels() }),
+      ).expect(201);
+      const act = (action: string, body: object) =>
+        request(app.getHttpServer())
+          .post(`/api/tyre-sets/${set.body.id}/${action}`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .send(body);
+      await act('check-out', {}).expect(200);
+
+      const refused = await act('check-in', {
+        locationId: storageLocationId,
+        tyreCount: 2,
+        wheels: fourWheels(),
+      }).expect(400);
+      expect(refused.body.code).toBe('TYRE_SET_COUNT_MISMATCH');
+
+      const stored = await act('check-in', {
+        locationId: storageLocationId,
+        tyreCount: 2,
+        wheels: wheelsAt('FL', 'FR'),
+      }).expect(200);
+      expect(stored.body.tyreCount).toBe(2);
+    });
 
     it('creates without wheels like before', async () => {
       const res = await postSet(baseBody('No wheels')).expect(201);
@@ -3766,7 +3914,10 @@ describe('Tyre storage (e2e)', () => {
           vehicleId,
           label,
           season: 'WINTER',
-          ...(locationId ? { locationId, binLabel: 'A3' } : {}),
+          // The fixtures of this block share a bin (AUT-4187).
+          ...(locationId
+            ? { locationId, binLabel: 'A3', confirmOccupiedBin: true }
+            : {}),
         })
         .expect(201);
       return res.body.id as string;
@@ -3829,6 +3980,7 @@ describe('Tyre storage (e2e)', () => {
         outgoingId,
         locationId: storageLocationId,
         binLabel: 'a3',
+        confirmOccupiedBin: true,
         odometer: 88000,
         newSet: newSet(),
       };
@@ -3860,6 +4012,7 @@ describe('Tyre storage (e2e)', () => {
         incomingId,
         locationId: storageLocation2Id,
         binLabel: 'B1',
+        confirmOccupiedBin: true,
         odometer: 88000,
       };
       await post(body).expect(200);

@@ -8,6 +8,7 @@ import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
+import { normalizeApiError } from '@/api/api-error'
 import { useAccess } from '@/access/use-access'
 import { useMySites, type MeSite } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -41,6 +42,8 @@ import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warni
 import { TyreSetEventLine } from '@/features/tyre-storage/TyreSetEventLine'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
+import { TyreSetDetailLoadError } from '@/features/tyre-storage/TyreSetDetailLoadError'
+import { TyreSetNotFound } from '@/features/tyre-storage/TyreSetNotFound'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
 import { TyreSetSpecNotices } from '@/features/tyre-storage/TyreSetSpecNotices'
@@ -437,24 +440,10 @@ function TyreSetDetailLoading() {
   return <DetailSkeleton label={t('tyreStorage.detail.loading')} />
 }
 
-function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation(['errors', 'common'])
-  return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onRetry()
-      }}
-    >
-      <p role="alert" className="text-sm text-destructive">
-        {t('errors:generic.unexpected')}
-      </p>
-      <Button type="submit" variant="outline">
-        {t('common:actions.retry')}
-      </Button>
-    </form>
-  )
+/** A missing set is final (AUT-4189); every other failure can be tried again. */
+function TyreSetDetailFailure({ id, error, onRetry }: { id: string | undefined; error: unknown; onRetry: () => void }) {
+  if (id && normalizeApiError(error)?.status === 404) return <TyreSetNotFound id={id} />
+  return <TyreSetDetailLoadError onRetry={onRetry} />
 }
 
 type TyreSetDetailViewProps = {
@@ -532,7 +521,7 @@ export default function TyreSetDetailPage() {
   const { status: inventoryLocaleStatus, retry: retryInventoryLocale } =
     useLazyNamespaceBundleReady(['inventory'])
   const { id } = useParams<{ id: string }>()
-  const { data: tyreSet, isLoading, isError, refetch } = useTyreSet(id)
+  const { data: tyreSet, isLoading, isError, error, refetch } = useTyreSet(id)
   const [action, setAction] = useState<ActionKind | null>(null)
   const [editOpen, setEditOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -562,7 +551,7 @@ export default function TyreSetDetailPage() {
     return <LocaleBundleLoadFailed onRetry={retryInventoryLocale} />
   }
   if (isLoading) return <TyreSetDetailLoading />
-  if (isError || !tyreSet) return <TyreSetDetailLoadError onRetry={() => void refetch()} />
+  if (isError || !tyreSet) return <TyreSetDetailFailure id={id} error={error} onRetry={() => void refetch()} />
 
   return (
     <TyreSetDetailView

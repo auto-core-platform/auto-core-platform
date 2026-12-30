@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { NoRackHint } from './NoRackHint'
 import { TyreBinField } from './TyreBinField'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
-import { useBinOccupancyGate, type BinOccupancyGate } from './use-bin-occupancy-gate'
+import { sameBinKey, useBinOccupancyGate, type BinOccupancyGate } from './use-bin-occupancy-gate'
 import { formatOdometer, orderOdometerText, parseOdometer } from './odometer-input'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -292,7 +292,8 @@ function buildActionBody(action: ActionKind, fields: HotelEventFields, measureme
 
 type OwnerConfirm = ReturnType<typeof useOwnerConfirm>
 
-function useHotelActionSave({ tyreSetId, season, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm }: {
+function useHotelActionSave({ tyreSetId, season, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm, bin }: {
+  bin: BinOccupancyGate
   ownerConfirm: OwnerConfirm
   tyreSetId: string
   season: Parameters<typeof confirmsSeasonMismatch>[1]
@@ -308,7 +309,7 @@ function useHotelActionSave({ tyreSetId, season, action, eventFields, onOpenChan
   const save = async (measurement?: components['schemas']['CreateTyreMeasurementDto']) => {
     if (disabled) return
     const fields = { ...eventFields, note: outboundWarningNote(outboundWarning, eventFields.note, t) }
-    const body = { ...buildActionBody(action, fields, measurement), confirmSeasonMismatch: confirmsSeasonMismatch(measurement?.wheels, season), ...(ownerConfirm.confirmed ? { confirmOtherOwner: true } : {}) }
+    const body = { ...buildActionBody(action, fields, measurement), ...bin.confirmation, confirmSeasonMismatch: confirmsSeasonMismatch(measurement?.wheels, season), ...(ownerConfirm.confirmed ? { confirmOtherOwner: true } : {}) }
     const booked = await otherSet
       .runConfirmed((confirmation) => runAction.mutateAsync({ id: tyreSetId, action, body: { ...body, ...confirmation } }))
       .catch((error: unknown) => {
@@ -340,7 +341,7 @@ function isSameBin(action: ActionKind, fields: HotelEventFields, currentLocation
   if (action !== 'move' || !currentLocationId || fields.locationId !== currentLocationId) return false
   // An empty field sends no Fach, which the API reads as "keep the current one".
   const typed = fields.binLabel.trim() || currentBinLabel?.trim() || ''
-  return typed.toUpperCase() === (currentBinLabel ?? '').trim().toUpperCase()
+  return sameBinKey(typed) === sameBinKey(currentBinLabel)
 }
 
 function useActionDialogState({ tyreSetId, action, floor, currentLocationId, vehicleId, currentBinLabel, owner, t }: {
@@ -358,7 +359,7 @@ function useActionDialogState({ tyreSetId, action, floor, currentLocationId, veh
   const [eventFields, setEventFields] = useState<HotelEventFields>({
     locationId: '', binLabel: '', odometer: '', odometerEdited: false, note: '', workshopOrderId: '', rimType: '',
   })
-  const bin = useBinOccupancyGate({ locationId: requiresLocation ? eventFields.locationId : '', binLabel: eventFields.binLabel, excludeSetId: tyreSetId })
+  const bin = useBinOccupancyGate({ locationId: requiresLocation ? eventFields.locationId : '', binLabel: eventFields.binLabel, excludeSetId: tyreSetId, movingSetId: action === 'move' ? tyreSetId : undefined })
   const [includeMeasurement, setIncludeMeasurement] = useState(false)
   const sameBin = isSameBin(action, eventFields, currentLocationId, currentBinLabel)
   // Auslagern hands the set out, so there another owner must be confirmed first.
@@ -437,7 +438,7 @@ export function TyreSetActionDialog({
 
   const { bin, sameBin, requiresLocation, storageLocations, hasAnyRack, runAction, eventFields, setEventFields, includeMeasurement, setIncludeMeasurement, disabled, supportsMeasurement, showMeasurement, ownerConfirm, reason } =
     useActionDialogState({ tyreSetId, action, floor, currentLocationId, vehicleId, currentBinLabel: currentSet?.binLabel, owner, t })
-  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, season, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm })
+  const { save, submit, confirmDialog } = useHotelActionSave({ tyreSetId, season, action, eventFields, onOpenChange, disabled, runAction, outboundWarning, ownerConfirm, bin })
   const measurementForm = useTyreMeasurementForm({ onSave: save, initial: initialMeasurement, season, seasonRecord: initialMeasurement, disabled, submitBlockedReason: reason })
   const { onSubmit: onMeasurementSubmit, ...formProps } = measurementForm.formProps
   const { onSubmit, tail } = dialogSubmitAndTail({ showMeasurement, onMeasurementSubmit, submit, measurementForm, disabled, reason, t })

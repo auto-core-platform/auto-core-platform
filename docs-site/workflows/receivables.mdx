@@ -19,7 +19,7 @@ description: "Offene Rechnungen nach Fälligkeit sehen, filtern und als CSV expo
 
 ## Rechnungen
 
-Spalten: **Rechnung** (Entwurf ohne Nummer: **Ohne Nummer**), **Fällig**, **Kunde**, **Offen**, **Tage überfällig**, **Alter**. Flags: **Zahlung in Prüfung**, **Überzahlung**.
+Spalten: **Rechnung** (Entwurf ohne Nummer: **Ohne Nummer**), **Fällig**, **Kunde**, **Offen**, **Tage überfällig**, **Alter**. Flags: **Zahlung in Prüfung**, **Überzahlung**. Bei Teilzahlung oder Gutschrift steht unter **Offen** der Rechnungsbetrag (**von …**). Über **Spalten** einblendbar: **Rechnungsdatum**, **Rechnungsbetrag**, **Bezahlt**, **Letzte Zahlung**. In der Tabelle sortieren die Überschriften auch nach **Rechnung** und **Kunde**.
 
 Suchfeld **Nummer, Kunde oder Betrag**: findet Rechnungsnummer, Kundenname oder den genauen offenen Betrag (z. B. **1.889,28**). Summen, Listen und CSV folgen der Suche.
 
@@ -38,6 +38,12 @@ Gutschriften und Zahlungen erscheinen hier nicht als eigene überfällige Belege
 Spalten: **Kunde**, **Rechnungen**, **Älteste Fälligkeit**, **Überfällig**, **Offen gesamt**.
 
 Auf der Kundenkarte zeigt das Badge **Offen** und, wenn etwas überfällig ist, **davon überfällig** — sichtbar mit demselben Lesezugriff auf offene Posten.
+
+## Kontoauszug
+
+**Kontoauszug** im Tab **Kunden** oder in der Kundenakte lädt das PDF herunter (in der Kundenakte auch über Strg+K). Es zeigt Briefkopf, Datum, alle offenen Rechnungen mit Fälligkeit und Teilzahlungen, Guthaben, Summe und Bankverbindung. Bei mehreren Rechtsträgern entsteht je ein PDF. ACP versendet nichts an den Kunden.
+
+Die Filter der Liste kürzen den Auszug nicht. Fehlt die IBAN des Rechtsträgers, hinterlegen Sie sie zuerst. Guthaben ist nicht von der Summe abgezogen.
 
 ## Anzahlungen ohne Verkauf
 

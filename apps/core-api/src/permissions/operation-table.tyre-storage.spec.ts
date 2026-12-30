@@ -32,6 +32,17 @@ describe('tyre storage operation table', () => {
   );
 });
 
+describe('tyre sets at other sites (AUT-4189)', () => {
+  it('keeps the lookup to desk roles, so TECH gets a 403', () => {
+    const entry = OPERATION_TABLE['TyreStorageController.elsewhere'];
+    expect(entry).toMatchObject({
+      kind: 'protected',
+      permissions: ['tyre.set.read'],
+      legacy: ['OWNER', 'ADMIN', 'SALES'],
+    });
+  });
+});
+
 describe('tyre prepare operation table (AUT-1137)', () => {
   it.each([
     ['prepareList', 'tyre.set.detail.read'],

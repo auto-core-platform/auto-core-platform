@@ -12486,7 +12486,9 @@
               "enum": [
                 "dueDate",
                 "daysOverdue",
-                "outstanding"
+                "outstanding",
+                "invoiceNumber",
+                "customer"
               ]
             }
           }
@@ -13072,6 +13074,76 @@
               "text/csv": {
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statements": {
+      "get": {
+        "operationId": "CustomerStatementController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerStatementListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+      "get": {
+        "operationId": "CustomerStatementController_download",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -46851,6 +46923,72 @@
         ]
       }
     },
+    "/api/tyre-sets/elsewhere": {
+      "get": {
+        "operationId": "TyreStorageController_elsewhere",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": false,
+            "in": "query",
+            "description": "One set, for a link that was not found.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Same free text as the tyre storage list.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "season",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSeason"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSetStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetElsewhereResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Where matching sets lie at the other sites of the caller",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/search": {
       "get": {
         "operationId": "TyreStorageController_search",
@@ -46937,6 +47075,16 @@
             "required": true,
             "in": "query",
             "description": "Rack (storage location)",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "movingSetId",
+            "required": false,
+            "in": "query",
+            "description": "Set that is being moved (Umlagern): no occupant, and its own bin is never suggested",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -76081,6 +76229,41 @@
         },
         "required": [
           "method"
+        ]
+      },
+      "CustomerStatementEntryDto": {
+        "type": "object",
+        "properties": {
+          "legalEntityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "legalEntityName": {
+            "type": "string"
+          },
+          "filename": {
+            "type": "string",
+            "example": "Kontoauszug-2026-12-30-Muster-GmbH.pdf"
+          }
+        },
+        "required": [
+          "legalEntityId",
+          "legalEntityName",
+          "filename"
+        ]
+      },
+      "CustomerStatementListDto": {
+        "type": "object",
+        "properties": {
+          "statements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerStatementEntryDto"
+            }
+          }
+        },
+        "required": [
+          "statements"
         ]
       },
       "DashboardRevenuePeriodDto": {
@@ -125892,6 +126075,66 @@
           "returns"
         ]
       },
+      "TyreSetElsewhereRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetStatus"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "siteName",
+          "status",
+          "locationCode",
+          "binLabel"
+        ]
+      },
+      "TyreSetElsewhereResponseDto": {
+        "type": "object",
+        "properties": {
+          "activeSiteName": {
+            "type": "string"
+          },
+          "total": {
+            "type": "number",
+            "description": "All matches; `data` holds the first few."
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetElsewhereRowDto"
+            }
+          }
+        },
+        "required": [
+          "activeSiteName",
+          "total",
+          "data"
+        ]
+      },
       "TyreSetSearchHitDto": {
         "type": "object",
         "properties": {
@@ -126229,7 +126472,8 @@
           },
           "tyreCount": {
             "type": "number",
-            "default": 4
+            "default": 4,
+            "description": "With `wheels`: must equal their number, which is also the default."
           },
           "rimType": {
             "allOf": [
@@ -126295,6 +126539,10 @@
           "billStorageFee": {
             "type": "boolean",
             "description": "Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -126407,6 +126655,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Hands out outgoingId although it belongs to another customer than the order."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         },
         "required": [
@@ -126478,6 +126730,10 @@
       "TyreSetLocationActionDto": {
         "type": "object",
         "properties": {
+          "tyreCount": {
+            "type": "number",
+            "description": "CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels."
+          },
           "locationId": {
             "type": "string"
           },
@@ -126542,6 +126798,10 @@
           "confirmOtherOwner": {
             "type": "boolean",
             "description": "Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER)."
+          },
+          "confirmOccupiedBin": {
+            "type": "boolean",
+            "description": "Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED)."
           }
         }
       },

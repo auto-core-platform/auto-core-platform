@@ -56,6 +56,16 @@ export function buildTyreSetListParams(
   }
 }
 
+/**
+ * The lookup at other sites for an empty search (AUT-4189). Rack, due date and fee belong to the active site, so
+ * with one of them set nothing is asked.
+ */
+export function tyreSetElsewhereParams(params: TyreSetListQueryParams) {
+  const { search, season, status, customerId, locationId, dueFrom, dueTo, feeOpen } = params
+  if (!search?.trim() || locationId || dueFrom || dueTo || feeOpen) return null
+  return { search, season, status, customerId }
+}
+
 export function filterCustomerStorageLocations(locations: StorageLocation[]): StorageLocation[] {
   return locations.filter((loc) => loc.type === 'customer_storage')
 }

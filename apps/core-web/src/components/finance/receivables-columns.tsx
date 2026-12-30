@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
+import { CustomerStatementButton } from '@/components/finance/customer-statement'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { Badge } from '@/components/ui/badge'
 import type { ReceivableCustomerRow, ReceivableRow } from '@/api/receivables'
@@ -26,11 +27,32 @@ function dunningColumn(t: TFunction<'finance'>): ColumnDef<ReceivableRow> {
   }
 }
 
+/** Off by default; the columns menu turns it on. */
+function optionalColumn(
+  id: string,
+  title: string,
+  value: (row: ReceivableRow) => string,
+  display: (row: ReceivableRow) => string,
+  numeric = false,
+): ColumnDef<ReceivableRow> {
+  return {
+    id,
+    accessorFn: value,
+    enableSorting: false,
+    meta: { mobile: 'additional', label: title, defaultHidden: true, numeric },
+    header: ({ column }) => <DataTableColumnHeader column={column} title={title} />,
+    cell: ({ row }) => <span>{display(row.original)}</span>,
+  }
+}
+
+const day = (value: string | null) => (value ? formatDateShort(value) : '–')
+
 export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boolean } = {}): ColumnDef<ReceivableRow>[] {
   const columns: ColumnDef<ReceivableRow>[] = [
     {
       id: 'invoiceNumber',
-      enableSorting: false,
+      accessorFn: (row) => row.invoiceNumber ?? '',
+      enableHiding: false,
       meta: { mobile: 'title' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.invoiceNumber')} />,
       cell: ({ row }) => (
@@ -49,7 +71,8 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
     },
     {
       id: 'customer',
-      enableSorting: false,
+      accessorFn: (row) => row.customerName,
+      enableHiding: false,
       meta: { mobile: 'subtitle' },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.customer')} />,
       cell: ({ row }) => (
@@ -62,6 +85,7 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
         </Link>
       ),
     },
+    optionalColumn('invoiceDate', t('receivables.columns.invoiceDate'), (row) => row.invoiceDate, (row) => day(row.invoiceDate)),
     {
       id: 'dueDate',
       accessorFn: (row) => row.dueDate,
@@ -87,6 +111,14 @@ export function invoiceColumns(t: TFunction<'finance'>, options: { dunning?: boo
         </Badge>
       ),
     },
+    optionalColumn('gross', t('receivables.columns.gross'), (row) => row.gross, (row) => amount(row.gross, row.currency), true),
+    optionalColumn('paid', t('receivables.columns.paid'), (row) => row.paid, (row) => amount(row.paid, row.currency), true),
+    optionalColumn(
+      'lastPaymentDate',
+      t('receivables.columns.lastPaymentDate'),
+      (row) => row.lastPaymentDate ?? '–',
+      (row) => day(row.lastPaymentDate),
+    ),
     {
       id: 'outstanding',
       accessorFn: (row) => row.outstanding,
@@ -110,7 +142,16 @@ function OutstandingCell({ row, t }: { row: ReceivableRow; t: TFunction<'finance
       </span>
     )
   }
-  return <span className='font-medium'>{amount(row.outstanding, row.currency)}</span>
+  return (
+    <span className='font-medium'>
+      {amount(row.outstanding, row.currency)}
+      {Number(row.paid) > 0 || Number(row.credited) > 0 ? (
+        <span className='block whitespace-nowrap text-xs font-normal text-muted-foreground' data-testid='receivable-of-gross'>
+          {t('receivables.ofGross', { amount: amount(row.gross, row.currency) })}
+        </span>
+      ) : null}
+    </span>
+  )
 }
 
 export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCustomerRow & { id: string }>[] {
@@ -157,6 +198,12 @@ export function customerColumns(t: TFunction<'finance'>): ColumnDef<ReceivableCu
       meta: { mobile: 'trailing', numeric: true },
       header: ({ column }) => <DataTableColumnHeader column={column} title={t('receivables.columns.openTotal')} />,
       cell: ({ row }) => <span className='font-medium'>{amount(row.original.openTotal)}</span>,
+    },
+    {
+      id: 'actions',
+      enableSorting: false,
+      header: () => null,
+      cell: ({ row }) => <CustomerStatementButton customerId={row.original.customerId} />,
     },
   ]
 }
