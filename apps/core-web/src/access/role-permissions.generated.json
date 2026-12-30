@@ -1294,6 +1294,7 @@
     "purchase.invoice.update",
     "sales.order.read",
     "search.global",
+    "site.read",
     "stock.cost.read",
     "stock.count.read",
     "stock.count.value.read",

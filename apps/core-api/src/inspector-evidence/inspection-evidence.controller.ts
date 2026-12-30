@@ -8,8 +8,10 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CreateInspectorEvidenceDto } from './dto/create-inspector-evidence.dto.js';
 import { ReviewInspectorEvidenceDto } from './dto/review-inspector-evidence.dto.js';
 import {
@@ -20,6 +22,7 @@ import {
 import { InspectorEvidenceService } from './inspection-evidence.service.js';
 
 @ApiTags('employees')
+@UseGuards(PermissionGuard)
 @Controller('employees/:employeeId/inspection-evidence')
 export class InspectorEvidenceController {
   constructor(

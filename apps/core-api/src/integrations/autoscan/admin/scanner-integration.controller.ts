@@ -8,7 +8,9 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../../../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
@@ -34,6 +36,7 @@ import { ScannerIntegrationService } from './scanner-integration.service.js';
  * to a public scope, so an API key can never call these routes.
  */
 @ApiTags('scanner-integrations')
+@UseGuards(PermissionGuard)
 @Controller('scanner-integrations')
 export class ScannerIntegrationController {
   constructor(

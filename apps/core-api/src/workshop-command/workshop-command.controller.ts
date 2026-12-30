@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -11,6 +18,7 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopCommandService } from './workshop-command.service.js';
 import {
   InterpretWorkshopCommandDto,
@@ -23,6 +31,7 @@ import type { InterpretResult } from './workshop-command.types.js';
 
 @ApiTags('Workshop Commands')
 @ApiExtraModels(WorkshopCommandIntentDto, WorkshopCommandClarificationDto)
+@UseGuards(PermissionGuard)
 @Controller('workshop/commands')
 export class WorkshopCommandController {
   constructor(private readonly commands: WorkshopCommandService) {}

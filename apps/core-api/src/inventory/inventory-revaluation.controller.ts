@@ -1,11 +1,20 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   RevaluationReportDto,
   RevalueUnvaluedAdjustmentsDto,
 } from './dto/revalue-unvalued-adjustments.dto.js';
 import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustments.service.js';
 
+@UseGuards(PermissionGuard)
 @Controller('inventory/revalue-unvalued-adjustments')
 export class InventoryRevaluationController {
   constructor(
