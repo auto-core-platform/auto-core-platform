@@ -219,6 +219,15 @@ describe('German register cash movements (e2e)', () => {
 
   it('WHEN an invoice is issued at the same site THEN the safe count waits for it and is stored', async () => {
     const { safeBalance } = await book();
+    // The row both requests lock; a tenant without it has nothing to wait for.
+    await suite.tenantPrisma.financeSettings.upsert({
+      where: { tenant_id: suite.tenant.tenantId },
+      update: {},
+      create: {
+        tenant_id: suite.tenant.tenantId,
+        workshop_order_prefix: 'WO-SAFE-',
+      },
+    });
 
     const response = await sendWhileIssueHoldsSite(
       {
