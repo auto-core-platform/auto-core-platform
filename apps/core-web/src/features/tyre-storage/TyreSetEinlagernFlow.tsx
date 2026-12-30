@@ -23,7 +23,6 @@ import { useDiscardGuard, useEinlagernData, useEinlagernGuards, useFocusFirstInv
 import { useEinlagernDraft, useEinlagernSave, type EinlagernOrder } from './use-einlagern-flow'
 import { useEinlagernMeasurementSync } from './use-einlagern-measurement-sync'
 import { useEinlagernPhotos } from './use-einlagern-photos'
-import { useOrderBinPrefill } from './use-order-bin-prefill'
 
 type Props = {
   open: boolean
@@ -70,16 +69,17 @@ function EinlagernTitle({ isExisting }: { isExisting: boolean }) {
   return <>{isExisting ? t('inventory:tyreStorage.einlagern.titleExisting') : t('inventory:tyreStorage.einlagern.title')}</>
 }
 
-function EinlagernDialog({ onOpenChange, customerId, vehicleId, order, existing, onReuse }: Omit<Props, 'open'> & { onReuse: (set: TyreSet) => void }) {
+function EinlagernDialog({ onOpenChange, existing, onReuse, ...preset }: Omit<Props, 'open'> & { onReuse: (set: TyreSet) => void }) {
   const { t } = useTranslation(['inventory', 'common'])
+  /** What the page that opened the dialog already knows. */
+  const { customerId, vehicleId, order } = preset
   useKeyboardInset(true)
   useEffect(() => {
     void ensureNamespaceLoaded('inventory')
   }, [])
 
   const { draft, update, hydrate, touched } = useEinlagernDraft(existing, vehicleId, order)
-  const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate })
-  useOrderBinPrefill({ enabled: Boolean(order), draft, hydrate, locations: storageLocations })
+  const { vehicles, storageLocations, prefill, sameSeasonSets } = useEinlagernData({ existing, customerId, draft, hydrate, order })
   const { bin, steps, step, setStep, showErrors, focusTick, goToStep, guardSubmit, invalidStep } = useEinlagernGuards(existing, draft, sameSeasonSets)
   const blockedReason = useBlockedReason(invalidStep, draft, bin)
   const discard = useDiscardGuard(touched, () => onOpenChange(false))

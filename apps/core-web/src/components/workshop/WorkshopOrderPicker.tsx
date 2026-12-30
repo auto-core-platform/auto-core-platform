@@ -22,9 +22,8 @@ export type WorkshopOrderPickerProps = {
   value: string
   /** `order` is the picked order (absent when the selection is cleared). */
   onChange: (orderId: string, order?: WorkshopOrder) => void
-  preselectToday?: boolean
-  /** With `preselectToday`: suggest the vehicle's open order, also one without an appointment today. */
-  preselectOpen?: boolean
+  /** `open`: also suggest the vehicle's open order when none has its appointment today. */
+  preselectToday?: boolean | 'open'
   disabled?: boolean
   required?: boolean
   id?: string
@@ -74,26 +73,25 @@ function useBayNameMap() {
 }
 
 function usePreselectTodayOrder(params: {
-  preselectToday: boolean
-  preselectOpen: boolean
+  preselectToday: boolean | 'open'
   value: string
   orders: WorkshopOrder[]
   scopeKey: string
   onChange: (orderId: string, order?: WorkshopOrder) => void
 }) {
-  const { preselectToday, preselectOpen, value, orders, scopeKey, onChange } = params
+  const { preselectToday, value, orders, scopeKey, onChange } = params
   const didAutoSelectRef = useRef(false)
   useEffect(() => {
     didAutoSelectRef.current = false
   }, [scopeKey])
   useEffect(() => {
     if (!preselectToday || value || didAutoSelectRef.current || orders.length === 0) return
-    const suggested = preselectOpen ? findOpenOrder(orders) : findTodayOrder(orders)
+    const suggested = preselectToday === 'open' ? findOpenOrder(orders) : findTodayOrder(orders)
     if (suggested) {
       didAutoSelectRef.current = true
       onChange(suggested.id, suggested)
     }
-  }, [preselectToday, preselectOpen, value, orders, onChange])
+  }, [preselectToday, value, orders, onChange])
 
   return (nextValue: string) => {
     didAutoSelectRef.current = true
@@ -204,7 +202,6 @@ export function WorkshopOrderPicker({
   value,
   onChange,
   preselectToday = false,
-  preselectOpen = false,
   disabled = false,
   required,
   id,
@@ -220,7 +217,6 @@ export function WorkshopOrderPicker({
   const { orders, isLoading, bayNameById } = useOrderPickerData(vehicleId, customerId, open)
   const selectManualOrder = usePreselectTodayOrder({
     preselectToday,
-    preselectOpen,
     value,
     orders,
     scopeKey: `${vehicleId ?? ''}:${customerId ?? ''}`,

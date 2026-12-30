@@ -224,7 +224,7 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
         showErrors={showErrors} onChange={(binLabel) => update({ binLabel })} />
       <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')}>
         <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
-          customerId={customerId} value={draft.workshopOrderId} preselectToday preselectOpen={suggestOpenOrder}
+          customerId={customerId} value={draft.workshopOrderId} preselectToday={suggestOpenOrder ? 'open' : true}
           onChange={(workshopOrderId, order) => hydrate(draft.odometerEdited ? { workshopOrderId } : { workshopOrderId, odometer: orderOdometerText(order, false) })} />
       </Field>
       {feeCents != null && (
