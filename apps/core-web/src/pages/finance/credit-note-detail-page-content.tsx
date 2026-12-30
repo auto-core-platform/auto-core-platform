@@ -26,7 +26,7 @@ import { CreditNoteLines, FinalizeDialog } from './credit-note-detail-sections'
 import { isShortReason, useCreditNoteFacts, useCreditNoteTotals } from './use-credit-note-facts'
 import { useCreditNoteReversal } from './use-credit-note-reversal'
 import { hasPdfFailed, isIssued, useCreditNoteDraftSteps, useCreditNotePrintStep } from './use-credit-note-steps'
-import { useCreditNoteStockReturn } from './use-credit-note-stock-return'
+import { useCreditNoteStockReturn, type StockReturnTurn } from './use-credit-note-stock-return'
 import { useCreditNoteVehicleReturn } from './use-credit-note-vehicle-return'
 import { useCreditNoteAccess, useCreditNoteActions } from './useCreditNoteActions'
 import { useCreditNoteDraft } from './useCreditNoteDraft'
@@ -58,13 +58,18 @@ function customerCreditNotice(invoice: Invoice | undefined): DocumentNotice | nu
 
 type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading'>
 
+function stockTurn({ actions, isLoading }: ReturnType<typeof useCreditNoteVehicleReturn>): StockReturnTurn {
+  if (isLoading) return 'unknown'
+  return actions.length === 0 ? 'next' : 'later'
+}
+
 /**
  * Everything that can still happen to the note. The vehicle comes back first, then the parts; printing is next once
  * nothing is left. Until that is known no step is the main one, so the button does not change under the pointer.
  */
 function useCreditNoteWork(creditNote: CreditNoteResponseDto, { data: invoice, isLoading }: InvoiceQuery, access: Access, name: string) {
   const vehicle = useCreditNoteVehicleReturn(creditNote, invoice?.vehicle_sale_id, access, name)
-  const stock = useCreditNoteStockReturn(creditNote, invoice, access, vehicle.actions.length === 0, name)
+  const stock = useCreditNoteStockReturn(creditNote, invoice, access, stockTurn(vehicle), name)
   const returns = [...vehicle.actions, ...stock.actions]
   const isKnown = ![isLoading, vehicle.isLoading, stock.isLoading].some(Boolean)
   const print = useCreditNotePrintStep(creditNote, access, isKnown && returns.length === 0, name)
@@ -112,7 +117,7 @@ function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNot
         actions={[...draftSteps, ...work.actions]}
         facts={useCreditNoteFacts(creditNote, invoice, canEditDraft)}
         notices={work.notices}
-        totals={useCreditNoteTotals(creditNote)}
+        totals={useCreditNoteTotals(creditNote, invoice)}
         sideLabel={t('creditNotes.detail.creditInfo')}
         side={cards.length > 0 ? <>{cards}</> : null}
       >

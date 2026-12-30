@@ -74,6 +74,11 @@ function useVehicleTakeBack(vehicleSaleId: string | null | undefined, reversal: 
   return { action, runContext, dialog, pending: reverse.isPending }
 }
 
+/** Only for members who may open the vehicle page: accounting reads the sale, not the vehicle. */
+function vehicleLink(reversal: VehicleSaleReversalStatus, access: Access) {
+  return can(access, 'vehicle.read') ? <VehicleLink reversal={reversal} /> : undefined
+}
+
 function VehicleLink({ reversal }: { reversal: VehicleSaleReversalStatus }) {
   const { t } = useTranslation('finance')
   return (
@@ -120,12 +125,12 @@ export function useCreditNoteVehicleReturn(creditNote: CreditNoteResponseDto, ve
   const done = reversal?.status === 'REVERSED'
   const card = done ? (
     <PageCard key="vehicle" title={t('creditNotes.detail.vehicleReturn.doneTitle', { sale: reversal.saleNumber })} testId="credit-note-vehicle-return-done">
-      <VehicleLink reversal={reversal} />
+      {vehicleLink(reversal, access)}
     </PageCard>
   ) : null
   const notice: DocumentNotice | null =
     reversal && !done && !NO_RETURN.includes(reversal.blockedCode)
-      ? { id: 'vehicle-return', tone: 'info', content: <ReturnQuestion reversal={reversal} canReverse={canReverse} />, action: <VehicleLink reversal={reversal} /> }
+      ? { id: 'vehicle-return', tone: 'info', content: <ReturnQuestion reversal={reversal} canReverse={canReverse} />, action: vehicleLink(reversal, access) }
       : null
   return { actions, card, notice, dialog, isLoading }
 }

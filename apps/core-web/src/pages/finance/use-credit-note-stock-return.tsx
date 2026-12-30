@@ -141,23 +141,27 @@ function noticeTitle(t: TFunction<'finance'>, open: readonly ReturnRow[], canBoo
 
 const TEST_ID = 'credit-note-stock-return-hint'
 
+/** Whether the booking comes next, comes after another step, or that is not known yet: then it is offered nowhere. */
+export type StockReturnTurn = 'next' | 'later' | 'unknown'
+
 /**
  * Credited stock items of a finalized credit note are not booked back automatically. The notice asks for it; the card
- * lists the items as soon as there is more to say than the notice does. `isNext`: no other step comes before it.
+ * lists the items as soon as there is more to say than the notice does. The booking is
+ * the main button when it is its turn, and a button in the notice while another step comes first.
  */
-export function useCreditNoteStockReturn(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined, access: Access, isNext: boolean, name: string) {
+export function useCreditNoteStockReturn(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined, access: Access, turn: StockReturnTurn, name: string) {
   const { t } = useTranslation('finance')
   const { rows, open, isError, isLoading, refetch } = useReturnRows(creditNote, invoice)
   const canBook = canManageInventoryItems(access)
   const only = open.length === 1 ? open[0] : undefined
   const path = canBook && only?.progress ? bookingPath(only, creditNote.id) : null
-  const actions = useBookingStep(creditNote, path, isNext, name)
+  const actions = useBookingStep(creditNote, path, turn === 'next', name)
   if (rows.length === 0) return { actions, card: null, notice: null, hasLines: false, isLoading }
 
   const title = returnTitle(t, open, canBook)
   const hasCard = rows.length > 1 || Boolean(rows[0].progress?.booked)
   const card = hasCard ? <ReturnCard key="stock" title={title} rows={rows} creditNoteId={creditNote.id} bookable={canBook && !only} /> : null
-  const next = only && path && !isNext ? <BookLink row={only} creditNoteId={creditNote.id} /> : undefined
+  const next = only && path && turn === 'later' ? <BookLink row={only} creditNoteId={creditNote.id} /> : undefined
   const notice = returnNotice(t, { title: noticeTitle(t, open, canBook), open, failed: isError, testId: hasCard ? undefined : TEST_ID, action: isError ? <RetryButton onRetry={refetch} /> : next })
   return { actions, card, notice, hasLines: true, isLoading }
 }

@@ -38,10 +38,11 @@ export function useCreditNoteFacts(creditNote: CreditNoteResponseDto, invoice: I
 }
 
 /** The amounts the server stored; a draft shows them as of its last save. */
-export function useCreditNoteTotals(creditNote: CreditNoteResponseDto): Omit<DocumentTotalsBarProps, 'primaryAction'> {
+export function useCreditNoteTotals(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined): Omit<DocumentTotalsBarProps, 'primaryAction'> {
   const { t } = useTranslation('finance')
   const euro = (amount: string | number) => formatCurrency(Number(amount))
-  const perRate = creditNoteVatPerRate(creditNote)
+  // The margin scheme shows no VAT rate.
+  const perRate = invoice?.tax_mode === 'MARGIN_SCHEME' ? null : creditNoteVatPerRate(creditNote)
   return {
     label: t('creditNotes.detail.totals'),
     net: { id: 'net', label: t('creditNotes.detail.net'), text: euro(creditNote.totalNet), testId: 'credit-note-total-net' },

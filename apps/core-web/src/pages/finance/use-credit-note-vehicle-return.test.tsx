@@ -79,6 +79,19 @@ describe('useCreditNoteVehicleReturn (AUT-2946)', () => {
     expect(screen.queryByRole('button', { name: hint.action })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['open', reversal()],
+    ['blocked', reversal({ eligible: false, blockedCode: 'VEHICLE_SALE_REVERSAL_VEHICLE_RESOLD' })],
+    ['done', reversal({ status: 'REVERSED', eligible: false })],
+  ])('WHEN the return is %s THEN only a role that may open the vehicle gets the link', (_state, data) => {
+    renderPage('OWNER', data)
+    expect(screen.getByRole('link', { name: hint.openVehicle })).toHaveAttribute('href', '/vehicles/veh-1')
+    cleanup()
+    renderPage('ACCOUNTING', data)
+    expect(screen.getByText(/VS-2026-0001/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: hint.openVehicle })).not.toBeInTheDocument()
+  })
+
   it('WHEN the take-back fails THEN the reason shows and the button stays', async () => {
     mutateAsync.mockRejectedValue(new Error())
     renderPage('OWNER', reversal())

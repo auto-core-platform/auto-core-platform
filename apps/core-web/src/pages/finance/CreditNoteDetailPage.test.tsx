@@ -41,6 +41,14 @@ vi.mock('@/hooks/usePdfDownload', () => ({
     isDownloading: false,
   }),
 }))
+vi.mock('@/api/e-invoice', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/e-invoice')>()),
+  useEInvoiceStatus: () => ({
+    data: { structured: true, publication: 'READY', kinds: ['xml', 'pdf'], deliveries: [], recipient_email: 'test@example.com' },
+    isError: false,
+    refetch: vi.fn(),
+  }),
+}))
 const autoSave = vi.hoisted(() => ({
   save: undefined as undefined | ((snapshot: unknown, signal: AbortSignal) => Promise<void>),
   trigger: vi.fn(),
@@ -193,6 +201,24 @@ describe('CreditNoteDetailPage', () => {
       deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription),
     )
     expect(quantityInput).toHaveAttribute('id', `credit-line-quantity-${lineItemId}`)
+  })
+
+  it.each([[true, 'stands in the side panel'], [false, 'is absent']])('WHEN hasEInvoice is %s THEN the e-invoice card %s', (hasEInvoice) => {
+    renderPage(makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', hasEInvoice }))
+    const side = screen.queryByRole('complementary', { name: deFinance.creditNotes.detail.creditInfo })
+    const card = screen.queryByTestId('e-invoice-document')
+    if (!hasEInvoice) return expect(card).toBeNull()
+    expect(side).toContainElement(card)
+    expect(within(card!).getByRole('heading', { name: deCommon.eInvoice.document.title })).toBeInTheDocument()
+  })
+
+  it('WHEN the invoice is margin taxed THEN the VAT stands without a rate', () => {
+    const snapshot = { tax_rate: '0.00', net: '50.00', tax: '0.00' } as unknown as CreditNoteResponseDto['items'][number]['snapshot']
+    const items = [{ id: 'cn-item-1', originalInvoiceItemId: lineItemId, quantity: '1', snapshot }]
+    const creditNote = makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', totalTax: '0.00', totalGross: '50.00', items })
+    renderPage(creditNote, undefined, { ...makeInvoice(), tax_mode: 'MARGIN_SCHEME' })
+    expect(screen.getByTestId('credit-note-total-tax')).toBeInTheDocument()
+    expect(screen.queryByTestId('document-total-tax-0')).toBeNull()
   })
 
   it('AUT-1343: WHEN a draft is open THEN facts and browser title name the invoice and customer, not an id', async () => {
@@ -678,6 +704,19 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       renderPage(finalized(), undefined, stockInvoice('cat-1'))
       expect(screen.queryByTestId('page-main-action')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: downloadPdf })).toBeEnabled()
+    })
+
+    it('WHEN it is not known yet whether the vehicle comes back THEN booking the item is not offered, and is the main button afterwards', () => {
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data: undefined, isLoading: true })
+      const invoice = { ...stockInvoice('cat-1'), vehicle_sale_id: 'sale-1' } as Invoice
+      renderPage(finalized(), undefined, invoice)
+      expect(screen.getByTestId('credit-note-stock-return-hint')).toHaveTextContent(`1 × ${lineDescription}`)
+      expect(screen.queryByTestId('page-main-action')).not.toBeInTheDocument()
+      expect(link()).not.toBeInTheDocument()
+      cleanup()
+      asMock(vehicleStockApi.useVehicleSaleReversal).mockReturnValue({ data: undefined, isLoading: false })
+      renderPage(finalized(), undefined, invoice)
+      expect(within(main()).getByRole('link')).toBe(link())
     })
 
     it('WHEN the vehicle comes back first THEN booking the item stays reachable in the notice', () => {
