@@ -3,16 +3,15 @@ import { roundCents } from '@/lib/money'
 
 export type CreditNoteVatLine = { rate: number; tax: number }
 
-const toCents = (value: unknown) => Math.round(Number(value) * 100)
-
 type Cents = { net: number; tax: number }
 
 function snapshotCents(snapshot: unknown): (Cents & { rate: number }) | null {
   if (typeof snapshot !== 'object' || snapshot === null) return null
   const { tax_rate: rate, net, tax } = snapshot as Record<string, unknown>
   if ([rate, net, tax].some((value) => typeof value !== 'string')) return null
-  const line = { rate: Number(rate), net: toCents(net), tax: toCents(tax) }
-  return Object.values(line).every(Number.isFinite) ? line : null
+  const amounts = { rate: Number(rate), net: Number(net), tax: Number(tax) }
+  if (!Object.values(amounts).every(Number.isFinite)) return null
+  return { rate: amounts.rate, net: roundCents(amounts.net), tax: roundCents(amounts.tax) }
 }
 
 /**
@@ -31,6 +30,6 @@ export function creditNoteVatPerRate({ items, totalTax }: Pick<CreditNoteRespons
   const rates = [...byRate].sort(([a], [b]) => b - a)
   const isRoundedAlike = rates.every(([rate, { net, tax }]) => roundCents((net * rate) / 10_000) === tax)
   const sum = rates.reduce((total, [, { tax }]) => total + tax, 0)
-  if (rates.length === 0 || !isRoundedAlike || sum !== toCents(totalTax)) return null
+  if (rates.length === 0 || !isRoundedAlike || sum !== roundCents(Number(totalTax))) return null
   return rates.map(([rate, { tax }]) => ({ rate, tax: tax / 100 }))
 }
