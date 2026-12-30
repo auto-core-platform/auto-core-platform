@@ -7,6 +7,7 @@ import {
   compareBankAccounts,
 } from './purchase-invoice-e-invoice.js';
 import { carryOverEInvoiceLines } from './purchase-invoice-e-invoice-lines.js';
+import type { LineInput } from './purchase-invoice.helpers.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 
@@ -43,7 +44,7 @@ describe('carryOverEInvoiceLines (AUT-4302)', () => {
   const item = { description: 'Filter', quantity: 1, unitPrice: 10 };
 
   it('keeps known numbers, also repeated ones, and the open state that was not sent', () => {
-    const lines = carryOverEInvoiceLines(
+    const lines = carryOverEInvoiceLines<LineInput>(
       [
         { ...item, eInvoiceLineNo: 1 },
         { ...item, eInvoiceLineNo: 1, assignmentOpen: false },
@@ -349,7 +350,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
   it('copyAsDraft claims the e-invoice again for the company that received it', async () => {
     const create = jest
       .spyOn(service, 'create')
-      .mockResolvedValue({ id: 'inv-2' });
+      .mockResolvedValue({ id: 'inv-2' } as any);
     const source = bill({
       status: PurchaseInvoiceStatus.CANCELLED,
       reversals: [],

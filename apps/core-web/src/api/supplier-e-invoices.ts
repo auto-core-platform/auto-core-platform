@@ -34,8 +34,9 @@ export const supplierEInvoiceKeys = {
   comparison: (id: string) => [...supplierEInvoiceKeys.all, 'comparison', id] as const,
 }
 
-async function readJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetchWithAuth(`${BASE}${path}`, init)
+/** Takes the request, not a path: `check-api-routes.ts` reads the route at each `fetchWithAuth` call. */
+async function readJson<T>(request: Promise<Response>): Promise<T> {
+  const response = await request
   if (!response.ok) await throwHttpError(response)
   return response.json() as Promise<T>
 }
@@ -54,7 +55,7 @@ export function useSupplierEInvoicesToReview() {
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE) })
       if (pageParam) params.set('cursor', pageParam)
-      return readJson<Schemas['SupplierEInvoiceListDto']>(`?${params.toString()}`)
+      return readJson<Schemas['SupplierEInvoiceListDto']>(fetchWithAuth(`${BASE}?${params.toString()}`))
     },
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   })
@@ -69,7 +70,9 @@ export function useSupplierEInvoice(id: string | null | undefined, vendorId?: st
     // Another supplier changes only the warnings: the open dialog keeps the file on screen meanwhile.
     placeholderData: (previous?: SupplierEInvoiceDetail) => (previous?.id === id ? previous : undefined),
     queryFn: () =>
-      readJson<SupplierEInvoiceDetail>(`/${id}${vendorId ? `?vendorId=${encodeURIComponent(vendorId)}` : ''}`),
+      readJson<SupplierEInvoiceDetail>(
+        fetchWithAuth(`${BASE}/${id}${vendorId ? `?vendorId=${encodeURIComponent(vendorId)}` : ''}`),
+      ),
   })
 }
 
@@ -78,7 +81,8 @@ export function useSupplierEInvoiceComparison(id: string | null | undefined) {
     queryKey: supplierEInvoiceKeys.comparison(id ?? ''),
     enabled: Boolean(id),
     retry: false,
-    queryFn: async () => (await readJson<Schemas['SupplierEInvoiceComparisonDto']>(`/${id}/comparison`)).lines,
+    queryFn: async () =>
+      (await readJson<Schemas['SupplierEInvoiceComparisonDto']>(fetchWithAuth(`${BASE}/${id}/comparison`))).lines,
   })
 }
 
@@ -97,10 +101,12 @@ export function useUploadSupplierEInvoice() {
       const form = new FormData()
       form.append('legalEntityId', legalEntityId)
       form.append('files', file, file.name)
-      const { results } = await readJson<Schemas['SupplierEInvoiceUploadResponseDto']>('', {
-        method: 'POST',
-        body: form,
-      })
+      const { results } = await readJson<Schemas['SupplierEInvoiceUploadResponseDto']>(
+        fetchWithAuth(BASE, {
+          method: 'POST',
+          body: form,
+        }),
+      )
       return results[0]
     },
     // Not awaited: the next file of the row must not wait for the lists.
@@ -112,7 +118,8 @@ export function useRecheckSupplierEInvoice() {
   const refresh = useRefreshBills()
   return useMutation({
     mutationKey: [...supplierEInvoiceKeys.all, 'recheck'],
-    mutationFn: (id: string) => readJson<SupplierEInvoiceDetail>(`/${id}/validate`, { method: 'POST' }),
+    mutationFn: (id: string) =>
+      readJson<SupplierEInvoiceDetail>(fetchWithAuth(`${BASE}/${id}/validate`, { method: 'POST' })),
     onSuccess: () => refresh(),
   })
 }
@@ -121,7 +128,8 @@ export function useCreateSupplierEInvoiceDraft() {
   const refresh = useRefreshBills()
   return useMutation({
     mutationKey: [...supplierEInvoiceKeys.all, 'create-draft'],
-    mutationFn: ({ id, ...body }: { id: string } & DraftBody) => readJson<BillReference>(`/${id}/draft`, jsonPost(body)),
+    mutationFn: ({ id, ...body }: { id: string } & DraftBody) =>
+      readJson<BillReference>(fetchWithAuth(`${BASE}/${id}/draft`, jsonPost(body))),
     onSuccess: () => void refresh(),
   })
 }
@@ -131,7 +139,7 @@ export function useAttachSupplierEInvoice() {
   return useMutation({
     mutationKey: [...supplierEInvoiceKeys.all, 'attach'],
     mutationFn: ({ id, ...body }: { id: string } & AttachBody) =>
-      readJson<BillReference>(`/${id}/attach`, jsonPost(body)),
+      readJson<BillReference>(fetchWithAuth(`${BASE}/${id}/attach`, jsonPost(body))),
     onSuccess: () => void refresh(),
   })
 }
