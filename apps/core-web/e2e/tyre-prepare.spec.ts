@@ -264,7 +264,7 @@ test.describe('Reifen vorbereiten: Zurück ins Regal (AUT-4198)', () => {
     const section = page.getByTestId('prepare-returns')
     await expect(section.getByRole('heading', { name: 'Zurück ins Regal (1)' })).toBeVisible()
     const done = section.getByRole('button', { name: 'Erledigt' })
-    expect((await done.boundingBox())?.height).toBeGreaterThanOrEqual(43.5)
+    await expect.poll(async () => Math.round((await done.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     await expectNoOverflow(page)
     await attach(page, testInfo, 'aut-4198-back-to-rack-de-375')
 
