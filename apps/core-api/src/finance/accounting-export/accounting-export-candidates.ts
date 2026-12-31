@@ -42,6 +42,7 @@ import {
   markDelivered,
   toCounterBooking,
 } from './accounting-export-delivery.js';
+import { reverseDownPaymentsAsDelivered } from './accounting-export-delivered-credits.js';
 import {
   isCreditedDownPaymentLine,
   invoiceLineGrosses,
@@ -1177,12 +1178,18 @@ export async function loadAccountingExportCandidates(
         bookings.credits.get(note.id) ?? NOTHING_BOOKED,
       ]),
   );
-  const creditCandidates = buildCreditNoteCandidates(
+  const creditCandidates = await reverseDownPaymentsAsDelivered(
+    prisma,
+    { tenantId, legalEntityId },
+    buildCreditNoteCandidates(
+      creditNotes,
+      dateFrom,
+      dateTo,
+      rules,
+      creditShares,
+    ),
     creditNotes,
-    dateFrom,
-    dateTo,
-    rules,
-    creditShares,
+    delivered,
   );
 
   const stockAdjustmentCandidates = stockAdjustments

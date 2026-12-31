@@ -106,7 +106,7 @@ function rowTaxCase(
   return { taxCase, ...(vatId ? { customerVatId: vatId.toUpperCase() } : {}) };
 }
 
-function buildBookingText(input: {
+export function buildBookingText(input: {
   documentKind: 'INVOICE' | 'CREDIT_NOTE';
   documentNumber: string;
   originalInvoiceNumber?: string;
