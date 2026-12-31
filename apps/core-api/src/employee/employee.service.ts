@@ -11,6 +11,7 @@ import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockAnnualLeaveMinutes } from '../hr/hr-leave.helpers.js';
+import { HrSiteScopeService } from '../hr/hr-site-scope.service.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import { TenantMemberService } from '../tenant-member/tenant-member.service.js';
 import {
@@ -63,6 +64,7 @@ export class EmployeeService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly scheduleService: HrWorkScheduleService,
+    private readonly siteScope: HrSiteScopeService,
     private readonly lifecycleService: EmployeeLifecycleService = new EmployeeLifecycleService(
       prisma,
     ),
@@ -80,6 +82,7 @@ export class EmployeeService {
       tenant_id: tenantId,
       ...(query.includeInactive ? {} : { is_active: true }),
       ...(query.role ? { role: query.role } : {}),
+      ...(query.ownSites ? { id: await this.siteScope.employeeFilter() } : {}),
     };
 
     const page = Math.max(1, query.page ?? 1);
@@ -237,6 +240,13 @@ export class EmployeeService {
       throw new NotFoundException(`Employee with ID ${id} not found`);
     }
     this.assertTenantAdminForHrFields(dto);
+    // The allowance is HR data of the own sites, like in the leave balance of the HR module (AUT-4928).
+    if (dto.annualLeaveMinutes !== undefined) {
+      await this.siteScope.assertEmployee(
+        id,
+        () => new NotFoundException(`Employee with ID ${id} not found`),
+      );
+    }
     await assertUserLinkable(this.prisma, tenantId, dto.userId, id);
     this.assertRestoreAllowed(existing, dto);
     this.assertLoginSyncAllowed(dto);

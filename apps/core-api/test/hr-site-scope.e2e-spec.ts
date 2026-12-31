@@ -14,7 +14,7 @@ import {
 } from './tenant-test-utils.js';
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
-type Login = 'manager' | 'accounting' | 'allSites';
+type Login = 'manager' | 'accounting' | 'sales' | 'allSites';
 
 /** One employee with an entry in every HR list. */
 interface Person {
@@ -69,11 +69,14 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
     runWithTenantContext(tenantId, work);
   const call = (login: Login, method: Method, path: string, body?: object) =>
     request(app.getHttpServer())
-      [method](`/api/hr/${path}`)
+      [method](path.startsWith('/') ? path : `/api/hr/${path}`)
       .set('Authorization', `Bearer ${tokens[login]}`)
       .send(body);
 
-  async function login(role: 'ADMIN' | 'ACCOUNTING', siteIds: string[]) {
+  async function login(
+    role: 'ADMIN' | 'ACCOUNTING' | 'SALES',
+    siteIds: string[],
+  ) {
     const uid = `e2e-hr-site-${role}-${siteIds.length}-${Date.now()}`;
     const user = await prisma.user.create({
       data: { firebaseUid: uid, email: `${uid}@test.local` },
@@ -223,6 +226,7 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
       const manager = await login('ADMIN', [mainSiteId]);
       tokens.manager = manager.token;
       tokens.accounting = (await login('ACCOUNTING', [mainSiteId])).token;
+      tokens.sales = (await login('SALES', [mainSiteId])).token;
       tokens.allSites = (await login('ADMIN', [mainSiteId, grazSiteId])).token;
       main = await person('Main', mainSiteId);
       graz = await person('Graz', grazSiteId);
@@ -252,6 +256,7 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
     'leave/pending',
     'leave/notices',
     `leave/year-end?fromYear=${fromYear}`,
+    '/api/employees?ownSites=true&limit=100',
   ];
 
   /** Which of the four employees the answer names. */
@@ -284,6 +289,19 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
     },
   );
 
+  it.each([`leave?${range}`, '/api/employees?ownSites=true&limit=100'])(
+    'sales of one site: %s leaves out the other site',
+    async (path) => {
+      await expect(named('sales', path)).resolves.toEqual(['main', 'free']);
+    },
+  );
+
+  it('the employee administration still lists every site', async () => {
+    await expect(named('manager', '/api/employees?limit=100')).resolves.toEqual(
+      ['main', 'graz', 'free', 'self'],
+    );
+  });
+
   it.each(LISTS)('manager of all sites: %s stays complete', async (path) => {
     await expect(named('allSites', path)).resolves.toEqual([
       'main',
@@ -313,7 +331,26 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
     `me/leave?year=${day.slice(0, 4)}`,
   ])('own data without access to the own site: %s', async (path) => {
     const { body } = await call('manager', 'get', path).expect(200);
-    expect(JSON.stringify(body)).toContain(self.id);
+    const text = JSON.stringify(body);
+    expect(text).toContain(self.id);
+    expect(text).not.toContain(graz.id);
+  });
+
+  it('own data is complete: both punches and both leave entries', async () => {
+    const events = await call(
+      'manager',
+      'get',
+      `me/attendance/events?${range}`,
+    ).expect(200);
+    expect(events.body).toHaveLength(2);
+    const leave = await Promise.all(
+      [...new Set([day.slice(0, 4), requestedDay.slice(0, 4)])].map((year) =>
+        call('manager', 'get', `me/leave?year=${year}`).expect(200),
+      ),
+    );
+    const text = JSON.stringify(leave.map(({ body }) => body as object));
+    expect(text).toContain(self.bookedLeaveId);
+    expect(text).toContain(self.requestedLeaveId);
   });
 
   const note = { note: 'Nachtrag' };
@@ -331,6 +368,7 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
       'get',
       (p) => `attendance/summary?employeeId=${p.id}&day=${day}`,
     ],
+    ['hints', 'get', (p) => `attendance/hints?${range}&employeeId=${p.id}`],
     [
       'leave preview',
       'get',
@@ -441,6 +479,12 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
       'patch',
       (p) => `employees/${p.id}/leave-balance`,
       () => ({ year: currentYear, carryoverMinutes: 1 }),
+    ],
+    [
+      'leave allowance in the employee administration',
+      'patch',
+      (p) => `/api/employees/${p.id}`,
+      () => ({ annualLeaveMinutes: 60 }),
     ],
     [
       'sick interruption',

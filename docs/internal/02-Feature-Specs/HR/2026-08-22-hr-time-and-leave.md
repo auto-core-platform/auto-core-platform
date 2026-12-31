@@ -158,7 +158,9 @@ These are binding for implementation unless Product Owner overrides them in revi
     - An employee without a schedule or without a site is visible to all managers. Everybody always sees their own data.
     - A caller with access to all active sites has no limit; only they still see staff of a closed site.
     - One shared check (`HrSiteScopeService`) is required in every HR service that reads or changes data of others.
-    - Not part: the employee list (`GET /api/employees`) with its remaining-leave figures.
+    - The leave calendar, time tracking and working time limits load their names with `GET /api/employees?ownSites=true`, which applies the same check.
+    - `PATCH /api/employees/:id` with `annualLeaveMinutes` answers `404` for another site; the other master data stays open.
+    - Not part: the employee administration (`GET /api/employees` without `ownSites`) still lists every site with its remaining-leave figures.
 
 ---
 

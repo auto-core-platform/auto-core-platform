@@ -9,6 +9,8 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { EmployeeService } from './employee.service.js';
+import type { HrSiteScopeService } from '../hr/hr-site-scope.service.js';
+import { allSitesScope } from '../hr/hr-site-scope.spec.support.js';
 
 const mockPrisma = {
   employee: {
@@ -84,6 +86,7 @@ const mockScheduleService = {
 
 describe('EmployeeService', () => {
   let service: EmployeeService;
+  let siteScope: HrSiteScopeService;
   const mockTenantContext = {
     getAuthenticatedUser: jest.fn(),
     getTenantId: jest.fn(),
@@ -143,11 +146,47 @@ describe('EmployeeService', () => {
     mockPrisma.leaveRequest.count.mockResolvedValue(0);
     mockPrisma.employeeLeaveBalance.count.mockResolvedValue(0);
     mockPrisma.inspectorEvidenceRevision.count.mockResolvedValue(0);
+    siteScope = allSitesScope();
     service = new EmployeeService(
       mockPrisma as unknown as PrismaService,
       mockTenantContext as unknown as TenantContextService,
       mockScheduleService as any,
+      siteScope,
     );
+  });
+
+  describe('HR data of the own sites (AUT-4928)', () => {
+    it('limits the list only on request', async () => {
+      const visible = { in: ['emp-1'] };
+      jest.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
+      mockPrisma.employee.findMany.mockResolvedValue([]);
+      mockPrisma.employee.count.mockResolvedValue(0);
+
+      await service.findAll({ ownSites: true });
+      await service.findAll({});
+
+      const [limited, all] = mockPrisma.employee.findMany.mock.calls.map(
+        ([args]) => args.where,
+      );
+      expect(limited.id).toBe(visible);
+      expect(mockPrisma.employee.count.mock.calls[0][0].where).toEqual(limited);
+      expect(all).not.toHaveProperty('id');
+    });
+
+    it('checks the site for the leave allowance, not for the name', async () => {
+      jest
+        .mocked(siteScope.assertEmployee)
+        .mockRejectedValue(new NotFoundException());
+      mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+
+      await expect(
+        service.update('emp-1', { annualLeaveMinutes: 60 }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+
+      await service.update('emp-1', { name: 'Neu' });
+      expect(mockPrisma.employee.updateMany).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('colleague view (AUT-3057)', () => {
@@ -1338,6 +1377,7 @@ describe('EmployeeService', () => {
         mockPrisma as unknown as PrismaService,
         mockTenantContext as unknown as TenantContextService,
         mockScheduleService as never,
+        siteScope,
         undefined,
         undefined,
         mockTenantMemberService as never,

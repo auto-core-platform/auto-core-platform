@@ -163,6 +163,7 @@ export class HrAttendanceRulesService {
         select: { id: true },
       });
       if (!found) throw employeeNotFound(query.employeeId);
+      await this.siteScope.assertEmployee(query.employeeId, employeeNotFound);
     }
     const rows = await this.computeHints(
       tenantId,

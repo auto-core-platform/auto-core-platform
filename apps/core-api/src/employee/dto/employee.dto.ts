@@ -322,6 +322,15 @@ export class ListEmployeesQueryDto {
   @IsBoolean()
   includeInactive?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Only employees whose HR data the caller may see: those of the own sites, without a site, and the caller',
+  })
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalBoolean(value as unknown))
+  @IsBoolean()
+  ownSites?: boolean;
+
   @ApiPropertyOptional({ description: 'Page number (1-based)', minimum: 1 })
   @IsOptional()
   @Transform(({ value }) => parseOptionalNumber(value as unknown))

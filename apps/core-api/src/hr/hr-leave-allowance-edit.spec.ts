@@ -159,6 +159,7 @@ function setup(input: {
     prisma as never,
     tenantContext as never,
     {} as never,
+    allSitesScope(),
   );
   const leave = new HrLeaveService(
     prisma as never,
