@@ -46,6 +46,7 @@
     "PAUSED": "Paused",
     "PARTIAL": "Partial",
     "COMPLETED": "Completed",
+    "DELIVERED": "Delivered",
     "DONE": "Done",
     "INVOICED": "Invoiced",
     "FINALIZED": "Finalized",

@@ -43,6 +43,7 @@ const order = (overrides: Record<string, unknown> = {}) => ({
   show_parts_discount: null,
   loaner_fee_booking: null,
   invoice: null,
+  delivery: null,
   // Present on the record; no document may print it.
   notes: INTERNAL_NOTE,
   customer: {
@@ -270,6 +271,70 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     expect(text).not.toContain('Montage');
     expect(text).not.toContain('€');
     expect(findStock).not.toHaveBeenCalled();
+  });
+
+  describe('of a handed over order (AUT-4530)', () => {
+    const delivery = {
+      delivery_number: 'LS-2026-000123',
+      delivery_date: new Date('2026-12-31T00:00:00.000Z'),
+      picked_up_by: 'Eva Abholer',
+      lines: [
+        {
+          part_number: 'BB-100',
+          description: 'Bremsbelag wie übergeben',
+          quantity: d(4),
+          unit: 'pcs',
+        },
+        {
+          part_number: null,
+          description: 'Montage',
+          quantity: d(1),
+          unit: null,
+        },
+      ],
+    };
+
+    // Later steps change the status; the note stays printable.
+    it.each(['DELIVERED', 'INVOICED', 'CANCELLED'])(
+      'prints the numbered note with every frozen line and no price while %s',
+      async (status) => {
+        const { service, findFirst } = setup(order({ status, delivery }));
+        const { filename, pdf } = await service.render(
+          'order-1',
+          'delivery-note',
+        );
+        const text = await textOf(pdf);
+
+        expect(filename).toBe('delivery-note-LS-2026-000123.pdf');
+        expect(text).toContain('Lieferschein LS-2026-000123');
+        expect(text).toContain('SO-2026-0149');
+        expect(text).toContain('31.12.2026');
+        expect(text).toContain('Eva Abholer');
+        expect(text).toContain('Bremsbelag wie übergeben');
+        expect(text).toContain('4 Stk');
+        expect(text).toContain('Montage');
+        expect(text).not.toContain('Bremsbelag vorne');
+        expect(text).not.toContain('€');
+        const [[args]] = findFirst.mock.calls as unknown as [
+          [{ select: { delivery: { select: { lines: object } } } }],
+        ];
+        expect(JSON.stringify(args.select.delivery.select.lines)).not.toMatch(
+          /price|amount|discount/,
+        );
+      },
+    );
+
+    it.each(['pick-list', 'order-confirmation'] as const)(
+      'refuses the %s',
+      async (kind) => {
+        const error = await setup(order({ status: 'DELIVERED', delivery }))
+          .service.render('order-1', kind)
+          .catch((e: unknown) => e);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: 'SALES_ORDER_ALREADY_DELIVERED',
+        });
+      },
+    );
   });
 
   it('prints the order confirmation with line discount, net, VAT and total', async () => {

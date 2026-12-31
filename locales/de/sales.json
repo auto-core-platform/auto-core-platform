@@ -32,6 +32,18 @@
         "retry": "Erneut laden",
         "more": "+ {{count}} weitere"
       },
+      "delivered": {
+        "title": "Geliefert, nicht abgerechnet ({{count}})",
+        "regionLabel": "Lieferungen ohne Rechnung",
+        "month": "Monat {{month}}",
+        "monthFinished": "Monat abgeschlossen",
+        "deliveries_one": "{{count}} Lieferung",
+        "deliveries_other": "{{count}} Lieferungen",
+        "age_one": "seit {{count}} Tag",
+        "age_other": "seit {{count}} Tagen",
+        "net": "Netto {{amount}}",
+        "gross": "Brutto {{amount}}"
+      },
       "quickFilters": {
         "label": "Statusfilter",
         "draft": "Entwürfe",
@@ -407,6 +419,30 @@
         "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
         "cardTitle": "Stornogrund"
       },
+      "handOver": {
+        "action": "Übergeben",
+        "title": "Auftrag {{orderNumber}} übergeben",
+        "hintLabel": "Folgen der Übergabe",
+        "effect": "Es entsteht ein Lieferschein und der Bestand wird ausgebucht. Danach lassen sich nur noch die Notizen ändern. Die Rechnung folgt als Sammelrechnung.",
+        "lines": "Positionen",
+        "date": "Lieferdatum: {{date}}",
+        "pickedUpBy": "Abgeholt von",
+        "onlyInStock": "Nur übergeben, was auf Lager ist",
+        "onlyInStockHintLabel": "Was passiert mit dem Rest?",
+        "onlyInStockHint": "Der Rest kommt in einen Folgeauftrag.",
+        "changed": "Der Auftrag wurde geändert. Bitte die Positionen prüfen.",
+        "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann übergeben",
+        "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht übergeben werden.",
+        "back": "Abbrechen",
+        "submit": "Übergeben",
+        "done": "Übergeben mit Lieferschein {{number}}",
+        "printFailed": "Übergabe ist gebucht, aber der Lieferschein konnte nicht geladen werden. Bitte über „Belege“ drucken."
+      },
+      "deliveryCard": {
+        "title": "Lieferschein",
+        "date": "Geliefert am {{date}}",
+        "pickedUpBy": "Abgeholt von {{name}}"
+      },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
       "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
@@ -505,11 +541,13 @@
           "draftElsewhere": "Rechnungsentwurf liegt bei der Buchhaltung",
           "paymentOpen": "Zahlung ist offen",
           "settled": "Nichts mehr offen",
+          "delivered": "Übergeben, Sammelrechnung folgt",
           "ordered": "Teile sind bestellt"
         }
       },
       "lockedDraftTitle": "Rechnungsentwurf vorhanden",
       "lockedDraftHint": "Solange der Rechnungsentwurf besteht, sind die Positionen hier gesperrt.",
+      "lockedDeliveredHint": "Der Auftrag ist übergeben. Positionen sind nicht mehr änderbar, die Notizen schon.",
       "checkout": {
         "action": "Kassieren",
         "reason": {

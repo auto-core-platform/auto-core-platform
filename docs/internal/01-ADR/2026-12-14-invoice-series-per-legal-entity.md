@@ -35,4 +35,5 @@ A tenant (dealer group) can hold several legal entities (GmbHs). The invoice pre
 
 - Each GmbH gets a gap-free series; a lock date set for one GmbH no longer blocks the other.
 - Other number circles in `finance_settings` (SO, WO, VP, VS, TR) stay tenant-wide (see AUT-1631); out of scope.
+- The delivery notes of the counter handover (AUT-4530) follow the same rule: prefix `LS-{YYYY}-` (`LS2-`, `LS3-` for further entities) in `legal_entity_finance_settings`, counter per legal entity and year in `sales_delivery_sequences`.
 - Callers that only know the tenant (no site, no document) fall back to the primary entity's mirrored lock date.

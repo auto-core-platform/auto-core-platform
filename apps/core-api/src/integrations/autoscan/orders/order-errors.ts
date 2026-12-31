@@ -26,6 +26,7 @@ export const ORDER_REFUSALS = {
   SALES_CANCELLED: ['A20712', 'The sales order is cancelled.'],
   SALES_DRAFT: ['A20714', 'The sales order is still a draft.'],
   SALES_INVOICED: ['A20715', 'The sales order is already invoiced.'],
+  SALES_DELIVERED: ['A20716', 'The sales order is already handed over.'],
   CREDIT_LIMIT: [
     'A20713',
     'Credit limit exceeded. Complete the order in the web app.',

@@ -1,9 +1,10 @@
 import { ConflictException } from '@nestjs/common';
-import { Prisma, type InvoiceItem } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 import {
   quantityLeftForAllocation,
   type SalesPickPlan,
+  type SaleStockLine,
 } from './invoice-sales-picks.helpers.js';
 
 /**
@@ -14,7 +15,7 @@ import {
 export async function salesStockInsufficientError(params: {
   tx: Prisma.TransactionClient;
   tenantId: string;
-  invoiceItems: InvoiceItem[];
+  invoiceItems: SaleStockLine[];
   /** Index of the line whose allocation ran out of stock. */
   failedIndex: number;
   /** What that line still lacks. */

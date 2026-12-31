@@ -1,10 +1,23 @@
+import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
-import { Prisma, TransactionType } from '@prisma/client';
+import { Prisma, TransactionType, type InvoiceItem } from '@prisma/client';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type { StockMoveService } from '../../inventory/stock-move.service.js';
 import { openPickQuantity } from '../sales-order/sales-pick.helpers.js';
 
 import Decimal = Prisma.Decimal;
+
+/** A line whose goods leave the stock: of an invoice or of a delivery (AUT-4530). */
+export type SaleStockLine = Pick<
+  InvoiceItem,
+  'id' | 'catalog_item_id' | 'quantity' | 'description'
+>;
+
+/** A stock booking of the sale, not stored yet, and the line it belongs to. */
+export interface SaleIssue {
+  itemId: string;
+  row: Prisma.InventoryTransactionCreateManyInput & { id: string };
+}
 
 export interface OpenSalesPick {
   id: string;
@@ -16,6 +29,8 @@ export interface OpenSalesPick {
 }
 
 export interface PickConsumption {
+  /** Line that takes the pick; picks are shared per article, so it cannot be derived later. */
+  itemId: string;
   pick: OpenSalesPick;
   quantity: Prisma.Decimal;
 }
@@ -66,8 +81,8 @@ function takeFromPicks(
   poolByPickId: Map<string, Prisma.Decimal>,
   catalogItemId: string,
   wanted: Prisma.Decimal,
-): PickConsumption[] {
-  const taken: PickConsumption[] = [];
+): Omit<PickConsumption, 'itemId'>[] {
+  const taken: Omit<PickConsumption, 'itemId'>[] = [];
   let remaining = wanted;
   for (const pick of picks) {
     const left = poolByPickId.get(pick.id) ?? new Decimal(0);
@@ -101,7 +116,7 @@ export function planSalesPickConsumption(
       item.catalog_item_id ?? '',
       wanted,
     );
-    consumptions.push(...taken);
+    consumptions.push(...taken.map((entry) => ({ ...entry, itemId: item.id })));
     remainingByItemId.set(
       item.id,
       taken.reduce((rest, entry) => rest.sub(entry.quantity), wanted),
@@ -124,16 +139,20 @@ export function buildPickSaleIssues(
     invoiceNumber: string;
     createdByUserId: string | null;
   },
-): Prisma.InventoryTransactionCreateManyInput[] {
-  return (plan?.consumptions ?? []).map(({ pick, quantity }) => ({
-    tenant_id: context.tenantId,
-    site_id: pick.site_id,
-    item_id: pick.catalog_item_id,
-    location_id: pick.pick_location_id,
-    quantity: quantity.negated(),
-    type: TransactionType.SALE_ISSUE,
-    reference_id: context.invoiceNumber,
-    created_by_user_id: context.createdByUserId,
+): SaleIssue[] {
+  return (plan?.consumptions ?? []).map(({ itemId, pick, quantity }) => ({
+    itemId,
+    row: {
+      id: randomUUID(),
+      tenant_id: context.tenantId,
+      site_id: pick.site_id,
+      item_id: pick.catalog_item_id,
+      location_id: pick.pick_location_id,
+      quantity: quantity.negated(),
+      type: TransactionType.SALE_ISSUE,
+      reference_id: context.invoiceNumber,
+      created_by_user_id: context.createdByUserId,
+    },
   }));
 }
 

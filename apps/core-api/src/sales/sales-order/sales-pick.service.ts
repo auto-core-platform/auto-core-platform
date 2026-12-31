@@ -34,6 +34,7 @@ import {
   planPickAllocation,
 } from './sales-pick.helpers.js';
 import {
+  assertNotDelivered,
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
   SALES_ORDER_CLOSED_STATUSES,
@@ -293,7 +294,7 @@ export class SalesPickService {
 
   /**
    * AUT-4512: sets freshly received goods aside for the counter order they were bought for, in the receipt's
-   * transaction. A cancelled or invoiced order takes nothing (a draft invoice does not count); more than the line needs stays free.
+   * transaction. A cancelled, handed over or invoiced order takes nothing (a draft invoice does not count); more than the line needs stays free.
    */
   async reserveReceivedInTx(
     tx: Prisma.TransactionClient,
@@ -323,7 +324,11 @@ export class SalesPickService {
           site_id: scope.siteId,
           ...NOT_YET_ISSUED,
           status: {
-            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
+            notIn: [
+              ...SALES_ORDER_CLOSED_STATUSES,
+              SalesOrderStatus.QUOTE,
+              SalesOrderStatus.DELIVERED,
+            ],
           },
         },
       },
@@ -449,6 +454,17 @@ export class SalesPickService {
       });
       if (!order) throw new NotFoundException('Sales order not found');
       await lockOrderForStock(tx, scope.tenantId, order.id);
+      // Read under the lock: a handover may have finished while this request waited.
+      const locked = await tx.salesOrder.findFirst({
+        where: {
+          id: order.id,
+          tenant_id: scope.tenantId,
+          site_id: { in: authorizedSiteIds },
+        },
+        select: { status: true },
+      });
+      if (!locked) throw new NotFoundException('Sales order not found');
+      assertNotDelivered(locked.status);
       const lines = await tx.salesOrderItem.findMany({
         where: {
           sales_order_id: order.id,
@@ -550,6 +566,7 @@ export class SalesPickService {
       });
     }
     assertNotSalesQuote(order.status);
+    assertNotDelivered(order.status);
     // Picking stays open until the invoice is issued; a draft does not count (AUT-3372).
     if (
       order.status === SalesOrderStatus.INVOICED ||

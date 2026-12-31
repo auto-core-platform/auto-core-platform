@@ -662,6 +662,7 @@ const CLOSED_SALES: ReadonlySet<SalesOrderStatus> = new Set([
   SalesOrderStatus.INVOICED,
   SalesOrderStatus.CANCELLED,
   SalesOrderStatus.COMPLETED,
+  SalesOrderStatus.DELIVERED,
 ]);
 
 /** The counter line the replaced units are sold on, with how many of them move; null when none do. */
@@ -743,19 +744,38 @@ async function sellNewPart(
   return { id: created.id, total };
 }
 
+/** The counter line as it is now that its order is locked: a handover may have finished meanwhile (AUT-4530). */
+async function readLockedCounterLine(params: DemandParams, line: ReplacedLine) {
+  const fresh = await params.tx.salesOrderItem.findFirst({
+    // By the line itself: the supplier line may already have lost its link.
+    where: {
+      id: line.item.sales_order_item!.id,
+      tenant_id: params.tenantId,
+    },
+    ...DEMAND_ITEM_INCLUDE.sales_order_item,
+  });
+  return movableCounterLine({
+    ...line,
+    item: { ...line.item, sales_order_item: fresh },
+  });
+}
+
 /** Counter line: the new parts are sold on it (or next to it when only part of its units are replaced). */
 async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
-  const movable = movableCounterLine(line);
+  const planned = movableCounterLine(line);
+  if (!planned) return;
+  await lockOrderForStock(
+    params.tx,
+    params.tenantId,
+    planned.source.sales_order.id,
+    params.parts.map((part) => part.article.id),
+  );
+  const movable = await readLockedCounterLine(params, line);
+  // Closed meanwhile: the new part is ordered for stock and the customer order stays as it is.
   if (!movable) return;
   const { source, moved } = movable;
   const order = source.sales_order;
   // AUT-3363: the old article is freed before its line changes.
-  await lockOrderForStock(
-    params.tx,
-    params.tenantId,
-    order.id,
-    params.parts.map((part) => part.article.id),
-  );
   await releaseOrderReservations(params.tx, params.tenantId, order.id);
   const quantities = params.parts.map((part) =>
     shareOfQuantity(part.quantity, moved, line.units),

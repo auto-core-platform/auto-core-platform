@@ -3,6 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { OPERATION_TABLE } from '../../permissions/operation-table.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
+import { SalesDeliveryController } from '../delivery/sales-delivery.controller.js';
 import { SalesOrderController } from './sales-order.controller.js';
 import { SalesOrderDocumentController } from './sales-order-document.controller.js';
 
@@ -153,6 +154,32 @@ describe('SalesOrderController permissions (AUT-1614)', () => {
       for (const route of [...WRITES, ...READS]) {
         await expect(canActivate(role, route)).resolves.toBe(true);
       }
+    },
+  );
+});
+
+describe('SalesDeliveryController permissions (AUT-4530)', () => {
+  const HAND_OVER: Route = {
+    handler: 'handOver',
+    method: 'POST',
+    path: '/api/sales-orders/o1/hand-over',
+  };
+
+  it.each(['OWNER', 'ADMIN', 'SALES'])(
+    'allows %s to hand an order over',
+    async (role) => {
+      await expect(
+        canActivate(role, HAND_OVER, SalesDeliveryController),
+      ).resolves.toBe(true);
+    },
+  );
+
+  it.each(['ACCOUNTING', 'TECH', 'DEMO'])(
+    'denies %s the handover with 403',
+    async (role) => {
+      await expect(
+        canActivate(role, HAND_OVER, SalesDeliveryController),
+      ).rejects.toThrow(ForbiddenException);
     },
   );
 });

@@ -56,7 +56,11 @@ export class BankDownPaymentService {
           // AUT-3337: the down payment invoice goes to the payer, so the order is theirs.
           ...ordersPaidByWhere(customerId),
           status: {
-            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
+            notIn: [
+              ...SALES_ORDER_CLOSED_STATUSES,
+              SalesOrderStatus.QUOTE,
+              SalesOrderStatus.DELIVERED,
+            ],
           },
         },
         select: { id: true, order_number: true },

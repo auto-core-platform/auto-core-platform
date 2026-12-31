@@ -318,6 +318,26 @@ describe('Customer payment mode and credit limit (e2e, AUT-4520)', () => {
     });
   });
 
+  it('WHEN an order is delivered but not invoiced THEN it still counts (AUT-4530)', async () => {
+    const id = await newCustomer({
+      payment_mode: 'ON_ACCOUNT',
+      credit_limit: 300,
+    });
+    await prisma.salesOrder.update({
+      where: { id: await createOrder(id, 200) },
+      data: { status: 'DELIVERED' },
+      select: { id: true },
+    });
+
+    const warned = await patchOrder(await createOrder(id, 100), {
+      status: 'CONFIRMED',
+    }).expect(409);
+    expect(warned.body).toMatchObject({
+      code: 'CUSTOMER_CREDIT_LIMIT_EXCEEDED',
+      params: { limit: '300.00', used: '240.00', documentAmount: '120.00' },
+    });
+  });
+
   it('WHEN a draft order above the limit is invoiced directly THEN it needs a reason, which is logged', async () => {
     const id = await newCustomer({
       payment_mode: 'ON_ACCOUNT',

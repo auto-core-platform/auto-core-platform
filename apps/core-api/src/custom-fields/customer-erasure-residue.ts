@@ -112,6 +112,23 @@ export async function anonymizeVehicleOrderTexts(
   });
 }
 
+/** AUT-4530: who picked the parts up is a name; the rest of the delivery is a business record and stays. */
+export async function anonymizeSalesDeliveries(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.salesDelivery.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      picked_up_by: { not: null },
+    },
+    data: { picked_up_by: null },
+  });
+}
+
 /** Removes name, e-mail, phone, free text and OTP hash of the customer's booking requests. */
 export async function anonymizeBookingRequests(
   tx: Prisma.TransactionClient,

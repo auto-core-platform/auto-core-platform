@@ -27,6 +27,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'PickerlContactLog',
   'CustomerCollectionContact',
   'RegistrationDocumentIntake',
+  'SalesDelivery',
   'SalesOrder',
   'SignatureRequest',
   'StaffTask',
@@ -146,6 +147,14 @@ export async function moveCustomerRecords(
   await tx.salesOrder.updateMany({
     where: { tenant_id: tenantId, bill_to_customer_id: sourceId },
     data: { bill_to_customer_id: targetId },
+  });
+  // AUT-4530: every delivery, billed or not: the source record is deleted.
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.salesDelivery.updateMany({ where, data });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.salesDelivery.updateMany({
+    where: { tenant_id: tenantId, recipient_customer_id: sourceId },
+    data: { recipient_customer_id: targetId },
   });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.workshopOrder.updateMany({ where, data });

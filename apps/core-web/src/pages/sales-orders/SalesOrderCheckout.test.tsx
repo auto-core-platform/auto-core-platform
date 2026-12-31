@@ -16,6 +16,7 @@ import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
 import { SalesOrderLiveTotals, useSalesOrderMainAction } from './SalesOrderTotalsBar'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
+import { useSalesOrderHandOver } from './useSalesOrderHandOver'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' | 'ACCOUNTING' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
@@ -136,11 +137,12 @@ function Palette() {
 /** Frame and dialog as the page puts them together; without "Kassieren" the next step is `step`. */
 function Page({ order, step }: { order: SalesOrder; step: SalesOrderMainActionKind }) {
   const checkout = useSalesOrderCheckout(order, false)
+  const handOver = useSalesOrderHandOver(order, false)
   const next = withCheckout({ main: step, beside: null, reason: null }, checkout)
   const invoicing = { onCreateInvoice: vi.fn(), onCreatePartialInvoice: vi.fn(), pending: false }
-  const { actions } = useSalesOrderSteps(order, { next, checkout, editorBlocked: false, busy: false, advancing: false, ...invoicing })
+  const { actions } = useSalesOrderSteps(order, { next, checkout, handOver, editorBlocked: false, busy: false, advancing: false, ...invoicing })
   const mainAction = useSalesOrderMainAction(order, {
-    next, checkout, ...invoicing, supply: { kind: 'available' }, preparedOrderId: null,
+    next, checkout, handOver, ...invoicing, supply: { kind: 'available' }, preparedOrderId: null,
     openDownPaymentId: null, confirming: false, linesBlock: null, onOrderParts: vi.fn(), onConfirmAndOrder: vi.fn(),
   })
   return (

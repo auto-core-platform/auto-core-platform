@@ -6176,7 +6176,19 @@
       "public": true,
       "params": []
     },
+    "SALES_ORDER_ALREADY_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_HANDOVER_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_HANDOVER_NOT_POSSIBLE": {
       "public": true,
       "params": []
     },

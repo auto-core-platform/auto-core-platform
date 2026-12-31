@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) and slice 2 (handover with delivery note, list of unbilled deliveries) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -265,7 +265,9 @@ Each slice can be merged alone. The platform flag for this feature stays off unt
 | 8 | Credit limit, rule "only auf Rechnung", month-end checklist | 2, AUT-4520, AUT-370 |
 | 9 | Structured e-invoice for this origin | 4 and the structured invoice writer of [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md); needed before use in Germany |
 
-- The credit limit warning and the rule "only auf Rechnung" come with slice 8. Handover works without them until then.
+- The credit limit warning at the handover and the rule "only auf Rechnung" come with slice 8. Handover works without them until then. A delivered order already counts in the used amount since slice 2.
+- Slice 4: the stock bookings of a handover carry the delivery number, not the invoice number. The gross profit report (`loadSaleCosts` in `gross-profit.loader.ts`) finds the cost by invoice number, so it needs the way over the delivery lines.
+- Before the flag goes on for a company: the list of unbilled deliveries loads all lines of all unbilled deliveries. Sum them in the database, or load them only when the tab is open.
 - The feature is not switched on for a German company before slices 7 and 9 are done.
 - Slice 9 gets its own issue. AUT-4297 covers the workshop collective invoice and requires AUT-652.
 

@@ -21,6 +21,7 @@ import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import type { SalesOrderMainAction } from './sales-order-main-action'
 import { SalesOrderScannerCode } from './SalesOrderScannerCode'
 import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
+import type { SalesOrderHandOverStep } from './useSalesOrderHandOver'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 import { useSalesQuoteSteps } from './use-sales-quote-steps'
 import { useSalesOrderCancel } from './useSalesOrderCancel'
@@ -33,6 +34,7 @@ type Situation = {
   /** What the bar at the end of the page offers already. */
   next: SalesOrderMainAction
   checkout: SalesOrderCheckoutStep
+  handOver: SalesOrderHandOverStep
   /** The lines are being saved or are not valid: nothing is billed from this state. */
   pending: boolean
   /** A step of the order is running, here or in the bar: no other one starts. */
@@ -60,6 +62,13 @@ function checkoutEntry({ next, checkout, pending }: Situation): PageAction[] {
   if (next.beside !== 'checkout') return []
   const disabled = pending || checkout.reason !== null
   return menuEntry(checkout.action, checkout.record, checkout.context, checkout.access, { disabled }).map((entry) => ({ ...entry, place: 'beside', reason: checkout.reason, note: checkout.reason }))
+}
+
+/** "Übergeben" in "⋯" while another step is the main one. The page offers it in Cmd+K itself (`useSalesOrderHandOver`). */
+function handOverEntry({ next, handOver, pending, busy }: Situation): PageAction[] {
+  if (next.main === 'handOver') return []
+  const disabled = pending || busy || handOver.opening
+  return menuEntry(handOver.action, handOver.record, handOver.context, handOver.access, { disabled }).map((entry) => ({ ...entry, place: 'more' }))
 }
 
 /** Scanners read umlauts differently, so only a plain number gets a code; a quote has nothing to scan yet. */
@@ -124,7 +133,7 @@ export function useSalesOrderSteps(order: SalesOrder, situation: Situation) {
   const quoteActions = useSalesQuoteSteps(order, situation.editorBlocked)
 
   return {
-    actions: [...billingActions, ...checkoutEntry(situation), ...advanceBeside, ...otherActions, ...quoteActions],
+    actions: [...billingActions, ...checkoutEntry(situation), ...handOverEntry(situation), ...advanceBeside, ...otherActions, ...quoteActions],
     documentsExtra: scannerCode(order),
     dialog: cancel.dialog,
   }

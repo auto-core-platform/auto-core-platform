@@ -147,7 +147,8 @@ export function createFinanceFakeTx(options: {
             const clash = entitySettings.rows.some(
               (row) =>
                 row.legal_entity_id === item.legal_entity_id ||
-                row.invoice_prefix === item.invoice_prefix,
+                row.invoice_prefix === item.invoice_prefix ||
+                row.delivery_note_prefix === item.delivery_note_prefix,
             );
             if (!clash) {
               entitySettings.rows.push({ id: nextId('les'), ...item });

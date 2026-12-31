@@ -26,10 +26,12 @@ const ISSUED_INVOICES: InvoiceStatus[] = [
   InvoiceStatus.PAID,
 ];
 
+/** A delivered order (AUT-4530) stays in the used amount until its invoice is issued. */
 const CONFIRMED_SALES_ORDERS: SalesOrderStatus[] = [
   SalesOrderStatus.CONFIRMED,
   SalesOrderStatus.IN_PROGRESS,
   SalesOrderStatus.COMPLETED,
+  SalesOrderStatus.DELIVERED,
 ];
 
 /** A booked appointment (SCHEDULED) is not yet an order the customer owes money for. */
@@ -139,8 +141,7 @@ async function openWorkshopOrders(
 
 /**
  * AUT-4520: the one place the used amount of a credit limit is calculated, gross and over all sites of the
- * company: open invoices plus confirmed orders not yet invoiced, of the payer. AUT-4538 adds "delivered and not
- * invoiced" here.
+ * company: open invoices plus confirmed or delivered orders not yet invoiced, of the payer.
  */
 export async function loadCreditUsedAmount(
   db: Prisma.TransactionClient,

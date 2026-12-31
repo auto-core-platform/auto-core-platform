@@ -29,7 +29,10 @@ import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
 import { buildInvoiceDueDate } from './invoice-line-items.helpers.js';
 import { ensureSalesOrderInvoiceable } from './invoice-sales-order-transition.helpers.js';
 import { syncOrderReservations } from './sales-order-reservation.helpers.js';
-import { orderIsCancelled } from './sales-order-cancel.helpers.js';
+import {
+  assertNotDelivered,
+  orderIsCancelled,
+} from './sales-order-cancel.helpers.js';
 import { assertNotSalesQuote } from './sales-quote.helpers.js';
 import { loanerFeeGrossUnitPrices } from './sales-order-loaner-fee.helpers.js';
 
@@ -89,7 +92,7 @@ export function salesOrderBilledLines(
 }
 
 /** Catalog group, else the default of the line's kind (labor, AUT-4369) or for manual lines. */
-function salesOrderLineRevenueGroup(
+export function salesOrderLineRevenueGroup(
   item: Pick<SalesOrderItem, 'catalog_item_id' | 'is_labor'>,
   catalogGroups: ReadonlyMap<string, RevenueGroupRef>,
   defaults: DefaultRevenueGroups,
@@ -173,6 +176,7 @@ export async function createDraftInvoiceFromOrder(
   if (!order) {
     throw new NotFoundException('Sales order not found');
   }
+  assertNotDelivered(order.status);
   if (order.invoice) {
     throw orderAlreadyHasInvoice(order.invoice.id);
   }

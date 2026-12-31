@@ -237,6 +237,7 @@ export class PartSupplyService {
     // A quote has no parts on order either (AUT-3370).
     const closed =
       order.status === SalesOrderStatus.INVOICED ||
+      order.status === SalesOrderStatus.DELIVERED ||
       order.status === SalesOrderStatus.CANCELLED ||
       isSalesQuote(order.status);
     const lines = closed

@@ -21,7 +21,7 @@ export const RESERVING_SALES_ORDER_STATUSES: ReadonlySet<SalesOrderStatus> =
   ]);
 
 /** Order rows in id order: the first lock of every change to an order's stock. It leaves `updatedAt` as is. */
-async function lockOrderRows(
+export async function lockOrderRows(
   tx: Prisma.TransactionClient,
   tenantId: string,
   orderIds: readonly string[],

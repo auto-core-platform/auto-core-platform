@@ -32,6 +32,7 @@ export const statusClassMap: Record<string, string> = {
   COMPLETED: SUCCESS,
   DONE: SUCCESS,
   INVOICED: INFO,
+  DELIVERED: INFO,
   FINALIZED: INFO,
   ISSUED: INFO,
   POSTED: INFO,

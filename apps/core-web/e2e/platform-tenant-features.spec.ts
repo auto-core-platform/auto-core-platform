@@ -32,7 +32,7 @@ for (const viewport of [
   test.describe(`Platform tenant features (${viewport.label})`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    test("shows both switches and enables custom fields after confirmation, for this tenant only", async ({ page }, testInfo) => {
+    test("shows all switches and enables custom fields after confirmation, for this tenant only", async ({ page }, testInfo) => {
       const tenant = targetTenant();
       const other = otherTenant();
       const problems = watchForErrors(page);
@@ -44,6 +44,7 @@ for (const viewport of [
       const apiWrite = section.getByRole("checkbox", { name: F.publicApiWriteEnabled.label });
       await expect(customFields).not.toBeChecked();
       await expect(apiWrite).toBeChecked();
+      await expect(section.getByRole("checkbox", { name: F.counterCollectiveBillingEnabled.label })).not.toBeChecked();
       await section.scrollIntoViewIfNeeded();
       await shot(page, testInfo, `tenant-features-section-de-${viewport.label}`);
 

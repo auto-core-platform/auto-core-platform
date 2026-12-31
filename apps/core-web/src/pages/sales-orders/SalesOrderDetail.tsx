@@ -28,6 +28,7 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { hasInvoiceBalance } from '@/pages/sales/invoice-balance-display'
 import {
+  SalesOrderDeliveryCard,
   SalesOrderItemsCard,
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
@@ -37,6 +38,7 @@ import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMa
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
+import { SalesOrderHandOverDialog } from './SalesOrderHandOverDialog'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
 import { useSalesOrderNotices } from './use-sales-order-notices'
@@ -49,6 +51,7 @@ import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderHandOver } from './useSalesOrderHandOver'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderSupply, type SalesOrderSupply } from './useSalesOrderSupply'
 
@@ -133,6 +136,7 @@ function useMainAction(
     loading: openDownPayment.loading || ordering.loading,
     downPaymentOpen: openDownPayment.invoiceId !== null,
     supply: supply.supply.kind,
+    handoverOffered: order.handover_offered === true,
     anyInStock: supply.anyInStock,
     orderable: ordering.lines.length > 0,
     may: {
@@ -206,12 +210,13 @@ function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIs
   const isQuote = isSalesQuoteStatus(order.status)
   return [
     isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />,
+    order.delivery ? <SalesOrderDeliveryCard delivery={order.delivery} /> : null,
     order.invoice ? <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} /> : null,
     isQuote ? null : (
       <DownPaymentsCard
         compact
         source={{ salesOrderId: order.id }}
-        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+        canRequest={!['INVOICED', 'DELIVERED', 'CANCELLED'].includes(order.status)}
       />
     ),
     <SalesOrderLinkedOrdersCard order={order} />,
@@ -238,9 +243,13 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
 
+  const running = busy || confirmAndOrder.running
+  const handOver = useSalesOrderHandOver(order, pending || running)
+
   const mainAction = useSalesOrderMainAction(order, {
     next,
     checkout,
+    handOver,
     supply: supply.supply,
     preparedOrderId: supply.preparedOrderId,
     openDownPaymentId,
@@ -256,8 +265,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { dialog, ...steps } = useSalesOrderSteps(order, {
     next,
     checkout,
+    handOver,
     pending,
-    busy: busy || confirmAndOrder.running,
+    busy: running,
     advancing,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
@@ -290,6 +300,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       </RecordPage>
       <CounterOrderDialog lines={ordering.lines} open={ordering.open} onOpenChange={ordering.setOpen} />
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />
+      <SalesOrderHandOverDialog handOver={handOver} />
       {dialog}
     </SalesOrderSupplyContext.Provider>
   )

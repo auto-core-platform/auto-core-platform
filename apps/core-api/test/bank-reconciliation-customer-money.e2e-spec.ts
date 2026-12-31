@@ -353,6 +353,14 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
       `/bank-reconciliation/transactions/${transfer.id}/down-payment`,
     ).send({ expectedVersion: transfer.version, salesOrderId });
 
+  const offeredTo = async (customerId: string) =>
+    (
+      await call(
+        'get',
+        `/bank-reconciliation/customers/${customerId}/orders`,
+      ).expect(200)
+    ).body.items.map((item: { id: string }) => item.id);
+
   it('WHEN a sales order has another invoice recipient THEN only the recipient is offered it', async () => {
     const payer = await createCompanyPayer(
       suite.tenantPrisma,
@@ -363,15 +371,21 @@ describe('Bank reconciliation money without invoice (AUT-2925, e2e)', () => {
     await call('patch', `/sales-orders/${orderId}`, suite.authToken)
       .send({ billToCustomerId: payer.id })
       .expect(200);
-    const offeredTo = async (customerId: string) =>
-      (
-        await call(
-          'get',
-          `/bank-reconciliation/customers/${customerId}/orders`,
-        ).expect(200)
-      ).body.items.map((item: { id: string }) => item.id);
 
     expect(await offeredTo(payer.id)).toContain(orderId);
+    expect(await offeredTo(suite.customerId)).not.toContain(orderId);
+  });
+
+  it('WHEN a sales order is handed over THEN it is no longer offered for a down payment (AUT-4530)', async () => {
+    const orderId = await salesOrder();
+    expect(await offeredTo(suite.customerId)).toContain(orderId);
+
+    await suite.tenantPrisma.salesOrder.update({
+      where: { id: orderId },
+      data: { status: 'DELIVERED' },
+      select: { id: true },
+    });
+
     expect(await offeredTo(suite.customerId)).not.toContain(orderId);
   });
 

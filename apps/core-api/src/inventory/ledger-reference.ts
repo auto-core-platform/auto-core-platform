@@ -13,6 +13,7 @@ export type LedgerReferenceKind =
   | 'INVOICE'
   | 'CREDIT_NOTE'
   | 'DELIVERY_NOTE'
+  | 'SALES_DELIVERY'
   | 'WORK_ORDER'
   | 'OTHER';
 
@@ -37,6 +38,8 @@ export type LedgerReferenceLookups = {
   inventoryCounts: ReadonlyMap<string, string>;
   invoices: ReadonlyMap<string, string>;
   creditNotes: ReadonlyMap<string, string>;
+  /** Own delivery note number to its sales order: a delivery has no page (AUT-4530). */
+  salesDeliveries: ReadonlyMap<string, string>;
 };
 
 const FIXED_KINDS: Record<string, LedgerReferenceKind> = {
@@ -91,6 +94,12 @@ function classifyByNumber(
   ref: string,
   lookups: LedgerReferenceLookups,
 ): LedgerReference | null {
+  // Only our own handover issues parts under this number; a typed supplier paper stays DELIVERY_NOTE.
+  const salesOrderId =
+    row.type === 'SALE_ISSUE' ? lookups.salesDeliveries.get(ref) : undefined;
+  if (salesOrderId) {
+    return { kind: 'SALES_DELIVERY', number: ref, document_id: salesOrderId };
+  }
   const documents = [
     ['PURCHASE_ORDER', lookups.purchaseOrders],
     ['INVENTORY_COUNT', lookups.inventoryCounts],

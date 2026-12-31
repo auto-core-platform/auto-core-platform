@@ -150,6 +150,7 @@ describe('CustomerService', () => {
     vehicleOrder: { count: jest.fn().mockResolvedValue(0) },
     vehicleSaleFinancing: { count: jest.fn().mockResolvedValue(0) },
     vehicleTestDrive: { count: jest.fn().mockResolvedValue(0) },
+    salesDelivery: { count: jest.fn().mockResolvedValue(0) },
     customerContactPoint: { count: jest.fn() },
     customerConsent: { count: jest.fn() },
     vehicleParty: { count: jest.fn() },
@@ -477,6 +478,7 @@ describe('CustomerService', () => {
           tenant_id: 'tenant-1',
           customer_id: 'customer-1',
           site_id: { in: ['site-1'] },
+          // DELIVERED is not in the list: it is still to be invoiced (AUT-4530).
           status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
           invoice_only: false,
         },
@@ -585,6 +587,25 @@ describe('CustomerService', () => {
     mockPrisma.vehicleSale.count.mockResolvedValue(0);
 
     await expect(service.remove('c-1')).rejects.toThrow(BadRequestException);
+  });
+
+  it('blocks delete of the customer or invoice recipient of a delivery (AUT-4530)', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({ id: 'c-1' });
+    mockPrisma.salesOrder.count.mockResolvedValue(0);
+    mockPrisma.invoice.count.mockResolvedValue(0);
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.vehicle.count.mockResolvedValue(0);
+    mockPrisma.vehiclePurchase.count.mockResolvedValue(0);
+    mockPrisma.vehicleSale.count.mockResolvedValue(0);
+    mockPrisma.salesDelivery.count.mockResolvedValueOnce(1);
+
+    await expect(service.remove('c-1')).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.salesDelivery.count).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 'tenant-1',
+        OR: [{ customer_id: 'c-1' }, { recipient_customer_id: 'c-1' }],
+      },
+    });
   });
 
   it('blocks delete when vehicles are linked', async () => {

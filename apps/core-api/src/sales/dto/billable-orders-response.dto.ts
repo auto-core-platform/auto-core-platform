@@ -14,6 +14,48 @@ export class BillableOrderDto {
   completed_at!: string;
 }
 
+/** AUT-4530: handed over orders of one invoice recipient, site and month, not billed yet. */
+export class UnbilledDeliveryGroupDto {
+  @ApiProperty()
+  recipient_customer_id!: string;
+
+  @ApiProperty()
+  customer_name!: string;
+
+  @ApiProperty()
+  site_id!: string;
+
+  @ApiProperty()
+  site_name!: string;
+
+  @ApiProperty({
+    description: 'Calendar month of the site.',
+    example: '2026-07',
+  })
+  month!: string;
+
+  @ApiProperty()
+  delivery_count!: number;
+
+  @ApiProperty({ description: 'Sum of the frozen line nets.', example: '0.99' })
+  net!: string;
+
+  @ApiProperty({
+    description: 'Net plus VAT, worked out once per rate on the sum.',
+    example: '1.19',
+  })
+  gross!: string;
+
+  @ApiProperty({ type: String, format: 'date' })
+  oldest_delivery_date!: string;
+
+  @ApiProperty({ description: 'Days since the oldest delivery.' })
+  age_days!: number;
+
+  @ApiProperty({ description: 'The month is over at the site.' })
+  month_finished!: boolean;
+}
+
 export class BillableOrdersResponseDto {
   @ApiProperty({ description: 'Completed sales orders without an invoice.' })
   sales_order_total!: number;
@@ -29,4 +71,14 @@ export class BillableOrdersResponseDto {
 
   @ApiProperty({ type: [BillableOrderDto], description: 'Capped preview.' })
   workshop_orders!: BillableOrderDto[];
+
+  @ApiProperty({
+    type: [UnbilledDeliveryGroupDto],
+    description:
+      'Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first.',
+  })
+  unbilled_deliveries!: UnbilledDeliveryGroupDto[];
+
+  @ApiProperty({ description: 'Number of unbilled deliveries.' })
+  unbilled_delivery_total!: number;
 }

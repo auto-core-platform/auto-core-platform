@@ -869,6 +869,7 @@
   },
   "collectiveBilling": {
     "label": "Monthly collective invoice",
+    "readOnlyHintLabel": "Who changes the collective invoice?",
     "save": "Save",
     "saved": "Saved",
     "saveFailed": "Could not save"

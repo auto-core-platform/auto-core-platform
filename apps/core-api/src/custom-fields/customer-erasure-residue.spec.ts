@@ -3,6 +3,7 @@ import {
   ERASED_BOOKING_EMAIL,
   anonymizeBookingRequests,
   anonymizeImportRows,
+  anonymizeSalesDeliveries,
 } from './customer-erasure-residue.js';
 
 const TENANT = 'tenant-1';
@@ -40,6 +41,25 @@ function makeTx() {
 }
 
 describe('customer erasure residue (AUT-2818)', () => {
+  it('clears who picked up the deliveries of the customer (AUT-4530)', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+
+    await anonymizeSalesDeliveries(
+      { salesDelivery: { updateMany } } as never,
+      TENANT,
+      CUSTOMER,
+    );
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT,
+        customer_id: CUSTOMER,
+        picked_up_by: { not: null },
+      },
+      data: { picked_up_by: null },
+    });
+  });
+
   it('anonymises the booking requests of the customer, tenant-scoped, matching by order link and e-mail', async () => {
     const tx = makeTx();
     const count = await anonymizeBookingRequests(

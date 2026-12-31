@@ -7,8 +7,10 @@ import { i18n } from '@/lib/i18n'
 
 export type BillableOrders = components['schemas']['BillableOrdersResponseDto']
 export type BillableOrder = components['schemas']['BillableOrderDto']
+/** Handed over goods without an invoice: one row per customer, site and month (AUT-4530). */
+export type UnbilledDeliveries = BillableOrders['unbilled_deliveries'][number]
 
-export const billableOrdersKey = [...invoiceKeys.all, 'billable-orders'] as const
+export const billableOrdersKey = invoiceKeys.billableOrders()
 
 /** "Abzurechnen": completed sales and workshop orders without an invoice (AUT-1594). */
 export function useBillableOrders() {

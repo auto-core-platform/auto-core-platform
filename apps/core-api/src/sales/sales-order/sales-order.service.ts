@@ -47,6 +47,7 @@ import {
   type PublicSalesOrder,
 } from '../helpers/sales-order-query.helpers.js';
 import {
+  assertDeliveredOrderUnchanged,
   assertSalesOrderStatusTransition,
   formatSalesOrderItem,
   persistSalesOrderUpdate,
@@ -78,7 +79,15 @@ import { assertSalesOrderNotStale } from '../helpers/sales-order-stale.helpers.j
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
 import { SalesPickService } from './sales-pick.service.js';
 import { openPickQuantity } from './sales-pick.helpers.js';
-import { orderIsCancelled } from '../helpers/sales-order-cancel.helpers.js';
+import {
+  assertNotDelivered,
+  orderIsCancelled,
+} from '../helpers/sales-order-cancel.helpers.js';
+import { isHandoverOffered } from '../delivery/sales-delivery-eligibility.js';
+import {
+  SALES_DELIVERY_SELECT,
+  toSalesDeliveryResponse,
+} from '../delivery/sales-delivery-response.js';
 import {
   lockOrderForStock,
   releaseOrderReservations,
@@ -415,10 +424,11 @@ export class SalesOrderService {
           ...SALES_ORDER_LINK_SELECT,
           orderBy: { createdAt: 'asc' },
         },
+        delivery: { select: SALES_DELIVERY_SELECT },
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
-    const { loaner_fee_booking: loanerFee, ...stored } = order;
+    const { loaner_fee_booking: loanerFee, delivery, ...stored } = order;
     const orderForResponse = mapNestedCatalogItemsForHttp(stored);
     const grossPrices = loanerFeeGrossUnitPrices(
       order.items,
@@ -444,6 +454,17 @@ export class SalesOrderService {
       vehicle: orderForResponse.vehicle
         ? stripVehicleIdentityResolutionState(orderForResponse.vehicle)
         : orderForResponse.vehicle,
+      delivery: delivery ? toSalesDeliveryResponse(delivery) : null,
+    };
+  }
+
+  /** The order with what only its page needs: may it be handed over for the collective invoice (AUT-4530)? */
+  async findDetail(id: string) {
+    const order = await this.findOne(id);
+    const tenantId = await this.tenantContext.getTenantId();
+    return {
+      ...order,
+      handover_offered: await isHandoverOffered(this.prisma, tenantId, id),
     };
   }
 
@@ -481,6 +502,7 @@ export class SalesOrderService {
     order: Awaited<ReturnType<SalesOrderService['findOne']>>,
     updateDto: UpdateSalesOrderDto,
   ): Promise<boolean> {
+    assertDeliveredOrderUnchanged(order, updateDto);
     assertSalesOrderContentEditable(order, updateDto);
 
     // Fails early, before line checks that would misread lines the other person removed.
@@ -677,6 +699,7 @@ export class SalesOrderService {
         authorizedSiteIds,
         expectedUpdatedAt: updateDto.expectedUpdatedAt,
       });
+      assertDeliveredOrderUnchanged(current, updateDto);
       assertSalesOrderContentEditable(current, updateDto);
       // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
       const resyncStock = statusChanging || replacement !== undefined;
@@ -816,6 +839,7 @@ export class SalesOrderService {
     }
 
     assertNotSalesQuote(order.status);
+    assertNotDelivered(order.status);
 
     if (order.items.length === 0) {
       throw orderHasNoItems();
@@ -953,6 +977,7 @@ export class SalesOrderService {
       }
       // A quote is rejected, not cancelled.
       assertNotSalesQuote(order.status);
+      assertNotDelivered(order.status);
       if (order.invoice || order.status === SalesOrderStatus.INVOICED) {
         throw orderAlreadyHasInvoice(order.invoice?.id);
       }

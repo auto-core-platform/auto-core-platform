@@ -28,6 +28,7 @@ describe('SiteDeactivationGuardService', () => {
       where: {
         tenant_id: 'tenant-1',
         site_id: 'site-1',
+        // DELIVERED is not in the list: it is still to be invoiced (AUT-4530).
         status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
       },
     });

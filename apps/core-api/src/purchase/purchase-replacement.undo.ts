@@ -21,6 +21,7 @@ type Tx = Prisma.TransactionClient;
 
 import Decimal = Prisma.Decimal;
 import {
+  lockOrderRows,
   lockOrdersForStock,
   releaseOrderReservations,
   syncOrderReservations,
@@ -164,6 +165,7 @@ async function assertLinesUnchanged(
   const closed = salesLines.some(
     ({ sales_order }) =>
       sales_order.status === SalesOrderStatus.INVOICED ||
+      sales_order.status === SalesOrderStatus.DELIVERED ||
       sales_order.status === SalesOrderStatus.CANCELLED,
   );
   if (
@@ -466,6 +468,8 @@ export async function undoReplacement(
 ): Promise<void> {
   const { snapshot } = replacement;
   const newItemIds = [...new Set(replacement.newItemIds)];
+  // Before the checks: every pick and the handover hold this row, so none can finish in between (AUT-4530).
+  await lockOrderRows(tx, tenantId, snapshot.salesOrderIds);
   await assertUntouched(tx, tenantId, newItemIds, snapshot);
   await assertLinesNotBilled(tx, tenantId, jobLineIds(snapshot));
   // First the old reservations move back, then what was made for the new part goes.

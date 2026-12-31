@@ -66,6 +66,7 @@ VALUES
   ('push_preferences'),
   ('push_role_defaults'),
   ('revenue_groups'),
+  ('sales_delivery_sequences'),
   ('saved_view_imports'),
   ('saved_views'),
   ('scanner_integrations'),
@@ -252,6 +253,7 @@ VALUES
   ('legacy_document_lines'),
   ('notification_outbox'),
   ('registration_document_intakes'),
+  ('sales_deliveries'),
   ('sales_order_items'),
   ('standard_fee_dismissals'),
   ('stock_transfers'),
@@ -271,6 +273,7 @@ VALUES
   ('inspection_measurement_imports'),
   ('purchase_order_items'),
   ('registration_intake_byte_purges'),
+  ('sales_delivery_lines'),
   ('sales_order_item_picks'),
   ('sales_order_item_reservations'),
   ('stock_transfer_commands'),
@@ -354,6 +357,7 @@ VALUES
   ('workshop_check_in_addenda'),
   ('workshop_media'),
   ('e_invoice_artifacts'),
+  ('sales_delivery_stock_bookings'),
   ('tyre_measurements'),
   ('tyre_set_disposals'),
   ('tyre_wheel_readings');
@@ -983,6 +987,22 @@ VALUES
   ('registration_intake_byte_purges', 'registration_document_intakes', 'tenant_id,intake_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('registration_intake_byte_purges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('revenue_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'customers', 'tenant_id,recipient_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_deliveries', 'users', 'delivered_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_lines', 'revenue_groups', 'tenant_id,revenue_group_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_lines', 'sales_deliveries', 'tenant_id,delivery_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_lines', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_stock_bookings', 'inventory_transactions', 'tenant_id,inventory_transaction_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_stock_bookings', 'sales_delivery_lines', 'tenant_id,delivery_line_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('sales_delivery_stock_bookings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('sales_order_item_picks', 'sales_order_items', 'tenant_id,sales_order_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('sales_order_item_picks', 'storage_locations', 'tenant_id,site_id,pick_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
@@ -1651,6 +1671,8 @@ DELETE FROM public."tyre_set_disposals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_measurements"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_delivery_stock_bookings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."e_invoice_artifacts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_media"
@@ -1817,6 +1839,8 @@ DELETE FROM public."sales_order_item_reservations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_item_picks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_delivery_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_intake_byte_purges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
@@ -1854,6 +1878,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."standard_fee_dismissals"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_deliveries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."registration_document_intakes"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -2227,6 +2253,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."saved_views"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."saved_view_imports"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."sales_delivery_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."revenue_groups"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

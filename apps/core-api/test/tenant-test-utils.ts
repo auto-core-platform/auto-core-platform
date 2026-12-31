@@ -666,6 +666,11 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.bankIgnoreRule.deleteMany({});
   await deleteTenantRows(prisma, 'invoices', tenantId);
   await tenantPrisma.invoiceSequence.deleteMany({});
+  // Deliveries point at order lines, stock bookings, customers and users.
+  await tenantPrisma.salesDeliveryStockBooking.deleteMany({});
+  await tenantPrisma.salesDeliveryLine.deleteMany({});
+  await tenantPrisma.salesDelivery.deleteMany({});
+  await tenantPrisma.salesDeliverySequence.deleteMany({});
   await tenantPrisma.salesOrderItem.deleteMany({});
   await deleteTenantRows(prisma, 'sales_orders', tenantId);
   await tenantPrisma.vehicleSaleLine.deleteMany({});

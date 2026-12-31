@@ -1163,6 +1163,13 @@
       "serverConfirmedReason": "The server refuses an order that was invoiced or cancelled meanwhile and returns picked stock to its bins; the client cannot predict either."
     },
     {
+      "operationId": "sales.order.handOver",
+      "owningHook": "useHandOverSalesOrder",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server numbers the delivery note, books the stock out and refuses a changed, blocked or uncovered order; the client cannot predict any of it."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",

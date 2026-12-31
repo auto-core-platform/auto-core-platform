@@ -336,6 +336,7 @@ export const LEDGER_REFERENCE_KINDS = [
   'INVOICE',
   'CREDIT_NOTE',
   'DELIVERY_NOTE',
+  'SALES_DELIVERY',
   'WORK_ORDER',
   'OTHER',
 ] as const;

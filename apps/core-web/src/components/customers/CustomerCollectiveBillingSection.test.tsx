@@ -65,6 +65,7 @@ describe('CustomerCollectiveBillingSection (AUT-4526)', () => {
     const section = within(screen.getByTestId('customer-collective-billing-readonly'))
     expect(section.getByText(T.label)).toBeInTheDocument()
     expect(section.getByText(text)).toBeInTheDocument()
+    expect(section.getByRole('button', { name: T.readOnlyHintLabel })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: T.save })).not.toBeInTheDocument()
   })

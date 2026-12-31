@@ -129,4 +129,10 @@ export class AuthSessionResponseDto {
       'Tenant flag public_api_write (default off). Gates the write-scope picker for API keys.',
   })
   publicApiWriteEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Tenant flag counter_collective_billing (default off). Shows the delivered state in the sales order list filter.',
+  })
+  counterCollectiveBillingEnabled?: boolean;
 }

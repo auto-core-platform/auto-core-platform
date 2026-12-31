@@ -1,5 +1,6 @@
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
+import { useAuthSession } from '@/api/auth-session'
 import { salesOrderMobileDetail, useSalesOrderListState } from '@/api/sales-order-list'
 import { Button } from '@/components/ui/button'
 import { FileText, Plus } from 'lucide-react'
@@ -44,15 +45,20 @@ const SINGLE_STATUSES = [
   'CONFIRMED',
   'IN_PROGRESS',
   'COMPLETED',
+  'DELIVERED',
   'INVOICED',
   'CANCELLED',
 ] as const
 
-/** "Open" is every status except invoiced, cancelled, rejected and expired quotes; the single statuses combine freely (multi-select, `filter_status` in the URL). */
-function salesOrderQuickFilterOptions(openLabel: string): StatusQuickFilterOption[] {
+/**
+ * "Open" is every status except invoiced, cancelled, rejected and expired quotes; the single statuses combine freely
+ * (multi-select, `filter_status` in the URL). `withDelivered`: "Delivered" is in "Open" and has its own chip, never one
+ * without the other, or it would stay in the URL as a filter nobody sees (AUT-4530).
+ */
+function salesOrderQuickFilterOptions(openLabel: string, withDelivered: boolean): StatusQuickFilterOption[] {
   return [
-    { key: 'open', label: openLabel, statuses: OPEN_STATUSES },
-    ...SINGLE_STATUSES.map((status) => ({ key: status, label: formatStatusLabel(status), statuses: [status] })),
+    { key: 'open', label: openLabel, statuses: withDelivered ? [...OPEN_STATUSES, 'DELIVERED'] : OPEN_STATUSES },
+    ...SINGLE_STATUSES.filter((status) => withDelivered || status !== 'DELIVERED').map((status) => ({ key: status, label: formatStatusLabel(status), statuses: [status] })),
   ]
 }
 
@@ -85,7 +91,8 @@ function SalesOrderListContent() {
 
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
   const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
-  const quickFilterOptions = salesOrderQuickFilterOptions(t('orders.list.quickFilters.open'))
+  const withDelivered = useAuthSession().data?.counterCollectiveBillingEnabled === true
+  const quickFilterOptions = salesOrderQuickFilterOptions(t('orders.list.quickFilters.open'), withDelivered)
   const allColumns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',

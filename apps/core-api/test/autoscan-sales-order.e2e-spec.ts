@@ -552,6 +552,34 @@ describe('autoscan sales orders as PartSalesOrder (e2e, AUT-1205)', () => {
     await expectBooksClean();
   });
 
+  it('AUT-4530: a handed over order is refused by number and by id and is in no summary', async () => {
+    const f = await fixture(3);
+    await tp().salesOrder.update({
+      where: { id: f.orderId },
+      data: { status: 'DELIVERED' },
+    });
+
+    const byNumber = await call(clerk, 'GetCustomerOrder', {
+      Number: `S:${f.orderNumber}`,
+    });
+    const picked = await update(clerk, f, '2');
+    const init = await call(clerk, 'InitCustomerOrder', { Id: f.orderId });
+    const summaries = await call(clerk, 'GetCustomerOrderSummaries', {
+      Type: 'PartSalesOrder',
+    });
+
+    for (const result of [byNumber, picked, init]) {
+      expect(result['StatusCode']).toBe('A20716');
+      expect(result['DisplayMessage']).toMatch(/übergeben|handed over/i);
+    }
+    const numbers = asList<Result>(
+      summaries['CustomerOrderSummaries']?.CustomerOrderSummary,
+    ).map((s) => s['Number']);
+    expect(numbers).not.toContain(`S:${f.orderNumber}`);
+    expect(await statusOf(f.orderId)).toBe('DELIVERED');
+    expect(await stockAt(binR12)).toEqual({ onHand: 5, reserved: 0 });
+  });
+
   it('8: not enough free stock is a type-2 error and picks nothing', async () => {
     const f = await fixture(9);
 

@@ -15,7 +15,10 @@ import { openDownPaymentWhere } from '../../invoices/down-payment-settlement.js'
 import { lineNetBeforeGlobalDiscount } from '../../invoices/invoice-snapshot-v2.js';
 import { openPickQuantity } from '../sales-order/sales-pick.helpers.js';
 import { DOCUMENT_LINE_ORDER } from './document-line-order.js';
-import { orderIsCancelled } from './sales-order-cancel.helpers.js';
+import {
+  assertNotDelivered,
+  orderIsCancelled,
+} from './sales-order-cancel.helpers.js';
 import {
   releaseOrderReservations,
   syncOrderReservations,
@@ -233,6 +236,7 @@ async function loadSplittableOrder(
       invoice: { select: { id: true } },
     },
   });
+  assertNotDelivered(order.status);
   if (order.invoice) throw orderAlreadyHasInvoice(order.invoice.id);
   if (order.status === SalesOrderStatus.CANCELLED) throw orderIsCancelled();
   return order;

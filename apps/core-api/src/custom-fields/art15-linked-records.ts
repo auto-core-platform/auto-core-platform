@@ -562,6 +562,40 @@ function fetchBilledSalesOrders({
   });
 }
 
+/**
+ * AUT-4530: handovers to the customer, and handovers of someone else that are invoiced to them: of those the link
+ * only, not who picked the parts up.
+ */
+async function fetchSalesDeliveries({
+  prisma,
+  tenantId,
+  customerId,
+  siteIds,
+}: Scope) {
+  const deliveries = await prisma.salesDelivery.findMany({
+    where: {
+      tenant_id: tenantId,
+      site_id: { in: siteIds },
+      OR: [{ customer_id: customerId }, { recipient_customer_id: customerId }],
+    },
+    select: {
+      id: true,
+      customer_id: true,
+      sales_order_id: true,
+      delivery_number: true,
+      delivery_date: true,
+      picked_up_by: true,
+    },
+    orderBy: [{ delivery_date: 'asc' }, { delivery_number: 'asc' }],
+  });
+  return deliveries.map(({ customer_id, picked_up_by, ...delivery }) => ({
+    ...delivery,
+    ...(customer_id === customerId
+      ? { customer_role: 'CUSTOMER', picked_up_by }
+      : { customer_role: 'INVOICE_RECIPIENT' }),
+  }));
+}
+
 async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {
   const where = { tenant_id: tenantId, customer_id: customerId };
   const [
@@ -775,6 +809,7 @@ export async function fetchArt15LinkedRecords(
     ordersBilledTo,
     ordersApprovedBy,
     salesOrdersBilledTo,
+    salesDeliveries,
     booking,
     customerRecords,
     vehicleContactRecords,
@@ -800,6 +835,7 @@ export async function fetchArt15LinkedRecords(
     fetchLinkedOrders(scope, { bill_to_customer_id: scope.customerId }),
     fetchLinkedOrders(scope, { approver_customer_id: scope.customerId }),
     fetchBilledSalesOrders(scope),
+    fetchSalesDeliveries(scope),
     fetchBookingRequests(scope, customer),
     fetchCustomerRecords(scope),
     fetchVehicleContactRecords(scope),
@@ -837,6 +873,7 @@ export async function fetchArt15LinkedRecords(
     workshop_orders_billed_to: ordersBilledTo,
     workshop_orders_approved_by: ordersApprovedBy,
     sales_orders_billed_to: salesOrdersBilledTo,
+    sales_deliveries: salesDeliveries,
     booking_requests: booking.exported,
     emails,
     ...importRecords,

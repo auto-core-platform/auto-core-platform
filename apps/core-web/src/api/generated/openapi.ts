@@ -17473,6 +17473,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hand the order over with a delivery note: books the stock out and freezes the prices, without an invoice (AUT-4530) */
+        post: operations["SalesDeliveryController_handOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/checkout": {
         parameters: {
             query?: never;
@@ -19014,6 +19031,8 @@ export interface components {
             onlineBookingEnabled?: boolean;
             /** @description Tenant flag public_api_write (default off). Gates the write-scope picker for API keys. */
             publicApiWriteEnabled?: boolean;
+            /** @description Tenant flag counter_collective_billing (default off). Shows the delivered state in the sales order list filter. */
+            counterCollectiveBillingEnabled?: boolean;
         };
         SwitchTenantDto: {
             /** Format: uuid */
@@ -19273,7 +19292,7 @@ export interface components {
         /** @enum {string} */
         TransactionType: "PURCHASE_RECEIPT" | "SALE_ISSUE" | "ADJUSTMENT" | "TRANSFER_IN" | "TRANSFER_OUT" | "INITIAL_BALANCE" | "WORKSHOP_CONSUMPTION";
         /** @enum {string} */
-        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "WORK_ORDER" | "OTHER";
+        LedgerReferenceKind: "MANUAL_RECEIPT" | "MANUAL_ADJUSTMENT" | "MANUAL_REVERSAL" | "REVALUATION" | "OPENING_STOCK" | "TRANSFER" | "STOCK_TRANSFER" | "PURCHASE_ORDER" | "INVENTORY_COUNT" | "INVOICE" | "CREDIT_NOTE" | "DELIVERY_NOTE" | "SALES_DELIVERY" | "WORK_ORDER" | "OTHER";
         InventoryTransactionReferenceDto: {
             kind: components["schemas"]["LedgerReferenceKind"];
             number: string | null;
@@ -23052,6 +23071,34 @@ export interface components {
             /** Format: date-time */
             completed_at: string;
         };
+        UnbilledDeliveryGroupDto: {
+            recipient_customer_id: string;
+            customer_name: string;
+            site_id: string;
+            site_name: string;
+            /**
+             * @description Calendar month of the site.
+             * @example 2026-07
+             */
+            month: string;
+            delivery_count: number;
+            /**
+             * @description Sum of the frozen line nets.
+             * @example 0.99
+             */
+            net: string;
+            /**
+             * @description Net plus VAT, worked out once per rate on the sum.
+             * @example 1.19
+             */
+            gross: string;
+            /** Format: date */
+            oldest_delivery_date: string;
+            /** @description Days since the oldest delivery. */
+            age_days: number;
+            /** @description The month is over at the site. */
+            month_finished: boolean;
+        };
         BillableOrdersResponseDto: {
             /** @description Completed sales orders without an invoice. */
             sales_order_total: number;
@@ -23063,6 +23110,10 @@ export interface components {
             sales_orders: components["schemas"]["BillableOrderDto"][];
             /** @description Capped preview. */
             workshop_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first. */
+            unbilled_deliveries: components["schemas"]["UnbilledDeliveryGroupDto"][];
+            /** @description Number of unbilled deliveries. */
+            unbilled_delivery_total: number;
         };
         InvoiceAggregateGroupDto: {
             count: number;
@@ -23833,7 +23884,7 @@ export interface components {
             id: string;
             order_number: string;
             /** @enum {string} */
-            status: "QUOTE" | "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED" | "QUOTE_REJECTED";
+            status: "QUOTE" | "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "DELIVERED" | "INVOICED" | "CANCELLED" | "QUOTE_REJECTED";
             total_amount: string;
             createdAt: string;
         };
@@ -26421,7 +26472,7 @@ export interface components {
             items: components["schemas"]["CreateSalesOrderItemDto"][];
         };
         /** @enum {string} */
-        SalesOrderStatus: "QUOTE" | "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "INVOICED" | "CANCELLED" | "QUOTE_REJECTED";
+        SalesOrderStatus: "QUOTE" | "DRAFT" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "DELIVERED" | "INVOICED" | "CANCELLED" | "QUOTE_REJECTED";
         SalesOrderItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -26470,6 +26521,18 @@ export interface components {
             id: string;
             order_number: string;
         };
+        SalesDeliveryResponseDto: {
+            id: string;
+            sales_order_id: string;
+            /** @example LS-2026-000123 */
+            delivery_number: string;
+            /**
+             * Format: date
+             * @description Calendar day of the site.
+             */
+            delivery_date: string;
+            picked_up_by: string | null;
+        };
         SalesOrderResponseDto: {
             customer_id: string;
             customer: components["schemas"]["CustomerResponseDto"];
@@ -26509,6 +26572,10 @@ export interface components {
             follow_up_of?: components["schemas"]["SalesOrderLinkDto"] | null;
             /** @description Follow-up orders with the quantities not delivered here. */
             follow_ups?: components["schemas"]["SalesOrderLinkDto"][];
+            /** @description The handover with its delivery note number; not part of list rows. */
+            delivery?: components["schemas"]["SalesDeliveryResponseDto"] | null;
+            /** @description The order can be handed over for a collective invoice; only on the single order. */
+            handover_offered?: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -42050,6 +42117,19 @@ export interface components {
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
         };
+        HandOverSalesOrderDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** @description Who fetched the goods. Printed on the delivery note. */
+            picked_up_by?: string;
+            /** @description Hands over only what is in stock; the rest moves to a follow-up order. */
+            only_in_stock?: boolean;
+            /**
+             * Format: date-time
+             * @description updatedAt of the order as the client loaded it. A handover based on an older version is rejected with 409 SALES_ORDER_STALE.
+             */
+            expectedUpdatedAt?: string;
+        };
         WorkshopCheckoutOpenDraftDto: {
             costBearer: components["schemas"]["CostBearer"];
             /** @description Gross, two decimals. */
@@ -53432,7 +53512,7 @@ export interface operations {
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
-                /** @description One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated. */
+                /** @description One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated. */
                 status?: string;
             };
             header?: {
@@ -53504,7 +53584,7 @@ export interface operations {
             query?: {
                 params?: string;
                 search?: string;
-                /** @description One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated. */
+                /** @description One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated. */
                 status?: string;
             };
             header: {
@@ -75214,6 +75294,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesOrderCheckoutDto"];
+                };
+            };
+        };
+    };
+    SalesDeliveryController_handOver: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The same key returns the same delivery and books nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandOverSalesOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDeliveryResponseDto"];
                 };
             };
         };

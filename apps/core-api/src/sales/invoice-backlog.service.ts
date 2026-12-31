@@ -8,7 +8,14 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import type { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
+import type {
+  BillableOrdersResponseDto,
+  UnbilledDeliveryGroupDto,
+} from './dto/billable-orders-response.dto.js';
+import {
+  groupUnbilledDeliveries,
+  UNBILLED_DELIVERY_SELECT,
+} from './delivery/unbilled-deliveries.js';
 import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 
 /** Rows shown in the preview; the totals always count every match. */
@@ -40,6 +47,8 @@ const CUSTOMER_SELECT = {
  * "Abzurechnen": completed sales and workshop orders that have no invoice yet
  * (AUT-1594). Scoped to the tenant and the active site, the same site the
  * create-invoice endpoints use, so every listed order can be invoiced.
+ * Deliveries that wait for the collective invoice cover every authorized site
+ * (AUT-4530): it is made per company, not per site.
  */
 @Injectable()
 export class InvoiceBacklogService {
@@ -68,7 +77,7 @@ export class InvoiceBacklogService {
       invoices: { none: { fully_credited_at: null } },
     };
 
-    const [salesTotal, workshopTotal, salesRows, workshopRows] =
+    const [salesTotal, workshopTotal, salesRows, workshopRows, unbilled] =
       await Promise.all([
         this.prisma.salesOrder.count({ where: salesWhere }),
         this.prisma.workshopOrder.count({ where: workshopWhere }),
@@ -96,6 +105,7 @@ export class InvoiceBacklogService {
           orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
           take: BILLABLE_ORDERS_PREVIEW_LIMIT,
         }),
+        this.findUnbilledDeliveries(tenantId),
       ]);
 
     return {
@@ -114,6 +124,33 @@ export class InvoiceBacklogService {
         customer_name: billableCustomerName(orderPayerRecordOf(row)),
         completed_at: row.updatedAt.toISOString(),
       })),
+      unbilled_deliveries: unbilled,
+      unbilled_delivery_total: unbilled.reduce(
+        (sum, group) => sum + group.delivery_count,
+        0,
+      ),
     };
+  }
+
+  /** Unbilled = the order still has the state DELIVERED; flag and customer setting do not matter. */
+  private async findUnbilledDeliveries(
+    tenantId: string,
+  ): Promise<UnbilledDeliveryGroupDto[]> {
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const deliveries = await this.prisma.salesDelivery.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: { in: siteIds },
+        sales_order: { status: SalesOrderStatus.DELIVERED },
+      },
+      select: UNBILLED_DELIVERY_SELECT,
+      orderBy: [{ delivery_date: 'asc' }, { delivery_number: 'asc' }],
+    });
+    return groupUnbilledDeliveries(deliveries, new Date()).map(
+      ({ recipient, ...group }) => ({
+        ...group,
+        customer_name: billableCustomerName(recipient),
+      }),
+    );
   }
 }
