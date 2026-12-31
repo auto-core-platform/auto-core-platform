@@ -17,6 +17,7 @@ import {
   seedTestTenantMember,
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { ThrottlerStorageService } from './support/throttler.shim.js';
 
@@ -437,6 +438,23 @@ describe('Partial estimate approval (e2e, AUT-3886)', () => {
       { key: '1', title: 'Bremsen', mandatory: false, declined: false },
       { key: '2', title: 'Ölwechsel', mandatory: false, declined: true },
     ]);
+    expect(await linesOf(sent.oilId)).toHaveLength(0);
+  });
+
+  it('WHEN the customer declines a task while the order is worked on THEN the answer waits without holding the order', async () => {
+    const sent = await sentEstimate();
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: sent.orderId,
+      },
+      () => approve(sent.rawToken, ['2']),
+    );
+
+    expect(response.status).toBe(200);
     expect(await linesOf(sent.oilId)).toHaveLength(0);
   });
 

@@ -26,6 +26,7 @@ import type { DomainEventStoreService } from '../domain-event-store/domain-event
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import {
   findActiveSiteBin,
   resolveDefaultSiteBin,
@@ -321,6 +322,8 @@ export async function executeUpdateOrderRetargeting(
   });
 
   return prisma.$transaction(async (tx) => {
+    // Tasks before the sites, as a goods receipt for the order: releasing its reservations below locks them.
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: id });
     await lockSitesAndAssertActive(tx, tenantId, [
       persistedSiteId,
       dto.siteId!,

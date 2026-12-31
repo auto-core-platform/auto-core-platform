@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
 import { sendWhileIntakeHoldsSettings } from './helpers/lock-order.js';
@@ -2422,7 +2423,8 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   describe('reservation for the workshop order (AUT-3546)', () => {
     async function seedOrder(
       needed: number,
-      status: 'IN_PROGRESS' | 'CANCELLED' | 'INVOICED' = 'IN_PROGRESS',
+      status:
+        'SCHEDULED' | 'IN_PROGRESS' | 'CANCELLED' | 'INVOICED' = 'IN_PROGRESS',
     ) {
       const db = createTenantAwarePrisma(prisma, tenant.tenantId);
       const vehicle = await db.vehicle.create({
@@ -2537,6 +2539,99 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
       const replay = await receive(shipment, 3).expect(200);
       expect(replay.body.jobReservation).toEqual(res.body.jobReservation);
       expect((await reservedAtGraz()).reserved).toBe(2);
+    });
+
+    it('WHEN the order is billed or worked on during the receipt THEN the receipt waits without holding site or order', async () => {
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await sendWhileWorkHoldsTask(
+        {
+          prisma,
+          tenantPrisma: createTenantAwarePrisma(prisma, tenant.tenantId),
+          tenantId: tenant.tenantId,
+          workshopOrderId: order.id,
+        },
+        () => receive(shipment, 2),
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.jobReservation).toMatchObject({
+        reservedQty: '2',
+        skipped: null,
+      });
+    });
+
+    it('WHEN a task is added while the receipt waits THEN it answers 409, books nothing, and works on retry', async () => {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      await seedBinStock(mainSiteId, mainBinId, 5);
+      const order = await seedOrder(2);
+      const shipment = await shipForOrder(order.id, 2);
+
+      const res = await sendWhileWorkHoldsTask(
+        {
+          prisma,
+          tenantPrisma: db,
+          tenantId: tenant.tenantId,
+          workshopOrderId: order.id,
+        },
+        () => receive(shipment, 2),
+        (tx) =>
+          tx.workshopTask.create({
+            data: {
+              tenant_id: tenant.tenantId,
+              workshop_order_id: order.id,
+              title: 'Wipers',
+            },
+          }),
+      );
+
+      expect(res.status).toBe(409);
+      const transfer = await getDetail(shipment.transferId).expect(200);
+      expect(transfer.body.status).toBe('SHIPPED');
+      expect(
+        await db.partsReservation.count({
+          where: { location_id: grzBinId },
+        }),
+      ).toBe(0);
+      await receive(shipment, 2).expect(200);
+      expect(await reservedAtGraz()).toEqual({
+        onHand: 2,
+        reserved: 2,
+        slices: [2],
+      });
+    });
+
+    it('WHEN the order moves to another site while it is worked on THEN the move waits without holding the site', async () => {
+      const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+      const order = await seedOrder(2, 'SCHEDULED');
+      const bay = await db.bay.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          site_id: mainSiteId,
+          name: `Bay ${randomUUID()}`,
+        },
+      });
+
+      const res = await sendWhileWorkHoldsTask(
+        {
+          prisma,
+          tenantPrisma: db,
+          tenantId: tenant.tenantId,
+          workshopOrderId: order.id,
+        },
+        () =>
+          request(app.getHttpServer())
+            .patch(`/api/workshop/orders/${order.id}`)
+            .set('Authorization', `Bearer ${token()}`)
+            .send({ siteId: mainSiteId, bayId: bay.id }),
+      );
+
+      expect(res.status).toBe(200);
+      expect(
+        await db.workshopOrder.findFirstOrThrow({ where: { id: order.id } }),
+      ).toMatchObject({ site_id: mainSiteId, bay_id: bay.id });
     });
 
     it('WHEN the order needs a fraction of a piece THEN the receipt succeeds and only whole pieces are reserved', async () => {

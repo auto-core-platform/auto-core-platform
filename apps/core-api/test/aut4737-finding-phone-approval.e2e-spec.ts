@@ -15,6 +15,7 @@ import {
   createE2eTenant,
   deleteDocumentBrandRows,
 } from './helpers/e2e-suite.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { cleanupE2eTenantGraph, teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(120000);
@@ -295,6 +296,26 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
         without_send: true,
       }),
     );
+  });
+
+  it('WHEN the customer says yes while the order is worked on THEN the approval waits without holding the order', async () => {
+    const finding = await seedOrderWithFinding();
+    // Saved before: a line change of its own already locks the tasks first.
+    await setLines(finding, finding.lines.line_items_version, [PART]);
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: finding.orderId,
+      },
+      () =>
+        yes(finding, { line_items: undefined, line_items_version: undefined }),
+    );
+
+    expect(response.status).toBe(201);
+    expect(response.body.total_gross).toBe('120.00');
   });
 
   it('WHEN the customer says no THEN the finding stays on the order as declined and nothing is billed', async () => {
