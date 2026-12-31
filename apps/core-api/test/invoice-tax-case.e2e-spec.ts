@@ -95,7 +95,7 @@ describe('Invoice tax case (e2e)', () => {
   beforeAll(async () => {
     previousReleaseFlag = process.env[RZL_SERIALIZER_RELEASE_ENV];
     process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
-    app = await createE2eApp();
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
     prisma = app.get(PrismaService);
     authService = app.get(AuthService);
     await prisma.$executeRawUnsafe(`
