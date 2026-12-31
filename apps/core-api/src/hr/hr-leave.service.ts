@@ -135,7 +135,7 @@ export class HrLeaveService {
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
-    @Optional()
+    // Only specs leave it out; without @Optional() the app does not start when it is missing.
     private readonly siteContext?: SiteContextService,
   ) {}
 
@@ -517,6 +517,27 @@ export class HrLeaveService {
     }
   }
 
+  /** The employees of the caller's sites; the caller is always one of them. */
+  private async teamLeaveEmployees(
+    tenantId: string,
+    query: QueryHrLeaveDto,
+    myEmployeeId: string | null,
+  ): Promise<Prisma.LeaveRequestWhereInput['employee_id']> {
+    if (!this.siteContext) return query.employeeId;
+    const ids = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      query.to ? toUtcDateOnly(query.to) : new Date(),
+      query.employeeId ? [query.employeeId] : undefined,
+    );
+    const asksForMe = !query.employeeId || query.employeeId === myEmployeeId;
+    return {
+      in:
+        myEmployeeId && asksForMe ? [...new Set([...ids, myEmployeeId])] : ids,
+    };
+  }
+
   async listTeamLeave(
     query: QueryHrLeaveDto,
   ): Promise<LeaveRequestResponseDto[]> {
@@ -536,42 +557,10 @@ export class HrLeaveService {
       : await this.resolveOptionalEmployeeId(tenantId);
     const where: Prisma.LeaveRequestWhereInput = {
       tenant_id: tenantId,
+      employee_id: await this.teamLeaveEmployees(tenantId, query, myEmployeeId),
     };
-
-    if (this.siteContext) {
-      const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-      const refDate = query.to ? toUtcDateOnly(query.to) : new Date();
-      const authorizedIds = await loadAuthorizedEmployeeIds(
-        this.prisma,
-        tenantId,
-        authorizedSiteIds,
-        refDate,
-        query.employeeId ? [query.employeeId] : undefined,
-      );
-      if (
-        myEmployeeId &&
-        (!query.employeeId || query.employeeId === myEmployeeId)
-      ) {
-        if (!authorizedIds.includes(myEmployeeId)) {
-          authorizedIds.push(myEmployeeId);
-        }
-      }
-      if (authorizedIds.length === 0) {
-        return [];
-      }
-      where.employee_id = { in: authorizedIds };
-    } else if (query.employeeId) {
-      where.employee_id = query.employeeId;
-    }
-
-    if (query.from && query.to) {
-      where.start_on = { lte: toUtcDateOnly(query.to) };
-      where.end_on = { gte: toUtcDateOnly(query.from) };
-    } else if (query.from) {
-      where.end_on = { gte: toUtcDateOnly(query.from) };
-    } else if (query.to) {
-      where.start_on = { lte: toUtcDateOnly(query.to) };
-    }
+    if (query.to) where.start_on = { lte: toUtcDateOnly(query.to) };
+    if (query.from) where.end_on = { gte: toUtcDateOnly(query.from) };
 
     const rows = await this.prisma.leaveRequest.findMany({
       where,

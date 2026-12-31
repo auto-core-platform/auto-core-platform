@@ -439,13 +439,10 @@ export class HrAttendanceService {
         `Employee ${employeeId} not found in this tenant`,
       );
     }
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const allowed = await loadAuthorizedEmployeeIds(
-      this.prisma,
+    const allowed = await this.employeesAtMySites(
       tenantId,
-      authorizedSiteIds,
       new Date(),
-      [employee.id],
+      employee.id,
     );
     if (allowed.length === 0) {
       throw new NotFoundException(
@@ -506,13 +503,10 @@ export class HrAttendanceService {
     if (!employee) {
       throw employeeNotFound(query.employeeId);
     }
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const allowed = await loadAuthorizedEmployeeIds(
-      this.prisma,
+    const allowed = await this.employeesAtMySites(
       tenantId,
-      authorizedSiteIds,
       new Date(`${dayText}T00:00:00.000Z`),
-      [employee.id],
+      employee.id,
     );
     if (allowed.length === 0) {
       throw employeeNotFound(query.employeeId);
@@ -643,13 +637,10 @@ export class HrAttendanceService {
     );
     const rangeStart = windows[0].start;
     const rangeEnd = windows[windows.length - 1].end;
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const authorizedIds = await loadAuthorizedEmployeeIds(
-      this.prisma,
+    const authorizedIds = await this.employeesAtMySites(
       tenantId,
-      authorizedSiteIds,
       new Date(`${query.to}T00:00:00.000Z`),
-      query.employeeId ? [query.employeeId] : undefined,
+      query.employeeId,
     );
     if (authorizedIds.length === 0) {
       return [];
@@ -756,13 +747,10 @@ export class HrAttendanceService {
       throw new BadRequestException('Date range cannot exceed 31 days');
     }
 
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const authorizedIds = await loadAuthorizedEmployeeIds(
-      this.prisma,
+    const authorizedIds = await this.employeesAtMySites(
       tenantId,
-      authorizedSiteIds,
       new Date(`${query.to}T00:00:00.000Z`),
-      query.employeeId ? [query.employeeId] : undefined,
+      query.employeeId,
     );
     if (authorizedIds.length === 0) {
       return [];
@@ -918,35 +906,48 @@ export class HrAttendanceService {
     );
   }
 
+  private async employeesAtMySites(
+    tenantId: string,
+    refDate: Date,
+    employeeId?: string,
+  ): Promise<string[]> {
+    return loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      await this.siteContext.listAuthorizedSiteIds(),
+      refDate,
+      employeeId ? [employeeId] : undefined,
+    );
+  }
+
+  private async requireEmployeeAtMySites(
+    tenantId: string,
+    employeeId: string,
+    refDate: Date,
+  ) {
+    const employee = await this.prisma.employee.findFirst({
+      where: { id: employeeId, tenant_id: tenantId },
+    });
+    const allowed = employee
+      ? await this.employeesAtMySites(tenantId, refDate, employee.id)
+      : [];
+    if (!employee || allowed.length === 0) {
+      throw new NotFoundException(
+        `Employee ${employeeId} not found in this tenant`,
+      );
+    }
+    return employee;
+  }
+
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
 
-    const employee = await this.prisma.employee.findFirst({
-      where: {
-        id: dto.employeeId,
-        tenant_id: tenantId,
-      },
-    });
-
-    if (!employee) {
-      throw new NotFoundException(
-        `Employee ${dto.employeeId} not found in this tenant`,
-      );
-    }
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const allowed = await loadAuthorizedEmployeeIds(
-      this.prisma,
+    const employee = await this.requireEmployeeAtMySites(
       tenantId,
-      authorizedSiteIds,
+      dto.employeeId,
       dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
-      [employee.id],
     );
-    if (allowed.length === 0) {
-      throw new NotFoundException(
-        `Employee ${dto.employeeId} not found in this tenant`,
-      );
-    }
 
     if (!employee.is_active && dto.type === AttendanceEventType.CLOCK_IN) {
       throw new NotFoundException(

@@ -146,7 +146,6 @@ function buildService(createImpl: Fn = async () => existingRow) {
     },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
     accountingExport,
-    site: { findMany: async () => [] },
     auditLog: { create: jest.fn<Fn>(async () => ({})) },
     $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
   };

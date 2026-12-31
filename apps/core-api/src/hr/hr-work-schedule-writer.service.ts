@@ -147,14 +147,11 @@ export class HrWorkScheduleWriter {
     assertValidScheduleDays(dto.days);
 
     const tenantId = await this.tenantContext.getTenantId();
-    const existing = await this.findScheduleOrThrow(
+    const existing = await this.findWritableSchedule(
       employeeId,
       scheduleId,
       tenantId,
     );
-    if (existing.site_id) {
-      await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
-    }
     if (dto.siteId && dto.siteId !== existing.site_id) {
       await assertAuthorizedScheduleSite(this.siteContext, dto.siteId);
     }
@@ -281,14 +278,11 @@ export class HrWorkScheduleWriter {
   ): Promise<void> {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
-    const existing = await this.findScheduleOrThrow(
+    const existing = await this.findWritableSchedule(
       employeeId,
       scheduleId,
       tenantId,
     );
-    if (existing.site_id) {
-      await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
-    }
     assertScheduleVersionNotStarted(
       existing.effective_from,
       await this.today(tenantId, employeeId),
@@ -333,6 +327,23 @@ export class HrWorkScheduleWriter {
     const today = await this.today(tenantId, employeeId);
     assertScheduleVersionNotStarted(existing.effective_from, today);
     return { effectiveFrom, today };
+  }
+
+  /** The schedule, if its site is one of the caller's. */
+  private async findWritableSchedule(
+    employeeId: string,
+    scheduleId: string,
+    tenantId: string,
+  ): Promise<ScheduleWithDays> {
+    const existing = await this.findScheduleOrThrow(
+      employeeId,
+      scheduleId,
+      tenantId,
+    );
+    if (existing.site_id) {
+      await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
+    }
+    return existing;
   }
 
   private async findScheduleOrThrow(
