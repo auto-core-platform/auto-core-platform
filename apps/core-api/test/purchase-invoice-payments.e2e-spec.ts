@@ -8,6 +8,8 @@ import { PrismaService } from './../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -76,11 +78,12 @@ describe('PurchaseInvoice payments (e2e)', () => {
       tenant,
       'TECH',
     );
-    accountingBearer = await createMemberBearer(
+    accountingBearer = await createSiteMemberBearer(
       basePrisma,
       app.get(AuthService),
       tenant,
       'ACCOUNTING',
+      await resolveTestMainSiteId(basePrisma, tenant.tenantId),
     );
     const vendor = await prisma.vendor.create({
       data: {

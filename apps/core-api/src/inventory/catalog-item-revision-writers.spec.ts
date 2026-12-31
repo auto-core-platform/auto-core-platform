@@ -15,7 +15,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 function isScanned(file: string): boolean {
-  const name = relative(SRC_ROOT, file);
+  const name = relative(SRC_ROOT, file).replaceAll('\\', '/');
   return (
     name.endsWith('.ts') &&
     !/\.spec(\.support)?\.ts$/.test(name) &&
@@ -34,7 +34,7 @@ describe('catalog-item-revision-writers', () => {
     const writers = sourceFiles(SRC_ROOT)
       .filter(isScanned)
       .filter((file) => findCatalogWrites(readFileSync(file, 'utf8')) > 0)
-      .map((file) => relative(SRC_ROOT, file))
+      .map((file) => relative(SRC_ROOT, file).replaceAll('\\', '/'))
       .sort();
 
     expect(writers).toEqual([...REGISTERED_CATALOG_ITEM_WRITER_PATHS].sort());

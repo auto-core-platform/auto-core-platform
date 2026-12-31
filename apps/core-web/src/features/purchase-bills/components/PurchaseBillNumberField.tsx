@@ -68,6 +68,7 @@ export function PurchaseBillNumberField({ form }: { form: PurchaseBillFormModel 
         id="vendorInvoiceNumber"
         maxLength={64}
         value={form.vendorInvoiceNumber}
+        disabled={form.isEInvoice}
         onChange={(event) => {
           form.setVendorInvoiceNumber(event.target.value)
           setCheckedNumber('')

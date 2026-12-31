@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 import type { EInvoiceValidationEvidence } from '../../finance/einvoice/einvoice-validator.client.js';
-import { ciiInvoice } from '../../../test/support/supplier-e-invoice-samples.js';
+import {
+  ciiInvoice,
+  SAMPLE_ISSUE_DATE,
+  type SampleInvoice,
+  ublInvoice,
+} from '../../../test/support/supplier-e-invoice-samples.js';
+import { parseSupplierEInvoice } from './supplier-e-invoice-parser.js';
 import {
   errorFinding,
   isAddressedTo,
@@ -10,7 +16,20 @@ import {
   validatorFindings,
 } from './supplier-e-invoice-rules.js';
 
-const COMPANY = { name: 'Autohaus Muster GmbH', vat_id: 'DE987654321' };
+const COMPANY = {
+  name: 'Autohaus Muster GmbH',
+  vat_id: 'DE987654321',
+  country_iso: 'AT' as const,
+};
+
+const readXml = (xml: Buffer, today = SAMPLE_ISSUE_DATE) =>
+  readSupplierInvoice({ parsed: parseSupplierEInvoice(xml) }, COMPANY, today);
+
+const read = (sample: SampleInvoice, today?: string) =>
+  readXml(ciiInvoice(sample), today);
+
+const codesOf = (sample: SampleInvoice) =>
+  read(sample).findings.map((finding) => finding.code);
 
 function evidence(
   decision: 'ACCEPT' | 'REJECT',
@@ -64,16 +83,98 @@ describe('supplier e-invoice rules (AUT-4301)', () => {
   });
 
   it('collects every reason that can be read from the file', () => {
-    const read = readSupplierInvoice(
-      ciiInvoice({ number: '', guideline: 'urn:other', buyerName: 'Fremd' }),
-      COMPANY,
-    );
-    expect(read.profile).toBeNull();
-    expect(read.findings.map((finding) => finding.code)).toEqual([
+    const invoice = read({
+      number: '',
+      guideline: 'urn:other',
+      buyerName: 'Fremd',
+    });
+    expect(invoice.profile).toBeNull();
+    expect(invoice.findings.map((finding) => finding.code)).toEqual([
       'UNSUPPORTED_PROFILE',
       'INVOICE_NUMBER_MISSING',
       'RECIPIENT_MISMATCH',
     ]);
+  });
+
+  it('keeps the reason of an XML that was not read', () => {
+    expect(
+      readSupplierInvoice(
+        { rejection: 'XML_MALFORMED' },
+        COMPANY,
+        SAMPLE_ISSUE_DATE,
+      ),
+    ).toMatchObject({
+      content: null,
+      findings: [{ code: 'XML_MALFORMED', severity: 'error' }],
+    });
+  });
+
+  describe('what cannot become a purchase bill (AUT-4302)', () => {
+    it.each<[string, SampleInvoice, string[]]>([
+      ['an ordinary invoice', {}, []],
+      ['a credit note', { typeCode: '381' }, ['CREDIT_NOTE']],
+      ['a total of zero', { lines: [{ net: '0.00' }] }, ['CREDIT_NOTE']],
+      [
+        'a corrected invoice',
+        { typeCode: '384' },
+        ['DOCUMENT_TYPE_UNSUPPORTED'],
+      ],
+      ['another currency', { currency: 'CHF' }, ['FOREIGN_CURRENCY']],
+      ['a prepayment', { prepaid: '19.00' }, ['PREPAID_AMOUNT']],
+      [
+        'VAT of another country, also at a rate we know',
+        { sellerVatId: 'FR12345678901' },
+        ['TAX_UNSUPPORTED'],
+      ],
+      [
+        'a rate that the country does not have',
+        { lines: [{ net: '100.00', taxRate: '19' }] },
+        ['TAX_UNSUPPORTED'],
+      ],
+      [
+        'a tax category without a code of ours',
+        { lines: [{ net: '100.00', taxCategory: 'L', taxRate: '7' }] },
+        ['TAX_UNSUPPORTED'],
+      ],
+      [
+        'reverse charge from abroad',
+        {
+          sellerVatId: 'DE123456789',
+          lines: [{ net: '100.00', taxCategory: 'AE', taxRate: '0' }],
+        },
+        [],
+      ],
+    ])('judges %s', (_name, sample, expected) => {
+      expect(codesOf({ buyerVatId: COMPANY.vat_id, ...sample })).toEqual(
+        expected,
+      );
+    });
+
+    it('knows a credit note by its root element too', () => {
+      const xml = ublInvoice({ typeCode: '380' }, 'CreditNote');
+      expect(readXml(xml).findings.map(({ code }) => code)).toEqual([
+        'CREDIT_NOTE',
+      ]);
+    });
+
+    it.each<[string, SampleInvoice, string]>([
+      ['2040-01-01', {}, 'PURCHASE_INVOICE_DATE_OUT_OF_RANGE'],
+      [SAMPLE_ISSUE_DATE, { number: 'R'.repeat(65) }, 'NUMBER_TOO_LONG'],
+      [
+        SAMPLE_ISSUE_DATE,
+        { lines: [{ net: '1.00', name: 'x' }, { net: '' }] },
+        'LINE_AMOUNT',
+      ],
+    ])(
+      'names why the content cannot be used (%s, %j)',
+      (today, sample, ruleId) => {
+        expect(read(sample, today).findings).toContainEqual({
+          code: 'CONTENT_UNSUPPORTED',
+          severity: 'error',
+          ruleId,
+        });
+      },
+    );
   });
 
   it('keeps warnings apart from failed rules', () => {

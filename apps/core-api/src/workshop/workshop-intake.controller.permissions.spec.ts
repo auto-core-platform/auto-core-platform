@@ -50,8 +50,8 @@ const ROUTES: Row[] = [
   { controller: WorkshopOrdersController, handler: 'undoIntake', method: 'POST', path: '/api/workshop/orders/o1/intake-undo', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'cancelPreview', method: 'GET', path: '/api/workshop/orders/o1/cancel-preview', allowed: WITH_DEMO },
   { controller: WorkshopOrdersController, handler: 'reopenCancelledOrder', method: 'POST', path: '/api/workshop/orders/o1/reopen-cancelled', allowed: WITH_DEMO },
-  { controller: WorkshopOrdersController, handler: 'cancelOrder', method: 'POST', path: '/api/workshop/orders/o1/cancel', allowed: WITH_DEMO },
-  { controller: WorkshopOrdersController, handler: 'abortOrder', method: 'POST', path: '/api/workshop/orders/o1/abort', allowed: WITH_DEMO },
+  { controller: WorkshopOrdersController, handler: 'cancelOrder', method: 'POST', path: '/api/workshop/orders/o1/cancel', allowed: BACK_OFFICE },
+  { controller: WorkshopOrdersController, handler: 'abortOrder', method: 'POST', path: '/api/workshop/orders/o1/abort', allowed: BACK_OFFICE },
   { controller: WorkshopOrdersController, handler: 'createInvoiceFromOrder', method: 'POST', path: '/api/workshop/orders/o1/create-invoice', allowed: BACK_OFFICE },
   { controller: WorkshopOrdersController, handler: 'startSupplementaryBilling', method: 'POST', path: '/api/workshop/orders/o1/supplementary-billing', allowed: BACK_OFFICE },
 ];

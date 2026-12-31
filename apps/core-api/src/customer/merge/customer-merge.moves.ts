@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from '../customer-create-idempotency.service.js';
+import { lockWorkshopTasks } from '../../purchase/purchase-lock.helpers.js';
 import { mergeEInvoiceRequirements } from './customer-merge.e-invoice.js';
 import type { CustomerMergePair } from './customer-merge.types.js';
 
@@ -26,6 +27,7 @@ export const CUSTOMER_MERGE_REFERENCE_MODELS = [
   'PickerlContactLog',
   'CustomerCollectionContact',
   'RegistrationDocumentIntake',
+  'SalesDelivery',
   'SalesOrder',
   'SignatureRequest',
   'StaffTask',
@@ -76,6 +78,22 @@ async function mergeDunningBlock(
   });
 }
 
+/** Before the workshop orders: work that holds a task goes on to lock its order row. */
+async function lockPayerTasks(
+  tx: Prisma.TransactionClient,
+  { tenantId, sourceId }: CustomerMergePair,
+): Promise<void> {
+  const tasks = await tx.workshopTask.findMany({
+    where: { tenant_id: tenantId, payer_customer_id: sourceId },
+    select: { id: true },
+  });
+  await lockWorkshopTasks(
+    tx,
+    tenantId,
+    tasks.map((task) => task.id),
+  );
+}
+
 /** Re-points every record of the source to the target. Issued documents keep their stored snapshot. */
 export async function moveCustomerRecords(
   tx: Prisma.TransactionClient,
@@ -85,6 +103,7 @@ export async function moveCustomerRecords(
   const where = { tenant_id: tenantId, customer_id: sourceId };
   const data = { customer_id: targetId };
 
+  await lockPayerTasks(tx, pair);
   await tx.vehicle.updateMany({ where, data });
   await tx.vehicle.updateMany({
     where: { tenant_id: tenantId, reserved_for_customer_id: sourceId },
@@ -128,6 +147,14 @@ export async function moveCustomerRecords(
   await tx.salesOrder.updateMany({
     where: { tenant_id: tenantId, bill_to_customer_id: sourceId },
     data: { bill_to_customer_id: targetId },
+  });
+  // AUT-4530: every delivery, billed or not: the source record is deleted.
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.salesDelivery.updateMany({ where, data });
+  // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
+  await tx.salesDelivery.updateMany({
+    where: { tenant_id: tenantId, recipient_customer_id: sourceId },
+    data: { recipient_customer_id: targetId },
   });
   // site-scope-exempt: a customer merge moves records of every site (AUT-2821)
   await tx.workshopOrder.updateMany({ where, data });

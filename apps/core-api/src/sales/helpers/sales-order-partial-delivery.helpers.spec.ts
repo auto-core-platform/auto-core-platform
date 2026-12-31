@@ -92,6 +92,36 @@ describe('deliverableQuantities (AUT-3373)', () => {
   });
 });
 
+describe('splitOffMissingQuantities of a delivered order (AUT-4530)', () => {
+  it('refuses the split and writes nothing', async () => {
+    const tx = {
+      $queryRaw: jest.fn(async () => []),
+      salesOrder: {
+        findFirstOrThrow: jest.fn(async () => ({
+          status: 'DELIVERED',
+          invoice: null,
+          items: [],
+        })),
+        create: jest.fn(),
+      },
+      salesOrderItem: { findMany: jest.fn(async () => []) },
+      salesOrderItemReservation: { findMany: jest.fn(async () => []) },
+    };
+
+    await expect(
+      splitOffMissingQuantities(tx as unknown as Prisma.TransactionClient, {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        orderId: 'order-1',
+        auditService: { recordTenantMutation: jest.fn() } as never,
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+    });
+    expect(tx.salesOrder.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
   it.each([
     { ordered: 2, followUps: 0, does: 'counts its own hold as deliverable' },

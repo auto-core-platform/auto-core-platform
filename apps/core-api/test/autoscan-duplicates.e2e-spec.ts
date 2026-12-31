@@ -157,6 +157,7 @@ describe('autoscan ScannerWrite rows, serialisation and duplicate list (e2e, AUT
     (
       await tp().inventoryTransaction.findMany({
         where: { item_id: itemId, type: TransactionType.TRANSFER_OUT },
+        orderBy: { seq: 'asc' },
         select: { movement_group_id: true },
       })
     ).map((row) => row.movement_group_id);

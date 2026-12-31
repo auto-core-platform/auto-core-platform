@@ -28,6 +28,7 @@ import { SignatureRequestService } from '../signature/signature-request.service.
 import {
   anonymizeBookingRequests,
   anonymizeImportRows,
+  anonymizeSalesDeliveries,
   anonymizeVehicleOrderTexts,
 } from './customer-erasure-residue.js';
 import {
@@ -646,6 +647,7 @@ export class CustomFieldsGdprService {
         );
         await anonymizeImportRows(tx, tenantId, customerId);
         await anonymizeVehicleOrderTexts(tx, tenantId, customerId);
+        await anonymizeSalesDeliveries(tx, tenantId, customerId);
         // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
         const merged = await tx.customerMerge.findMany({
           where: { tenant_id: tenantId, target_customer_id: customerId },

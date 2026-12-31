@@ -163,6 +163,15 @@ describe('sales order invoice helpers (AUT-3357)', () => {
       { code: 'SALES_ORDER_HAS_INVOICE', invoiceId: 'inv-first' },
     ],
     [
+      'the order was handed over with a delivery note (AUT-4530)',
+      {
+        status: SalesOrderStatus.DELIVERED,
+        invoice: null,
+        items: [storedLine(1)],
+      },
+      { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+    ],
+    [
       'the lines were removed meanwhile',
       { invoice: null, items: [] },
       { code: 'SALES_ORDER_NO_ITEMS' },

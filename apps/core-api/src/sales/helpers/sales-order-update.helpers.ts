@@ -26,6 +26,7 @@ import {
   type TenantScopedPrisma,
 } from './sales-tenant-validation.helpers.js';
 import {
+  orderAlreadyDelivered,
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
   SALES_ORDER_CLOSED_STATUSES,
@@ -44,6 +45,8 @@ export const SALES_ORDER_NEXT_STATUS: Record<
   [SalesOrderStatus.CONFIRMED]: [SalesOrderStatus.IN_PROGRESS],
   [SalesOrderStatus.IN_PROGRESS]: [SalesOrderStatus.COMPLETED],
   [SalesOrderStatus.COMPLETED]: [SalesOrderStatus.INVOICED],
+  // AUT-4530: reached only through the handover, left only through the collective invoice or a full return (AUT-4534).
+  [SalesOrderStatus.DELIVERED]: [],
   [SalesOrderStatus.INVOICED]: [],
   // Reached only through the cancel endpoint, which needs a reason and returns the picks.
   [SalesOrderStatus.CANCELLED]: [],
@@ -130,6 +133,29 @@ function cancelledLockedConflict(): ConflictException {
     code: SALES_ORDER_CANCELLED_CODE,
     message: SALES_ORDER_CANCELLED_MESSAGE,
   });
+}
+
+/** AUT-4530: the delivery froze the lines, so a handed over order takes new notes only. */
+export function assertDeliveredOrderUnchanged(
+  order: Parameters<typeof touchesSalesOrderContent>[0] & {
+    status: SalesOrderStatus;
+    site_id: string | null;
+  },
+  dto: Parameters<typeof touchesSalesOrderContent>[1] & {
+    siteId?: string;
+    quote_valid_until?: string;
+    status?: SalesOrderStatus;
+  },
+): void {
+  if (order.status !== SalesOrderStatus.DELIVERED) return;
+  if (
+    touchesSalesOrderContent(order, dto) ||
+    (dto.siteId !== undefined && dto.siteId !== order.site_id) ||
+    !!dto.quote_valid_until ||
+    (dto.status !== undefined && dto.status !== SalesOrderStatus.DELIVERED)
+  ) {
+    throw orderAlreadyDelivered();
+  }
 }
 
 /** Once cancelled, invoiced or linked to an invoice, only notes may change: items, customer and vehicle are frozen. */
@@ -546,7 +572,7 @@ export async function reconcileSalesOrderItems(
   }
 }
 
-/** Names why a content write found no open order: it was cancelled or invoiced meanwhile. */
+/** Names why a content write found no open order: it was cancelled, handed over or invoiced meanwhile. */
 async function closedOrderConflict(
   tx: Prisma.TransactionClient,
   id: string,
@@ -557,6 +583,9 @@ async function closedOrderConflict(
     where: { id, tenant_id: tenantId, site_id: siteId },
     select: { status: true },
   });
+  if (current?.status === SalesOrderStatus.DELIVERED) {
+    return orderAlreadyDelivered();
+  }
   return current?.status === SalesOrderStatus.CANCELLED
     ? cancelledLockedConflict()
     : invoicedLockedConflict();
@@ -579,7 +608,9 @@ export async function persistSalesOrderUpdate(
   // Re-checked on the row itself: an invoice created after the pre-check must not see its order change.
   const notInvoiced: Prisma.SalesOrderWhereInput = params.touchesContent
     ? {
-        status: { notIn: SALES_ORDER_CLOSED_STATUSES },
+        status: {
+          notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.DELIVERED],
+        },
         invoice: { is: null },
       }
     : {};

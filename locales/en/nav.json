@@ -125,7 +125,8 @@
     "transportDamages": "Transport damages",
     "vehicleOrders": "Vehicle orders",
     "recapitulativeStatement": "EC sales list",
-    "dunning": "Dunning"
+    "dunning": "Dunning",
+    "collectiveInvoices": "Collective invoices"
   },
   "navReportActions": {
     "age": "Open stock age report",
@@ -395,6 +396,7 @@
     "purchaseOrderNew": "New purchase order",
     "purchaseBillNew": "New purchase bill",
     "salesInvoiceNew": "New invoice",
+    "salesInvoiceCollective": "Collective invoice",
     "salesInvoiceEdit": "Edit invoice",
     "purchaseInvoiceNew": "New purchase invoice",
     "hrEmployees": "Employees",

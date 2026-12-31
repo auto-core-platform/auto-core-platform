@@ -160,7 +160,11 @@ export function buildPurchaseInvoiceListWhere(
     // The posted view lists the open bills: a reversed bill and its counter-entry are settled (AUT-2878).
     ...(query.status === PurchaseInvoiceStatus.POSTED && NOT_REVERSED_WHERE),
     ...due,
-    ...(query.document === 'missing' && { document_storage_key: null }),
+    // A linked e-invoice is the document (AUT-4302).
+    ...(query.document === 'missing' && {
+      document_storage_key: null,
+      supplier_e_invoice_receipt_id: null,
+    }),
     // A due filter only applies to posted bills; any other status can match nothing.
     ...(query.due &&
       query.status &&

@@ -193,10 +193,13 @@ export function parseGlobalSearchRecordRef(
   return parseInvoiceRecordRef(pathname)
 }
 
+/** Fixed pages below the invoice list: their last segment is no invoice id. */
+const RESERVED_INVOICE_PATHS = [APP_ROUTE_PATHS.salesInvoiceNew, APP_ROUTE_PATHS.salesInvoiceCollective]
+
 function parseInvoiceRecordRef(pathname: string): GlobalSearchRecordRef | null {
   const invoice = matchPath(APP_ROUTE_PATHS.salesInvoiceEdit, pathname)
     ?? matchPath(APP_ROUTE_PATHS.salesInvoiceDetail, pathname)
-  if (invoice?.params.id && !matchPath(APP_ROUTE_PATHS.salesInvoiceNew, pathname)) {
+  if (invoice?.params.id && !RESERVED_INVOICE_PATHS.some((path) => matchPath(path, pathname))) {
     return { entity: 'invoice', id: invoice.params.id }
   }
 

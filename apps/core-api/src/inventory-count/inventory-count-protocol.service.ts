@@ -21,8 +21,8 @@ import {
   type ProtocolValue,
 } from './inventory-count-protocol.js';
 import {
-  INVENTORY_COUNT_ACTOR_INCLUDE,
-  INVENTORY_COUNT_INCLUDE,
+  inventoryCountActorInclude,
+  inventoryCountInclude,
   lineCostKey,
 } from './inventory-count-serializer.js';
 import {
@@ -30,22 +30,24 @@ import {
   type CountAccess,
 } from './inventory-count-transitions.js';
 
-const PROTOCOL_INCLUDE = {
-  ...INVENTORY_COUNT_ACTOR_INCLUDE,
-  item_values: true,
-  site: {
-    select: { name: true, legal_entity: { select: { name: true } } },
-  },
-  lines: {
-    include: {
-      ...INVENTORY_COUNT_INCLUDE.lines.include,
-      catalog_item: { select: { sku: true, name: true, unit: true } },
+function protocolInclude(tenantId: string) {
+  return {
+    ...inventoryCountActorInclude(tenantId),
+    item_values: true,
+    site: {
+      select: { name: true, legal_entity: { select: { name: true } } },
     },
-  },
-} satisfies Prisma.InventoryCountInclude;
+    lines: {
+      include: {
+        ...inventoryCountInclude(tenantId).lines.include,
+        catalog_item: { select: { sku: true, name: true, unit: true } },
+      },
+    },
+  } satisfies Prisma.InventoryCountInclude;
+}
 
 type ProtocolCount = Prisma.InventoryCountGetPayload<{
-  include: typeof PROTOCOL_INCLUDE;
+  include: ReturnType<typeof protocolInclude>;
 }>;
 type ProtocolCountLine = ProtocolCount['lines'][number];
 /** Unit values by a key: line id, item id or `itemId|locationId`. */
@@ -76,7 +78,7 @@ export class InventoryCountProtocolService {
     const access: CountAccess = { tenantId, siteId };
     const count = await this.prisma.inventoryCount.findFirst({
       where: { id, tenant_id: tenantId, site_id: siteId },
-      include: PROTOCOL_INCLUDE,
+      include: protocolInclude(tenantId),
     });
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);

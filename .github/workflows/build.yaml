@@ -225,6 +225,9 @@ jobs:
       - name: Verify worktree tooling (unit tests)
         run: npm run worktree:test
 
+      - name: Verify runner of the local checks (unit tests)
+        run: npm run check:test
+
       # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
 
       - name: Verify public error code i18n coverage
@@ -464,6 +467,9 @@ jobs:
 
       - name: Lint Prisma tenant isolation invariants
         run: npm run lint:prisma-tenant --workspace=core-api
+
+      - name: Check backend formatting
+        run: npm run format:check --workspace=core-api
 
       - name: Typecheck backend specs
         run: npm run typecheck:spec --workspace=core-api

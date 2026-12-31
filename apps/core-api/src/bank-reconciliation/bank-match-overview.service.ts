@@ -110,7 +110,15 @@ export class BankMatchOverviewService {
     );
     const shown = await this.openPayments(
       tenantId,
-      bankListWhere(tenantId, query, open, remainders),
+      {
+        ...bankListWhere(
+          tenantId,
+          query,
+          open,
+          remainders,
+          access.legalEntityIds,
+        ),
+      },
       MAX_ASSESSED,
     );
     const shownIds = new Set(shown.map(({ transfer }) => transfer.id));
@@ -118,6 +126,7 @@ export class BankMatchOverviewService {
     const rivals = await this.openPayments(tenantId, {
       AND: [
         open,
+        { legal_entity_id: { in: access.legalEntityIds } },
         { id: { notIn: [...shownIds] } },
         {
           OR: [
@@ -325,7 +334,10 @@ export class BankMatchOverviewService {
     const found = await this.payables.matches(
       this.prisma,
       tenantId,
-      debits.map(({ transfer }) => debitEvidence(transfer)),
+      debits.map(({ transfer }) => ({
+        debit: debitEvidence(transfer),
+        legalEntityId: transfer.legal_entity_id,
+      })),
     );
     debits.forEach((debit, index) => {
       debit.candidates = found[index].map(({ invoice, match }) => ({

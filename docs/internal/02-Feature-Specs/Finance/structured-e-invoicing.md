@@ -25,7 +25,7 @@ Use the [measured spike](structured-e-invoicing-spike.md) to separate offline va
 
 ## Requirements / Scenarios (WHEN/THEN)
 
-The IDs follow the ADR table. Extend the existing suite for each owning path with one parameterized test per row. EI17 belongs to inbound [AUT-4302](https://linear.app/auto-core-platform/issue/AUT-4302).
+The IDs follow the ADR table. Extend the existing suite for each owning path with one parameterized test per row.
 
 | Case and owner | WHEN | THEN |
 |---|---|---|
@@ -45,7 +45,9 @@ The IDs follow the ADR table. Extend the existing suite for each owning path wit
 | EI14 · AUT-4299, synthetic hybrid | A worker crashes after publishing XML but before publishing the hybrid | Retry preserves the XML generation and hash. No delivery occurs before pair verification. Different existing bytes cause quarantine. |
 | EI15 · AUT-4299 | The upload succeeded but generation or digest verification is missing | Staging survives cleanup. Only verified publication permits removal of the staging copy. |
 | EI16 · AUT-4300 | Another tenant or an unauthorized site requests a download or replay | No artifact, metadata or delivery is returned. |
+| EI17 · AUT-4302 | The same hybrid, CII or UBL invoice of a known supplier is received twice | One receipt and one draft purchase bill with the order lines found. Nothing is posted, paid or booked to stock. Test: `apps/core-api/test/aut4302-supplier-e-invoice-drafts.e2e-spec.ts`. |
 | EI18 · AUT-4301 | A received invoice fails a rule, or reuses the reference of an earlier one with other bytes | The receipt goes to `NEEDS_REVIEW` with a finding. The original stays, the earlier receipt is unchanged and nothing is booked. Test: `apps/core-api/test/aut4301-supplier-e-invoice-receipts.e2e-spec.ts`. |
+| EI19 · AUT-4542 | A collective counter invoice holds delivery notes of several days, or a line that cannot be written | Each XML line has its own delivery day and delivery note number, and the totals per VAT rate equal the PDF. A line without a unit code or with a rate that is not approved stops issuing before a number is used. |
 
 ### Eligibility and precedence
 
@@ -132,16 +134,26 @@ Use separate state machines. Financial status never depends on a delivery callba
 
 ### Inbound supplier invoices (AUT-4301)
 
-API only. No screen, no list and no purchase draft yet: that is AUT-4302. Nothing here posts, pays or changes a vendor.
+Nothing here posts, pays or changes a vendor. The purchase bill made from a receipt is described in the next section.
 
 - **Upload.** One to ten files per request, each PDF or XML by content and at most 10 MB, for one company of the caller's sites. Every file has its own result: `RECEIVED`, `DUPLICATE` or `REJECTED` with a code. A rejected file does not affect the others.
 - **Archive first.** The original is published create-only under tenant, company and SHA-256, read back and verified, before the receipt row exists and before anything is parsed. The same bytes for the same company give the existing receipt; the repeated upload is written to the audit log.
-- **Reading.** A PDF is opened in an isolated process with memory and time limits. The invoice XML is found by root element and namespace, not by file name (embedded files with the same name all count), and archived as its own object. XML is UTF-8, at most 5 MB, without any DOCTYPE or ENTITY.
+- **Reading.** Every file is read in an isolated process with memory and time limits, two at a time. In a PDF the invoice XML is found by root element and namespace, not by file name (embedded files with the same name all count), and archived as its own object. XML is UTF-8, at most 5 MB, without any DOCTYPE or ENTITY.
 - **Profiles.** ZUGFeRD EN 16931, XRechnung CII and XRechnung UBL, chosen by the exact guideline in the file.
-- **Status.** `NO_E_INVOICE`: a PDF without invoice XML. `VALIDATION_PENDING`: the validator gave no trusted answer; `POST .../validate` repeats the check from the archived bytes. `NEEDS_REVIEW`: at least one finding of severity `error`. `VALID`: accepted, warnings allowed. An outage never decides the status.
-- **Findings.** `XML_MALFORMED`, `XML_DECLARATION_FORBIDDEN`, `XML_ENCODING_UNSUPPORTED`, `XML_TOO_LARGE`, `PDF_UNREADABLE`, `AMBIGUOUS_PAYLOAD`, `UNSUPPORTED_PROFILE`, `INVOICE_NUMBER_MISSING`, `RULE_FAILED` with the rule ID, `RECIPIENT_MISMATCH` and `REFERENCE_CONFLICT` with the earlier receipt.
+- **Status.** `NO_E_INVOICE`: a PDF without invoice XML. `VALIDATION_PENDING`: the validator gave no trusted answer; `POST .../validate` repeats the check from the archived bytes, at most once a minute, unless the receipt is valid with its lines read or has an active bill. `NEEDS_REVIEW`: at least one finding of severity `error`. `VALID`: accepted, warnings allowed. An outage never decides the status.
+- **Findings.** `XML_MALFORMED`, `XML_DECLARATION_FORBIDDEN`, `XML_ENCODING_UNSUPPORTED`, `XML_TOO_LARGE`, `PDF_UNREADABLE`, `AMBIGUOUS_PAYLOAD`, `UNSUPPORTED_PROFILE`, `INVOICE_NUMBER_MISSING`, `RULE_FAILED` with the rule ID, `RECIPIENT_MISMATCH` and `REFERENCE_CONFLICT` with the earlier receipt. For the purchase bill (AUT-4302): `CREDIT_NOTE`, `FOREIGN_CURRENCY`, `DOCUMENT_TYPE_UNSUPPORTED` (type code other than 380), `TAX_UNSUPPORTED`, `CONTENT_UNSUPPORTED` with the reason, and the warning `PREPAID_AMOUNT`.
 - **Recipient.** VAT IDs decide when the file and the company both have one, otherwise the names. The chosen company never changes.
 - **Reference.** Same company, same number (without spaces and case) and same supplier (VAT ID, tax number or name) with other bytes is a conflict of the later receipt. A lock on company and number makes this safe for parallel uploads.
+
+### Purchase bills from supplier e-invoices (AUT-4302)
+
+- **Vendor.** Found by VAT ID. Without a VAT ID in the file, posted bills with the same tax number give a suggestion only. Never by name; no vendor is created or changed. An IBAN in the file that is not the stored one is a warning, always masked.
+- **Automatic draft.** After an upload, a repeated upload or a repeated check, only when the receipt is `VALID`, exactly one active vendor has the VAT ID, nothing needs a confirmation and no bill with this number exists. A failure never fails the upload; the receipt stays in the list "E-Rechnung prüfen".
+- **Draft by a person.** The person chooses the vendor and confirms `RECIPIENT_MISMATCH`, `REFERENCE_CONFLICT`, `PREPAID_AMOUNT` or `SELLER_MISMATCH`. Other errors block. The audit log keeps what was confirmed.
+- **Lines.** One bill line per line, charge and allowance of the file, with the quantity of the file in our unit. Cents left over by rounded unit prices go into one line per tax rate, so the net per tax rate equals the file.
+- **Order lines.** Delivery note, then order number, then part number (vendor article number, SKU, EAN, then the successor chain). A reference never falls over to another order. Several hits, an unknown part or reference, or a quantity that cannot be used leave the line open; an open line blocks posting. Orders of other sites are never shown.
+- **Attach.** A bill of the same vendor, number and company that was entered by hand gets the link only. A receipt from before AUT-4302 needs a repeated check first. There is no way to detach.
+- **One bill.** A receipt has at most one active bill. Row locks keep this true for parallel requests, in the order bill, vendor numbers, receipt. A deleted, returned or cancelled bill frees the receipt.
 
 ## Database Impact
 
@@ -158,16 +170,17 @@ Proposed Prisma names use UUID strings for IDs, UTC DateTime for instants, datab
 | EInvoiceArtifact / e_invoice_artifacts | document_id, kind, bucket, object_key, object_generation String, sha256, size_bytes BigInt, media_type, verified_at. Unique tenant/document/kind and bucket/key/generation. Immutable for both invoices and credits. This is the authoritative generation and SHA-256 for credit artifacts. |
 | EInvoiceValidation / e_invoice_validations | document_id, kind, content_sha256, tool_version, bundle_version, bundle_sha256, outcome, rule_ids String[], report_sha256, protected_report_ref, checked_at. Append-only. Preflight evidence persists with successful commitment. Bind subsequent reports to the exact artifact digest. |
 | EInvoiceDispatch / e_invoice_dispatches | document_id, operation PUBLISH or EMAIL, request_key, request_sha256, state, lease_until?, attempt Int, retry_at?, protected_recipient_ref?, provider_ref?, error_code?, created_at. Unique tenant/document/operation/request_key. Transactional outbox with indexed state/retry_at and scoped claims. |
-| SupplierEInvoiceReceipt / supplier_e_invoice_receipts (AUT-4301) | legal_entity_id, source, status, filename, media_type, size_bytes, sha256, bucket, key and generation of the original and of the embedded XML, syntax, profile, facts of the file, findings Json, conflicting_receipt_id?, uploaded_by_user_id. Unique tenant/company/sha256. |
+| SupplierEInvoiceReceipt / supplier_e_invoice_receipts (AUT-4301) | legal_entity_id, source, status, filename, media_type, size_bytes, sha256, bucket, key and generation of the original and of the embedded XML, syntax, profile, facts of the file, findings Json, conflicting_receipt_id?, uploaded_by_user_id. AUT-4302: content Json? (lines, tax groups, references, bank accounts), last_check_at?. Unique tenant/company/sha256. |
 | SupplierEInvoiceValidation / supplier_e_invoice_validations (AUT-4301) | receipt_id, content_sha256, profile, tool and bundle versions, bundle_sha256, outcome, rule_ids, report_sha256, checked_at. Append-only, one row per finished validator run. |
 
 ### Modified Tables
 
+- AUT-4302: PurchaseInvoice gets `supplier_e_invoice_receipt_id` (restricting reference) and `total_difference_reason`; PurchaseInvoiceLine gets `e_invoice_line_no` and `assignment_open`.
 - LegalEntity retains its existing seller fields. Add optional `e_invoice_policy_id`, `seller_contact_name`, `electronic_address`, `electronic_address_scheme` and `payment_means_code`. Require a valid tenant/seller bank account for transfers. Enabling a profile requires a policy belonging to the same seller.
 - Customer retains PRIVATE/COMPANY. Add nullable billing-only `customer_type` (B2C, B2B, B2G), `e_invoice_profile`, `electronic_address`, `electronic_address_scheme` and `buyer_reference`. Store the endpoint and scheme as a pair. Mandated profile and ordinary preference are distinct via `profile_required` default false.
 - Invoice and the respective source draft store optional overrides `buyer_reference`, `purchase_order_reference`, `e_invoice_profile`, endpoint and scheme. Add `unit_code`, `aw_minutes` Decimal(12,6) and `unit_mapping_revision` to source lines where missing. Credits derive applicable facts from the original, with explicit correction identity. No retrospective defaults for historic records.
 - Add an optional versioned `e_invoice` section to new Invoice and CreditNote snapshots. Freeze effective facts, line-source map, policy decision, serializer, mapping and rule versions. Keep the final XML digest outside the serializer input to avoid circular hashes. Existing invoice archive fields retain their legacy purpose. Never use mutable credit PDF storage pointers as proof of publication.
-- AUT-4296: a credit note repeats the frozen `e_invoice` facts of its original. An original issued as a PDF has none, so the current facts of that invoice apply. The 381 XML carries a due date (the credit date) and no payment terms text; a flat price reduction is one C62 unit. "Storno der Gutschrift" of a structured credit note is refused (`CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED`) until a structured counter document exists.
+- AUT-4296: a credit note repeats the frozen `e_invoice` facts of its original. An original issued as a PDF has none, so the current facts of that invoice apply. The 381 XML carries a due date (the credit date) and no payment terms text; a flat price reduction is one C62 unit. "Storno der Gutschrift" of a structured credit note is refused (`CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED`) until a structured counter document exists. A credit note on a structured collective counter invoice also freezes the delivery notes of the credited lines and their share of a flat line discount (AUT-4542). Known difference: a partial credit of a line with a flat discount on any other structured invoice still prints the full discount in the PDF.
 
 Ship additive migrations and readers before writers. Validate tenant-safe parent keys and existing constraints before adding FKs. Roll back by disabling new structured writes only for independently eligible cases. Keep archive readers, recovery workers and mandatory issuance blocks operational.
 
@@ -189,8 +202,12 @@ All routes below are internal under `/api`. Regenerate backend OpenAPI and web t
 | GET /invoices/{id}/e-invoice/artifacts/{kind} and the credit-notes equivalent | Authorize each read. Stream verified generation as application/xml or application/pdf with a safe filename and private no-store headers. Missing or out-of-scope document returns 404. Incomplete publication returns 409. |
 | POST /invoices/{id}/e-invoice/deliveries and the credit-notes equivalent | Require document access, explicit send permission and Idempotency-Key. Accept only an authorized recipient reference and EMAIL channel. Return 202 with delivery ID and status. Replays return the original result. Reject changed payload for the same key. |
 | POST /supplier-e-invoices | AUT-4301, `purchase.invoice.create`. Multipart `legalEntityId` and `files` (1 to 10). Returns one result per file in upload order. A company outside the caller's sites returns 404. |
-| GET /supplier-e-invoices/{id} | `purchase.invoice.read`. Status, provenance, facts, findings and validations. No storage location. Out of scope returns 404, also on the routes below. |
-| POST /supplier-e-invoices/{id}/validate | `purchase.invoice.create`. Repeats a pending check from the archived bytes; otherwise 409. |
+| GET /supplier-e-invoices | AUT-4302, `purchase.invoice.read`. Cursor list, newest first: receipts of the caller's companies that hold an e-invoice and have no active bill. |
+| GET /supplier-e-invoices/{id} | `purchase.invoice.read`. Status, provenance, facts, findings and validations. AUT-4302: active bill, vendor suggestion, bank and seller warnings, existing bill and needed confirmations, with `?vendorId` for another vendor. No storage location. Out of scope returns 404, also on the routes below. |
+| GET /supplier-e-invoices/{id}/comparison | AUT-4302, `purchase.invoice.read`. Each file line against the order of the active bill; 404 without one. |
+| POST /supplier-e-invoices/{id}/draft | AUT-4302, `purchase.invoice.create`. `vendorId` and `confirm`. Returns 201 with the bill ID; 409 when the file is used, cannot be drafted, needs a confirmation or a bill exists. |
+| POST /supplier-e-invoices/{id}/attach | AUT-4302, `purchase.invoice.update`. `purchaseInvoiceId`, `vendorId` and `confirm`. Writes only the link. |
+| POST /supplier-e-invoices/{id}/validate | `purchase.invoice.create`. Repeats a check from the archived bytes, at most once a minute; 409 when it is not needed or a bill is linked. |
 | GET /supplier-e-invoices/{id}/original and /xml | `purchase.invoice.read`. Verified bytes as attachment, nosniff and private no-store. |
 
 ### Modified Endpoints

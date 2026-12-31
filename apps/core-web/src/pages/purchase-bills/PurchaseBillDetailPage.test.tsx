@@ -521,6 +521,27 @@ describe('PurchaseBillDetailPage (AUT-659)', () => {
       return dialog
     }
 
+    it.each([
+      [
+        'names another bank account and a prepayment',
+        {
+          difference_kind: 'NONE',
+          prepaid_amount: '24.00',
+          payable_amount: '300.00',
+          bank_mismatch: { vendor_iban: 'AT** **** 1111', unknown_ibans: ['AT** **** 2222'] },
+        },
+        [/AT\*\* \*\*\*\* 2222.*AT\*\* \*\*\*\* 1111/, /bereits bezahlt: .*24,00/],
+      ],
+      ['could not be read', null, [new RegExp(deFinance.purchaseBills.eInvoice.bank.notChecked)]],
+    ])('WHEN the e-invoice %s THEN the payment dialog says so (AUT-4302)', (_case, e_invoice, warnings) => {
+      mockQuery({ data: { ...postedBill, supplier_e_invoice_receipt_id: 'receipt-1', e_invoice } })
+      renderPage()
+      fireEvent.click(screen.getByRole('button', { name: deFinance.actions.markAsPaid }))
+
+      const dialog = screen.getByRole('dialog')
+      for (const warning of warnings) expect(dialog).toHaveTextContent(warning)
+    })
+
     it('WHEN a payment is cancelled THEN today of the company time zone is pre-filled and sent', async () => {
       cancelMutate.mockResolvedValue({ id: 'pb-1' })
       const dialog = openCancel()

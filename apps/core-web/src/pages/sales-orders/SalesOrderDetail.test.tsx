@@ -96,6 +96,33 @@ const baseOrder = {
   invoice: null,
 }
 
+/** One of two filters came back (AUT-4534). */
+const partlyReturned = {
+  id: 'd-1',
+  sales_order_id: 'so-1',
+  delivery_number: 'LS-2026-000001',
+  delivery_date: '2026-11-02',
+  picked_up_by: 'Max Muster',
+  lines: [
+    {
+      id: 'dl-1',
+      sales_order_item_id: 'line-1',
+      description: 'Ölfilter',
+      part_number: 'OF-1025',
+      unit: 'pcs',
+      quantity: '2.000',
+      returned_quantity: '1.000',
+      open_quantity: '1.000',
+      open_net: '72.00',
+      books_stock: true,
+    },
+  ],
+  returns: [{ id: 'r-1', delivery_line_id: 'dl-1', quantity: '1.000', return_date: '2026-11-04', reason: 'Falsches Teil' }],
+  open_net: '72.00',
+  open_gross: '86.40',
+  return_offered: true,
+}
+
 /** Opens "⋯" of the page header and returns one of its entries. */
 function menuItem(name: string) {
   fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
@@ -169,6 +196,98 @@ describe('SalesOrderDetail create invoice', () => {
 
     expect(screen.getByRole('button', { name: deSales.orders.detail.advance.confirm })).toHaveClass('bg-primary')
     expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).not.toBeInTheDocument()
+  })
+
+  it('WHEN the order is delivered THEN its note shows, the notes stay open and no step is left (AUT-4530)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...baseOrder,
+        status: 'DELIVERED',
+        delivery: partlyReturned,
+      },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const card = screen.getByTestId('sales-order-delivery')
+    for (const text of ['LS-2026-000001', '02.11.2026', 'Max Muster']) expect(card).toHaveTextContent(text)
+    expect(screen.getByText(deSales.orders.detail.next.reason.delivered)).toBeInTheDocument()
+    expect(screen.getByText(deSales.orders.detail.notesEmpty).closest('button')).not.toBeNull()
+    for (const name of [deSales.orders.detail.createInvoice, deSales.orders.detail.handOver.action, deSales.orders.detail.checkout.action, deSales.downPayments.request]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each([
+    ['partly returned', 'DELIVERED', partlyReturned, true],
+    [
+      'fully returned',
+      'CANCELLED',
+      {
+        ...partlyReturned,
+        lines: [{ ...partlyReturned.lines[0], returned_quantity: '2.000', open_quantity: '0.000', open_net: '0.00' }],
+        returns: [{ ...partlyReturned.returns[0], id: 'r-2', return_date: '2026-11-05', reason: null }, ...partlyReturned.returns],
+        open_net: '0.00',
+        open_gross: '0.00',
+        return_offered: false,
+      },
+      false,
+    ],
+  ])('WHEN a delivery is %s THEN its card lists the returns, and only an open one offers another (AUT-4534)', (_name, status, delivery, offered) => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, status, delivery }, isLoading: false })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const card = within(screen.getByTestId('sales-order-delivery'))
+    const returns = card.getByRole('list', { name: deSales.orders.detail.deliveryCard.returns })
+    expect(within(returns).getAllByRole('listitem')).toHaveLength(delivery.returns.length)
+    expect(returns).toHaveTextContent('04.11.2026 · 1 Stk. · OF-1025 · Ölfilter')
+    expect(returns).toHaveTextContent('Falsches Teil')
+    expect(card.queryAllByText(/^Offen (netto|brutto) .*(72,00|86,40)/)).toHaveLength(offered ? 2 : 0)
+    expect(card.queryAllByRole('button', { name: deSales.orders.detail.deliveryReturn.action })).toHaveLength(offered ? 1 : 0)
+  })
+
+  it('WHEN a collective invoice bills the delivery THEN the card links it and nothing is shown as still to pay (AUT-4537)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...baseOrder,
+        status: 'INVOICED',
+        delivery: { ...partlyReturned, return_offered: false, invoice: { id: 'inv-9', invoice_number: 'RE-2026-0042' } },
+      },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const link = within(screen.getByTestId('sales-order-delivery')).getByRole('link', { name: 'Sammelrechnung RE-2026-0042' })
+    expect(link).toHaveAttribute('href', '/sales/invoices/inv-9')
+    expect(screen.queryByTestId('order-total-due')).toBeNull()
+    expect(screen.queryByText(deSales.orders.detail.next.recordPayment)).toBeNull()
   })
 
   it.each([

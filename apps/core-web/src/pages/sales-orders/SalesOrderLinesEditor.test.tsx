@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
-import { isSalesOrderEditable, toItemsPayload } from './SalesOrderLinesEditor'
+import { isSalesOrderEditable, SalesOrderLockedNotice, toItemsPayload } from './SalesOrderLinesEditor'
 import * as salesOrdersApi from '@/api/sales-orders'
 import deSales from '../../../../../locales/de/sales.json'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -110,6 +110,14 @@ describe('SalesOrderDetail line editor (AUT-1620)', () => {
     expect(isSalesOrderEditable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderEditable({ status: 'CONFIRMED', invoice: { id: 'i', invoice_number: 'R1', status: 'ISSUED' } })).toBe(false)
     expect(isSalesOrderEditable({ status: 'INVOICED', invoice: null })).toBe(false)
+    expect(isSalesOrderEditable({ status: 'DELIVERED', invoice: null })).toBe(false)
+  })
+
+  it('WHEN the order is delivered THEN the notice says that the notes stay open (AUT-4530)', async () => {
+    render(<SalesOrderLockedNotice order={{ status: 'DELIVERED', invoice: null }} />)
+    expect(screen.queryByText(deSales.orders.detail.lockedTitle)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.lockedAria }))
+    expect(await screen.findByText(deSales.orders.detail.lockedDeliveredHint)).toBeInTheDocument()
   })
 
   it('saves lines only, with ids, so customer and notes are never overwritten', () => {

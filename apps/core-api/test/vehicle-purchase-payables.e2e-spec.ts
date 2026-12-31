@@ -266,8 +266,8 @@ describe('Vehicle purchase payables (e2e)', () => {
       request(http()).get(base).set('Authorization', auth);
     const rows = await list(bearers.ACCOUNTING).expect(200);
     expect(JSON.stringify(rows.body)).not.toMatch(/purchase_price|cost/);
-    // Reading follows supplier bills (back office); paying is administration and accounting only.
-    await list(bearers.SALES).expect(200);
+    // The amounts reveal vehicle purchase prices (ADR-0014): administration and accounting only.
+    await list(bearers.SALES).expect(403);
     // Accounting reads the payables, not the stock with its cost figures.
     await request(http())
       .get('/api/vehicle-stock')

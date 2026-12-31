@@ -11,6 +11,69 @@
     ],
     "note": "Warning, not a block: repeat the step with creditLimitReason."
   },
+  "SALES_ORDER_ALREADY_DELIVERED": {
+    "en": "The order is already handed over. Only its notes can still be changed.",
+    "de": "Der Auftrag ist bereits übergeben. Nur die Notizen lassen sich noch ändern.",
+    "public": true
+  },
+  "SALES_ORDER_HANDOVER_CONCURRENT": {
+    "en": "Someone else is working on this order right now. Please try again.",
+    "de": "Der Auftrag wird gerade von jemand anderem bearbeitet. Bitte noch einmal versuchen.",
+    "public": true
+  },
+  "SALES_ORDER_HANDOVER_NOT_POSSIBLE": {
+    "en": "This order cannot be handed over for a collective invoice. Please use the normal invoice.",
+    "de": "Dieser Auftrag kann nicht mit Sammelrechnung übergeben werden. Bitte die normale Rechnung verwenden.",
+    "public": true
+  },
+  "SALES_DELIVERY_FULLY_RETURNED": {
+    "en": "Everything from this delivery has already been returned.",
+    "de": "Aus dieser Lieferung ist schon alles zurückgegeben.",
+    "public": true
+  },
+  "COLLECTIVE_PREVIEW_STALE": {
+    "en": "The deliveries have changed. Please check the preview again.",
+    "de": "Die Lieferungen haben sich geändert. Bitte die Vorschau neu prüfen.",
+    "public": true
+  },
+  "COLLECTIVE_INVOICE_CONCURRENT": {
+    "en": "Someone else is working on these deliveries right now. Please send again.",
+    "de": "Gerade arbeitet jemand anderes an diesen Lieferungen. Bitte erneut senden.",
+    "public": true
+  },
+  "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
+    "en": "These deliveries are no longer open.",
+    "de": "Diese Lieferungen sind nicht mehr offen.",
+    "public": true
+  },
+  "COLLECTIVE_RECIPIENT_NOT_ALLOWED": {
+    "en": "A collective invoice is not possible for this customer.",
+    "de": "Für diesen Kunden ist keine Sammelrechnung möglich.",
+    "public": true
+  },
+  "SALES_DELIVERY_NOT_RETURNABLE": {
+    "en": "This delivery cannot be returned here. After the invoice, please create a credit note.",
+    "de": "Rückgabe hier nicht möglich. Nach der Rechnung bitte eine Gutschrift erstellen.",
+    "public": true
+  },
+  "SALES_DELIVERY_RETURN_CONCURRENT": {
+    "en": "Someone else is working on this order right now. Please try again.",
+    "de": "Der Auftrag wird gerade von jemand anderem bearbeitet. Bitte noch einmal versuchen.",
+    "public": true
+  },
+  "SALES_DELIVERY_RETURN_EXCEEDED": {
+    "en": "Only {{remaining}} of this delivery still open.",
+    "de": "Nur noch {{remaining}} aus dieser Lieferung offen.",
+    "public": true,
+    "params": [
+      "remaining"
+    ]
+  },
+  "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
+    "en": "Please choose a storage bin.",
+    "de": "Bitte einen Lagerplatz wählen.",
+    "public": true
+  },
   "SALES_ORDER_CANCELLED": {
     "en": "The sales order is cancelled.",
     "de": "Der Auftrag ist storniert.",

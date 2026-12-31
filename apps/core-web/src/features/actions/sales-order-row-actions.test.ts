@@ -7,7 +7,11 @@ import {
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
-import { createSalesOrderPartialInvoiceAction, createSalesOrderRowActions } from './sales-order-row-actions'
+import {
+  createSalesOrderDeliveryReturnAction,
+  createSalesOrderPartialInvoiceAction,
+  createSalesOrderRowActions,
+} from './sales-order-row-actions'
 import { ENTITY_ACTION_IDS, filterEntityActions, toDataTableContextActions } from './entity-action'
 
 const t = ((key: string) => key) as import('i18next').TFunction<'sales'>
@@ -54,6 +58,28 @@ describe('sales order row actions', () => {
     const partialPrompt = typeof partial.confirm === 'function' ? partial.confirm(order) : null
     expect(partialPrompt?.description).toContain('orders.detail.partial.confirm')
     expect(partialPrompt?.description).toContain('• Filter: orders.priceWarning.belowMinimum')
+  })
+
+  it('offers no step on a delivered order (AUT-4530)', () => {
+    const delivered = {
+      ...confirmedOrder,
+      status: 'DELIVERED',
+      items: [{ id: 'line-1', catalog_item_id: 'part-1', quantity: '2', picked_quantity: '1' }],
+    } as unknown as SalesOrder
+    expect(createSalesOrderRowActions(t).filter((action) => action.isEnabled(delivered))).toEqual([])
+    const palette = mapRegistryActionsToPalette(createSalesOrderRowActions(t), accessForRole('OWNER'), delivered, {} as never, () => '')
+    expect(palette).toEqual([])
+  })
+
+  it('offers the return of a delivery only while the server does, to who may invoice, and not in the list row (AUT-4534)', () => {
+    const action = createSalesOrderDeliveryReturnAction(t)
+    const withDelivery = (delivery: unknown) => ({ ...confirmedOrder, status: 'DELIVERED', delivery }) as unknown as SalesOrder
+    expect(action.isEnabled(withDelivery({ return_offered: true }))).toBe(true)
+    expect(action.isEnabled(withDelivery({ return_offered: false }))).toBe(false)
+    expect(action.isEnabled(withDelivery(null))).toBe(false)
+    expect(action.isAllowed(accessForRole('SALES'))).toBe(true)
+    expect(action.isAllowed(accessForRole('ACCOUNTING'))).toBe(false)
+    expect(createSalesOrderRowActions(t).map(({ id }) => id)).not.toContain(action.id)
   })
 
   it('disables invoice creation for an order without items (AUT-1630)', () => {

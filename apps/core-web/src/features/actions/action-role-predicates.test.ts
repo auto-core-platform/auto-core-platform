@@ -60,7 +60,10 @@ import {
   canUseWorkshopCommand,
   canViewTeamLeave,
   canWriteTyreSet,
+  hasSalesOrderPicks,
+  isSalesOrderCancellable,
   isSalesOrderDraftDeletable,
+  isSalesOrderIssued,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
@@ -156,6 +159,14 @@ describe('action-role-predicates', () => {
         expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderDraftDeletable({ status: 'CONFIRMED', invoice: null })).toBe(false)
     expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1', status: 'DRAFT' } })).toBe(false)
+  })
+
+  it('WHEN a sales order is delivered THEN it is neither cancelled nor picked any more (AUT-4530)', () => {
+    const items = [{ id: 'l1', picked_quantity: '2' }] as never
+    expect(isSalesOrderCancellable({ status: 'DELIVERED', invoice: null })).toBe(false)
+    expect(hasSalesOrderPicks({ status: 'DELIVERED', items })).toBe(false)
+    expect(hasSalesOrderPicks({ status: 'COMPLETED', items })).toBe(true)
+    expect(isSalesOrderIssued({ status: 'DELIVERED', invoice: null })).toBe(true)
   })
 
   it('evaluates workshop order status predicates consistently', () => {

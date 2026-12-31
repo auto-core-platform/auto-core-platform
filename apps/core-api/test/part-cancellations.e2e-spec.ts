@@ -5,6 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { setupPartsVendorTenant } from './helpers/parts-vendor-setup.js';
 import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
 import { sendWhileReceiptHoldsReservation } from './helpers/purchase-lock-order.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { createRoleBearer, teardownTestSuite } from './helpers/role-session.js';
 import {
   createTenantAwarePrisma,
@@ -709,6 +710,38 @@ describe('Parts on order that are no longer needed (AUT-4593, e2e)', () => {
     });
     expect(order.status).toBe('CANCELLED');
   });
+
+  it.each([
+    { change: 'cancelled', before: 'SCHEDULED', after: 'CANCELLED' },
+    { change: 'reopened', before: 'CANCELLED', after: 'SCHEDULED' },
+  ])(
+    'WHEN a job with a part is $change while it is worked on THEN it waits without holding the order',
+    async ({ before, after }) => {
+      const { orderId } = await orderedJob();
+      if (before === 'CANCELLED') await cancelJob(orderId);
+
+      const response = await sendWhileWorkHoldsTask(
+        {
+          prisma,
+          tenantPrisma: db(),
+          tenantId: tenant.tenantId,
+          workshopOrderId: orderId,
+        },
+        () =>
+          before === 'CANCELLED'
+            ? call('post', `/workshop/orders/${orderId}/reopen-cancelled`)
+            : call('post', `/workshop/orders/${orderId}/cancel`).send({
+                reason: 'DUPLICATE',
+              }),
+      );
+
+      expect(response.status).toBe(200);
+      const order = await db().workshopOrder.findFirstOrThrow({
+        where: { id: orderId },
+      });
+      expect(order.status).toBe(after);
+    },
+  );
 
   describe('while a receipt or a job cancellation holds the reservation of the line', () => {
     type Ordered = Awaited<ReturnType<typeof orderedJob>>;

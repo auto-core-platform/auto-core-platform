@@ -242,20 +242,24 @@ export class VehicleSaleLineService {
     lineId: string,
     internalOrder?: InternalOrderResolution,
   ) {
-    return this.change(saleId, async (draft) => {
-      const line = findLine(draft, lineId);
-      if (line.line_type === VehicleSaleLineType.VEHICLE) {
-        throw invalidLine('The vehicle cannot be removed.');
-      }
-      await this.letGoOfInternalOrder(draft, line, internalOrder);
-      await draft.tx.vehicleSaleLine.deleteMany({
-        where: {
-          tenant_id: draft.tenantId,
-          vehicle_sale_id: draft.saleId,
-          OR: [{ id: line.id }, { discount_target_line_id: line.id }],
-        },
-      });
-    });
+    return this.change(
+      saleId,
+      async (draft) => {
+        const line = findLine(draft, lineId);
+        if (line.line_type === VehicleSaleLineType.VEHICLE) {
+          throw invalidLine('The vehicle cannot be removed.');
+        }
+        await this.letGoOfInternalOrder(draft, line, internalOrder);
+        await draft.tx.vehicleSaleLine.deleteMany({
+          where: {
+            tenant_id: draft.tenantId,
+            vehicle_sale_id: draft.saleId,
+            OR: [{ id: line.id }, { discount_target_line_id: line.id }],
+          },
+        });
+      },
+      internalOrder === 'remove',
+    );
   }
 
   private async taxColumns(
@@ -285,19 +289,36 @@ export class VehicleSaleLineService {
     if (!internalOrderOf(line.workshop_task_line_item)?.open) return;
     if (!resolution) throw internalOrderDecisionRequired();
     if (resolution === 'keep') return;
-    const { tx, tenantId, siteId } = draft;
+    const { tx, tenantId, siteId, lockedTaskIds } = draft;
     await removeFromInternalOrder(
-      { tx, tenantId, siteId, atp: this.atp, ledger: this.ledger },
+      {
+        tx,
+        tenantId,
+        siteId,
+        lockedTaskIds,
+        atp: this.atp,
+        ledger: this.ledger,
+      },
       [line.workshop_task_line_item],
     );
   }
 
   /** One change of a draft's positions under the sale's row lock, with the totals written again. */
-  async change(saleId: string, apply: (draft: LockedDraft) => Promise<void>) {
+  async change(
+    saleId: string,
+    apply: (draft: LockedDraft) => Promise<void>,
+    leavesInternalOrder = false,
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.prisma.$transaction(async (tx) => {
-      const draft = await lockSaleDraft(tx, tenantId, siteIds, saleId);
+      const draft = await lockSaleDraft(
+        tx,
+        tenantId,
+        siteIds,
+        saleId,
+        leavesInternalOrder,
+      );
       await apply(draft);
       await this.writeTotals(draft);
     });

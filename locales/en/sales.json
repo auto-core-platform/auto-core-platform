@@ -32,6 +32,18 @@
         "retry": "Reload",
         "more": "+ {{count}} more"
       },
+      "delivered": {
+        "title": "Delivered, not invoiced ({{count}})",
+        "regionLabel": "Deliveries without an invoice",
+        "month": "Month {{month}}",
+        "monthFinished": "Month finished",
+        "deliveries_one": "{{count}} delivery",
+        "deliveries_other": "{{count}} deliveries",
+        "age_one": "for {{count}} day",
+        "age_other": "for {{count}} days",
+        "net": "Net {{amount}}",
+        "gross": "Gross {{amount}}"
+      },
       "quickFilters": {
         "label": "Status filter",
         "draft": "Drafts",
@@ -86,6 +98,95 @@
       "empty": "No customer found.",
       "loadFailed": "Customers could not be loaded.",
       "failed": "The draft could not be created."
+    },
+    "collective": {
+      "title": "Collective invoice",
+      "back": "Back to the deliveries",
+      "backToMonth": "Back to collective invoices",
+      "open": "Collective invoice",
+      "openFor": "Collective invoice for {{customer}}, {{site}}, {{month}}",
+      "issue": "Issue collective invoice",
+      "resend": "Send again",
+      "recipient": "Invoice recipient",
+      "site": "Site",
+      "month": "Month",
+      "monthRunning": "Month not finished",
+      "part": "Invoice {{index}} of {{count}}",
+      "deliveries": "Deliveries",
+      "showMore": "Show more deliveries ({{count}})",
+      "orderedBy": "Ordered by {{name}}",
+      "deliverySubtotal": "Delivery total",
+      "blocked": "Blocked: {{names}}",
+      "unclear": "No answer received. The invoice may already be issued. Sending it again does not issue it twice.",
+      "done": "Collective invoice {{number}} issued",
+      "doneMore_one": "Collective invoice {{number}} issued. {{count}} more invoice of this month is still open.",
+      "doneMore_other": "Collective invoice {{number}} issued. {{count}} more invoices of this month are still open.",
+      "empty": "No delivery of this month is open any more.",
+      "notFound": "Collective invoice not found",
+      "loadFailed": "The preview could not be loaded",
+      "problem": {
+        "list": "Stops the invoice",
+        "missing": "Missing: {{fields}}",
+        "rate": "VAT {{rate}}"
+      },
+      "reasons": {
+        "customer": "Customer data is not complete",
+        "recipientVatId": "The VAT ID of the customer is missing",
+        "seller": "Data of your own company is not complete",
+        "paymentTerms": "The payment terms are missing",
+        "accounting": "The accounting mapping is missing",
+        "eInvoice": "The e-invoice is not possible yet",
+        "periodLocked": "The period is locked for bookings",
+        "other": "Solve the problem shown first",
+        "blockedOwnerOnly": "Customer blocked: only the owner can issue",
+        "resendFirst": "Send the unanswered invoice again first"
+      },
+      "oldMonth": {
+        "text": "Older month: the VAT may belong to the month of delivery.",
+        "hintLabel": "VAT for an older month",
+        "effect": "The VAT may have to be reported for the month of delivery, not for the month of the invoice. Please ask the tax office. No tax adviser has confirmed this rule yet."
+      },
+      "confirm": {
+        "hintLabel": "What issuing does",
+        "effect": "The invoice gets its number and cannot be changed afterwards. The orders count as invoiced.",
+        "date": "Invoice date",
+        "submit": "Issue"
+      },
+      "overview": {
+        "title": "Collective invoices",
+        "openAll": "All collective invoices",
+        "company": "Company",
+        "reload": "Reload",
+        "scopeHint": {
+          "label": "Which deliveries",
+          "text": "The list shows the open deliveries of your sites. For an early invoice choose the current month."
+        },
+        "groups": "Open in this month: {{total}} (per customer and site)",
+        "selectAll": "Select all",
+        "selectRow": "Select {{customer}}, {{site}}",
+        "returned": "Of these returned, net {{amount}}",
+        "blockedHint": {
+          "label": "Blocked customers",
+          "text": "Open blocked customers one by one. Only the owner can issue them, with a reason."
+        },
+        "issueSelected": "Issue selected ({{count}})",
+        "noneSelected": "Select at least one row first",
+        "confirmTitle": "Issue collective invoices?",
+        "confirmText_one": "{{count}} invoice, gross {{total}}, invoice date {{date}}. It gets its number and cannot be changed afterwards.",
+        "confirmText_other": "{{count}} invoices, gross {{total}}, invoice date {{date}}. Each gets its number and cannot be changed afterwards.",
+        "progress": "{{done}} of {{total}} processed",
+        "summary": "{{issued}} issued, {{failed}} not issued, {{waiting}} not sent",
+        "withoutAnswer": "{{count}} without an answer",
+        "notSent": "Not sent yet",
+        "resendRest": "Send again then also issues the remaining invoices.",
+        "leaveTitle": "Leave this page?",
+        "leaveText": "Invoices that are not sent yet will not be issued. An invoice without an answer may already be issued.",
+        "leaveConfirm": "Leave",
+        "leaveStay": "Stay here",
+        "page": "Page {{page}} of {{pages}}",
+        "empty": "No delivery is open in this month.",
+        "loadFailed": "Collective invoices could not be loaded"
+      }
     },
     "detail": {
       "notFound": "Invoice not found.",
@@ -405,7 +506,62 @@
         "done": "Order cancelled",
         "hasInvoice": "The order already has an invoice and cannot be cancelled.",
         "linesUnsaved": "Lines not saved – correct them first.",
-        "cardTitle": "Cancellation reason"
+        "cardTitle": "Cancellation reason",
+        "fullyReturned": "fully returned"
+      },
+      "handOver": {
+        "action": "Hand over",
+        "title": "Hand over order {{orderNumber}}",
+        "hintLabel": "What handing over does",
+        "effect": "A delivery note is created and the stock is booked out. After that only the notes can be changed. The invoice follows as a collective invoice.",
+        "lines": "Lines",
+        "date": "Delivery date: {{date}}",
+        "pickedUpBy": "Picked up by",
+        "onlyInStock": "Only hand over what is in stock",
+        "onlyInStockHintLabel": "What happens to the rest?",
+        "onlyInStockHint": "The rest moves to a follow-up order.",
+        "changed": "The order was changed. Please check the lines.",
+        "blockedOwnerOnly": "Customer blocked: only the owner can hand over",
+        "hasInvoice": "The order already has an invoice and cannot be handed over.",
+        "back": "Back",
+        "submit": "Hand over",
+        "done": "Handed over with delivery note {{number}}",
+        "printFailed": "The handover is booked, but the delivery note could not be loaded. Please print it from \"Documents\"."
+      },
+      "deliveryCard": {
+        "title": "Delivery note",
+        "date": "Delivered on {{date}}",
+        "pickedUpBy": "Picked up by {{name}}",
+        "openNet": "Open net {{amount}}",
+        "openGross": "Open gross {{amount}}",
+        "invoice": "Collective invoice {{number}}",
+        "returns": "Returns",
+        "returnRow": "{{date}} · {{quantity}} · {{part}}"
+      },
+      "deliveryReturn": {
+        "action": "Return",
+        "title": "Return for {{number}}",
+        "hintLabel": "What a return does",
+        "effect": "The goods go back into stock at their original cost and the open amount falls. When everything is back, the order is cancelled.",
+        "line": "Line",
+        "quantity": "Quantity",
+        "bin": "Storage bin",
+        "reason": "Reason",
+        "lineOption": "{{part}} · {{open}} open",
+        "alreadyReturned": "Already returned: {{quantity}}",
+        "binPlaceholder": "Choose a storage bin",
+        "binRequired": "Choose a storage bin",
+        "reasonRequired": "Enter a reason",
+        "maxOpen": "At most {{max}} open",
+        "binsFailed": "Storage bins could not be loaded",
+        "cancelsOrder": "Everything is back then: the order will be cancelled.",
+        "changed": "The open quantity has changed. Please check.",
+        "unclear": "No answer received. The return may already be booked. Sending it again does not book it twice.",
+        "alreadyBooked": "The previous return is already booked.",
+        "back": "Cancel",
+        "submit": "Book return",
+        "resend": "Send again",
+        "done": "Return booked"
       },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
@@ -505,11 +661,13 @@
           "draftElsewhere": "Accounting has the invoice draft",
           "paymentOpen": "Payment is open",
           "settled": "Nothing left to pay",
+          "delivered": "Handed over, collective invoice follows",
           "ordered": "Parts are ordered"
         }
       },
       "lockedDraftTitle": "Invoice draft exists",
       "lockedDraftHint": "The lines are locked here while the invoice draft exists.",
+      "lockedDeliveredHint": "The order is handed over. Its lines can no longer be changed, its notes can. Book returned goods on the delivery note card.",
       "checkout": {
         "action": "Take payment",
         "reason": {

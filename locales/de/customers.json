@@ -869,6 +869,7 @@
   },
   "collectiveBilling": {
     "label": "Sammelrechnung monatlich",
+    "readOnlyHintLabel": "Wer ändert die Sammelrechnung?",
     "save": "Speichern",
     "saved": "Gespeichert",
     "saveFailed": "Speichern fehlgeschlagen"

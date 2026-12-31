@@ -6,6 +6,10 @@ import { TenantContextService } from '../../../../common/services/tenant-context
 import { DocumentBrandingAssetStorage } from '../../../../document-branding/document-branding-asset-storage.js';
 import { loadBrandLogoBytes } from '../../../../invoices/invoice-pdf-branding.helpers.js';
 import { PrismaService } from '../../../../prisma/prisma.service.js';
+import {
+  loadMemberSiteScope,
+  type MemberSiteScope,
+} from '../../../receivables/member-site-ids.js';
 import type { DunningNoticeSnapshot } from '../dunning-notice.snapshot.js';
 import { assertDunningBankDetails } from './dunning-bank-details.js';
 import {
@@ -46,7 +50,12 @@ export class DunningNoticePdfService {
     params: { targetBaseUrl: string },
   ): Promise<DunningNoticePdfDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    const notice = await this.findNotice(tenantId, noticeId);
+    const memberScope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const notice = await this.findNotice(tenantId, noticeId, memberScope);
     if (notice.pdf_archive_sha256) return toPdfDto(notice);
 
     const outcome = await enqueueOrGeneratePdf({
@@ -103,7 +112,12 @@ export class DunningNoticePdfService {
     noticeId: string,
   ): Promise<{ body: Buffer; filename: string }> {
     const tenantId = await this.tenantContext.getTenantId();
-    const notice = await this.findNotice(tenantId, noticeId);
+    const memberScope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const notice = await this.findNotice(tenantId, noticeId, memberScope);
     const {
       pdf_archive_bucket: bucket,
       pdf_archive_key: key,
@@ -133,9 +147,24 @@ export class DunningNoticePdfService {
     if (!settings?.dunning_enabled) throw new NotFoundException();
   }
 
-  private async findNotice(tenantId: string, id: string) {
+  private async findNotice(
+    tenantId: string,
+    id: string,
+    memberScope?: MemberSiteScope,
+  ) {
     const notice = await this.prisma.dunningNotice.findFirst({
-      where: { tenant_id: tenantId, id },
+      where: {
+        tenant_id: tenantId,
+        id,
+        ...(memberScope
+          ? {
+              legal_entity_id: { in: memberScope.legalEntityIds },
+              positions: {
+                every: { invoice: { site_id: { in: memberScope.siteIds } } },
+              },
+            }
+          : {}),
+      },
       select: NOTICE_SELECT,
     });
     if (!notice) throw new NotFoundException();

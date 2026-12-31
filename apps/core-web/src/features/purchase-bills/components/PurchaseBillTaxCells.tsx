@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { TableCell } from '@/components/ui/table'
@@ -16,9 +17,11 @@ interface Props {
   line: BillLine
   allowedRates: readonly number[]
   onChange: (updates: Partial<BillLine>) => void
+  /** Shown below the tax code. */
+  note?: ReactNode
 }
 
-export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
+export function PurchaseBillTaxCells({ line, allowedRates, onChange, note }: Props) {
   const { t } = useTranslation('finance')
   const labels = taxCodeLabel(t)
   return (
@@ -71,6 +74,7 @@ export function PurchaseBillTaxCells({ line, allowedRates, onChange }: Props) {
             </select>
           ) : null}
         </div>
+        {note}
       </TableCell>
     </>
   )

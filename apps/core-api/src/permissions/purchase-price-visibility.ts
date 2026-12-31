@@ -23,6 +23,10 @@ const PURCHASE_PRICE_KEYS: ReadonlySet<string> = new Set([
   'unitCostSource',
   // External catalog hits.
   'costPriceEst',
+  // Supplier/part cost history and requisition hints (S10).
+  'last_cost',
+  'last_cost_at',
+  'suggestedUnitCost',
 ]);
 
 /** Copies `value` without the purchase price keys at any depth. */

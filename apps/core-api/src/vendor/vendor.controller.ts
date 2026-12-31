@@ -15,6 +15,7 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { VendorBankMaskInterceptor } from './vendor-bank-mask.interceptor.js';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import {
   ApiCreatedResponse,
@@ -387,6 +388,7 @@ export class VendorController {
   }
 
   @Get(':id/articles')
+  @UseInterceptors(PurchasePriceInterceptor)
   @ApiOkResponse({ type: [VendorArticleResponseDto] })
   async getArticles(
     @Param('id', ResourceIdPipe) id: string,

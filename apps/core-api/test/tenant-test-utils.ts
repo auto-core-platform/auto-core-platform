@@ -140,7 +140,7 @@ export async function createMemberBearer(
   const slug = role.toLowerCase();
   const firebaseUid = `e2e-${slug}-${tenant.tenantId}`;
   const email = `${slug}-${tenant.tenantId}@example.com`;
-  await prisma.user.create({
+  await withoutTenantContext(prisma).user.create({
     data: {
       firebaseUid,
       email,
@@ -261,7 +261,7 @@ export async function seedTestTenantMember(
     role?: TenantMemberRole;
   },
 ): Promise<void> {
-  await prisma.user.update({
+  await withoutTenantContext(prisma).user.update({
     where: { id: params.userId },
     data: {
       // Ruling 11: writing active_tenant_id must null active_site_id in the
@@ -325,7 +325,7 @@ export async function cleanupTestUsers(
 
   await Promise.all(
     userIds.map((userId) =>
-      prisma.user.update({
+      withoutTenantContext(prisma).user.update({
         where: { id: userId },
         data: {
           active_tenant_id: null,
@@ -476,7 +476,7 @@ export async function createTestTenant(
   const email = `e2e-${tenant.id}@example.com`;
   const role: TenantMemberRole = 'ADMIN';
 
-  const createdUser = await prisma.user.create({
+  const createdUser = await withoutTenantContext(prisma).user.create({
     data: {
       firebaseUid,
       email,
@@ -654,6 +654,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.inspectionCatalogueVersion.deleteMany({});
   await tenantPrisma.vehicleLedgerEntry.deleteMany({});
   await tenantPrisma.creditNoteItem.deleteMany({});
+  // They point at credit notes, invoice lines, invoices and delivery lines.
+  await tenantPrisma.invoiceDeliveryLine.deleteMany({});
   await tenantPrisma.creditNote.deleteMany({});
   await tenantPrisma.creditNoteSequence.deleteMany({});
   await tenantPrisma.invoiceItem.deleteMany({});
@@ -666,6 +668,12 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.bankIgnoreRule.deleteMany({});
   await deleteTenantRows(prisma, 'invoices', tenantId);
   await tenantPrisma.invoiceSequence.deleteMany({});
+  // Deliveries point at order lines, stock bookings, customers and users.
+  await tenantPrisma.salesDeliveryStockBooking.deleteMany({});
+  await tenantPrisma.salesDeliveryReturn.deleteMany({});
+  await tenantPrisma.salesDeliveryLine.deleteMany({});
+  await tenantPrisma.salesDelivery.deleteMany({});
+  await tenantPrisma.salesDeliverySequence.deleteMany({});
   await tenantPrisma.salesOrderItem.deleteMany({});
   await deleteTenantRows(prisma, 'sales_orders', tenantId);
   await tenantPrisma.vehicleSaleLine.deleteMany({});
@@ -945,6 +953,38 @@ function wrapDelegateWithTenantContext<T extends object>(
   });
 }
 
+/** The client behind each tenant-aware proxy. */
+const tenantAwareBases = new WeakMap<object, object>();
+
+/**
+ * The same client outside any tenant context, for writes to global models (users with their
+ * memberships). The tenant guard refuses those inside a tenant context, as it should.
+ */
+export function withoutTenantContext<T extends object>(prisma: T): T {
+  const base = (tenantAwareBases.get(prisma) ?? prisma) as T;
+  return new Proxy(base, {
+    get(target, prop, receiver) {
+      const value = Reflect.get(target, prop, receiver) as unknown;
+      return value && typeof value === 'object'
+        ? wrapDelegateWithoutTenantContext(value)
+        : value;
+    },
+  });
+}
+
+function wrapDelegateWithoutTenantContext<T extends object>(delegate: T): T {
+  return new Proxy(delegate, {
+    get(target, prop, receiver) {
+      const member = Reflect.get(target, prop, receiver) as unknown;
+      if (typeof member !== 'function') return member;
+      return (...args: unknown[]) =>
+        TenantContextStorage.run(
+          async () => (await Reflect.apply(member, target, args)) as unknown,
+        );
+    },
+  });
+}
+
 function extractBasePrismaClient<T extends object>(prisma: T): T {
   if (!prisma || typeof prisma !== 'object') {
     return prisma;
@@ -1032,6 +1072,8 @@ function resolveTenantMember(
   }
 
   if (value && typeof value === 'object') {
+    // Users are global and may be created with their memberships.
+    if (prop === 'user') return wrapDelegateWithoutTenantContext(value);
     return wrapDelegateWithTenantContext(value as object, tenantId);
   }
 
@@ -1044,9 +1086,11 @@ export function createTenantAwarePrisma<T extends object>(
 ): T {
   const base = extractBasePrismaClient(prisma);
 
-  return new Proxy(base, {
+  const proxy = new Proxy(base, {
     get(target, prop, receiver) {
       return resolveTenantMember(target, prop, receiver, tenantId);
     },
   });
+  tenantAwareBases.set(proxy, base);
+  return proxy;
 }

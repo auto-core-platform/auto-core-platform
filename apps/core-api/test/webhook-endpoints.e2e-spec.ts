@@ -18,8 +18,10 @@ import {
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestTenant,
+  resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -75,11 +77,31 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
 
     tenantA = await createTestTenant(prisma, 'webhooks-a');
     tenantB = await createTestTenant(prisma, 'webhooks-b');
-    ownerA = await createMemberBearer(prisma, authService, tenantA, 'OWNER');
-    adminA = await createMemberBearer(prisma, authService, tenantA, 'ADMIN');
+    const siteA = await resolveTestMainSiteId(prisma, tenantA.tenantId);
+    const siteB = await resolveTestMainSiteId(prisma, tenantB.tenantId);
+    ownerA = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantA,
+      'OWNER',
+      siteA,
+    );
+    adminA = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantA,
+      'ADMIN',
+      siteA,
+    );
     techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
     salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
-    ownerB = await createMemberBearer(prisma, authService, tenantB, 'OWNER');
+    ownerB = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantB,
+      'OWNER',
+      siteB,
+    );
     await setFlag(tenantA, true);
     await setFlag(tenantB, true);
   });
@@ -484,6 +506,52 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     });
   });
 
+  describe('a manager without access to every site (S18)', () => {
+    it('may not create, rotate, ping, enable or replay', async () => {
+      const { id } = await createOk();
+      const db = createTenantAwarePrisma(prisma, tenantA.tenantId);
+      const main = await db.site.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId, code: 'MAIN' },
+      });
+      const second = await db.site.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          legal_entity_id: main.legal_entity_id,
+          name: 'Second site',
+          code: 'HOOK-SITE2',
+        },
+      });
+      const endpoints = () =>
+        db.webhookEndpoint.count({ where: { tenant_id: tenantA.tenantId } });
+      const before = await endpoints();
+      try {
+        const answers = [await create()];
+        for (const [action, body] of [
+          ['rotate', {}],
+          ['test-ping', {}],
+          ['enable', {}],
+          ['replay', { fromSequence: '0' }],
+        ] as const) {
+          answers.push(
+            await request(app.getHttpServer())
+              .post(`/webhook-endpoints/${id}/${action}`)
+              .set('Authorization', ownerA)
+              .send(body),
+          );
+        }
+
+        expect(answers.map((res) => [res.status, res.body.code])).toEqual(
+          Array(5).fill([403, 'ALL_SITES_ACCESS_REQUIRED']),
+        );
+        expect(await endpoints()).toBe(before);
+        expect(network.posts).toHaveLength(0);
+      } finally {
+        await db.site.delete({ where: { id: second.id } });
+      }
+      await pingReq(id).expect(200);
+    });
+  });
+
   describe('revoke', () => {
     it('revokes idempotently, then blocks rotate and test ping', async () => {
       const { id } = await createOk();
@@ -580,11 +648,12 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
 
       const tenantC = await createTestTenant(prisma, 'webhooks-c');
       try {
-        const bearer = await createMemberBearer(
+        const bearer = await createSiteMemberBearer(
           prisma,
           app.get(AuthService),
           tenantC,
           'OWNER',
+          await resolveTestMainSiteId(prisma, tenantC.tenantId),
         );
         const empty = await request(app.getHttpServer())
           .get('/webhook-endpoints')

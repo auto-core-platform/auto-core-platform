@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import {
   createInvoiceListActions,
+  invoiceCollectiveIssueAction,
   invoiceDetailActions,
   invoiceDiscardDraftAction,
   invoiceFinalizeAction,
@@ -30,6 +31,8 @@ import {
 } from '../page-control-actions'
 import {
   createSalesOrderCheckoutAction,
+  createSalesOrderDeliveryReturnAction,
+  createSalesOrderHandOverAction,
   createSalesOrderLinePickAction,
   createSalesOrderLineReleasePicksAction,
   createSalesOrderReturnAction,
@@ -54,7 +57,9 @@ export const registeredSalesActions = () => [
   ...Object.values(createInvoiceListActions(t)),
   createSalesOrderBillToAction(t),
   createSalesOrderCheckoutAction(t),
+  createSalesOrderDeliveryReturnAction(t),
   createSalesOrderFinishAction(t),
+  createSalesOrderHandOverAction(t),
   createSalesOrderLinePickAction(t),
   createSalesOrderLineReleasePicksAction(t),
   createSalesOrderReturnAction(t),
@@ -69,6 +74,7 @@ export const registeredSalesActions = () => [
   ...Object.values(invoiceDetailActions(t)),
   invoiceDiscardDraftAction(t),
   invoiceFinalizeAction(t),
+  invoiceCollectiveIssueAction(t),
   invoiceSendAction(t, false),
   invoicePrintAction(t),
   invoiceOpenWorkshopOrderAction(t),

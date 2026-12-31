@@ -1,4 +1,8 @@
 import { InvoiceStatus, InvoiceTaxMode, Prisma } from '@prisma/client';
+import {
+  collectiveLine,
+  prepareCollective,
+} from '../../invoices/collective/collective-invoice.spec.support.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import {
   allocationRulesForProfile,
@@ -868,6 +872,40 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
   });
 });
 
+describe('AUT-4541: collective invoices in the export', () => {
+  it('books each line and matches the VAT of the invoice', async () => {
+    const { snapshot, allocations } = await prepareCollective({
+      lines: ['1', '2', '3'].map((id) => collectiveLine(id, '1', '0.33')),
+    });
+    const invoice = {
+      id: 'inv-collective',
+      status: InvoiceStatus.ISSUED,
+      invoice_number: 'SR-1',
+      site_id: snapshot.site_id,
+      legal_entity_id: snapshot.legal_entity_id,
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot,
+      items: snapshot.items.map(({ id }) => ({
+        id,
+        accounting_snapshot: allocations.get(id),
+      })),
+    };
+    const rules = buildRzlAllocationRules({ vat20: '20' });
+
+    expect(collectBlockersForInvoice(invoice, rules)).toEqual([]);
+    const rows = buildInvoiceRows(invoice, snapshot.date, rules);
+    expect(rows).toHaveLength(3);
+    const sum = (amounts: string[]) =>
+      Prisma.Decimal.sum(...amounts).toFixed(2);
+    // The rounded VAT of the lines alone would be 0.21.
+    expect({
+      net: sum(rows.map((row) => row.net)),
+      tax: sum(rows.map((row) => row.tax)),
+      gross: sum(rows.map((row) => row.gross)),
+    }).toEqual({ net: '0.99', tax: '0.20', gross: '1.19' });
+  });
+});
+
 describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   const makeAdjustmentTx = (overrides: Record<string, unknown> = {}) => ({
     id: '11111111-1111-4111-8111-111111111111',
@@ -1266,6 +1304,8 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       (prismaMock.inventoryTransaction.findMany as jest.Mock).mock.calls[0][0]
         .where,
     ).toMatchObject({
+      // AUT-4534: a counter return (positive SALE_ISSUE) is no stock correction.
+      type: 'ADJUSTMENT',
       cost_basis: { not: null },
     });
   });

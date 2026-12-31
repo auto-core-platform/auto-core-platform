@@ -25,15 +25,19 @@ import { NOVA_HISTORY_ORDER } from './vehicle-nova-status.helpers.js';
 
 type UploadedDocument = { originalname?: string; buffer?: Buffer };
 
-const ENTRY_INCLUDE = {
-  created_by_user: {
-    select: {
-      firstName: true,
-      lastName: true,
-      employees: { select: { tenant_id: true, name: true } },
+const entryInclude = (tenantId: string) =>
+  ({
+    created_by_user: {
+      select: {
+        firstName: true,
+        lastName: true,
+        employees: {
+          where: { tenant_id: tenantId },
+          select: { tenant_id: true, name: true },
+        },
+      },
     },
-  },
-} as const;
+  }) as const;
 
 /** NoVA status of a stock car at the active site: read, append a history entry, read its document. */
 @Injectable()
@@ -72,7 +76,7 @@ export class VehicleNovaStatusService {
     const rows = await this.prisma.vehicleNovaEntry.findMany({
       where: { tenant_id: tenantId, vehicle_id: vehicleId },
       orderBy: NOVA_HISTORY_ORDER,
-      include: ENTRY_INCLUDE,
+      include: entryInclude(tenantId),
     });
     return {
       status: rows[0]?.status ?? 'UNKNOWN',

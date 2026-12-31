@@ -150,7 +150,10 @@ describe('PublicApiReadService', () => {
         expect.objectContaining({
           tenant_id: TENANT_ID,
           site_id: { in: ACTIVE_SITE_IDS },
-          location: { deletedAt: null, type: { notIn: ['in_transit', 'blocked'] } },
+          location: {
+            deletedAt: null,
+            type: { notIn: ['in_transit', 'blocked'] },
+          },
         }),
       );
     });
@@ -278,6 +281,43 @@ describe('PublicApiReadService', () => {
       );
       expect(JSON.stringify(page)).not.toContain('pdf_storage_key');
       expect(JSON.stringify(page)).not.toContain('private/path.pdf');
+    });
+
+    it('returns a collective invoice without order ids and internal fields (AUT-4541)', async () => {
+      const { service, prisma } = createHarness();
+      prisma.invoice.findFirst.mockResolvedValue({
+        id: 'inv-collective',
+        invoice_number: 'SR-1',
+        status: 'ISSUED',
+        tax_mode: 'STANDARD',
+        date: NOW,
+        due_date: NOW,
+        currency: 'EUR',
+        customer_id: 'cust-1',
+        vehicle_id: null,
+        workshop_order_id: null,
+        sales_order_id: null,
+        site_id: 'site-1',
+        total_net: new Prisma.Decimal('314'),
+        total_tax: new Prisma.Decimal('62.8'),
+        total_gross: new Prisma.Decimal('376.8'),
+        origin: 'COLLECTIVE_COUNTER',
+        snapshot: { schema_version: 3 },
+        createdAt: NOW,
+        updatedAt: NOW,
+      });
+
+      const invoice = await service.getInvoice('inv-collective');
+
+      expect(invoice).toMatchObject({
+        workshopOrderId: null,
+        salesOrderId: null,
+        totalNet: '314.00',
+        totalTax: '62.80',
+        totalGross: '376.80',
+      });
+      expect(invoice).not.toHaveProperty('snapshot');
+      expect(invoice).not.toHaveProperty('origin');
     });
 
     it('reports available quantity as on-hand minus reserved', async () => {

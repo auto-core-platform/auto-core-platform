@@ -105,6 +105,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.unbilledDeliveries': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.cappedCount': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -328,6 +333,49 @@ export const SALES_OPERATIONS: OperationTable = {
   'SalesOrderController.createInvoice': op(
     'sales.order.invoice',
     BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  // AUT-4530: handover with a delivery note, billed later with the collective invoice.
+  'SalesDeliveryController.handOver': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  // AUT-4534: return before billing.
+  'SalesDeliveryController.returnGoods': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'SalesDeliveryController.returnBins': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  // AUT-4537: monthly invoice over counter deliveries.
+  'CollectiveInvoiceController.overview': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CollectiveInvoiceController.preview': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CollectiveInvoiceController.issue': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'CollectiveInvoiceController.changeRecipient': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
     'site',
     ['business_state'],
   ),

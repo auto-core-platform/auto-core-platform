@@ -54,11 +54,15 @@ describe('planSalesPickConsumption', () => {
       ],
     );
     expect(
-      plan.consumptions.map((c) => [c.pick.id, c.quantity.toNumber()]),
+      plan.consumptions.map((c) => [
+        c.itemId,
+        c.pick.id,
+        c.quantity.toNumber(),
+      ]),
     ).toEqual([
-      ['p1', 1],
-      ['p3', 1],
-      ['p3', 1],
+      ['i1', 'p1', 1],
+      ['i1', 'p3', 1],
+      ['i2', 'p3', 1],
     ]);
     expect(plan.remainingByItemId.get('i3')?.toNumber()).toBe(1);
     expect(plan.picks.find((p) => p.id === 'p2')?.open.toNumber()).toBe(4);

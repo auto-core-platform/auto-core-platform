@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DiscountType, Prisma, SalesOrderStatus } from '@prisma/client';
 import {
+  assertDeliveredOrderUnchanged,
   assertSalesOrderStatusTransition,
   formatSalesOrderItem,
   persistSalesOrderUpdate,
@@ -41,6 +42,47 @@ describe('resolveSalesOrderTaxPolicy', () => {
   });
 });
 
+describe('assertDeliveredOrderUnchanged (AUT-4530)', () => {
+  const order = (status: SalesOrderStatus) => ({
+    status,
+    site_id: 'site-1',
+    customer_id: 'cust-1',
+    vehicle_id: null,
+    bill_to_customer_id: null,
+  });
+  type Change = Parameters<typeof assertDeliveredOrderUnchanged>[1];
+  const check = (status: SalesOrderStatus, dto: Change) => () =>
+    assertDeliveredOrderUnchanged(order(status), dto);
+
+  it.each<[string, Change]>([
+    ['lines', { items: [] }],
+    ['customer', { customer_id: 'cust-2' }],
+    ['vehicle', { vehicle_id: 'veh-1' }],
+    ['site', { siteId: 'site-2' }],
+    ['quote date', { quote_valid_until: '2026-12-31' }],
+    ['status', { status: SalesOrderStatus.INVOICED }],
+  ])('refuses a changed %s, for a delivered order only', (_name, dto) => {
+    expect(check(SalesOrderStatus.DELIVERED, dto)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'SALES_ORDER_ALREADY_DELIVERED',
+        }),
+      }),
+    );
+    expect(check(SalesOrderStatus.CONFIRMED, dto)).not.toThrow();
+  });
+
+  it('accepts a form that sends the stored values again', () => {
+    expect(
+      check(SalesOrderStatus.DELIVERED, {
+        siteId: 'site-1',
+        customer_id: 'cust-1',
+        status: SalesOrderStatus.DELIVERED,
+      }),
+    ).not.toThrow();
+  });
+});
+
 describe('sales-order-update.helpers', () => {
   describe('assertSalesOrderStatusTransition', () => {
     it('allows adjacent status transitions', () => {
@@ -51,6 +93,15 @@ describe('sales-order-update.helpers', () => {
         ),
       ).not.toThrow();
     });
+
+    it.each([SalesOrderStatus.COMPLETED, SalesOrderStatus.CONFIRMED])(
+      'never reaches DELIVERED from %s by a status change (AUT-4530)',
+      (status) => {
+        expect(() =>
+          assertSalesOrderStatusTransition(status, SalesOrderStatus.DELIVERED),
+        ).toThrow(BadRequestException);
+      },
+    );
 
     it('rejects non-adjacent status transitions', () => {
       expect(() =>
@@ -602,6 +653,7 @@ describe('sales-order-update.helpers', () => {
                 SalesOrderStatus.INVOICED,
                 SalesOrderStatus.CANCELLED,
                 SalesOrderStatus.QUOTE_REJECTED,
+                SalesOrderStatus.DELIVERED,
               ],
             },
             invoice: { is: null },
@@ -610,30 +662,34 @@ describe('sales-order-update.helpers', () => {
       );
     });
 
-    it('names the cancellation when a content write loses against it (AUT-3360)', async () => {
-      tx.salesOrder.updateMany.mockResolvedValue({ count: 0 });
-      tx.salesOrder.findFirst.mockResolvedValue({
-        status: SalesOrderStatus.CANCELLED,
-      });
+    it.each([
+      ['cancellation', SalesOrderStatus.CANCELLED, 'SALES_ORDER_CANCELLED'],
+      ['handover', SalesOrderStatus.DELIVERED, 'SALES_ORDER_ALREADY_DELIVERED'],
+    ])(
+      'names the %s when a content write loses against it',
+      async (_name, status, code) => {
+        tx.salesOrder.updateMany.mockResolvedValue({ count: 0 });
+        tx.salesOrder.findFirst.mockResolvedValue({ status });
 
-      await expect(
-        persistSalesOrderUpdate(tx as never, {
-          id: 'so-1',
-          tenantId: 'tenant-1',
-          currentStatus: SalesOrderStatus.CONFIRMED,
-          currentSiteId: 'site-1',
-          fieldData: { customer_id: 'cust-2' },
-          touchesContent: true,
-        }),
-      ).rejects.toMatchObject({
-        response: { code: 'SALES_ORDER_CANCELLED' },
-      });
-      expect(tx.salesOrder.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'so-1', tenant_id: 'tenant-1', site_id: 'site-1' },
-        }),
-      );
-    });
+        await expect(
+          persistSalesOrderUpdate(tx as never, {
+            id: 'so-1',
+            tenantId: 'tenant-1',
+            currentStatus: SalesOrderStatus.CONFIRMED,
+            currentSiteId: 'site-1',
+            fieldData: { customer_id: 'cust-2' },
+            touchesContent: true,
+          }),
+        ).rejects.toMatchObject({
+          response: { code },
+        });
+        expect(tx.salesOrder.findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'so-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+          }),
+        );
+      },
+    );
 
     it('updates fields without status when status is unchanged', async () => {
       tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });

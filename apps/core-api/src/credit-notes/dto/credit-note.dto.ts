@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -61,6 +62,14 @@ export class CreateCreditNoteDto {
   @ApiProperty({ enum: ['FULL', 'PARTIAL'] })
   @IsIn(['FULL', 'PARTIAL'] as const)
   mode!: 'FULL' | 'PARTIAL';
+
+  @ApiPropertyOptional({
+    description:
+      'Required for a collective invoice, never true for another one (AUT-4541). True: the invoice was wrong and the goods stay with the customer, which needs mode FULL and makes the deliveries billable again. False: goods came back or a price reduction.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  billingError?: boolean;
 
   @ApiPropertyOptional({ type: [CreditNotePartialLineDto] })
   @IsOptional()
@@ -215,12 +224,76 @@ export class CreditNoteItemResponseDto {
   snapshot!: Record<string, unknown> | null;
 }
 
+export class CreditNoteDeliveryRecipientDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+}
+
+export class CreditNoteDeliveryInvoiceDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  invoiceNumber!: string;
+}
+
+/** AUT-4541: a delivery that a credit note for a billing error made billable again. */
+export class CreditNoteReleasedDeliveryDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  deliveryNumber!: string;
+
+  @ApiProperty({ example: '2026-12-03' })
+  deliveryDate!: string;
+
+  @ApiProperty()
+  salesOrderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ example: '50.00' })
+  openNet!: string;
+
+  @ApiProperty({ type: () => CreditNoteDeliveryRecipientDto })
+  recipient!: CreditNoteDeliveryRecipientDto;
+
+  @ApiProperty({ description: 'Not billed again yet.' })
+  billable!: boolean;
+
+  @ApiProperty({
+    type: () => CreditNoteDeliveryInvoiceDto,
+    nullable: true,
+    description: 'The invoice that bills the delivery now.',
+  })
+  invoice!: CreditNoteDeliveryInvoiceDto | null;
+}
+
 export class CreditNoteResponseDto {
   @ApiProperty()
   id!: string;
 
   @ApiProperty({ required: false, description: 'Only on the detail read.' })
   hasEInvoice?: boolean;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'The invoice was wrong and the goods stay with the customer (AUT-4541).',
+  })
+  billingError?: boolean;
+
+  @ApiProperty({
+    type: () => [CreditNoteReleasedDeliveryDto],
+    required: false,
+    description: 'Only on the detail read, only for a billing error.',
+  })
+  releasedDeliveries?: CreditNoteReleasedDeliveryDto[];
 
   @ApiProperty()
   originalInvoiceId!: string;

@@ -353,6 +353,9 @@ export class BankExportService {
     });
     if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
     const access = await loadBankAccess(tx, this.tenantContext, tenantId);
+    if (!access.legalEntityIds.includes(legalEntityId)) {
+      throw new NotFoundException();
+    }
     const entity = await tx.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: legalEntityId },
       select: { name: true },
@@ -401,6 +404,14 @@ export class BankExportService {
   ): Promise<ListBankExportBatchesResponseDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    if (!access.legalEntityIds.includes(legalEntityId)) {
+      throw new NotFoundException();
+    }
     const rows = await this.prisma.bankExportBatch.findMany({
       where: {
         tenant_id: tenantId,
@@ -425,8 +436,17 @@ export class BankExportService {
   async download(id: string): Promise<{ fileName: string; content: string }> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const batch = await this.prisma.bankExportBatch.findFirst({
-      where: { tenant_id: tenantId, id },
+      where: {
+        tenant_id: tenantId,
+        id,
+        legal_entity_id: { in: access.legalEntityIds },
+      },
       select: { file_name: true, content: true },
     });
     if (!batch) throw new NotFoundException();

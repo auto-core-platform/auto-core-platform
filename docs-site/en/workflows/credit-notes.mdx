@@ -34,6 +34,16 @@ Cancelled invoices cannot be exported. A credit note that blocks export readines
   <Accordion title="Who can use this">
     **SALES**: read-only; PDF only after the back office generated it. **TECH**: no sidebar entry. Create and finalize: **OWNER**, **ADMIN**, and **ACCOUNTING** (also **Credit Note** from an invoice).
   </Accordion>
+  <Accordion title="Credit note for a collective invoice">
+    On a collective invoice the dialog also asks **What happened?** (required):
+
+    - **Goods returned or price reduction**: as on any other invoice. The credited goods are not billed again. Each line starts with the number of its delivery note.
+    - **Billing error, the goods stay with the customer**: the invoice was wrong, for example the recipient. The whole rest is credited. Nothing is booked into stock.
+
+    After a billing error is finalized, the credit note shows the card **To be billed again** with the deliveries. If the recipient was wrong, first choose **Change invoice recipient** in the **⋯** menu; it counts for all deliveries of this credit note that are still open, and for their orders. **To the collective invoice** then leads to the new invoice. Once a delivery is billed again, the card names the new invoice.
+
+    **Reverse credit note** is blocked as soon as one of the deliveries is billed again, or the returned goods are already booked into stock. **SALES** can only request a credit note and tells accounting about a wrong invoice.
+  </Accordion>
   <Accordion title="Accounting export">
     Credit notes use the same readiness rules as invoices. See [Finance](/en/settings/finance#export-readiness) and [Accounting export](/en/workflows/accounting-export).
   </Accordion>

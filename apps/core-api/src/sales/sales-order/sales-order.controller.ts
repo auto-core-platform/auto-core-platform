@@ -117,7 +117,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
+      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -148,7 +148,7 @@ export class SalesOrderController {
     name: 'status',
     required: false,
     description:
-      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.',
+      'One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated.',
     schema: { type: 'string' },
   })
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
@@ -301,7 +301,7 @@ export class SalesOrderController {
   @Get(':id')
   @ApiOkResponse({ type: SalesOrderResponseDto })
   async findOne(@Param('id') id: string) {
-    const order = await this.salesOrderService.findOne(id);
+    const order = await this.salesOrderService.findDetail(id);
     return { ...order, ...salesOrderBarcode(order.order_number) };
   }
 

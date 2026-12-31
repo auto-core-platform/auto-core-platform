@@ -1,6 +1,8 @@
 import { jest } from '@jest/globals';
 
-const mockSetMetadata = jest.fn().mockResolvedValue([{}]);
+const mockSetMetadata = jest
+  .fn<(metadata: unknown) => Promise<unknown>>()
+  .mockResolvedValue([{}]);
 const mockBucket = jest.fn().mockReturnValue({ setMetadata: mockSetMetadata });
 const mockStorage = jest.fn().mockImplementation(() => ({
   bucket: mockBucket,
@@ -20,7 +22,7 @@ describe('applyGcsLifecycle', () => {
   const originalEnv = process.env;
   const mockExit = jest
     .spyOn(process, 'exit')
-    .mockImplementation((code?: string | number | null | undefined) => {
+    .mockImplementation((code?: string | number | null) => {
       throw new Error(`process.exit called with code ${code}`);
     });
 

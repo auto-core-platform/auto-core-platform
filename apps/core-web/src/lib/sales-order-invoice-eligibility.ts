@@ -5,5 +5,5 @@ export function isSalesOrderFinalizeBlocked(
   isLoading: boolean,
 ): boolean {
   if (isLoading) return true
-  return status === 'INVOICED'
+  return status === 'INVOICED' || status === 'DELIVERED'
 }

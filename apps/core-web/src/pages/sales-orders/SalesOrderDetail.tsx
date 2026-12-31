@@ -37,6 +37,9 @@ import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMa
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
+import { SalesOrderDeliveryCard } from './SalesOrderDeliveryCard'
+import { SalesOrderDeliveryReturnDialog } from './SalesOrderDeliveryReturnDialog'
+import { SalesOrderHandOverDialog } from './SalesOrderHandOverDialog'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
 import { useSalesOrderNotices } from './use-sales-order-notices'
@@ -49,6 +52,8 @@ import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderDeliveryReturn, type SalesOrderDeliveryReturnStep } from './useSalesOrderDeliveryReturn'
+import { useSalesOrderHandOver } from './useSalesOrderHandOver'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderSupply, type SalesOrderSupply } from './useSalesOrderSupply'
 
@@ -102,6 +107,8 @@ function useOutstanding(order: SalesOrder): Outstanding {
   const { invoice } = order
   const issued = invoice && isInvoiceCreditEligible(invoice)
   const { data, isError } = useInvoice(issued && can(access, 'invoice.read') ? invoice.id : '')
+  // The order is one of many on its collective invoice: what is still open there says nothing about this order.
+  if (order.delivery?.invoice) return 'unknown'
   if (!issued) return 'none'
   if (data) return hasInvoiceBalance(data) ? Number(data.outstanding_amount) : 'unknown'
   return isError ? 'failed' : 'unknown'
@@ -133,6 +140,7 @@ function useMainAction(
     loading: openDownPayment.loading || ordering.loading,
     downPaymentOpen: openDownPayment.invoiceId !== null,
     supply: supply.supply.kind,
+    handoverOffered: order.handover_offered === true,
     anyInStock: supply.anyInStock,
     orderable: ordering.lines.length > 0,
     may: {
@@ -200,18 +208,22 @@ function useSalesOrderTitle(order: SalesOrder) {
 }
 
 /** Beside the lines: parts, payment, notes, tasks, a card each. What is empty takes one line at most. */
-function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIsMain: boolean): ReactNode[] {
+function useSalesOrderSide(
+  order: SalesOrder,
+  { ordering, orderIsMain, deliveryReturn }: { ordering: CounterOrdering; orderIsMain: boolean; deliveryReturn: SalesOrderDeliveryReturnStep },
+): ReactNode[] {
   const access = useAccess()
   const { saveNotes } = useSalesOrderActions()
   const isQuote = isSalesQuoteStatus(order.status)
   return [
     isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />,
+    order.delivery ? <SalesOrderDeliveryCard delivery={order.delivery} deliveryReturn={deliveryReturn} /> : null,
     order.invoice ? <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} /> : null,
     isQuote ? null : (
       <DownPaymentsCard
         compact
         source={{ salesOrderId: order.id }}
-        canRequest={order.status !== 'INVOICED' && order.status !== 'CANCELLED'}
+        canRequest={!['INVOICED', 'DELIVERED', 'CANCELLED'].includes(order.status)}
       />
     ),
     <SalesOrderLinkedOrdersCard order={order} />,
@@ -238,9 +250,14 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const ordering = useCounterOrdering(order.id, !isQuote)
   const { next, checkout, confirmAndOrder, outstanding, openDownPaymentId } = useNextStep(order, { supply, ordering, pending })
 
+  const running = busy || confirmAndOrder.running
+  const handOver = useSalesOrderHandOver(order, pending || running)
+  const deliveryReturn = useSalesOrderDeliveryReturn(order, pending || running)
+
   const mainAction = useSalesOrderMainAction(order, {
     next,
     checkout,
+    handOver,
     supply: supply.supply,
     preparedOrderId: supply.preparedOrderId,
     openDownPaymentId,
@@ -256,8 +273,9 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   const { dialog, ...steps } = useSalesOrderSteps(order, {
     next,
     checkout,
+    handOver,
     pending,
-    busy: busy || confirmAndOrder.running,
+    busy: running,
     advancing,
     editorBlocked,
     onCreateInvoice: createInvoiceAfterSave,
@@ -265,7 +283,11 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   })
   const title = useSalesOrderTitle(order)
   const notices = useSalesOrderNotices(order, supply)
-  const side = useSalesOrderSide(order, ordering, next.main === 'orderParts' || next.main === 'confirmAndOrder')
+  const side = useSalesOrderSide(order, {
+    ordering,
+    orderIsMain: next.main === 'orderParts' || next.main === 'confirmAndOrder',
+    deliveryReturn,
+  })
 
   return (
     <SalesOrderSupplyContext.Provider value={supply.lines}>
@@ -290,6 +312,8 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       </RecordPage>
       <CounterOrderDialog lines={ordering.lines} open={ordering.open} onOpenChange={ordering.setOpen} />
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />
+      <SalesOrderHandOverDialog handOver={handOver} />
+      <SalesOrderDeliveryReturnDialog deliveryReturn={deliveryReturn} />
       {dialog}
     </SalesOrderSupplyContext.Provider>
   )

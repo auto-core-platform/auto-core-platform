@@ -1,13 +1,19 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { RecordTable, type RecordColumn, type RecordGroup } from '@/components/page/RecordTable'
 import { EmptyValue } from '@/components/ui/empty-value'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Skeleton } from '@/components/ui/skeleton'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCurrency, formatPercent, formatQuantity } from '@/lib/format'
+import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
+import { formatCustomerName } from '@/lib/format-customer-name'
 import { roundMoney } from '@/lib/money'
-import { formatLineDiscount, toNumber, type InvoiceLineSummary } from './invoice-detail-lines'
+import { formatLineDiscount, toNumber, type InvoiceDelivery, type InvoiceLineSummary } from './invoice-detail-lines'
 import type { InvoiceLinesState } from './use-invoice-lines'
 
 type RemainingLine = InvoiceCreditContextResponseDto['remainingLines'][number]
@@ -67,21 +73,40 @@ function useLineColumns(invoice: Invoice, lines: readonly InvoiceLineSummary[], 
   ]
 }
 
-/** The billed lines, for a workshop invoice under the tasks of its order. */
+/** "LS-2026-000001 · 03.12.2026 · SO-2026-1001 · Bestellt von …"; the order is a link for who may read it. */
+function DeliveryTitle({ delivery }: { delivery: InvoiceDelivery }) {
+  const { t, i18n } = useTranslation('sales')
+  const canReadOrder = can(useAccess(), 'sales.order.read')
+  const orderedBy = formatCustomerName(delivery.ordering_customer)
+  return (
+    <>
+      {delivery.number} · {formatIsoDateOnlyLocalized(delivery.date, i18n.language)} ·{' '}
+      {canReadOrder ? (
+        <Link to={APP_ROUTE_PATHS.salesOrderDetail.replace(':id', delivery.sales_order_id)} className="text-primary hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">
+          {delivery.order_number}
+        </Link>
+      ) : delivery.order_number}
+      {orderedBy ? <span className="font-normal"> · {t('invoices.collective.orderedBy', { name: orderedBy })}</span> : null}
+    </>
+  )
+}
+
+/** The billed lines: under the tasks of a workshop order, or under the deliveries of a collective invoice. */
 export function InvoiceLines({ invoice, state, remainingLines }: { invoice: Invoice; state: InvoiceLinesState; remainingLines?: readonly RemainingLine[] }) {
   const { t } = useTranslation('sales')
   const { lines, groups } = state
   const columns = useLineColumns(invoice, lines, remainingLines)
   if (state.isLoading) return <Skeleton className="h-40 w-full rounded-xl" />
+  const [first] = groups
   // One group needs no sum: it would only repeat the total. The name of its task still says what was done.
   const shown: RecordGroup<InvoiceLineSummary>[] =
-    groups.length > 1
-      ? groups.map(({ key, title, lines: rows }) => ({
+    groups.length > 1 || first?.delivery
+      ? groups.map(({ key, title, delivery, lines: rows }) => ({
           id: key,
-          title,
+          title: delivery ? <DeliveryTitle delivery={delivery} /> : title,
           rows,
-          total: { label: t('invoices.detail.taskSubtotal'), value: sumOf(rows) },
+          total: { label: delivery ? t('invoices.collective.deliverySubtotal') : t('invoices.detail.taskSubtotal'), value: sumOf(rows) },
         }))
-      : [{ id: 'all', title: groups[0]?.isTask ? groups[0].title : undefined, rows: lines }]
+      : [{ id: 'all', title: first?.isTask ? first.title : undefined, rows: lines }]
   return <RecordTable label={t('invoices.detail.lineItems')} columns={columns} groups={shown} rowId={({ item }) => item.id} empty={t('invoices.detail.noLineItems')} />
 }

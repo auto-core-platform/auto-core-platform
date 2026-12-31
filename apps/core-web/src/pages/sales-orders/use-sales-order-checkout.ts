@@ -33,9 +33,9 @@ function offerOf(preview: SalesOrderCheckout | undefined, access: Access) {
   return can(access, right) ? { ...preview, paymentWay: way } : null
 }
 
-/** A quote, a cancelled or an empty order has nothing to take. */
+/** A quote, a cancelled, a delivered or an empty order has nothing to take. */
 function hasSale(order: SalesOrder): boolean {
-  return order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && order.items.length > 0
+  return order.status !== 'CANCELLED' && order.status !== 'DELIVERED' && !isSalesQuoteStatus(order.status) && order.items.length > 0
 }
 
 /** Why an offered "Kassieren" cannot run now. */

@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { ArrowRight, Ban, Banknote, FileText, PackageCheck, RotateCcw, Trash2, Undo2 } from 'lucide-react'
+import { ArrowRight, Ban, Banknote, FileText, PackageCheck, RotateCcw, Trash2, Truck, Undo2 } from 'lucide-react'
 
 import { can } from '@/access/access'
 import type { Invoice, SalesOrder } from '@/api/types'
@@ -77,9 +77,9 @@ export function isSalesOrderInvoiceBlockedByNoItems(order: SalesOrderRowActionRe
   return !isSalesOrderClosed(order) && order.invoice == null && order.items.length === 0
 }
 
-/** Invoiced and cancelled orders take no further step; a quote is no order yet. */
+/** Invoiced, delivered and cancelled orders take no further step; a quote is no order yet. */
 function isSalesOrderClosed(order: SalesOrderRowActionRecord): boolean {
-  return order.status === 'INVOICED' || order.status === 'CANCELLED' || isSalesQuoteStatus(order.status)
+  return ['INVOICED', 'DELIVERED', 'CANCELLED'].includes(order.status) || isSalesQuoteStatus(order.status)
 }
 
 /** The question before an invoice; lines with a price warning are named in it (AUT-3378). */
@@ -154,6 +154,36 @@ export function createSalesOrderCheckoutAction(
     icon: Banknote,
     isAllowed: canInvoiceSalesOrder,
     isEnabled: () => true,
+    run: (_order, { run }) => run(),
+  }
+}
+
+/** AUT-4530: hands the goods over with a delivery note; the invoice follows monthly. The server says when it is offered. */
+export function createSalesOrderHandOverAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, { run: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderHandOver,
+    kind: 'dialog',
+    label: t('orders.detail.handOver.action'),
+    icon: Truck,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) => order.handover_offered === true,
+    run: (_order, { run }) => run(),
+  }
+}
+
+/** AUT-4534: takes goods of a delivery back before the invoice. After the invoice it is a credit note, see `createSalesOrderReturnAction`. */
+export function createSalesOrderDeliveryReturnAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, { run: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderReturnDelivery,
+    kind: 'dialog',
+    label: t('orders.detail.deliveryReturn.action'),
+    icon: Undo2,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) => order.delivery?.return_offered === true,
     run: (_order, { run }) => run(),
   }
 }

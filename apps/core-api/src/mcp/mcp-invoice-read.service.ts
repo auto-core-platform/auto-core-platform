@@ -94,6 +94,14 @@ export function buildInvoiceListWhere(
     where.OR = [
       { workshop_order_id: input.order_id },
       { sales_order_id: input.order_id },
+      // AUT-4541: a collective invoice names its orders only through the deliveries. Released links count too.
+      {
+        delivery_lines: {
+          some: {
+            delivery_line: { delivery: { sales_order_id: input.order_id } },
+          },
+        },
+      },
     ];
   }
   if (input.number) {

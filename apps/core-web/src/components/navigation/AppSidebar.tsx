@@ -117,6 +117,7 @@ export function AppSidebar({
     capabilities,
     bankReconciliationEnabled: Boolean(authSession?.bankReconciliationEnabled),
     dunningEnabled: Boolean(authSession?.dunningEnabled),
+    counterCollectiveBillingEnabled: Boolean(authSession?.counterCollectiveBillingEnabled),
     onlineBookingEnabled: Boolean(authSession?.onlineBookingEnabled),
   }
   const groups = getVisibleNavGroups(accessContext)

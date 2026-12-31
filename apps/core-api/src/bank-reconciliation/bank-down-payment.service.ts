@@ -56,7 +56,11 @@ export class BankDownPaymentService {
           // AUT-3337: the down payment invoice goes to the payer, so the order is theirs.
           ...ordersPaidByWhere(customerId),
           status: {
-            notIn: [...SALES_ORDER_CLOSED_STATUSES, SalesOrderStatus.QUOTE],
+            notIn: [
+              ...SALES_ORDER_CLOSED_STATUSES,
+              SalesOrderStatus.QUOTE,
+              SalesOrderStatus.DELIVERED,
+            ],
           },
         },
         select: { id: true, order_number: true },
@@ -170,7 +174,12 @@ export class BankDownPaymentService {
       this.tenantContext,
       tenantId,
     );
-    const transfer = await loadBankTransaction(this.prisma, tenantId, id);
+    const transfer = await loadBankTransaction(
+      this.prisma,
+      tenantId,
+      id,
+      access.legalEntityIds,
+    );
     assertBankVersion(transfer.version, bankVersionOf(dto));
     const order = await this.orderSite(tenantId, dto, access.siteIds);
     if (
@@ -230,7 +239,17 @@ export class BankDownPaymentService {
 
   private async transferAmount(id: string): Promise<number> {
     const tenantId = await this.tenantContext.getTenantId();
-    const transfer = await loadBankTransaction(this.prisma, tenantId, id);
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    const transfer = await loadBankTransaction(
+      this.prisma,
+      tenantId,
+      id,
+      access.legalEntityIds,
+    );
     return transfer.amount.toNumber();
   }
 }

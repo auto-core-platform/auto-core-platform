@@ -32,6 +32,18 @@
         "retry": "Erneut laden",
         "more": "+ {{count}} weitere"
       },
+      "delivered": {
+        "title": "Geliefert, nicht abgerechnet ({{count}})",
+        "regionLabel": "Lieferungen ohne Rechnung",
+        "month": "Monat {{month}}",
+        "monthFinished": "Monat abgeschlossen",
+        "deliveries_one": "{{count}} Lieferung",
+        "deliveries_other": "{{count}} Lieferungen",
+        "age_one": "seit {{count}} Tag",
+        "age_other": "seit {{count}} Tagen",
+        "net": "Netto {{amount}}",
+        "gross": "Brutto {{amount}}"
+      },
       "quickFilters": {
         "label": "Statusfilter",
         "draft": "Entwürfe",
@@ -86,6 +98,95 @@
       "empty": "Kein Kunde gefunden.",
       "loadFailed": "Kunden konnten nicht geladen werden.",
       "failed": "Entwurf konnte nicht angelegt werden."
+    },
+    "collective": {
+      "title": "Sammelrechnung",
+      "back": "Zurück zu den Lieferungen",
+      "backToMonth": "Zurück zu den Sammelrechnungen",
+      "open": "Sammelrechnung",
+      "openFor": "Sammelrechnung für {{customer}}, {{site}}, {{month}}",
+      "issue": "Sammelrechnung ausstellen",
+      "resend": "Erneut senden",
+      "recipient": "Empfänger",
+      "site": "Standort",
+      "month": "Monat",
+      "monthRunning": "Monat läuft noch",
+      "part": "Rechnung {{index}} von {{count}}",
+      "deliveries": "Lieferungen",
+      "showMore": "Weitere Lieferungen anzeigen ({{count}})",
+      "orderedBy": "Bestellt von {{name}}",
+      "deliverySubtotal": "Summe der Lieferung",
+      "blocked": "Gesperrt: {{names}}",
+      "unclear": "Keine Antwort erhalten. Die Rechnung ist vielleicht schon ausgestellt. Erneut senden stellt sie nicht doppelt aus.",
+      "done": "Sammelrechnung {{number}} ausgestellt",
+      "doneMore_one": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnung dieses Monats ist noch offen.",
+      "doneMore_other": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnungen dieses Monats sind noch offen.",
+      "empty": "Für diesen Monat ist keine Lieferung mehr offen.",
+      "notFound": "Sammelrechnung nicht gefunden",
+      "loadFailed": "Vorschau konnte nicht geladen werden",
+      "problem": {
+        "list": "Verhindert das Ausstellen",
+        "missing": "Fehlt: {{fields}}",
+        "rate": "USt {{rate}}"
+      },
+      "reasons": {
+        "customer": "Kundendaten sind nicht vollständig",
+        "recipientVatId": "UID des Kunden fehlt",
+        "seller": "Daten der eigenen Firma sind nicht vollständig",
+        "paymentTerms": "Zahlungsziel fehlt",
+        "accounting": "Zuordnung für die Buchhaltung fehlt",
+        "eInvoice": "E-Rechnung ist noch nicht möglich",
+        "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
+        "other": "Erst das genannte Problem beheben",
+        "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",
+        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden"
+      },
+      "oldMonth": {
+        "text": "Älterer Monat: Die USt gehört vielleicht in den Liefermonat.",
+        "hintLabel": "USt bei einem älteren Monat",
+        "effect": "Die USt muss vielleicht für den Monat der Lieferung gemeldet werden, nicht für den Monat der Rechnung. Bitte beim Finanzamt nachfragen. Diese Regel hat noch kein Steuerberater bestätigt."
+      },
+      "confirm": {
+        "hintLabel": "Folgen des Ausstellens",
+        "effect": "Die Rechnung bekommt ihre Nummer und lässt sich danach nicht mehr ändern. Die Aufträge gelten als verrechnet.",
+        "date": "Rechnungsdatum",
+        "submit": "Ausstellen"
+      },
+      "overview": {
+        "title": "Sammelrechnungen",
+        "openAll": "Alle Sammelrechnungen",
+        "company": "Firma",
+        "reload": "Neu laden",
+        "scopeHint": {
+          "label": "Welche Lieferungen",
+          "text": "Die Liste zeigt die offenen Lieferungen Ihrer Standorte. Für eine frühere Rechnung den laufenden Monat wählen."
+        },
+        "groups": "Offen in diesem Monat: {{total}} (je Kunde und Standort)",
+        "selectAll": "Alle auswählen",
+        "selectRow": "{{customer}}, {{site}} auswählen",
+        "returned": "Davon zurückgegeben, netto {{amount}}",
+        "blockedHint": {
+          "label": "Gesperrte Kunden",
+          "text": "Gesperrte Kunden einzeln öffnen. Nur der Inhaber kann sie mit Begründung ausstellen."
+        },
+        "issueSelected": "Ausgewählte ausstellen ({{count}})",
+        "noneSelected": "Erst mindestens eine Zeile auswählen",
+        "confirmTitle": "Sammelrechnungen ausstellen?",
+        "confirmText_one": "{{count}} Rechnung, brutto {{total}}, Rechnungsdatum {{date}}. Sie bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "confirmText_other": "{{count}} Rechnungen, brutto {{total}}, Rechnungsdatum {{date}}. Jede bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "progress": "{{done}} von {{total}} bearbeitet",
+        "summary": "{{issued}} ausgestellt, {{failed}} nicht ausgestellt, {{waiting}} nicht gesendet",
+        "withoutAnswer": "{{count}} ohne Antwort",
+        "notSent": "Noch nicht gesendet",
+        "resendRest": "Erneut senden stellt danach auch die übrigen Rechnungen aus.",
+        "leaveTitle": "Seite verlassen?",
+        "leaveText": "Noch nicht gesendete Rechnungen werden dann nicht ausgestellt. Eine Rechnung ohne Antwort ist vielleicht schon ausgestellt.",
+        "leaveConfirm": "Verlassen",
+        "leaveStay": "Hier bleiben",
+        "page": "Seite {{page}} von {{pages}}",
+        "empty": "In diesem Monat ist keine Lieferung offen.",
+        "loadFailed": "Sammelrechnungen konnten nicht geladen werden"
+      }
     },
     "detail": {
       "notFound": "Rechnung nicht gefunden.",
@@ -405,7 +506,62 @@
         "done": "Auftrag storniert",
         "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht storniert werden.",
         "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
-        "cardTitle": "Stornogrund"
+        "cardTitle": "Stornogrund",
+        "fullyReturned": "vollständig zurückgegeben"
+      },
+      "handOver": {
+        "action": "Übergeben",
+        "title": "Auftrag {{orderNumber}} übergeben",
+        "hintLabel": "Folgen der Übergabe",
+        "effect": "Es entsteht ein Lieferschein und der Bestand wird ausgebucht. Danach lassen sich nur noch die Notizen ändern. Die Rechnung folgt als Sammelrechnung.",
+        "lines": "Positionen",
+        "date": "Lieferdatum: {{date}}",
+        "pickedUpBy": "Abgeholt von",
+        "onlyInStock": "Nur übergeben, was auf Lager ist",
+        "onlyInStockHintLabel": "Was passiert mit dem Rest?",
+        "onlyInStockHint": "Der Rest kommt in einen Folgeauftrag.",
+        "changed": "Der Auftrag wurde geändert. Bitte die Positionen prüfen.",
+        "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann übergeben",
+        "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht übergeben werden.",
+        "back": "Abbrechen",
+        "submit": "Übergeben",
+        "done": "Übergeben mit Lieferschein {{number}}",
+        "printFailed": "Übergabe ist gebucht, aber der Lieferschein konnte nicht geladen werden. Bitte über „Belege“ drucken."
+      },
+      "deliveryCard": {
+        "title": "Lieferschein",
+        "date": "Geliefert am {{date}}",
+        "pickedUpBy": "Abgeholt von {{name}}",
+        "openNet": "Offen netto {{amount}}",
+        "openGross": "Offen brutto {{amount}}",
+        "invoice": "Sammelrechnung {{number}}",
+        "returns": "Rückgaben",
+        "returnRow": "{{date}} · {{quantity}} · {{part}}"
+      },
+      "deliveryReturn": {
+        "action": "Rückgabe",
+        "title": "Rückgabe zu {{number}}",
+        "hintLabel": "Folgen der Rückgabe",
+        "effect": "Die Ware kommt zum ursprünglichen Einstandspreis ins Lager zurück, der offene Betrag sinkt. Ist alles zurück, wird der Auftrag storniert.",
+        "line": "Position",
+        "quantity": "Menge",
+        "bin": "Lagerplatz",
+        "reason": "Grund",
+        "lineOption": "{{part}} · {{open}} offen",
+        "alreadyReturned": "Schon zurückgegeben: {{quantity}}",
+        "binPlaceholder": "Lagerplatz wählen",
+        "binRequired": "Lagerplatz wählen",
+        "reasonRequired": "Grund angeben",
+        "maxOpen": "Höchstens {{max}} offen",
+        "binsFailed": "Lagerplätze nicht ladbar",
+        "cancelsOrder": "Damit ist alles zurück: Der Auftrag wird storniert.",
+        "changed": "Die offene Menge hat sich geändert. Bitte prüfen.",
+        "unclear": "Keine Antwort erhalten. Die Rückgabe ist vielleicht schon gebucht. Erneut senden bucht sie nicht doppelt.",
+        "alreadyBooked": "Die vorige Rückgabe ist bereits gebucht.",
+        "back": "Abbrechen",
+        "submit": "Rückgabe buchen",
+        "resend": "Erneut senden",
+        "done": "Rückgabe gebucht"
       },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
@@ -505,11 +661,13 @@
           "draftElsewhere": "Rechnungsentwurf liegt bei der Buchhaltung",
           "paymentOpen": "Zahlung ist offen",
           "settled": "Nichts mehr offen",
+          "delivered": "Übergeben, Sammelrechnung folgt",
           "ordered": "Teile sind bestellt"
         }
       },
       "lockedDraftTitle": "Rechnungsentwurf vorhanden",
       "lockedDraftHint": "Solange der Rechnungsentwurf besteht, sind die Positionen hier gesperrt.",
+      "lockedDeliveredHint": "Der Auftrag ist übergeben. Positionen sind nicht mehr änderbar, die Notizen schon. Zurückgegebene Ware beim Lieferschein buchen.",
       "checkout": {
         "action": "Kassieren",
         "reason": {

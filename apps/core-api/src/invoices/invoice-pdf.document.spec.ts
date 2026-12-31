@@ -351,7 +351,7 @@ describe('buildInvoiceDocument', () => {
     ).toThrow('Frozen branding render inputs are unavailable.');
   });
 
-  it('cannot render a collective v3 snapshot without its own fixture', () => {
+  it('cannot render a collective v3 snapshot without its deliveries', () => {
     const v3 = { ...dach(), schema_version: 3 } as unknown as InvoiceSnapshot;
 
     expect(() => buildInvoiceDocument(v3, { tenantId: TENANT })).toThrow(

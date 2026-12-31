@@ -466,7 +466,8 @@
       "finalizeDialog": {
         "title": "Gutschrift abschließen?",
         "description": "Dies vergibt eine permanente Gutschrift-Nummer und friert den Stand der Korrektur ein. Es erfolgt kein Lager-Rücklauf und keine Erstattung. Die Ursprungsrechnung bleibt unverändert.",
-        "confirm": "Gutschrift abschließen"
+        "confirm": "Gutschrift abschließen",
+        "billingError": "Danach sind die Lieferungen wieder abrechenbar. Die Ware bleibt beim Kunden."
       },
       "voidDialog": {
         "title": "Gutschrift-Entwurf ungültig stellen?",
@@ -491,6 +492,31 @@
         "finalize": "Gutschrift abschließen",
         "void": "Entwurf ungültig stellen",
         "downloadPdf": "PDF herunterladen"
+      },
+      "cause": "Ursache",
+      "causeBillingError": "Abrechnungsfehler",
+      "releasedDeliveries": {
+        "title": "Wieder abzurechnen",
+        "openNet": "Offen netto {{amount}}",
+        "recipient": "Empfänger: {{name}}",
+        "billedWith": "Neue Rechnung",
+        "toCollective": "Zur Sammelrechnung"
+      },
+      "changeRecipient": {
+        "action": "Rechnungsempfänger ändern",
+        "current": "Bisher: {{name}}",
+        "label": "Neuer Rechnungsempfänger",
+        "none": "Kunden wählen",
+        "search": "Kunden suchen…",
+        "loading": "Lädt…",
+        "empty": "Kein Kunde gefunden.",
+        "clear": "Auswahl entfernen",
+        "missing": "Bitte einen Kunden wählen.",
+        "infoLabel": "Folgen der Änderung",
+        "infoText": "Gilt für alle Lieferungen dieser Gutschrift, die noch nicht neu abgerechnet sind. Auch in ihren Aufträgen steht danach der neue Rechnungsempfänger.",
+        "submit": "Ändern",
+        "done": "Rechnungsempfänger geändert",
+        "failed": "Rechnungsempfänger nicht geändert"
       }
     },
     "createDialog": {
@@ -546,7 +572,17 @@
       "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
       "discountPending": "Nachlass wird verteilt …",
       "discountBlocked": "Bitte Nachlass gesamt korrigieren",
-      "returnQuantity": "Menge zurück"
+      "returnQuantity": "Menge zurück",
+      "cause": {
+        "label": "Was ist passiert?",
+        "placeholder": "Bitte wählen",
+        "goods": "Ware zurück oder Nachlass",
+        "billingError": "Abrechnungsfehler, Ware bleibt beim Kunden",
+        "missing": "Bitte wählen, was passiert ist.",
+        "effect": "Der ganze Rest wird gutgeschrieben. Danach sind die Lieferungen wieder abrechenbar.",
+        "infoLabel": "Unterschied der beiden Fälle",
+        "infoText": "Ware zurück oder Nachlass: Die gutgeschriebene Ware wird nicht noch einmal abgerechnet. Abrechnungsfehler: Die Rechnung war falsch, zum Beispiel der Empfänger. Nach der Gutschrift stellen Sie für dieselben Lieferungen eine neue Rechnung aus."
+      }
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -590,7 +626,8 @@
       "toast": {
         "done": "Gutschrift storniert",
         "failed": "Gutschrift konnte nicht storniert werden"
-      }
+      },
+      "deliveriesWarning": "Die Lieferungen gehören dann wieder zur alten Rechnung."
     },
     "requests": {
       "cardTitle": "Gutschrift-Anforderungen",
@@ -618,7 +655,8 @@
         "title": "Anfordern zu {{invoiceNumber}}",
         "submit": "Anfordern",
         "created": "Gutschrift angefordert",
-        "failed": "Anforderung fehlgeschlagen"
+        "failed": "Anforderung fehlgeschlagen",
+        "billingErrorNote": "Rechnung falsch? Bitte die Buchhaltung informieren."
       },
       "rejectDialog": {
         "title": "Anforderung ablehnen",
@@ -1227,7 +1265,7 @@
       "paid": "Bezahlt {{amount}} am {{date}} von {{user}}",
       "offset": "Gutschrift {{amount}} verrechnet am {{date}} von {{user}}",
       "paymentCancelled": "Zahlung {{amount}} storniert am {{date}} von {{user}}",
-      "difference": "Abweichung zum Beleg ({{document}}) bestätigt: {{amount}}"
+      "difference": "Differenz zum Beleg ({{document}}) bestätigt: {{amount}}"
     },
     "list": {
       "title": "Eingangsrechnungen",
@@ -1310,7 +1348,7 @@
       "receiptsFound_other": "Gelieferte, noch nicht berechnete Ware: {{count}} Bestellungen",
       "receiptsNone": "Keine gelieferte, noch nicht berechnete Ware gefunden",
       "checkingReceipts": "Gelieferte Ware wird geprüft…",
-      "filterReceipts": "Nach Bestell-Nr. filtern",
+      "filterReceipts": "Nach Bestell- oder Lieferschein-Nr. filtern",
       "receiptOrder": "Bestellung {{number}}",
       "receiptNoSite": "Ohne Standort",
       "otherCompanyLines": "Passt nicht zur Firma: {{lines}}",
@@ -1413,7 +1451,7 @@
       "receiptDateUnknown": "Lieferdatum unbekannt",
       "receiptSum": "Summe brutto: {{amount}}",
       "receiptDocumentTotal": "Laut Beleg: {{amount}}",
-      "receiptDifference": "Abweichung: {{amount}}",
+      "receiptDifference": "Differenz: {{amount}}",
       "createAndPost": "Anlegen und buchen",
       "postAndNext": "Buchen und nächste"
     },
@@ -1611,6 +1649,159 @@
       "ENERGY": "Energie",
       "EXTERNAL_SERVICE": "Fremdleistung",
       "OTHER": "Sonstiges"
+    },
+    "eInvoice": {
+      "title": "E-Rechnung",
+      "deleteKeepsFile": "Die Original-Datei bleibt erhalten.",
+      "upload": {
+        "action": "E-Rechnung hochladen",
+        "drop": "XML oder PDF mit E-Rechnung hier ablegen",
+        "choose": "Dateien wählen",
+        "companyFirst": "Zuerst den Rechtsträger wählen",
+        "noCompany": "Kein Rechtsträger verfügbar",
+        "results": "Hochgeladene Dateien",
+        "waiting": "Wartet",
+        "checking": "Wird geprüft …",
+        "failed": "Hochladen fehlgeschlagen",
+        "outcome": {
+          "draft": "Entwurf angelegt",
+          "review": "Bitte prüfen",
+          "existing": "Schon vorhanden",
+          "none": "Keine E-Rechnung in der Datei"
+        },
+        "openBill": "Rechnung öffnen",
+        "openReview": "Prüfen"
+      },
+      "actions": {
+        "createDraft": "Entwurf anlegen",
+        "attach": "An Rechnung anhängen",
+        "recheck": "Erneut prüfen",
+        "original": "Original herunterladen",
+        "xml": "XML herunterladen",
+        "downloadFailed": "Datei konnte nicht geladen werden",
+        "draftCreated": "Entwurf angelegt",
+        "draftFailed": "Entwurf konnte nicht angelegt werden",
+        "attached": "E-Rechnung angehängt",
+        "attachFailed": "E-Rechnung konnte nicht angehängt werden",
+        "rechecked": "Datei erneut geprüft",
+        "recheckFailed": "Datei konnte nicht geprüft werden"
+      },
+      "status": {
+        "VALID": "Geprüft",
+        "NEEDS_REVIEW": "Bitte prüfen",
+        "VALIDATION_PENDING": "Noch nicht geprüft",
+        "NO_E_INVOICE": "Keine E-Rechnung"
+      },
+      "review": {
+        "title": "E-Rechnung prüfen",
+        "empty": "Keine E-Rechnung zu prüfen",
+        "loading": "E-Rechnungen werden geladen …",
+        "loadFailed": "E-Rechnung konnte nicht geladen werden",
+        "loadMore": "Mehr laden",
+        "seller": "Aussteller",
+        "sellerVatId": "UID laut Datei",
+        "number": "Rechnungsnummer",
+        "date": "Rechnungsdatum",
+        "total": "Summe laut Datei",
+        "file": "Datei",
+        "unknownSeller": "Aussteller unbekannt",
+        "noNumber": "ohne Nummer",
+        "findings": "Ergebnis der Prüfung",
+        "vendorNone": "Kein Lieferant mit dieser UID gefunden",
+        "vendorSeveral": "Mehrere Lieferanten passen",
+        "sellerMismatch": "UID laut Datei: {{file}}. UID des Lieferanten: {{vendor}}.",
+        "existing": "Rechnung {{number}} von {{vendor}} ist schon erfasst.",
+        "openBill": "Rechnung öffnen"
+      },
+      "attach": {
+        "compare": "Datei und Rechnung im Vergleich",
+        "fileColumn": "Datei",
+        "billColumn": "Erfasste Rechnung",
+        "total": "Summe",
+        "difference": "Differenz: {{amount}}",
+        "amountsStay": "Beträge bleiben unverändert.",
+        "final": "Das Anhängen kann nicht rückgängig gemacht werden."
+      },
+      "confirm": {
+        "RECIPIENT_MISMATCH": "Rechnung ist trotz anderem Empfänger für uns",
+        "REFERENCE_CONFLICT": "Rechnung ist trotz gleicher Nummer eine andere",
+        "PREPAID_AMOUNT": "Bereits bezahlten Betrag habe ich geprüft",
+        "SELLER_MISMATCH": "Lieferant stimmt trotz anderer UID",
+        "SELLER_UNPROVEN": "Lieferant stimmt, obwohl die UID fehlt"
+      },
+      "blocked": {
+        "vendor": "Zuerst den Lieferanten wählen",
+        "confirm": "Zuerst die offenen Punkte bestätigen",
+        "checking": "Angaben werden geprüft …"
+      },
+      "finding": {
+        "AMBIGUOUS_PAYLOAD": "Die PDF enthält mehrere Rechnungen",
+        "CONTENT_UNSUPPORTED": "Aus dem Inhalt kann kein Entwurf entstehen",
+        "CREDIT_NOTE": "Gutschrift: bitte als Lieferantengutschrift erfassen",
+        "DOCUMENT_TYPE_UNSUPPORTED": "Diese Belegart wird nicht übernommen, bitte von Hand erfassen",
+        "FOREIGN_CURRENCY": "Fremdwährung: nur Rechnungen in Euro werden übernommen",
+        "INVOICE_NUMBER_MISSING": "Rechnungsnummer fehlt",
+        "PDF_UNREADABLE": "Die PDF ist nicht lesbar",
+        "PREPAID_AMOUNT": "Ein Teil ist laut Datei schon bezahlt",
+        "RECIPIENT_MISMATCH": "Der Empfänger ist nicht unsere Firma",
+        "REFERENCE_CONFLICT": "Diese Nummer gibt es schon mit anderem Inhalt",
+        "RULE_FAILED": "Eine Regel für E-Rechnungen ist verletzt",
+        "TAX_UNSUPPORTED": "Die Steuerangaben passen nicht zu unserem Land",
+        "UNSUPPORTED_PROFILE": "Dieses Format wird nicht unterstützt",
+        "XML_DECLARATION_FORBIDDEN": "Die XML-Datei enthält unerlaubte Angaben",
+        "XML_ENCODING_UNSUPPORTED": "Die Zeichenkodierung der XML-Datei wird nicht unterstützt",
+        "XML_MALFORMED": "Die XML-Datei ist fehlerhaft",
+        "XML_TOO_LARGE": "Die XML-Datei ist zu groß"
+      },
+      "contentReason": {
+        "ISSUE_DATE_MISSING": "Rechnungsdatum fehlt",
+        "NUMBER_TOO_LONG": "Rechnungsnummer ist zu lang",
+        "LINES_MISSING": "keine Positionen",
+        "TOO_MANY_LINES": "zu viele Positionen",
+        "LINE_AMOUNT": "Betrag einer Position fehlt oder ist zu groß"
+      },
+      "bank": {
+        "other": "Andere Bankverbindung in der Datei: {{file}}. Beim Lieferanten: {{vendor}}.",
+        "noneStored": "Bankverbindung in der Datei: {{file}}. Beim Lieferanten ist keine hinterlegt.",
+        "notChecked": "Bankverbindung der E-Rechnung konnte nicht geprüft werden."
+      },
+      "prepaid": "Laut Datei bereits bezahlt: {{amount}}",
+      "payable": "Zahlbetrag laut Datei: {{amount}}",
+      "card": {
+        "check": "Prüfung",
+        "ourTotal": "Unsere Summe",
+        "openLines": "Offene Zuordnungen",
+        "reason": "Grund der Differenz"
+      },
+      "line": {
+        "label": "Bestellposition",
+        "choose": "Bestellposition wählen",
+        "without": "Ohne Bestellung",
+        "candidates": "Passend zur Datei",
+        "others": "Weitere offene Positionen",
+        "option": "{{order}} · {{name}} · {{quantity}}",
+        "unitFile": "Laut Datei: {{quantity}} {{unit}}",
+        "unitQuantity": "Menge in Bestelleinheit",
+        "tax": "Laut Datei {{file}}, erwartet {{expected}}",
+        "reason": {
+          "CONTRADICTION": "Bestellung und Lieferschein passen nicht zusammen",
+          "NO_PART_NUMBER": "Datei nennt keine Artikelnummer",
+          "PART_NOT_FOUND": "Artikelnummer nicht gefunden",
+          "REFERENCE_NOT_FOUND": "Bestellung oder Lieferschein nicht gefunden",
+          "SEVERAL": "Mehrere Bestellpositionen passen",
+          "UNIT": "Einheit passt nicht, zuerst die Menge angeben"
+        }
+      },
+      "post": {
+        "openLines_one": "Noch {{count}} Position ohne Zuordnung",
+        "openLines_other": "Noch {{count}} Positionen ohne Zuordnung",
+        "notLoaded": "Stand nicht geladen, Dialog bitte neu öffnen",
+        "rounding": "Rundung {{difference}}: ACP ergänzt eine Rundungszeile.",
+        "different": "Differenz zur Datei: {{difference}}",
+        "clarify": "Buchen erst nach Klärung möglich",
+        "reasonLabel": "Grund der Differenz",
+        "reasonFirst": "Grund der Differenz angeben"
+      }
     }
   },
   "vendors": {

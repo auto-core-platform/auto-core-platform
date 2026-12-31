@@ -13,7 +13,10 @@ import {
   halfUpTax,
   type InvoiceSnapshotV2,
 } from '../invoices/invoice-snapshot-v2.js';
-import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
+import {
+  isIssuedInvoiceSnapshot,
+  type IssuedInvoiceSnapshot,
+} from '../invoices/invoice-snapshot-v3.js';
 import {
   computeInvoiceBalance,
   type InvoiceBalanceWriteOff,
@@ -128,7 +131,7 @@ export function listGrossTotal(
   record: Pick<McpInvoiceListRecord, 'status' | 'snapshot' | 'total_gross'>,
 ): string {
   if (COMMITTED_STATUSES.has(record.status)) {
-    if (isInvoiceSnapshotV2(record.snapshot)) {
+    if (isIssuedInvoiceSnapshot(record.snapshot)) {
       return record.snapshot.total_gross;
     }
     if (isInvoiceSnapshot(record.snapshot)) {
@@ -194,9 +197,9 @@ export function toMcpCreditNote(record: McpCreditNoteRecord) {
 
 /**
  * Detail for one invoice. Amounts come from the same source the PDF renders:
- * the committed V2 snapshot (lines, totals, and seller), a committed V1
- * snapshot (totals and net lines), or the stored invoice rows for drafts and
- * any invoice without a usable snapshot. `amount_source` says which one.
+ * the committed V2 or collective (V3) snapshot (lines, totals, and seller), a
+ * committed V1 snapshot (totals and net lines), or the stored invoice rows for
+ * drafts and any invoice without a usable snapshot. `amount_source` says which one.
  */
 export function toMcpInvoiceDetail(
   invoice: McpInvoiceDetailRecord,
@@ -242,8 +245,8 @@ type ResolvedAmounts = {
 
 function resolveAmounts(invoice: McpInvoiceDetailRecord): ResolvedAmounts {
   if (COMMITTED_STATUSES.has(invoice.status)) {
-    if (isInvoiceSnapshotV2(invoice.snapshot)) {
-      return fromSnapshotV2(invoice.snapshot);
+    if (isIssuedInvoiceSnapshot(invoice.snapshot)) {
+      return fromIssuedSnapshot(invoice.snapshot);
     }
     if (isInvoiceSnapshot(invoice.snapshot)) {
       return fromSnapshotV1(invoice.snapshot);
@@ -252,7 +255,7 @@ function resolveAmounts(invoice: McpInvoiceDetailRecord): ResolvedAmounts {
   return fromStoredRows(invoice);
 }
 
-function fromSnapshotV2(snapshot: InvoiceSnapshotV2): ResolvedAmounts {
+function fromIssuedSnapshot(snapshot: IssuedInvoiceSnapshot): ResolvedAmounts {
   return {
     source: 'snapshot',
     totals: {

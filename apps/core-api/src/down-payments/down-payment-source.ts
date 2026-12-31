@@ -13,6 +13,7 @@ import {
   type Customer,
   type Vehicle,
 } from '@prisma/client';
+import { assertNotDelivered } from '../sales/helpers/sales-order-cancel.helpers.js';
 import { assertNotSalesQuote } from '../sales/helpers/sales-quote.helpers.js';
 import { withAltteilVatLines } from '../invoices/core-lines.js';
 import {
@@ -112,6 +113,7 @@ async function salesOrder(
     throw orderClosed();
   }
   assertNotSalesQuote(order.status);
+  assertNotDelivered(order.status);
   return {
     source: { sales_order_id: order.id },
     reference: order.order_number,

@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { CreditNoteStatus, Prisma } from '@prisma/client';
 import { isCreditNoteSnapshotV2 } from '../finance/accounting-export/accounting-export-booking-rows.js';
+import {
+  LONG_TRANSACTION,
+  runWithTransactionRetry,
+} from '../common/prisma/run-with-transaction-retry.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   bindStatusUpdateMany,
@@ -30,6 +34,8 @@ import {
   assertCreditNoteWriteRole,
 } from './credit-note-read-access.js';
 import { recordCreditNoteAudit } from './credit-note-audit.js';
+import { collectiveReversalLock } from './credit-note-deliveries.js';
+import { CREDIT_NOTE_RETRY } from './credit-note-transaction.js';
 import { syncSaleNovaStatus } from '../vehicle-stock/lines/vehicle-sale-nova.credit.js';
 import { findAuditActorId } from '../vehicle-stock/vehicle-sale.audit.js';
 import { reopenInvoiceWithOpenAmount } from './credit-note-reversal.reopen.js';
@@ -113,13 +119,23 @@ export class CreditNoteReversalService {
       found.site_id,
     );
 
-    await this.prisma.$transaction(async (tx) => {
-      await this.creditNotesService.lockForCredit(tx, tenantId, {
-        siteIds: [found.site_id],
-        invoiceIds: [found.original_invoice_id],
-      });
-      await this.applyReversal(tx, tenantId, id, dto);
-    });
+    // No key: after a lost answer the status check says that the note is already reversed.
+    await runWithTransactionRetry(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          await this.creditNotesService.lockForCredit(
+            tx,
+            tenantId,
+            {
+              siteIds: [found.site_id],
+              invoiceIds: [found.original_invoice_id],
+            },
+            collectiveReversalLock(tx, found),
+          );
+          await this.applyReversal(tx, tenantId, id, dto);
+        }, LONG_TRANSACTION),
+      CREDIT_NOTE_RETRY,
+    );
 
     return this.creditNotesService.findOne(id);
   }

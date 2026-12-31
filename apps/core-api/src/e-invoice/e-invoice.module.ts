@@ -3,6 +3,7 @@ import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/index.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { PurchaseModule } from '../purchase/purchase.module.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { EInvoiceHybridRequest } from './e-invoice-hybrid.request.js';
 import { EInvoiceHybridService } from './e-invoice-hybrid.service.js';
@@ -18,7 +19,12 @@ import {
   CreditNoteEInvoiceController,
   InvoiceEInvoiceController,
 } from './e-invoice-document.controller.js';
+import { SupplierEInvoiceAccess } from './inbound/supplier-e-invoice-access.js';
+import { SupplierEInvoiceAttachService } from './inbound/supplier-e-invoice-attach.service.js';
 import { SupplierEInvoiceCheckService } from './inbound/supplier-e-invoice-check.service.js';
+import { SupplierEInvoiceComparisonService } from './inbound/supplier-e-invoice-comparison.service.js';
+import { SupplierEInvoiceDraftService } from './inbound/supplier-e-invoice-draft.service.js';
+import { SupplierEInvoiceListService } from './inbound/supplier-e-invoice-list.service.js';
 import { SupplierEInvoiceValidator } from './inbound/supplier-e-invoice-validator.js';
 import { SupplierEInvoiceController } from './inbound/supplier-e-invoice.controller.js';
 import { SupplierEInvoiceService } from './inbound/supplier-e-invoice.service.js';
@@ -30,6 +36,7 @@ import { SupplierEInvoiceService } from './inbound/supplier-e-invoice.service.js
     AuditModule,
     DocumentBrandingModule,
     NotificationSenderModule,
+    PurchaseModule,
   ],
   controllers: [
     EInvoiceController,
@@ -48,7 +55,12 @@ import { SupplierEInvoiceService } from './inbound/supplier-e-invoice.service.js
     EInvoiceDeliveryService,
     EInvoiceStatusService,
     SupplierEInvoiceService,
+    SupplierEInvoiceAccess,
+    SupplierEInvoiceAttachService,
     SupplierEInvoiceCheckService,
+    SupplierEInvoiceComparisonService,
+    SupplierEInvoiceDraftService,
+    SupplierEInvoiceListService,
     SupplierEInvoiceValidator,
   ],
 })

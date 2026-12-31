@@ -30,6 +30,7 @@ import type { TaxSummary } from './sales-order-tax'
 import { useAmountDue } from './use-amount-due'
 import { useSalesQuoteRunContext } from './use-sales-quote-steps'
 import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
+import type { SalesOrderHandOverStep } from './useSalesOrderHandOver'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 
 /** Live totals of the lines, also while they are being typed. */
@@ -43,6 +44,7 @@ export interface SalesOrderTotals {
 export interface SalesOrderBarActions {
   next: SalesOrderMainAction
   checkout: Pick<SalesOrderCheckoutStep, 'action' | 'record' | 'context' | 'reason'>
+  handOver: Pick<SalesOrderHandOverStep, 'action' | 'record' | 'context' | 'access' | 'opening'>
   supply: OrderSupply
   preparedOrderId: string | null
   /** Invoice of the down payment that is still to be paid. */
@@ -134,6 +136,23 @@ function CheckoutButton({ actions, describedBy }: ButtonProps) {
   )
 }
 
+/** Delivery note now, invoice monthly (AUT-4530). */
+function HandOverButton({ actions, describedBy }: ButtonProps) {
+  const { action, record, context, access, opening } = actions.handOver
+  return (
+    <RegistryActionButton
+      {...MAIN}
+      action={action}
+      record={record}
+      runContext={context}
+      access={access}
+      loading={opening}
+      disabled={actions.pending}
+      aria-describedby={describedBy}
+    />
+  )
+}
+
 function LinkButton({ to, label, describedBy }: { to: string; label: string; describedBy?: string }) {
   return (
     <Button asChild>
@@ -189,6 +208,7 @@ const MAIN_BUTTONS: Record<SalesOrderMainActionKind, ComponentType<ButtonProps>>
   openInvoiceDraft: InvoiceButton,
   recordPayment: PaymentLink,
   checkout: CheckoutButton,
+  handOver: HandOverButton,
 }
 
 /** The invoice draft stays possible; issuing it is what the block of the payer refuses (AUT-3361, AUT-3337). */

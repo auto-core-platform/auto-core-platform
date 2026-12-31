@@ -205,7 +205,7 @@ function LockedLineMenu({ item, onReleaseLine }: { item: SalesOrder['items'][num
 }
 
 /** Totals of the stored lines, with what the discounts take off. */
-function storedTotals(items: SalesOrder['items']): SalesOrderTotals {
+export function storedTotals(items: SalesOrder['items']): SalesOrderTotals {
   const subtotal = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
   return {
     summary: summarizeTax(

@@ -12,6 +12,7 @@ import type { SalesOrder } from '@/api/types'
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
 import { RecordPage } from '@/components/page/RecordPage'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createSalesOrderHandOverAction } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderPrintActions } from '@/features/actions/sales-order-print-actions'
 import { useBlockedRecordActions, useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { triggerBlobDownload } from '@/lib/download'
@@ -19,6 +20,7 @@ import { changeUiLanguage, ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { deCommon } from '@/test/de-common'
 import { deSales } from '@/test/de-sales'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
+import type { SalesOrderMainActionKind } from './sales-order-main-action'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 
 const mocks = vi.hoisted(() => ({ access: null as unknown as Access }))
@@ -43,11 +45,17 @@ const order = (overrides: Record<string, unknown> = {}) =>
 
 const checkout = { reason: null } as unknown as Parameters<typeof useSalesOrderSteps>[1]['checkout']
 
+const runHandOver = vi.fn()
+
 /** The title line with the steps of the order. */
-function Page({ value, busy = false }: { value: SalesOrder; busy?: boolean }) {
+function Page({ value, busy = false, main = 'createInvoice' }: { value: SalesOrder; busy?: boolean; main?: SalesOrderMainActionKind }) {
   const { actions, documentsExtra } = useSalesOrderSteps(value, {
-    next: { main: 'createInvoice', beside: null, reason: null },
+    next: { main, beside: null, reason: null },
     checkout,
+    handOver: {
+      action: createSalesOrderHandOverAction(i18n.getFixedT('de', 'sales')),
+      record: value, context: { run: runHandOver }, access: mocks.access, opening: false, opened: null, close: vi.fn(),
+    },
     pending: false,
     editorBlocked: false,
     busy,
@@ -57,10 +65,10 @@ function Page({ value, busy = false }: { value: SalesOrder; busy?: boolean }) {
   })
   return <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={value.order_number} status={value.status} statusLabel="Status" actions={actions} documentsExtra={documentsExtra}>lines</RecordPage>
 }
-const show = (value: SalesOrder, busy = false) =>
+const show = (value: SalesOrder, busy = false, main?: SalesOrderMainActionKind) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter><Page value={value} busy={busy} /></MemoryRouter>
+      <MemoryRouter><Page value={value} busy={busy} main={main} /></MemoryRouter>
     </QueryClientProvider>,
   )
 
@@ -161,6 +169,50 @@ describe('sales order print menu (AUT-3371)', () => {
     const ids = createSalesOrderPrintActions(i18n.getFixedT('de', 'sales') as TFunction<'sales'>).map((a) => a.id)
 
     expect(ids).toEqual(['salesOrder.printPickList', 'salesOrder.printDeliveryNote', 'salesOrder.printOrderConfirmation'])
+  })
+})
+
+describe('handover (AUT-4530)', () => {
+  const HAND_OVER = deSales.orders.detail.handOver.action
+  const delivery = { id: 'd-1', sales_order_id: 'so-1', delivery_number: 'LS-2026-000001', delivery_date: '2026-11-02', picked_up_by: null }
+  const ref = { entity: 'sales_order', id: 'so-1' } as const
+  const offeredPrints = () => renderHook(() => useCurrentRecordActions(ref)).result.current.map(({ id }) => id).filter((id) => id.startsWith('salesOrder.print'))
+
+  it.each(['DELIVERED', 'INVOICED', 'CANCELLED'])('WHEN a handed over order is %s THEN only its numbered note prints, also from Cmd+K', async (status) => {
+    show(order({ status, delivery, items: [{ id: 'l', is_labor: true }] }))
+
+    expect(offeredPrints()).toEqual(['salesOrder.printDeliveryNote'])
+    openMenu()
+    expect(entries()).toEqual([DELIVERY_NOTE])
+    choose(DELIVERY_NOTE)
+
+    await waitFor(() => expect(triggerBlobDownload).toHaveBeenCalledWith(expect.any(Blob), 'delivery-note-LS-2026-000001.pdf'))
+  })
+
+  it('WHEN a step is running THEN Cmd+K does not offer the numbered note', () => {
+    show(order({ status: 'DELIVERED', delivery }), true)
+    expect(offeredPrints()).toEqual([])
+  })
+
+  it('WHEN another step is the main one THEN an offered handover stands in the menu', () => {
+    show(order({ handover_offered: true }), false, 'orderParts')
+    openMenu(deSales.orders.detail.moreActions)
+    expect(entries()).toContain(HAND_OVER)
+    choose(HAND_OVER)
+    return waitFor(() => expect(runHandOver).toHaveBeenCalledOnce())
+  })
+
+  it('WHEN the handover is the main action THEN the invoice moves to the menu', () => {
+    show(order({ handover_offered: true }), false, 'handOver')
+    openMenu(deSales.orders.detail.moreActions)
+    expect(entries()).toContain(deSales.orders.detail.createInvoice)
+    expect(entries()).not.toContain(HAND_OVER)
+  })
+
+  it('WHEN the handover is not offered THEN nothing shows it', () => {
+    show(order(), false, 'orderParts')
+    openMenu(deSales.orders.detail.moreActions)
+    expect(entries()).not.toContain(HAND_OVER)
   })
 })
 

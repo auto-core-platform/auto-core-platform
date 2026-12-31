@@ -92,11 +92,20 @@
       fill: (_, y) => if y == 0 { table-fill },
       table.header(..b.columns.map(c => text(size: 8pt, weight: "bold", fill: label-color, c.label))),
       ..b.rows.map(row => {
-        let breakable = tall(row)
-        b.columns.enumerate().map(((i, c)) => table.cell(breakable: breakable, {
-          if c.at("kind", default: "text") == "checkbox" { checkbox(false) }
-          else { styled(row.cells.at(i, default: ""), row.at("style", default: "normal")) }
-        }))
+        if row.at("style", default: "normal") == "group" {
+          // A second header level stays with its first row and repeats on every page of the group.
+          (table.header(level: 2, table.cell(
+            colspan: b.columns.len(),
+            align: left,
+            styled(row.cells.at(0, default: ""), "strong"),
+          )),)
+        } else {
+          let breakable = tall(row)
+          b.columns.enumerate().map(((i, c)) => table.cell(breakable: breakable, {
+            if c.at("kind", default: "text") == "checkbox" { checkbox(false) }
+            else { styled(row.cells.at(i, default: ""), row.at("style", default: "normal")) }
+          }))
+        }
       }).flatten(),
     )
   } else if kind == "totals" {

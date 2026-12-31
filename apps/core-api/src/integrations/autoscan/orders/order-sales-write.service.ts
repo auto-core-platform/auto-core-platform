@@ -1,4 +1,8 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { loadSalesOrderCreditExcess } from '../../../customer/credit-limit/credit-limit-check.js';
@@ -21,7 +25,10 @@ function asRefusal(
   error: unknown,
   short: 'SALES_SHORT' | 'DELIVER_ALL_SHORT' = 'SALES_SHORT',
 ): unknown {
-  if (!(error instanceof UnprocessableEntityException)) {
+  if (
+    !(error instanceof UnprocessableEntityException) &&
+    !(error instanceof ConflictException)
+  ) {
     return error;
   }
   const body = error.getResponse() as { code?: string };
@@ -32,6 +39,8 @@ function asRefusal(
       return orderRefusal('OVER_ISSUE');
     case 'SALES_ORDER_CANCELLED':
       return orderRefusal('SALES_CANCELLED');
+    case 'SALES_ORDER_ALREADY_DELIVERED':
+      return orderRefusal('SALES_DELIVERED');
     case 'SALES_PICK_ORDER_CLOSED':
       return orderRefusal('SALES_INVOICED');
     default:

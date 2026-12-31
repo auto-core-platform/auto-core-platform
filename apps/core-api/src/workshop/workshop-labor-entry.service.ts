@@ -12,6 +12,7 @@ import {
   requireNote,
 } from '../hr/hr-attendance-sequence.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import {
   CorrectWorkshopLaborEntryDto,
   WorkshopLaborEntryDto,
@@ -38,6 +39,7 @@ export class WorkshopLaborEntryService {
     @Inject(TenantContextService)
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async list(
@@ -151,11 +153,13 @@ export class WorkshopLaborEntryService {
     orderId: string,
     taskId: string,
   ): Promise<void> {
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const task = await this.prisma.workshopTask.findFirst({
       where: {
         id: taskId,
         tenant_id: tenantId,
         workshop_order_id: orderId,
+        workshop_order: { site_id: { in: authorizedSiteIds } },
       },
       select: { id: true },
     });

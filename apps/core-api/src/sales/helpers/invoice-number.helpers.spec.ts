@@ -208,7 +208,7 @@ describe('generateInvoiceNumber', () => {
     ]);
 
     for (const file of files) {
-      const rel = relative(SRC_ROOT, file);
+      const rel = relative(SRC_ROOT, file).replaceAll('\\', '/');
       if (
         allowedSampleFiles.has(rel) ||
         rel.endsWith('.spec.support.ts') ||

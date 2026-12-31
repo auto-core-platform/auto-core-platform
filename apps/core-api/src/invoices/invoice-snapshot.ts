@@ -16,6 +16,7 @@ import type {
   InvoiceSnapshotV2Seller,
   InvoiceSnapshotV2TaxBucket,
 } from './invoice-snapshot-v2.js';
+import type { InvoiceSnapshotV3Delivery } from './invoice-snapshot-v3.js';
 
 import type { NovaDetails } from './invoice-nova.js';
 import type { InvoiceDiscountSummary } from './invoice-discount-summary.js';
@@ -100,11 +101,15 @@ export type InvoiceSnapshot = {
     part_number?: string;
     /** AUT-4555: NoVA lines only. */
     nova_details?: NovaDetails;
+    /** AUT-4537: collective invoice only. */
+    delivery_id?: string;
   }>;
 
   snapshot_created_at: string;
 
-  schema_version?: 1 | 2;
+  schema_version?: 1 | 2 | 3;
+  /** AUT-4537: collective invoice only (schema 3). */
+  deliveries?: InvoiceSnapshotV3Delivery[];
   template_version?: string;
   branding?: InvoiceSnapshotV2Branding;
   seller?: InvoiceSnapshotV2Seller;

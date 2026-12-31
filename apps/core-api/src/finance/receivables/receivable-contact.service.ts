@@ -71,7 +71,7 @@ export class ReceivableContactService {
           follow_up_on: day ? new Date(`${day}T00:00:00.000Z`) : null,
           actor_member_id: member?.id ?? null,
         },
-        select: receivableContactSelect,
+        select: receivableContactSelect(tenantId),
       });
     });
     return toReceivableContactView(row);

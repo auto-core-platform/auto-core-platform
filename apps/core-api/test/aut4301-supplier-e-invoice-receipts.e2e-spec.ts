@@ -1,6 +1,6 @@
 /**
  * AUT-4301 (ADR-0054 section 8): received supplier e-invoices. GCS and the validator service are
- * fakes; PDFs are read by the real isolated process.
+ * fakes; files are read by the real isolated process.
  */
 import {
   afterAll,
@@ -13,21 +13,16 @@ import {
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { sha256Of } from '../src/e-invoice/inbound/supplier-e-invoice-archive.js';
-import { SupplierEInvoiceValidator } from '../src/e-invoice/inbound/supplier-e-invoice-validator.js';
 import type { SupplierEInvoiceUploadResultDto } from '../src/e-invoice/inbound/supplier-e-invoice.dto.js';
-import {
-  type InboundEInvoiceProfile,
-  resolveInboundEInvoiceProfile,
-} from '../src/finance/einvoice/einvoice-profile.registry.js';
-import {
-  type EInvoiceValidationEvidence,
-  EInvoiceValidatorError,
-} from '../src/finance/einvoice/einvoice-validator.client.js';
+import { resolveInboundEInvoiceProfile } from '../src/finance/einvoice/einvoice-profile.registry.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createE2eApp } from './helpers/e2e-suite.js';
-import { createFakeGcs } from './support/fake-gcs.js';
+import {
+  cleanUpReceivingCompany,
+  createReceivingCompany,
+  createSupplierEInvoiceApp,
+  REPORT_SHA,
+} from './support/supplier-e-invoice-e2e.js';
 import {
   ciiInvoice,
   pdfWithAttachments,
@@ -38,58 +33,23 @@ import {
   ZUGFERD_GUIDELINE,
 } from './support/supplier-e-invoice-samples.js';
 import {
-  cleanupTestTenantGraph,
   createSiteMemberBearer,
   createTenantAwarePrisma,
-  createTestTenant,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const ROUTE = '/api/supplier-e-invoices';
-const COMPANY = 'Autohaus Muster GmbH';
-const REPORT_SHA = 'e'.repeat(64);
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
 
-class StubValidator extends SupplierEInvoiceValidator {
-  answer: 'ACCEPT' | 'REJECT' | 'DOWN' = 'ACCEPT';
-
-  protected async request(
-    _serviceUrl: string,
-    profile: InboundEInvoiceProfile,
-    xml: Buffer,
-  ): Promise<EInvoiceValidationEvidence> {
-    if (this.answer === 'DOWN') {
-      throw new EInvoiceValidatorError('VALIDATOR_UNAVAILABLE', 'down');
-    }
-    return {
-      decision: this.answer,
-      xmlSha256: sha256Of(xml),
-      profileCode: profile.profileCode,
-      profileVersion: profile.profileVersion,
-      validatorVersion: profile.validatorVersion,
-      bundleVersion: profile.bundleVersion,
-      bundleSha256: profile.bundleSha256,
-      reportSha256: REPORT_SHA,
-      findings:
-        this.answer === 'REJECT'
-          ? [{ ruleId: 'BR-CO-15', severity: 'fatal' }]
-          : [],
-    };
-  }
-}
-
-const validator = new StubValidator();
-const gcs = createFakeGcs();
-const storage = new PdfStorage();
-Object.assign(storage, { storage: gcs });
-
-const ENV_NAMES = ['E_INVOICE_VALIDATOR_URL', 'INVOICE_PDF_BUCKET'] as const;
-const env = ENV_NAMES.map((name) => [name, process.env[name]] as const);
-
-type Company = { tenant: TestTenantResult; legalEntityId: string };
+type Company = {
+  tenant: TestTenantResult;
+  legalEntityId: string;
+  siteId: string;
+};
 
 describe('Received supplier e-invoices (AUT-4301)', () => {
+  let e2e: Awaited<ReturnType<typeof createSupplierEInvoiceApp>>;
   let app: INestApplication;
   let basePrisma: PrismaService;
   let prisma: PrismaService;
@@ -102,27 +62,19 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
   let foreignBearer: string;
 
   beforeAll(async () => {
-    process.env.E_INVOICE_VALIDATOR_URL = 'http://validator.test';
-    process.env.INVOICE_PDF_BUCKET = 'archive.test';
-    app = await createE2eApp((builder) =>
-      builder
-        .overrideProvider(SupplierEInvoiceValidator)
-        .useValue(validator)
-        .overrideProvider(PdfStorage)
-        .useValue(storage),
-    );
+    e2e = await createSupplierEInvoiceApp();
+    ({ app } = e2e);
     basePrisma = app.get(PrismaService);
     const auth = app.get(AuthService);
 
-    const first = await createCompany('aut4301-own');
-    own = first.company;
+    own = await createReceivingCompany(basePrisma, 'aut4301-own');
     prisma = createTenantAwarePrisma(basePrisma, own.tenant.tenantId);
     bearer = await createSiteMemberBearer(
       basePrisma,
       auth,
       own.tenant,
       'ACCOUNTING',
-      first.siteId,
+      own.siteId,
     );
     const other = await prisma.legalEntity.create({
       data: {
@@ -147,57 +99,29 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
       'OWNER',
       otherSite.id,
     );
-    const second = await createCompany('aut4301-foreign');
-    foreign = second.company;
+    foreign = await createReceivingCompany(basePrisma, 'aut4301-foreign');
     foreignBearer = await createSiteMemberBearer(
       basePrisma,
       auth,
       foreign.tenant,
       'ACCOUNTING',
-      second.siteId,
+      foreign.siteId,
     );
   }, 120_000);
 
   afterAll(async () => {
     for (const company of [own, foreign]) {
-      if (company) await cleanUp(company.tenant.tenantId);
+      if (company) {
+        await cleanUpReceivingCompany(basePrisma, company.tenant.tenantId);
+      }
     }
-    for (const [name, value] of env) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
-    }
+    e2e?.restoreEnv();
     await teardownTestApp(app, basePrisma);
   }, 60_000);
 
   beforeEach(() => {
-    validator.answer = 'ACCEPT';
+    e2e.validator.answer = 'ACCEPT';
   });
-
-  async function createCompany(prefix: string) {
-    const tenant = await createTestTenant(basePrisma, prefix);
-    const scoped = createTenantAwarePrisma(basePrisma, tenant.tenantId);
-    const site = await scoped.site.findFirstOrThrow({
-      select: { id: true, legal_entity_id: true },
-    });
-    await scoped.legalEntity.update({
-      where: { id: site.legal_entity_id },
-      data: { name: COMPANY },
-    });
-    return {
-      company: { tenant, legalEntityId: site.legal_entity_id },
-      siteId: site.id,
-    };
-  }
-
-  async function cleanUp(tenantId: string) {
-    const scoped = createTenantAwarePrisma(basePrisma, tenantId);
-    await scoped.supplierEInvoiceValidation.deleteMany({});
-    await scoped.supplierEInvoiceReceipt.updateMany({
-      data: { conflicting_receipt_id: null },
-    });
-    await scoped.supplierEInvoiceReceipt.deleteMany({});
-    await cleanupTestTenantGraph(basePrisma, tenantId);
-  }
 
   function post(files: Buffer[], legalEntityId = own.legalEntityId) {
     const upload = request(app.getHttpServer())
@@ -233,11 +157,18 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
       .post(`${ROUTE}/${id}/validate`)
       .set('Authorization', authorization);
 
+  /** Lets a repeated check run without waiting a minute. */
+  const forgetLastCheck = (id: string) =>
+    prisma.supplierEInvoiceReceipt.updateMany({
+      where: { id },
+      data: { last_check_at: null },
+    });
+
   const codes = (receipt: { findings: { code: string }[] }) =>
     receipt.findings.map((finding) => finding.code);
 
   const objectsOf = (file: Buffer) =>
-    [...gcs.objects.keys()].filter((key) => key.includes(sha256Of(file)));
+    [...e2e.gcs.objects.keys()].filter((key) => key.includes(sha256Of(file)));
 
   it.each<[string, (sample: SampleInvoice) => Buffer, string]>([
     ['CII', ciiInvoice, ZUGFERD_GUIDELINE],
@@ -286,7 +217,7 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
         },
       ],
     });
-    // Nothing about the storage leaves the server, and nothing is booked.
+    // Nothing about the storage leaves the server, and without a vendor there is no bill.
     expect(JSON.stringify(receipt)).not.toMatch(/storage|generation|archive/);
     expect(await prisma.purchaseInvoice.count()).toBe(0);
 
@@ -372,7 +303,7 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
       code === 'REFERENCE_CONFLICT'
         ? await receiveOne(ublInvoice({ number }))
         : null;
-    if (!earlier) validator.answer = 'REJECT';
+    if (!earlier) e2e.validator.answer = 'REJECT';
 
     const spaced = number.toLowerCase().replace('-', ' - ');
     const receipt = await receiveOne(
@@ -406,7 +337,7 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
   });
 
   it('stays pending while the validator is down, then a retry finishes it', async () => {
-    validator.answer = 'DOWN';
+    e2e.validator.answer = 'DOWN';
     const receipt = await receiveOne(ciiInvoice({ number: 'DOWN-1' }));
     expect(receipt).toMatchObject({
       status: 'VALIDATION_PENDING',
@@ -415,8 +346,11 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
     });
     const again = await validate(receipt.id).expect(200);
     expect(again.body.status).toBe('VALIDATION_PENDING');
+    const tooSoon = await validate(receipt.id).expect(409);
+    expect(tooSoon.body.code).toBe('SUPPLIER_E_INVOICE_CHECK_TOO_SOON');
+    await forgetLastCheck(receipt.id);
 
-    validator.answer = 'ACCEPT';
+    e2e.validator.answer = 'ACCEPT';
     const done = await validate(receipt.id).expect(200);
     expect(done.body).toMatchObject({
       status: 'VALID',
@@ -427,7 +361,7 @@ describe('Received supplier e-invoices (AUT-4301)', () => {
   });
 
   it('hides a receipt from another company and another tenant', async () => {
-    validator.answer = 'DOWN';
+    e2e.validator.answer = 'DOWN';
     const { id } = await receiveOne(ciiInvoice({ number: 'HIDDEN-1' }));
 
     for (const stranger of [otherCompanyBearer, foreignBearer]) {

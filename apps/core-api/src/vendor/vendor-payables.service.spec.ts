@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { isOverdue, VendorPayablesService } from './vendor-payables.service.js';
 
 const NOW = new Date('2026-12-09T10:00:00.000Z');
@@ -28,6 +29,11 @@ function bill(
   };
 }
 
+/** Bills of the caller's companies, plus those without a company. */
+const COMPANY = {
+  OR: [{ legal_entity_id: { in: ['le-1'] } }, { legal_entity_id: null }],
+};
+
 describe('isOverdue Vienna day cut-off (AUT-2165)', () => {
   it('WHEN it is 00:30 Vienna THEN a bill due yesterday is overdue, a bill due today is not', () => {
     const justAfterViennaMidnight = new Date('2026-12-09T23:30:00.000Z');
@@ -51,6 +57,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       aggregate: jest.fn(),
     },
     vendorCreditNote: { findMany: jest.fn() },
+    site: { findMany: jest.fn() },
   };
 
   beforeEach(async () => {
@@ -63,10 +70,15 @@ describe('VendorPayablesService (AUT-1841)', () => {
           provide: TenantContextService,
           useValue: { getTenantId: jest.fn().mockResolvedValue('t1') },
         },
+        {
+          provide: SiteContextService,
+          useValue: { listAuthorizedSiteIds: () => Promise.resolve(['s1']) },
+        },
       ],
     }).compile();
     service = module.get(VendorPayablesService);
     prisma.vendor.findFirst.mockResolvedValue({ id: 'v1' });
+    prisma.site.findMany.mockResolvedValue([{ legal_entity_id: 'le-1' }]);
     prisma.vendorCreditNote.findMany.mockResolvedValue([]);
     prisma.purchaseInvoice.aggregate.mockResolvedValue({
       _sum: { total_amount: null },
@@ -125,7 +137,11 @@ describe('VendorPayablesService (AUT-1841)', () => {
       reverses_invoice_id: null,
       reversals: { none: { status: { not: 'CANCELLED' } } },
       vendor_id: 'v1',
+      ...COMPANY,
     });
+    expect(
+      prisma.vendorCreditNote.findMany.mock.calls[0][0].where,
+    ).toMatchObject(COMPANY);
   });
 
   it('is zero for a vendor without open bills (empty state)', async () => {
@@ -231,7 +247,11 @@ describe('VendorPayablesService (AUT-1841)', () => {
       const args = prisma.purchaseInvoice.findMany.mock.calls[0][0];
       expect(args.skip).toBe(20);
       expect(args.take).toBe(10);
-      expect(args.where).toEqual({ tenant_id: 't1', vendor_id: 'v1' });
+      expect(args.where).toEqual({
+        tenant_id: 't1',
+        vendor_id: 'v1',
+        ...COMPANY,
+      });
     });
 
     it('openOnly filters to posted bills', async () => {
@@ -242,6 +262,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       expect(prisma.purchaseInvoice.count.mock.calls[0][0].where).toEqual({
         tenant_id: 't1',
         vendor_id: 'v1',
+        ...COMPANY,
         status: 'POSTED',
         reverses_invoice_id: null,
         reversals: { none: { status: { not: 'CANCELLED' } } },
@@ -263,6 +284,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       const where = {
         tenant_id: 't1',
         vendor_id: 'v1',
+        ...COMPANY,
         AND: [
           {
             OR: [
@@ -305,6 +327,7 @@ describe('VendorPayablesService (AUT-1841)', () => {
       expect(prisma.purchaseInvoice.count.mock.calls[0][0].where).toEqual({
         tenant_id: 't1',
         vendor_id: 'v1',
+        ...COMPANY,
       });
     });
   });

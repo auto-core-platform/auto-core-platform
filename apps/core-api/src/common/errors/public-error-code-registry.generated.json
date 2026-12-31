@@ -132,6 +132,10 @@
       "public": false,
       "params": []
     },
+    "ALL_SITES_ACCESS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ALREADY_IMPORTED": {
       "public": true,
       "params": []
@@ -1037,6 +1041,22 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_PREVIEW_STALE": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_RECIPIENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
     "COMMAND_ID_REUSED": {
       "public": true,
       "params": []
@@ -1121,6 +1141,22 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_BILLING_ERROR_NOT_FULL": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CAUSE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
@@ -1154,6 +1190,18 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED": {
       "public": true,
       "params": []
     },
@@ -5432,11 +5480,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_E_INVOICE_FIELD_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
       "public": true,
       "params": []
     },
     "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN": {
       "public": true,
       "params": []
     },
@@ -5505,6 +5561,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -6164,7 +6224,41 @@
       "public": true,
       "params": []
     },
+    "SALES_DELIVERY_FULLY_RETURNED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_NOT_RETURNABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
+    },
+    "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_ALREADY_DELIVERED": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_HANDOVER_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_HANDOVER_NOT_POSSIBLE": {
       "public": true,
       "params": []
     },
@@ -6918,6 +7012,30 @@
       "public": true,
       "params": []
     },
+    "SUPPLIER_E_INVOICE_ALREADY_USED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_BILL_EXISTS": {
+      "public": true,
+      "params": [
+        "purchaseInvoiceId"
+      ]
+    },
+    "SUPPLIER_E_INVOICE_BILL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CHECK_TOO_SOON": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [
+        "confirmations"
+      ]
+    },
     "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
       "public": true,
       "params": []
@@ -6934,7 +7052,15 @@
       "public": true,
       "params": []
     },
+    "SUPPLIER_E_INVOICE_NOT_DRAFTABLE": {
+      "public": true,
+      "params": []
+    },
     "SUPPLIER_E_INVOICE_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_SITE_COUNTRY": {
       "public": true,
       "params": []
     },

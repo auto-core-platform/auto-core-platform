@@ -97,11 +97,11 @@ function useSalesOrderStock(
 }
 
 /**
- * Stock of a stored order's lines. An invoiced or cancelled order has nothing left to supply (and an invoiced one has
- * its stock deducted already), so it gets no figures and therefore no shortage.
+ * Stock of a stored order's lines. An invoiced, delivered or cancelled order has nothing left to supply (the stock of the
+ * first two is deducted already), so it gets no figures and therefore no shortage.
  */
 export function useOpenSalesOrderStock(order: SalesOrder): SalesOrderStock {
-  const closed = order.status === 'INVOICED' || order.status === 'CANCELLED'
+  const closed = ['INVOICED', 'DELIVERED', 'CANCELLED'].includes(order.status)
   return useSalesOrderStock(order.site_id, closed ? [] : order.items, {}, order.id)
 }
 

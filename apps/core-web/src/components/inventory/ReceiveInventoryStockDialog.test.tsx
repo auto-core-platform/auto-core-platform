@@ -26,7 +26,7 @@ vi.mock('@/api/locations', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 let stockReturns: { data?: unknown; isError: boolean } = { isError: false }
 vi.mock('@/api/useCreditNotes', () => ({
-  creditNoteKeys: { stockReturnsAll: () => ['credit-notes', 'stock-returns'] },
+  creditNoteKeys: { all: ['credit-notes'] },
   useCreditNoteStockReturns: () => stockReturns,
 }))
 

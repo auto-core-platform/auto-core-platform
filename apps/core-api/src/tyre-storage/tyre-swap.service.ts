@@ -11,6 +11,7 @@ import {
   type TyreSetCreateIdempotency,
 } from './tyre-set-idempotency.js';
 import { assertTyreStorageWrite } from './tyre-storage-access.js';
+import { lockStorageFeeTasks } from './tyre-storage-fee.helpers.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 type SwapScope = { tenantId: string; siteId: string; userId: string | null };
@@ -88,6 +89,12 @@ export class TyreSwapService {
       idempotency,
     );
     return this.prisma.$transaction(async (tx) => {
+      // The check-out already takes a lock on the order row, the fee follows with the second step.
+      await lockStorageFeeTasks(
+        tx,
+        scope.tenantId,
+        billStorageFee ? { orderId: workshopOrderId } : undefined,
+      );
       await checkOut(tx);
       return storeRemoved(tx);
     });

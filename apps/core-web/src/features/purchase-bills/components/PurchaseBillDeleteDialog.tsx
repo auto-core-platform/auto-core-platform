@@ -21,6 +21,8 @@ export type PurchaseBillDeleteTarget = {
   number: string | null | undefined
   vendorName: string | null | undefined
   amount: number | null
+  /** The received e-invoice stays in the archive (AUT-4302). */
+  hasEInvoice?: boolean
 }
 
 type Props = {
@@ -60,6 +62,7 @@ export function PurchaseBillDeleteDialog({ target, onClose, onBeforeDelete, onDe
               vendor: target?.vendorName ?? t('placeholders.missing', { ns: 'common' }),
               amount: target?.amount == null ? '–' : formatCurrency(target.amount),
             })}
+            {target?.hasEInvoice && ` ${t('purchaseBills.eInvoice.deleteKeepsFile')}`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

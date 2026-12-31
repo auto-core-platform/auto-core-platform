@@ -1,10 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
-import {
-  Prisma,
-  TransactionType,
-  LocationType,
-  type InvoiceItem,
-} from '@prisma/client';
+import { Prisma, TransactionType, LocationType } from '@prisma/client';
 import type { StockMoveService } from '../../inventory/stock-move.service.js';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type {
@@ -19,6 +15,8 @@ import {
   quantityLeftForAllocation,
   releaseConsumedReservations,
   settleSalesPicks,
+  type SaleIssue,
+  type SaleStockLine,
 } from './invoice-sales-picks.helpers.js';
 import { salesStockInsufficientError } from './sales-stock-errors.js';
 
@@ -42,7 +40,8 @@ export interface SaleInventoryDeductionParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
   siteId: string;
-  invoiceItems: InvoiceItem[];
+  invoiceItems: SaleStockLine[];
+  /** Reference of the stock bookings; the delivery number for a handover (AUT-4530). */
   invoiceNumber: string;
   atpService: AtpService;
   inventoryValuationService?: InventoryValuationService;
@@ -51,6 +50,12 @@ export interface SaleInventoryDeductionParams {
   /** Sales order of the invoice: its open picks are consumed first and the rest is released. */
   salesOrderId?: string | null;
   stockMoveService?: StockMoveService;
+}
+
+/** Which stored stock booking belongs to which line; a line can have several. */
+export interface SaleStockBooking {
+  itemId: string;
+  transactionId: string;
 }
 
 export async function processSaleInventoryDeduction({
@@ -64,7 +69,7 @@ export async function processSaleInventoryDeduction({
   createdByUserId = null,
   salesOrderId = null,
   stockMoveService,
-}: SaleInventoryDeductionParams): Promise<void> {
+}: SaleInventoryDeductionParams): Promise<SaleStockBooking[]> {
   const pickPlan = await loadSalesPickPlan(
     tx,
     tenantId,
@@ -120,7 +125,7 @@ export async function processSaleInventoryDeduction({
   }
 
   const stockUpdatesMap = new Map<string, StockUpdate>();
-  const transactionCreations = buildPickSaleIssues(pickPlan, {
+  const saleIssues = buildPickSaleIssues(pickPlan, {
     tenantId,
     invoiceNumber,
     createdByUserId,
@@ -154,7 +159,7 @@ export async function processSaleInventoryDeduction({
       invoiceNumber,
       createdByUserId,
       stockUpdatesMap,
-      transactionCreations,
+      saleIssues,
     });
 
     if (remainingQuantity.gt(0)) {
@@ -174,6 +179,7 @@ export async function processSaleInventoryDeduction({
       left.catalog_item_id.localeCompare(right.catalog_item_id) ||
       left.locationId.localeCompare(right.locationId),
   );
+  const transactionCreations = saleIssues.map((issue) => issue.row);
   const preparedValuation = await prepareSaleValuationBatch(
     tx,
     tenantId,
@@ -211,10 +217,14 @@ export async function processSaleInventoryDeduction({
     tenantId,
     pickPlan,
   );
+  return saleIssues.map(({ itemId, row }) => ({
+    itemId,
+    transactionId: row.id,
+  }));
 }
 
 interface AllocateFromStocksParams {
-  item: InvoiceItem;
+  item: SaleStockLine;
   stocks: SaleStockCandidate[];
   remainingQuantity: Decimal;
   tenantId: string;
@@ -222,7 +232,7 @@ interface AllocateFromStocksParams {
   invoiceNumber: string;
   createdByUserId: string | null;
   stockUpdatesMap: Map<string, StockUpdate>;
-  transactionCreations: Prisma.InventoryTransactionCreateManyInput[];
+  saleIssues: SaleIssue[];
 }
 
 /** Today's allocation: takes the quantity from the available stocks in order; returns what is left. */
@@ -235,7 +245,7 @@ function allocateFromStocks({
   invoiceNumber,
   createdByUserId,
   stockUpdatesMap,
-  transactionCreations,
+  saleIssues,
 }: AllocateFromStocksParams): Decimal {
   const catalogItemId = item.catalog_item_id as string;
   let remaining = remainingQuantity;
@@ -260,15 +270,19 @@ function allocateFromStocks({
     stock.quantityAvailable = stock.quantityAvailable.sub(quantityFromStock);
     remaining = remaining.sub(quantityFromStock);
 
-    transactionCreations.push({
-      tenant_id: tenantId,
-      site_id: siteId,
-      item_id: catalogItemId,
-      location_id: stock.location_id,
-      quantity: quantityFromStock.negated(),
-      type: TransactionType.SALE_ISSUE,
-      reference_id: invoiceNumber,
-      created_by_user_id: createdByUserId,
+    saleIssues.push({
+      itemId: item.id,
+      row: {
+        id: randomUUID(),
+        tenant_id: tenantId,
+        site_id: siteId,
+        item_id: catalogItemId,
+        location_id: stock.location_id,
+        quantity: quantityFromStock.negated(),
+        type: TransactionType.SALE_ISSUE,
+        reference_id: invoiceNumber,
+        created_by_user_id: createdByUserId,
+      },
     });
   }
 

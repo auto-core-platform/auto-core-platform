@@ -615,15 +615,15 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
-  // AUT-4417: payables of vehicle purchases. Read and pay like supplier bills; no vehicle-stock access needed.
+  // AUT-4417 / S9: payables of vehicle purchases reveal vehicle purchase prices/margins (ADR-0014).
   'VehiclePayableController.list': op(
-    'purchase.invoice.read',
-    BACK_OFFICE_DEMO_ACCOUNTING,
+    'vehicle_purchase.payable.read',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'VehiclePayableController.findOne': op(
-    'purchase.invoice.read',
-    BACK_OFFICE_DEMO_ACCOUNTING,
+    'vehicle_purchase.payable.read',
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site'],
   ),
@@ -652,8 +652,8 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'VehiclePayableController.downloadContract': op(
-    'purchase.invoice.read',
-    BACK_OFFICE_DEMO_ACCOUNTING,
+    'vehicle_purchase.payable.read',
+    ADMINS_ACCOUNTING,
     'site',
     ['document_site'],
   ),

@@ -23,13 +23,20 @@ describe('summarizeIssues (AUT-4681)', () => {
     expect(summarize([-1, 1, -1])).toBe(100);
   });
 
-  it('WHEN a counter sale row is positive THEN it is not counted', () => {
-    const result = summarizeIssues(
-      [row(1, TransactionType.SALE_ISSUE)],
+  const summarizeSales = (quantities: number[]) =>
+    summarizeIssues(
+      quantities.map((q) => row(q, TransactionType.SALE_ISSUE)),
       new Date('2026-03-01T00:00:00Z'),
       new Date('2026-04-01T00:00:00Z'),
     );
-    expect(result.counterIssuedCost.toNumber()).toBe(0);
-    expect(result.issuesByItem.size).toBe(0);
+
+  it('WHEN sold parts come back before billing THEN their cost leaves the counter issued cost (AUT-4534)', () => {
+    const result = summarizeSales([-4, 1, 1]);
+    expect(result.counterIssuedCost.toNumber()).toBe(200);
+    expect(result.workshopIssuedCost.toNumber()).toBe(0);
+  });
+
+  it('WHEN there is only a return THEN it is no latest issue (AUT-4534)', () => {
+    expect(summarizeSales([1]).issuesByItem.size).toBe(0);
   });
 });

@@ -4,6 +4,8 @@ import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
 import { formatPercent } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 
+export type InvoiceDelivery = NonNullable<Invoice['collective_deliveries']>[number]
+
 export interface InvoiceLineSummary {
   item: InvoiceItem
   discountAmount: number
@@ -15,6 +17,8 @@ interface TaskRenderGroup {
   title: string
   /** A task of the order, not a collection of other lines. */
   isTask?: boolean
+  /** The delivery note of a collective invoice (AUT-4537). */
+  delivery?: InvoiceDelivery
   lines: InvoiceLineSummary[]
 }
 
@@ -145,6 +149,16 @@ export function calculateTotalSavings(invoice: Invoice, lineSummaries: InvoiceLi
   )
   const billed = lineSummaries.reduce((sum, line) => sum + line.netAfterDiscount, 0)
   return lineDiscountTotal + Math.max(0, roundMoney(beforeGlobal - billed))
+}
+
+/** The lines of a collective invoice under their delivery notes, in the order of the invoice. */
+export function groupLinesByDelivery(deliveries: readonly InvoiceDelivery[], lineSummaries: InvoiceLineSummary[]): TaskRenderGroup[] {
+  return deliveries.map((delivery) => ({
+    key: delivery.id,
+    title: delivery.number,
+    delivery,
+    lines: lineSummaries.filter(({ item }) => item.delivery_id === delivery.id),
+  }))
 }
 
 /** Groups lines under the workshop tasks they match; without task matches, one fallback group holds all lines. */

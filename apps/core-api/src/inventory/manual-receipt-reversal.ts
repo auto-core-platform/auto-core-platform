@@ -87,6 +87,8 @@ async function assertBookedByHand(
       inventoryCounts: asMap(count),
       invoices: asMap(invoice),
       creditNotes: asMap(creditNote),
+      // A receipt never names a handover.
+      salesDeliveries: new Map(),
     },
   );
   if (kind === 'PURCHASE_ORDER') {

@@ -85,7 +85,7 @@ describe('mobile form conventions (grep guard)', () => {
   it('no production raw <textarea> outside ui/textarea.tsx (AUT-2267)', () => {
     const violations: string[] = []
     for (const filePath of listTsxFiles(webSrcRoot)) {
-      const rel = relative(webRoot, filePath)
+      const rel = relative(webRoot, filePath).replaceAll('\\', '/')
       if (/\.test\.tsx?$/.test(rel) || rel.endsWith('components/ui/textarea.tsx')) continue
       if (/<textarea\b/.test(readFileSync(filePath, 'utf8'))) violations.push(rel)
     }
@@ -97,7 +97,7 @@ describe('mobile form conventions (grep guard)', () => {
     const violations: string[] = []
     const block = /<Textarea[\s\S]*?\/>/g
     for (const filePath of listTsxFiles(webSrcRoot)) {
-      const rel = relative(webRoot, filePath)
+      const rel = relative(webRoot, filePath).replaceAll('\\', '/')
       if (/\.test\.tsx?$/.test(rel)) continue
       const source = readFileSync(filePath, 'utf8')
       const classNames = [...(source.match(block) ?? []).join(' ').matchAll(/(?:className=|cn\()[^\n]*/g)].map((m) => m[0])

@@ -422,6 +422,8 @@ describe('Workshop Order Tasks Role Authorization (e2e)', () => {
           partExecutionStatus: 'PENDING_PICK',
         });
         expect(res.body.lineItemsVersion).toBe(1);
+        // S10: the purchase price is only for roles with stock.cost.read.
+        expect('costPriceEst' in res.body.line).toBe(role !== 'SALES');
       },
     );
   });

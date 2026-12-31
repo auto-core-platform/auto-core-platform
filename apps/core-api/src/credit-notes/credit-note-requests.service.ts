@@ -221,6 +221,8 @@ export class CreditNoteRequestsService {
         reason: request.reason,
         mode: request.mode as CreateCreditNoteRequestDto['mode'],
         lines,
+        // Only who may write credit notes decides that an invoice was wrong (AUT-4541).
+        billingError: false,
       },
       (tx, creditNoteId) =>
         this.decide(tx, tenantId, requestId, {

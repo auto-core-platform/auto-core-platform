@@ -83,6 +83,7 @@ import {
   applyStorageFee,
   feeOpenPeriod,
   feeOpenPeriodClauses,
+  lockStorageFeeTasks,
   planStorageFee,
   type StorageFeePlan,
   type StorageFeeState,
@@ -650,7 +651,8 @@ export class TyreStorageService {
     const canReadCustomer = await this.canReadCustomer();
 
     return async (tx) => {
-      // Site, rack, then number: every writer locks in this order.
+      // Tasks, site, rack, then number: every writer locks in this order.
+      await lockStorageFeeTasks(tx, tenantId, storageFee);
       if (measured) await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       await assertBinFree(tx, {
         tenantId,
@@ -1118,6 +1120,7 @@ export class TyreStorageService {
     draft: LocationEventDraft,
   ): Promise<void> {
     const { tenantId, set } = draft;
+    await lockStorageFeeTasks(tx, tenantId, draft.storageFee);
     await lockMeasuredSite(tx, draft);
     await draft.guard?.(tx);
     if (draft.eventType === 'CHECK_OUT') {

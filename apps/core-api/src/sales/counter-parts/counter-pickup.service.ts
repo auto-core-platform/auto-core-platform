@@ -77,17 +77,20 @@ export class CounterPickupService {
     const order = await this.findOrder(tenantId, orderId);
     const free = await this.freeStock(tenantId, [order]);
     const closed = order.status === SalesOrderStatus.CANCELLED;
-    const invoiced = order.status === SalesOrderStatus.INVOICED;
+    // Handed over counts as collected, like invoiced (AUT-4530).
+    const collected =
+      order.status === SalesOrderStatus.INVOICED ||
+      order.status === SalesOrderStatus.DELIVERED;
     const lines = order.items.flatMap((item) => {
       const progress = lineProgress(item);
       if (!progress.ordered) return [];
       return {
         salesOrderItemId: item.id,
         description: item.description,
-        state: invoiced ? ('COLLECTED' as const) : progress.state,
+        state: collected ? ('COLLECTED' as const) : progress.state,
         quantity: item.quantity.toString(),
         readyQuantity: progress.ready.toString(),
-        missingQuantity: invoiced ? '0' : progress.missing.toString(),
+        missingQuantity: collected ? '0' : progress.missing.toString(),
         onOrderQuantity: progress.onOrder.toString(),
         preparedOrderId: progress.prepared.gt(0) ? preparedOrderId(item) : null,
         storagePlace: progress.storagePlace,
@@ -97,7 +100,7 @@ export class CounterPickupService {
       lines: closed ? [] : lines,
       cancellations: await this.pendingCancellations(tenantId, order.id),
       everythingThere:
-        !closed && !invoiced && isEverythingThere(order.items, free),
+        !closed && !collected && isEverythingThere(order.items, free),
       canEmail: resolveCustomerEmailRecipient(order.customer).ok,
       phone: order.customer.phone,
       ...(await this.emailState(tenantId, order.id)),
@@ -166,6 +169,7 @@ export class CounterPickupService {
     if (
       order.status === SalesOrderStatus.CANCELLED ||
       order.status === SalesOrderStatus.INVOICED ||
+      order.status === SalesOrderStatus.DELIVERED ||
       !isEverythingThere(order.items, free)
     ) {
       throw new ConflictException({

@@ -11,6 +11,7 @@ const situation = (overrides: Partial<SalesOrderSituation> = {}): SalesOrderSitu
   loading: false,
   hasItems: true,
   downPaymentOpen: false,
+  handoverOffered: false,
   supply: 'available',
   anyInStock: true,
   orderable: true,
@@ -42,6 +43,10 @@ describe('salesOrderMainAction (AUT-4741)', () => {
     ['invoiced, amount unknown', { status: 'INVOICED', invoiceStatus: 'ISSUED', outstanding: 'unknown' }, null, null, null],
     ['invoiced, amount not loaded', { status: 'INVOICED', invoiceStatus: 'ISSUED', outstanding: 'failed' }, null, null, 'amountUnknown'],
     ['cancelled', { status: 'CANCELLED', supply: 'missing' }, null, null, null],
+    ['all there, handover offered', { handoverOffered: true }, 'handOver', null, null],
+    ['draft, handover offered', { status: 'DRAFT', handoverOffered: true }, 'handOver', 'advance', null],
+    ['part missing, handover offered', { supply: 'missing', handoverOffered: true }, 'orderParts', 'partialInvoice', null],
+    ['delivered', { status: 'DELIVERED', supply: 'missing' }, null, null, 'delivered'],
   ] as Array<[string, Partial<SalesOrderSituation>, string | null, string | null, string | null]>)(
     'WHEN %s THEN there is exactly one answer',
     (_name, overrides, main, beside, reason) => {
@@ -170,6 +175,11 @@ describe('withCheckout (AUT-4731)', () => {
       expect(withCheckout(step(main), { ...ready, walkIn: false })).toEqual({ ...step(main), beside: 'checkout' })
     },
   )
+
+  it('WHEN the handover is offered THEN "Kassieren" stays beside it (AUT-4530)', () => {
+    const handOver = salesOrderMainAction(situation({ handoverOffered: true }))
+    expect(withCheckout(handOver, { ...ready, walkIn: false })).toEqual({ main: 'handOver', beside: 'checkout', reason: null })
+  })
 
   it.each(['orderParts', 'openDownPayment', 'openSupplierOrder', null] as const)('WHEN the step is %s THEN it stays', (main) => {
     expect(withCheckout(step(main), ready)).toEqual(step(main))

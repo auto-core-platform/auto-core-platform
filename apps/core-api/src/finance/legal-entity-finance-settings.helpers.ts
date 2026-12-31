@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 export const DEFAULT_INVOICE_PREFIX = 'RE-{YYYY}-';
 export const DEFAULT_CREDIT_NOTE_PREFIX = 'GS-{YYYY}-';
+const DELIVERY_NOTE_STEM = 'LS';
 /** Prefix of the circle that existed before AUT-2948; an entity that carries counters keeps it. */
 const LEGACY_CREDIT_NOTE_STEM = 'CN';
 export const INVOICE_PREFIX_IN_USE_CODE = 'INVOICE_PREFIX_IN_USE';
@@ -24,6 +25,7 @@ export type LegalEntityFinanceSettingsRow = {
   invoice_prefix: string;
   next_invoice_number: number;
   credit_note_prefix: string;
+  delivery_note_prefix: string;
   lock_date: Date | null;
 };
 
@@ -79,6 +81,15 @@ function nextFreePrefix(used: ReadonlySet<string>, count: number): string {
   return `RE${rank}-{YYYY}-`;
 }
 
+/** `GS-`, else the next free rank (`GS2-`, `GS3-`, ...). */
+function firstFreePrefix(stem: string, used: ReadonlySet<string>): string {
+  let prefix = `${stem}-{YYYY}-`;
+  for (let rank = 2; used.has(prefix); rank += 1) {
+    prefix = `${stem}${rank}-{YYYY}-`;
+  }
+  return prefix;
+}
+
 /**
  * Credit note prefix of a new settings row: GS-, or CN- when the entity already counts credit notes;
  * a taken one gets the next rank (GS2-, ...), as numbers are unique per tenant.
@@ -93,12 +104,7 @@ async function newCreditNotePrefix(
     where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
     select: { id: true },
   });
-  const stem = counted ? LEGACY_CREDIT_NOTE_STEM : 'GS';
-  let prefix = `${stem}-{YYYY}-`;
-  for (let rank = 2; used.has(prefix); rank += 1) {
-    prefix = `${stem}${rank}-{YYYY}-`;
-  }
-  return prefix;
+  return firstFreePrefix(counted ? LEGACY_CREDIT_NOTE_STEM : 'GS', used);
 }
 
 /**
@@ -120,10 +126,18 @@ export async function ensureLegalEntityFinanceSettings(
     }
     const others = await db.legalEntityFinanceSettings.findMany({
       where: { tenant_id: tenantId },
-      select: { invoice_prefix: true, credit_note_prefix: true },
+      select: {
+        invoice_prefix: true,
+        credit_note_prefix: true,
+        delivery_note_prefix: true,
+      },
     });
     const usedPrefixes = new Set(
-      others.flatMap((row) => [row.invoice_prefix, row.credit_note_prefix]),
+      others.flatMap((row) => [
+        row.invoice_prefix,
+        row.credit_note_prefix,
+        row.delivery_note_prefix,
+      ]),
     );
     const tenantWide =
       others.length === 0
@@ -149,6 +163,11 @@ export async function ensureLegalEntityFinanceSettings(
             db,
             tenantId,
             legalEntityId,
+            usedPrefixes,
+          ),
+          // AUT-4530: a taken prefix would make the insert skip the row.
+          delivery_note_prefix: firstFreePrefix(
+            DELIVERY_NOTE_STEM,
             usedPrefixes,
           ),
           next_invoice_number: tenantWide?.next_invoice_number ?? 1,

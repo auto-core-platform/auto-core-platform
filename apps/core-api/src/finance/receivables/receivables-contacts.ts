@@ -1,7 +1,7 @@
 import type { CollectionContactOutcome } from '@prisma/client';
 import {
-  PERSON_NAME_USER_SELECT,
   personName,
+  personNameUserSelect,
 } from '../../common/format/person-name.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -22,16 +22,21 @@ export type CustomerReach = {
   lastContact: ReceivableContactView | null;
 };
 
-export const receivableContactSelect = {
-  customer_id: true,
-  outcome: true,
-  note: true,
-  follow_up_on: true,
-  created_at: true,
-  actor_member: {
-    select: { tenant_id: true, user: { select: PERSON_NAME_USER_SELECT } },
-  },
-} as const;
+export function receivableContactSelect(tenantId: string) {
+  return {
+    customer_id: true,
+    outcome: true,
+    note: true,
+    follow_up_on: true,
+    created_at: true,
+    actor_member: {
+      select: {
+        tenant_id: true,
+        user: { select: personNameUserSelect(tenantId) },
+      },
+    },
+  } as const;
+}
 
 type ContactRow = {
   outcome: CollectionContactOutcome;
@@ -72,7 +77,7 @@ async function latestContacts(
       },
       distinct: ['customer_id'],
       orderBy: [{ customer_id: 'asc' }, { created_at: 'desc' }, { id: 'desc' }],
-      select: receivableContactSelect,
+      select: receivableContactSelect(tenantId),
     });
     for (const row of rows) {
       latest.set(row.customer_id, toReceivableContactView(row));

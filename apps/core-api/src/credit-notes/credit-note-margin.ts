@@ -3,10 +3,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CreditNoteStatus, Prisma } from '@prisma/client';
-import type {
-  InvoiceSnapshotV2,
-  InvoiceSnapshotV2Margin,
-} from '../invoices/invoice-snapshot-v2.js';
+import type { InvoiceSnapshotV2Margin } from '../invoices/invoice-snapshot-v2.js';
+import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
 import {
   marginVatGross,
   taxPurchasePriceOfSale,
@@ -140,7 +138,7 @@ export async function resolveMarginCredit(
   input: {
     tenantId: string;
     invoice: MarginCreditInvoice;
-    originalSnapshot: InvoiceSnapshotV2;
+    originalSnapshot: IssuedInvoiceSnapshot;
     gross: Prisma.Decimal;
     isFullCredit: boolean;
     excludeCreditNoteId?: string;

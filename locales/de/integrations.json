@@ -35,6 +35,7 @@
       "A20713": "Kreditlimit überschritten. Auftrag in der Web-App abschließen.",
       "A20714": "Der Auftrag ist noch ein Entwurf. Bitte zuerst bestätigen.",
       "A20715": "Der Auftrag ist bereits verrechnet.",
+      "A20716": "Der Auftrag ist bereits übergeben.",
       "A10502": "Die Zählmenge ist keine gültige Zahl.",
       "A10302": "Die Menge ist keine gültige Zahl.",
       "A20302": "Mehr als bestellt kann nicht angenommen werden.",

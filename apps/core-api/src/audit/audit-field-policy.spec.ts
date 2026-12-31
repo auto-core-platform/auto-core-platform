@@ -36,7 +36,7 @@ const VIRTUAL_COLUMNS: Record<string, string[]> = {
 /** Markers that a writer records by name without a column (AUT-4333: advertising block inside a JSON column, AUT-4301: repeated upload). */
 const MARKER_FIELDS: Record<string, string[]> = {
   Customer: ['mail_stop', 'privacy_objection'],
-  SupplierEInvoiceReceipt: ['event'],
+  SupplierEInvoiceReceipt: ['event', 'confirmations'],
 };
 
 const scalarFields = (model: string): string[] => {

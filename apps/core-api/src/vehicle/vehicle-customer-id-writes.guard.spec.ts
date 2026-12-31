@@ -59,7 +59,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const isScanned = (file: string) => {
-  const name = relative(SRC_ROOT, file);
+  const name = relative(SRC_ROOT, file).replaceAll('\\', '/');
   return (
     name.endsWith('.ts') &&
     !/\.spec(\.support)?\.ts$/.test(name) &&
@@ -110,7 +110,7 @@ describe('Vehicle.customer_id writes', () => {
       .filter(
         (file) => findCustomerIdWrites(readFileSync(file, 'utf8')).length > 0,
       )
-      .map((file) => relative(SRC_ROOT, file));
+      .map((file) => relative(SRC_ROOT, file).replaceAll('\\', '/'));
 
     expect(offenders).toEqual([]);
   });

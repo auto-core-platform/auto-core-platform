@@ -1163,6 +1163,34 @@
       "serverConfirmedReason": "The server refuses an order that was invoiced or cancelled meanwhile and returns picked stock to its bins; the client cannot predict either."
     },
     {
+      "operationId": "sales.order.handOver",
+      "owningHook": "useHandOverSalesOrder",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server numbers the delivery note, books the stock out and refuses a changed, blocked or uncovered order; the client cannot predict any of it."
+    },
+    {
+      "operationId": "sales.order.returnDelivery",
+      "owningHook": "useReturnSalesDelivery",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server books the stock back at its original cost and refuses more than the open quantity; the client cannot predict either."
+    },
+    {
+      "operationId": "invoice.collective.issue",
+      "owningHook": "useIssueCollectiveInvoice",
+      "sourceFile": "api/collective-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server numbers and issues the invoice and refuses it when a delivery changed since the preview; the client must not show an invoice before it exists."
+    },
+    {
+      "operationId": "invoice.collective.changeRecipient",
+      "owningHook": "useChangeCollectiveRecipient",
+      "sourceFile": "api/collective-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the new recipient and changes only deliveries that are still open; the client cannot predict either."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",
@@ -1203,6 +1231,34 @@
       "sourceFile": "api/e-invoice.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
+    },
+    {
+      "operationId": "supplier-e-invoice.upload",
+      "owningHook": "useUploadSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server archives and checks the file, finds files it already has and may create the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.recheck",
+      "owningHook": "useRecheckSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the archived file again and decides on its status."
+    },
+    {
+      "operationId": "supplier-e-invoice.create-draft",
+      "owningHook": "useCreateSupplierEInvoiceDraft",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server matches the lines with our orders, checks for an existing bill and assigns the identity of the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.attach",
+      "owningHook": "useAttachSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Attaching cannot be undone. The server checks supplier, number and company of the bill first."
     },
     {
       "operationId": "purchase-invoice.create",

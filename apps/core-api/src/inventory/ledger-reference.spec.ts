@@ -8,6 +8,7 @@ const lookups = {
   inventoryCounts: new Map([['CNT-1', 'cnt-id']]),
   invoices: new Map([['INV-2026-0007', 'inv-id']]),
   creditNotes: new Map([['CN-2026-0026', 'cn-id']]),
+  salesDeliveries: new Map([['LS-2026-000123', 'so-id']]),
 };
 
 const row = (over: Partial<LedgerReferenceRow>): LedgerReferenceRow => ({
@@ -134,6 +135,25 @@ describe('classifyLedgerReference', () => {
         lookups,
       ).kind,
     ).toBe('OTHER');
+  });
+
+  it('links a handover to its order, but not the same number on a receipt (AUT-4530)', () => {
+    const classify = (type: LedgerReferenceRow['type']) =>
+      classifyLedgerReference(
+        row({ type, reference_id: 'LS-2026-000123' }),
+        lookups,
+      );
+
+    expect(classify('SALE_ISSUE')).toEqual({
+      kind: 'SALES_DELIVERY',
+      number: 'LS-2026-000123',
+      document_id: 'so-id',
+    });
+    expect(classify('PURCHASE_RECEIPT')).toEqual({
+      kind: 'DELIVERY_NOTE',
+      number: 'LS-2026-000123',
+      document_id: null,
+    });
   });
 
   it('prefers the purchase order over the work order for a reserved receipt', () => {

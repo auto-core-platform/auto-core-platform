@@ -1,0 +1,83 @@
+# Measures time and memory of the local checks (tools/checks) on a clean runner, so that two versions can be compared.
+# Results: the summary of the run. Background: docs/internal/05-Runbooks/local-checks.md. Not a required check.
+name: Check Baseline
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/check-baseline.yaml'
+      - 'tools/checks/**'
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'Runs per scenario'
+        type: string
+        default: '3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-baseline-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  measure:
+    name: Measure ${{ matrix.scenario }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - lint-one-file
+          - lint-five-files
+          - lint-fast-five-files
+          - lint-fast-all
+          - format-all
+          - types-api
+          - types-api-four-checkers
+          - types-spec
+          - types-spec-four-checkers
+          - types-web
+          - test-api-guards
+          - test-api-eslint
+          - test-web-one-file
+          - fallow-audit
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Fallow compares with origin/main.
+          fetch-depth: ${{ matrix.scenario == 'fallow-audit' && '0' || '1' }}
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
+      - name: Install workspace dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+
+      - name: Generate Prisma Client
+        run: npm exec --workspace=core-api -- prisma generate
+
+      - name: Measure
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+          RUNS: ${{ inputs.runs || '3' }}
+        run: npm run check:baseline -- "$SCENARIO" "$RUNS"

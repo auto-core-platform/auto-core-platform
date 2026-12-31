@@ -8,6 +8,8 @@ import { Prisma } from '@prisma/client';
  * 4. purchase_orders (PO headers)
  * 5. purchase_order_items (PO lines, ORDER BY id ASC)
  *
+ * Site and workshop order row come after the tasks: workshop_tasks, sites, workshop_orders.
+ *
  * parts_reservations are locked before the PO header so that receive and the
  * upcoming BE-9 Release path (which locks reservations first) share the same
  * acquisition order and cannot deadlock each other.
@@ -30,6 +32,8 @@ export const LOCKABLE_TENANT_TABLES = [
   'sales_orders',
   'workshop_orders',
   'vehicles',
+  'purchase_invoices',
+  'supplier_e_invoice_receipts',
 ] as const;
 
 export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];

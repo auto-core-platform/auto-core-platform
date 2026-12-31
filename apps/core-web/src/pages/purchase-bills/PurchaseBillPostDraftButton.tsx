@@ -17,8 +17,8 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { BillDifferenceFields, useDifferenceDecision } from '@/features/purchase-bills/components/BillDifferenceFields'
 import { BillPostFooter } from '@/features/purchase-bills/components/BillPostFooter'
 import { MissingDocumentNotice } from '@/features/purchase-bills/components/MissingDocumentNotice'
-import { useBillPostCopy } from '@/features/purchase-bills/hooks/useBillPostCopy'
-import { billPostFlags } from '@/features/purchase-bills/post-rounding'
+import { EInvoiceReasonField } from '@/features/purchase-bills/e-invoice/EInvoiceReasonField'
+import { useBillPost } from '@/features/purchase-bills/hooks/useBillPost'
 import { getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
 
 /** Gross total minus the total printed on the paper bill; null when no document total was entered or both match. */
@@ -42,17 +42,16 @@ function PostDraftDialog({
 }) {
     const { t } = useTranslation('finance')
     const { t: tc } = useTranslation('common')
-    const difference = documentTotalDifference(invoice)
     const differences = invoice.differences ?? []
     const decision = useDifferenceDecision(differences, open)
     const returnBill = useReturnPurchaseInvoice()
-    const copy = useBillPostCopy(difference)
+    const billPost = useBillPost(invoice, documentTotalDifference(invoice), open)
 
     const confirm = async () => {
         try {
             await post.mutateAsync({
                 id: invoice.id,
-                ...billPostFlags(difference),
+                ...billPost.flags,
                 ...(differences.length ? { differences: decision.choices() } : {}),
             })
             toast.success(t('purchaseBills.form.toast.billPosted'))
@@ -81,14 +80,16 @@ function PostDraftDialog({
             <AlertDialogContent className="max-h-[90dvh] overflow-y-auto">
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('purchaseBills.form.postConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>{copy.description}</AlertDialogDescription>
+                    <AlertDialogDescription>{billPost.description}</AlertDialogDescription>
                     <MissingDocumentNotice invoice={invoice} />
                 </AlertDialogHeader>
                 <BillDifferenceFields differences={differences} decision={decision} />
+                {!decision.wrongBill && <EInvoiceReasonField field={billPost.reasonField} />}
                 <BillPostFooter
                     decision={decision}
+                    blockedReason={billPost.blockedReason}
                     pending={post.isPending || returnBill.isPending}
-                    postLabel={copy.postLabel}
+                    postLabel={billPost.postLabel}
                     onPost={() => void confirm()}
                     onReturn={(reason) => void sendBack(reason)}
                 />

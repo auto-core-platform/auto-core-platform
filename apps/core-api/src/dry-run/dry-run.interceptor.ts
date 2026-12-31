@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { type Observable, from, firstValueFrom, throwError } from 'rxjs';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 import {
   getHttpRequestResponse,
   passthroughUnlessHttpContext,

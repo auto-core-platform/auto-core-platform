@@ -60,6 +60,7 @@ export function PurchaseBillDraftMenu({ form }: { form: PurchaseBillFormModel })
                 number: vendorInvoiceNumber,
                 vendorName: initialData.vendor?.name,
                 amount: totals?.grandTotal ?? null,
+                hasEInvoice: Boolean(initialData.supplier_e_invoice_receipt_id),
               }
             : null
         }

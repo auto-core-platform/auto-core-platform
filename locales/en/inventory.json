@@ -116,6 +116,7 @@
     "loadMoreFailed": "Could not load more entries.",
     "retryLoadMore": "Retry",
     "noLedgerActivity": "No ledger activity yet.",
+    "saleReturn": "Sales return",
     "reverseAction": "Counter-booking",
     "reverseInOrder": "Reverse in order",
     "reversedBadge": "Reversed",
@@ -138,6 +139,7 @@
       "INVENTORY_COUNT": "Count {{number}}",
       "INVOICE": "Invoice {{number}}",
       "DELIVERY_NOTE": "Delivery note {{number}}",
+      "SALES_DELIVERY": "Delivery note {{number}}",
       "WORK_ORDER": "Work order {{number}}",
       "OTHER": "Other posting",
       "CREDIT_NOTE": "Customer return {{number}}"

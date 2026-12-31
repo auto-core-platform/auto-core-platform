@@ -1,7 +1,7 @@
 /**
  * AUT-4295 (ADR-0054 §4): lock-free preflight and atomic numbering on every issuing path. The
  * validator is replaced at its one network call, except for the cases that run the real service.
- * Includes the credit note paths (AUT-4296).
+ * Includes the credit note paths (AUT-4296) and the collective invoice of counter sales (AUT-4542).
  */
 import {
   afterAll,
@@ -25,11 +25,18 @@ import {
   type EInvoiceValidationEvidence,
   validateEInvoiceCandidate,
 } from '../src/finance/einvoice/einvoice-validator.client.js';
+import { LedgerService } from '../src/inventory/ledger.service.js';
+import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
 } from './invoice-snapshot-v2-test-utils.js';
 import { completeEInvoiceSeller } from './helpers/e-invoice-seller.js';
+import { activateTestSite, runInTestSession } from './helpers/role-session.js';
+import {
+  createPickBin,
+  createStockedPart,
+} from './helpers/sales-pick-fixtures.js';
 import { createVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
 import {
   startValidator,
@@ -917,4 +924,370 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
   it.each(preflightScenarios)('EI03: %s', (_name, run) => run(), 180_000);
 
   it.each(drifts)('EI04: %s, so all rolls back', assertDriftRollsBack);
+
+  describe('collective invoice of counter sales (AUT-4542)', () => {
+    interface OrderLine {
+      description: string;
+      quantity: number;
+      unit_price: number;
+      line_discount_type?: string;
+      line_discount_value?: number;
+    }
+
+    /** The three deliveries of case 3: 50.00, 144.00 and 120.00 net. */
+    const FILTERS = {
+      description: 'Oelfilter',
+      quantity: 4,
+      unit_price: 12.5,
+    };
+    const DISCS = {
+      description: 'Bremsscheibe',
+      quantity: 2,
+      unit_price: 80,
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: 10,
+    };
+    const BATTERY = { description: 'Batterie', quantity: 1, unit_price: 120 };
+
+    type Delivered = { orderId: string; partId: string; deliveryId: string };
+
+    let binId: string;
+
+    beforeAll(async () => {
+      const { prisma, tenantId } = suite;
+      await activateTestSite(suite.basePrisma, testTenant(), siteId);
+      binId = await createPickBin(prisma, tenantId, siteId, 'W-4542');
+      await suite.basePrisma.tenant.update({
+        where: { id: tenantId },
+        data: { counter_collective_billing_enabled: true },
+        select: { id: true },
+      });
+    });
+
+    const testTenant = () => ({
+      tenantId: suite.tenantId,
+      firebaseUid: `e2e-user-${suite.tenantId}`,
+      email: `e2e-${suite.tenantId}@example.com`,
+      role: 'ADMIN' as const,
+    });
+
+    /** A day of last month; the 25th exists in every month. */
+    const lastMonth = (day: number) => {
+      const now = new Date();
+      return new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, day),
+      );
+    };
+
+    /** As the XML writes a day of last month. */
+    const xmlDay = (day: number) =>
+      calendarDateInTimeZone(lastMonth(day), 'UTC').replaceAll('-', '');
+
+    /** A company that is billed monthly and must get an XRechnung. */
+    async function collectiveCustomer() {
+      const { prisma, tenantId } = suite;
+      const { id } = await seedInvoiceReadyCustomer(prisma, tenantId);
+      await prisma.customer.update({
+        where: { id },
+        data: {
+          type: 'COMPANY',
+          company_name: 'Muster Taxi GmbH',
+          address_country: 'DE',
+          address_city: 'Berlin',
+          counter_collective_billing: true,
+        },
+      });
+      await requireProfile(id);
+      return id;
+    }
+
+    /** Hands one stocked part over on that day of last month. */
+    async function deliver(
+      recipientId: string,
+      line: OrderLine,
+      day: number,
+    ): Promise<Delivered> {
+      const { prisma, tenantId } = suite;
+      const partId = await createStockedPart({
+        tenantPrisma: prisma,
+        tenantId,
+        ledger: suite.app.get(LedgerService),
+        inSession: (fn) => runInTestSession(testTenant(), siteId, fn),
+        binId,
+        skuPrefix: 'AUT4542',
+      });
+      const order = await send('post', '/api/sales-orders')
+        .send({
+          customer_id: recipientId,
+          items: [{ ...line, catalog_item_id: partId, tax_rate: 19 }],
+        })
+        .expect(201);
+      const orderId = order.body.id as string;
+      await send('patch', `/api/sales-orders/${orderId}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(200);
+      const { body } = await send(
+        'post',
+        `/api/sales-orders/${orderId}/hand-over`,
+      )
+        .set('Idempotency-Key', randomUUID())
+        .send({})
+        .expect(201);
+      const deliveryId = body.id as string;
+      await prisma.salesDelivery.update({
+        where: { id: deliveryId },
+        data: { delivery_date: lastMonth(day) },
+        select: { id: true },
+      });
+      return { orderId, partId, deliveryId };
+    }
+
+    async function giveBackOne({ orderId, deliveryId }: Delivered) {
+      const line = await suite.prisma.salesDeliveryLine.findFirstOrThrow({
+        where: { delivery_id: deliveryId },
+        select: { id: true },
+      });
+      await send('post', `/api/sales-orders/${orderId}/delivery/returns`)
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          delivery_line_id: line.id,
+          quantity: 1,
+          reason: 'Falsches Teil',
+          location_id: binId,
+        })
+        .expect(201);
+    }
+
+    const scopeOf = (recipientId: string) => ({
+      recipientCustomerId: recipientId,
+      siteId,
+      month: calendarDateInTimeZone(lastMonth(10), 'UTC').slice(0, 7),
+    });
+
+    /** The only invoice of the preview. */
+    async function partOf(recipientId: string) {
+      const { body } = await request(http())
+        .get('/api/sales/collective-invoices/preview')
+        .query(scopeOf(recipientId))
+        .set('Authorization', `Bearer ${suite.authToken}`)
+        .expect(200);
+      expect(body.parts).toHaveLength(1);
+      return body.parts[0];
+    }
+
+    const issue = (
+      recipientId: string,
+      fingerprint: string,
+      key: string = randomUUID(),
+    ) =>
+      send('post', '/api/sales/collective-invoices')
+        .set('Idempotency-Key', key)
+        .send({ ...scopeOf(recipientId), fingerprint });
+
+    async function assertNotBilled(deliveries: Delivered[]) {
+      const orders = await suite.prisma.salesOrder.findMany({
+        where: { id: { in: deliveries.map((row) => row.orderId) } },
+        select: { status: true },
+      });
+      expect(orders).toEqual(deliveries.map(() => ({ status: 'DELIVERED' })));
+    }
+
+    const deliveryNumbers = async (deliveries: Delivered[]) => {
+      const rows = await suite.prisma.salesDelivery.findMany({
+        where: { id: { in: deliveries.map((row) => row.deliveryId) } },
+        select: { id: true, delivery_number: true },
+      });
+      return deliveries.map(
+        ({ deliveryId }) =>
+          rows.find((row) => row.id === deliveryId)!.delivery_number,
+      );
+    };
+
+    async function withPinnedRules(run: () => Promise<void>) {
+      const service: ValidatorProcess = await startValidator();
+      try {
+        validator.serviceUrl = service.url;
+        await run();
+      } finally {
+        service.stop();
+      }
+    }
+
+    /** The day and the delivery note number of each line. */
+    const linesOf = (xml: string) =>
+      xml
+        .split('<ram:IncludedSupplyChainTradeLineItem>')
+        .slice(1)
+        .map((line) => ({
+          note: /<ram:Content>([^<]*)</.exec(line)?.[1],
+          period: [
+            ...line
+              .split('</ram:IncludedSupplyChainTradeLineItem>')[0]
+              .matchAll(/format="102">(\d{8})</g),
+          ].map(([, day]) => day),
+        }));
+
+    async function assertCaseThreeIsIssued() {
+      const recipientId = await collectiveCustomer();
+      const deliveries = [
+        await deliver(recipientId, FILTERS, 3),
+        await deliver(recipientId, DISCS, 10),
+        await deliver(recipientId, BATTERY, 25),
+      ];
+      const part = await partOf(recipientId);
+      expect(part).toMatchObject({
+        total_net: '314.00',
+        total_tax: '59.66',
+        total_gross: '373.66',
+        problems: [],
+      });
+      expect(validator.calls).toEqual([]);
+      const key = randomUUID();
+
+      const res = await issue(recipientId, part.fingerprint, key).expect(201);
+
+      expect(res.body.total_gross).toBe('373.66');
+      const { document, xml } = await stagedDocument(res.body.id as string);
+      expect(validator.calls).toEqual([xml]);
+      expect(document).toMatchObject({
+        validations: [{ outcome: 'ACCEPT', rule_ids: [] }],
+        dispatches: [{ operation: 'PUBLISH', state: 'PENDING' }],
+      });
+      expect(xml).toContain(`<ram:ID>${res.body.invoice_number}</ram:ID>`);
+      const numbers = await deliveryNumbers(deliveries);
+      expect(linesOf(xml)).toEqual(
+        [3, 10, 25].map((day, index) => ({
+          note: `Lieferschein ${numbers[index]}`,
+          period: [xmlDay(day), xmlDay(day)],
+        })),
+      );
+      const invoice = await suite.prisma.invoice.findFirstOrThrow({
+        where: { id: res.body.id },
+      });
+      expect(invoice.snapshot).toMatchObject({
+        schema_version: 3,
+        origin: 'COLLECTIVE_COUNTER',
+        e_invoice: { profile_code: PROFILE },
+      });
+
+      const repeated = await issue(recipientId, part.fingerprint, key).expect(
+        201,
+      );
+      expect(repeated.body).toEqual(res.body);
+      expect(validator.calls).toHaveLength(1);
+    }
+
+    async function assertReturnedGoodsAreCredited() {
+      const recipientId = await collectiveCustomer();
+      const deliveries = [
+        await deliver(recipientId, FILTERS, 3),
+        await deliver(recipientId, DISCS, 10),
+      ];
+      const [, discs] = deliveries;
+      const { fingerprint } = await partOf(recipientId);
+      const invoice = await issue(recipientId, fingerprint).expect(201);
+      const item = await suite.prisma.invoiceItem.findFirstOrThrow({
+        where: { invoice_id: invoice.body.id, catalog_item_id: discs.partId },
+        select: { id: true },
+      });
+      const draft = await send(
+        'post',
+        `/api/invoices/${invoice.body.id}/credit-notes`,
+      )
+        .send({
+          date: invoice.body.date,
+          reason: 'Rueckgabe',
+          mode: 'PARTIAL',
+          billingError: false,
+          lines: [{ originalItemId: item.id, quantity: '1' }],
+        })
+        .expect(201);
+      const id = draft.body.id as string;
+      validator.calls = [];
+
+      await send('post', `/api/credit-notes/${id}/finalize`)
+        .send({
+          expectedVersion: draft.body.version,
+          idempotencyKey: `aut4542-${id}`,
+        })
+        .expect(201);
+
+      const { xml } = await stagedCreditNote(id);
+      const [, number] = await deliveryNumbers(deliveries);
+      expect(validator.calls).toEqual([xml]);
+      expect(xml).toContain('<ram:TypeCode>381</ram:TypeCode>');
+      expect(xml).toContain(
+        '<ram:DuePayableAmount>85.68</ram:DuePayableAmount>',
+      );
+      expect(linesOf(xml)).toEqual([
+        { note: `Lieferschein ${number}`, period: [xmlDay(10), xmlDay(10)] },
+      ]);
+      const note = await suite.prisma.creditNote.findFirstOrThrow({
+        where: { id },
+      });
+      expect(note.snapshot).toMatchObject({
+        e_invoice: { profile_code: PROFILE },
+        deliveries: [{ id: discs.deliveryId, number }],
+        items: [{ delivery_id: discs.deliveryId }],
+      });
+    }
+
+    it.each([
+      ['case 3 is issued once per key', assertCaseThreeIsIssued],
+      ['returned goods are credited as 381', assertReturnedGoodsAreCredited],
+    ])(
+      'the pinned rules accept it: %s',
+      (_name, run) => withPinnedRules(run),
+      180_000,
+    );
+
+    it.each([
+      {
+        missing: 'BT-10',
+        ...incomplete,
+        problems: [
+          {
+            code: 'E_INVOICE_FACTS_INCOMPLETE',
+            missing_fields: ['buyer_reference'],
+          },
+        ],
+      },
+      // The preview never calls the validator, so it cannot know.
+      { missing: 'validator bundle', ...unavailable, problems: [] },
+    ])(
+      'stops before a number without $missing',
+      async ({ missing, status, code, problems }) => {
+        const recipientId = await collectiveCustomer();
+        const deliveries = [
+          await deliver(recipientId, FILTERS, 3),
+          await deliver(recipientId, DISCS, 10),
+        ];
+        await takeAway(missing, recipientId);
+        const part = await partOf(recipientId);
+        expect(part.problems).toEqual(problems);
+        const before = await ledger();
+
+        const res = await issue(recipientId, part.fingerprint).expect(status);
+
+        expect(res.body.code).toBe(code);
+        expect(await ledger()).toEqual(before);
+        await assertNotBilled(deliveries);
+      },
+    );
+
+    it('refuses the invoice when goods come back during the check', async () => {
+      const recipientId = await collectiveCustomer();
+      const discs = await deliver(recipientId, DISCS, 10);
+      const { fingerprint } = await partOf(recipientId);
+      validator.hook = () => giveBackOne(discs);
+      const before = await ledger();
+
+      const res = await issue(recipientId, fingerprint).expect(409);
+
+      expect(res.body.code).toBe('COLLECTIVE_PREVIEW_STALE');
+      expect(validator.calls).toHaveLength(1);
+      expect(await ledger()).toEqual(before);
+      await assertNotBilled([discs]);
+    });
+  });
 });

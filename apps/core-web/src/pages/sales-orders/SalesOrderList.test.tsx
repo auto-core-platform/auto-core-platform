@@ -25,6 +25,17 @@ vi.mock('@/api/search', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/search')>()),
   fetchSearchGroups: vi.fn(),
 }))
+const collective = vi.hoisted(() => ({ enabled: false }))
+vi.mock('@/api/auth-session', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/api/auth-session')>()
+  return {
+    ...original,
+    useAuthSession: (...args: Parameters<typeof original.useAuthSession>) => {
+      const session = original.useAuthSession(...args)
+      return collective.enabled ? { ...session, data: { ...session.data, counterCollectiveBillingEnabled: true } } : session
+    },
+  }
+})
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
@@ -116,6 +127,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  collective.enabled = false
   restoreLayout()
 })
 
@@ -276,6 +288,29 @@ describe('SalesOrderList infinite mode', () => {
       const last = new URL(salesOrderRequests().at(-1) ?? '', 'http://acp.test')
       expect(last.searchParams.get('status')).toBe('QUOTE,DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED')
     })
+  })
+
+  it('WHEN collective billing is on THEN "Offen" holds "Geliefert" too, and its chips switch everything off again (AUT-4530)', async () => {
+    collective.enabled = true
+    renderList()
+    fireEvent.click(await screen.findByTestId('sales-order-quick-filter-open'))
+    const location = () => decodeURIComponent(screen.getByTestId('loc').textContent ?? '')
+    await waitFor(() => expect(location()).toContain('filter_status=QUOTE,DRAFT,CONFIRMED,IN_PROGRESS,COMPLETED,DELIVERED'))
+
+    for (const status of ['QUOTE', 'DRAFT', 'CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'DELIVERED']) {
+      const chip = () => screen.getByTestId(`sales-order-quick-filter-${status}`)
+      expect(chip()).toHaveAttribute('aria-pressed', 'true')
+      fireEvent.click(chip())
+      await waitFor(() => expect(chip()).toHaveAttribute('aria-pressed', 'false'))
+    }
+    await waitFor(() => expect(location()).not.toContain('filter_status'))
+  })
+
+  it('WHEN collective billing is off THEN there is no "Geliefert" chip, but a link with it stays removable', async () => {
+    renderList('/sales-orders?filter_status=DELIVERED')
+    await screen.findByTestId('sales-order-quick-filter-open')
+    expect(screen.queryByTestId('sales-order-quick-filter-DELIVERED')).toBeNull()
+    expect(screen.getAllByText(deEnums.status.DELIVERED).length).toBeGreaterThan(0)
   })
 
   it('WHEN two single statuses are selected THEN both are sent, and clicking one again removes it', async () => {

@@ -11,6 +11,7 @@ import workshopDe from '../../../../locales/de/workshop.json' with { type: 'json
 import vehicleStockDe from '../../../../locales/de/vehicleStock.json' with { type: 'json' };
 import financeDe from '../../../../locales/de/finance.json' with { type: 'json' };
 import hrDe from '../../../../locales/de/hr.json' with { type: 'json' };
+import salesDe from '../../../../locales/de/sales.json' with { type: 'json' };
 import {
   createMockBay,
   createMockBrand,
@@ -39,6 +40,7 @@ import { mockVehicleOrders } from './vehicle-order-mocks';
 import { createMockSupplierReturn } from './supplier-return-mocks';
 import { GROSS_PROFIT_REPORT } from './gross-profit-mock';
 import { mockSetupStatus } from './tenant-setup-mock';
+import { COLLECTIVE_INVOICE_OVERVIEW, COLLECTIVE_INVOICE_PREVIEW, COLLECTIVE_INVOICE_SITES } from './collective-invoice-mock';
 
 /**
  * AUT-482: the routes the shared a11y smoke spec scans. Each entry mocks the API calls its page
@@ -411,6 +413,31 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await mockApi(page, '/api/sales-orders', createMockListResponse([]));
     },
     ready: titleReady(),
+  },
+  {
+    name: 'collective invoice',
+    path: A11Y_SMOKE_PATHS_BY_NAME['collective invoice'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/sales/collective-invoices/preview', COLLECTIVE_INVOICE_PREVIEW);
+    },
+    ready: async (page) => {
+      await titleReady(salesDe.invoices.collective.title)(page);
+      await expect(page.getByText('LS-2026-000001')).toBeVisible();
+    },
+  },
+  {
+    name: 'collective invoices of a month',
+    path: A11Y_SMOKE_PATHS_BY_NAME['collective invoices of a month'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/me/sites', COLLECTIVE_INVOICE_SITES);
+      await mockApi(page, '/api/sales/collective-invoices/overview', COLLECTIVE_INVOICE_OVERVIEW);
+    },
+    ready: async (page) => {
+      await titleReady(salesDe.invoices.collective.overview.title)(page);
+      await expect(page.getByRole('link', { name: 'Muster GmbH' })).toBeVisible();
+    },
   },
   {
     name: 'purchase orders list',

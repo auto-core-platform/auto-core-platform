@@ -5,7 +5,10 @@ import {
   type InvoiceItemNonRevenue,
 } from '@prisma/client';
 import { DEPOSIT_LINE_KINDS } from '../invoices/core-lines.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import type {
+  InvoiceSnapshotV2,
+  InvoiceSnapshotV2Item,
+} from '../invoices/invoice-snapshot-v2.js';
 import {
   halfUpTax,
   INVOICE_SNAPSHOT_COUNTRY_PROFILE_VERSION,
@@ -14,6 +17,10 @@ import {
   type InvoiceSnapshotV2Margin,
   type InvoiceSnapshotV2TaxBucket,
 } from '../invoices/invoice-snapshot-v2.js';
+import type {
+  InvoiceSnapshotV3Delivery,
+  IssuedInvoiceSnapshot,
+} from '../invoices/invoice-snapshot-v3.js';
 import {
   pickDocumentReferences,
   pickLineReferences,
@@ -32,8 +39,14 @@ import {
 /** AUT-644: a correction that only gives back deposits. Never "Gutschrift". */
 export const ALTTEIL_RETURN_TITLE = 'Rechnungskorrektur – Altteilrückgabe';
 
-export type CreditNoteSnapshotV2 = Omit<InvoiceSnapshotV2, 'document_kind'> & {
+export type CreditNoteSnapshotV2 = Omit<
+  InvoiceSnapshotV2,
+  'document_kind' | 'items'
+> & {
   document_kind: 'CREDIT_NOTE';
+  items: (InvoiceSnapshotV2Item & { delivery_id?: string })[];
+  /** AUT-4542: only a structured credit note on a collective invoice: the deliveries it credits. */
+  deliveries?: InvoiceSnapshotV3Delivery[];
   credit_title:
     'Stornorechnung' | 'Rechnungskorrektur' | typeof ALTTEIL_RETURN_TITLE;
   original_document: {
@@ -128,7 +141,7 @@ export function applyOriginalLineSigns(
  * re-applies the line sign when the credit line snapshot is built, so negative lines reverse like positive ones.
  */
 export function extractOriginalLineSnapshots(
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
 ): OriginalLineSnapshot[] {
   return snapshot.items.map((item) => ({
     id: item.id,
@@ -209,7 +222,7 @@ function sumLegacyCreditLines(
 }
 
 export function computeCreditNoteTaxSummary(input: {
-  originalSnapshot: InvoiceSnapshotV2;
+  originalSnapshot: IssuedInvoiceSnapshot;
   lineSnapshots: readonly CreditTaxLine[];
   isFullCredit: boolean;
   priorCreditTaxBuckets?: readonly InvoiceSnapshotV2TaxBucket[];
@@ -375,7 +388,7 @@ function creditedCoreFields(item: InvoiceSnapshotV2['items'][number]) {
 
 /** AUT-644: a partial credit of an Altteil VAT line carries the matching share of the old part's value. */
 function creditedCoreValue(
-  original: InvoiceSnapshotV2,
+  original: IssuedInvoiceSnapshot,
   line: CreditNoteLineSnapshot,
 ) {
   if (!line.core_value_net) return {};
@@ -394,7 +407,7 @@ function creditedCoreValue(
 }
 
 export function buildCreditNoteSnapshot(input: {
-  originalSnapshot: InvoiceSnapshotV2;
+  originalSnapshot: IssuedInvoiceSnapshot;
   originalInvoiceId: string;
   originalInvoiceNumber: string;
   originalInvoiceDate: Date;
@@ -550,6 +563,8 @@ export function creditNonRevenueTotal(
   );
 }
 
-export function isMarginSchemeSnapshot(snapshot: InvoiceSnapshotV2): boolean {
+export function isMarginSchemeSnapshot(
+  snapshot: IssuedInvoiceSnapshot,
+): boolean {
   return snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME;
 }

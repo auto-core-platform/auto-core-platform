@@ -23,6 +23,11 @@ export function canRequestCreditNote(access: Access | null | undefined): boolean
   return can(access, 'credit_note.request') && !can(access, 'credit_note.create')
 }
 
+/** AUT-4537: bills the counter deliveries of a month and has no single source order. */
+export function isCollectiveInvoice(invoice: Pick<Invoice, 'origin'>) {
+  return invoice.origin === 'COLLECTIVE_COUNTER'
+}
+
 export function canCreateInvoiceCreditNote(invoice: InvoiceDetailActionRecord) {
   return isInvoiceCreditEligible(invoice) && invoice.coverageStatus !== 'FULLY_CREDITED'
 }
@@ -239,6 +244,25 @@ export function createInvoiceListActions(t: TFunction<'sales'>) {
     run: (_record, { onOpenFree }) => onOpenFree(),
   }
   return { createFromOrder, createFree }
+}
+
+/**
+ * AUT-4537: opens the confirmation of the collective invoice; `issuable` is false while the page says why not.
+ * `resends`: a request without a clear answer is sent again.
+ */
+export function invoiceCollectiveIssueAction(
+  t: TFunction<'sales'>,
+  resends = false,
+): EntityActionDefinition<{ issuable: boolean }, { openIssue: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.invoiceCollectiveIssue,
+    kind: 'dialog',
+    label: resends ? t('invoices.collective.resend') : t('invoices.collective.issue'),
+    icon: FileCheck,
+    isAllowed: (access) => can(access, 'invoice.collective.issue'),
+    isEnabled: ({ issuable }) => issuable,
+    run: (_record, { openIssue }) => openIssue(),
+  }
 }
 
 export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefinition<

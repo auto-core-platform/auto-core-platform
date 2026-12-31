@@ -550,6 +550,7 @@ describe('VehicleService', () => {
       const salesArgs = prisma.salesOrder.findMany.mock.calls[0][0];
       expect(salesArgs.where).toEqual({
         ...siteScoped,
+        // DELIVERED is not in the list: it is still to be invoiced (AUT-4530).
         status: { notIn: ['INVOICED', 'CANCELLED', 'QUOTE_REJECTED'] },
       });
       expect(salesArgs).not.toHaveProperty('take');

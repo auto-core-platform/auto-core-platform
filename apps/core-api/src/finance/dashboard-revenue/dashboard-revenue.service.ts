@@ -141,6 +141,7 @@ export class DashboardRevenueService {
         tax_mode: true,
         workshop_order_id: true,
         vehicle_sale_id: true,
+        origin: true,
         cost_bearer: true,
         global_discount_type: true,
         global_discount_value: true,
@@ -165,8 +166,13 @@ export class DashboardRevenueService {
       },
       orderBy: { id: 'asc' },
     });
+    const snapshots = await this.loadCollectiveSnapshots(
+      tenantId,
+      rows.filter((invoice) => invoice.origin).map((invoice) => invoice.id),
+    );
     return rows.map((invoice) => ({
       ...invoice,
+      snapshot: snapshots.get(invoice.id),
       items: invoice.items.map((item) => ({
         ...item,
         revenue_group_id: invoice.vehicle_sale_id
@@ -174,6 +180,20 @@ export class DashboardRevenueService {
           : revenueLineKind(item),
       })),
     }));
+  }
+
+  /** Only a collective invoice has its nets in the snapshot, so no other snapshot is loaded. */
+  private async loadCollectiveSnapshots(
+    tenantId: string,
+    invoiceIds: string[],
+  ): Promise<Map<string, unknown>> {
+    if (invoiceIds.length === 0) return new Map();
+    const rows = await this.prisma.invoice.findMany({
+      where: { tenant_id: tenantId, id: { in: invoiceIds } },
+      select: { id: true, snapshot: true },
+      orderBy: { id: 'asc' },
+    });
+    return new Map(rows.map((row) => [row.id, row.snapshot]));
   }
 
   private async loadCreditNotes(

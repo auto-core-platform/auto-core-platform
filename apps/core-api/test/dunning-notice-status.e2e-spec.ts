@@ -15,6 +15,8 @@ import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -81,15 +83,18 @@ describe('Dunning notice status and level progression (e2e)', () => {
 
   const approve = async (invoiceId: string, level: number, now = new Date()) =>
     (
-      await runWithTenantContext(tenantId, () =>
-        app.get(DunningApprovalService).approve(
-          {
-            legalEntityId: fixture.ownership.legal_entity_id,
-            positions: [{ invoiceId, level }],
-          },
-          randomUUID(),
-          now,
-        ),
+      await runWithTenantContext(
+        tenantId,
+        () =>
+          app.get(DunningApprovalService).approve(
+            {
+              legalEntityId: fixture.ownership.legal_entity_id,
+              positions: [{ invoiceId, level }],
+            },
+            randomUUID(),
+            now,
+          ),
+        { userId: ownerUid },
       )
     ).notices[0];
 
@@ -156,7 +161,13 @@ describe('Dunning notice status and level progression (e2e)', () => {
     fixture = await bankFixture(prisma, tenantId);
     const auth = app.get(AuthService);
     admin = `Bearer ${createTestAuthToken(auth, tenant)}`;
-    accounting = await createMemberBearer(base, auth, tenant, 'ACCOUNTING');
+    accounting = await createSiteMemberBearer(
+      base,
+      auth,
+      tenant,
+      'ACCOUNTING',
+      await resolveTestMainSiteId(base, tenant.tenantId),
+    );
     sales = await createMemberBearer(base, auth, tenant, 'SALES');
     today = viennaToday();
     await fixture.enable(false);
@@ -211,17 +222,20 @@ describe('Dunning notice status and level progression (e2e)', () => {
   it('undoes a whole approval or nothing of it, and can be repeated', async () => {
     const first = await dunnable();
     const second = await dunnable();
-    const approval = await runWithTenantContext(tenantId, () =>
-      app.get(DunningApprovalService).approve(
-        {
-          legalEntityId: fixture.ownership.legal_entity_id,
-          positions: [first, second].map(({ invoiceId }) => ({
-            invoiceId,
-            level: 1,
-          })),
-        },
-        randomUUID(),
-      ),
+    const approval = await runWithTenantContext(
+      tenantId,
+      () =>
+        app.get(DunningApprovalService).approve(
+          {
+            legalEntityId: fixture.ownership.legal_entity_id,
+            positions: [first, second].map(({ invoiceId }) => ({
+              invoiceId,
+              level: 1,
+            })),
+          },
+          randomUUID(),
+        ),
+      { userId: ownerUid },
     );
     const [kept, sent] = approval.notices;
     const undo = (auth = admin) =>

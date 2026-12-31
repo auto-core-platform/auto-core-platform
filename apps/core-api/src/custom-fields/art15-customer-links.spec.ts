@@ -155,6 +155,32 @@ describe('Art. 15 export covers every customer link (AUT-4414)', () => {
     ]);
   });
 
+  it('names who picked up a delivery and what came back to the customer only, not to the invoice recipient (AUT-4530, AUT-4534)', async () => {
+    const delivery = { delivery_number: 'LS-2026-000001' };
+    const back = {
+      return_date: new Date('2026-12-28T00:00:00.000Z'),
+      quantity: 1,
+      reason: 'Falsches Teil',
+    };
+    const lines = [{ returns: [] }, { returns: [back] }];
+    const { pkg } = await runExport({
+      salesDelivery: [
+        { ...delivery, customer_id: 'cust-1', picked_up_by: 'Eva', lines },
+        { ...delivery, customer_id: 'cust-9', picked_up_by: 'Eva', lines },
+      ],
+    });
+
+    expect(pkg.sales_deliveries).toEqual([
+      {
+        ...delivery,
+        customer_role: 'CUSTOMER',
+        picked_up_by: 'Eva',
+        returns: [back],
+      },
+      { ...delivery, customer_role: 'INVOICE_RECIPIENT' },
+    ]);
+  });
+
   it('gives a disposal confirmation to who agreed, not to the current owner (AUT-4168)', async () => {
     const { pkg, calls } = await runExport({
       tyreSet: [{ id: 'set-1' }],

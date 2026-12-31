@@ -10,6 +10,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -48,11 +49,12 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
       'SALES',
     );
     tech = await createMemberBearer(base, app.get(AuthService), tenant, 'TECH');
-    accounting = await createMemberBearer(
+    accounting = await createSiteMemberBearer(
       base,
       app.get(AuthService),
       tenant,
       'ACCOUNTING',
+      fixture.site.id,
     );
     await fixture.enable(true);
   });
@@ -382,6 +384,13 @@ describe('Bank reconciliation export and follow-up (e2e, AUT-1331)', () => {
         name: 'Site B',
         code: 'SITEB',
       },
+    });
+    await post('/exports', { legal_entity_id: entityB.id }).expect(404);
+    const member = await prisma.tenantMember.findFirstOrThrow({
+      where: { tenant_id, role: 'ADMIN', is_active: true },
+    });
+    await prisma.siteMembership.create({
+      data: { tenant_id, user_id: member.user_id, site_id: siteB.id },
     });
     await seedAllocation(entityB.id, siteB.id, 'RE-EXP-ENTITY-B');
     await prisma.payment.create({

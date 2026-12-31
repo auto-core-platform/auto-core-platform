@@ -39,10 +39,12 @@ type Props = {
     terms?: BillTerms
     /** Who gets the transfer, shown above the form. */
     payee?: React.ReactNode
+    /** What to check before paying, e.g. another bank account in the e-invoice (AUT-4302). */
+    notice?: React.ReactNode
 }
 
 /** "Zahlung erfassen": date (today), amount (open amount), optional Skonto and note. */
-export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openAmount, terms, payee }: Props) {
+export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openAmount, terms, payee, notice }: Props) {
     const { t } = useTranslation('finance')
     const payMutation = usePayPurchaseInvoice()
     const announceRecorded = usePaymentRecordedToast(invoiceId)
@@ -99,6 +101,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                     </p>
                 </DialogHeader>
                 <form onSubmit={guardDateTextSubmit(handleSubmit)} className="space-y-4" noValidate>
+                    {notice}
                     {payee}
                     {terms && (
                         <PurchaseBillPaymentSkonto

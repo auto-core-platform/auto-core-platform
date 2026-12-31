@@ -1,20 +1,24 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
-  UnauthorizedException,
   Logger,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import * as crypto from 'crypto';
+import { OAuth2Client } from 'google-auth-library';
+import { readBearerTokenFromAuthorizationHeader } from '../http/read-bearer-authorization.js';
+import { resolveCloudTasksOidcAudience } from '../services/cloud-tasks.urls.js';
 
 @Injectable()
 export class CloudTasksWorkerGuard implements CanActivate {
   private readonly logger = new Logger(CloudTasksWorkerGuard.name);
-  private expectedHash?: Buffer;
+  private readonly oidcClient = new OAuth2Client();
 
-  canActivate(context: ExecutionContext) {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const secret = process.env.CLOUD_TASKS_WORKER_SECRET;
     if (!secret) {
       throw new InternalServerErrorException();
@@ -25,21 +29,91 @@ export class CloudTasksWorkerGuard implements CanActivate {
     const headerToken = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
     const providedSecret = typeof headerToken === 'string' ? headerToken : '';
 
-    if (!this.expectedHash) {
-      this.expectedHash = crypto.createHash('sha256').update(secret).digest();
-    }
+    // Hash on every request so secret rotation takes effect immediately (S17).
+    const expectedHash = crypto.createHash('sha256').update(secret).digest();
     const providedHash = crypto
       .createHash('sha256')
       .update(providedSecret)
       .digest();
 
-    if (!crypto.timingSafeEqual(this.expectedHash, providedHash)) {
+    if (!crypto.timingSafeEqual(expectedHash, providedHash)) {
       this.logger.warn(
         `Invalid Cloud Tasks worker secret attempt from IP: ${request.ip} for route: ${request.originalUrl}`,
       );
       throw new UnauthorizedException('Unauthorized');
     }
 
+    if (this.shouldEnforceOidc()) {
+      await this.verifyOidcToken(request);
+    }
+
     return true;
+  }
+
+  private shouldEnforceOidc(): boolean {
+    if (process.env.CLOUD_TASKS_OIDC_ENFORCED === 'true') {
+      return true;
+    }
+    return (
+      process.env.NODE_ENV === 'production' &&
+      Boolean(process.env.CLOUD_TASKS_INVOKER_SA?.trim())
+    );
+  }
+
+  private async verifyOidcToken(request: Request): Promise<void> {
+    const { invokerEmail, audience } = this.expectedOidcIdentity();
+    const token = readBearerTokenFromAuthorizationHeader(
+      request.headers.authorization,
+    );
+    if (!token) {
+      throw new UnauthorizedException('Unauthorized');
+    }
+
+    const payload = await this.readOidcPayload(token, audience, request);
+    if (payload?.email !== invokerEmail || payload.email_verified !== true) {
+      this.logger.warn(
+        `Rejected Cloud Tasks OIDC token for route: ${request.originalUrl}`,
+      );
+      throw new ForbiddenException();
+    }
+  }
+
+  private expectedOidcIdentity(): { invokerEmail: string; audience: string } {
+    const invokerEmail = process.env.CLOUD_TASKS_INVOKER_SA?.trim();
+    const audience =
+      process.env.CLOUD_TASKS_OIDC_AUDIENCE?.trim() || this.targetAudience();
+    if (!invokerEmail || !audience) {
+      throw new InternalServerErrorException();
+    }
+    return { invokerEmail, audience };
+  }
+
+  private targetAudience(): string {
+    const targetBaseUrl =
+      process.env.CLOUD_TASKS_NOTIFICATION_TARGET_BASE_URL?.trim() ||
+      process.env.CLOUD_TASKS_TARGET_BASE_URL?.trim();
+    return targetBaseUrl ? resolveCloudTasksOidcAudience(targetBaseUrl) : '';
+  }
+
+  private async readOidcPayload(
+    idToken: string,
+    audience: string,
+    request: Request,
+  ) {
+    try {
+      const ticket = await this.oidcClient.verifyIdToken({ idToken, audience });
+      return ticket.getPayload();
+    } catch (error) {
+      this.logger.warn(
+        `Invalid Cloud Tasks OIDC token for route: ${request.originalUrl}`,
+      );
+      if (
+        error instanceof Error &&
+        error.message.startsWith('Wrong recipient')
+      ) {
+        throw new ForbiddenException();
+      }
+      throw new UnauthorizedException('Unauthorized');
+    }
   }
 }

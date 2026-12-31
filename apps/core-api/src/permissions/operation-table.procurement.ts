@@ -388,10 +388,31 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_ACCOUNTING,
     'site',
   ),
+  'SupplierEInvoiceController.findAll': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SupplierEInvoiceController.findOne': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
+  ),
+  'SupplierEInvoiceController.getComparison': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.createDraft': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.attach': op(
+    'purchase.invoice.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['business_state'],
   ),
   'SupplierEInvoiceController.validate': op(
     'purchase.invoice.create',

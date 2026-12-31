@@ -16,6 +16,15 @@ const UNIT_CODES: Readonly<Record<string, string>> = {
   c62: 'C62',
 };
 
+const unitCodeOf = (unit: string | undefined): string | undefined =>
+  unit !== undefined && Object.hasOwn(UNIT_CODES, unit)
+    ? UNIT_CODES[unit]
+    : undefined;
+
+/** True for a unit that is written as it is; AW also needs its minutes. */
+export const hasEInvoiceUnit = (unit: string | undefined): boolean =>
+  unitCodeOf(unit) !== undefined;
+
 /** Decimals that BT-129 and BT-149 may carry without losing precision. */
 const MAX_QUANTITY_DECIMALS = 4;
 
@@ -87,10 +96,7 @@ export function resolveEInvoiceQuantity(
   lineId: string,
 ): EInvoiceQuantity {
   if (source?.unit === 'aw') return fromAw(count, source.aw, lineId);
-  const unitCode =
-    source && Object.hasOwn(UNIT_CODES, source.unit)
-      ? UNIT_CODES[source.unit]
-      : undefined;
+  const unitCode = unitCodeOf(source?.unit);
   if (!unitCode) {
     throw new EInvoiceMappingError(
       'UNKNOWN_UNIT',

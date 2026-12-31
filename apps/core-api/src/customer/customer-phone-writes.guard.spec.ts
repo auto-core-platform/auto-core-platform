@@ -55,7 +55,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const isScanned = (file: string) => {
-  const name = relative(SRC_ROOT, file);
+  const name = relative(SRC_ROOT, file).replaceAll('\\', '/');
   return (
     name.endsWith('.ts') &&
     !/\.spec(\.support)?\.ts$/.test(name) &&
@@ -73,7 +73,7 @@ describe('Customer.phone write paths', () => {
           ...findPhoneWritesWithoutHelper(source),
           ...findUpdateManyPhoneDrift(source),
         ];
-        return hits.map((hit) => `${relative(SRC_ROOT, file)}: ${hit}`);
+        return hits.map((hit) => `${relative(SRC_ROOT, file).replaceAll('\\', '/')}: ${hit}`);
       });
     expect(offenders).toEqual([]);
   });

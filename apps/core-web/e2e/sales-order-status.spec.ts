@@ -89,6 +89,89 @@ for (const { language, sales } of [
   })
 }
 
+test('WHEN "Übergeben" opens at 375px THEN lines, amounts and inputs fit the phone (AUT-4530)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  const order = {
+    ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-21', status: 'CONFIRMED' }),
+    notes: null,
+    handover_offered: true,
+    items: [{ id: 'l1', description: 'Bremsbeläge vorne', quantity: '4', unit_price: '12.50', total: '50.00', tax_rate: '20' }],
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+
+  const recordPage = new RecordPagePOM(page)
+  await expect(recordPage.mainAction).toHaveText(deSales.orders.detail.handOver.action)
+  await recordPage.run('salesOrder.handOver')
+
+  const dialog = page.getByTestId('sales-order-hand-over-dialog')
+  await expect(dialog.getByRole('list', { name: deSales.orders.detail.handOver.lines })).toContainText('Bremsbeläge vorne')
+  await expect(dialog).toContainText('60,00')
+  const submit = dialog.getByRole('button', { name: deSales.orders.detail.handOver.submit })
+  await expect(submit).toBeEnabled()
+  await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expect.poll(() => pageOverflow(page)).toBe(0)
+  await testInfo.attach('sales-order-hand-over-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN "Rückgabe" opens at 375px THEN its fields and the bins fit the phone (AUT-4534)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  const line = {
+    id: 'dl-1',
+    sales_order_item_id: 'l1',
+    description: 'Bremsbeläge vorne',
+    part_number: 'BB-1025-VAL',
+    unit: 'pcs',
+    quantity: '4.000',
+    returned_quantity: '1.000',
+    open_quantity: '3.000',
+    open_net: '37.50',
+    books_stock: true,
+  }
+  const order = {
+    ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-21', status: 'DELIVERED' }),
+    notes: null,
+    items: [{ id: 'l1', description: 'Bremsbeläge vorne', quantity: '4', unit_price: '12.50', total: '50.00', tax_rate: '20' }],
+    delivery: {
+      id: 'd-1',
+      sales_order_id: ORDER_ID,
+      delivery_number: 'LS-2026-000001',
+      delivery_date: '2026-11-02',
+      picked_up_by: null,
+      lines: [line, { ...line, id: 'dl-2', description: 'Bremsscheibe vorne, belüftet', part_number: 'BS-2040-VAL' }],
+      returns: [{ id: 'r-1', delivery_line_id: 'dl-1', quantity: '1.000', return_date: '2026-11-04', reason: 'Falsches Teil' }],
+      open_net: '75.00',
+      open_gross: '90.00',
+      return_offered: true,
+    },
+  }
+  const bins = [
+    { id: 'wh-1', code: 'WH-VIE-01', name: 'Teilelager', type: 'warehouse', parent_id: null, is_active: true },
+    { id: 'bin-1', code: 'WH-VIE-01-A01', name: 'Regal A, Fach 01', type: 'bin', parent_id: 'wh-1', is_active: true },
+  ]
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) => route.fulfill({ json: order }))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/delivery/return-bins`), (route) => route.fulfill({ json: bins }))
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+
+  const texts = deSales.orders.detail.deliveryReturn
+  await page.getByTestId('sales-order-delivery').getByRole('button', { name: texts.action }).click()
+
+  const dialog = page.getByTestId('sales-order-delivery-return-dialog')
+  await expect(dialog.getByRole('combobox', { name: texts.line })).toContainText('BB-1025-VAL')
+  await dialog.getByRole('combobox', { name: texts.bin }).click()
+  await page.getByRole('option', { name: /WH-VIE-01-A01/ }).click()
+  await dialog.getByRole('textbox', { name: texts.quantity }).fill('1')
+  await dialog.getByRole('textbox', { name: texts.reason }).fill('Falsches Teil bestellt')
+
+  const submit = dialog.getByRole('button', { name: texts.submit })
+  await expect(submit).toBeEnabled()
+  await expect.poll(async () => Math.round((await submit.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
+  await expect.poll(() => pageOverflow(page)).toBe(0)
+  await testInfo.attach('sales-order-delivery-return-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
 test('WHEN the backend rejects the step with 400 THEN a translated error shows and the status stays', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await setSession(page, 'de')

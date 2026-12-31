@@ -2,7 +2,10 @@
  * Findings and the resulting status of a received invoice (AUT-4301, EI18). Pure: no database,
  * network or clock.
  */
-import type { SupplierEInvoiceStatus } from '@prisma/client';
+import type {
+  LegalEntityCountry,
+  SupplierEInvoiceStatus,
+} from '@prisma/client';
 import {
   type InboundEInvoiceProfile,
   resolveInboundEInvoiceProfile,
@@ -10,21 +13,30 @@ import {
 import type { EInvoiceValidationEvidence } from '../../finance/einvoice/einvoice-validator.client.js';
 import { normalizeVatId } from '../../invoices/tax-case/eu-vat-id.js';
 import {
-  parseSupplierEInvoice,
-  type SupplierEInvoiceFacts,
+  purchaseTaxOf,
+  type SupplierEInvoiceContent,
+} from './supplier-e-invoice-content.js';
+import { findContentProblem } from './supplier-e-invoice-draft.js';
+import type {
+  ParsedSupplierEInvoice,
+  SupplierEInvoiceFacts,
 } from './supplier-e-invoice-parser.js';
-import {
-  type EInvoiceSyntax,
-  SupplierXmlRejectedError,
-} from './supplier-e-invoice-xml.js';
+import type { SupplierXmlReading } from './supplier-e-invoice-pdf.js';
+import type { EInvoiceSyntax } from './supplier-e-invoice-xml.js';
 
 export const SUPPLIER_E_INVOICE_FINDING_CODES = [
   'AMBIGUOUS_PAYLOAD',
+  'CONTENT_UNSUPPORTED',
+  'CREDIT_NOTE',
+  'DOCUMENT_TYPE_UNSUPPORTED',
+  'FOREIGN_CURRENCY',
   'INVOICE_NUMBER_MISSING',
   'PDF_UNREADABLE',
+  'PREPAID_AMOUNT',
   'RECIPIENT_MISMATCH',
   'REFERENCE_CONFLICT',
   'RULE_FAILED',
+  'TAX_UNSUPPORTED',
   'UNSUPPORTED_PROFILE',
   'XML_DECLARATION_FORBIDDEN',
   'XML_ENCODING_UNSUPPORTED',
@@ -32,19 +44,40 @@ export const SUPPLIER_E_INVOICE_FINDING_CODES = [
   'XML_TOO_LARGE',
 ] as const;
 
-type SupplierEInvoiceFindingCode =
+/** UNTDID 1001 codes that EN 16931 lists as credit notes. */
+const CREDIT_NOTE_TYPE_CODES: ReadonlySet<string> = new Set([
+  '81',
+  '83',
+  '261',
+  '262',
+  '296',
+  '308',
+  '381',
+  '396',
+  '420',
+  '458',
+  '532',
+]);
+const COMMERCIAL_INVOICE = '380';
+const BILL_CURRENCY = 'EUR';
+
+export type SupplierEInvoiceFindingCode =
   (typeof SUPPLIER_E_INVOICE_FINDING_CODES)[number];
 
 export type SupplierEInvoiceFinding = {
   code: SupplierEInvoiceFindingCode;
   severity: 'error' | 'warning';
-  /** The rule of the validator, for RULE_FAILED. */
+  /** The rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED. */
   ruleId?: string;
   /** The earlier receipt, for REFERENCE_CONFLICT. */
   receiptId?: string;
 };
 
-export type ReceivingCompany = { name: string; vat_id: string | null };
+export type ReceivingCompany = {
+  name: string;
+  vat_id: string | null;
+  country_iso: LegalEntityCountry;
+};
 
 export type SupplierSeller = Pick<
   SupplierEInvoiceFacts,
@@ -55,6 +88,7 @@ export type ReadSupplierInvoice = {
   syntax: EInvoiceSyntax | null;
   profile: InboundEInvoiceProfile | null;
   facts: SupplierEInvoiceFacts | null;
+  content: SupplierEInvoiceContent | null;
   findings: SupplierEInvoiceFinding[];
 };
 
@@ -63,24 +97,26 @@ export const errorFinding = (
   detail: Pick<SupplierEInvoiceFinding, 'ruleId' | 'receiptId'> = {},
 ): SupplierEInvoiceFinding => ({ code, severity: 'error', ...detail });
 
-/** Everything that can be said about the XML without the validator and other receipts. */
+/**
+ * Everything that can be said about the XML without the validator and other receipts. `today` is
+ * YYYY-MM-DD.
+ */
 export function readSupplierInvoice(
-  xml: Uint8Array,
+  reading: SupplierXmlReading,
   company: ReceivingCompany,
+  today: string,
 ): ReadSupplierInvoice {
-  let parsed: ReturnType<typeof parseSupplierEInvoice>;
-  try {
-    parsed = parseSupplierEInvoice(xml);
-  } catch (error) {
-    if (!(error instanceof SupplierXmlRejectedError)) throw error;
+  if ('rejection' in reading) {
     return {
       syntax: null,
       profile: null,
       facts: null,
-      findings: [errorFinding(error.code)],
+      content: null,
+      findings: [errorFinding(reading.rejection)],
     };
   }
-  const { syntax, facts } = parsed;
+  const { parsed } = reading;
+  const { syntax, facts, content } = parsed;
   const profile = resolveInboundEInvoiceProfile(syntax, facts.guidelineId);
   const findings: SupplierEInvoiceFinding[] = [];
   if (!profile) findings.push(errorFinding('UNSUPPORTED_PROFILE'));
@@ -88,13 +124,91 @@ export function readSupplierInvoice(
   if (!isAddressedTo(facts, company)) {
     findings.push(errorFinding('RECIPIENT_MISMATCH'));
   }
-  return { syntax, profile, facts, findings };
+  findings.push(...billFindings(parsed, company, today));
+  return { syntax, profile, facts, content, findings };
+}
+
+/** Why the invoice cannot become a purchase bill, and what a person must know first (AUT-4302). */
+function billFindings(
+  parsed: ParsedSupplierEInvoice,
+  company: ReceivingCompany,
+  today: string,
+): SupplierEInvoiceFinding[] {
+  const { facts, content } = parsed;
+  const findings = kindFindings(parsed);
+  if (facts.currency !== BILL_CURRENCY) {
+    findings.push(errorFinding('FOREIGN_CURRENCY'));
+  }
+  // The lines of a credit note or in another currency are not judged: it never becomes a bill.
+  if (findings.length === 0) {
+    findings.push(...contentFindings(parsed, company, today));
+  }
+  if (Number(content.prepaidAmount ?? 0) !== 0) {
+    findings.push({ ...errorFinding('PREPAID_AMOUNT'), severity: 'warning' });
+  }
+  return findings;
+}
+
+function kindFindings({
+  isCreditNoteRoot,
+  facts,
+}: ParsedSupplierEInvoice): SupplierEInvoiceFinding[] {
+  const { typeCode, grandTotal } = facts;
+  const isCreditNote =
+    isCreditNoteRoot ||
+    (typeCode !== null && CREDIT_NOTE_TYPE_CODES.has(typeCode)) ||
+    (grandTotal !== null && Number(grandTotal) <= 0);
+  if (isCreditNote) return [errorFinding('CREDIT_NOTE')];
+  return typeCode === COMMERCIAL_INVOICE
+    ? []
+    : [errorFinding('DOCUMENT_TYPE_UNSUPPORTED')];
+}
+
+function contentFindings(
+  { facts, content }: ParsedSupplierEInvoice,
+  company: ReceivingCompany,
+  today: string,
+): SupplierEInvoiceFinding[] {
+  if (hasForeignVat(facts, content, company)) {
+    return [errorFinding('TAX_UNSUPPORTED')];
+  }
+  const problem = findContentProblem({
+    // A missing number has its own finding.
+    number: facts.number ?? '-',
+    issueDate: facts.issueDate,
+    content,
+    country: company.country_iso,
+    today,
+  });
+  return problem
+    ? [
+        errorFinding(
+          problem.finding,
+          problem.code ? { ruleId: problem.code } : {},
+        ),
+      ]
+    : [];
+}
+
+/** VAT of another country is no input tax of the company, even when the rates are the same. */
+function hasForeignVat(
+  facts: SupplierEInvoiceFacts,
+  content: SupplierEInvoiceContent,
+  company: ReceivingCompany,
+): boolean {
+  const chargesVat = content.lines.some(
+    (line) => Number(purchaseTaxOf(line)?.taxRate ?? 0) > 0,
+  );
+  const country =
+    /^[A-Z]{2}/.exec(normalizeVatId(facts.sellerVatId))?.[0] ??
+    content.sellerCountry;
+  return chargesVat && country !== company.country_iso;
 }
 
 /** VAT IDs decide when both sides have one, otherwise the names. */
 export function isAddressedTo(
   facts: Pick<SupplierEInvoiceFacts, 'buyerName' | 'buyerVatId'>,
-  company: ReceivingCompany,
+  company: Pick<ReceivingCompany, 'name' | 'vat_id'>,
 ): boolean {
   const claimed = normalizeVatId(facts.buyerVatId);
   const own = normalizeVatId(company.vat_id);

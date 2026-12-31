@@ -8441,6 +8441,40 @@
         ]
       }
     },
+    "/api/sales/invoices/unbilled-deliveries": {
+      "get": {
+        "operationId": "SalesController_unbilledDeliveries",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnbilledDeliveriesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Handed over orders that wait for the collective invoice, of all authorized sites, by recipient, site and month (AUT-4540)",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/sales/invoices/capped-count": {
       "get": {
         "operationId": "SalesController_cappedCount",
@@ -16854,7 +16888,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
+            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -16939,7 +16973,7 @@
             "name": "status",
             "required": false,
             "in": "query",
-            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED, comma separated.",
+            "description": "One or more of QUOTE, QUOTE_EXPIRED, QUOTE_REJECTED, DRAFT, CONFIRMED, IN_PROGRESS, COMPLETED, DELIVERED, INVOICED, CANCELLED, comma separated.",
             "schema": {
               "type": "string"
             }
@@ -35558,6 +35592,44 @@
         "tags": [
           "e-invoicing"
         ]
+      },
+      "get": {
+        "operationId": "SupplierEInvoiceController_findAll",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 50, at most 100.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Received e-invoices without an active purchase bill",
+        "tags": [
+          "e-invoicing"
+        ]
       }
     },
     "/api/supplier-e-invoices/{id}": {
@@ -35568,6 +35640,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "description": "Vendor for the warnings and confirmations, instead of the suggested one.",
             "schema": {
               "type": "string"
             }
@@ -35585,6 +35666,119 @@
             }
           }
         },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/comparison": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceComparisonDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare the file with the orders of its bill",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/draft": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_createDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupplierEInvoiceDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceBillRefDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a draft purchase bill from the e-invoice",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/attach": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_attach",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachSupplierEInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceBillRefDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Link the e-invoice to an existing purchase bill",
         "tags": [
           "e-invoicing"
         ]
@@ -35615,7 +35809,7 @@
             }
           }
         },
-        "summary": "Repeat a check that is still pending",
+        "summary": "Repeat a check that has no usable result yet",
         "tags": [
           "e-invoicing"
         ]
@@ -52938,6 +53132,312 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/hand-over": {
+      "post": {
+        "operationId": "SalesDeliveryController_handOver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "description": "The same key returns the same delivery and books nothing.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandOverSalesOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDeliveryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Hand the order over with a delivery note: books the stock out and freezes the prices, without an invoice (AUT-4530)",
+        "tags": [
+          "SalesDelivery"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/delivery/returns": {
+      "post": {
+        "operationId": "SalesDeliveryController_returnGoods",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "description": "The same key with the same body books nothing again.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnSalesDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDeliveryDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take goods of one delivery line back before billing: books them in at the original cost; when everything is back, the order is cancelled (AUT-4534)",
+        "tags": [
+          "SalesDelivery"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/delivery/return-bins": {
+      "get": {
+        "operationId": "SalesDeliveryController_returnBins",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active storage locations of the site of the delivery, for a return (AUT-4534)",
+        "tags": [
+          "SalesDelivery"
+        ]
+      }
+    },
+    "/api/sales/collective-invoices/overview": {
+      "get": {
+        "operationId": "CollectiveInvoiceController_overview",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Calendar month of the deliveries at the site.",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectiveInvoiceOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every collective invoice one company could issue for a month, for the authorized sites of the user, with every reason that stops it (AUT-4540)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
+    "/api/sales/collective-invoices/preview": {
+      "get": {
+        "operationId": "CollectiveInvoiceController_preview",
+        "parameters": [
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Calendar month of the deliveries at the site.",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "recipientCustomerId",
+            "required": true,
+            "in": "query",
+            "description": "Invoice recipient.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectiveInvoicePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Show what the open counter deliveries of one recipient, site and month would bill, with every reason that stops the invoice (AUT-4537)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
+    "/api/sales/collective-invoices": {
+      "post": {
+        "operationId": "CollectiveInvoiceController_issue",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "description": "The same key returns the same invoice.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueCollectiveInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssuedCollectiveInvoiceDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Issue one collective invoice exactly as the preview showed it; books no stock (AUT-4537)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
+    "/api/sales/collective-invoices/recipient": {
+      "post": {
+        "operationId": "CollectiveInvoiceController_changeRecipient",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCollectiveRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Choose who gets the new invoice of the deliveries that a billing-error credit note released (AUT-4541)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
     "/api/invoices/workshop-orders/{orderId}/checkout": {
       "get": {
         "operationId": "WorkshopOrderCheckoutController_checkout",
@@ -57267,6 +57767,10 @@
           "publicApiWriteEnabled": {
             "type": "boolean",
             "description": "Tenant flag public_api_write (default off). Gates the write-scope picker for API keys."
+          },
+          "counterCollectiveBillingEnabled": {
+            "type": "boolean",
+            "description": "Tenant flag counter_collective_billing (default off). Shows the delivered state in the sales order list filter."
           }
         },
         "required": [
@@ -58230,6 +58734,7 @@
           "INVOICE",
           "CREDIT_NOTE",
           "DELIVERY_NOTE",
+          "SALES_DELIVERY",
           "WORK_ORDER",
           "OTHER"
         ]
@@ -61719,6 +62224,14 @@
                 "$ref": "#/components/schemas/PurchaseCostType"
               }
             ]
+          },
+          "eInvoiceLineNo": {
+            "type": "integer",
+            "description": "AUT-4302: `e_invoice_line_no` of the saved line this one replaces. Ignored on create and when the bill has no such line."
+          },
+          "assignmentOpen": {
+            "type": "boolean",
+            "description": "AUT-4302: the order line of an e-invoice line must still be chosen. Omit to keep; ignored on create."
           }
         },
         "required": [
@@ -61788,6 +62301,84 @@
           "POSTED",
           "PAID",
           "CANCELLED"
+        ]
+      },
+      "PurchaseInvoiceBankMismatchDto": {
+        "type": "object",
+        "properties": {
+          "vendor_iban": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stored IBAN of the supplier, masked; null = none stored."
+          },
+          "unknown_ibans": {
+            "description": "IBANs in the file that are not the stored one, masked.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendor_iban",
+          "unknown_ibans"
+        ]
+      },
+      "PurchaseInvoiceEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          },
+          "file_total": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.01",
+            "description": "File total minus bill total."
+          },
+          "difference_kind": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUNDING",
+              "REASON_REQUIRED"
+            ],
+            "description": "What posting needs: nothing, `roundToDocumentTotal` or `totalDifferenceReason`."
+          },
+          "prepaid_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.00"
+          },
+          "payable_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "bank_mismatch": {
+            "nullable": true,
+            "description": "Set when the file names an account the supplier record lacks.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceBankMismatchDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "receipt_id",
+          "file_total",
+          "difference",
+          "difference_kind",
+          "prepaid_amount",
+          "payable_amount",
+          "bank_mismatch"
         ]
       },
       "PurchaseInvoiceLinePurchaseOrderDto": {
@@ -61899,6 +62490,15 @@
           "is_rounding": {
             "type": "boolean",
             "description": "Rounding to the total on the document; no VAT."
+          },
+          "e_invoice_line_no": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of the line in the linked e-invoice; null = not from the file (AUT-4302)."
+          },
+          "assignment_open": {
+            "type": "boolean",
+            "description": "The order line, or none, must still be chosen before posting (AUT-4302)."
           },
           "missing_quantity": {
             "type": "string",
@@ -62196,6 +62796,26 @@
             "example": "100.00",
             "nullable": true,
             "description": "Gross total printed on the paper bill (null = not entered)."
+          },
+          "total_difference_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the bill was posted although its total differs from its e-invoice (AUT-4302)."
+          },
+          "supplier_e_invoice_receipt_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Received e-invoice of this bill (AUT-4302)."
+          },
+          "e_invoice": {
+            "nullable": true,
+            "description": "Totals and warnings of the linked e-invoice (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceEInvoiceDto"
+              }
+            ]
           },
           "paid_amount": {
             "type": "string",
@@ -62584,6 +63204,11 @@
           "roundToDocumentTotal": {
             "type": "boolean",
             "description": "Adds a rounding line so the total equals the document total (difference up to 0.05)."
+          },
+          "totalDifferenceReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4302: why a bill is posted although its total differs from its e-invoice."
           },
           "differences": {
             "type": "array",
@@ -69781,6 +70406,80 @@
           "order_number"
         ]
       },
+      "InvoiceOrigin": {
+        "type": "string",
+        "enum": [
+          "COLLECTIVE_COUNTER"
+        ],
+        "description": "AUT-4537: set on a collective invoice, which has no single source order."
+      },
+      "InvoiceDeliveryCustomerDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerType"
+              }
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
+      "InvoiceCollectiveDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "example": "LS-2026-000123"
+          },
+          "date": {
+            "type": "string",
+            "example": "2026-12-03"
+          },
+          "sales_order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_number": {
+            "type": "string",
+            "example": "SO-2026-1001"
+          },
+          "ordering_customer": {
+            "description": "Set when it is not the invoice recipient.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDeliveryCustomerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "date",
+          "sales_order_id",
+          "order_number"
+        ]
+      },
       "CostBearer": {
         "type": "string",
         "enum": [
@@ -70027,6 +70726,10 @@
           "is_shop_supplies": {
             "type": "boolean",
             "description": "The automatic shop supplies surcharge line."
+          },
+          "delivery_id": {
+            "type": "string",
+            "description": "AUT-4537: delivery of `collective_deliveries` this line belongs to. Only on the detail read."
           }
         },
         "required": [
@@ -70150,6 +70853,22 @@
                 "$ref": "#/components/schemas/InvoiceOrderRefDto"
               }
             ]
+          },
+          "origin": {
+            "nullable": true,
+            "description": "AUT-4537: set on a collective invoice, which has no single source order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrigin"
+              }
+            ]
+          },
+          "collective_deliveries": {
+            "description": "AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCollectiveDeliveryDto"
+            }
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -70479,6 +71198,10 @@
             "items": {
               "$ref": "#/components/schemas/BillableOrderDto"
             }
+          },
+          "unbilled_delivery_total": {
+            "type": "number",
+            "description": "Number of unbilled deliveries."
           }
         },
         "required": [
@@ -70486,7 +71209,98 @@
           "workshop_order_total",
           "total",
           "sales_orders",
-          "workshop_orders"
+          "workshop_orders",
+          "unbilled_delivery_total"
+        ]
+      },
+      "UnbilledDeliveryGroupDto": {
+        "type": "object",
+        "properties": {
+          "recipient_customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "site_id": {
+            "type": "string"
+          },
+          "site_name": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month of the site.",
+            "example": "2026-07"
+          },
+          "delivery_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Open amount: sum of the frozen line nets without returned goods.",
+            "example": "0.99"
+          },
+          "gross": {
+            "type": "string",
+            "description": "Net plus VAT, worked out once per rate on the sum.",
+            "example": "1.19"
+          },
+          "oldest_delivery_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "age_days": {
+            "type": "number",
+            "description": "Days since the oldest delivery."
+          },
+          "month_finished": {
+            "type": "boolean",
+            "description": "The month is over at the site."
+          }
+        },
+        "required": [
+          "recipient_customer_id",
+          "customer_name",
+          "site_id",
+          "site_name",
+          "month",
+          "delivery_count",
+          "net",
+          "gross",
+          "oldest_delivery_date",
+          "age_days",
+          "month_finished"
+        ]
+      },
+      "UnbilledDeliveriesResponseDto": {
+        "type": "object",
+        "properties": {
+          "groups": {
+            "description": "Of all authorized sites, oldest month first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnbilledDeliveryGroupDto"
+            }
+          },
+          "page": {
+            "type": "number",
+            "description": "The last page when a later one was asked for."
+          },
+          "page_count": {
+            "type": "number",
+            "description": "At least 1."
+          },
+          "group_count": {
+            "type": "number",
+            "description": "Groups of all pages."
+          }
+        },
+        "required": [
+          "groups",
+          "page",
+          "page_count",
+          "group_count"
         ]
       },
       "InvoiceAggregateGroupDto": {
@@ -70667,6 +71481,22 @@
                 "$ref": "#/components/schemas/InvoiceOrderRefDto"
               }
             ]
+          },
+          "origin": {
+            "nullable": true,
+            "description": "AUT-4537: set on a collective invoice, which has no single source order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrigin"
+              }
+            ]
+          },
+          "collective_deliveries": {
+            "description": "AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCollectiveDeliveryDto"
+            }
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -71266,6 +72096,22 @@
                 "$ref": "#/components/schemas/InvoiceOrderRefDto"
               }
             ]
+          },
+          "origin": {
+            "nullable": true,
+            "description": "AUT-4537: set on a collective invoice, which has no single source order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceOrigin"
+              }
+            ]
+          },
+          "collective_deliveries": {
+            "description": "AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCollectiveDeliveryDto"
+            }
           },
           "cost_bearer": {
             "description": "Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.",
@@ -72923,6 +73769,7 @@
               "CONFIRMED",
               "IN_PROGRESS",
               "COMPLETED",
+              "DELIVERED",
               "INVOICED",
               "CANCELLED",
               "QUOTE_REJECTED"
@@ -81786,6 +82633,7 @@
           "CONFIRMED",
           "IN_PROGRESS",
           "COMPLETED",
+          "DELIVERED",
           "INVOICED",
           "CANCELLED",
           "QUOTE_REJECTED"
@@ -81941,6 +82789,184 @@
           "order_number"
         ]
       },
+      "SalesDeliveryDetailLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sales_order_item_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "part_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Delivered quantity.",
+            "example": "4"
+          },
+          "returned_quantity": {
+            "type": "string",
+            "description": "Came back before billing.",
+            "example": "1"
+          },
+          "open_quantity": {
+            "type": "string",
+            "description": "Still open for billing.",
+            "example": "3"
+          },
+          "open_net": {
+            "type": "string",
+            "example": "37.50"
+          },
+          "books_stock": {
+            "type": "boolean",
+            "description": "The line has an article: a return needs a storage bin and books the goods back in."
+          }
+        },
+        "required": [
+          "id",
+          "sales_order_item_id",
+          "description",
+          "part_number",
+          "unit",
+          "quantity",
+          "returned_quantity",
+          "open_quantity",
+          "open_net",
+          "books_stock"
+        ]
+      },
+      "SalesDeliveryDetailReturnDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "delivery_line_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "1"
+          },
+          "return_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null after an erasure of the customer."
+          }
+        },
+        "required": [
+          "id",
+          "delivery_line_id",
+          "quantity",
+          "return_date",
+          "reason"
+        ]
+      },
+      "SalesDeliveryInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number"
+        ]
+      },
+      "SalesDeliveryDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "delivery_number": {
+            "type": "string",
+            "example": "LS-2026-000123"
+          },
+          "delivery_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "picked_up_by": {
+            "type": "string",
+            "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDeliveryDetailLineDto"
+            }
+          },
+          "returns": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDeliveryDetailReturnDto"
+            }
+          },
+          "open_net": {
+            "type": "string",
+            "example": "37.50"
+          },
+          "open_gross": {
+            "type": "string",
+            "description": "Net plus VAT, worked out once per rate on the sum.",
+            "example": "45.00"
+          },
+          "invoice": {
+            "nullable": true,
+            "description": "The collective invoice that bills this delivery (AUT-4537). Null while it is not billed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesDeliveryInvoiceDto"
+              }
+            ]
+          },
+          "return_offered": {
+            "type": "boolean",
+            "description": "Goods of this delivery can still be returned before billing."
+          }
+        },
+        "required": [
+          "id",
+          "sales_order_id",
+          "delivery_number",
+          "delivery_date",
+          "picked_up_by",
+          "lines",
+          "returns",
+          "open_net",
+          "open_gross",
+          "invoice",
+          "return_offered"
+        ]
+      },
       "SalesOrderResponseDto": {
         "type": "object",
         "properties": {
@@ -82063,6 +83089,20 @@
             "items": {
               "$ref": "#/components/schemas/SalesOrderLinkDto"
             }
+          },
+          "delivery": {
+            "nullable": true,
+            "description": "The handover with its delivery note number, returns and open amounts; not part of list rows.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesDeliveryDetailDto"
+              }
+            ]
+          },
+          "handover_offered": {
+            "type": "boolean",
+            "description": "The order can be handed over for a collective invoice; only on the single order."
           },
           "createdAt": {
             "format": "date-time",
@@ -82371,6 +83411,89 @@
           }
         }
       },
+      "CreditNoteDeliveryRecipientDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CreditNoteDeliveryInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber"
+        ]
+      },
+      "CreditNoteReleasedDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "deliveryNumber": {
+            "type": "string"
+          },
+          "deliveryDate": {
+            "type": "string",
+            "example": "2026-12-03"
+          },
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "openNet": {
+            "type": "string",
+            "example": "50.00"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/CreditNoteDeliveryRecipientDto"
+          },
+          "billable": {
+            "type": "boolean",
+            "description": "Not billed again yet."
+          },
+          "invoice": {
+            "nullable": true,
+            "description": "The invoice that bills the delivery now.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteDeliveryInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "deliveryNumber",
+          "deliveryDate",
+          "salesOrderId",
+          "orderNumber",
+          "openNet",
+          "recipient",
+          "billable",
+          "invoice"
+        ]
+      },
       "CreditNoteStatus": {
         "type": "string",
         "enum": [
@@ -82455,6 +83578,17 @@
           "hasEInvoice": {
             "type": "boolean",
             "description": "Only on the detail read."
+          },
+          "billingError": {
+            "type": "boolean",
+            "description": "The invoice was wrong and the goods stay with the customer (AUT-4541)."
+          },
+          "releasedDeliveries": {
+            "description": "Only on the detail read, only for a billing error.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteReleasedDeliveryDto"
+            }
           },
           "originalInvoiceId": {
             "type": "string"
@@ -82940,6 +84074,10 @@
               "PARTIAL"
             ]
           },
+          "billingError": {
+            "type": "boolean",
+            "description": "Required for a collective invoice, never true for another one (AUT-4541). True: the invoice was wrong and the goods stay with the customer, which needs mode FULL and makes the deliveries billable again. False: goods came back or a price reduction."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -82968,7 +84106,10 @@
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
               "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
               "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
-              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED"
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED",
+              "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED",
+              "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED",
+              "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS"
             ]
           },
           "paidOutAmount": {
@@ -109807,11 +110948,17 @@
             "type": "string",
             "enum": [
               "AMBIGUOUS_PAYLOAD",
+              "CONTENT_UNSUPPORTED",
+              "CREDIT_NOTE",
+              "DOCUMENT_TYPE_UNSUPPORTED",
+              "FOREIGN_CURRENCY",
               "INVOICE_NUMBER_MISSING",
               "PDF_UNREADABLE",
+              "PREPAID_AMOUNT",
               "RECIPIENT_MISMATCH",
               "REFERENCE_CONFLICT",
               "RULE_FAILED",
+              "TAX_UNSUPPORTED",
               "UNSUPPORTED_PROFILE",
               "XML_DECLARATION_FORBIDDEN",
               "XML_ENCODING_UNSUPPORTED",
@@ -109828,7 +110975,7 @@
           },
           "ruleId": {
             "type": "string",
-            "description": "Rule of the validator, for RULE_FAILED."
+            "description": "Rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED."
           },
           "receiptId": {
             "type": "string",
@@ -109896,6 +111043,90 @@
           "reportSha256",
           "ruleIds",
           "checkedAt"
+        ]
+      },
+      "SupplierEInvoiceSellerMismatchDto": {
+        "type": "object",
+        "properties": {
+          "fileVatId": {
+            "type": "string"
+          },
+          "vendorVatId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fileVatId",
+          "vendorVatId"
+        ]
+      },
+      "SupplierEInvoiceBankMismatchDto": {
+        "type": "object",
+        "properties": {
+          "vendorIban": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stored IBAN of the vendor, masked; null = none stored."
+          },
+          "unknownIbans": {
+            "description": "IBANs in the file that are not the stored one, masked.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendorIban",
+          "unknownIbans"
+        ]
+      },
+      "SupplierEInvoiceExistingBillDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "vendorInvoiceNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "POSTED",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2027-01-15"
+          },
+          "totalAmount": {
+            "type": "string",
+            "example": "119.00"
+          },
+          "attachable": {
+            "type": "boolean",
+            "description": "False when the file does not fit this bill."
+          }
+        },
+        "required": [
+          "id",
+          "vendorId",
+          "vendorName",
+          "vendorInvoiceNumber",
+          "status",
+          "invoiceDate",
+          "totalAmount",
+          "attachable"
         ]
       },
       "SupplierEInvoiceReceiptDto": {
@@ -109978,6 +111209,92 @@
             "items": {
               "$ref": "#/components/schemas/SupplierEInvoiceValidationDto"
             }
+          },
+          "purchaseInvoiceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The active purchase bill of this file."
+          },
+          "hasContent": {
+            "type": "boolean",
+            "description": "False when the lines were not read yet."
+          },
+          "vendorSuggestion": {
+            "type": "string",
+            "enum": [
+              "ONE",
+              "NONE",
+              "SEVERAL"
+            ]
+          },
+          "suggestedVendorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerMismatch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceSellerMismatchDto"
+              }
+            ]
+          },
+          "bankMismatch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceBankMismatchDto"
+              }
+            ]
+          },
+          "prepaidAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.00"
+          },
+          "payableAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "existingBill": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceExistingBillDto"
+              }
+            ]
+          },
+          "draftConfirmations": {
+            "type": "array",
+            "description": "What a new draft needs confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          },
+          "attachConfirmations": {
+            "type": "array",
+            "description": "What attaching to the existing bill needs confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
           }
         },
         "required": [
@@ -109997,7 +111314,18 @@
           "profileVersion",
           "facts",
           "findings",
-          "validations"
+          "validations",
+          "purchaseInvoiceId",
+          "hasContent",
+          "vendorSuggestion",
+          "suggestedVendorId",
+          "sellerMismatch",
+          "bankMismatch",
+          "prepaidAmount",
+          "payableAmount",
+          "existingBill",
+          "draftConfirmations",
+          "attachConfirmations"
         ]
       },
       "SupplierEInvoiceUploadResultDto": {
@@ -110039,6 +111367,270 @@
         },
         "required": [
           "results"
+        ]
+      },
+      "SupplierEInvoiceListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_PENDING",
+              "VALID",
+              "NEEDS_REVIEW",
+              "NO_E_INVOICE"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string"
+          },
+          "sellerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "issueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-15"
+          },
+          "grandTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "findingCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "filename",
+          "receivedAt",
+          "sellerName",
+          "invoiceNumber",
+          "issueDate",
+          "grandTotal",
+          "currency",
+          "legalEntityId",
+          "findingCodes"
+        ]
+      },
+      "SupplierEInvoiceListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceListItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "SupplierEInvoiceTaxDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "fileCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "fileRate": {
+            "type": "string",
+            "example": "19"
+          },
+          "expectedCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "expectedRate": {
+            "type": "string",
+            "example": "20"
+          }
+        },
+        "required": [
+          "fileCode",
+          "fileRate",
+          "expectedCode",
+          "expectedRate"
+        ]
+      },
+      "SupplierEInvoiceComparisonLineDto": {
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": "number",
+            "description": "The `e_invoice_line_no` of the bill line."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "REFERENCE_NOT_FOUND",
+              "PART_NOT_FOUND",
+              "SEVERAL",
+              "CONTRADICTION",
+              "UNIT",
+              "NO_PART_NUMBER"
+            ],
+            "nullable": true,
+            "description": "Why no order line was chosen."
+          },
+          "candidateItemIds": {
+            "description": "Order lines to choose from, for an open line.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fileQuantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileUnitCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "H87"
+          },
+          "fileNetAmount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "tax": {
+            "nullable": true,
+            "description": "Null when the file has the usual tax of this vendor.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceTaxDifferenceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lineNo",
+          "reason",
+          "candidateItemIds",
+          "fileQuantity",
+          "fileUnitCode",
+          "fileNetAmount",
+          "tax"
+        ]
+      },
+      "SupplierEInvoiceComparisonDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceComparisonLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "CreateSupplierEInvoiceDraftDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "array",
+            "description": "Warnings that the person has confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          }
+        },
+        "required": [
+          "vendorId"
+        ]
+      },
+      "SupplierEInvoiceBillRefDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseInvoiceId"
+        ]
+      },
+      "AttachSupplierEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "array",
+            "description": "Warnings that the person has confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          },
+          "purchaseInvoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "purchaseInvoiceId"
         ]
       },
       "LaborOperationSearchItemDto": {
@@ -132530,6 +134122,623 @@
           "registers",
           "blocker",
           "invoice"
+        ]
+      },
+      "HandOverSalesOrderDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "picked_up_by": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Who fetched the goods. Printed on the delivery note."
+          },
+          "only_in_stock": {
+            "type": "boolean",
+            "description": "Hands over only what is in stock; the rest moves to a follow-up order."
+          },
+          "expectedUpdatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "updatedAt of the order as the client loaded it. A handover based on an older version is rejected with 409 SALES_ORDER_STALE."
+          }
+        }
+      },
+      "SalesDeliveryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "delivery_number": {
+            "type": "string",
+            "example": "LS-2026-000123"
+          },
+          "delivery_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "picked_up_by": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "sales_order_id",
+          "delivery_number",
+          "delivery_date",
+          "picked_up_by"
+        ]
+      },
+      "ReturnSalesDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "delivery_line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the goods came back (mandatory).",
+            "maxLength": 500
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Storage bin the goods go into; required for a line with an article, not allowed for any other line."
+          }
+        },
+        "required": [
+          "delivery_line_id",
+          "quantity",
+          "reason"
+        ]
+      },
+      "CollectivePreviewVatDto": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "net": {
+            "type": "string",
+            "example": "314.00"
+          },
+          "tax": {
+            "type": "string",
+            "description": "Worked out once on the net of this rate.",
+            "example": "62.80"
+          }
+        },
+        "required": [
+          "rate",
+          "net",
+          "tax"
+        ]
+      },
+      "CollectivePreviewBlockedCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "block_level",
+          "block_reason"
+        ]
+      },
+      "CollectivePreviewProblemDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Error code that issuing would answer with.",
+            "example": "CUSTOMER_IDENTITY_INCOMPLETE"
+          },
+          "missing_fields": {
+            "example": [
+              "address_street"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "line_number": {
+            "type": "string",
+            "description": "Line of this invoice, counted from 1.",
+            "example": "2"
+          },
+          "tax_rate": {
+            "type": "string",
+            "example": "20.00"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "CollectivePreviewNamedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CollectiveOverviewRowDto": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Send it back to issue exactly this invoice."
+          },
+          "delivery_count": {
+            "type": "number"
+          },
+          "line_count": {
+            "type": "number"
+          },
+          "total_net": {
+            "type": "string",
+            "example": "314.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "62.80"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "376.80"
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewVatDto"
+            }
+          },
+          "blocked_customers": {
+            "description": "Only an owner with a reason can issue then.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
+            }
+          },
+          "problems": {
+            "description": "Empty when the invoice can be issued.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewProblemDto"
+            }
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "part_number": {
+            "type": "number",
+            "description": "Place among the invoices of this recipient and site.",
+            "example": 1
+          },
+          "part_count": {
+            "type": "number",
+            "description": "More than 1 only above 250 deliveries or 1,000 lines of one recipient and site.",
+            "example": 1
+          },
+          "returned_net": {
+            "type": "string",
+            "description": "Net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is not part of the invoice and is not counted.",
+            "example": "72.00"
+          },
+          "month_finished": {
+            "type": "boolean",
+            "description": "The month is over at the site."
+          },
+          "vat_may_belong_to_old_month": {
+            "type": "boolean",
+            "description": "With an invoice of today the VAT may have to be reported for an earlier month."
+          }
+        },
+        "required": [
+          "fingerprint",
+          "delivery_count",
+          "line_count",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "vat",
+          "blocked_customers",
+          "problems",
+          "recipient",
+          "site",
+          "part_number",
+          "part_count",
+          "returned_net",
+          "month_finished",
+          "vat_may_belong_to_old_month"
+        ]
+      },
+      "CollectiveInvoiceOverviewDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "page": {
+            "type": "number",
+            "description": "The last page when a later one was asked for."
+          },
+          "page_count": {
+            "type": "number",
+            "description": "At least 1."
+          },
+          "group_count": {
+            "type": "number",
+            "description": "Groups of recipient and site of all pages."
+          },
+          "rows": {
+            "description": "One row per invoice, by recipient, site and part.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectiveOverviewRowDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "page",
+          "page_count",
+          "group_count",
+          "rows"
+        ]
+      },
+      "CollectivePreviewLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of the delivery line."
+          },
+          "part_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Open quantity, without returned goods.",
+            "example": "4.000"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit_price": {
+            "type": "string",
+            "example": "12.50"
+          },
+          "line_discount_type": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "line_discount_value": {
+            "type": "string",
+            "nullable": true,
+            "description": "As the invoice prints it: after a return only the share of a flat discount for the open quantity."
+          },
+          "net_amount": {
+            "type": "string",
+            "example": "50.00"
+          },
+          "tax_rate": {
+            "type": "string",
+            "example": "20.00"
+          }
+        },
+        "required": [
+          "id",
+          "part_number",
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "line_discount_type",
+          "line_discount_value",
+          "net_amount",
+          "tax_rate"
+        ]
+      },
+      "CollectivePreviewDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "delivery_number": {
+            "type": "string",
+            "example": "LS-2026-000123"
+          },
+          "delivery_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "ordering_customer_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only set when somebody else ordered than the recipient."
+          },
+          "picked_up_by": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who fetched the goods. Not printed on the invoice."
+          },
+          "net": {
+            "type": "string",
+            "example": "50.00"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewLineDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "delivery_number",
+          "delivery_date",
+          "sales_order_id",
+          "order_number",
+          "ordering_customer_name",
+          "picked_up_by",
+          "net",
+          "lines"
+        ]
+      },
+      "CollectivePreviewPartDto": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Send it back to issue exactly this invoice."
+          },
+          "delivery_count": {
+            "type": "number"
+          },
+          "line_count": {
+            "type": "number"
+          },
+          "total_net": {
+            "type": "string",
+            "example": "314.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "62.80"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "376.80"
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewVatDto"
+            }
+          },
+          "blocked_customers": {
+            "description": "Only an owner with a reason can issue then.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
+            }
+          },
+          "problems": {
+            "description": "Empty when the invoice can be issued.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewProblemDto"
+            }
+          },
+          "deliveries": {
+            "description": "By date and number.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewDeliveryDto"
+            }
+          }
+        },
+        "required": [
+          "fingerprint",
+          "delivery_count",
+          "line_count",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "vat",
+          "blocked_customers",
+          "problems",
+          "deliveries"
+        ]
+      },
+      "CollectiveInvoicePreviewDto": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "month_finished": {
+            "type": "boolean",
+            "description": "The month is over at the site."
+          },
+          "vat_may_belong_to_old_month": {
+            "type": "boolean",
+            "description": "With an invoice of today the VAT may have to be reported for an earlier month."
+          },
+          "parts": {
+            "description": "One entry per invoice: more than one only above 250 deliveries or 1,000 lines, empty when nothing is open.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewPartDto"
+            }
+          }
+        },
+        "required": [
+          "recipient",
+          "site",
+          "month",
+          "month_finished",
+          "vat_may_belong_to_old_month",
+          "parts"
+        ]
+      },
+      "IssueCollectiveInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "recipientCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Invoice recipient."
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "month": {
+            "type": "string",
+            "description": "Calendar month of the deliveries at the site.",
+            "example": "2026-12"
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE."
+          }
+        },
+        "required": [
+          "recipientCustomerId",
+          "siteId",
+          "month",
+          "fingerprint"
+        ]
+      },
+      "IssuedCollectiveInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "376.80"
+          }
+        },
+        "required": [
+          "id",
+          "invoice_number",
+          "date",
+          "due_date",
+          "total_gross"
+        ]
+      },
+      "ChangeCollectiveRecipientDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The billing-error credit note that released the deliveries."
+          },
+          "recipientCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The customer who gets the new invoice."
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "recipientCustomerId"
         ]
       },
       "WorkshopCheckoutOpenDraftDto": {

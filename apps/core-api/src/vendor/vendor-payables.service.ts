@@ -8,7 +8,12 @@ import {
   NOT_REVERSED_WHERE,
   openAmount,
 } from '../purchase/purchase-invoice-payment.helpers.js';
+import {
+  purchaseLegalEntityWhere,
+  resolveAuthorizedPurchaseScope,
+} from '../purchase/purchase-legal-entity-scope.js';
 import { remainingCredit } from '../purchase/vendor-credit-note.helpers.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import {
   vendorInvoiceFilterWhere,
   type VendorInvoiceFilters,
@@ -115,12 +120,25 @@ function toPayables(totals: Totals | undefined, credit = new Decimal(0)) {
   };
 }
 
+type CompanyWhere = ReturnType<typeof purchaseLegalEntityWhere>;
+
 @Injectable()
 export class VendorPayablesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
+
+  /** Bills and credits of the caller's companies, plus those without a company (S8). */
+  private async companyWhere(tenantId: string) {
+    const { authorizedLegalEntityIds } = await resolveAuthorizedPurchaseScope(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+    );
+    return purchaseLegalEntityWhere(authorizedLegalEntityIds);
+  }
 
   /** Tenant id of the request, after proving the vendor belongs to that tenant. */
   private async tenantIdOfVendor(vendorId: string): Promise<string> {
@@ -133,13 +151,18 @@ export class VendorPayablesService {
     return tenantId;
   }
 
-  private postedBills(tenantId: string, vendorId?: string) {
+  private postedBills(
+    tenantId: string,
+    company: CompanyWhere,
+    vendorId?: string,
+  ) {
     return this.prisma.purchaseInvoice.findMany({
       where: {
         tenant_id: tenantId,
         status: 'POSTED',
         ...NOT_REVERSED_WHERE,
         ...(vendorId ? { vendor_id: vendorId } : {}),
+        ...company,
       },
       select: {
         vendor_id: true,
@@ -154,11 +177,16 @@ export class VendorPayablesService {
     });
   }
 
-  private creditNotes(tenantId: string, vendorId?: string) {
+  private creditNotes(
+    tenantId: string,
+    company: CompanyWhere,
+    vendorId?: string,
+  ) {
     return this.prisma.vendorCreditNote.findMany({
       where: {
         tenant_id: tenantId,
         ...(vendorId ? { vendor_id: vendorId } : {}),
+        ...company,
       },
       select: {
         vendor_id: true,
@@ -174,9 +202,10 @@ export class VendorPayablesService {
   /** Open and overdue amount of one supplier over all of its posted bills, net of its credit. */
   async forVendor(vendorId: string, now = new Date()) {
     const tenantId = await this.tenantIdOfVendor(vendorId);
+    const company = await this.companyWhere(tenantId);
     const [rows, credits] = await Promise.all([
-      this.postedBills(tenantId, vendorId),
-      this.creditNotes(tenantId, vendorId),
+      this.postedBills(tenantId, company, vendorId),
+      this.creditNotes(tenantId, company, vendorId),
     ]);
     return toPayables(
       sumPayablesByVendor(rows, now).get(vendorId),
@@ -187,9 +216,10 @@ export class VendorPayablesService {
   /** One row per supplier with an open amount or an open credit, for the supplier list columns. */
   async byVendor(now = new Date()) {
     const tenantId = await this.tenantContext.getTenantId();
+    const company = await this.companyWhere(tenantId);
     const [rows, credits] = await Promise.all([
-      this.postedBills(tenantId),
-      this.creditNotes(tenantId),
+      this.postedBills(tenantId, company),
+      this.creditNotes(tenantId, company),
     ]);
     const totals = sumPayablesByVendor(rows, now);
     const credit = sumCreditByVendor(credits);
@@ -225,6 +255,7 @@ export class VendorPayablesService {
       vendor_id: vendorId,
       ...(query.openOnly ? { status: 'POSTED', ...NOT_REVERSED_WHERE } : {}),
       ...vendorInvoiceFilterWhere(query),
+      ...(await this.companyWhere(tenantId)),
     };
     const [rows, total, booked] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({

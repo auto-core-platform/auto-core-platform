@@ -20,6 +20,14 @@ export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; s
 export const invoiceKeys = {
     all: ['invoices'] as const,
     detail: (id: string) => [...invoiceKeys.all, id] as const,
+    billableOrders: () => [...invoiceKeys.all, 'billable-orders'] as const,
+    /** Below the billable orders, so whatever reloads them reloads these rows too. */
+    unbilledDeliveries: (page: number) => [...invoiceKeys.billableOrders(), 'deliveries', page] as const,
+    collectivePreview: (selection: { recipientCustomerId: string; siteId: string; month: string } | null) =>
+        [...invoiceKeys.all, 'collective-preview', selection] as const,
+    /** Not in INVOICE_LIST_QUERY_SEGMENTS: the events of an own run would reload the page after every invoice. */
+    collectiveOverview: (selection: { legalEntityId: string; month: string; page: number } | null) =>
+        [...invoiceKeys.all, 'collective-overview', selection] as const,
     cursorList: (params: InvoiceCursorParams) => [...invoiceKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InvoiceCursorFilters) => [...invoiceKeys.all, 'capped-count', filters] as const,
     orderCostBearers: (orderId: string, signature: string) =>

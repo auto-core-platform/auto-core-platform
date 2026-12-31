@@ -1,5 +1,15 @@
 import { CostBearer, Prisma } from '@prisma/client';
-import { loadEInvoiceFacts } from './e-invoice-facts.js';
+import { einvoiceProfiles } from '../finance/einvoice/einvoice-profile.registry.js';
+import {
+  caseThreeLines,
+  invoiceInput,
+} from '../finance/einvoice/einvoice-standard-invoice.spec.support.js';
+import { buildEInvoiceCandidate } from './e-invoice-candidate.js';
+import {
+  frozenUnitsOf,
+  loadCorrectionFacts,
+  loadEInvoiceFacts,
+} from './e-invoice-facts.js';
 
 function buildTx(order: object | null, override: object | null = null) {
   return {
@@ -94,5 +104,63 @@ describe('e-invoice unit of a labor line (AUT-4352)', () => {
       fixed: { unit: 'pcs' },
       timed: { unit: 'h' },
     });
+  });
+});
+
+describe('e-invoice facts of a collective invoice (AUT-4542)', () => {
+  const [, xrechnung] = einvoiceProfiles;
+  const input = () => invoiceInput(xrechnung, { lines: caseThreeLines });
+  const units = {
+    'line-1': { unit: 'pcs' },
+    'line-2': { unit: 'pcs' },
+    'line-3': { unit: 'pcs' },
+  };
+
+  it('takes the units from the snapshot and leaves out a line without one', () => {
+    const { snapshot } = input();
+    expect(frozenUnitsOf(snapshot)).toEqual(units);
+    delete snapshot.items[1].unit;
+    expect(frozenUnitsOf(snapshot)).toEqual({
+      'line-1': { unit: 'pcs' },
+      'line-3': { unit: 'pcs' },
+    });
+    expect(frozenUnitsOf(invoiceInput(xrechnung).snapshot)).toBeUndefined();
+  });
+
+  it('credits an original that was issued as a PDF with its frozen units', async () => {
+    const tx = buildTx({});
+    const load = (original: Parameters<typeof loadCorrectionFacts>[4]) =>
+      loadCorrectionFacts(tx, 'tenant-1', 'entity-1', invoice, original);
+
+    expect((await load(input().snapshot)).lineUnits).toEqual(units);
+    expect(tx.invoiceItem.findMany).not.toHaveBeenCalled();
+    await load(invoiceInput(xrechnung).snapshot);
+    expect(tx.invoiceItem.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('names the missing buyer reference in the refusal', () => {
+    const { snapshot, facts } = input();
+    expect(() =>
+      buildEInvoiceCandidate(
+        {
+          tenantId: 'tenant-1',
+          siteId: 'site-1',
+          legalEntityId: 'entity-1',
+          sourceId: 'source-1',
+          draftVersion: '1',
+          profile: xrechnung,
+          snapshot,
+          facts: { ...facts, buyerReference: null },
+        },
+        'PREVIEW',
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'E_INVOICE_FACTS_INCOMPLETE',
+          missingFields: ['buyer_reference'],
+        }),
+      }),
+    );
   });
 });

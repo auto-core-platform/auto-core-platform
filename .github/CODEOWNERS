@@ -4,6 +4,7 @@
 /.github/scripts/ @vandean25
 /.github/CODEOWNERS @vandean25
 /apps/core-api/eslint.config.mjs @vandean25
+/apps/core-api/eslint.fast.config.mjs @vandean25
 /apps/core-web/eslint*.js @vandean25
 
 # Finance, invoices and credit notes (backend and frontend).
@@ -46,4 +47,5 @@
 /tools/spec-quality-baseline.json @vandean25
 /apps/core-web/src/features/**/*.baseline.json @vandean25
 /tools/check-*.mjs @vandean25
+/tools/checks/ @vandean25
 /tools/*-lib.mjs @vandean25

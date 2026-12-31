@@ -9,6 +9,10 @@ import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../../finance/receivables/invoice-balance.js';
+import {
+  OPEN_DELIVERY_LINE_SELECT,
+  openTotals,
+} from '../../sales/delivery/sales-delivery-open.js';
 import { salesOrderTotals } from '../../sales/helpers/sales-order-invoice.helpers.js';
 import {
   buildWorkshopEstimateLines,
@@ -26,10 +30,12 @@ const ISSUED_INVOICES: InvoiceStatus[] = [
   InvoiceStatus.PAID,
 ];
 
+/** A delivered order (AUT-4530) stays in the used amount until its invoice is issued. */
 const CONFIRMED_SALES_ORDERS: SalesOrderStatus[] = [
   SalesOrderStatus.CONFIRMED,
   SalesOrderStatus.IN_PROGRESS,
   SalesOrderStatus.COMPLETED,
+  SalesOrderStatus.DELIVERED,
 ];
 
 /** A booked appointment (SCHEDULED) is not yet an order the customer owes money for. */
@@ -85,17 +91,22 @@ async function openSalesOrders(
       ],
     },
     select: {
+      status: true,
       items: true,
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
+      delivery: { select: { lines: { select: OPEN_DELIVERY_LINE_SELECT } } },
     },
   });
   return orders.reduce(
     (sum, order) =>
       sum.plus(
-        salesOrderTotals(
-          order.items,
-          order.loaner_fee_booking?.fee_unit_price_cents,
-        ).totalGross,
+        // Goods returned before billing are no longer owed (AUT-4534).
+        order.status === SalesOrderStatus.DELIVERED && order.delivery
+          ? openTotals(order.delivery.lines).gross
+          : salesOrderTotals(
+              order.items,
+              order.loaner_fee_booking?.fee_unit_price_cents,
+            ).totalGross,
       ),
     new Prisma.Decimal(0),
   );
@@ -139,8 +150,7 @@ async function openWorkshopOrders(
 
 /**
  * AUT-4520: the one place the used amount of a credit limit is calculated, gross and over all sites of the
- * company: open invoices plus confirmed orders not yet invoiced, of the payer. AUT-4538 adds "delivered and not
- * invoiced" here.
+ * company: open invoices plus confirmed or delivered orders not yet invoiced, of the payer.
  */
 export async function loadCreditUsedAmount(
   db: Prisma.TransactionClient,

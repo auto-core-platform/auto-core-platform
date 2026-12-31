@@ -3,7 +3,12 @@ import {
   statementBookingPeriod,
   toImportWarnings,
 } from './bank-import-screening.js';
-import { BadRequestException, Logger, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   bankStatementAccountMissing,
   bankStatementAmbiguousAccount,
@@ -33,6 +38,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
 import { assertBankReconciliationRole } from './bank-access.js';
+import { loadBankAccess } from './bank-matching.query.js';
 import { BankPayableService } from './bank-payable.service.js';
 import {
   BANK_USER_NAME_SELECT,
@@ -534,6 +540,14 @@ export class BankReconciliationService {
     const parsed = this.parseStatementFile(file.buffer);
     const { legalEntityId, receivingIban, statementId } =
       await this.resolveStatementOwnership(tenantId, parsed.statements);
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    if (!access.legalEntityIds.includes(legalEntityId)) {
+      throw new NotFoundException();
+    }
 
     const allEntries = parsed.statements.flatMap((s) => s.entries);
     const creditEntries = allEntries.filter((e) => e.isCredit).length;
@@ -661,6 +675,7 @@ export class BankReconciliationService {
                 : null,
             },
       ),
+      scope.legalEntityId,
     );
 
     if (newEntries.length > 0) {
@@ -707,13 +722,24 @@ export class BankReconciliationService {
       query.match && query.status === BankTransactionStatus.UNMATCHED
         ? { id: { in: await this.matchOverview.idsOf(query) } }
         : {};
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const remainders = await loadSearchRemainders(
       this.prisma,
       tenantId,
       query.q,
     );
     const baseWhere = {
-      ...bankListWhere(tenantId, query, statusWhere, remainders),
+      ...bankListWhere(
+        tenantId,
+        query,
+        statusWhere,
+        remainders,
+        access.legalEntityIds,
+      ),
       ...matchWhere,
       ...directionWhere(query.direction),
     };
@@ -751,13 +777,24 @@ export class BankReconciliationService {
   ): Promise<BankTransactionSummaryDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const remainders = await loadSearchRemainders(
       this.prisma,
       tenantId,
       query.q,
     );
     const listWhere = (statusWhere: Record<string, unknown>) =>
-      bankListWhere(tenantId, query, statusWhere, remainders);
+      bankListWhere(
+        tenantId,
+        query,
+        statusWhere,
+        remainders,
+        access.legalEntityIds,
+      );
     const openStatus = bankStatusWhere(
       { status: BankTransactionStatus.UNMATCHED },
       true,

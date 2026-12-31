@@ -325,15 +325,33 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   references?: InvoiceLineReferences;
 };
 
+/** The invoice fields a snapshot is built from. The rest is optional: a collective invoice has no stored row yet. */
+type SnapshotInvoiceInput = Pick<
+  Invoice,
+  | 'tax_mode'
+  | 'total_gross'
+  | 'global_discount_type'
+  | 'global_discount_value'
+  | 'global_discount_target_gross'
+  | 'date'
+  | 'due_date'
+  | 'supply_date_from'
+  | 'supply_date_to'
+  | 'notes'
+  | 'show_parts_discount'
+> &
+  Partial<Invoice> & {
+    items: (Pick<InvoiceItem, 'id' | 'warranty_claim_id'> &
+      Partial<InvoiceItem>)[];
+    customer: Customer;
+    vehicle: Vehicle | null;
+  };
+
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;
   warrantyClaims?: InvoiceWarrantyClaim[];
   documentReferences?: InvoiceDocumentReferences;
-  invoice: Invoice & {
-    items: InvoiceItem[];
-    customer: Customer;
-    vehicle: Vehicle | null;
-  };
+  invoice: SnapshotInvoiceInput;
   seller: LegalEntity;
   siteId: string;
   legalEntityId: string;
@@ -377,9 +395,14 @@ export function convertGrossUnitPriceToNet(
 export function lineNetBeforeGlobalDiscount(
   line: Pick<
     InvoiceBilledLineInput,
-    'quantity' | 'unitPrice' | 'lineDiscountType' | 'lineDiscountValue'
+    | 'quantity'
+    | 'unitPrice'
+    | 'lineDiscountType'
+    | 'lineDiscountValue'
+    | 'fixedNet'
   >,
 ): Prisma.Decimal {
+  if (line.fixedNet) return line.fixedNet;
   const grossLine = line.quantity.mul(line.unitPrice);
   if (!line.lineDiscountType || line.lineDiscountValue === null) {
     return grossLine;
@@ -410,6 +433,8 @@ export type InvoiceBilledLineInput = {
   coreValueNet?: Prisma.Decimal | null;
   /** AUT-3338: a down payment deduction is not discounted. */
   discountExempt?: boolean;
+  /** AUT-4537: net frozen at the handover of a delivery; replaces quantity x price less discount. */
+  fixedNet?: Prisma.Decimal;
 };
 
 export type InvoiceBilledLineAmounts = {
@@ -552,6 +577,7 @@ export function computeStandardInvoiceBilledLineAmounts(
       lineDiscountType: line.lineDiscountType,
       lineDiscountValue: line.lineDiscountValue,
       discountExempt: line.discountExempt,
+      fixedNet: line.fixedNet,
       revenueGroupName: null,
       accountingAllocation: {
         profileCode: null,

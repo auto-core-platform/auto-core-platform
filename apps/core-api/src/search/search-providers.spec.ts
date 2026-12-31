@@ -3016,6 +3016,42 @@ describe('VehicleNoticeSearchProvider (AUT-1798)', () => {
   });
 });
 
+describe('bills of other companies (S8)', () => {
+  it.each([
+    ['a number', 'ER-2026-1'],
+    ['an id', '3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b'],
+  ])(
+    'limits the search by %s to the companies of the caller',
+    async (_c, q) => {
+      const { prisma, calls } = createPrismaMock();
+      await provider(createSearchProviders(prisma), 'purchase_invoice').search(
+        ctx(q),
+      );
+
+      expect(calls.length).toBeGreaterThan(0);
+      for (const { args } of calls) {
+        expect(args.where).toMatchObject({
+          tenant_id: 'tenant-a',
+          AND: [
+            expect.anything(),
+            {
+              OR: [
+                { legal_entity_id: null },
+                {
+                  legal_entity: {
+                    tenant_id: 'tenant-a',
+                    sites: { some: { id: { in: ['site-a', 'site-b'] } } },
+                  },
+                },
+              ],
+            },
+          ],
+        });
+      }
+    },
+  );
+});
+
 describe('document numbers without prefix (AUT-2679)', () => {
   // [type, number column, own prefix]
   const NUMBER_TYPES: ReadonlyArray<[SearchResultType, string, string]> = [
@@ -3203,11 +3239,7 @@ describe('search roles follow list read access (AUT-2941)', () => {
   });
 
   it('keeps record types without a list read right hidden from ACCOUNTING and DEMO where the list denies them', () => {
-    for (const type of [
-      'vehicle',
-      'part',
-      'appointment',
-    ] as const) {
+    for (const type of ['vehicle', 'part', 'appointment'] as const) {
       expect(provider(providers, type).allowedRoles).not.toContain(
         'ACCOUNTING',
       );

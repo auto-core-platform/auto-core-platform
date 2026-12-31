@@ -17,3 +17,5 @@ export const SITE_ROOT = ['sites'] as const
 export const CREDIT_NOTES_ROOT = ['credit-notes'] as const
 export const DOWN_PAYMENTS_ROOT = ['down-payments'] as const
 export const INVOICES_ROOT = ['invoices'] as const
+/** AUT-4541: refreshed when a credit note opens or closes the deliveries of a collective invoice. */
+export const SALES_ORDERS_ROOT = ['sales-orders'] as const

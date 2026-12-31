@@ -72,6 +72,9 @@ infra/**/.terraform/
 # Fallow cache
 .fallow/
 
+# Measurements of local checks
+.checks/
+
 # Jest cache
 apps/core-api/.jest-cache/
 apps/core-api/.typst/

@@ -3,6 +3,7 @@ import { AttendanceEventType as T } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { WorkshopLaborEntryService } from './workshop-labor-entry.service.js';
 
 const entry = {
@@ -67,6 +68,12 @@ describe('WorkshopLaborEntryService (AUT-3001)', () => {
           provide: TenantContextService,
           useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
         },
+        {
+          provide: SiteContextService,
+          useValue: {
+            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+          },
+        },
       ],
     }).compile();
     service = module.get(WorkshopLaborEntryService);
@@ -81,6 +88,7 @@ describe('WorkshopLaborEntryService (AUT-3001)', () => {
           id: 'task-1',
           tenant_id: 'tenant-1',
           workshop_order_id: 'order-1',
+          workshop_order: { site_id: { in: ['site-1'] } },
         },
       }),
     );

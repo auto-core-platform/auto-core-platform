@@ -7,7 +7,7 @@ import type { SalesOrder } from '@/api/types'
 import { accessForRole } from '@/access/test-access'
 import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { createSalesOrderCheckoutAction, createSalesOrderHandOverAction } from '@/features/actions/sales-order-row-actions'
 import { i18n } from '@/lib/i18n'
 import { deSales } from '@/test/de-sales'
 import { CreditLimitDialog } from './CreditLimitDialog'
@@ -53,7 +53,15 @@ const checkoutStep = (reason: string | null = null): SalesOrderCheckoutStep => (
   access: accessForRole('ADMIN'),
 })
 
-type Situation = Partial<Omit<SalesOrderBarActions, 'checkout'>> & {
+const runHandOver = vi.fn()
+const handOverStep = (record: SalesOrder) => ({
+  opening: false, opened: null, close: vi.fn(), record,
+  action: createSalesOrderHandOverAction(i18n.getFixedT('de', 'sales')),
+  context: { run: runHandOver },
+  access: accessForRole('ADMIN'),
+})
+
+type Situation = Partial<Omit<SalesOrderBarActions, 'checkout' | 'handOver'>> & {
   checkout?: SalesOrderCheckoutStep
   outstanding?: Outstanding
   totals?: SalesOrderTotals
@@ -71,6 +79,7 @@ function Page({ value, situation, children }: { value: SalesOrder; situation: Si
     onCreateInvoice: vi.fn(), onOrderParts, onConfirmAndOrder: vi.fn(),
     ...rest,
     checkout,
+    handOver: handOverStep(value),
   }
   const mainAction = useSalesOrderMainAction(value, actions)
   const steps = useSalesOrderSteps(value, { ...actions, busy: false, advancing: false, editorBlocked: actions.linesBlock !== null, onCreatePartialInvoice })
@@ -111,7 +120,7 @@ const ORDER_PARTS = { next: { main: 'orderParts', beside: null, reason: null } }
 describe('bottom bar of the sales order (AUT-4741)', () => {
   beforeEach(() => {
     payments.rows = []
-    for (const mock of [onOrderParts, onCreatePartialInvoice, runCheckout, advance]) mock.mockReset()
+    for (const mock of [onOrderParts, onCreatePartialInvoice, runCheckout, runHandOver, advance]) mock.mockReset()
   })
   afterEach(() => {
     act(() => setCreditLimitWarning(null))
@@ -340,6 +349,18 @@ describe('bottom bar of the sales order (AUT-4741)', () => {
   ])('WHEN edits are still being saved THEN %s waits too', (_name, situation, quiet) => {
     show({ ...situation, pending: true })
     expect(bar().getByRole('button', { name: quiet })).toBeDisabled()
+  })
+
+  it('WHEN the handover is the step THEN its button starts it, and not while the lines are saved (AUT-4530)', () => {
+    const HAND_OVER = { next: { main: 'handOver', beside: null, reason: null } } as const
+    const offered = order({ handover_offered: true })
+    const { rerender } = show({ ...HAND_OVER, pending: true, linesBlock: 'saving' }, offered)
+    const button = () => bar().getByRole('button', { name: detail.handOver.action })
+    expect(button()).toBeDisabled()
+
+    rerender(tree(HAND_OVER, offered))
+    fireEvent.click(button())
+    expect(runHandOver).toHaveBeenCalledOnce()
   })
 
   it('WHEN only "Kassieren" is blocked THEN the bar says why and the invoice stays possible', () => {

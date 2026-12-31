@@ -113,6 +113,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
   ],
   exports: [
     PurchaseService,
+    PurchaseInvoiceService,
     PurchaseProposeDraftService,
     PurchaseReceiptService,
     VendorCreditNoteService,

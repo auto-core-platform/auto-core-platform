@@ -5,6 +5,7 @@ import { useSalesOrder } from '@/api/sales-orders'
 import type { Invoice } from '@/api/types'
 import { isSettleableStatus } from '@/components/finance/invoice-settlement-state'
 import type { PageFact } from '@/components/page/RecordPage'
+import { isCollectiveInvoice } from '@/features/actions/invoice-actions'
 import { formatMakeModel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort } from '@/lib/format'
@@ -49,6 +50,17 @@ function useOriginOrder(invoice: Invoice, workshopOrderNumber: string | undefine
   return { ...fact, value: workshopOrderNumber ?? invoice.workshop_order?.order_number ?? '–', to: at(APP_ROUTE_PATHS.workshopOrderDetail, invoice.workshop_order_id) }
 }
 
+/** A collective invoice has many orders: they stand with their deliveries in the lines (AUT-4537). */
+function useCollectiveFact(invoice: Invoice): PageFact | null {
+  const { t } = useTranslation('sales')
+  if (!isCollectiveInvoice(invoice)) return null
+  return {
+    id: 'collective',
+    label: t('invoices.collective.title'),
+    value: t('invoices.list.delivered.deliveries', { count: invoice.collective_deliveries?.length ?? 0 }),
+  }
+}
+
 function DueDate({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
   // AUT-3315: a draft has no invoice date yet, and only a hand-set due date is final.
@@ -61,6 +73,7 @@ export function useInvoiceFacts(invoice: Invoice, workshopOrderNumber: string | 
   const { t } = useTranslation('sales')
   const access = useAccess()
   const order = useOriginOrder(invoice, workshopOrderNumber)
+  const collective = useCollectiveFact(invoice)
   const { vehicle } = invoice
   const isOpen = isSettleableStatus(invoice.status) && Number(invoice.outstanding_amount ?? 0) > 0
   return [
@@ -82,6 +95,7 @@ export function useInvoiceFacts(invoice: Invoice, workshopOrderNumber: string | 
         }
       : null,
     order,
+    collective,
     { id: 'due', label: t('invoices.detail.dueDate'), value: <DueDate invoice={invoice} />, important: isOpen },
   ]
 }

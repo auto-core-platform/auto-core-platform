@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
-import type { SupplierEInvoiceFinding } from './supplier-e-invoice-rules.js';
 import { XML_MEDIA_TYPE } from './supplier-e-invoice-archive.js';
+import {
+  type EInvoiceRelations,
+  findingsOf,
+} from './supplier-e-invoice-relations.js';
 import type { SupplierEInvoiceReceiptDto } from './supplier-e-invoice.dto.js';
 
 export const RECEIPT_INCLUDE = {
@@ -17,6 +20,7 @@ export type ReceiptWithEvidence = Prisma.SupplierEInvoiceReceiptGetPayload<{
 /** The answer of the API. Bucket, key and generation never leave the server. */
 export function toReceiptView(
   receipt: ReceiptWithEvidence,
+  relations: EInvoiceRelations,
 ): SupplierEInvoiceReceiptDto {
   return {
     id: receipt.id,
@@ -34,9 +38,19 @@ export function toReceiptView(
     profileCode: receipt.profile_code,
     profileVersion: receipt.profile_version,
     facts: facts(receipt),
-    // Written only by the check service, in this shape.
-    findings: receipt.findings as unknown as SupplierEInvoiceFinding[],
+    findings: findingsOf(receipt),
     validations: receipt.validations.map(validation),
+    purchaseInvoiceId: relations.activeBillId,
+    hasContent: receipt.content !== null,
+    vendorSuggestion: relations.sellers.suggestion,
+    suggestedVendorId: relations.sellers.suggestedVendorId,
+    sellerMismatch: relations.sellerMismatch,
+    bankMismatch: relations.bankMismatch,
+    prepaidAmount: relations.prepaidAmount,
+    payableAmount: relations.payableAmount,
+    existingBill: relations.existingBill,
+    draftConfirmations: relations.draftConfirmations,
+    attachConfirmations: relations.attachConfirmations,
   };
 }
 

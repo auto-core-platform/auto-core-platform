@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing), slice 4 (preview, issue and PDF for one customer and month), slice 5 (month-end screen for all customers of a company), slice 6 (credit note, new billing after a billing error, reversal and the invoice readers) and slice 9 (structured e-invoice) implemented, flag off; slice 9 is not proven for 1,000 lines on the production validator"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -159,6 +159,12 @@ A tab in "Abzurechnen", with customer, site, month, number of deliveries, net, g
 
 For an early invoice accounting opens the same screen for the current month. It then contains the deliveries up to today.
 
+Rules of the screen (AUT-4540):
+
+- It covers only the sites the user can access, and it is paged. Every page can be reached.
+- The value for returns is the net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is `CANCELLED` and is not shown.
+- A customer who is blocked for invoicing cannot be part of a run of several rows. The owner opens the row and issues it alone, with a reason.
+
 ### Invoice layout
 
 Lines are grouped under "Lieferschein LS-2026-000123 vom 03.12.2026". Each line shows part number, text, quantity, price, discount, net and VAT rate. Returned pieces are not shown; only the open quantity counts.
@@ -170,7 +176,7 @@ Lines are grouped under "Lieferschein LS-2026-000123 vom 03.12.2026". Each line 
 3. The partial unique index is the last protection in the database.
 4. The idempotency key returns the first invoice after a repeated click.
 
-One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the fleet spec. A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows.
+One invoice can hold at most 250 deliveries and 1,000 lines. The fleet spec names 500 and 5,000, but a PDF of that size takes longer than the 15 seconds of the renderer (measured in [ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md)). A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows. A delivery is never divided. One issue holds the finance lock of the tenant, and other invoices wait at most 5 seconds for it. The whole request for the largest invoice took 1.8 seconds in CI; an e2e test fails above 10 seconds.
 
 ## Roles
 
@@ -188,7 +194,7 @@ Two new operations are needed: one for this customer field (`customer.collective
 | Case | Behaviour |
 |---|---|
 | Delivery on the last evening of the month | The calendar day of the site counts, not UTC. |
-| Delivery of an old month is found later | Own invoice for the old month with today's invoice date. The screen warns that VAT may belong to the old month. |
+| Delivery of an old month is found later | Own invoice for the old month with today's invoice date. The screen warns that VAT may belong to the old month. Austria: when the billed month is before the month that precedes the invoice. Germany: when it is before the month of the invoice. See [VAT period](#law). |
 | VAT rate changes on the first day of a month | Two invoices, because each covers one month. |
 | VAT rate changes within a month | One invoice with one total per VAT rate. The rate of the delivery day counts. |
 | Price or discount changes after handover | No effect on existing deliveries. |
@@ -200,10 +206,12 @@ Two new operations are needed: one for this customer field (`customer.collective
 | Customer is blocked for invoicing or completely | Handover is refused. Only an owner can override with a reason, as today. Existing deliveries stay in the list. Issuing their invoice needs the same override. |
 | Customer has another invoice recipient | The recipient is fixed at handover. The preview groups by recipient and shows who collected the goods. |
 | Two sites deliver to one customer | Two invoices. |
-| Invoice was issued with a wrong recipient | Credit note over the **whole remaining amount** as a billing error. In the same transaction the lines become billable again, without quantities already credited for returned goods. The user chooses the correct recipient for these deliveries; old and new go to the audit log. A credit note for returned goods never opens a line. |
+| Invoice was issued with a wrong recipient | Credit note over the **whole remaining amount** as a billing error. In the same transaction the lines become billable again, without quantities already credited for returned goods. The user chooses the correct recipient on the page of the credit note, for all deliveries it released and that are not billed again; old and new go to the audit log. A credit note for returned goods never opens a line. |
+| Price reduction after billing | A credit note with the first choice, "goods returned or price reduction". It opens no line. After a later billing error the new invoice bills the full frozen price, so the reduction must be granted again. |
 | Stock return on a credit note for a billing error | Refused, because the goods stay with the customer: `409 CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER`. The page does not offer it. |
 | A credit note for a billing error is reversed | If one of its lines is billed again: `409 CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED`. If one of its lines was returned in the meantime: `409 CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED`, because the old invoice would contain goods that came back. Otherwise the lines belong to the old invoice again and the orders are `INVOICED`, in the same transaction. |
 | A credit note for returned goods is reversed after a billing-error credit note on the same invoice | Refused while the billing-error credit note is valid: `409 CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS`. Otherwise the old invoice and the new billing would contain the same goods. |
+| A credit note for returned goods is reversed after the goods were booked into stock | Refused for a collective invoice: `409 CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED`. The goods would be in stock and on a valid invoice. |
 | Two customer records are merged | Unbilled deliveries move to the remaining customer, also where the merged one is the recipient. Issued invoices keep their snapshot. The remaining customer keeps its own setting. |
 | Handover in a locked period | Refused, as for other stock bookings with a fiscal effect. |
 | Reverse charge, export or intra-community supply | Not in the first version. ACP offers the normal invoice. |
@@ -231,9 +239,20 @@ Own research, sources read on 2026-12-25. **Not reviewed by a tax adviser.**
 
 **Germany, e-invoice.** Paper or another electronic format is allowed until 31 December 2026 for supplies of 2025 and 2026. For supplies of 2027 it is allowed until 31 December 2027 only if the issuer's turnover of the previous year was at most EUR 800,000. With the recipient's consent, invoices for supplies of 2027 may also be sent by EDI until that day ([§ 27 (38) UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Read literally, an invoice sent in January 2027 for December 2026 is no longer covered by the first exception.
 
-A trade publication reports that the German finance ministry, in its letter of 15 October 2026, wants quantity and time of supply in the structured part of an e-invoice, and that a reference to a delivery note is enough only for other invoices ([Neufang Akademie](https://online.neufang-akademie.de/download/artikel/7891)). The letter itself was **not read**. ACP therefore writes the delivery date and quantity into **each XML line**. The delivery note number goes into the line text or note, because Peppol BIS allows only one delivery note reference per invoice ([Peppol BIS 3.0](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-DespatchDocumentReference/)).
+A trade publication reports that the German finance ministry, in its letter of 15 October 2026, wants quantity and time of supply in the structured part of an e-invoice, and that a reference to a delivery note is enough only for other invoices ([Neufang Akademie](https://online.neufang-akademie.de/download/artikel/7891)). The letter itself was **not read**. ACP therefore writes the delivery date (BG-26, start and end are the same day) and the quantity into **each XML line**. The delivery note number goes into the line note (BT-127), because Peppol BIS allows only one delivery note reference per invoice ([Peppol BIS 3.0](https://docs.peppol.eu/poacc/billing/3.0/syntax/ubl-invoice/cac-DespatchDocumentReference/)).
 
-If a structured e-invoice is required and ACP cannot create it for this origin, issuing is blocked before a number is used.
+If a structured e-invoice is required and ACP cannot create it, issuing is blocked before a number is used. The preview and the month-end screen already show missing data and lines that cannot be written. The official rules run only when the invoice is issued.
+
+| Point | Rule (AUT-4542) |
+|---|---|
+| Seller and VAT rates | Only a German seller with 19 % or 7 %. Every other rate is refused, also the 16 % of case 14. |
+| Units | A unit without a code for e-invoices, for example `m` or `set`, is refused. The preview names the line. |
+| Labour | The quantity is hours. The line gets the unit hour, which is also printed on the PDF, in Austria too. |
+| Fee line without an article | It has no unit, so it blocks the whole monthly invoice. This must be decided before use in Germany. |
+| Recipient data | Buyer reference, electronic address and format come only from the stored data of the invoice recipient. ACP writes no purchase order number (BT-13). |
+| Credit note | It is a structured credit note (381). XML and PDF show the delivery notes of the credited lines. Its reversal is not available (`CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED`). |
+
+**Condition before use in Germany.** The check of an invoice with 1,000 lines must be measured on the production validator and stay clearly below its limit of 2.5 seconds. A check that takes longer answers `503`, restarts the validator that all e-invoices share, and fails again every time. If the time is close to the limit, first raise it in the service (`VALIDATION_TIMEOUT_MS` in `infra/einvoice-validator`) and in ACP (`EINVOICE_VALIDATOR_DEADLINE_MS`). Until this is measured, slice 9 is not proven for 1,000 lines. The measurement belongs to gate G1 in the [validator README](../../../../apps/core-api/einvoice-validator/README.md).
 
 ## Relation to the Workshop Collective Invoice
 
@@ -265,8 +284,10 @@ Each slice can be merged alone. The platform flag for this feature stays off unt
 | 8 | Credit limit, rule "only auf Rechnung", month-end checklist | 2, AUT-4520, AUT-370 |
 | 9 | Structured e-invoice for this origin | 4 and the structured invoice writer of [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md); needed before use in Germany |
 
-- The credit limit warning and the rule "only auf Rechnung" come with slice 8. Handover works without them until then.
-- The feature is not switched on for a German company before slices 7 and 9 are done.
+- The credit limit warning at the handover and the rule "only auf Rechnung" come with slice 8. Handover works without them until then. A delivered order already counts in the used amount since slice 2.
+- The stock bookings of a handover carry the delivery number, not the invoice number. The gross profit report therefore finds the cost of a collective invoice over its delivery lines (`gross-profit.delivery-cost.ts`).
+- The list of unbilled deliveries loads only when the tab is open, in pages of at most 50 groups (AUT-4540).
+- The feature is not switched on for a German company before slices 7 and 9 are done and the [validator time](#law) is measured.
 - Slice 9 gets its own issue. AUT-4297 covers the workshop collective invoice and requires AUT-652.
 
 ## Acceptance Cases
@@ -283,7 +304,7 @@ Deliveries in December 2026:
 
 1. **Default:** a new customer has the setting off. An order is finalized as today, with stock booked out by the invoice.
 2. **Handover:** 10 filters are in stock. After LS 1 there are 6. No invoice and no open item exist. The delivery note shows no price.
-3. **Month end:** the invoice shows LS 1 to LS 3 with date and lines: net 314.00, VAT 62.80, gross 376.80. Stock does not change.
+3. **Month end:** the invoice shows LS 1 to LS 3 with date and lines: net 314.00, VAT 62.80, gross 376.80. Stock does not change. For a German seller at 19 % the same goods give net 314.00, VAT 59.66, gross 373.66, and the structured e-invoice passes the official rules.
 4. **Return before billing:** one brake disc comes back. Net 242.00, VAT 48.40, gross 290.40. The disc returns at its original cost.
 5. **Return after billing:** the battery comes back after case 3. Credit note: net 120.00, VAT 24.00, gross 144.00. The delivery line is not billable again.
 6. **Rounding:** three deliveries of net 0.33 give net 0.99, VAT 0.20, gross 1.19. VAT per line would wrongly give 0.21.
@@ -294,7 +315,7 @@ Deliveries in December 2026:
 11. **Repeated click:** the same idempotency key returns the same delivery or invoice. Stock is booked once.
 12. **Early invoice:** on 15 December accounting opens the month-end screen for December. It contains LS 1 and LS 2: net 194.00, VAT 38.80, gross 232.80. At month end only LS 3 is left: 120.00, 24.00, 144.00.
 13. **Month boundary:** a delivery on 31 December at 23:30 local time belongs to December. One at 00:10 belongs to January.
-14. **Rate change within a month (Germany, invented example):** net 100.00 at 19 % and net 100.00 at 16 % in one month give VAT 19.00 and 16.00, gross 235.00.
+14. **Rate change within a month (Germany, invented example):** net 100.00 at 19 % and net 100.00 at 16 % in one month give VAT 19.00 and 16.00, gross 235.00. A structured e-invoice with the rate of 16 % is refused.
 15. **Two sites:** deliveries from site A and site B give two invoices.
 16. **Setting off:** the setting is switched off on 12 December. LS 1 and LS 2 stay in the list and can be billed.
 17. **Block:** W is blocked for invoicing. A seller cannot hand over goods. An owner can, with a reason. The reason is in the audit log.
@@ -305,7 +326,7 @@ Deliveries in December 2026:
 22. **Export (Germany):** deliveries of December, invoice dated 4 January. The export carries the period of supply December.
 23. **Part of the run fails:** three rows are issued and the second has an incomplete address. Rows 1 and 3 get an invoice. Row 2 gets no number and shows the reason.
 24. **Billing error after a return:** after case 5 the rest of the invoice is credited as a billing error: net 194.00, VAT 38.80, gross 232.80. Only LS 1 and LS 2 are billable again. The order of LS 3 stays `INVOICED`. A stock return on this credit note is refused.
-25. **Reversal:** the credit note of case 19 is reversed before new billing: the lines belong to the old invoice again. After new billing the reversal gives `409 CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED`.
+25. **Reversal:** the credit note of case 19 is reversed before new billing: the lines belong to the old invoice again. After new billing the reversal gives `409 CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED`. This case is not available for a structured credit note.
 26. **Order with a draft invoice:** handover is refused with `SALES_ORDER_HAS_INVOICE`. Stock is unchanged.
 27. **Two partial returns:** of 4 filters 1 comes back and later 1 more. Open net is 25.00. The parts turnover report counts the cost of 2 filters.
 28. **Reversal in the wrong order:** after case 24 the credit note of case 5 is reversed. This gives `409 CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS`. Nothing changes.

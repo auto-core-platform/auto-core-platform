@@ -185,3 +185,31 @@ describe('InventoryLedgerCard purchase prices (AUT-3137)', () => {
     expect(screen.getAllByText(/25,00/).length).toBeGreaterThan(0)
   })
 })
+
+describe('InventoryLedgerCard counter handover (AUT-4530)', () => {
+  const handover: InventoryTransaction = {
+    ...makeTransaction(1),
+    type: 'SALE_ISSUE',
+    quantity: '-1',
+    reference: { kind: 'SALES_DELIVERY', number: 'LS-2026-000001', document_id: 'so-1' },
+  }
+  const expectOrderLinks = () => {
+    const links = screen.getAllByRole('link', { name: 'Lieferschein LS-2026-000001' })
+    for (const link of links) expect(link).toHaveAttribute('href', '/sales-orders/so-1')
+  }
+
+  it('links the delivery note of a handover to its sales order', () => {
+    renderCard({ transactions: [handover] })
+    expectOrderLinks()
+    expect(screen.getAllByText('Verkaufsausgang')).toHaveLength(2)
+    expect(screen.queryByText(deInventory.ledger.saleReturn)).toBeNull()
+  })
+
+  it('names a return before billing in table and phone list, with the same link and no counter-booking (AUT-4534)', () => {
+    renderCard({ canManage: true, transactions: [{ ...handover, quantity: '1' }] })
+    expect(screen.getAllByText(deInventory.ledger.saleReturn)).toHaveLength(2)
+    expect(screen.queryByText('Verkaufsausgang')).toBeNull()
+    expectOrderLinks()
+    expect(screen.queryByRole('button', { name: deInventory.ledger.reverseAction })).toBeNull()
+  })
+})

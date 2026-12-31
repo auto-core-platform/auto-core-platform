@@ -12,7 +12,16 @@
   "scripts": {
     "build": "npm exec --workspace=core-api -- prisma generate && npm run build --workspaces --if-present",
     "test": "npm exec --workspace=core-api -- prisma generate && npm test --workspaces --if-present",
-    "lint": "npm exec --workspace=core-api -- prisma generate && npm run lint --workspaces --if-present",
+    "lint": "npm exec --workspace=core-api -- prisma generate && npm run lint --workspaces --if-present && npm run format:check",
+    "check": "node tools/checks/run-check.mjs",
+    "lint:fast": "node tools/checks/lint-changed.mjs",
+    "lint:changed": "node tools/checks/lint-changed.mjs --typed",
+    "verify:changed": "node tools/checks/verify-changed.mjs",
+    "health:guard": "node tools/checks/health-guard.mjs",
+    "health:audit": "node tools/checks/run-check.mjs fallow",
+    "format:check": "npm run format:check --workspace=core-api",
+    "check:baseline": "node tools/checks/measure-baseline.mjs",
+    "check:test": "node --test tools/checks/*.test.mjs",
     "tenant-restore:verify": "node tools/tenant-restore/verify-table-list.mjs && node --test tools/tenant-restore/tenant-schema.test.mjs tools/tenant-restore/restore-guards.test.mjs tools/tenant-restore/dump-validation.test.mjs tools/tenant-restore/recovery.test.mjs tools/release-rollback/check-rollback-compatibility.test.mjs",
     "docs:verify-mintignore": "node tools/verify-mintignore.mjs",
     "docs:verify-site": "node tools/verify-mintlify-site.mjs",
@@ -67,6 +76,7 @@
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@~7.1.2",
+    "fallow": "4.0.1",
     "js-yaml": "^4.3.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"

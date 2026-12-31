@@ -11,6 +11,8 @@ updates:
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Updated by hand together with the action, its `version` in build.yaml and .fallowrc.json (tools/checks/health.test.mjs).
+      - dependency-name: "fallow"
     groups:
       prisma-stack:
         patterns:
@@ -62,3 +64,6 @@ updates:
       time: "09:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 5
+    ignore:
+      # Updated by hand together with the npm package, see above.
+      - dependency-name: "fallow-rs/fallow"

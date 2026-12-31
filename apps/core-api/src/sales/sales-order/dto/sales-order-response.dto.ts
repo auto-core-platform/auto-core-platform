@@ -6,6 +6,7 @@ import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js
 import { CatalogItemResponseDto } from '../../../inventory/dto/inventory-response.dto.js';
 import { CustomerResponseDto } from '../../../customer/dto/customer-response.dto.js';
 import { CustomerVehicleReferenceDto } from '../../dto/customer-vehicle-reference.dto.js';
+import { SalesDeliveryDetailDto } from '../../delivery/dto/sales-delivery-detail.dto.js';
 
 export class SalesOrderInvoiceSummaryDto {
   @ApiProperty()
@@ -235,6 +236,21 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
     description: 'Follow-up orders with the quantities not delivered here.',
   })
   follow_ups?: SalesOrderLinkDto[];
+
+  @ApiProperty({
+    type: () => SalesDeliveryDetailDto,
+    required: false,
+    nullable: true,
+    description:
+      'The handover with its delivery note number, returns and open amounts; not part of list rows.',
+  })
+  delivery?: SalesDeliveryDetailDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'The order can be handed over for a collective invoice; only on the single order.',
+  })
+  handover_offered?: boolean;
 
   @ApiProperty()
   createdAt!: Date;

@@ -71,6 +71,12 @@ function formatReasonCell(transaction: InventoryTransaction): string | null {
   return transaction.note ? `${label} — ${transaction.note}` : label
 }
 
+/** AUT-4534: goods sold over the counter that came back before billing are a positive SALE_ISSUE. */
+function formatLedgerType(t: TFunction<'inventory'>, transaction: InventoryTransaction): string {
+  if (transaction.type === 'SALE_ISSUE' && Number(transaction.quantity) > 0) return t('ledger.saleReturn')
+  return formatInventoryTransactionType(transaction.type)
+}
+
 function formatBalanceAfter(
   transaction: InventoryTransaction,
   formatQuantity: (quantity: number, unit?: string | null) => string,
@@ -224,7 +230,7 @@ function InventoryLedgerMobileList({
             <div className="flex items-baseline justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-medium text-foreground">
-                  {formatInventoryTransactionType(transaction.type)}
+                  {formatLedgerType(t, transaction)}
                 </span>
                 <TransactionBadges transaction={transaction} />
               </div>
@@ -316,7 +322,7 @@ function InventoryLedgerTable({
                   </TableCell>
                   <TableCell className="max-w-28 whitespace-normal">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span>{formatInventoryTransactionType(transaction.type)}</span>
+                      <span>{formatLedgerType(t, transaction)}</span>
                       <TransactionBadges transaction={transaction} />
                     </div>
                   </TableCell>

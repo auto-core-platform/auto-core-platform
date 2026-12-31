@@ -7,7 +7,9 @@
  */
 import 'dotenv/config';
 import { createDecipheriv } from 'node:crypto';
-import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '@prisma/client';
+import { Pool } from 'pg';
 import { isDirectRun } from './is-direct-run.mjs';
 
 type AuditCounts = {
@@ -43,8 +45,12 @@ async function main(): Promise<void> {
   if (key.length !== 32) {
     throw new Error('SECRET_ENCRYPTION_KEY must be a base64 32-byte key.');
   }
-  const db = new SystemPrismaService();
-  await db.onModuleInit();
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) {
+    throw new Error('DATABASE_URL environment variable is not set.');
+  }
+  const pool = new Pool({ connectionString });
+  const db = new PrismaClient({ adapter: new PrismaPg(pool) });
   try {
     const rows = await db.voiceTranslationSettings.findMany({
       where: { google_service_account_encrypted: { not: null } },
@@ -64,11 +70,18 @@ async function main(): Promise<void> {
     }
     console.log(JSON.stringify(counts));
   } finally {
-    await db.onModuleDestroy();
+    await db.$disconnect();
+    await pool.end();
   }
 }
 
-if (isDirectRun(import.meta.url)) {
+if (
+  isDirectRun({
+    moduleUrl: import.meta.url,
+    moduleFilename: import.meta.filename,
+    argv1: process.argv[1],
+  })
+) {
   main().catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;

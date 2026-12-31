@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { DiscountType, Prisma } from '@prisma/client';
 import { buildEInvoiceCandidate } from '../e-invoice/e-invoice-candidate.js';
 import { eInvoiceFactsIncomplete } from '../e-invoice/e-invoice-errors.js';
 import {
@@ -13,6 +13,11 @@ import {
   type InvoiceSnapshotV2,
 } from '../invoices/invoice-snapshot-v2.js';
 import {
+  isInvoiceSnapshotV3,
+  type IssuedInvoiceSnapshot,
+} from '../invoices/invoice-snapshot-v3.js';
+import { discountShare } from '../sales/collective/collective-invoice-lines.js';
+import {
   calendarYearInTimeZone,
   formatInvoiceNumber,
 } from '../sales/helpers/invoice-number.helpers.js';
@@ -23,7 +28,7 @@ import {
 import type { CreditNoteSnapshotV2 } from './credit-note-snapshot.js';
 
 export function creditNoteCorrection(
-  original: InvoiceSnapshotV2,
+  original: IssuedInvoiceSnapshot,
   snapshot: CreditNoteSnapshotV2,
   draftLines: readonly { originalItemId: string; netAmount?: unknown }[],
 ): EInvoiceCorrection {
@@ -131,9 +136,9 @@ export async function creditNoteCandidate(
  * A structured credit note freezes the letterhead of its original (AUT-4298, ADR-0054 §6), so the
  * hybrid never takes one from the live brand profile. An unbranded original stays unbranded.
  */
-export function withFrozenLetterhead(
+function withFrozenLetterhead(
   snapshot: CreditNoteSnapshotV2,
-  original: InvoiceSnapshotV2,
+  original: IssuedInvoiceSnapshot,
 ): CreditNoteSnapshotV2 {
   if (!original.branding) return snapshot;
   return {
@@ -142,3 +147,50 @@ export function withFrozenLetterhead(
     branding: original.branding,
   };
 }
+
+type CreditedItem = CreditNoteSnapshotV2['items'][number];
+
+/** A partial credit takes only the share of a flat discount that belongs to the credited pieces. */
+function creditedFlatDiscount(
+  item: CreditedItem,
+): Partial<Pick<CreditedItem, 'line_discount_value'>> {
+  const { line_discount_type: type, line_discount_value: value } = item;
+  if (type !== DiscountType.FLAT_AMOUNT || value === null) return {};
+  const { discountValue } = discountShare({
+    unit_price: new Prisma.Decimal(item.unit_price),
+    line_discount_type: DiscountType.FLAT_AMOUNT,
+    line_discount_value: new Prisma.Decimal(value),
+    openQuantity: new Prisma.Decimal(item.quantity),
+    openNet: new Prisma.Decimal(item.net),
+  });
+  return { line_discount_value: discountValue?.toFixed(2) ?? null };
+}
+
+/** A structured credit note prints and writes the delivery notes of the lines it credits. */
+function withFrozenDeliveries(
+  snapshot: CreditNoteSnapshotV2,
+  original: IssuedInvoiceSnapshot,
+): CreditNoteSnapshotV2 {
+  if (!isInvoiceSnapshotV3(original)) return snapshot;
+  const deliveryOf = new Map(
+    original.items.map((item) => [item.id, item.delivery_id]),
+  );
+  const items = snapshot.items.map((item) => ({
+    ...item,
+    delivery_id: deliveryOf.get(item.id),
+    ...creditedFlatDiscount(item),
+  }));
+  const credited = new Set(items.map((item) => item.delivery_id));
+  return {
+    ...snapshot,
+    items,
+    deliveries: original.deliveries.filter(({ id }) => credited.has(id)),
+  };
+}
+
+/** What only a structured credit note freezes; an ordinary one stays as it was built. */
+export const withStructuredFacts = (
+  snapshot: CreditNoteSnapshotV2,
+  original: IssuedInvoiceSnapshot,
+): CreditNoteSnapshotV2 =>
+  withFrozenDeliveries(withFrozenLetterhead(snapshot, original), original);

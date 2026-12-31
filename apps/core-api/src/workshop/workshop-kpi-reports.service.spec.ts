@@ -169,6 +169,49 @@ describe('WorkshopKpiReportsService', () => {
       );
     });
 
+    it('takes counter returns before billing out of issue cost and back into stock value (AUT-4534)', async () => {
+      const { service, prisma } = serviceForEmployeeSchedules([], []);
+      const filter = (
+        type: string,
+        quantity: string,
+        day: string,
+        seq: bigint,
+        locationId = 'location-1',
+      ) => ({
+        ...tx('filter', type, quantity, `${day}T08:00:00.000Z`, seq),
+        cost_basis: new Prisma.Decimal('4.50'),
+        location_id: locationId,
+      });
+      prisma.inventoryTransaction.findMany.mockResolvedValue([
+        filter('PURCHASE_RECEIPT', '10.000', '2026-01-01', 1n),
+        filter('SALE_ISSUE', '-4.000', '2026-01-02', 2n),
+        filter('SALE_ISSUE', '1.000', '2026-01-03', 3n),
+        filter('SALE_ISSUE', '1.000', '2026-01-04', 4n, 'location-2'),
+      ]);
+      prisma.catalogItem.findMany.mockResolvedValue([
+        { id: 'filter', sku: 'FILTER', name: 'Oil filter' },
+      ]);
+
+      const report = await service.getReport(
+        {
+          siteId: 'site-1',
+          from: '2026-01-01',
+          to: '2026-01-05',
+          groupBy: 'mechanic',
+        },
+        { mechanicDetail: true },
+      );
+
+      // Stock value per day: 45, 27, 31.50, 36, 36.
+      expect(report.parts_turnover).toMatchObject({
+        issued_cost: '9.00',
+        workshop_issued_cost: '0.00',
+        counter_issued_cost: '9.00',
+        average_stock_value: '35.10',
+        unvalued_stock_item_count: 0,
+      });
+    });
+
     it('keeps a part sold over the counter 90+ days ago a slow mover and a recently sold one out', async () => {
       const { service, prisma } = serviceForEmployeeSchedules([], []);
       prisma.inventoryTransaction.findMany.mockResolvedValue([

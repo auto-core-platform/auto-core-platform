@@ -21,6 +21,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
@@ -3937,6 +3938,54 @@ describe('Tyre storage (e2e)', () => {
         select: { line_items_version: true },
       });
       expect(after.line_items_version).toBe(1);
+    });
+
+    it('stores a measured set with its fee without holding the site while the order is worked on', async () => {
+      const saved = await putFee({
+        storageFeeCents: 3900,
+        storageFeeDescription: 'Einlagerung',
+      });
+      expect(saved.status).toBe(200);
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: vehicleId,
+          order_number: `WO-FEE-${randomUUID().slice(0, 8)}`,
+          odometer: 100,
+          fuel_level: 50,
+          tasks: { create: { tenant_id: tenantId, title: 'Radwechsel' } },
+        },
+      });
+      const created = await request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', bearer())
+        .send({ customerId, vehicleId, label: 'Lock set', season: 'WINTER' })
+        .expect(201);
+
+      const response = await sendWhileWorkHoldsTask(
+        { prisma, tenantPrisma, tenantId, workshopOrderId: order.id },
+        () =>
+          setAction(created.body.id, 'check-in', {
+            locationId: storageLocationId,
+            workshopOrderId: order.id,
+            billStorageFee: true,
+            wheels: ['FL', 'FR', 'RL', 'RR'].map((position) =>
+              wheelAt(position, 6),
+            ),
+          }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(
+        await tenantPrisma.workshopTaskLineItem.count({
+          where: {
+            tenant_id: tenantId,
+            item_no: 'EINL',
+            workshop_task: { workshop_order_id: order.id },
+          },
+        }),
+      ).toBe(1);
     });
 
     it('refuses to bill without a fee setting or an order (422) and writes nothing', async () => {

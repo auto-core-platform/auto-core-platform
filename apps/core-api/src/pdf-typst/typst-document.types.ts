@@ -19,7 +19,8 @@ export type TypstTableColumn = {
 
 export type TypstTableRow = {
   cells: string[];
-  style?: 'normal' | 'muted' | 'strong';
+  /** `group`: the first cell is a heading over all columns, for the rows until the next group. */
+  style?: 'normal' | 'muted' | 'strong' | 'group';
 };
 
 export type TypstBlock =

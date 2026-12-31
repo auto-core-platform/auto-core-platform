@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { NotificationEventType, TenantMemberRole } from '@prisma/client';
@@ -138,6 +139,24 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     expect(
       demand.map((line: { shortageQuantity: string }) => line.shortageQuantity),
     ).toEqual(['2', '1']);
+    // Whoever orders needs the price: the order dialog fills the cost from this hint.
+    const sales = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.SALES,
+    );
+    const seenBySales = await call(
+      'get',
+      '/counter-parts/demand',
+      sales,
+    ).expect(200);
+    expect(
+      seenBySales.body.map((line: { suggestedUnitCost: string | null }) =>
+        Number(line.suggestedUnitCost),
+      ),
+    ).toEqual([8, 8]);
 
     const ordered = await call('post', '/counter-parts/supplier-orders')
       .send({
@@ -334,6 +353,94 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     expect(await status(order.orderId)).toMatchObject({
       lines: [{ state: 'COLLECTED' }],
     });
+  });
+
+  /** A confirmed order for two of a fresh article, all of it on a sent supplier order. */
+  const orderedFromSupplier = async () => {
+    const part = await tenantPrisma().catalogItem.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        sku: `WB-4530-${randomUUID().slice(0, 8)}`,
+        name: 'Wischermotor',
+        cost_price: 5,
+        retail_price: 12,
+      },
+    });
+    const order = await confirmedOrder(mailCustomerId, 2, part.id);
+    const ordered = await call('post', '/counter-parts/supplier-orders')
+      .send({ vendorId, lines: [{ salesOrderItemId: order.lineId }] })
+      .expect(201);
+    const poId = ordered.body.purchaseOrderId as string;
+    await call('post', `/purchase-orders/${poId}/mark-as-sent`).expect(200);
+    const po = (await call('get', `/purchase-orders/${poId}`).expect(200)).body;
+    const receive = () =>
+      call('post', `/purchase-orders/${poId}/receive`)
+        .send({ items: [{ itemId: po.items[0].id, quantity: 2 }] })
+        .expect(201);
+    return { ...order, partId: part.id, receive };
+  };
+
+  /** Only the state counts here; the handover itself is tested in sales-delivery.e2e-spec.ts. */
+  const setDelivered = (orderId: string) =>
+    tenantPrisma().salesOrder.update({
+      where: { id: orderId },
+      data: { status: 'DELIVERED' },
+      select: { id: true },
+    });
+
+  it('WHEN the ordered part arrives after the handover THEN it stays free and the line reads as collected (AUT-4530)', async () => {
+    const order = await orderedFromSupplier();
+    expect(await status(order.orderId)).toMatchObject({
+      lines: [{ state: 'ORDERED', missingQuantity: '2' }],
+    });
+    await setDelivered(order.orderId);
+    const collected = {
+      everythingThere: false,
+      lines: [{ state: 'COLLECTED', missingQuantity: '0' }],
+    };
+    expect(await status(order.orderId)).toMatchObject(collected);
+
+    await order.receive();
+
+    expect(
+      await tenantPrisma().salesOrderItemPick.count({
+        where: { sales_order_item_id: order.lineId },
+      }),
+    ).toBe(0);
+    const stocks = await tenantPrisma().inventoryStock.findMany({
+      where: { catalog_item_id: order.partId },
+    });
+    const total = (key: 'quantity_on_hand' | 'quantity_reserved') =>
+      stocks.reduce((sum, row) => sum + Number(row[key]), 0);
+    expect(total('quantity_on_hand')).toBe(2);
+    expect(total('quantity_reserved')).toBe(0);
+    expect(await status(order.orderId)).toMatchObject(collected);
+  });
+
+  it('WHEN the order is handed over THEN no pickup e-mail goes out, even with parts set aside (AUT-4530)', async () => {
+    const order = await orderedFromSupplier();
+    await order.receive();
+    // Without the state DELIVERED this order would be ready for the e-mail.
+    expect(await status(order.orderId)).toMatchObject({
+      everythingThere: true,
+      canEmail: true,
+    });
+    await setDelivered(order.orderId);
+
+    expect(await status(order.orderId)).toMatchObject({
+      everythingThere: false,
+      lines: [{ state: 'COLLECTED', missingQuantity: '0' }],
+    });
+    const refused = await call(
+      'post',
+      `/counter-parts/orders/${order.orderId}/pickup-email`,
+    ).expect(409);
+    expect(refused.body.code).toBe('SALES_PICKUP_NOT_READY');
+    expect(
+      await tenantPrisma().notificationOutbox.count({
+        where: { source_entity_id: order.orderId },
+      }),
+    ).toBe(0);
   });
 
   it('WHEN the order of an ordered part is cancelled THEN the clerk decides, and the supplier order can be cancelled', async () => {

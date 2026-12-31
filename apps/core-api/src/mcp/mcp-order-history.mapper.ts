@@ -19,8 +19,8 @@ export type McpOrderCandidate = {
 
 /**
  * Compact order row. `total_gross` is the linked invoice's gross total, the same
- * figure list_invoices shows. An order that is not invoiced yet has no billed
- * total, so it is null rather than a figure computed from its lines.
+ * figure list_invoices shows. It is null when the order is not invoiced yet, and
+ * also when a collective invoice bills it: that total covers many orders.
  */
 export function toMcpOrderRow(
   candidate: McpOrderCandidate,

@@ -25,6 +25,7 @@ export const LIST_CURSOR_ENDPOINT = {
   receivables: 'receivables',
   receivableCustomers: 'receivable-customers',
   paymentJournal: 'payment-journal',
+  supplierEInvoices: 'supplier-e-invoices',
 } as const;
 
 export type ListCursorEndpointId =

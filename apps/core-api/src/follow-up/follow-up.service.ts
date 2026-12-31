@@ -33,7 +33,7 @@ import type {
 } from './follow-up.dto.js';
 import { FollowUpConsentService } from './follow-up-consent.service.js';
 import {
-  followUpEntrySelect,
+  followUpEntrySelectForTenant,
   toFollowUpEntryResponse,
 } from './follow-up.mapper.js';
 import { followUpStatusForOutcome } from './follow-up.status.js';
@@ -384,7 +384,7 @@ export class FollowUpService {
           : null,
         actor_member_id: memberId,
       },
-      select: followUpEntrySelect,
+      select: followUpEntrySelectForTenant(tenantId),
     });
     await this.audit.recordTenantMutation(
       {
@@ -421,7 +421,7 @@ export class FollowUpService {
         subject_type: subject.type,
         [subject.column]: subject.id,
       },
-      select: followUpEntrySelect,
+      select: followUpEntrySelectForTenant(tenantId),
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
     return { data: rows.map(toFollowUpEntryResponse) };

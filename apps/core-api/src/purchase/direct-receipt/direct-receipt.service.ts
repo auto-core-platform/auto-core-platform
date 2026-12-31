@@ -38,7 +38,11 @@ import type {
   DirectReceiptLineDto,
   DirectReceiptResponseDto,
 } from './direct-receipt.dto.js';
-import { reserveForJob, type JobPart } from './direct-receipt.job.js';
+import {
+  lockReceiptTasks,
+  reserveForJob,
+  type JobPart,
+} from './direct-receipt.job.js';
 
 const IDEMPOTENCY_TARGET = 'direct-receipt';
 
@@ -71,6 +75,13 @@ function orderLineInvalid(): ConflictException {
     code: PURCHASE_ERROR_CODES.DIRECT_RECEIPT_ORDER_LINE_INVALID,
     message: 'The chosen order line cannot take this receipt. Please reload.',
   });
+}
+
+/** The open order lines this receipt books on. */
+function chosenItemIds(dto: CreateDirectReceiptDto): string[] {
+  return dto.lines.flatMap((line) =>
+    line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [],
+  );
 }
 
 const CHOSEN_ITEM_SELECT = {
@@ -246,6 +257,12 @@ export class DirectReceiptService {
     context: BookingContext,
   ): Promise<DirectReceiptResponseDto> {
     const { tenantId, siteId } = context;
+    await lockReceiptTasks(tx, {
+      tenantId,
+      siteId,
+      workshopOrderId: context.dto.workshopOrderId,
+      purchaseOrderItemIds: chosenItemIds(context.dto),
+    });
     await lockSitesAndAssertActive(tx, tenantId, [siteId]);
     await this.assertOrderable(tx, context);
     const split = await this.splitLines(tx, context);
@@ -339,9 +356,7 @@ export class DirectReceiptService {
       dto,
     }: Pick<BookingContext, 'tenantId' | 'siteId' | 'dto'>,
   ): Promise<Map<string, ChosenItem>> {
-    const ids = dto.lines.flatMap((line) =>
-      line.purchaseOrderItemId ? [line.purchaseOrderItemId] : [],
-    );
+    const ids = chosenItemIds(dto);
     if (ids.length === 0) return new Map();
     const items = await tx.purchaseOrderItem.findMany({
       where: {

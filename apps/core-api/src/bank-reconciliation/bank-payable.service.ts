@@ -8,6 +8,7 @@ import { escapeLike } from '../common/utils/like-escape.util.js';
 import { NOT_REVERSED_WHERE } from '../purchase/purchase-invoice-payment.helpers.js';
 import { releaseSettledGoods } from '../purchase/purchase-billed-goods.release.js';
 import { assertBillPeriodOpen } from '../purchase/purchase-invoice-period.js';
+import { purchaseLegalEntityWhere } from '../purchase/purchase-legal-entity-scope.js';
 import {
   bankAllocationExceedsBalance,
   bankForeignCurrency,
@@ -69,6 +70,7 @@ const CANCEL_REASON = 'Bank reconciliation undone';
 
 const PAYABLE_SELECT = {
   id: true,
+  legal_entity_id: true,
   invoice_number: true,
   vendor_invoice_number: true,
   invoice_date: true,
@@ -142,6 +144,9 @@ function toPayableInvoice(
   };
 }
 
+/** A debit with the company of its bank account: only bills of that company or without one can be booked. */
+export type CompanyDebit = { debit: PayableDebit; legalEntityId: string };
+
 type PaidWindow = { from: Date; to: Date };
 
 /** Payment days that can belong to debits booked on the given days (see LINK_WINDOW_DAYS). */
@@ -162,20 +167,25 @@ function payableWhere(
 ): Prisma.PurchaseInvoiceWhereInput {
   return {
     tenant_id: tenantId,
-    ...extra,
-    OR: [
-      { status: PurchaseInvoiceStatus.POSTED, ...NOT_REVERSED_WHERE },
+    // Both parts carry an OR of their own (company, status), so neither may be spread into the other.
+    AND: [
+      extra,
       {
-        status: PurchaseInvoiceStatus.PAID,
-        payments: {
-          some: {
-            tenant_id: tenantId,
-            cancelled_at: null,
-            bank_transaction_id: null,
-            vendor_credit_note_id: null,
-            paid_at: { gte: window.from, lte: window.to },
+        OR: [
+          { status: PurchaseInvoiceStatus.POSTED, ...NOT_REVERSED_WHERE },
+          {
+            status: PurchaseInvoiceStatus.PAID,
+            payments: {
+              some: {
+                tenant_id: tenantId,
+                cancelled_at: null,
+                bank_transaction_id: null,
+                vendor_credit_note_id: null,
+                paid_at: { gte: window.from, lte: window.to },
+              },
+            },
           },
-        },
+        ],
       },
     ],
   };
@@ -229,6 +239,12 @@ function candidateWhere(q: string): {
   };
 }
 
+function companyWhere(legalEntityId: string): Prisma.PurchaseInvoiceWhereInput {
+  return {
+    OR: [{ legal_entity_id: legalEntityId }, { legal_entity_id: null }],
+  };
+}
+
 @Injectable()
 export class BankPayableService {
   /** Best suggestions of open bills for one debit (rule based, human confirmation required). */
@@ -243,7 +259,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       transfer.tenant_id,
-      {},
+      companyWhere(transfer.legal_entity_id),
       paidWindow([transfer.booking_date]),
       (rows) => {
         for (const row of rows) {
@@ -280,11 +296,11 @@ export class BankPayableService {
       .map(({ suggestion }) => suggestion);
   }
 
-  /** Every open bill that matches each debit (same rules as `suggest`, one pass over the bills). */
+  /** Every open bill of its company that matches each debit (same rules as `suggest`, one pass over the bills). */
   async matches(
     db: Database,
     tenantId: string,
-    debits: readonly PayableDebit[],
+    debits: readonly CompanyDebit[],
   ) {
     const found = debits.map(
       () => [] as { invoice: PayableInvoice; match: PayableMatch }[],
@@ -294,13 +310,18 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       tenantId,
-      {},
-      paidWindow(debits.map((debit) => debit.bookingDate)),
+      purchaseLegalEntityWhere([
+        ...new Set(debits.map(({ legalEntityId }) => legalEntityId)),
+      ]),
+      paidWindow(debits.map(({ debit }) => debit.bookingDate)),
       (rows) => {
         for (const row of rows) {
           const invoice = toPayableInvoice(row, tenantId, secret);
-          debits.forEach((debit, index) => {
-            const match = matchPayable(debit, invoice);
+          debits.forEach(({ debit, legalEntityId }, index) => {
+            const bookable =
+              row.legal_entity_id === null ||
+              row.legal_entity_id === legalEntityId;
+            const match = bookable ? matchPayable(debit, invoice) : null;
             if (match) found[index].push({ invoice, match });
           });
         }
@@ -323,7 +344,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       transfer.tenant_id,
-      where,
+      { AND: [where, companyWhere(transfer.legal_entity_id)] },
       paidWindow([transfer.booking_date]),
       (rows) => {
         for (const row of rows) {
@@ -359,6 +380,7 @@ export class BankPayableService {
     db: Database,
     tenantId: string,
     debits: readonly (PayableDebit | null)[],
+    legalEntityId?: string,
   ): Promise<Set<number>> {
     const hits = new Set<number>();
     if (!debits.some((debit) => debit !== null)) return hits;
@@ -367,7 +389,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       tenantId,
-      {},
+      legalEntityId ? companyWhere(legalEntityId) : {},
       paidWindow(debits.flatMap((debit) => (debit ? [debit.bookingDate] : []))),
       (rows) => {
         const invoices = rows.map((row) =>
@@ -449,15 +471,18 @@ export class BankPayableService {
   /** Locks the bill and decides how the debit settles it; refuses a debit above the open amount. */
   private async resolvePlan(context: DebitContext, invoiceId: string) {
     const { tx, transfer, access } = context;
-    const locked = await this.lockInvoice(tx, access.tenantId, invoiceId, [
-      PurchaseInvoiceStatus.POSTED,
-      PurchaseInvoiceStatus.PAID,
-    ]);
+    const locked = await this.lockInvoice(
+      tx,
+      access.tenantId,
+      invoiceId,
+      [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+      transfer.legal_entity_id,
+    );
     if (!locked) throw bankInvoiceNotFound();
     const row = await tx.purchaseInvoice.findFirst({
       where: payableWhere(
         access.tenantId,
-        { id: invoiceId },
+        { id: invoiceId, ...companyWhere(transfer.legal_entity_id) },
         paidWindow([transfer.booking_date]),
       ),
       select: PAYABLE_SELECT,
@@ -572,9 +597,15 @@ export class BankPayableService {
     tenantId: string,
     invoiceId: string,
     statuses: PurchaseInvoiceStatus[],
+    legalEntityId?: string,
   ): Promise<boolean> {
     const locked = await tx.purchaseInvoice.updateMany({
-      where: { id: invoiceId, tenant_id: tenantId, status: { in: statuses } },
+      where: {
+        id: invoiceId,
+        tenant_id: tenantId,
+        status: { in: statuses },
+        ...(legalEntityId ? companyWhere(legalEntityId) : {}),
+      },
       data: { updatedAt: new Date() },
     });
     return locked.count === 1;

@@ -3,6 +3,7 @@ import {
   CostBearer,
   DiscountType,
   PriceSource,
+  InvoiceOrigin,
   InvoiceStatus,
   InvoiceTaxMode,
   InvoiceTaxCase,
@@ -112,6 +113,12 @@ export class InvoiceItemResponseDto {
     description: 'The automatic shop supplies surcharge line.',
   })
   is_shop_supplies?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4537: delivery of `collective_deliveries` this line belongs to. Only on the detail read.',
+  })
+  delivery_id?: string;
 }
 
 export class InvoiceTaxBucketDto {
@@ -165,6 +172,35 @@ export class InvoiceOrderingCustomerDto {
 
   @ApiProperty()
   last_name!: string;
+}
+
+/** The snapshot freezes the name only, so the customer has no id here. */
+export class InvoiceDeliveryCustomerDto extends OmitType(
+  InvoiceOrderingCustomerDto,
+  ['id'] as const,
+) {}
+
+export class InvoiceCollectiveDeliveryDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ example: 'LS-2026-000123' })
+  number!: string;
+
+  @ApiProperty({ example: '2026-12-03' })
+  date!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  sales_order_id!: string;
+
+  @ApiProperty({ example: 'SO-2026-1001' })
+  order_number!: string;
+
+  @ApiPropertyOptional({
+    type: () => InvoiceDeliveryCustomerDto,
+    description: 'Set when it is not the invoice recipient.',
+  })
+  ordering_customer?: InvoiceDeliveryCustomerDto;
 }
 
 export class InvoiceSalesOrderRefDto extends InvoiceOrderRefDto {
@@ -296,6 +332,22 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
     description: 'Origin workshop order number, searchable in the list.',
   })
   workshop_order?: InvoiceOrderRefDto | null;
+
+  @ApiPropertyOptional({
+    enum: InvoiceOrigin,
+    enumName: 'InvoiceOrigin',
+    nullable: true,
+    description:
+      'AUT-4537: set on a collective invoice, which has no single source order.',
+  })
+  origin?: InvoiceOrigin | null;
+
+  @ApiPropertyOptional({
+    type: () => [InvoiceCollectiveDeliveryDto],
+    description:
+      'AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read.',
+  })
+  collective_deliveries?: InvoiceCollectiveDeliveryDto[];
 
   @ApiProperty({
     enum: CostBearer,

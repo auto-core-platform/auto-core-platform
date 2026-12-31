@@ -23,6 +23,8 @@ vi.mock('@/access/use-access', async () => {
   return { useAccess: () => accessForRole(role) }
 })
 vi.mock('@/api/purchase-invoice-list')
+const fetchMock = vi.hoisted(() => vi.fn())
+vi.mock('@/api/client', () => ({ fetchWithAuth: fetchMock }))
 vi.mock('@/api/purchase-invoice-summary')
 vi.mock('sonner', () => ({
   toast: {
@@ -250,16 +252,18 @@ describe('PurchaseBillsPage row context Delete', () => {
     expect(toast.success).toHaveBeenCalledWith(deFinance.purchaseBills.list.deleted)
   })
 
-  it('does not delete when the dialog is cancelled', async () => {
+  it('WHEN the delete dialog of a draft with an e-invoice is cancelled THEN it said that the file is kept and nothing is deleted', async () => {
     asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
-      bills: [makeBill()],
+      bills: [makeBill({ supplier_e_invoice_receipt_id: 'receipt-1' })],
       tableProps: { pageCount: 1, isLoading: false },
     })
 
     renderPage()
     fireEvent.contextMenu(screen.getByText('VB-001'))
     fireEvent.click(screen.getByRole('button', { name: deFinance.actions.delete }))
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: deFinance.actions.cancel }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(deFinance.purchaseBills.eInvoice.deleteKeepsFile)
+    fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.cancel }))
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(mutateAsync).not.toHaveBeenCalled()
@@ -359,5 +363,42 @@ describe('PurchaseBillsPage summary tiles (AUT-1531)', () => {
 
     fireEvent.click(screen.getByTestId('purchase-bill-summary-open'))
     await waitFor(() => expect(lastListQuery().filters.some((f) => f.field === 'status')).toBe(false))
+  })
+
+  it('WHEN "E-Rechnung prüfen" is on THEN the received files replace the bills until it is off (AUT-4302)', async () => {
+    fetchMock.mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: 'receipt-1',
+              status: 'NEEDS_REVIEW',
+              filename: 'rechnung.xml',
+              receivedAt: '2026-12-01T00:00:00.000Z',
+              sellerName: 'Teile Beispiel GmbH',
+              invoiceNumber: 'RE-4302',
+              issueDate: '2026-12-01',
+              grandTotal: '120.00',
+              currency: 'EUR',
+              legalEntityId: 'company-1',
+              findingCodes: ['RECIPIENT_MISMATCH'],
+            },
+          ],
+          nextCursor: null,
+        }),
+      ),
+    )
+    renderPage()
+    const eInvoice = deFinance.purchaseBills.eInvoice
+
+    fireEvent.click(screen.getByTestId('e-invoice-review-chip'))
+
+    const row = await screen.findByRole('link', { name: /RE-4302/ })
+    expect(row).toHaveTextContent(eInvoice.finding.RECIPIENT_MISMATCH)
+    expect(row.getAttribute('href')).toContain('eInvoice=receipt-1')
+    expect(screen.queryByText('VB-001')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByTestId('e-invoice-review-chip'))
+    expect(await screen.findByText('VB-001')).toBeInTheDocument()
   })
 })

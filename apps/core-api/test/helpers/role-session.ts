@@ -10,6 +10,7 @@ import {
   createTestAuthToken,
   runWithTenantContext,
   type TestTenantResult,
+  withoutTenantContext,
 } from '../tenant-test-utils.js';
 
 /** Makes the test user's active site the given site, so requests of the suite run in it. */
@@ -50,7 +51,7 @@ export async function createRoleBearer(
 ): Promise<string> {
   const firebaseUid = `e2e-${role}-${randomUUID()}`;
   const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-  const user = await prisma.user.create({
+  const user = await withoutTenantContext(prisma).user.create({
     data: {
       firebaseUid,
       email,
