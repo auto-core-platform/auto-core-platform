@@ -171,18 +171,47 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     expect(res.body.code).toBe(BILLED);
   }
 
-  async function issueInvoiceFor(orderId: string) {
-    const draft = await auth(
-      api().post(`/api/workshop/orders/${orderId}/create-invoice`),
-    ).expect(201);
-    const issued = await auth(
-      api().patch(`/api/invoices/${draft.body.id}/issue`),
-    ).expect(200);
-    return issued.body as {
+  const createDraftFor = async (orderId: string) =>
+    (
+      await auth(
+        api().post(`/api/workshop/orders/${orderId}/create-invoice`),
+      ).expect(201)
+    ).body;
+
+  const issueDraft = async (draftId: string) =>
+    (await auth(api().patch(`/api/invoices/${draftId}/issue`)).expect(200))
+      .body as {
       id: string;
+      invoice_number: string;
       total_net: string;
       items: Array<{ description: string }>;
     };
+
+  const issueInvoiceFor = async (orderId: string) =>
+    issueDraft((await createDraftFor(orderId)).id);
+
+  const changeDiscounts = async (
+    draftId: string,
+    body: Record<string, unknown>,
+  ) =>
+    (
+      await auth(api().patch(`/api/invoices/${draftId}/discounts`))
+        .send(body)
+        .expect(200)
+    ).body;
+
+  /** An issued invoice of the order with a discount on the whole document. */
+  async function issueDiscountedInvoice(
+    orderId: string,
+    globalDiscountType: 'PERCENTAGE' | 'FLAT_AMOUNT',
+    globalDiscountValue: number,
+  ) {
+    const draft = await createDraftFor(orderId);
+    await changeDiscounts(draft.id, {
+      globalDiscountType,
+      globalDiscountValue,
+    });
+    return issueDraft(draft.id);
   }
 
   // The credit date follows the invoice's own day, so the test does not depend on the clock.
@@ -343,6 +372,81 @@ describe('Workshop billing after a credit note (e2e, AUT-4049)', () => {
     const after = await orderDetail(orderId);
     expect(after.status).toBe('INVOICED');
     expect(after.invoice.id).toBe(second.id);
+  });
+
+  it('AUT-4829 takes the percentage discount over after a full credit and names the credited invoice until it is changed', async () => {
+    const { orderId } = await createPickedAndFinishedOrder();
+    const first = await issueDiscountedInvoice(orderId, 'PERCENTAGE', 10);
+    expect(Number(first.total_net)).toBe(108);
+    await credit(first.id);
+
+    const draft = await createDraftFor(orderId);
+
+    const takeover = {
+      invoice_number: first.invoice_number,
+      type: 'PERCENTAGE',
+      value: '10.00',
+      taken_over: true,
+    };
+    expect(Number(draft.total_net)).toBe(108);
+    expect(draft.discount_takeover).toEqual(takeover);
+    const detail = await auth(
+      api().get(`/api/sales/invoices/${draft.id}`),
+    ).expect(200);
+    expect(Number(detail.body.total_net)).toBe(108);
+    expect(detail.body.discount_takeover).toEqual(takeover);
+
+    const linesOnly = await changeDiscounts(draft.id, {
+      lineItems: [
+        {
+          id: draft.items[0].id,
+          discountType: 'PERCENTAGE',
+          discountValue: 5,
+        },
+      ],
+    });
+    expect(linesOnly.discount_takeover).toEqual(takeover);
+
+    const changed = await changeDiscounts(draft.id, {
+      globalDiscountType: 'PERCENTAGE',
+      globalDiscountValue: 15,
+    });
+    expect(Number(changed.global_discount_value)).toBe(15);
+    expect(changed.discount_takeover).toBeUndefined();
+  });
+
+  it('AUT-4829 drops a taken-over amount once the refreshed draft is below it', async () => {
+    const { orderId, taskId } = await createPickedAndFinishedOrder();
+    const first = await issueDiscountedInvoice(orderId, 'FLAT_AMOUNT', 110);
+    await credit(first.id);
+    const takeover = {
+      invoice_number: first.invoice_number,
+      type: 'FLAT_AMOUNT',
+      value: '110.00',
+    };
+
+    const draft = await createDraftFor(orderId);
+    expect(draft.global_discount_type).toBe('FLAT_AMOUNT');
+    expect(Number(draft.global_discount_value)).toBe(110);
+    expect(Number(draft.total_net)).toBe(10);
+    expect(draft.discount_takeover).toEqual({ ...takeover, taken_over: true });
+
+    await changeLines(orderId, taskId, (items) =>
+      items.map((item) =>
+        item.type === 'LABOR' ? { ...item, unitPrice: 20 } : item,
+      ),
+    );
+    const refreshed = await auth(
+      api().patch(`/api/invoices/${draft.id}/regenerate`),
+    ).expect(200);
+
+    expect(Number(refreshed.body.total_net)).toBe(100);
+    expect(refreshed.body.global_discount_type).toBeNull();
+    expect(refreshed.body.global_discount_value).toBeNull();
+    expect(refreshed.body.discount_takeover).toEqual({
+      ...takeover,
+      taken_over: false,
+    });
   });
 
   it('keeps the order invoiced after a partial credit and reopens once the parts add up to the invoice', async () => {

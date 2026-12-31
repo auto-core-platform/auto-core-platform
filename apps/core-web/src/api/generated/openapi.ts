@@ -23078,6 +23078,18 @@ export interface components {
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
         /** @enum {string} */
         InvoiceTaxCase: "DOMESTIC" | "IC_SUPPLY" | "REVERSE_CHARGE" | "EXPORT" | "THIRD_COUNTRY_SERVICE";
+        InvoiceDiscountTakeoverDto: {
+            /** @description Number of the credited invoice. */
+            invoice_number: string;
+            type: components["schemas"]["DiscountType"];
+            /**
+             * @description Percent, or EUR net for an amount.
+             * @example 10.00
+             */
+            value: string;
+            /** @description False: it did not fit, the draft has no discount. */
+            taken_over: boolean;
+        };
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -23238,6 +23250,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -23490,6 +23504,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -23708,6 +23724,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -42774,6 +42792,8 @@ export interface components {
             createsDrafts: boolean;
             /** @description Warranty and goodwill invoices that stay drafts. */
             openDrafts: components["schemas"]["WorkshopCheckoutOpenDraftDto"][];
+            /** @description Discount the customer's draft takes over from the credited invoice; only while that draft is still to be created. */
+            discountTakeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
         };
         SearchResultDto: {
             /** @enum {string} */

@@ -70846,6 +70846,37 @@
           "THIRD_COUNTRY_SERVICE"
         ]
       },
+      "InvoiceDiscountTakeoverDto": {
+        "type": "object",
+        "properties": {
+          "invoice_number": {
+            "type": "string",
+            "description": "Number of the credited invoice."
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "value": {
+            "type": "string",
+            "example": "10.00",
+            "description": "Percent, or EUR net for an amount."
+          },
+          "taken_over": {
+            "type": "boolean",
+            "description": "False: it did not fit, the draft has no discount."
+          }
+        },
+        "required": [
+          "invoice_number",
+          "type",
+          "value",
+          "taken_over"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71229,6 +71260,14 @@
           "global_discount_value": {
             "type": "string",
             "nullable": true
+          },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           },
           "notes": {
             "type": "string",
@@ -71858,6 +71897,14 @@
             "type": "string",
             "nullable": true
           },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -72472,6 +72519,14 @@
           "global_discount_value": {
             "type": "string",
             "nullable": true
+          },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           },
           "notes": {
             "type": "string",
@@ -135249,6 +135304,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCheckoutOpenDraftDto"
             }
+          },
+          "discountTakeover": {
+            "description": "Discount the customer's draft takes over from the credited invoice; only while that draft is still to be created.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           }
         },
         "required": [

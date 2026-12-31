@@ -14,12 +14,14 @@ import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/format'
 import type { WorkshopOrderCheckoutStep } from '../hooks/useWorkshopOrderCheckout'
+import { DiscountTakeoverLine } from './DiscountTakeoverLine'
 
-/** What stays a draft, and what has to be solved before the confirmation. */
+/** The discount taken over, what stays a draft, and what has to be solved before the confirmation. */
 function CheckoutNotice({ preview }: { preview: WorkshopOrderCheckout }) {
   const { t } = useTranslation(['workshop', 'enums'])
   return (
     <>
+      {preview.discountTakeover ? <DiscountTakeoverLine takeover={preview.discountTakeover} /> : null}
       {preview.openDrafts.length > 0 ? (
         <ul className="text-sm text-muted-foreground" data-testid="checkout-open-drafts">
           {preview.openDrafts.map((draft) => (

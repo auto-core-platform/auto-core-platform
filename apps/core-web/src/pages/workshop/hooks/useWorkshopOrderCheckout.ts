@@ -4,7 +4,7 @@ import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useCreateDraftInvoice, useIssueInvoice } from '@/api/invoices'
 import type { CreateDraftInvoiceResponse, WorkshopOrder } from '@/api/types'
-import { fetchWorkshopOrderCheckout, useWorkshopOrderCheckoutPreview } from '@/api/workshop-order-checkout'
+import { fetchWorkshopOrderCheckout, useWorkshopOrderCheckoutPreview, type WorkshopOrderCheckout } from '@/api/workshop-order-checkout'
 import { ClientValidationError } from '@/api/api-error'
 import { useVehicleHandover } from '@/components/workshop/use-vehicle-handover'
 import type { IssueInvoice } from '@/components/checkout/checkout-types'
@@ -14,6 +14,7 @@ import { canHandOverVehicle } from '@/features/actions/work-order-handover-actio
 import { createWorkOrderCheckoutPayAction } from '@/features/actions/work-order-checkout-pay-action'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
+import type { UpcomingDiscount } from '../components/DiscountTakeoverLine'
 import { mayCheckOutWorkshopOrder, workshopCheckoutOffer, type WorkshopCheckoutOffer } from '../workshop-checkout-offer'
 
 type CreateDraft = Pick<ReturnType<typeof useCreateDraftInvoice>, 'mutateAsync'>
@@ -51,6 +52,11 @@ function useCustomerInvoice(orderId: string, createDraft: CreateDraft, blockedRe
   }
 }
 
+/** AUT-4829: the discount the next draft takes over, with the draft's total from the server. */
+function upcomingDiscountOf(preview: WorkshopOrderCheckout | undefined): UpcomingDiscount | null {
+  return preview?.discountTakeover ? { takeover: preview.discountTakeover, gross: preview.gross } : null
+}
+
 /** Whether the button is offered, and the snapshot the dialog opened with: the order changes while it runs. */
 function useCheckoutOffer(order: WorkshopOrder, access: Access) {
   // Stock preparation has no customer to invoice.
@@ -66,7 +72,13 @@ function useCheckoutOffer(order: WorkshopOrder, access: Access) {
     if (fresh) setOpened(fresh)
   }
 
-  return { offer: relevant ? offerOf(preview.data) : null, opened, open, close: () => setOpened(null) }
+  return {
+    offer: relevant ? offerOf(preview.data) : null,
+    upcomingDiscount: relevant ? upcomingDiscountOf(preview.data) : null,
+    opened,
+    open,
+    close: () => setOpened(null),
+  }
 }
 
 /** "Fahrzeug übergeben" as the last step of the dialog. */
@@ -97,7 +109,7 @@ function labelKeyOf(offer: WorkshopCheckoutOffer) {
 export function useWorkshopOrderCheckout(order: WorkshopOrder, createDraft: CreateDraft, invalidDiscount = false) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
-  const { offer, opened, open, close } = useCheckoutOffer(order, access)
+  const { offer, upcomingDiscount, opened, open, close } = useCheckoutOffer(order, access)
   const handover = useCheckoutHandover(order, access)
 
   // An issued invoice is only collected: its discounts are fixed.
@@ -119,6 +131,7 @@ export function useWorkshopOrderCheckout(order: WorkshopOrder, createDraft: Crea
 
   return {
     offered: offer !== null,
+    upcomingDiscount,
     blockedReason,
     action,
     record,

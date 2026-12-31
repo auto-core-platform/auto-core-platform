@@ -115,6 +115,70 @@ describe('Workshop order checkout (e2e)', () => {
     return orderId;
   }
 
+  async function setWarrantyPayer(name: 'Bau' | 'Leasing') {
+    const payer = await createCompanyPayer(prisma, tenant.tenantId, name);
+    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
+      .send({ cost_bearer: 'WARRANTY', payer_customer_id: payer.id })
+      .expect(200);
+  }
+
+  type CreatedDraft = {
+    id: string;
+    cost_bearer: 'CUSTOMER' | 'WARRANTY';
+    total_gross: string;
+    discount_takeover?: unknown;
+  };
+
+  /** Creates the drafts of the order; only split invoicing lists them in `invoices`. */
+  async function createDrafts(orderId: string): Promise<CreatedDraft[]> {
+    const { body } = await post('/invoices/drafts', {
+      workshopOrderId: orderId,
+    }).expect(201);
+    return body.invoices ?? [body];
+  }
+
+  async function creditInFull(invoiceId: string) {
+    // The credit date follows the invoice's own day, not the clock.
+    const { date_day } = await prisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+      select: { date_day: true },
+    });
+    const note = await post(`/invoices/${invoiceId}/credit-notes`, {
+      date: date_day.toISOString().slice(0, 10),
+      reason: 'Wrong recipient',
+      mode: 'FULL',
+    }).expect(201);
+    await post(`/credit-notes/${note.body.id}/finalize`, {
+      expectedVersion: note.body.version,
+      idempotencyKey: randomUUID(),
+    }).expect(201);
+  }
+
+  /** Issues each payer's invoice with its percentage, credits all in full and returns what new drafts should name. */
+  async function billAndCredit(
+    orderId: string,
+    percent: Partial<Record<CreatedDraft['cost_bearer'], number>>,
+  ) {
+    const takeovers: Partial<Record<CreatedDraft['cost_bearer'], object>> = {};
+    const drafts = await createDrafts(orderId);
+    for (const { id, cost_bearer } of drafts) {
+      const value = percent[cost_bearer]!;
+      await patch(`/invoices/${id}/discounts`, {
+        globalDiscountType: 'PERCENTAGE',
+        globalDiscountValue: value,
+      });
+      const issued = await patch(`/invoices/${id}/issue`, {});
+      takeovers[cost_bearer] = {
+        invoice_number: issued.body.invoice_number,
+        type: 'PERCENTAGE',
+        value: value.toFixed(2),
+        taken_over: true,
+      };
+    }
+    for (const { id } of drafts) await creditInFull(id);
+    return takeovers;
+  }
+
   const invoicesOf = (orderId: string) =>
     prisma.invoice.findMany({
       where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
@@ -185,10 +249,7 @@ describe('Workshop order checkout (e2e)', () => {
 
   it('WHEN there are two payers THEN only the customer share is to pay and the rest stays a draft', async () => {
     await setSplit(true);
-    const importer = await createCompanyPayer(prisma, tenant.tenantId, 'Bau');
-    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
-      .send({ cost_bearer: 'WARRANTY', payer_customer_id: importer.id })
-      .expect(200);
+    await setWarrantyPayer('Bau');
 
     const orderId = await completedOrder([100], [260, 'WARRANTY']);
     const before = await preview(orderId).expect(200);
@@ -216,6 +277,62 @@ describe('Workshop order checkout (e2e)', () => {
       createsDrafts: true,
       openDrafts: [{ costBearer: 'WARRANTY', gross: '60.00' }],
     });
+  });
+
+  it('AUT-4829: WHEN a discounted invoice was credited in full THEN the preview shows what the new draft gets', async () => {
+    await setSplit(false);
+    const orderId = await completedOrder([100]);
+    const { CUSTOMER: takeover } = await billAndCredit(orderId, {
+      CUSTOMER: 10,
+    });
+
+    const before = await preview(orderId).expect(200);
+    expect(before.body).toMatchObject({
+      gross: '108.00',
+      createsDrafts: true,
+      discountTakeover: takeover,
+    });
+
+    const [draft] = await createDrafts(orderId);
+    expect(Number(draft.total_gross).toFixed(2)).toBe(before.body.gross);
+    expect(draft.discount_takeover).toEqual(takeover);
+    const drafted = await preview(orderId).expect(200);
+    expect(drafted.body.gross).toBe(before.body.gross);
+    expect(drafted.body.discountTakeover).toBeUndefined();
+  });
+
+  it('AUT-4829: WHEN the invoices of two payers were credited in full THEN each new draft takes over its own discount', async () => {
+    await setSplit(true);
+    try {
+      await setWarrantyPayer('Bau');
+      const orderId = await completedOrder([100], [260, 'WARRANTY']);
+      const takeovers = await billAndCredit(orderId, {
+        CUSTOMER: 10,
+        WARRANTY: 5,
+      });
+
+      const before = await preview(orderId).expect(200);
+      expect(before.body).toMatchObject({
+        gross: '108.00',
+        createsDrafts: true,
+        openDrafts: [{ costBearer: 'WARRANTY', gross: '296.40' }],
+        discountTakeover: takeovers.CUSTOMER,
+      });
+
+      const drafts = await createDrafts(orderId);
+      expect(drafts).toHaveLength(2);
+      const byBearer = new Map(drafts.map((d) => [d.cost_bearer, d]));
+      const customer = byBearer.get('CUSTOMER')!;
+      const warranty = byBearer.get('WARRANTY')!;
+      expect(Number(customer.total_gross).toFixed(2)).toBe(before.body.gross);
+      expect(Number(warranty.total_gross).toFixed(2)).toBe(
+        before.body.openDrafts[0].gross,
+      );
+      expect(customer.discount_takeover).toEqual(takeovers.CUSTOMER);
+      expect(warranty.discount_takeover).toEqual(takeovers.WARRANTY);
+    } finally {
+      await setSplit(false);
+    }
   });
 
   it('WHEN the payer is blocked or asks for an order number THEN the preview says so and writes nothing', async () => {
@@ -250,10 +367,7 @@ describe('Workshop order checkout (e2e)', () => {
 
   it('WHEN lines changed after the draft THEN the preview says so before the confirmation', async () => {
     await setSplit(true);
-    const payer = await createCompanyPayer(prisma, tenant.tenantId, 'Leasing');
-    await asAdmin(api().put('/api/finance/cost-bearer-payers'))
-      .send({ cost_bearer: 'WARRANTY', payer_customer_id: payer.id })
-      .expect(200);
+    await setWarrantyPayer('Leasing');
     const draftFor = (orderId: string) =>
       post('/invoices/drafts', { workshopOrderId: orderId }).expect(201);
 

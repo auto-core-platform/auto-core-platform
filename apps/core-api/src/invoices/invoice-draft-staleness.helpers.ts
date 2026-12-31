@@ -20,6 +20,8 @@ import {
   type DraftInvoiceLineItemInput,
   type WorkshopOrderForDraftInvoice,
 } from './invoice-creation.helpers.js';
+import { discountAfterRefresh } from './invoice-credited-source.helpers.js';
+import { DISCOUNT_SOURCE_INCLUDE } from './invoice-discount-takeover.js';
 import {
   buildCurrentDraftLines,
   findUninvoicedBearers,
@@ -287,6 +289,7 @@ const DRAFT_INCLUDE = {
   customer: true,
   vehicle: true,
   workshop_order: true,
+  ...DISCOUNT_SOURCE_INCLUDE,
 } satisfies Prisma.InvoiceInclude;
 
 async function findDraft(
@@ -415,11 +418,12 @@ export async function executeRegenerateDraftInvoice(
   const withDiscounts = lines.map((line) =>
     withDraftDiscount(line, line.id ? kept.get(line.id) : undefined),
   );
+  const discount = discountAfterRefresh(draft, withDiscounts);
   const totals = calculateInvoiceTotals(
     withDiscounts,
-    draft.global_discount_type,
-    draft.global_discount_value,
-    draft.global_discount_target_gross,
+    discount.type,
+    discount.value,
+    discount.targetGross,
   );
   assertWorkshopInvoiceNotBelowZero(totals.totalGross);
   const defaults = await loadDefaultRevenueGroups(tx, tenantId);
@@ -442,6 +446,14 @@ export async function executeRegenerateDraftInvoice(
       total_net: totals.totalNet,
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
+      // AUT-4829: the link stays, so the draft says that the amount was not taken over.
+      ...(discount.dropped
+        ? {
+            global_discount_type: null,
+            global_discount_value: null,
+            global_discount_target_gross: null,
+          }
+        : {}),
       warranty_claim_id: warrantyClaimId,
       items: { create: items },
     },

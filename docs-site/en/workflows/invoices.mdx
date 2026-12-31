@@ -39,6 +39,8 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
   </Accordion>
   <Accordion title="Total discount and final price in workshop checkout">
     Once the invoice draft exists, **Checkout** on the workshop order has the fields **Total discount** (% or €) and **Final gross price**. For a final price (e.g. € 300.00) the system computes the discount. If VAT does not allow the amount to the cent, the leftover cent shows as **Rounding**. If you change lines afterwards, the discount amount stays and the final price no longer holds.
+
+    After a full credit note, **Invoice again** takes over the total discount into the new draft and names the old invoice. A discount amount above the new total is not taken over; the draft says so. After a partial credit note nothing is taken over.
   </Accordion>
   <Accordion title="VAT and payment terms">
     Invoice detail shows **Payment terms** and the **VAT breakdown** block. Each row reads like **20% VAT (net …)** — tax is the rate applied to the summed net for that rate, not rounded line taxes added up. If the [legal entity](/en/settings/legal-entities) has no payment terms, issuing fails with **No payment term is set for the customer or the business. Please add a payment term.**

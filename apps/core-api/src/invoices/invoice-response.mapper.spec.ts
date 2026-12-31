@@ -692,6 +692,54 @@ describe('omitInvoiceSnapshot', () => {
     });
   });
 
+  describe('discount of the credited invoice (AUT-4829)', () => {
+    const takeover = {
+      invoice_number: 'R-1',
+      type: 'FLAT_AMOUNT',
+      value: '50.00',
+    };
+
+    it.each([
+      [
+        'taken over',
+        InvoiceStatus.DRAFT,
+        'FLAT_AMOUNT',
+        50,
+        { ...takeover, taken_over: true },
+      ],
+      [
+        'not taken over',
+        InvoiceStatus.DRAFT,
+        null,
+        null,
+        { ...takeover, taken_over: false },
+      ],
+      ['another amount', InvoiceStatus.DRAFT, 'FLAT_AMOUNT', 40, undefined],
+      ['another type', InvoiceStatus.DRAFT, 'PERCENTAGE', 50, undefined],
+      ['issued', InvoiceStatus.ISSUED, 'FLAT_AMOUNT', 50, undefined],
+    ])(
+      'WHEN %s THEN the hint fits and the link stays private',
+      (_name, status, type, value, expected) => {
+        const response = omitInvoiceSnapshot({
+          snapshot: null,
+          status,
+          global_discount_type: type,
+          global_discount_value: value,
+          discount_source_invoice_id: 'invoice-0',
+          discount_source_invoice: {
+            invoice_number: 'R-1',
+            global_discount_type: 'FLAT_AMOUNT',
+            global_discount_value: '50.00',
+          },
+        } as never) as Record<string, unknown>;
+
+        expect(response.discount_takeover).toEqual(expected);
+        expect(response).not.toHaveProperty('discount_source_invoice_id');
+        expect(response).not.toHaveProperty('discount_source_invoice');
+      },
+    );
+  });
+
   describe('item net_amount (AUT-2632)', () => {
     const draft = (
       items: Array<Record<string, unknown>>,

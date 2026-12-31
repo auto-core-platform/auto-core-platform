@@ -780,6 +780,7 @@ VALUES
   ('invoice_write_offs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_write_offs', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('invoices', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoices', 'invoices', 'tenant_id,discount_source_invoice_id', 'tenant_id,id', 'NO ACTION', 'NO ACTION'),
   ('invoices', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoices', 'sales_orders', 'tenant_id,sales_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoices', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
