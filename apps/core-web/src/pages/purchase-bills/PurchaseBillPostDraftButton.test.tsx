@@ -26,7 +26,7 @@ function invoice(goodsCanFollow: boolean): PurchaseInvoice {
     vendor_invoice_number: 'R-10',
     total_amount: '120.00',
     differences: [
-      { purchaseOrderItemId: 'poi-1', description: 'Filter', shortageQuantity: '4', priceExcess: '0.00', goodsCanFollow },
+      { purchaseOrderItemId: 'poi-1', vehiclePurchaseId: null, description: 'Filter', shortageQuantity: '4', priceExcess: '0.00', goodsCanFollow },
     ],
   } as unknown as PurchaseInvoice
 }

@@ -63,7 +63,7 @@ beforeEach(() => {
       if (url.includes('tax-policy')) return json({ allowedRates: [20, 10, 0], standardRate: 20, countryIso: 'AT' })
       if (url.includes('posting-lock')) return json({ lockDay: null })
       if (url.startsWith('/api/purchase-invoices/pb-1') && !url.includes('unbilled')) return json(stored)
-      return json(url.includes('unbilled') ? [] : { data: [], meta: { total: 0 } })
+      return json(/unbilled|vehicle-purchases/.test(url) ? [] : { data: [], meta: { total: 0 } })
     }
     const body = init?.body ? (JSON.parse(String(init.body)) as object) : undefined
     writes.push({ method, url, body })

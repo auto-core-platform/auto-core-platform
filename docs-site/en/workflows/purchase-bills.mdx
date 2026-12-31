@@ -52,6 +52,14 @@ If a supplier bills all deliveries of a period at once, enter the last delivery 
 
 The detail of a posted or cancelled bill shows under **History** who created, posted, paid and cancelled it, each with the time. If it was posted despite a difference to the document, the document total and the difference are listed. Bills posted before this was recorded have no **Posted** step.
 
+## Bill for cars you bought
+
+A car that is already received as a vehicle purchase is linked on the line of the supplier bill under **Car purchase**. The list shows the received purchases of this vendor that are not paid, exported or billed yet. When the bill number matches a purchase, ACP proposes the link: **Link**. One bill can hold several cars and other lines, such as transport, with their own cost type. A linked line has no cost type; it goes to the vehicle stock account.
+
+ACP compares the net amount of the line with the purchase price. With shown VAT the standard rate applies, for any other purchase 0 %. When the bill is higher, choose **Price is correct** or **Complaint** while posting. An accepted difference changes the cost and margin of the car as described in [vehicle stock](/en/workflows/vehicle-stock). For a car above €99,999.99 net, enter quantity 2 at half the price.
+
+After posting you pay the bill like any other supplier bill; the vehicle purchase is no longer open on its own. Cancel the bill before you cancel the purchase.
+
 ## Billed more than delivered
 
 Always enter the quantity and price of the paper bill, also before the goods arrive. A line with a different quantity says **… pcs not delivered yet**. When posting, choose for each difference:

@@ -240,6 +240,7 @@
       "PURCHASE_PROFILE_UNSUPPORTED": "Profile has no purchase bills",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Tax rate without input tax code",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Older bill with VAT",
+      "VEHICLE_PURCHASE_NOT_LINKED": "Bill without its car purchase",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Third-country account missing",
       "ROUNDING_ACCOUNT_MISSING": "Rounding account missing",
       "PASS_THROUGH_ACCOUNT_MISSING": "Account for money paid for buyers is missing",
@@ -309,6 +310,7 @@
       "PURCHASE_PROFILE_UNSUPPORTED": "Set a purchase expense account in the export profile. BMD has no purchase bills: post manually.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Set the tax code for this rate in the export profile. Otherwise post manually.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Post it manually.",
+      "VEHICLE_PURCHASE_NOT_LINKED": "Cancel the bill, copy it as a draft and choose the car purchase on the line. Then post it again.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Fill in \"Third-country expense account\" in the export profile.",
       "ROUNDING_ACCOUNT_MISSING": "Enter the rounding account in the export profile (RZL/BMD: also the tax code without VAT).",
       "PASS_THROUGH_ACCOUNT_MISSING": "Enter the account for money paid for buyers in the export profile.",
@@ -1638,6 +1640,14 @@
       "postedBy": "Posted by {{name}} at {{time}}",
       "unsaved": "Your latest entries are not saved.",
       "reload": "Reload"
+    },
+    "vehicle": {
+      "label": "Car purchase",
+      "none": "No car purchase",
+      "proposal": "This bill number belongs to the car purchase {{vehicle}}.",
+      "link": "Link",
+      "chooseLine": "Please choose it on the matching line.",
+      "priceAbove": "{{amount}} net above purchase price"
     },
     "costType": {
       "label": "Cost type",

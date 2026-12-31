@@ -41,7 +41,7 @@ function fakeServer() {
   let stored = bill
   const respond = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: async () => body } as Response)
   vi.mocked(fetchWithAuth).mockImplementation((url, init) => {
-    if (String(url).includes('unbilled-receipts')) return respond([])
+    if (/unbilled-receipts|vehicle-purchases/.test(String(url))) return respond([])
     if (url !== '/api/purchase-invoices/bill-1') return respond({ data: [], meta: {} })
     if (init?.method === 'PATCH') {
       stored = { ...stored, vendor_invoice_number: JSON.parse(String(init.body)).vendorInvoiceNumber }

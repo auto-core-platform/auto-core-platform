@@ -40,6 +40,7 @@ const line = (tempId: string, itemId: string, quantity: number): BillLine => ({
 
 const difference: BillDifference = {
   purchaseOrderItemId: 'a',
+  vehiclePurchaseId: null,
   description: 'Filter',
   shortageQuantity: '4',
   priceExcess: '2.00',
@@ -64,6 +65,22 @@ describe('billed goods (AUT-4594)', () => {
     expect(decisionBlock([difference], { a: { price: 'WRONG_BILL' } }, 'never ordered')).toBeNull()
     expect(toDifferenceChoices([difference], { a: { shortage: 'COMPLAINT', price: 'ACCEPTED' } })).toEqual([
       { purchaseOrderItemId: 'a', shortageChoice: 'COMPLAINT', priceChoice: 'ACCEPTED' },
+    ])
+  })
+
+  it('WHEN two cars are billed above their price THEN each is answered for itself and named in its choice (AUT-4881)', () => {
+    const car = (id: string): BillDifference => ({
+      ...difference,
+      purchaseOrderItemId: null,
+      vehiclePurchaseId: id,
+      shortageQuantity: '0.00',
+      goodsCanFollow: false,
+    })
+    const cars = [car('golf'), car('polo')]
+    expect(decisionBlock(cars, { golf: { price: 'ACCEPTED' } }, '')).toBe('choose')
+    expect(toDifferenceChoices(cars, { golf: { price: 'ACCEPTED' }, polo: { price: 'COMPLAINT' } })).toEqual([
+      { vehiclePurchaseId: 'golf', priceChoice: 'ACCEPTED' },
+      { vehiclePurchaseId: 'polo', priceChoice: 'COMPLAINT' },
     ])
   })
 

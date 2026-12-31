@@ -135,6 +135,16 @@ export class AutoCorePage {
           body: '{"lockDay":null}',
         }),
     );
+    // AUT-4881: the bill form asks for received cars of the supplier; specs not about them have none.
+    await this.page.context().route(
+      /\/api\/vendors\/[^/]+\/vehicle-purchases(\?.*)?$/,
+      (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: "[]",
+        }),
+    );
     // AUT-3923: the intake day list reads who was accepted; specs not about it have nobody.
     await this.page.context().route(
       AutoCorePage.apiRouteMatcher("/api/workshop/planner/intake-day"),

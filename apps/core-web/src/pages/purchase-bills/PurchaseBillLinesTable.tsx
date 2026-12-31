@@ -24,6 +24,23 @@ function LineTaxCodeNote({ line }: { line: PurchaseInvoice['lines'][number] }) {
     )
 }
 
+/** The car a line bills, and the hint that the tax of its sale needs a look (AUT-4881). */
+function LineVehicle({ line }: { line: PurchaseInvoice['lines'][number] }) {
+    const { t } = useTranslation('finance')
+    const car = line.vehicle_purchase
+    if (!car) return null
+    return (
+        <>
+            <span className="block text-xs font-normal text-muted-foreground">
+                {t('purchaseBills.vehicle.label')}: {car.make} {car.model} · {car.purchase_number}
+            </span>
+            {line.tax_check_required && (
+                <span className="block text-xs font-medium text-warning">{t('vehiclePayables.bill.taxCheck')}</span>
+            )}
+        </>
+    )
+}
+
 /** Line items of a posted purchase bill; renders nothing when the bill has none. */
 export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: PurchaseInvoice['lines']; totalAmount: string }) {
     const { t } = useTranslation('finance')
@@ -57,6 +74,7 @@ export function PurchaseBillLinesTable({ lines, totalAmount }: { lines: Purchase
                                 {line.cost_type ? (
                                     <span className="block text-xs font-normal text-muted-foreground">{costTypeLabels[line.cost_type]}</span>
                                 ) : null}
+                                <LineVehicle line={line} />
                                 {Number(line.missing_quantity ?? 0) > 0 && (
                                     <span className="block text-xs font-medium text-warning" data-testid="line-missing-goods">
                                         {t('purchaseBills.differences.notDelivered', { quantity: formatNumber(line.missing_quantity ?? '0') })}

@@ -28,6 +28,10 @@ export interface BillLine {
   eInvoiceLineNo?: number
   /** AUT-4302: the order line, or none, must still be chosen before posting. */
   assignmentOpen?: boolean
+  /** AUT-4881: the received car this line bills; it has no cost type. */
+  vehiclePurchaseId?: string
+  /** Shown while the linked car is not among the offered ones. */
+  vehicleLabel?: string
 }
 
 export interface ReceiptSummary {

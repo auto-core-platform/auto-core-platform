@@ -10,6 +10,7 @@ import { PurchaseBillLineItemEditor } from './components/PurchaseBillLineItemEdi
 import { PurchaseBillPageHeader } from './components/PurchaseBillPageHeader'
 import { PurchaseBillReceiptPicker } from './components/PurchaseBillReceiptPicker'
 import { PurchaseBillSimilarDialog } from './components/PurchaseBillSimilar'
+import { PurchaseBillVehicleProposal } from './components/PurchaseBillVehicleProposal'
 import { BillDocumentLeaveGuard, PurchaseBillLeaveGuard } from './components/PurchaseBillLeaveGuard'
 import { hasFileLines, openAssignmentCount } from './e-invoice/line-assignment'
 import { PurchaseBillEInvoiceCard } from './e-invoice/PurchaseBillEInvoiceCard'
@@ -51,6 +52,7 @@ export function PurchaseBillForm(props: PurchaseBillFormProps) {
             {/* Lines of an e-invoice get their order line one by one (AUT-4302). */}
             {!hasFileLines(form.lines) && <PurchaseBillReceiptPicker form={form} />}
             <PurchaseBillForeignLines form={form} />
+            <PurchaseBillVehicleProposal form={form} />
             <PurchaseBillLineItemEditor form={form} />
           </div>
           <aside className="space-y-6 xl:sticky xl:top-4 xl:self-start">

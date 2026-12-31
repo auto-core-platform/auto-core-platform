@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import {
   decisionBlock,
+  differenceKey,
   hasAnyShortage,
   isWrongBill,
   toDifferenceChoices,
@@ -78,7 +79,7 @@ function AnswerGroup<T extends string>({
 
 function DifferenceRow({ difference, decision }: { difference: BillDifference; decision: DifferenceDecision }) {
   const { t } = useTranslation('finance')
-  const itemId = difference.purchaseOrderItemId
+  const itemId = differenceKey(difference)
   const answer = decision.answers[itemId]
   const shortage = Number(difference.shortageQuantity)
   const excess = Number(difference.priceExcess)
@@ -103,7 +104,11 @@ function DifferenceRow({ difference, decision }: { difference: BillDifference; d
       )}
       {excess > 0 && (
         <AnswerGroup
-          legend={t('purchaseBills.differences.priceAbove', { amount: formatCurrency(excess) })}
+          legend={
+            difference.vehiclePurchaseId
+              ? t('purchaseBills.vehicle.priceAbove', { amount: formatCurrency(excess) })
+              : t('purchaseBills.differences.priceAbove', { amount: formatCurrency(excess) })
+          }
           options={[{ value: 'ACCEPTED' as const, label: t('purchaseBills.differences.priceOk') }, complaint, wrongBill]}
           value={answer?.price}
           onChange={(value) => decision.answer(itemId, { price: value })}
@@ -128,7 +133,7 @@ export function BillDifferenceFields({
     <div className="space-y-3">
       <ul className="space-y-2">
         {differences.map((difference) => (
-          <DifferenceRow key={difference.purchaseOrderItemId} difference={difference} decision={decision} />
+          <DifferenceRow key={differenceKey(difference)} difference={difference} decision={decision} />
         ))}
       </ul>
       {hasAnyShortage(differences) && !decision.wrongBill && (

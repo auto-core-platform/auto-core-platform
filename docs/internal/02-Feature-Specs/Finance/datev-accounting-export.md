@@ -257,6 +257,7 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 Applies to DATEV, RZL and BMD (ADR-0058 “Everything is delivered once”).
 
 - A file holds only what no earlier run of the legal entity delivered. The record is the run's `document_manifest`, so runs made before this rule count as delivered.
+- A supplier bill line that names a received car purchase is written on the vehicle stock account instead of an expense account, and the purchase itself is left out (AUT-4881, rules in `../Purchase/procurement-and-purchasing.md`).
 - A change after delivery is a counter booking plus the new booking. A cancelled invoice or supplier bill that was delivered gets a counter booking with the same amounts on the opposite side (manifest id `<id>:reversal`). Issued documents are otherwise frozen: an invoice is corrected by a credit note and a new invoice, a supplier bill by cancelling it and entering it again.
 - Generating takes the finance settings lock and checks the delivered set again; a parallel run that wrote the same booking answers `EXPORT_PREVIEW_STALE`.
 - `POST /api/finance/accounting-exports/:id/withdraw` (`reason`: `NOT_IMPORTED` or `DELETED_AT_TAX_ADVISER`; OWNER, ADMIN, ACCOUNTING with complete site scope) takes a run back: everything of the run counts as not delivered. Run, file and download stay unchanged and are marked. The action is audited.

@@ -28,6 +28,16 @@ export function missingByLine(lines: BillLine[], unbilledItems: UnbilledReceiptI
   return missing
 }
 
+/** Under which an answer is kept: the order line, or the car the line bills (AUT-4881). */
+export const differenceKey = (difference: BillDifference) =>
+  difference.purchaseOrderItemId ?? difference.vehiclePurchaseId ?? ''
+
+/** The choice names what the difference names. */
+const differenceTarget = (difference: BillDifference): DifferenceChoice =>
+  difference.vehiclePurchaseId
+    ? { vehiclePurchaseId: difference.vehiclePurchaseId }
+    : { purchaseOrderItemId: difference.purchaseOrderItemId ?? undefined }
+
 const hasShortage = (difference: BillDifference) => Number(difference.shortageQuantity) > 0
 const hasPriceExcess = (difference: BillDifference) => Number(difference.priceExcess) > 0
 
@@ -38,14 +48,14 @@ export function hasAnyShortage(differences: BillDifference[]): boolean {
 /** One wrong answer makes the whole bill wrong: it goes back to the supplier instead of being posted. */
 export function isWrongBill(differences: BillDifference[], answers: DifferenceAnswers): boolean {
   return differences.some((difference) => {
-    const answer = answers[difference.purchaseOrderItemId]
+    const answer = answers[differenceKey(difference)]
     return answer?.shortage === 'WRONG_BILL' || answer?.price === 'WRONG_BILL'
   })
 }
 
 export function allAnswered(differences: BillDifference[], answers: DifferenceAnswers): boolean {
   return differences.every((difference) => {
-    const answer = answers[difference.purchaseOrderItemId]
+    const answer = answers[differenceKey(difference)]
     if (hasShortage(difference) && !answer?.shortage) return false
     return !hasPriceExcess(difference) || Boolean(answer?.price)
   })
@@ -53,11 +63,11 @@ export function allAnswered(differences: BillDifference[], answers: DifferenceAn
 
 export function toDifferenceChoices(differences: BillDifference[], answers: DifferenceAnswers): DifferenceChoice[] {
   return differences.map((difference) => {
-    const answer = answers[difference.purchaseOrderItemId]
+    const answer = answers[differenceKey(difference)]
     const shortage = answer?.shortage
     const price = answer?.price
     return {
-      purchaseOrderItemId: difference.purchaseOrderItemId,
+      ...differenceTarget(difference),
       ...(shortage && shortage !== 'WRONG_BILL' ? { shortageChoice: shortage } : {}),
       ...(price && price !== 'WRONG_BILL' ? { priceChoice: price } : {}),
     }
