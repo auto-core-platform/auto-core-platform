@@ -6,6 +6,7 @@ import { TypstRenderer } from '../pdf-typst/typst-renderer.js';
 import {
   collectiveDelivery,
   collectiveLine,
+  collectiveRecipient,
   prepareCollective,
   returnedPennyLine,
 } from './collective/collective-invoice.spec.support.js';
@@ -119,7 +120,12 @@ describe('deliveries of a collective invoice (AUT-4537)', () => {
 
       const pdf = await renderer.render(
         'tenant-a',
-        await renderable({ deliveries, lines }),
+        await renderable({
+          // Above EUR 10,000 an Austrian invoice needs the VAT ID.
+          recipient: { ...collectiveRecipient, vat_id: 'ATU12345678' },
+          deliveries,
+          lines,
+        }),
       );
 
       expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');

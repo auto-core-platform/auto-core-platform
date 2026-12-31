@@ -4,7 +4,7 @@ export class IssuedCollectiveInvoiceDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ example: 'RE-2026-0042' })
+  @ApiProperty()
   invoice_number!: string;
 
   @ApiProperty({ type: String, format: 'date' })

@@ -134335,8 +134335,7 @@
             "type": "string"
           },
           "invoice_number": {
-            "type": "string",
-            "example": "RE-2026-0042"
+            "type": "string"
           },
           "date": {
             "type": "string",

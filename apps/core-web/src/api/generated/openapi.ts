@@ -42450,7 +42450,6 @@ export interface components {
         };
         IssuedCollectiveInvoiceDto: {
             id: string;
-            /** @example RE-2026-0042 */
             invoice_number: string;
             /** Format: date */
             date: string;

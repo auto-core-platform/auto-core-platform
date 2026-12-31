@@ -115,6 +115,8 @@ async function invoiceRowCreatedFromOrder(
     invoice_number: 'RE-2026-0001',
     draft_number: 'RE-D-1',
     draft_number_seq: 1,
+    origin: null,
+    idempotency_key: null,
     customer_id: 'cust-1',
     vehicle_id: null,
     sales_order_id: null,

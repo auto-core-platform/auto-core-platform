@@ -325,7 +325,7 @@ type LineAllocationInput = InvoiceBilledLineInput & {
   references?: InvoiceLineReferences;
 };
 
-/** The invoice fields a snapshot is built from; a collective invoice has no stored row yet. */
+/** The invoice fields a snapshot is built from. The rest is optional: a collective invoice has no stored row yet. */
 type SnapshotInvoiceInput = Pick<
   Invoice,
   | 'tax_mode'
@@ -339,11 +339,13 @@ type SnapshotInvoiceInput = Pick<
   | 'supply_date_to'
   | 'notes'
   | 'show_parts_discount'
-> & {
-  items: Pick<InvoiceItem, 'id' | 'warranty_claim_id'>[];
-  customer: Customer;
-  vehicle: Vehicle | null;
-};
+> &
+  Partial<Invoice> & {
+    items: (Pick<InvoiceItem, 'id' | 'warranty_claim_id'> &
+      Partial<InvoiceItem>)[];
+    customer: Customer;
+    vehicle: Vehicle | null;
+  };
 
 type BuildInvoiceSnapshotV2Input = {
   payerReference?: InvoicePayerReference | null;

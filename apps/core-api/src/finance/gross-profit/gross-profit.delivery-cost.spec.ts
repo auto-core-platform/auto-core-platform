@@ -36,7 +36,7 @@ describe('cost of a collective invoice (AUT-4537)', () => {
         {
           id: 'inv',
           kind: 'invoice',
-          source: 'sales',
+          source: 'other',
           net: d('37.50'),
           vat: d('7.50'),
           gross: d('45.00'),

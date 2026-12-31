@@ -170,7 +170,7 @@ Lines are grouped under "Lieferschein LS-2026-000123 vom 03.12.2026". Each line 
 3. The partial unique index is the last protection in the database.
 4. The idempotency key returns the first invoice after a repeated click.
 
-One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the fleet spec. A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows. A delivery is never divided. One issue holds the finance lock of the tenant, and other invoices wait at most 5 seconds for it, so an e2e test measures an invoice of this size. If it takes longer, lower the limits.
+One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the fleet spec. A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows. A delivery is never divided. One issue holds the finance lock of the tenant, and other invoices wait at most 5 seconds for it. An e2e test measures an invoice of this size: 4.0 seconds for the whole request in CI (31 December 2026), of which the lock is held for a part. If this grows, lower the limits.
 
 ## Roles
 

@@ -159,7 +159,7 @@ describe('prepareCollectiveInvoice (AUT-4537)', () => {
   it('issues with a logo and locks its file', async () => {
     const tx = collectiveTx();
     tx.documentBrandProfile.findFirst.mockResolvedValue({
-      id: 'profile-1',
+      id: 'a2a0f3f0-5b1d-4c0a-8e4d-1f0a1b2c3d4e',
       active_revision: 2,
       active_logo_asset_id: 'b3b1a4a0-6c1e-4d1b-9f5e-0a1b2c3d4e5f',
       active_theme: {
