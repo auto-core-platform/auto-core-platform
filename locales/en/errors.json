@@ -8,6 +8,12 @@
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
     "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
   },
+  "taxCaseAccountMissing": {
+    "IC_SUPPLY": "Revenue account for \"Intra-community supply\" is missing. Add it in the accounting profile under \"Special tax cases\".",
+    "REVERSE_CHARGE": "Revenue account for \"Reverse charge\" is missing. Add it in the accounting profile under \"Special tax cases\".",
+    "EXPORT": "Revenue account for \"Export to third country\" is missing. Add it in the accounting profile under \"Special tax cases\".",
+    "THIRD_COUNTRY_SERVICE": "Revenue account for \"Service to third-country business\" is missing. Add it in the accounting profile under \"Special tax cases\"."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Invalid account. Digits only, 1 to 9 characters.",
     "ACCOUNTING_ALLOCATION_NOT_MISSING": "This line already has an account. Please reload.",

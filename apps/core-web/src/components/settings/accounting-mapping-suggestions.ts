@@ -74,6 +74,14 @@ export function mergeOptionalCategories(
   return merged
 }
 
+/** Optional rows without a required row of the same key, such as the tax-free cases: a group of their own. */
+export function standaloneOptionalCategories(
+  required: SourceCategoryDefinition[],
+  optional: SourceCategoryDefinition[],
+): SourceCategoryDefinition[] {
+  return optional.filter((category) => !required.some((candidate) => candidate.key === category.key))
+}
+
 export function isSameCategory(a: SourceCategoryDefinition, b: SourceCategoryDefinition): boolean {
   return a.key === b.key && a.taxMode === b.taxMode && a.taxRate === b.taxRate
 }

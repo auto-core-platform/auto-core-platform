@@ -63,6 +63,8 @@ The accounting profile is configured per legal entity. Its core readiness fields
 
 Source categories can include revenue groups, labor and workshop services, manual invoice lines, and vehicle margin scheme lines. For a manual BU treatment, enter the BU key as well as the revenue account.
 
+**Special tax cases** lists rows that not every business needs: intra-community supply, reverse charge, export and service to a third-country business, plus core charges and VAT on old parts. They are optional and do not hold back readiness. An invoice with such a tax case can only be issued once its row has a revenue account. If it is missing, the message names the tax case, and **Add account** opens the row.
+
 **Accounting system** chooses **DATEV (Germany)**, **RZL (Austria)** or **BMD (Austria)** (placeholder **Select system**). Profile code and format version sit under **Technical details**. **DATEV export enabled** applies only to **DE** legal entities. An incomplete profile can be saved, but its mapping readiness remains incomplete until the required fields and mappings are present.
 
 <Warning>

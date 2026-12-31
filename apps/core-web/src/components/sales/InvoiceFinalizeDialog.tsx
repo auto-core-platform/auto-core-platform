@@ -14,6 +14,7 @@ import {
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
+import { TaxCaseAccountLink } from "./TaxCaseAccountLink"
 import { EditCustomerLink } from "./EditCustomerLink"
 import { UnbilledQuantityNotice } from "./UnbilledQuantityNotice"
 import { UnusualDatesNotice } from "./UnusualDatesNotice"
@@ -27,6 +28,8 @@ interface InvoiceFinalizeDialogProps {
   errorMessage: string | null
   /** Set when the error is fixed in the settings (taken invoice number). */
   errorSettingsPath?: string | null
+  /** Set when the revenue account of the invoice's tax case is missing. */
+  taxCaseAccountPath?: string
   /** Set when the error is fixed on the customer's record (missing UID or address). */
   customerFixPath?: string
   onConfirm: () => void
@@ -62,6 +65,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     isFinalizing,
     errorMessage,
     errorSettingsPath,
+    taxCaseAccountPath,
     customerFixPath,
     onConfirm,
     unbilledLines,
@@ -104,6 +108,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
             </p>
           ) : null}
           {errorSettingsPath ? <InvoiceNumberSettingsLink to={errorSettingsPath} /> : null}
+          <TaxCaseAccountLink to={taxCaseAccountPath} />
           {customerFixPath ? <EditCustomerLink to={customerFixPath} /> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>

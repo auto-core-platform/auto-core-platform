@@ -20,6 +20,7 @@ import { assertFinalizedInvoice } from "@/lib/invoice-finalize"
 import { unbilledLinesFromError, type UnbilledLine } from "@/lib/invoice-unbilled-lines"
 import { customerFixPath, isCustomerFixError } from "@/lib/invoice-customer-fix"
 import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from "@/lib/invoice-number-taken"
+import { taxCaseAccountPath } from "@/lib/tax-case-account"
 import type { useInvoiceDraftAutosave } from "./useInvoiceDraftAutosave"
 
 type DraftAutosave = ReturnType<typeof useInvoiceDraftAutosave>
@@ -39,8 +40,8 @@ interface UseInvoiceFinalizeOptions {
 /** AUT-2376: names the invoice line that lacks an accounting mapping for its tax rate. */
 function finalizeErrorText(t: TFunction<"sales">, language: string, error: unknown): string {
   const apiError = normalizeApiError(error)
-  const { lineNumber, taxRate } = apiError?.params ?? {}
-  if (apiError?.code === "ACCOUNTING_MAPPING_INCOMPLETE" && lineNumber && taxRate) {
+  const { lineNumber, taxRate, taxCase } = apiError?.params ?? {}
+  if (apiError?.code === "ACCOUNTING_MAPPING_INCOMPLETE" && lineNumber && taxRate && !taxCase) {
     return t("finalize.mappingIncompleteLine", { line: lineNumber, taxRate: formatTaxRatePercent(String(taxRate), language) })
   }
   return translateSalesApiError(t, error, "errors.generic")
@@ -78,6 +79,7 @@ export function useInvoiceFinalize({
   const [finalizeErrorMessage, setFinalizeErrorMessage] = React.useState<string | null>(null)
   const [unbilledLines, setUnbilledLines] = React.useState<UnbilledLine[] | null>(null)
   const [numberTaken, setNumberTaken] = React.useState<InvoiceNumberTakenNotice | null>(null)
+  const [accountPath, setAccountPath] = React.useState<string | undefined>()
   const [needsCustomerFix, setNeedsCustomerFix] = React.useState(false)
   const [overrideEnabled, setOverrideEnabled] = React.useState(false)
   const [overrideReason, setOverrideReason] = React.useState("")
@@ -87,6 +89,7 @@ export function useInvoiceFinalize({
   const clearError = () => {
     setFinalizeErrorMessage(null)
     setNumberTaken(null)
+    setAccountPath(undefined)
     setNeedsCustomerFix(false)
   }
 
@@ -119,6 +122,7 @@ export function useInvoiceFinalize({
     const message = finalizeErrorText(t, i18n.language, finalizeError)
     setFinalizeErrorMessage(message)
     setNumberTaken(invoiceNumberTakenNotice(finalizeError))
+    setAccountPath(taxCaseAccountPath(finalizeError))
     setNeedsCustomerFix(isCustomerFixError(finalizeError))
     toast.error(message)
   }
@@ -183,6 +187,7 @@ export function useInvoiceFinalize({
     open: finalizeOpen,
     errorMessage: finalizeErrorMessage,
     errorSettingsPath: numberTaken?.settingsPath,
+    taxCaseAccountPath: accountPath,
     customerFixPath: needsCustomerFix ? customerFixPath(customer?.id, invoiceId) : undefined,
     unbilledLines,
     overrideEnabled,

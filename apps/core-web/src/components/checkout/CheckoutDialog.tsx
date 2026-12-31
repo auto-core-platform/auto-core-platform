@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { FinanceLocaleGate } from '@/components/finance/FinanceLocaleGate'
+import { TaxCaseAccountLink } from '@/components/sales/TaxCaseAccountLink'
 import { ExternalReceiptFields } from '@/components/finance/InvoiceSettlementActions'
 import { PaymentWarningDialog } from '@/components/finance/PaymentWarningDialog'
 import { REGISTER_DIALOG_CLASS } from '@/components/finance/register-payment/RegisterPaymentDialog'
@@ -204,6 +205,7 @@ function ConfirmStep({ summary, checkout, notice, blockedReason }: ConfirmProps)
         <ManualFields external={summary.paymentWay === 'EXTERNAL_KASSE'} checkout={checkout} />
       )}
       {checkout.error ? <p role="alert" className="text-sm text-destructive">{checkout.error}</p> : null}
+      <TaxCaseAccountLink to={checkout.accountPath} />
       <DialogFooter className="flex-col gap-1 sm:flex-col sm:space-x-0">
         <Button
           type="submit"

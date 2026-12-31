@@ -30,7 +30,6 @@ import {
   applySuggestedRevenueAccounts,
   countApplicableSuggestions,
   findCategoriesWithoutAccount,
-  mergeOptionalCategories,
 } from './accounting-mapping-suggestions'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { useSelectedLegalEntity } from './useSelectedLegalEntity'
@@ -41,7 +40,7 @@ import {
   useProfileFieldValidation,
 } from './accounting-profile-field-validation'
 import { ProfileInput } from './accounting-profile-input'
-import { AccountingMappingRulesList } from './legal-entities/accounting-mapping-rules'
+import { AccountingMappingRules } from './legal-entities/accounting-mapping-rules'
 import {
   AccountingSystemFields,
   PurchaseExpenseAccountField,
@@ -457,11 +456,8 @@ export function LegalEntityAccountingProfileForm({
             {t('legalEntities.profile.mappings.applySuggested')}
           </Button>
         </div>
-        <AccountingMappingRulesList
-          categories={mergeOptionalCategories(
-            profile.required_source_categories,
-            profile.optional_source_categories,
-          )}
+        <AccountingMappingRules
+          requiredCategories={profile.required_source_categories}
           optionalCategories={profile.optional_source_categories}
           mappingRules={form.mappingRules}
           errors={fieldErrors}

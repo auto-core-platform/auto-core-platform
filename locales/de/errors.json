@@ -8,6 +8,12 @@
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
     "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
   },
+  "taxCaseAccountMissing": {
+    "IC_SUPPLY": "Erlöskonto für „Innergemeinschaftliche Lieferung“ fehlt. Im Buchhaltungsprofil unter „Besondere Steuerfälle“ eintragen.",
+    "REVERSE_CHARGE": "Erlöskonto für „Reverse Charge“ fehlt. Im Buchhaltungsprofil unter „Besondere Steuerfälle“ eintragen.",
+    "EXPORT": "Erlöskonto für „Ausfuhr Drittland“ fehlt. Im Buchhaltungsprofil unter „Besondere Steuerfälle“ eintragen.",
+    "THIRD_COUNTRY_SERVICE": "Erlöskonto für „Leistung an Firma im Drittland“ fehlt. Im Buchhaltungsprofil unter „Besondere Steuerfälle“ eintragen."
+  },
   "codes": {
     "ACCOUNTING_ACCOUNT_NUMBER_INVALID": "Konto ungültig. Nur Ziffern, 1 bis 9 Stellen.",
     "ACCOUNTING_ALLOCATION_NOT_MISSING": "Diese Position hat bereits ein Konto. Bitte neu laden.",

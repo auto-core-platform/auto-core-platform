@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AccountingProfileRecord, LegalEntityRecord } from '@/api/site-admin'
@@ -79,7 +79,10 @@ beforeEach(() => {
   profileFixture = buildProfile()
   updateMutateAsync.mockReset()
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  window.location.hash = ''
+})
 
 describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
   it('names the rows without revenue account and marks them as missing', () => {
@@ -172,5 +175,70 @@ describe('LegalEntityAccountingProfileForm revenue account suggestions', () => {
     expect(saved.map((rule) => [rule.sourceCategoryKey, rule.taxRate, rule.revenueAccount])).toEqual([
       ['labor', '10.00', '4100'],
     ])
+  })
+})
+
+describe('AUT-4866: special tax cases', () => {
+  const free = (key: string) => ({ ...category(key, key, null), taxRate: '0.00' })
+  const taxCases = ['IC_SUPPLY', 'REVERSE_CHARGE', 'EXPORT', 'THIRD_COUNTRY_SERVICE'].map((name) => free(`tax_case:${name}`))
+  const group = () => screen.getByRole('region', { name: mappings.specialTaxCases })
+  const rowNames = () =>
+    within(group())
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[0].textContent)
+
+  it('lists every optional row without a required one in a group marked as optional, none of them as missing', () => {
+    profileFixture = buildProfile({
+      required_source_categories: [category('labor', 'Arbeit', '8400')],
+      optional_source_categories: [
+        { ...category('labor', 'Arbeit', null), taxRate: '10.00' },
+        category('core_charge', 'x', null),
+        category('core_refund', 'x', null),
+        category('altteil_vat', 'x', null),
+        ...taxCases,
+      ],
+    })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    const names = mappings.fixedCategories
+    expect(rowNames()).toEqual([
+      names.core_charge,
+      names.core_refund,
+      names.altteil_vat,
+      names.taxCaseIcSupply,
+      names.taxCaseReverseCharge,
+      names.taxCaseExport,
+      names.taxCaseThirdCountryService,
+    ])
+    expect(within(group()).getByText(mappings.optional)).toBeInTheDocument()
+    expect(within(group()).queryByText(mappings.rowMissing)).not.toBeInTheDocument()
+  })
+
+  it('shows no group when the API offers no such row', () => {
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(screen.queryByText(mappings.specialTaxCases)).not.toBeInTheDocument()
+  })
+
+  it('saves the account of a tax case under its own key', async () => {
+    profileFixture = buildProfile({ optional_source_categories: taxCases })
+    updateMutateAsync.mockResolvedValue({ ...profileFixture, version: 2 })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    fireEvent.change(within(group()).getAllByLabelText(mappings.revenueAccount)[0], { target: { value: '8125' } })
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalled(), { timeout: 3000 })
+    expect(updateMutateAsync.mock.calls[0][0].mappingRules).toEqual([
+      expect.objectContaining({ sourceCategoryKey: 'tax_case:IC_SUPPLY', taxRate: '0.00', revenueAccount: '8125' }),
+    ])
+  })
+
+  it('focuses the row a link points to', () => {
+    window.location.hash = '#mapping-rev-tax_case:REVERSE_CHARGE:STANDARD:0.00'
+    profileFixture = buildProfile({ optional_source_categories: taxCases })
+    render(<LegalEntityAccountingProfileForm entity={entity} />)
+
+    expect(within(group()).getAllByLabelText(mappings.revenueAccount)[1]).toHaveFocus()
   })
 })

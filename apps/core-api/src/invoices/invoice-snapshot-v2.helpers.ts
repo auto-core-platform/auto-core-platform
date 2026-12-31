@@ -864,7 +864,11 @@ function coreLineCategory(kind: InvoiceLineKind | null | undefined) {
   return kind ? CORE_LINE_CATEGORIES[kind] : undefined;
 }
 
-function taxFreeCaseOf({ invoice }: LineCategoryParams) {
+function taxFreeCaseOf({
+  invoice,
+}: {
+  invoice: Pick<LineCategoryParams['invoice'], 'tax_case'>;
+}) {
   return invoice.tax_case && invoice.tax_case !== InvoiceTaxCase.DOMESTIC
     ? invoice.tax_case
     : undefined;
@@ -974,10 +978,23 @@ export function resolveLineCategory(
   };
 }
 
+/** Names the tax case whose row lacks an account, and the legal entity whose profile holds the row (AUT-4866). */
+function missingTaxCaseRow(
+  invoice: Pick<Invoice, 'tax_case'>,
+  seller: LegalEntity,
+  profile: LegalEntityAccountingProfile,
+) {
+  const taxCase = taxFreeCaseOf({ invoice });
+  // Without a debtor account no line resolves, so the row of the tax case is not the gap.
+  if (!taxCase || !profile.default_debtor_account?.trim()) return {};
+  return { taxCase, legalEntityId: seller.id };
+}
+
 /** `index` is the zero-based position of the first line without an account. */
 export function accountingMappingIncomplete(
   index: number,
   taxRate: string,
+  taxCaseRow: { taxCase?: InvoiceTaxCase; legalEntityId?: string } = {},
 ): UnprocessableEntityException {
   return new UnprocessableEntityException({
     code: 'ACCOUNTING_MAPPING_INCOMPLETE',
@@ -986,6 +1003,7 @@ export function accountingMappingIncomplete(
     // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
     lineNumber: String(index + 1),
     taxRate,
+    ...taxCaseRow,
   });
 }
 
@@ -1152,7 +1170,11 @@ export async function resolveInvoiceLineAllocations(
       : resolveLineAllocation(categoryParams);
     const refundAllocation = resolveRefundAllocation(categoryParams);
     if (!allocation || refundAllocation === null) {
-      throw accountingMappingIncomplete(index, item.tax_rate.toFixed(2));
+      throw accountingMappingIncomplete(
+        index,
+        item.tax_rate.toFixed(2),
+        missingTaxCaseRow(invoice, seller, profile),
+      );
     }
     return {
       id: item.id,

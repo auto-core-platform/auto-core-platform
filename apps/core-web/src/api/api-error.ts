@@ -213,6 +213,10 @@ function translateErrorCode(
   // AUT-2907: lock codes name the lock date when the API sends it; the plain text has no placeholder.
   const dated = params?.lockDay ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
   if (dated) return dated
+  // AUT-4866: a tax-free invoice names its tax case; "0 %" alone does not say which row is missing.
+  const taxCase = code === 'ACCOUNTING_MAPPING_INCOMPLETE' && params?.taxCase
+  const named = taxCase ? i18n.t(`errors:taxCaseAccountMissing.${taxCase}`, { defaultValue: '' }) : ''
+  if (named) return named
   return i18n.t(`errors:codes.${code}`, {
     defaultValue: '',
     ...params,

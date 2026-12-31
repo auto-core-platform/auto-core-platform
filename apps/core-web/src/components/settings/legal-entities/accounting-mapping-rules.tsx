@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AccountingMappingRule, SourceCategoryDefinition } from '@/api/site-admin'
 import { Label } from '@/components/ui/label'
@@ -7,9 +8,11 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { getSourceCategoryLabel } from '../source-category-label'
 import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { isSameCategory } from '../accounting-mapping-suggestions'
-import { mappingInputIds, type ProfileFieldErrors } from '../accounting-profile-field-validation'
+import { mappingInputIds } from '../accounting-mapping-anchor'
+import { isSameCategory, mergeOptionalCategories, standaloneOptionalCategories } from '../accounting-mapping-suggestions'
+import type { ProfileFieldErrors } from '../accounting-profile-field-validation'
 import { ProfileInput } from '../accounting-profile-input'
+import { focusIfLinked } from '../focus-if-linked'
 import { findMappingRule } from './accounting-profile-state'
 
 function RevenueAccountField({
@@ -37,6 +40,7 @@ function RevenueAccountField({
   return (
     <div className="grid gap-1">
       <ProfileInput
+        ref={focusIfLinked}
         errors={errors}
         id={mappingInputIds(category).revenue}
         value={value}
@@ -141,13 +145,7 @@ function AccountingMappingRuleCard({
   )
 }
 
-export function AccountingMappingRulesList({
-  categories,
-  optionalCategories,
-  mappingRules,
-  errors,
-  onUpdateMappingField,
-}: {
+type RulesListProps = {
   errors: ProfileFieldErrors
   categories: SourceCategoryDefinition[]
   optionalCategories: SourceCategoryDefinition[]
@@ -156,7 +154,15 @@ export function AccountingMappingRulesList({
     category: SourceCategoryDefinition,
     updates: Partial<AccountingMappingRule>,
   ) => void
-}) {
+}
+
+function AccountingMappingRulesList({
+  categories,
+  optionalCategories,
+  mappingRules,
+  errors,
+  onUpdateMappingField,
+}: RulesListProps) {
   const { t } = useTranslation('settings')
   const isMobile = useIsMobile()
   const isOptional = (category: SourceCategoryDefinition) =>
@@ -247,5 +253,36 @@ export function AccountingMappingRulesList({
         })}
       </TableBody>
     </Table>
+  )
+}
+
+/** The mapping rows of a profile; optional rows of their own follow in the group of special tax cases (AUT-4866). */
+export function AccountingMappingRules({
+  requiredCategories,
+  optionalCategories,
+  ...rows
+}: Omit<RulesListProps, 'categories'> & { requiredCategories: SourceCategoryDefinition[] }) {
+  const { t } = useTranslation('settings')
+  const headingId = useId()
+  const specialCases = standaloneOptionalCategories(requiredCategories, optionalCategories)
+  return (
+    <>
+      <AccountingMappingRulesList
+        {...rows}
+        categories={mergeOptionalCategories(requiredCategories, optionalCategories)}
+        optionalCategories={optionalCategories}
+      />
+      {specialCases.length > 0 ? (
+        <section aria-labelledby={headingId} className="space-y-3 pt-3">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h4 id={headingId} className="text-sm font-medium">
+              {t('legalEntities.profile.mappings.specialTaxCases')}
+            </h4>
+            <span className="text-xs text-muted-foreground">{t('legalEntities.profile.mappings.optional')}</span>
+          </div>
+          <AccountingMappingRulesList {...rows} categories={specialCases} optionalCategories={specialCases} />
+        </section>
+      ) : null}
+    </>
   )
 }
