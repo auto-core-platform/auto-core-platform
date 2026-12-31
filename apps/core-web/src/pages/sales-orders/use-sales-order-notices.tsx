@@ -20,11 +20,13 @@ import type { SalesOrderSupply } from './useSalesOrderSupply'
 /** Why and when a cancelled order ended. */
 function CancelledNotice({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
+  // A delivered order cannot be cancelled by hand, so everything came back.
+  const reason = order.delivery ? t('orders.detail.cancel.fullyReturned') : order.cancel_reason
   return (
     <p className="whitespace-pre-wrap break-words" data-testid="sales-order-cancelled-card">
       <span className="font-medium">{t('orders.detail.cancel.cardTitle')}</span>
       {': '}
-      {[order.cancel_reason, order.cancelled_at ? formatDate(order.cancelled_at) : null].filter(Boolean).join(' · ')}
+      {[reason, order.cancelled_at ? formatDate(order.cancelled_at) : null].filter(Boolean).join(' · ')}
     </p>
   )
 }

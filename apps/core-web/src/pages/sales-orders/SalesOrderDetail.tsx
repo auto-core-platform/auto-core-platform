@@ -28,7 +28,6 @@ import { useStatusLabel } from '@/lib/i18n/enum-labels'
 import { isSalesQuoteStatus } from '@/lib/sales-quote-status'
 import { hasInvoiceBalance } from '@/pages/sales/invoice-balance-display'
 import {
-  SalesOrderDeliveryCard,
   SalesOrderItemsCard,
   SalesOrderLinkedOrdersCard,
   SalesOrderNotesCard,
@@ -38,6 +37,8 @@ import { salesOrderMainAction, withCheckout, type Outstanding, type SalesOrderMa
 import { SalesOrderSupplyContext } from './sales-order-supply-context'
 import { salesOrderDisplayStatus, salesQuoteValidUntil } from './sales-quote'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
+import { SalesOrderDeliveryCard } from './SalesOrderDeliveryCard'
+import { SalesOrderDeliveryReturnDialog } from './SalesOrderDeliveryReturnDialog'
 import { SalesOrderHandOverDialog } from './SalesOrderHandOverDialog'
 import { SalesOrderInvoiceCard } from './SalesOrderInvoiceCard'
 import { isSalesOrderEditable, SalesOrderLinesEditor, SalesOrderLockedNotice, type LinesBlock } from './SalesOrderLinesEditor'
@@ -51,6 +52,7 @@ import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
+import { useSalesOrderDeliveryReturn, type SalesOrderDeliveryReturnStep } from './useSalesOrderDeliveryReturn'
 import { useSalesOrderHandOver } from './useSalesOrderHandOver'
 import { useSalesOrderInvoiceAfterSave } from './useSalesOrderInvoiceAfterSave'
 import { useSalesOrderSupply, type SalesOrderSupply } from './useSalesOrderSupply'
@@ -204,13 +206,16 @@ function useSalesOrderTitle(order: SalesOrder) {
 }
 
 /** Beside the lines: parts, payment, notes, tasks, a card each. What is empty takes one line at most. */
-function useSalesOrderSide(order: SalesOrder, ordering: CounterOrdering, orderIsMain: boolean): ReactNode[] {
+function useSalesOrderSide(
+  order: SalesOrder,
+  { ordering, orderIsMain, deliveryReturn }: { ordering: CounterOrdering; orderIsMain: boolean; deliveryReturn: SalesOrderDeliveryReturnStep },
+): ReactNode[] {
   const access = useAccess()
   const { saveNotes } = useSalesOrderActions()
   const isQuote = isSalesQuoteStatus(order.status)
   return [
     isQuote ? null : <SalesOrderCounterParts orderId={order.id} ordering={ordering} orderIsMainAction={orderIsMain} />,
-    order.delivery ? <SalesOrderDeliveryCard delivery={order.delivery} /> : null,
+    order.delivery ? <SalesOrderDeliveryCard delivery={order.delivery} deliveryReturn={deliveryReturn} /> : null,
     order.invoice ? <SalesOrderInvoiceCard orderId={order.id} invoice={order.invoice} /> : null,
     isQuote ? null : (
       <DownPaymentsCard
@@ -245,6 +250,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
 
   const running = busy || confirmAndOrder.running
   const handOver = useSalesOrderHandOver(order, pending || running)
+  const deliveryReturn = useSalesOrderDeliveryReturn(order, pending || running)
 
   const mainAction = useSalesOrderMainAction(order, {
     next,
@@ -275,7 +281,11 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
   })
   const title = useSalesOrderTitle(order)
   const notices = useSalesOrderNotices(order, supply)
-  const side = useSalesOrderSide(order, ordering, next.main === 'orderParts' || next.main === 'confirmAndOrder')
+  const side = useSalesOrderSide(order, {
+    ordering,
+    orderIsMain: next.main === 'orderParts' || next.main === 'confirmAndOrder',
+    deliveryReturn,
+  })
 
   return (
     <SalesOrderSupplyContext.Provider value={supply.lines}>
@@ -301,6 +311,7 @@ function SalesOrderDetailBody({ order }: { order: SalesOrder }) {
       <CounterOrderDialog lines={ordering.lines} open={ordering.open} onOpenChange={ordering.setOpen} />
       <SalesOrderCheckoutDialog order={order} checkout={checkout} />
       <SalesOrderHandOverDialog handOver={handOver} />
+      <SalesOrderDeliveryReturnDialog deliveryReturn={deliveryReturn} />
       {dialog}
     </SalesOrderSupplyContext.Provider>
   )

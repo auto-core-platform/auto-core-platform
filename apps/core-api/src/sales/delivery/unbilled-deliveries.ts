@@ -1,12 +1,13 @@
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { daysOverdue } from '../../finance/receivables/receivables-bucket.js';
-import { halfUpTax } from '../../invoices/invoice-snapshot-v2.js';
 import {
   calendarDateInTimeZone,
   DEFAULT_INVOICE_TIME_ZONE,
 } from '../helpers/invoice-number.helpers.js';
-
-import Decimal = Prisma.Decimal;
+import {
+  OPEN_DELIVERY_LINE_SELECT,
+  openTotals,
+} from './sales-delivery-open.js';
 
 export const UNBILLED_DELIVERY_SELECT = {
   recipient_customer_id: true,
@@ -21,7 +22,7 @@ export const UNBILLED_DELIVERY_SELECT = {
   site_id: true,
   site: { select: { name: true, timezone: true } },
   delivery_date: true,
-  lines: { select: { net_amount: true, tax_rate: true } },
+  lines: { select: OPEN_DELIVERY_LINE_SELECT },
 } as const satisfies Prisma.SalesDeliverySelect;
 
 export type UnbilledDelivery = Prisma.SalesDeliveryGetPayload<{
@@ -48,28 +49,14 @@ const dayOf = (delivery: UnbilledDelivery): string =>
 
 const monthOf = (day: string): string => day.slice(0, 7);
 
-/** Net and gross as the collective invoice adds them up: VAT once per rate on the summed net. */
-function sumLines(deliveries: readonly UnbilledDelivery[]) {
-  const netByRate = new Map<string, Decimal>();
-  for (const line of deliveries.flatMap((delivery) => delivery.lines)) {
-    const rate = line.tax_rate.toFixed(2);
-    const before = netByRate.get(rate) ?? new Decimal(0);
-    netByRate.set(rate, before.add(line.net_amount));
-  }
-  let net = new Decimal(0);
-  let tax = new Decimal(0);
-  for (const [rate, rateNet] of netByRate) {
-    net = net.add(rateNet);
-    tax = tax.add(halfUpTax(rateNet, new Decimal(rate)));
-  }
-  return { net: net.toFixed(2), gross: net.add(tax).toFixed(2) };
-}
-
 function toGroup(
   deliveries: readonly UnbilledDelivery[],
   now: Date,
 ): UnbilledDeliveryGroup {
   const [first] = deliveries;
+  const { net, gross } = openTotals(
+    deliveries.flatMap((delivery) => delivery.lines),
+  );
   const oldest = deliveries.map(dayOf).sort()[0];
   const today = calendarDateInTimeZone(
     now,
@@ -82,7 +69,8 @@ function toGroup(
     site_name: first.site.name,
     month: monthOf(oldest),
     delivery_count: deliveries.length,
-    ...sumLines(deliveries),
+    net: net.toFixed(2),
+    gross: gross.toFixed(2),
     oldest_delivery_date: oldest,
     age_days: daysOverdue(oldest, today),
     month_finished: monthOf(oldest) < monthOf(today),

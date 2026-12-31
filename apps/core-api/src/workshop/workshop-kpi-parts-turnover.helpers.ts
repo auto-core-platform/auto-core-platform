@@ -71,12 +71,14 @@ function noteLatestIssue(
   }
 }
 
-/** A workshop issue, the undo of one (positive quantity, AUT-4681) or a counter sale. */
+/**
+ * Workshop issues and counter sales, with their sign: the undo of an issue (AUT-4681) and a return
+ * before billing (AUT-4534) are positive and take their cost back out.
+ */
 function countsTowardsIssuedCost(transaction: IssueTransaction): boolean {
-  if (transaction.type === TransactionType.WORKSHOP_CONSUMPTION) return true;
   return (
-    transaction.type === TransactionType.SALE_ISSUE &&
-    transaction.quantity.lt(0)
+    transaction.type === TransactionType.WORKSHOP_CONSUMPTION ||
+    transaction.type === TransactionType.SALE_ISSUE
   );
 }
 

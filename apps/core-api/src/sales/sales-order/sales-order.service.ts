@@ -85,8 +85,8 @@ import {
 } from '../helpers/sales-order-cancel.helpers.js';
 import { isHandoverOffered } from '../delivery/sales-delivery-eligibility.js';
 import {
-  SALES_DELIVERY_SELECT,
-  toSalesDeliveryResponse,
+  SALES_DELIVERY_DETAIL_SELECT,
+  toSalesDeliveryDetail,
 } from '../delivery/sales-delivery-response.js';
 import {
   lockOrderForStock,
@@ -424,7 +424,7 @@ export class SalesOrderService {
           ...SALES_ORDER_LINK_SELECT,
           orderBy: { createdAt: 'asc' },
         },
-        delivery: { select: SALES_DELIVERY_SELECT },
+        delivery: { select: SALES_DELIVERY_DETAIL_SELECT },
       },
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
@@ -454,7 +454,7 @@ export class SalesOrderService {
       vehicle: orderForResponse.vehicle
         ? stripVehicleIdentityResolutionState(orderForResponse.vehicle)
         : orderForResponse.vehicle,
-      delivery: delivery ? toSalesDeliveryResponse(delivery) : null,
+      delivery: delivery ? toSalesDeliveryDetail(delivery, order.status) : null,
     };
   }
 

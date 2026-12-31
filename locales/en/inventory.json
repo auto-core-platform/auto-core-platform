@@ -116,6 +116,7 @@
     "loadMoreFailed": "Could not load more entries.",
     "retryLoadMore": "Retry",
     "noLedgerActivity": "No ledger activity yet.",
+    "saleReturn": "Sales return",
     "reverseAction": "Counter-booking",
     "reverseInOrder": "Reverse in order",
     "reversedBadge": "Reversed",

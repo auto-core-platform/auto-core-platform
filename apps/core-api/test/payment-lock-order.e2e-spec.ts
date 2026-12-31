@@ -158,17 +158,18 @@ describe('Payments and invoice issue share one lock order (e2e)', () => {
         data: { counter_collective_billing: true },
         select: { id: true },
       });
+      const binId = await createPickBin(
+        tenantPrisma,
+        tenant.tenantId,
+        siteId,
+        `LO-${randomUUID().slice(0, 8)}`,
+      );
       const partId = await createStockedPart({
         tenantPrisma,
         tenantId: tenant.tenantId,
         ledger: suite.app.get(LedgerService),
         inSession: (fn) => runInTestSession(tenant, siteId, fn),
-        binId: await createPickBin(
-          tenantPrisma,
-          tenant.tenantId,
-          siteId,
-          `LO-${randomUUID().slice(0, 8)}`,
-        ),
+        binId,
         skuPrefix: 'LOCK',
       });
       const order = await post(
@@ -193,7 +194,7 @@ describe('Payments and invoice issue share one lock order (e2e)', () => {
         .set('Authorization', `Bearer ${suite.authToken}`)
         .send({ status: 'CONFIRMED' })
         .expect(200);
-      return { orderId, partId };
+      return { orderId, partId, binId };
     };
 
     const handOver = (orderId: string) =>
@@ -219,6 +220,48 @@ describe('Payments and invoice issue share one lock order (e2e)', () => {
 
         expect(response.status).toBe(201);
         expect(await saleBookings(partId)).toBe(1);
+      },
+      30_000,
+    );
+
+    // AUT-4534: the return takes them too, with the delivery after the order.
+    it.each([
+      ['an invoice issue', sendWhileIssueHoldsSite],
+      ['an order intake', sendWhileIntakeHoldsSettings],
+    ])(
+      'takes goods back once when the return met %s at the same site',
+      async (_name, sendWhile) => {
+        const { orderId, partId, binId } = await handoverOrder();
+        await handOver(orderId).expect(201);
+        const line =
+          await suite.tenantPrisma.salesDeliveryLine.findFirstOrThrow({
+            where: { delivery: { sales_order_id: orderId } },
+            select: { id: true },
+          });
+
+        const response = await sendWhile(scope(), () =>
+          post(
+            `/api/sales-orders/${orderId}/delivery/returns`,
+            {
+              delivery_line_id: line.id,
+              quantity: 1,
+              reason: 'Wrong part',
+              location_id: binId,
+            },
+            suite.authToken,
+          ).set('Idempotency-Key', randomUUID()),
+        );
+
+        expect(response.status).toBe(201);
+        expect(
+          await suite.tenantPrisma.inventoryTransaction.count({
+            where: {
+              item_id: partId,
+              type: TransactionType.SALE_ISSUE,
+              quantity: { gt: 0 },
+            },
+          }),
+        ).toBe(1);
       },
       30_000,
     );

@@ -417,7 +417,8 @@
         "done": "Order cancelled",
         "hasInvoice": "The order already has an invoice and cannot be cancelled.",
         "linesUnsaved": "Lines not saved – correct them first.",
-        "cardTitle": "Cancellation reason"
+        "cardTitle": "Cancellation reason",
+        "fullyReturned": "fully returned"
       },
       "handOver": {
         "action": "Hand over",
@@ -441,7 +442,36 @@
       "deliveryCard": {
         "title": "Delivery note",
         "date": "Delivered on {{date}}",
-        "pickedUpBy": "Picked up by {{name}}"
+        "pickedUpBy": "Picked up by {{name}}",
+        "openNet": "Open net {{amount}}",
+        "openGross": "Open gross {{amount}}",
+        "returns": "Returns",
+        "returnRow": "{{date}} · {{quantity}} · {{part}}"
+      },
+      "deliveryReturn": {
+        "action": "Return",
+        "title": "Return for {{number}}",
+        "hintLabel": "What a return does",
+        "effect": "The goods go back into stock at their original cost and the open amount falls. When everything is back, the order is cancelled.",
+        "line": "Line",
+        "quantity": "Quantity",
+        "bin": "Storage bin",
+        "reason": "Reason",
+        "lineOption": "{{part}} · {{open}} open",
+        "alreadyReturned": "Already returned: {{quantity}}",
+        "binPlaceholder": "Choose a storage bin",
+        "binRequired": "Choose a storage bin",
+        "reasonRequired": "Enter a reason",
+        "maxOpen": "At most {{max}} open",
+        "binsFailed": "Storage bins could not be loaded",
+        "cancelsOrder": "Everything is back then: the order will be cancelled.",
+        "changed": "The open quantity has changed. Please check.",
+        "unclear": "No answer received. The return may already be booked. Sending it again does not book it twice.",
+        "alreadyBooked": "The previous return is already booked.",
+        "back": "Cancel",
+        "submit": "Book return",
+        "resend": "Send again",
+        "done": "Return booked"
       },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
@@ -547,7 +577,7 @@
       },
       "lockedDraftTitle": "Invoice draft exists",
       "lockedDraftHint": "The lines are locked here while the invoice draft exists.",
-      "lockedDeliveredHint": "The order is handed over. Its lines can no longer be changed, its notes can.",
+      "lockedDeliveredHint": "The order is handed over. Its lines can no longer be changed, its notes can. Book returned goods on the delivery note card.",
       "checkout": {
         "action": "Take payment",
         "reason": {

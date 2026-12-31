@@ -947,6 +947,40 @@ describe('LedgerService', () => {
       });
     });
 
+    it('links a counter return to the delivery and raises the balance (AUT-4534)', async () => {
+      const booking = (seq: number, quantity: string) => ({
+        ...makeRow(0),
+        id: `tx-${seq}`,
+        seq: BigInt(seq),
+        type: TransactionType.SALE_ISSUE,
+        reference_id: 'LS-2026-000001',
+        quantity: new Prisma.Decimal(quantity),
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, seq)),
+      });
+      const page = [booking(2, '1'), booking(1, '-4')];
+      mockPrisma.inventoryTransaction.findMany.mockImplementation(
+        (args: { take?: number }) =>
+          Promise.resolve(args.take !== undefined ? page : [...page].reverse()),
+      );
+      mockPrisma.inventoryTransaction.aggregate.mockResolvedValue({
+        _sum: { quantity: new Prisma.Decimal('10') },
+      });
+      mockPrisma.salesDelivery.findMany.mockResolvedValue([
+        { sales_order_id: 'so-1', delivery_number: 'LS-2026-000001' },
+      ]);
+
+      const result = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 20,
+      });
+
+      expect(result.data[0].reference).toEqual({
+        kind: 'SALES_DELIVERY',
+        number: 'LS-2026-000001',
+        document_id: 'so-1',
+      });
+      expect(result.data.map((r) => r.balance_after)).toEqual(['7', '6']);
+    });
+
     it('returns author name and balance after each booking per location', async () => {
       const at = (sec: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, sec));
       const row = (

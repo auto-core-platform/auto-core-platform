@@ -120,6 +120,18 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
   describe('unbilled deliveries (AUT-4530)', () => {
     afterEach(() => jest.useRealTimers());
 
+    const deliveryLine = (
+      net: string,
+      quantity = 1,
+      returned: number[] = [],
+    ) => ({
+      quantity: new Prisma.Decimal(quantity),
+      net_amount: new Prisma.Decimal(net),
+      tax_rate: new Prisma.Decimal(20),
+      returns: returned.map((pieces) => ({
+        quantity: new Prisma.Decimal(pieces),
+      })),
+    });
     const delivery = (
       day: string,
       nets: string[],
@@ -130,10 +142,7 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
       site_id: 'site-1',
       site: { name: 'Wien', timezone: 'Europe/Vienna' },
       delivery_date: new Date(`${day}T00:00:00.000Z`),
-      lines: nets.map((net) => ({
-        net_amount: new Prisma.Decimal(net),
-        tax_rate: new Prisma.Decimal(20),
-      })),
+      lines: nets.map((net) => deliveryLine(net)),
       ...extra,
     });
 
@@ -187,6 +196,25 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
       ]);
       // They are not part of the orders the active site can invoice.
       expect(result.total).toBe(2);
+    });
+
+    it('counts only what is still open after a return (AUT-4534)', async () => {
+      const { service } = build({
+        deliveries: [
+          delivery('2026-02-10', [], {
+            lines: [
+              deliveryLine('10.00', 3, [1]),
+              deliveryLine('5.00', 1, [1]),
+            ],
+          }),
+        ],
+      });
+
+      const { unbilled_deliveries } = await service.findBillableOrders();
+
+      expect(unbilled_deliveries).toEqual([
+        expect.objectContaining({ net: '6.67', gross: '8.00' }),
+      ]);
     });
 
     it('reads every authorized site and only orders that are still delivered', async () => {

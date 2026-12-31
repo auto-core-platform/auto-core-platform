@@ -6180,6 +6180,24 @@
       "public": true,
       "params": []
     },
+    "SALES_DELIVERY_NOT_RETURNABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
+    },
+    "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "SALES_ORDER_ALREADY_DELIVERED": {
       "public": true,
       "params": []

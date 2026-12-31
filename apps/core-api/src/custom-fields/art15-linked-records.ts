@@ -564,7 +564,7 @@ function fetchBilledSalesOrders({
 
 /**
  * AUT-4530: handovers to the customer, and handovers of someone else that are invoiced to them: of those the link
- * only, not who picked the parts up.
+ * only, not who picked the parts up or what came back and why (AUT-4534).
  */
 async function fetchSalesDeliveries({
   prisma,
@@ -585,15 +585,30 @@ async function fetchSalesDeliveries({
       delivery_number: true,
       delivery_date: true,
       picked_up_by: true,
+      lines: {
+        select: {
+          returns: {
+            select: { return_date: true, quantity: true, reason: true },
+            orderBy: { returned_at: 'asc' },
+          },
+        },
+        orderBy: { position: 'asc' },
+      },
     },
     orderBy: [{ delivery_date: 'asc' }, { delivery_number: 'asc' }],
   });
-  return deliveries.map(({ customer_id, picked_up_by, ...delivery }) => ({
-    ...delivery,
-    ...(customer_id === customerId
-      ? { customer_role: 'CUSTOMER', picked_up_by }
-      : { customer_role: 'INVOICE_RECIPIENT' }),
-  }));
+  return deliveries.map(
+    ({ customer_id, picked_up_by, lines, ...delivery }) => ({
+      ...delivery,
+      ...(customer_id === customerId
+        ? {
+            customer_role: 'CUSTOMER',
+            picked_up_by,
+            returns: (lines ?? []).flatMap((line) => line.returns),
+          }
+        : { customer_role: 'INVOICE_RECIPIENT' }),
+    }),
+  );
 }
 
 async function fetchCustomerRecords({ prisma, tenantId, customerId }: Scope) {

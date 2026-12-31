@@ -133,6 +133,29 @@ describe('not-exported loaders', () => {
     ]);
   });
 
+  it('lists a counter return before billing with its sign, without a value when the cost is unknown (AUT-4534)', async () => {
+    const returned = (id: string, cost: Prisma.Decimal | null) =>
+      movement({
+        id,
+        type: 'SALE_ISSUE',
+        quantity: money('1'),
+        cost_basis: cost,
+      });
+    const items = await loadStockItems(
+      scope({
+        inventoryTransaction: findMany([
+          returned('valued', money('5')),
+          returned('unvalued', null),
+        ]),
+      }),
+    );
+
+    expect(items.map((row) => [row.id, row.kind, row.amount])).toEqual([
+      ['valued', 'PARTS_ISSUE', '5.00'],
+      ['unvalued', 'PARTS_ISSUE', null],
+    ]);
+  });
+
   it('lists a supplier payment with cash discount and its cancellation, only for the own company', async () => {
     const bill = (legalEntityId: string) => ({
       id: `bill-${legalEntityId}`,

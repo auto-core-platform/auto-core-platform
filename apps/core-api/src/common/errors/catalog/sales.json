@@ -26,6 +26,29 @@
     "de": "Dieser Auftrag kann nicht mit Sammelrechnung übergeben werden. Bitte die normale Rechnung verwenden.",
     "public": true
   },
+  "SALES_DELIVERY_NOT_RETURNABLE": {
+    "en": "This delivery cannot be returned here. After the invoice, please create a credit note.",
+    "de": "Rückgabe hier nicht möglich. Nach der Rechnung bitte eine Gutschrift erstellen.",
+    "public": true
+  },
+  "SALES_DELIVERY_RETURN_CONCURRENT": {
+    "en": "Someone else is working on this order right now. Please try again.",
+    "de": "Der Auftrag wird gerade von jemand anderem bearbeitet. Bitte noch einmal versuchen.",
+    "public": true
+  },
+  "SALES_DELIVERY_RETURN_EXCEEDED": {
+    "en": "Only {{remaining}} of this delivery still open.",
+    "de": "Nur noch {{remaining}} aus dieser Lieferung offen.",
+    "public": true,
+    "params": [
+      "remaining"
+    ]
+  },
+  "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
+    "en": "Please choose a storage bin.",
+    "de": "Bitte einen Lagerplatz wählen.",
+    "public": true
+  },
   "SALES_ORDER_CANCELLED": {
     "en": "The sales order is cancelled.",
     "de": "Der Auftrag ist storniert.",

@@ -96,6 +96,33 @@ const baseOrder = {
   invoice: null,
 }
 
+/** One of two filters came back (AUT-4534). */
+const partlyReturned = {
+  id: 'd-1',
+  sales_order_id: 'so-1',
+  delivery_number: 'LS-2026-000001',
+  delivery_date: '2026-11-02',
+  picked_up_by: 'Max Muster',
+  lines: [
+    {
+      id: 'dl-1',
+      sales_order_item_id: 'line-1',
+      description: 'Ölfilter',
+      part_number: 'OF-1025',
+      unit: 'pcs',
+      quantity: '2.000',
+      returned_quantity: '1.000',
+      open_quantity: '1.000',
+      open_net: '72.00',
+      books_stock: true,
+    },
+  ],
+  returns: [{ id: 'r-1', delivery_line_id: 'dl-1', quantity: '1.000', return_date: '2026-11-04', reason: 'Falsches Teil' }],
+  open_net: '72.00',
+  open_gross: '86.40',
+  return_offered: true,
+}
+
 /** Opens "⋯" of the page header and returns one of its entries. */
 function menuItem(name: string) {
   fireEvent.keyDown(screen.getByRole('button', { name: deSales.orders.detail.moreActions }), { key: 'Enter' })
@@ -176,7 +203,7 @@ describe('SalesOrderDetail create invoice', () => {
       data: {
         ...baseOrder,
         status: 'DELIVERED',
-        delivery: { id: 'd-1', sales_order_id: 'so-1', delivery_number: 'LS-2026-000001', delivery_date: '2026-11-02', picked_up_by: 'Max Muster' },
+        delivery: partlyReturned,
       },
       isLoading: false,
     })
@@ -198,6 +225,43 @@ describe('SalesOrderDetail create invoice', () => {
     for (const name of [deSales.orders.detail.createInvoice, deSales.orders.detail.handOver.action, deSales.orders.detail.checkout.action, deSales.downPayments.request]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
     }
+  })
+
+  it.each([
+    ['partly returned', 'DELIVERED', partlyReturned, true],
+    [
+      'fully returned',
+      'CANCELLED',
+      {
+        ...partlyReturned,
+        lines: [{ ...partlyReturned.lines[0], returned_quantity: '2.000', open_quantity: '0.000', open_net: '0.00' }],
+        returns: [{ ...partlyReturned.returns[0], id: 'r-2', return_date: '2026-11-05', reason: null }, ...partlyReturned.returns],
+        open_net: '0.00',
+        open_gross: '0.00',
+        return_offered: false,
+      },
+      false,
+    ],
+  ])('WHEN a delivery is %s THEN its card lists the returns, and only an open one offers another (AUT-4534)', (_name, status, delivery, offered) => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, status, delivery }, isLoading: false })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const card = within(screen.getByTestId('sales-order-delivery'))
+    const returns = card.getByRole('list', { name: deSales.orders.detail.deliveryCard.returns })
+    expect(within(returns).getAllByRole('listitem')).toHaveLength(delivery.returns.length)
+    expect(returns).toHaveTextContent('04.11.2026 · 1 Stk. · OF-1025 · Ölfilter')
+    expect(returns).toHaveTextContent('Falsches Teil')
+    expect(card.queryAllByText(/^Offen (netto|brutto) .*(72,00|86,40)/)).toHaveLength(offered ? 2 : 0)
+    expect(card.queryAllByRole('button', { name: deSales.orders.detail.deliveryReturn.action })).toHaveLength(offered ? 1 : 0)
   })
 
   it.each([

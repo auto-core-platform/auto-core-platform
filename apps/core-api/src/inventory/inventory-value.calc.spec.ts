@@ -37,6 +37,17 @@ describe('inventory value calculation', () => {
     expect(pool.averageUnitCost?.toString()).toBe('5');
   });
 
+  it('replays a counter return at its original cost (AUT-4534)', () => {
+    const pool = replayPools([
+      row('PURCHASE_RECEIPT', 10, 4.5),
+      row('SALE_ISSUE', -4, 4.5),
+      row('SALE_ISSUE', 1, 4.5),
+    ]).get('item')!;
+
+    expect(pool.valuedQuantity.toString()).toBe('7');
+    expect(pool.averageUnitCost?.toString()).toBe('4.5');
+  });
+
   it('values the pool for a legal entity and the site stock for one site', () => {
     const pools = new Map([
       ['a', { valuedQuantity: d(8), averageUnitCost: d('2.5') }],

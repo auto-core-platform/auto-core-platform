@@ -45,7 +45,7 @@ export const SALES_ORDER_NEXT_STATUS: Record<
   [SalesOrderStatus.CONFIRMED]: [SalesOrderStatus.IN_PROGRESS],
   [SalesOrderStatus.IN_PROGRESS]: [SalesOrderStatus.COMPLETED],
   [SalesOrderStatus.COMPLETED]: [SalesOrderStatus.INVOICED],
-  // AUT-4530: reached only through the handover, left only through the collective invoice.
+  // AUT-4530: reached only through the handover, left only through the collective invoice or a full return (AUT-4534).
   [SalesOrderStatus.DELIVERED]: [],
   [SalesOrderStatus.INVOICED]: [],
   // Reached only through the cancel endpoint, which needs a reason and returns the picks.

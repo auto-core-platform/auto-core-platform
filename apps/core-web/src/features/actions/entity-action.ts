@@ -538,6 +538,7 @@ export const ENTITY_ACTION_IDS = {
   partCancellationDone: 'partCancellation.done',
   salesOrderCheckout: 'salesOrder.checkout',
   salesOrderHandOver: 'salesOrder.handOver',
+  salesOrderReturnDelivery: 'salesOrder.returnDelivery',
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
   salesOrderCreatePartialInvoice: 'salesOrder.createPartialInvoice',
   salesOrderReleasePicks: 'salesOrder.releasePicks',

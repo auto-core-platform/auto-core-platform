@@ -17,26 +17,15 @@ import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
 } from '../../finance/default-revenue-groups.helpers.js';
-import {
-  assertNotInLockedFiscalPeriod,
-  lockFinanceSettingsAndLoadLockDate,
-} from '../../finance/fiscal-lock.helpers.js';
+import { assertNotInLockedFiscalPeriod } from '../../finance/fiscal-lock.helpers.js';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
 import type { StockMoveService } from '../../inventory/stock-move.service.js';
-import {
-  resolveInvoiceOwnershipFromSource,
-  type ResolvedInvoiceOwnership,
-} from '../../invoices/invoice-ownership.resolver.js';
-import { assertOwnershipUnchanged } from '../../invoices/invoice-snapshot-v2.helpers.js';
+import type { ResolvedInvoiceOwnership } from '../../invoices/invoice-ownership.resolver.js';
 import {
   orderPayerOf,
   orderPayerRecordOf,
 } from '../../invoices/payer/order-payer.js';
-import {
-  lockLegalEntityAndAssertActive,
-  lockSitesBeforeFinanceSettings,
-} from '../../site/document-retarget.helpers.js';
 import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
 import { processSaleInventoryDeduction } from '../helpers/invoice-inventory.helpers.js';
 import {
@@ -50,7 +39,6 @@ import {
   orderIsCancelled,
 } from '../helpers/sales-order-cancel.helpers.js';
 import {
-  lockSalesOrderRow,
   orderAlreadyHasInvoice,
   orderHasNoItems,
 } from '../helpers/sales-order-invoice.helpers.js';
@@ -64,6 +52,7 @@ import {
   freezeDeliveryLines,
   type FrozenDeliveryLine,
 } from './sales-delivery-lines.js';
+import { lockDeliveryOrder } from './sales-delivery-lock.js';
 import {
   allocateDeliveryNumber,
   deliveryDayOf,
@@ -104,43 +93,6 @@ const HANDOVER_ORDER_INCLUDE = {
 type HandoverOrder = Prisma.SalesOrderGetPayload<{
   include: typeof HANDOVER_ORDER_INCLUDE;
 }>;
-
-/** Legal entity, site, finance settings, order: the lock order of ADR-0023. */
-async function lockHandover(
-  tx: Prisma.TransactionClient,
-  request: HandoverRequest,
-): Promise<ResolvedInvoiceOwnership & { lockDate: Date | null }> {
-  const { tenantId, orderId, authorizedSiteIds } = request;
-  const source = {
-    sales_order_id: orderId,
-    workshop_order_id: null,
-    vehicle_sale_id: null,
-  };
-  const initial = await resolveInvoiceOwnershipFromSource(
-    tx,
-    tenantId,
-    authorizedSiteIds,
-    source,
-  );
-  await lockLegalEntityAndAssertActive(tx, tenantId, initial.legalEntityId);
-  await lockSitesBeforeFinanceSettings(tx, tenantId, [initial.siteId]);
-  const lockDate = await lockFinanceSettingsAndLoadLockDate(
-    tx,
-    tenantId,
-    initial.legalEntityId,
-  );
-  await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, orderId);
-  assertOwnershipUnchanged(
-    initial,
-    await resolveInvoiceOwnershipFromSource(
-      tx,
-      tenantId,
-      authorizedSiteIds,
-      source,
-    ),
-  );
-  return { ...initial, lockDate };
-}
 
 /** The order as it stands under the row lock. */
 async function loadOrder(
@@ -315,7 +267,7 @@ export async function handOverSalesOrder(
   request: HandoverRequest,
 ): Promise<SalesDelivery> {
   const { tenantId, orderId, dto } = request;
-  const { lockDate, ...ownership } = await lockHandover(tx, request);
+  const { lockDate, ...ownership } = await lockDeliveryOrder(tx, request);
   const { siteId, legalEntityId } = ownership;
 
   // Read under the finance lock, so a higher number never carries an earlier day.

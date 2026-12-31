@@ -41,11 +41,15 @@ function makeTx() {
 }
 
 describe('customer erasure residue (AUT-2818)', () => {
-  it('clears who picked up the deliveries of the customer (AUT-4530)', async () => {
+  it('clears who picked up the deliveries of the customer and why goods came back (AUT-4530, AUT-4534)', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const updateReturns = jest.fn().mockResolvedValue({ count: 1 });
 
     await anonymizeSalesDeliveries(
-      { salesDelivery: { updateMany } } as never,
+      {
+        salesDelivery: { updateMany },
+        salesDeliveryReturn: { updateMany: updateReturns },
+      } as never,
       TENANT,
       CUSTOMER,
     );
@@ -57,6 +61,14 @@ describe('customer erasure residue (AUT-2818)', () => {
         picked_up_by: { not: null },
       },
       data: { picked_up_by: null },
+    });
+    expect(updateReturns).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT,
+        delivery_line: { delivery: { customer_id: CUSTOMER } },
+        reason: { not: null },
+      },
+      data: { reason: null },
     });
   });
 

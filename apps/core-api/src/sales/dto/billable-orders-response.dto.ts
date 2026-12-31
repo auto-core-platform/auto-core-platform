@@ -37,7 +37,11 @@ export class UnbilledDeliveryGroupDto {
   @ApiProperty()
   delivery_count!: number;
 
-  @ApiProperty({ description: 'Sum of the frozen line nets.', example: '0.99' })
+  @ApiProperty({
+    description:
+      'Open amount: sum of the frozen line nets without returned goods.',
+    example: '0.99',
+  })
   net!: string;
 
   @ApiProperty({

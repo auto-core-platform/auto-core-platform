@@ -127,6 +127,47 @@ describe('inventory-valuation.math', () => {
     expect(restarted.state.averageUnitCost?.toFixed(4)).toBe('22.5000');
   });
 
+  describe('counter return before billing (AUT-4534)', () => {
+    const returnOne = (
+      averageUnitCost: string,
+      valuedQuantity: string,
+      costBasis: string | null,
+    ) =>
+      applyValuationStep(
+        {
+          averageUnitCost: new Decimal(averageUnitCost),
+          valuedQuantity: new Decimal(valuedQuantity),
+        },
+        { type: TransactionType.SALE_ISSUE, quantity: 1, costBasis },
+      );
+
+    it('mixes the part back in at its original cost, not at the average', () => {
+      const result = returnOne('6.0000', '9.000', '4.5000');
+
+      // (9 * 6 + 1 * 4.50) / 10 = 5.85
+      expect(result.state.averageUnitCost?.toFixed(4)).toBe('5.8500');
+      expect(result.state.valuedQuantity.toFixed(3)).toBe('10.000');
+      expect(result.stampedCostBasis?.toFixed(4)).toBe('4.5000');
+      expect(result.isUnvaluedGap).toBe(false);
+    });
+
+    it('restarts an empty pool at the original cost', () => {
+      const result = returnOne('6.0000', '0.000', '4.5000');
+
+      expect(result.state.averageUnitCost?.toFixed(4)).toBe('4.5000');
+      expect(result.state.valuedQuantity.toFixed(3)).toBe('1.000');
+    });
+
+    it('leaves the pool alone and reports a gap when the cost is unknown', () => {
+      const result = returnOne('6.0000', '9.000', null);
+
+      expect(result.state.averageUnitCost?.toFixed(4)).toBe('6.0000');
+      expect(result.state.valuedQuantity.toFixed(3)).toBe('9.000');
+      expect(result.stampedCostBasis).toBeNull();
+      expect(result.isUnvaluedGap).toBe(true);
+    });
+  });
+
   it('leaves average and valued quantity unchanged for transfers', () => {
     const initial: ValuationState = {
       averageUnitCost: new Decimal('14.5000'),

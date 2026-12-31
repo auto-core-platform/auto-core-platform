@@ -5,6 +5,9 @@ export const SALES_ORDER_CANCELLED_CODE = 'SALES_ORDER_CANCELLED';
 
 export const SALES_ORDER_CANCELLED_MESSAGE = 'The sales order is cancelled.';
 
+/** AUT-4534: stored cancel reason of an order whose delivered goods all came back before billing. */
+export const SALES_ORDER_FULLY_RETURNED_REASON = 'vollständig zurückgegeben';
+
 /** Statuses without an open obligation: invoiced, cancelled or a rejected quote. */
 export const SALES_ORDER_CLOSED_STATUSES: SalesOrderStatus[] = [
   SalesOrderStatus.INVOICED,
