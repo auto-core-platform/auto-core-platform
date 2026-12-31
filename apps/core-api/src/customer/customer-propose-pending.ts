@@ -1,3 +1,4 @@
+import { lockIntPair } from '../prisma/locks/advisory-lock.js';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
@@ -63,8 +64,7 @@ export async function lockCustomerProposalIdempotency(
     actionType,
     idempotencyKey,
   );
-  // eslint-disable-next-line no-restricted-syntax -- AUT-613: serialize idempotent proposal creates without a unique index.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${key1}::int, ${key2}::int)`;
+  await lockIntPair(tx, key1, key2);
 }
 
 export async function findPendingCustomerProposal(

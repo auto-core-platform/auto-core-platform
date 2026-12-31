@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import {
   LegalEntityCountry,
@@ -462,10 +463,6 @@ export async function lockVendorBillNumbers(
   tenantId: string,
   vendorId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const key = `purchase_invoice_number:${tenantId}:${vendorId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
 }

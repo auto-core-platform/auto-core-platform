@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -10,12 +11,8 @@ export async function claimsDefaultSite(
   tx: Prisma.TransactionClient,
   tenantId: string,
 ): Promise<boolean> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const key = `default_site:${tenantId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
   const existing = await tx.site.findFirst({
     where: { tenant_id: tenantId },
     select: { id: true },

@@ -81,4 +81,45 @@ describe('backend ESLint restrictions', () => {
   ])('allows them outside of application code: %s', async (file) => {
     expect(await reportedLines(file, FORBIDDEN)).toEqual([]);
   });
+
+  const locksFile = 'src/prisma/locks/advisory-lock.ts';
+  const attendanceFile = 'src/hr/hr-attendance-lock.ts';
+
+  it.each(['src/permissions/authorization-lock.ts', locksFile, attendanceFile])(
+    'allows only the approved advisory lock statements in %s',
+    async (file) => {
+      const cases = [
+        [locksFile, 'lockTextKey', '$executeRaw'],
+        [locksFile, 'lockSharedTextKey', '$executeRaw'],
+        [locksFile, 'lockIntPair', '$executeRaw'],
+        [locksFile, 'lockNamespacedTextKey', '$executeRaw'],
+        [locksFile, 'tryLockTextKey', '$queryRaw'],
+        [attendanceFile, 'lockAttendanceOfEvent', '$executeRaw'],
+        ['', 'unrelated', ''],
+      ];
+      for (const [approvedFile, name, method] of cases) {
+        const forbidden = [
+          ...FORBIDDEN.filter((line) => line !== 'tx.$queryRaw`SELECT 1`'),
+          'tx.$executeRawUnsafe(sql)',
+          'tx.$queryRawUnsafe(sql)',
+          'tx.$executeRaw(sql)',
+          'other.$executeRaw`SELECT 1`',
+          'other.$queryRaw`SELECT 1`',
+        ];
+        const allowed = [...ALLOWED];
+        for (const tag of ['$executeRaw', '$queryRaw']) {
+          const target =
+            file === approvedFile && tag === method ? allowed : forbidden;
+          target.push(`tx.${tag}\`SELECT 1\``);
+        }
+        const reported = await reportedLines(file, [
+          `function ${name}(tx) {\n${[...forbidden, ...allowed].join(';\n')}\n}`,
+        ]);
+        expect([name, reported]).toEqual([
+          name,
+          forbidden.map((_, index) => [RULE, ERROR, index + 2]),
+        ]);
+      }
+    },
+  );
 });

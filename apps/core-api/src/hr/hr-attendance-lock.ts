@@ -1,11 +1,7 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import type { Prisma } from '@prisma/client';
 
 type AttendanceLockClient = Pick<Prisma.TransactionClient, '$executeRaw'>;
-
-type BoundExecuteRaw = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
 
 /**
  * AUT-3003: every attendance writer serializes per tenant and employee with a transaction-scoped advisory lock
@@ -18,9 +14,8 @@ export async function lockEmployeeAttendance(
   tenantId: string,
   employeeId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
   const key = `hr_attendance:${tenantId}:${employeeId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
 }
 
 /** Same lock for a writer that only knows the event; an unknown event locks nothing. */
@@ -29,7 +24,6 @@ export async function lockAttendanceOfEvent(
   tenantId: string,
   eventId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hr_attendance:' || tenant_id || ':' || employee_id, 0))
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hr_attendance:' || tenant_id || ':' || employee_id, 0))
     FROM attendance_events WHERE tenant_id = ${tenantId} AND id = ${eventId}`;
 }

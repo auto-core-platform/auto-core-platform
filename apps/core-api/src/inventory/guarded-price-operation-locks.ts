@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import type { Prisma } from '@prisma/client';
 import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
 
@@ -29,8 +30,7 @@ export async function acquireGuardedPriceAdvisoryLock(
   key: string,
 ): Promise<void> {
   const material = `${tenantId}\u{2016}${principalId}\u{2016}${key}`;
-  const executeRaw = boundExecuteRaw(tx);
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
+  await lockTextKey(tx, material);
 }
 
 export async function lockGuardedPriceJournalRow(

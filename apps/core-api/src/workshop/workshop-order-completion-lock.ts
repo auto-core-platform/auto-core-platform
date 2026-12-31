@@ -1,9 +1,5 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import type { Prisma } from '@prisma/client';
-
-type BoundExecuteRaw = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
 
 /**
  * AUT-3188: serializes task completions of one order until commit, so the later one reads the earlier
@@ -21,7 +17,6 @@ export async function lockOrderForTaskCompletion(
   tenantId: string,
   orderId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
   const key = `workshop_order_completion:${tenantId}:${orderId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
 }

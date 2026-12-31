@@ -1,10 +1,6 @@
+import { lockIntPair } from '../prisma/locks/advisory-lock.js';
 import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-
-type BoundExecuteRaw = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
 
 /** Advisory-lock namespace (first int of the two-int key) for catalogue activations. */
 export const CATALOGUE_ACTIVATION_LOCK_NAMESPACE = 0x0a_08_68;
@@ -38,6 +34,5 @@ export async function acquireCatalogueActivationLock(
     siteId,
     sourceKind,
   );
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
-  await executeRaw`SELECT pg_advisory_xact_lock(${key1}::int, ${key2}::int)`;
+  await lockIntPair(tx, key1, key2);
 }
