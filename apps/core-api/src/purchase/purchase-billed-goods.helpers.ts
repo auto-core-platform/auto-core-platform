@@ -68,7 +68,9 @@ export type BillDifference = {
 };
 
 export type DifferenceChoice = {
-  purchaseOrderItemId: string;
+  purchaseOrderItemId?: string;
+  /** AUT-4881: the difference is on a line that names this car. */
+  vehiclePurchaseId?: string;
   shortageChoice?: PurchaseShortageChoice;
   priceChoice?: PurchasePriceChoice;
 };

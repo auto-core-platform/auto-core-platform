@@ -36,6 +36,8 @@ export type VehicleLedgerAppendInput = {
   vehiclePurchaseId?: string;
   vehicleSaleId?: string;
   workshopOrderId?: string;
+  /** The supplier bill that books this difference in the accounts (AUT-4881). */
+  purchaseInvoiceId?: string;
   notes?: string;
   costCategory?: VehicleCostCategory;
   supplier?: string;
@@ -109,6 +111,7 @@ export class VehicleLedgerService {
         vehicle_purchase_id: input.vehiclePurchaseId,
         vehicle_sale_id: input.vehicleSaleId,
         workshop_order_id: input.workshopOrderId,
+        purchase_invoice_id: input.purchaseInvoiceId,
         notes: input.notes,
         cost_category: input.costCategory,
         supplier: input.supplier,

@@ -30,6 +30,7 @@ export type PoItemWithOrderVendor = {
 
 export type LineInput = {
   purchaseOrderItemId?: string;
+  vehiclePurchaseId?: string | null;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -75,6 +76,7 @@ export async function resolvePurchaseTaxPolicy(
 export type CalculatedLineData = {
   tenant_id: string;
   purchase_order_item_id?: string;
+  vehicle_purchase_id?: string;
   description: string;
   quantity: number;
   unit_price: number;
@@ -259,13 +261,15 @@ export function sumLineTotals(
 const roundMoney = (value: Prisma.Decimal): Prisma.Decimal =>
   value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
-/** AUT-4302: a line with an order item is never open. */
+/** AUT-4302: a line with an order item or a car is never open. */
 function eInvoiceLineData(
   line: LineInput,
 ): Pick<CalculatedLineData, 'e_invoice_line_no' | 'assignment_open'> {
   return {
     ...(line.eInvoiceLineNo ? { e_invoice_line_no: line.eInvoiceLineNo } : {}),
-    ...(line.assignmentOpen && !line.purchaseOrderItemId
+    ...(line.assignmentOpen &&
+    !line.purchaseOrderItemId &&
+    !line.vehiclePurchaseId
       ? { assignment_open: true }
       : {}),
   };
@@ -304,6 +308,7 @@ export function calculateLineAmounts(
     return {
       tenant_id: tenantId,
       purchase_order_item_id: line.purchaseOrderItemId,
+      vehicle_purchase_id: line.vehiclePurchaseId ?? undefined,
       description: line.description,
       quantity: line.quantity,
       unit_price: line.unitPrice,

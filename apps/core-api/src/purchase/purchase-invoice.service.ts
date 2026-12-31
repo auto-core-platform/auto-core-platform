@@ -69,7 +69,15 @@ import {
 import { assertInvoiceDateInRangeForSite } from './purchase-invoice-date.js';
 import { withCostTypes } from './purchase-cost-type.js';
 import { BILLED_LINES_SELECT } from './purchase-billed-goods.helpers.js';
-import { toBilledGoodsDetail } from './purchase-billed-goods.view.js';
+import {
+  LINE_VEHICLE_SELECT,
+  toBilledGoodsDetail,
+} from './purchase-billed-goods.view.js';
+import {
+  assertVehicleLinesFit,
+  assertVehiclesOfCompany,
+  loadLinkablePurchases,
+} from '../vehicle-stock/bills/vehicle-bill-line.queries.js';
 import {
   assertLinesOfBillCompany,
   assertStoredLinesOfBillCompany,
@@ -180,9 +188,7 @@ export class PurchaseInvoiceService {
   constructor(
     private prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
-    private readonly lifecycleService: PurchaseInvoiceLifecycleService = new PurchaseInvoiceLifecycleService(
-      prisma,
-    ),
+    private readonly lifecycleService: PurchaseInvoiceLifecycleService,
     private readonly paymentService: PurchaseInvoicePaymentService,
     private readonly siteContext: SiteContextService,
   ) {}
@@ -412,6 +418,31 @@ export class PurchaseInvoiceService {
         deliveries: row.deliveries,
         unit: row.unit,
       }));
+  }
+
+  /** AUT-4881: received cars of this supplier a line of the bill can name. */
+  async getLinkableVehiclePurchases(
+    vendorId: string,
+    invoiceId?: string,
+    legalEntityId?: string,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const { companyId } = await this.receiptScope(tenantId, {
+      invoiceId,
+      legalEntityId,
+    });
+    const purchases = await loadLinkablePurchases(this.prisma, tenantId, {
+      vendorId,
+      legalEntityId: companyId,
+    });
+    return purchases.map((purchase) => ({
+      id: purchase.id,
+      purchase_number: purchase.purchase_number,
+      vehicle: `${purchase.make} ${purchase.model}`,
+      seller_invoice_number: purchase.seller_invoice_number,
+      purchase_price: purchase.purchase_price.toFixed(2),
+      tax_basis: purchase.tax_basis,
+    }));
   }
 
   /** Returns the supplier, or rejects one of another tenant. */
@@ -683,6 +714,12 @@ export class PurchaseInvoiceService {
         poItemTotals,
         legalEntityId,
       );
+      await assertVehicleLinesFit(
+        tx,
+        tenantId,
+        { vendorId: data.vendorId, legalEntityId },
+        items,
+      );
 
       const { linesData, totalAmount } = calculateLineAmounts(
         withCostTypes(items, vendor.default_cost_type),
@@ -829,13 +866,21 @@ export class PurchaseInvoiceService {
         'decrement',
       );
 
-      // 2. Validate the linked order lines
+      // 2. Validate the linked order lines and cars
+      const legalEntityId =
+        requestedLegalEntityId ?? existingInvoice.legal_entity_id;
       await this.validateAndGetPoItems(
         tx,
         tenantId,
         data.vendorId,
         poItemTotals,
-        requestedLegalEntityId ?? existingInvoice.legal_entity_id,
+        legalEntityId,
+      );
+      await assertVehicleLinesFit(
+        tx,
+        tenantId,
+        { vendorId: data.vendorId, legalEntityId },
+        items,
       );
 
       // 3. Clear existing lines
@@ -976,6 +1021,8 @@ export class PurchaseInvoiceService {
     if (invoice.status === PurchaseInvoiceStatus.DRAFT) {
       await assertStoredLinesOfBillCompany(this.prisma, tenantId, id, entityId);
     }
+    // A car is booked in the company that received it, also on a posted bill.
+    await assertVehiclesOfCompany(this.prisma, tenantId, id, entityId);
     const assigned = await this.prisma.purchaseInvoice.updateMany({
       where: {
         id,
@@ -1116,6 +1163,17 @@ export class PurchaseInvoiceService {
       source.supplier_e_invoice_receipt?.legal_entity_id ??
       source.legal_entity_id;
     const receiptId = source.supplier_e_invoice_receipt_id;
+    // A car cancelled or billed meanwhile cannot be linked again; the rest is still copied.
+    const linkable = new Set(
+      (
+        await loadLinkablePurchases(
+          this.prisma,
+          tenantId,
+          { vendorId: source.vendor_id, legalEntityId },
+          source.lines.flatMap((line) => line.vehicle_purchase_id ?? []),
+        )
+      ).map((purchase) => purchase.id),
+    );
     const copy: CreatePurchaseInvoiceDto = {
       vendorId: source.vendor_id,
       ...(legalEntityId ? { legalEntityId } : {}),
@@ -1134,6 +1192,9 @@ export class PurchaseInvoiceService {
           ...(line.purchase_order_item_id
             ? { purchaseOrderItemId: line.purchase_order_item_id }
             : {}),
+          vehiclePurchaseId: linkable.has(line.vehicle_purchase_id ?? '')
+            ? line.vehicle_purchase_id
+            : null,
           description: line.description,
           quantity: Number(line.quantity),
           unitPrice: Number(line.unit_price),
@@ -1359,6 +1420,7 @@ export class PurchaseInvoiceService {
                 purchase_invoice_lines: BILLED_LINES_SELECT,
               },
             },
+            vehicle_purchase: LINE_VEHICLE_SELECT,
           },
           // Lines of an e-invoice in the order of the file.
           orderBy: [

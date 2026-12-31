@@ -50,6 +50,7 @@ import { SupplierReturnStockService } from './supplier-return/supplier-return-st
 import { SupplierReturnWriterService } from './supplier-return/supplier-return-writer.service.js';
 import { SupplierReturnController } from './supplier-return/supplier-return.controller.js';
 import { SupplierReturnService } from './supplier-return/supplier-return.service.js';
+import { VehicleStockModule } from '../vehicle-stock/vehicle-stock.module.js';
 import { PurchaseReplenishmentController } from './replenishment/replenishment.controller.js';
 import { ReplenishmentService } from './replenishment/replenishment.service.js';
 
@@ -66,6 +67,7 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     AuditModule,
     PushModule,
     SalesPickModule,
+    VehicleStockModule,
   ],
   controllers: [
     DirectReceiptController,

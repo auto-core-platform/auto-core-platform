@@ -58,18 +58,58 @@ export async function loadPayablePurchases(
   return rows as PayablePurchase[];
 }
 
+const POSTED_BILL_WHERE = {
+  status: { in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID] },
+  ...NOT_REVERSED_WHERE,
+} satisfies Prisma.PurchaseInvoiceWhereInput;
+
+/** AUT-4881: a line of a posted supplier bill names this purchase. */
+export async function isOnPostedBill(
+  db: Prisma.TransactionClient | PrismaService,
+  tenantId: string,
+  purchaseId: string,
+): Promise<boolean> {
+  const lines = await db.purchaseInvoiceLine.count({
+    where: {
+      tenant_id: tenantId,
+      vehicle_purchase_id: purchaseId,
+      purchase_invoice: POSTED_BILL_WHERE,
+    },
+  });
+  return lines > 0;
+}
+
+type BillablePurchase = {
+  id: string;
+  vendor_id: string | null;
+  seller_invoice_number: string | null;
+};
+
+const linkKey = (purchaseId: string) => `purchase:${purchaseId}`;
+
 /**
- * Keys of the seller invoices that are already supplier bills, so the same amount is never owed or
- * exported twice.
+ * Keys of the seller invoices that are already supplier bills, by number or by a linked line (AUT-4881), so
+ * the same amount is never owed or exported twice.
  */
 export async function loadBilledSellerInvoiceKeys(
   db: Prisma.TransactionClient | PrismaService,
   tenantId: string,
-  purchases: readonly {
-    vendor_id: string | null;
-    seller_invoice_number: string | null;
-  }[],
+  purchases: readonly BillablePurchase[],
 ): Promise<Set<string>> {
+  // Only a supplier's car can be on a supplier bill.
+  const linkable = purchases.filter((purchase) => purchase.vendor_id);
+  if (linkable.length === 0) return new Set();
+  const links = await db.purchaseInvoiceLine.findMany({
+    where: {
+      tenant_id: tenantId,
+      vehicle_purchase_id: { in: linkable.map((purchase) => purchase.id) },
+      purchase_invoice: POSTED_BILL_WHERE,
+    },
+    select: { vehicle_purchase_id: true },
+  });
+  const linked = links.flatMap(({ vehicle_purchase_id: id }) =>
+    id ? [linkKey(id)] : [],
+  );
   const vendorIds = [
     ...new Set(
       purchases.flatMap((purchase) =>
@@ -79,30 +119,26 @@ export async function loadBilledSellerInvoiceKeys(
       ),
     ),
   ];
-  if (vendorIds.length === 0) return new Set();
+  if (vendorIds.length === 0) return new Set(linked);
   const bills = await db.purchaseInvoice.findMany({
     where: {
       tenant_id: tenantId,
       vendor_id: { in: vendorIds },
-      status: {
-        in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
-      },
-      ...NOT_REVERSED_WHERE,
+      ...POSTED_BILL_WHERE,
     },
     select: { vendor_id: true, vendor_invoice_number: true },
   });
-  return new Set(
-    bills.map((bill) => billKey(bill.vendor_id, bill.vendor_invoice_number)),
-  );
+  return new Set([
+    ...linked,
+    ...bills.map((bill) => billKey(bill.vendor_id, bill.vendor_invoice_number)),
+  ]);
 }
 
 export function isBookedAsBill(
   keys: ReadonlySet<string>,
-  purchase: {
-    vendor_id: string | null;
-    seller_invoice_number: string | null;
-  },
+  purchase: BillablePurchase,
 ): boolean {
+  if (keys.has(linkKey(purchase.id))) return true;
   return Boolean(
     purchase.vendor_id &&
     purchase.seller_invoice_number &&

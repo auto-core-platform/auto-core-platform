@@ -2,10 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AuditLogAction,
   CustomerType,
-  InvoiceTaxMode,
   Prisma,
   VehicleAcquisitionKind,
-  VehicleLedgerEntryType,
   VehiclePurchaseBillDecision,
   VehiclePurchaseStatus,
 } from '@prisma/client';
@@ -29,10 +27,11 @@ import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.j
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import { daysInStock } from '../vehicle-stock-reports.math.js';
-import { billKey } from '../payables/vehicle-payable.helpers.js';
-import { loadBilledSellerInvoiceKeys } from '../payables/vehicle-payable.queries.js';
+import {
+  isBookedAsBill,
+  loadBilledSellerInvoiceKeys,
+} from '../payables/vehicle-payable.queries.js';
 import { VehicleLedgerService } from '../vehicle-ledger.service.js';
-import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import { vehiclePurchaseScope } from '../vehicle-purchase-scope.js';
 import {
   assertBillVat,
@@ -40,15 +39,13 @@ import {
   billConflict,
   billFigures,
   billInvalid,
-  bookingInstant,
   expectsSupplierBill,
-  resultEffect,
 } from './vehicle-purchase-bill.helpers.js';
 import {
   BILL_PURCHASE_INCLUDE,
-  findSaleOfPurchase,
   type BillPurchase,
 } from './vehicle-purchase-bill.queries.js';
+import { postPurchaseDifference } from './vehicle-purchase-difference.js';
 import type { ReconcileVehiclePurchaseBillDto } from './dto/vehicle-purchase-bill.dto.js';
 
 const PAGE_SIZE = 10;
@@ -106,10 +103,7 @@ export class VehiclePurchaseBillService {
       purchases,
     );
     const missing = purchases.filter(
-      ({ vendor_id, seller_invoice_number }) =>
-        !vendor_id ||
-        !seller_invoice_number ||
-        !billed.has(billKey(vendor_id, seller_invoice_number)),
+      (purchase) => !isBookedAsBill(billed, purchase),
     );
     return {
       data: missing
@@ -249,18 +243,12 @@ export class VehiclePurchaseBillService {
     dto: ReconcileVehiclePurchaseBillDto,
   ): Promise<void> {
     if (!purchase.vendor_id) return;
-    const numbers = [dto.invoiceNumber, purchase.seller_invoice_number].flatMap(
-      (number) =>
-        number
-          ? [{ vendor_id: purchase.vendor_id, seller_invoice_number: number }]
-          : [],
+    const { id, vendor_id } = purchase;
+    const numbers = [dto.invoiceNumber, purchase.seller_invoice_number].map(
+      (number) => ({ id, vendor_id, seller_invoice_number: number }),
     );
     const booked = await loadBilledSellerInvoiceKeys(tx, tenantId, numbers);
-    if (
-      numbers.some((row) =>
-        booked.has(billKey(purchase.vendor_id!, row.seller_invoice_number)),
-      )
-    ) {
+    if (numbers.some((row) => isBookedAsBill(booked, row))) {
       billConflict(
         'ALREADY_SUPPLIER_BILL',
         'This bill is already booked as a supplier bill.',
@@ -354,10 +342,7 @@ export class VehiclePurchaseBillService {
     );
   }
 
-  /**
-   * Counter entries for the difference; the first receipt stays. A car still in stock changes its
-   * cost, a sold one moves the difference to the result of that sale, whose tax stays as invoiced.
-   */
+  /** Books the difference on the bill day, or the first open day. */
   private async postDifference(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -383,52 +368,15 @@ export class VehiclePurchaseBillService {
       bill.invoiceDay,
       await loadLegalEntityLockDate(tx, tenantId, site.legal_entity_id),
     );
-    const vehicleId = purchase.vehicle_id!;
-    const { sale } = await findSaleOfPurchase(
-      tx,
+    const booked = await postPurchaseDifference(tx, this.ledger, {
       tenantId,
-      vehicleId,
-      purchase.id,
-    );
-    const row = {
-      vehicleId,
-      postingDate: bookingInstant(day),
+      purchase,
+      difference: bill.difference,
+      day,
       legalEntityId: site.legal_entity_id,
       notes: `Bill ${bill.invoiceNumber.trim()}`,
-      // Right after the sale: part of the car's later cost, never of that sale's frozen tax.
-      createdAt: sale ? new Date(sale.soldAt.getTime() + 1) : undefined,
-    };
-    await this.ledger.append(
-      {
-        ...row,
-        entryType: VehicleLedgerEntryType.PURCHASE_CORRECTION,
-        amount: bill.difference,
-        vehiclePurchaseId: purchase.id,
-        keepStockCost: Boolean(sale),
-      },
-      tx,
-    );
-    if (sale) {
-      await this.ledger.append(
-        {
-          ...row,
-          entryType: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
-          amount: resultEffect({
-            price: purchase.purchase_price,
-            difference: bill.difference,
-            taxBasis: purchase.tax_basis,
-            vatRate: await loadSiteVatRate(tx, tenantId, siteId),
-          }),
-          vehicleSaleId: sale.id,
-        },
-        tx,
-      );
-    }
-    return {
-      day,
-      saleId: sale?.id ?? null,
-      taxCheckRequired: sale?.taxMode === InvoiceTaxMode.MARGIN_SCHEME,
-    };
+    });
+    return { day, ...booked };
   }
 
   private async store(
