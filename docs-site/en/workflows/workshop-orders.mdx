@@ -88,15 +88,21 @@ After a signature, a sent or approved estimate (also by phone) or an invoice dra
 
 **Clarify extra work on the phone:** under **Open findings**, **Answer by phone** opens a dialog with the finding, photo, phone number, extra amount, and the old and new total (gross). For **Yes**, name, time, channel **Phone** and amount are prefilled and can be changed; ACP approves the version in one step without sending it to the customer and, if ticked, resumes the waiting task. For **No**, the finding stays on the order as declined and its lines are not billed. **Not reached** creates a callback in **My tasks**. If a payer has to approve, the dialog asks for their approval number. If the amount has changed meanwhile, nothing is saved and the new amount is shown.
 
+**Accept a finding without lines:** **Add to estimate** creates a task of its own from the text and opens it so that you can enter the lines. The customer can then accept or decline this work separately. The finding shows **Accepted** afterwards and leads there with **Go to task**.
+
 When the mechanic sends a finding marked as **Safety defect**, it shows at the top of the order and as a mark in the order list. When you finish the order and at **Hand over vehicle**, ACP asks **Customer informed?**. On **Yes**, enter the person you informed. ACP stores the answer, that person, the user and the time. On **No** the warning stays and you are asked again.
 
 ## Cancel
 
-**Cancel order** requires a **Reason**: **Customer cancelled**, **No-show**, **Duplicate** or **Other**, plus an optional note. The dialog names what goes away: appointment, estimate and reserved parts. The header then reads **Cancelled on … by … · reason**, and the list shows cancelled orders under **Cancelled**.
+**Cancel order** requires a **Reason**: **Customer cancelled**, **No-show**, **Duplicate** or **Other**, plus an optional note. The dialog names what goes away: appointment, estimate, reserved and issued parts. The header then reads **Cancelled on … by … · reason**, and the list shows cancelled orders under **Cancelled**.
+
+**Issued parts** are listed in the dialog with a bin. Cancelling books them back into that bin; the bookings show in the **Stock Ledger** with the order number. If a part was fitted, used up or damaged, do not cancel: finish the order and bill it. Accept a scheduled order with **Accept vehicle** first. Only parts that were already issued before the takeover from the old system also offer **Does not come back**: the part stays issued and the stock does not change.
 
 For a future scheduled appointment the dialog asks about the customer: **Email cancellation to customer** (you can untick it, message optional). Without a confirmed email address it says **No confirmed email: call the customer**. Nothing is sent before you confirm.
 
-To go back, use **Undo** in the message or **Undo cancellation** in the status menu. The order gets its previous status back, and the appointment and parts are checked again. If the bay is taken meanwhile or stock is missing, ACP says so; a withdrawn estimate has to be sent again. A cancelled purchase order or a mail already sent is not recalled. Orders ended with **Stop work** cannot be restored.
+To go back, use **Undo** in the message or **Undo cancellation** in the status menu. The order gets its previous status back, and the appointment and parts are checked again. If the bay is taken meanwhile or stock is missing, ACP says so; a withdrawn estimate has to be sent again. Parts that were booked back have to be picked and issued again. A cancelled purchase order or a mail already sent is not recalled. Orders ended with **Stop work** cannot be restored.
+
+If an order was cancelled earlier with issued parts, those parts are missing from the stock. Undo the cancellation and cancel again with the return, but **only if the stock of the part has not been counted or corrected since**. Otherwise leave the order as it is: the stock is already right.
 
 ## Customer takes the car along
 

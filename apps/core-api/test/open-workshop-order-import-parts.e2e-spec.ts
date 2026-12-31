@@ -51,15 +51,28 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
     const [task] = order.tasks;
     const [line] = task.line_items;
     const linePath = `${order.id}/tasks/${task.id}/line-items/${line.id}`;
+    const cancel = (issuedReturns?: object[]) =>
+      api('post', `${order.id}/cancel`, { reason: 'DUPLICATE', issuedReturns });
     return {
       line,
       bin,
       tote,
-      cancelOrder: async () =>
-        expect(
-          (await api('post', `${order.id}/cancel`, { reason: 'DUPLICATE' }))
-            .status,
-        ).toBeLessThan(300),
+      cancel,
+      cancelOrder: async (issuedReturns?: object[]) =>
+        expect((await cancel(issuedReturns)).status).toBeLessThan(300),
+      /** Names every issued part for the cancellation: back into a bin, or it stays issued. */
+      async issuedReturns(
+        choice: { locationId: string } | { staysIssued: true },
+      ) {
+        const { body } = await api('get', `${order.id}/cancel-preview`);
+        return (
+          body.issuedParts as { reservationId: string; quantity: number }[]
+        ).map(({ reservationId, quantity }) => ({
+          reservationId,
+          quantity,
+          ...choice,
+        }));
+      },
       undo: (returnLocationId?: string) =>
         api('post', `${linePath}/undo-issue`, { returnLocationId }),
       issue: () => api('post', `${linePath}/issue`),
@@ -212,9 +225,9 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
     expect((await fresh.state()).onHand).toEqual([7]);
   });
 
-  it('issues the part again when it was not returned, or was used in ACP after the return', async () => {
+  it('issues the part again when it stayed issued, but not when the cancellation returned what ACP issued', async () => {
     const part = await seed('4.000');
-    await part.cancelOrder();
+    await part.cancelOrder(await part.issuedReturns({ staysIssued: true }));
     expect(await importAgain('4.000')).toEqual([]);
     const second = await controls(part);
     await second.undo(part.bin.id).expect(200);
@@ -224,15 +237,23 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
       onHand: [3],
       line: 'CONSUMED',
     });
-    await second.cancelOrder();
-    expect(await importAgain('4.000')).toEqual([]);
+    await second.cancelOrder(
+      await second.issuedReturns({ locationId: part.bin.id }),
+    );
+    expect(await second.state()).toMatchObject({ onHand: [7] });
+    expect(await importAgain('4.000')).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_ORDER_LINE_ALREADY_RETURNED',
+        params: { quantity: '4', unit: 'pcs' },
+      }),
+    ]);
     expect(await (await controls(part)).state()).toMatchObject({
-      onHand: [3],
-      line: 'CONSUMED',
+      onHand: [7],
+      line: 'PENDING_PICK',
     });
   });
 
-  it('says in the preview that a fraction of a whole unit cannot be returned', async () => {
+  it('says in the preview that a fraction of a whole unit cannot be returned, and cancels only with it staying issued', async () => {
     await run(orders, [orderCells({ expected_net_total: '15.00' })]);
     await run(tasks, [taskCells()]);
     const { planned } = await run(lines, [
@@ -254,6 +275,17 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
       'STOCK_QUANTITY_NOT_WHOLE',
     );
     expect(await part.state()).toEqual(before);
+
+    const refused = await part
+      .cancel(await part.issuedReturns({ locationId: part.bin.id }))
+      .expect(400);
+    expect(refused.body.code).toBe('STOCK_QUANTITY_NOT_WHOLE');
+    expect(await part.state()).toEqual(before);
+    expect((await loadOrder('O001')).status).toBe('INTAKE');
+
+    await part.cancelOrder(await part.issuedReturns({ staysIssued: true }));
+    expect(await part.state()).toEqual(before);
+    expect((await loadOrder('O001')).status).toBe('CANCELLED');
   });
 
   it('a line can be reduced or removed only after the undo, and neither moves stock again', async () => {
@@ -274,7 +306,7 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
     });
   });
 
-  it('cancelling the order books nothing, with or without an undo before', async () => {
+  it('cancelling the order after an undo books nothing', async () => {
     const part = await seed('4.000');
     await part.undo(part.bin.id).expect(200);
     await part.cancelOrder();
@@ -284,10 +316,38 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
     });
   });
 
-  it('cancelling the order while the part is issued leaves the stock as counted', async () => {
+  it('cancelling the order needs a choice for the issued part, and leaves the stock as counted when it stays issued', async () => {
     const part = await seed('4.000');
-    await part.cancelOrder();
-    expect(await part.state()).toMatchObject({ onHand: [3], ledger: [] });
+    const before = await part.state();
+    const refused = await part.cancel().expect(409);
+    expect(refused.body.code).toBe('WORKSHOP_ORDER_ISSUED_PARTS_NOT_RETURNED');
+    expect(await part.state()).toEqual(before);
+    expect((await loadOrder('O001')).status).toBe('INTAKE');
+
+    await part.cancelOrder(await part.issuedReturns({ staysIssued: true }));
+    expect(await part.state()).toEqual({
+      onHand: [3],
+      ledger: [],
+      line: 'CONSUMED',
+    });
+  });
+
+  it('cancelling the order with a bin receives the part there once, and the next import does not issue it again', async () => {
+    const part = await seed('4.000');
+    await part.cancelOrder(
+      await part.issuedReturns({ locationId: part.bin.id }),
+    );
+    expect(await part.state()).toEqual({
+      onHand: [7],
+      ledger: [['ADJUSTMENT', 4]],
+      line: 'CANCELLED',
+    });
+    expect(await importAgain('4.000')).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_ORDER_LINE_ALREADY_RETURNED',
+        params: { quantity: '4', unit: 'pcs' },
+      }),
+    ]);
   });
 
   it('takes back what ACP issued first and then the part from before the cutover', async () => {

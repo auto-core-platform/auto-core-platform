@@ -25,6 +25,7 @@ import { creditNoteStatusLabel } from './credit-note-status-label'
 import { CreditNoteDetailsCard } from './CreditNoteDetailsCard'
 import { CreditNoteLines, FinalizeDialog } from './credit-note-detail-sections'
 import { isShortReason, useCreditNoteFacts, useCreditNoteTotals } from './use-credit-note-facts'
+import { useCreditNoteReleasedDeliveries } from './use-credit-note-released-deliveries'
 import { useCreditNoteReversal } from './use-credit-note-reversal'
 import { hasPdfFailed, isIssued, useCreditNoteDraftSteps, useCreditNotePrintStep } from './use-credit-note-steps'
 import { useCreditNoteStockReturn, type StockReturnTurn } from './use-credit-note-stock-return'
@@ -74,13 +75,14 @@ function useCreditNoteWork(creditNote: CreditNoteResponseDto, { data: invoice, i
   const returns = [...vehicle.actions, ...stock.actions]
   const isKnown = ![isLoading, vehicle.isLoading, stock.isLoading].some(Boolean)
   const print = useCreditNotePrintStep(creditNote, access, isKnown && returns.length === 0, name)
+  const released = useCreditNoteReleasedDeliveries(creditNote, invoice, name)
   const reversal = useCreditNoteReversal(creditNote, stock.hasLines, name)
   const notices = [usePdfFailedNotice(creditNote, access), vehicle.notice, stock.notice, customerCreditNotice(invoice)]
   return {
-    actions: [...returns, ...print, ...reversal.actions],
+    actions: [...returns, ...print, ...released.actions, ...reversal.actions],
     notices: notices.filter((notice) => notice !== null),
-    cards: [stock.card, vehicle.card, reversal.card],
-    dialog: vehicle.dialog,
+    cards: [released.card, stock.card, vehicle.card, reversal.card],
+    dialogs: <>{vehicle.dialog}{released.dialog}</>,
   }
 }
 
@@ -130,10 +132,11 @@ function CreditNoteRecord({ creditNote, invoiceQuery, title, name }: { creditNot
       </RecordPage>
       <FinalizeDialog
         open={canEditDraft && draftActions.finalizeOpen}
+        billingError={creditNote.billingError === true}
         onOpenChange={draftActions.setFinalizeOpen}
         onConfirm={() => void draftActions.handleFinalize()}
       />
-      {work.dialog}
+      {work.dialogs}
     </>
   )
 }

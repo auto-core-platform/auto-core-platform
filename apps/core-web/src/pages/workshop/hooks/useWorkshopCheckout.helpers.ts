@@ -1,7 +1,7 @@
 import type { CheckoutSummaryProps } from '../components/CheckoutSummary'
 import { toast } from 'sonner'
 import { requestExtraWork } from '@/features/workshop/extra-work'
-import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
+import type { InvoiceSettingsNotice } from '@/lib/invoice-settings-notice'
 import { runAfterSave } from '@/components/document-save/runAfterSave'
 import { i18n } from '@/lib/i18n'
 import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
@@ -39,7 +39,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
   setIsIssueConfirmOpen: React.Dispatch<React.SetStateAction<boolean>>
   setIsIssueConfirming: React.Dispatch<React.SetStateAction<boolean>>
   setIssueMissingFields: (fields: MissingCustomerField[]) => void
-  setIssueNumberTaken: (notice: InvoiceNumberTakenNotice | null) => void
+  setIssueSettingsNotice: (notice: InvoiceSettingsNotice | null) => void
   canCreateDraftInCheckout: boolean
   canIssueInvoiceInCheckout: boolean
   orderId: string | undefined
@@ -124,7 +124,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       issueInvoice: params.issueInvoice,
       override: override ?? params.issueOverride,
       onCustomerIncomplete: params.setIssueMissingFields,
-      onNumberTaken: params.setIssueNumberTaken,
+      onSettingsNotice: params.setIssueSettingsNotice,
       onExtraWork: (conflict) => {
         const orderId = params.orderId
         if (!orderId) return
@@ -163,7 +163,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
     // Covers the whole discount-save-then-issue chain so the dialog cannot be cancelled mid-way.
     params.setIsIssueConfirming(true)
     params.setIssueMissingFields([])
-    params.setIssueNumberTaken(null)
+    params.setIssueSettingsNotice(null)
     try {
       const issued = await handleIssueInvoiceInCheckout()
       if (!issued) return
@@ -177,7 +177,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
 
   const cancelIssueInvoice = () => {
     params.setIssueMissingFields([])
-    params.setIssueNumberTaken(null)
+    params.setIssueSettingsNotice(null)
     params.setIsIssueConfirmOpen(false)
   }
 

@@ -12,6 +12,8 @@ import * as creditNotesApi from '@/api/useCreditNotes'
 import * as salesApi from '@/api/sales'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { triggerBlobDownload } from '@/lib/download'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { findPageStep, runPageStep } from '@/test/page-steps'
 import { chooseFromMoreMenu } from '@/test/more-menu'
 import { toast } from 'sonner'
 import deCommon from '../../../../../locales/de/common.json'
@@ -767,5 +769,87 @@ describe('CreditNoteDetailPage PDF for SALES (AUT-911)', () => {
       fireEvent.click(screen.getByRole('button', { name: deFinance.creditNotes.detail.stockReturn.retry }))
       expect(refetch).toHaveBeenCalled()
     })
+  })
+})
+
+describe('CreditNoteDetailPage of a billing error (AUT-4541)', () => {
+  const { detail } = deFinance.creditNotes
+  const STEP = ENTITY_ACTION_IDS.creditNoteChangeRecipient
+  type Released = NonNullable<CreditNoteResponseDto['releasedDeliveries']>[number]
+  const released = (number: number, overrides: Partial<Released> = {}): Released => ({
+    id: `d-${number}`,
+    deliveryNumber: `LS-2026-00000${number}`,
+    deliveryDate: '2026-02-05',
+    salesOrderId: `so-${number}`,
+    orderNumber: `SO-2026-100${number}`,
+    openNet: '50.00',
+    recipient: { id: 'cust-1', name: 'Muster GmbH' },
+    billable: true,
+    invoice: null,
+    ...overrides,
+  })
+  const billed = released(2, { billable: false, openNet: '0.00', invoice: { id: 'inv-2', invoiceNumber: 'RE-2026-0002' } })
+  const issued = (releasedDeliveries: Released[]) =>
+    makeCreditNote({ status: 'FINALIZED', creditNumber: 'CN-2026-0001', billingError: true, releasedDeliveries })
+  const invoice = { ...makeInvoice(), site_id: 'site-1' }
+  const card = () => screen.getByTestId('credit-note-released-deliveries')
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    cleanup()
+    mockActiveRole = 'OWNER'
+  })
+
+  it('names the cause, keeps the lines of the draft as they are and leaves reason and date open', async () => {
+    renderPage(makeCreditNote({ billingError: true }))
+
+    expect(screen.getByText(detail.causeBillingError)).toBeInTheDocument()
+    expect(screen.getByLabelText(deFinance.columns.reason)).toBeEnabled()
+    expect(screen.getByLabelText(deFinance.columns.date)).toBeEnabled()
+    expect(screen.queryByLabelText(deFinance.creditNotes.quantityInputAria.replace('{{description}}', lineDescription))).toBeNull()
+    expect(screen.queryByRole('combobox', { name: detail.addLine })).toBeNull()
+    fireEvent.click(within(screen.getByTestId('page-main-action')).getByRole('button'))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(detail.finalizeDialog.billingError)
+  })
+
+  it('asks for no booking into stock, because the goods stay with the customer', () => {
+    const items = [{ ...makeInvoice().items[0], catalog_item_id: 'cat-1' }]
+    renderPage(issued([]), undefined, { ...invoice, items })
+
+    expect(creditNotesApi.useCreditNoteStockReturns).toHaveBeenLastCalledWith('')
+    expect(screen.queryByTestId('credit-note-stock-return-hint')).toBeNull()
+  })
+
+  it('lists the deliveries to bill again, and the new invoice of a billed one', () => {
+    renderPage(issued([released(1), billed]), undefined, invoice)
+
+    for (const shown of ['LS-2026-000001', '05.02.2026', '50,00', 'Muster GmbH', 'LS-2026-000002']) expect(card()).toHaveTextContent(shown)
+    const link = (name: string) => within(card()).getByRole('link', { name })
+    expect(link('SO-2026-1001')).toHaveAttribute('href', '/sales-orders/so-1')
+    expect(link('RE-2026-0002')).toHaveAttribute('href', '/sales/invoices/inv-2')
+    expect(link(detail.releasedDeliveries.toCollective)).toHaveAttribute('href', '/sales/invoices/collective?customer=cust-1&site=site-1&month=2026-02')
+  })
+
+  it('offers the recipient step, and its dialog says that a customer is missing', async () => {
+    renderPage(issued([released(1), billed]), undefined, invoice)
+    await runPageStep(STEP)
+
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByRole('combobox', { name: detail.changeRecipient.label })).toHaveAttribute('aria-required', 'true')
+    const submit = dialog.getByRole('button', { name: detail.changeRecipient.submit })
+    expect(submit).toBeDisabled()
+    expect(submit).toHaveAccessibleDescription(detail.changeRecipient.missing)
+  })
+
+  it.each([
+    ['SALES may not change the recipient', 'SALES', [released(1)]],
+    ['every delivery is billed again', 'OWNER', [billed]],
+  ] as const)('WHEN %s THEN neither the step nor the link is offered', async (_name, role, deliveries) => {
+    mockActiveRole = role
+    renderPage(issued([...deliveries]), undefined, invoice)
+
+    expect(card()).toBeInTheDocument()
+    expect(within(card()).queryByRole('link', { name: detail.releasedDeliveries.toCollective })).toBeNull()
+    expect(await findPageStep(STEP)).toBeNull()
   })
 })

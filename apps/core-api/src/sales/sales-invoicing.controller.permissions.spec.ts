@@ -90,6 +90,12 @@ const READS: Route[] = [
     path: '/api/sales/invoices/billable-orders',
   },
   {
+    controller: SalesController,
+    handler: 'unbilledDeliveries',
+    method: 'GET',
+    path: '/api/sales/invoices/unbilled-deliveries',
+  },
+  {
     controller: InvoicesController,
     handler: 'getPdf',
     method: 'GET',
@@ -196,12 +202,15 @@ describe('Sales invoicing permissions (AUT-1582)', () => {
     }
   });
 
-  it('denies MECHANIC the billable-orders read with 403 (AUT-1594)', async () => {
-    const route = READS.find((r) => r.handler === 'billableOrders') as Route;
-    await expect(canActivate('MECHANIC', route)).rejects.toThrow(
-      ForbiddenException,
-    );
-  });
+  it.each(['billableOrders', 'unbilledDeliveries'])(
+    'denies MECHANIC the read %s with 403 (AUT-1594, AUT-4540)',
+    async (handler) => {
+      const route = READS.find((r) => r.handler === handler) as Route;
+      await expect(canActivate('MECHANIC', route)).rejects.toThrow(
+        ForbiddenException,
+      );
+    },
+  );
 
   it('rejects a caller without an active membership', async () => {
     const resolver = new PermissionResolver({

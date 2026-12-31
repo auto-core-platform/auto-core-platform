@@ -93,6 +93,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'tyre_storage_media',
     clean: (p) => p.tyreStorageMedia.deleteMany(),
   },
+  // AUT-4537: they point at delivery lines, invoices and their lines, and credit notes.
+  {
+    table: 'invoice_delivery_lines',
+    clean: (p) => p.invoiceDeliveryLine.deleteMany(),
+  },
   // AUT-4530: they point at stock bookings, order lines and customers.
   {
     table: 'sales_delivery_stock_bookings',

@@ -6,6 +6,10 @@ import {
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
+import {
+  prepareCollective,
+  returnedPennyLine,
+} from '../invoices/collective/collective-invoice.spec.support.js';
 import { buildInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
 import {
   mcpCustomerName,
@@ -618,6 +622,42 @@ describe('toMcpInvoiceDetail source labelling', () => {
     );
 
     expect(detail.workshop_order).toEqual({ id: orderId, order_number: null });
+  });
+});
+
+describe('collective invoices (AUT-4541)', () => {
+  it('shows the frozen amounts and the seller of the snapshot', async () => {
+    const { snapshot } = await prepareCollective({
+      lines: [returnedPennyLine()],
+    });
+    const invoice = {
+      // Computed from the stored row, the net would be 0.04.
+      ...draftWithItems([
+        {
+          quantity: '1',
+          unit_price: '0.05',
+          tax_rate: '20',
+          line_discount_type: DiscountType.PERCENTAGE,
+          line_discount_value: '10',
+        },
+      ]),
+      status: InvoiceStatus.ISSUED,
+      snapshot,
+    };
+
+    const detail = toMcpInvoiceDetail(invoice, new Map());
+
+    expect(detail).toMatchObject({
+      amount_source: 'snapshot',
+      seller: { name: 'E2E GmbH' },
+      totals: { net: '0.05', tax: '0.01', gross: '0.06' },
+      workshop_order: null,
+      sales_order: null,
+    });
+    expect(detail.lines).toEqual([
+      expect.objectContaining({ net: '0.05', gross: '0.06' }),
+    ]);
+    expect(toMcpInvoiceListRow(invoice).total_gross).toBe('0.06');
   });
 });
 

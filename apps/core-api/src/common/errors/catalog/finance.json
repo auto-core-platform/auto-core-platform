@@ -20,9 +20,11 @@
     "public": true,
     "params": [
       "lineNumber",
-      "taxRate"
+      "taxRate",
+      "taxCase",
+      "legalEntityId"
     ],
-    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422. Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate."
+    "note": "AUT-2261: domain codes that were masked as HTTP_400/HTTP_422. Finalize (AUT-2376): which invoice line (1-based) has no accounting mapping for its tax rate. AUT-4866: taxCase and legalEntityId name the missing row of a tax-free case."
   },
   "CANCELLED_DOCUMENT": {
     "en": "Document was cancelled.",

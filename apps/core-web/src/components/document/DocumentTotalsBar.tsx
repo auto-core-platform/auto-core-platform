@@ -22,7 +22,8 @@ export interface DocumentTotalLine {
 export interface DocumentTotalsBarProps {
   /** Id of the section, e.g. a skip target. */
   id?: string
-  net: DocumentTotalLine
+  /** Left out, with all other amounts, where nothing is to pay (a cancelled order). */
+  net?: DocumentTotalLine
   /** One line per VAT rate, or a single line. */
   vat?: readonly DocumentTotalLine[]
   /** Left out for a document that knows only net (a purchase order): then net is the large amount. */
@@ -74,11 +75,12 @@ type Layout = (typeof LAYOUT)[keyof typeof LAYOUT]
 
 type Amounts = Pick<DocumentTotalsBarProps, 'net' | 'vat' | 'gross' | 'leading' | 'due' | 'netStands'>
 
-/** The amounts in reading order; exactly one is large: what is left to pay, else gross, else net. */
+/** The amounts in reading order; exactly one is large: what is left to pay, else gross, else net. No amount: nothing. */
 function AmountList({ net, vat = [], gross, leading = [], due, netStands, layout }: Amounts & { layout: Layout }) {
   const large = due?.total ?? gross ?? net
+  if (!large) return null
   const quiet = [...leading.map((line) => ({ line, className: line.onPhone ? '' : layout.lines })),
-    { line: net, className: cn(layout.lines, netStands && '[&>dd]:font-semibold') },
+    ...(net ? [{ line: net, className: cn(layout.lines, netStands && '[&>dd]:font-semibold') }] : []),
     ...[...vat, ...(due && gross ? [gross] : []), ...(due?.lines ?? [])].map((line) => ({ line, className: layout.lines }))]
     .filter(({ line }) => line !== large)
   return (

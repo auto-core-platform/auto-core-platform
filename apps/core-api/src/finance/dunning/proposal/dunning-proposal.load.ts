@@ -17,7 +17,7 @@ export type DunningLevelConfig = ProposalLevelConfig & {
   text_en: string;
 };
 
-export type DunningContext = Omit<ProposalContext, 'levels'> & {
+export type DunningContext = Omit<ProposalContext, 'levels' | 'countryIso'> & {
   levels: readonly DunningLevelConfig[];
 };
 
@@ -77,6 +77,7 @@ export function proposalRowSelect(tenantId: string) {
       where: { tenant_id: tenantId, notice: { cancelled_at: null } },
       select: {
         level: true,
+        holds_b2b_flat_fee: true,
         notice: { select: { sent_at: true, snapshot: true } },
       },
     },

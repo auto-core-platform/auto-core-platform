@@ -99,6 +99,95 @@
       "loadFailed": "Kunden konnten nicht geladen werden.",
       "failed": "Entwurf konnte nicht angelegt werden."
     },
+    "collective": {
+      "title": "Sammelrechnung",
+      "back": "Zurück zu den Lieferungen",
+      "backToMonth": "Zurück zu den Sammelrechnungen",
+      "open": "Sammelrechnung",
+      "openFor": "Sammelrechnung für {{customer}}, {{site}}, {{month}}",
+      "issue": "Sammelrechnung ausstellen",
+      "resend": "Erneut senden",
+      "recipient": "Empfänger",
+      "site": "Standort",
+      "month": "Monat",
+      "monthRunning": "Monat läuft noch",
+      "part": "Rechnung {{index}} von {{count}}",
+      "deliveries": "Lieferungen",
+      "showMore": "Weitere Lieferungen anzeigen ({{count}})",
+      "orderedBy": "Bestellt von {{name}}",
+      "deliverySubtotal": "Summe der Lieferung",
+      "blocked": "Gesperrt: {{names}}",
+      "unclear": "Keine Antwort erhalten. Die Rechnung ist vielleicht schon ausgestellt. Erneut senden stellt sie nicht doppelt aus.",
+      "done": "Sammelrechnung {{number}} ausgestellt",
+      "doneMore_one": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnung dieses Monats ist noch offen.",
+      "doneMore_other": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnungen dieses Monats sind noch offen.",
+      "empty": "Für diesen Monat ist keine Lieferung mehr offen.",
+      "notFound": "Sammelrechnung nicht gefunden",
+      "loadFailed": "Vorschau konnte nicht geladen werden",
+      "problem": {
+        "list": "Verhindert das Ausstellen",
+        "missing": "Fehlt: {{fields}}",
+        "rate": "USt {{rate}}"
+      },
+      "reasons": {
+        "customer": "Kundendaten sind nicht vollständig",
+        "recipientVatId": "UID des Kunden fehlt",
+        "seller": "Daten der eigenen Firma sind nicht vollständig",
+        "paymentTerms": "Zahlungsziel fehlt",
+        "accounting": "Zuordnung für die Buchhaltung fehlt",
+        "eInvoice": "E-Rechnung ist noch nicht möglich",
+        "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
+        "other": "Erst das genannte Problem beheben",
+        "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",
+        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden"
+      },
+      "oldMonth": {
+        "text": "Älterer Monat: Die USt gehört vielleicht in den Liefermonat.",
+        "hintLabel": "USt bei einem älteren Monat",
+        "effect": "Die USt muss vielleicht für den Monat der Lieferung gemeldet werden, nicht für den Monat der Rechnung. Bitte beim Finanzamt nachfragen. Diese Regel hat noch kein Steuerberater bestätigt."
+      },
+      "confirm": {
+        "hintLabel": "Folgen des Ausstellens",
+        "effect": "Die Rechnung bekommt ihre Nummer und lässt sich danach nicht mehr ändern. Die Aufträge gelten als verrechnet.",
+        "date": "Rechnungsdatum",
+        "submit": "Ausstellen"
+      },
+      "overview": {
+        "title": "Sammelrechnungen",
+        "openAll": "Alle Sammelrechnungen",
+        "company": "Firma",
+        "reload": "Neu laden",
+        "scopeHint": {
+          "label": "Welche Lieferungen",
+          "text": "Die Liste zeigt die offenen Lieferungen Ihrer Standorte. Für eine frühere Rechnung den laufenden Monat wählen."
+        },
+        "groups": "Offen in diesem Monat: {{total}} (je Kunde und Standort)",
+        "selectAll": "Alle auswählen",
+        "selectRow": "{{customer}}, {{site}} auswählen",
+        "returned": "Davon zurückgegeben, netto {{amount}}",
+        "blockedHint": {
+          "label": "Gesperrte Kunden",
+          "text": "Gesperrte Kunden einzeln öffnen. Nur der Inhaber kann sie mit Begründung ausstellen."
+        },
+        "issueSelected": "Ausgewählte ausstellen ({{count}})",
+        "noneSelected": "Erst mindestens eine Zeile auswählen",
+        "confirmTitle": "Sammelrechnungen ausstellen?",
+        "confirmText_one": "{{count}} Rechnung, brutto {{total}}, Rechnungsdatum {{date}}. Sie bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "confirmText_other": "{{count}} Rechnungen, brutto {{total}}, Rechnungsdatum {{date}}. Jede bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "progress": "{{done}} von {{total}} bearbeitet",
+        "summary": "{{issued}} ausgestellt, {{failed}} nicht ausgestellt, {{waiting}} nicht gesendet",
+        "withoutAnswer": "{{count}} ohne Antwort",
+        "notSent": "Noch nicht gesendet",
+        "resendRest": "Erneut senden stellt danach auch die übrigen Rechnungen aus.",
+        "leaveTitle": "Seite verlassen?",
+        "leaveText": "Noch nicht gesendete Rechnungen werden dann nicht ausgestellt. Eine Rechnung ohne Antwort ist vielleicht schon ausgestellt.",
+        "leaveConfirm": "Verlassen",
+        "leaveStay": "Hier bleiben",
+        "page": "Seite {{page}} von {{pages}}",
+        "empty": "In diesem Monat ist keine Lieferung offen.",
+        "loadFailed": "Sammelrechnungen konnten nicht geladen werden"
+      }
+    },
     "detail": {
       "notFound": "Rechnung nicht gefunden.",
       "loadFailed": "Rechnung konnte nicht geladen werden.",
@@ -445,6 +534,7 @@
         "pickedUpBy": "Abgeholt von {{name}}",
         "openNet": "Offen netto {{amount}}",
         "openGross": "Offen brutto {{amount}}",
+        "invoice": "Sammelrechnung {{number}}",
         "returns": "Rückgaben",
         "returnRow": "{{date}} · {{quantity}} · {{part}}"
       },

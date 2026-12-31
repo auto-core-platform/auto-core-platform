@@ -16,7 +16,7 @@ function useVatLines(taxes: Editor['totals']['taxes'], isTaxFree: boolean) {
 }
 
 /** Amounts of the bar while the lines are being typed. Net, VAT and rounding always add up to gross. */
-export function useInvoiceDraftTotals(invoice: Invoice, { customer, totals }: Pick<Editor, 'customer' | 'totals'>): PageTotals {
+export function useInvoiceDraftTotals(invoice: Invoice, { customer, totals }: Pick<Editor, 'customer' | 'totals'>): PageTotals & Required<Pick<PageTotals, 'net'>> {
   const { t } = useTranslation('sales')
   const { subtotal, discountTotal, net } = totals
   const { tax, gross, taxes } = useTaxFreeTotals(invoice, { tax: totals.taxTotal, gross: totals.total, taxes: totals.taxes }, net)

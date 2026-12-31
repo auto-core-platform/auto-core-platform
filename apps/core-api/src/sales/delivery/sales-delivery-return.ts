@@ -24,7 +24,10 @@ import { SALES_ORDER_FULLY_RETURNED_REASON } from '../helpers/sales-order-cancel
 import type { ReturnSalesDeliveryDto } from './dto/return-sales-delivery.dto.js';
 import { lockDeliveryOrder, lockSalesDelivery } from './sales-delivery-lock.js';
 import { deliveryDayOf } from './sales-delivery-number.js';
-import { openQuantityOf } from './sales-delivery-open.js';
+import {
+  CREDITED_GOODS_SELECT,
+  openQuantityOf,
+} from './sales-delivery-open.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -55,6 +58,8 @@ const RETURNABLE_DELIVERY_SELECT = {
       unit: true,
       quantity: true,
       returns: { select: { quantity: true } },
+      // Goods credited on an earlier invoice must not come back a second time.
+      invoice_links: { select: CREDITED_GOODS_SELECT },
       stock_bookings: {
         // Only what the handover booked out, not earlier returns.
         where: { return_id: null },
@@ -139,6 +144,23 @@ export function originalUnitCost(
   return value.div(pieces).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
 }
 
+/** Why nothing can be returned. A cancelled order gave everything back and has no invoice to credit. */
+export function notReturnable(
+  status: SalesOrderStatus | undefined,
+): ConflictException {
+  if (status === SalesOrderStatus.CANCELLED) {
+    return new ConflictException({
+      code: 'SALES_DELIVERY_FULLY_RETURNED',
+      message: 'Everything from this delivery has already been returned.',
+    });
+  }
+  return new ConflictException({
+    code: 'SALES_DELIVERY_NOT_RETURNABLE',
+    message:
+      'This delivery cannot be returned here. After the invoice, please create a credit note.',
+  });
+}
+
 /** The delivery as it stands under the locks, and the line the goods belong to. */
 async function loadReturnable(
   tx: Prisma.TransactionClient,
@@ -150,11 +172,7 @@ async function loadReturnable(
     select: RETURNABLE_DELIVERY_SELECT,
   });
   if (delivery?.sales_order.status !== SalesOrderStatus.DELIVERED) {
-    throw new ConflictException({
-      code: 'SALES_DELIVERY_NOT_RETURNABLE',
-      message:
-        'This delivery cannot be returned here. After the invoice, please create a credit note.',
-    });
+    throw notReturnable(delivery?.sales_order.status);
   }
   const line = delivery.lines.find((row) => row.id === dto.delivery_line_id);
   if (!line) throw new NotFoundException('Delivery line not found');

@@ -17,6 +17,7 @@ export type StockReturnCreditNote = {
   id: string;
   status: CreditNoteStatus;
   credit_number: string | null;
+  billing_error: boolean;
 };
 
 export type StockReturnStatusLine = {
@@ -27,7 +28,7 @@ export type StockReturnStatusLine = {
   lastBookedAt: string | null;
 };
 
-/** Credited and already booked quantity per stock item; empty unless the note is finalized. */
+/** Credited and already booked quantity per stock item; empty unless the note is finalized and goods came back. */
 export async function loadStockReturnLines(
   db: StockReturnReadClient,
   tenantId: string,
@@ -35,7 +36,8 @@ export async function loadStockReturnLines(
 ): Promise<StockReturnStatusLine[]> {
   if (
     creditNote.status !== CreditNoteStatus.FINALIZED ||
-    !creditNote.credit_number
+    !creditNote.credit_number ||
+    creditNote.billing_error
   ) {
     return [];
   }
@@ -91,6 +93,18 @@ export async function loadStockReturnLines(
   });
 }
 
+/** A write that changes nothing takes the row lock: a second receipt or a reversal (AUT-4541) waits for the first. */
+export async function lockCreditNoteRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  creditNoteId: string,
+): Promise<void> {
+  await tx.creditNote.updateMany({
+    where: { tenant_id: tenantId, id: creditNoteId },
+    data: { version: { increment: 0 } },
+  });
+}
+
 /**
  * Locks the credit note for the rest of the receipt transaction and refuses more than the open rest, so a
  * double click or a second tab cannot book the goods twice. Returns the ledger reference of the receipt.
@@ -106,20 +120,27 @@ export async function lockCreditNoteStockReturn(
   },
 ): Promise<string> {
   const { tenantId, creditNoteId, itemId } = input;
-  // A write that changes nothing takes the row lock: a second receipt waits here until the first committed.
-  await tx.creditNote.updateMany({
-    where: { tenant_id: tenantId, id: creditNoteId },
-    data: { version: { increment: 0 } },
-  });
+  await lockCreditNoteRow(tx, tenantId, creditNoteId);
   const creditNote = await tx.creditNote.findFirst({
     where: {
       tenant_id: tenantId,
       id: creditNoteId,
       site_id: { in: input.authorizedSiteIds },
     },
-    select: { id: true, status: true, credit_number: true },
+    select: {
+      id: true,
+      status: true,
+      credit_number: true,
+      billing_error: true,
+    },
   });
   if (!creditNote) throw new NotFoundException('Credit note not found');
+  if (creditNote.billing_error) {
+    throw new ConflictException({
+      code: 'CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER',
+      message: 'Billing error: the goods stay with the customer.',
+    });
+  }
 
   const line = (await loadStockReturnLines(tx, tenantId, creditNote)).find(
     (entry) => entry.itemId === itemId,

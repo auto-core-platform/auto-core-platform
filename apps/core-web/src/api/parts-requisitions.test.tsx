@@ -3,7 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from './client'
-import { useOrderShortages, usePartsShortages } from './parts-requisitions'
+import { partsShortageKeys, useOrderShortages, usePartsShortages } from './parts-requisitions'
 import type { PartsShortage } from './types'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
@@ -26,6 +26,21 @@ describe('parts requisition hooks', () => {
     const { result } = renderHook(() => usePartsShortages(), { wrapper })
     await waitFor(() => expect(result.current.data).toEqual([shortage]))
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/parts-requisitions/shortages')
+  })
+
+  it.each([
+    ['always', 1],
+    [undefined, 0],
+  ] as const)('WHEN the list is already cached and refetchOnMount is %s THEN it is read again %i times (AUT-4406)', async (refetchOnMount, reads) => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(json({ data: [shortage] }))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+    client.setQueryData(partsShortageKeys.all, [])
+    const { result } = renderHook(() => usePartsShortages(true, undefined, refetchOnMount), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
+    await waitFor(() => expect(result.current.isFetching).toBe(false))
+    expect(fetchWithAuth).toHaveBeenCalledTimes(reads)
+    expect(result.current.data).toEqual(reads === 1 ? [shortage] : [])
   })
 
   it('raises and orders in one request carrying the vendor and the confirmed costs (AUT-2758)', async () => {

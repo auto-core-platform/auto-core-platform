@@ -1,9 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { toast } from 'sonner'
-import { useOrderShortages } from '@/api/parts-requisitions'
 import type { PartsShortage } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { WorkshopPartRequestAssignDialog } from '@/features/workshop/components/WorkshopPartRequestAssignDialog'
@@ -12,17 +10,14 @@ import { Button } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { getErrorMessage } from '@/lib/error-utils'
 import { formatDate, formatQuantity } from '@/lib/format'
-import { alreadyOrderedLines, type AlreadyOrderedLine } from './already-ordered'
 import { ShortageDraftPicker, type DraftOrder } from './ShortageDraftPicker'
 import { ShortageUnitCostField } from './ShortageUnitCostField'
 import { ShortageSources } from './ShortageSources'
 import { ShortageReserveButton, ShortageStockLine } from './ShortageStockLine'
 import { ShortageVendorPicker } from './ShortageVendorPicker'
 import { useShortageVendor } from './use-shortage-vendor'
-import { OtherBrandDialog } from '@/features/vendor-brand/OtherBrandDialog'
-import { useOtherBrandConfirm } from '@/features/vendor-brand/use-other-brand-confirm'
+import type { ShortageOrder } from './use-shortage-order'
 import type { StartShortageTransfer } from './use-shortage-transfer'
 import { blockingShortages, isOrderable, parseUnitCost, type VendorChoice } from './shortage-groups'
 import { useCardOrderPalette, type RegisterShortageOrder } from './use-shortage-reserve'
@@ -35,6 +30,7 @@ function JobSummary({ shortage }: { shortage: PartsShortage }) {
       <Link to={`/workshop/orders/${shortage.workshopOrderId}`} className="font-medium text-foreground hover:underline">
         {shortage.workshopOrderNumber}
       </Link>
+      {shortage.customerName ? ` · ${shortage.customerName}` : ''}
       {' · '}
       {shortage.plate ?? t('shortages.noPlate')}
       {shortage.scheduledStartAt ? ` · ${t('shortages.appointment', { date: formatDate(shortage.scheduledStartAt) })}` : ''}
@@ -121,7 +117,8 @@ function ShortageNotFoundNote({ bin }: { bin: string | null | undefined }) {
   )
 }
 
-function orderBlockedReason(t: TFunction<'finance'>, state: { vendorId: string; lineCount: number; costsValid: boolean }) {
+function orderBlockedReason(t: TFunction<'finance'>, state: { otherCardSending: boolean; vendorId: string; lineCount: number; costsValid: boolean }) {
+  if (state.otherCardSending) return t('shortages.reason.sending')
   if (!state.vendorId) return t('shortages.reason.vendor')
   if (state.lineCount === 0) return t('shortages.reason.lines')
   return state.costsValid ? null : t('shortages.reason.cost')
@@ -140,67 +137,87 @@ type CardProps = {
   drafts: (DraftOrder & { vendor_id: string })[]
   onTransfer: StartShortageTransfer
   onOrderReady: RegisterShortageOrder
-  onAlreadyOrdered: (lines: AlreadyOrderedLine[]) => void
+  /** Sends the order; shared by all cards. */
+  order: ShortageOrder
 }
 
-function useCardOrder({ shortages, vendor, onVendorChange, selection, drafts, onAlreadyOrdered }: CardProps) {
+function useCardOrder({ cardId, shortages, vendor, onVendorChange, selection, drafts, order }: CardProps) {
   const { t } = useTranslation('finance')
-  const navigate = useNavigate()
-  const order = useOrderShortages()
-  const otherBrand = useOtherBrandConfirm()
-  const [chosenDraftId, setDraftId] = useState('')
+  const isPending = order.sendingCardId === cardId
+  const otherCardSending = order.isPending && !isPending
 
-  const selected = shortages.filter(isOrderable).filter(selection.isSelected)
-  const supplier = useShortageVendor(selected, vendor, (picked) => onVendorChange(picked, selected.length > 0 ? selected : shortages))
+  const orderable = shortages.filter(isOrderable)
+  const selected = orderable.filter(selection.isSelected)
+  // Nothing is ticked at the start (AUT-4406): then the vendor is proposed for all lines of the card.
+  const supplier = useShortageVendor(selected.length > 0 ? selected : orderable, vendor, (picked) => onVendorChange(picked, selected.length > 0 ? selected : shortages))
   const vendorId = supplier.vendor?.id ?? ''
   const parsed = selected.map((shortage) => ({ shortage, unitCost: parseUnitCost(selection.costOf(shortage, vendorId)) }))
   const vendorDrafts = drafts.filter((draft) => draft.vendor_id === vendorId)
+  const chosenDraftId = selection.draftOf(cardId)
   const draftId = vendorDrafts.some((draft) => draft.id === chosenDraftId) ? chosenDraftId : ''
   const blockers = supplier.noFit ? blockingShortages(selected) : []
   const costsValid = parsed.every((line) => line.unitCost !== null)
-  const ready = Boolean(vendorId) && parsed.length > 0 && costsValid
-  const reason = orderBlockedReason(t, { vendorId, lineCount: parsed.length, costsValid })
+  const ready = !order.isPending && Boolean(vendorId) && parsed.length > 0 && costsValid
+  const reason = orderBlockedReason(t, { otherCardSending, vendorId, lineCount: parsed.length, costsValid })
 
-  const submit = (confirmOtherBrands?: boolean) => {
+  const submit = () => {
     if (!ready) return
     const lines = parsed.map(({ shortage, unitCost }) => ({ shortage, unitCost: unitCost ?? 0 }))
-    onAlreadyOrdered([])
-    order.mutate(
-      { vendorId, ...(draftId ? { purchaseOrderId: draftId } : {}), lines, confirmOtherBrands },
-      {
-        onSuccess: (purchaseOrder) => {
-          toast.success(t(draftId ? 'shortages.appended' : 'shortages.ordered', { orderNumber: purchaseOrder.order_number }))
-          void navigate(`/purchase-orders/${purchaseOrder.id}`)
-        },
-        onError: (error) => {
-          if (otherBrand.ask(error, () => submit(true))) return
-          const taken = alreadyOrderedLines(error)
-          onAlreadyOrdered(taken)
-          // The page notice names each existing order with its link, so no toast repeats it.
-          if (taken.length === 0) toast.error(getErrorMessage(error, t('shortages.orderFailed')))
-        },
-      },
-    )
+    order.send(cardId, { vendorId, ...(draftId ? { purchaseOrderId: draftId } : {}), lines })
   }
 
-  return { supplier, vendorDrafts, draftId, setDraftId, blockers, ready, reason, submit, otherBrand, isPending: order.isPending }
+  return { orderable, selectedCount: selected.length, supplier, vendorDrafts, draftId, blockers, ready, reason, submit, isPending }
+}
+
+/** Title of the card with the checkbox for all its lines that can be ordered (AUT-4406). */
+function ShortageGroupHeader({ title, orderable, selectedCount, onSelectAll }: {
+  title: string
+  orderable: PartsShortage[]
+  selectedCount: number
+  onSelectAll: (selected: boolean) => void
+}) {
+  const { t } = useTranslation('finance')
+  const allSelected = selectedCount > 0 && selectedCount === orderable.length
+  return (
+    <CardHeader className="flex-row items-center gap-x-3 space-y-0">
+      <div className="flex min-h-11 min-w-11 items-center justify-center">
+        <Checkbox
+          checked={selectedCount > 0 && !allSelected ? 'indeterminate' : allSelected}
+          disabled={orderable.length === 0}
+          className="max-sm:h-11 max-sm:w-11"
+          onCheckedChange={(checked) => onSelectAll(checked === true)}
+          aria-label={t('shortages.selectGroup', { group: title })}
+        />
+      </div>
+      <CardTitle className="min-w-0 break-words text-base font-semibold">{title}</CardTitle>
+    </CardHeader>
+  )
+}
+
+/** "Bestellen" or "Entwurf ergänzen", with the number of lines that will be ordered. */
+function orderLabel(t: TFunction<'finance'>, draftId: string, lineCount: number) {
+  const label = t(draftId ? 'shortages.appendDraft' : 'shortages.order')
+  return lineCount > 0 ? t('shortages.withCount', { label, lines: lineCount }) : label
 }
 
 export function ShortageGroupCard(props: CardProps) {
   const { cardId, title, shortages, selection, onTransfer } = props
   const { t } = useTranslation('finance')
   const state = useCardOrder(props)
-  const actionLabel = t(state.draftId ? 'shortages.appendDraft' : 'shortages.order')
-  useCardOrderPalette(props.onOrderReady, cardId, `${actionLabel}: ${title}`, state.ready && !state.isPending, () => state.submit())
+  const actionLabel = orderLabel(t, state.draftId, state.selectedCount)
+  useCardOrderPalette(props.onOrderReady, cardId, `${actionLabel}: ${title}`, state.ready, state.submit)
   const emptyHint =
     state.blockers.length > 0
       ? t('shortages.noVendorForParts', { parts: state.blockers.map((shortage) => shortage.catalogItemBrandName ? `${shortage.itemNo} (${shortage.catalogItemBrandName})` : shortage.itemNo).join(', ') })
       : undefined
   return (
     <Card data-testid="shortage-group">
-      <CardHeader>
-        <CardTitle className="text-base font-semibold">{title}</CardTitle>
-      </CardHeader>
+      <ShortageGroupHeader
+        title={title}
+        orderable={state.orderable}
+        selectedCount={state.selectedCount}
+        onSelectAll={(selected) => selection.setSelected(state.orderable, selected)}
+      />
       <CardContent className="space-y-4">
         <ul>
           {shortages.map((shortage) => (
@@ -218,13 +235,13 @@ export function ShortageGroupCard(props: CardProps) {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-wrap items-end gap-3 max-sm:w-full">
             <ShortageVendorPicker supplier={state.supplier} id={cardId} emptyHint={emptyHint} />
-            <ShortageDraftPicker drafts={state.vendorDrafts} value={state.draftId} onChange={state.setDraftId} id={`${cardId}-draft`} />
+            <ShortageDraftPicker drafts={state.vendorDrafts} value={state.draftId} onChange={(draftId) => selection.setDraft(cardId, draftId)} id={`${cardId}-draft`} />
           </div>
           <div className="grid gap-1 max-sm:w-full">
             <SubmitButtonPending
               pending={state.isPending}
               label={actionLabel}
-              onClick={() => state.submit()}
+              onClick={state.submit}
               disabled={!state.ready}
               describedBy={disabledReasonDescribedBy(`${cardId}-reason`, state.reason)}
               className="max-sm:min-h-11 max-sm:w-full"
@@ -232,7 +249,6 @@ export function ShortageGroupCard(props: CardProps) {
             <DisabledReason id={`${cardId}-reason`} reason={state.reason} />
           </div>
         </div>
-        <OtherBrandDialog brand={state.otherBrand} actionId={ENTITY_ACTION_IDS.purchaseOrderCreate} />
       </CardContent>
     </Card>
   )

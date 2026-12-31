@@ -36,6 +36,8 @@ const entry = (level: number): NoticeEntry => ({
     level,
     outstanding: new Prisma.Decimal(100),
     fee: new Prisma.Decimal(40),
+    feeAllowed: true,
+    feeWithheld: false,
   },
 });
 

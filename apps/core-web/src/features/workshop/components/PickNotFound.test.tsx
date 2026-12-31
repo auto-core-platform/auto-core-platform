@@ -126,7 +126,7 @@ describe('Nicht gefunden in the pick drawer (AUT-4108)', () => {
 
     expect(report).toHaveBeenCalledWith({ lineId: 'line-1', locationId: 'bin-5', countedQuantity: 0 })
     expect(screen.getByText(text.reported.replace('{{count}}', 'INV-2026-0007'))).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: text.order })).toHaveAttribute('href', '/purchase-orders/shortages')
+    expect(screen.getByRole('link', { name: text.order })).toHaveAttribute('href', '/purchase-orders/shortages?order=order-1')
     // Without stock.adjust there is no correction.
     expect(screen.queryByRole('button', { name: /korrigieren/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: text.done }))

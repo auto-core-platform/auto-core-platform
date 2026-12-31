@@ -7,6 +7,7 @@ import { fetchWithAuth } from '@/api/client'
 import type { SalesOrder } from '@/api/types'
 import { RecordPage } from '@/components/page/RecordPage'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import deCommon from '../../../../../locales/de/common.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { deSales } from '@/test/de-sales'
@@ -273,6 +274,23 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
     expect(within(dialog).queryByText(text.draftOnly) !== null).toBe(draftLeft)
     const draftLink = within(dialog).queryByRole('link', { name: text.openDraft })
     expect(draftLink?.getAttribute('href') ?? null).toBe(draftLeft ? '/sales/invoices/inv-1/edit' : null)
+  })
+
+  it('links to the row of the tax case that has no account (AUT-4866)', async () => {
+    server.refusal = {
+      step: 'finalize',
+      status: 422,
+      body: { code: 'ACCOUNTING_MAPPING_INCOMPLETE', params: { taxCase: 'EXPORT', legalEntityId: 'le-1' } },
+    }
+    renderPage()
+    const dialog = await openDialog()
+    fillReceipt(dialog)
+    confirm(dialog)
+
+    expect((await within(dialog).findByRole('alert')).textContent).toContain(deErrors.taxCaseAccountMissing.EXPORT)
+    expect(within(dialog).getByRole('link', { name: deCommon.taxCaseAccount.open }).getAttribute('href')).toContain(
+      'legalEntityId=le-1#mapping-rev-tax_case:EXPORT:',
+    )
   })
 
   it('books nothing twice on a double click', async () => {

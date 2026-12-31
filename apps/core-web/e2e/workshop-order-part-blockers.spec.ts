@@ -374,7 +374,7 @@ test.describe('Workshop order: stock of a part line (AUT-4057, 375px)', () => {
       await expect.poll(async () => Math.round((await target.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44)
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-    await expect(orderLink).toHaveAttribute('href', '/purchase-orders/shortages')
+    await expect(orderLink).toHaveAttribute('href', `/purchase-orders/shortages?order=${ORDER_ID}`)
     expect(problems).toEqual([])
     await row('l-miss').scrollIntoViewIfNeeded()
     await testInfo.attach('aut-4057-line-stock-states-de-375', { body: await page.screenshot(), contentType: 'image/png' })

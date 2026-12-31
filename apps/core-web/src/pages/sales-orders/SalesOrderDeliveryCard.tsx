@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoDateOnlyLocalized } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
 import type { SalesDelivery } from './sales-order-delivery-return'
@@ -58,6 +63,21 @@ function OpenDelivery({ delivery, deliveryReturn }: { delivery: SalesDelivery; d
   )
 }
 
+/** The collective invoice that bills this delivery (AUT-4537). */
+function DeliveryInvoice({ delivery }: { delivery: SalesDelivery }) {
+  const { t } = useTranslation('sales')
+  const canRead = can(useAccess(), 'invoice.read')
+  const { invoice } = delivery
+  if (!invoice) return null
+  const text = t('orders.detail.deliveryCard.invoice', { number: invoice.invoice_number ?? '' })
+  if (!canRead) return <p>{text}</p>
+  return (
+    <Button variant="link" className="h-auto max-w-full justify-start whitespace-normal px-0 text-left max-sm:min-h-11" asChild>
+      <Link to={APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', invoice.id)}>{text}</Link>
+    </Button>
+  )
+}
+
 /** AUT-4530: the delivery note of a handed over order; AUT-4534: what came back from it. */
 export function SalesOrderDeliveryCard({
   delivery,
@@ -76,6 +96,7 @@ export function SalesOrderDeliveryCard({
         <p className="font-medium">{delivery.delivery_number}</p>
         <p>{t('orders.detail.deliveryCard.date', { date: formatIsoDateOnlyLocalized(delivery.delivery_date, i18n.language) })}</p>
         {delivery.picked_up_by ? <p>{t('orders.detail.deliveryCard.pickedUpBy', { name: delivery.picked_up_by })}</p> : null}
+        <DeliveryInvoice delivery={delivery} />
         {delivery.return_offered ? <OpenDelivery delivery={delivery} deliveryReturn={deliveryReturn} /> : null}
         <DeliveryReturns delivery={delivery} />
       </CardContent>

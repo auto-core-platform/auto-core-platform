@@ -211,6 +211,7 @@
       "countLoaded": "{{loaded}} geladen"
     },
     "finding": {
+      "accepted": "Übernommen",
       "photoAlt": "Befund-Foto {{index}}",
       "photoTitle": "Befund-Foto",
       "photosLoading": "Fotos werden geladen …",

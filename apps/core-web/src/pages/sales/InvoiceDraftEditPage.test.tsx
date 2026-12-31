@@ -703,6 +703,26 @@ describe('InvoiceDraftEditPage', () => {
     expect(mockNavigate).not.toHaveBeenCalled()
   })
 
+  it('names the tax case without an account and links to its row (AUT-4866)', async () => {
+    const refusal = apiError(422, 'ACCOUNTING_MAPPING_INCOMPLETE', {
+      lineNumber: '1',
+      taxRate: '0.00',
+      taxCase: 'REVERSE_CHARGE',
+      legalEntityId: 'le-1',
+    })
+    asMock(salesApi.useFinalizeInvoice).mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(refusal), isPending: false })
+
+    renderPage()
+    openFinalizeDialog()
+    confirmFinalize()
+
+    expect(await screen.findByText(deErrors.taxCaseAccountMissing.REVERSE_CHARGE)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deCommon.taxCaseAccount.open })).toHaveAttribute(
+      'href',
+      '/settings/finance?subtab=accounting-export&legalEntityId=le-1#mapping-rev-tax_case:REVERSE_CHARGE:STANDARD:0.00',
+    )
+  })
+
   it('surfaces API message when autosave fails', async () => {
     const updateMutation = vi.fn().mockRejectedValue(
       Object.assign(new Error('api'), {

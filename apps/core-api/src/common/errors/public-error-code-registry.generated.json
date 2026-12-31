@@ -17,7 +17,9 @@
       "public": true,
       "params": [
         "lineNumber",
-        "taxRate"
+        "taxRate",
+        "taxCase",
+        "legalEntityId"
       ]
     },
     "ACP_RKSV_UNAVAILABLE": {
@@ -37,6 +39,10 @@
       "params": []
     },
     "ADVERTISING_BLOCK_NOT_ACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "AGENT_FINDING_TASK_NOT_CREATED": {
       "public": true,
       "params": []
     },
@@ -1041,6 +1047,22 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_PREVIEW_STALE": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_RECIPIENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
     "COMMAND_ID_REUSED": {
       "public": true,
       "params": []
@@ -1125,6 +1147,22 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_BILLING_ERROR_NOT_FULL": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CAUSE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
@@ -1158,6 +1196,18 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED": {
       "public": true,
       "params": []
     },
@@ -6180,6 +6230,10 @@
       "public": true,
       "params": []
     },
+    "SALES_DELIVERY_FULLY_RETURNED": {
+      "public": true,
+      "params": []
+    },
     "SALES_DELIVERY_NOT_RETURNABLE": {
       "public": true,
       "params": []
@@ -9239,6 +9293,14 @@
         "estimateStatus"
       ]
     },
+    "WORKSHOP_FINDING_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_FINDING_TASK_CLOSED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_HOLIDAY_DATE_TAKEN": {
       "public": true,
       "params": [
@@ -9301,6 +9363,10 @@
       "params": []
     },
     "WORKSHOP_INVOICE_BELOW_ZERO": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ISSUED_PART_NOT_RETURNABLE": {
       "public": true,
       "params": []
     },
@@ -9386,6 +9452,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -9403,6 +9473,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_ISSUED_PARTS_NOT_RETURNED": {
       "public": true,
       "params": []
     },

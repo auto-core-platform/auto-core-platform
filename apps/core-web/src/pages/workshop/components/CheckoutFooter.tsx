@@ -5,7 +5,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { isWorkOrderInvoiceOpenable } from '@/features/actions/work-order-detail-actions'
 import { formatCurrency } from '@/lib/utils'
 import { useMainActionShortcut } from '@/components/document/use-main-action-shortcut'
-import { DocumentTotalsBar, type DocumentTotalLine } from '@/components/document/DocumentTotalsBar'
+import { DocumentTotalsBar, type DocumentTotalLine, type DocumentTotalsBarProps } from '@/components/document/DocumentTotalsBar'
 import { useAmountDue } from '@/pages/sales-orders/use-amount-due'
 import type { Outstanding } from '@/pages/sales-orders/sales-order-main-action'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -119,6 +119,27 @@ function customerGross(summaryProps: FooterSummaryProps, fixedTotals: CheckoutFi
   return (view?.customer ?? fixedTotals ?? summaryProps.totals).gross
 }
 
+/** AUT-4826: nothing is to pay on a cancelled order; only a received down payment stays, as credit. */
+function receivedCredit(due: DocumentTotalsBarProps['due']): DocumentTotalsBarProps['due'] {
+  const lines = due?.lines.filter((line) => line.id === 'paid') ?? []
+  return due && lines.length > 0 ? { ...due, lines } : undefined
+}
+
+/** The amounts of the bar. */
+function useFooterAmounts(
+  t: FooterT,
+  props: FooterSummaryProps & Pick<CheckoutFooterProps, 'fixedTotals'>,
+  outstanding: Outstanding,
+): Pick<DocumentTotalsBarProps, 'net' | 'vat' | 'gross' | 'due'> {
+  const { fixedTotals } = props
+  const { id, status } = props.actionBinding.record
+  const cancelled = status === 'CANCELLED'
+  const { due, state } = useAmountDue({ source: { workshopOrderId: id }, gross: cancelled ? 0 : customerGross(props, fixedTotals), outstanding })
+  if (cancelled) return { due: receivedCredit(due) }
+  const { net, vat, gross } = footerTotalLines(t, props, fixedTotals)
+  return { net, vat, gross: state ? { ...gross, badge: <StatusBadge status={state} /> } : gross, due }
+}
+
 /** The first reason the invoice cannot be created or issued; it stands under the main action. */
 function issueBlockOf(draftBlockReason: DraftBlockReason | null | undefined, summaryProps: FooterSummaryProps) {
   return draftBlockReason?.step === 'issue' || draftBlockReason?.kind === 'noLines'
@@ -216,9 +237,8 @@ export function CheckoutFooter({ primaryAction, issuedActions, reason, overAppro
 }) {
   // The labels of the amounts are those of the sales order.
   const { t } = useTranslation(['workshop', 'sales'])
-  const { isCheckoutOpen, fixedTotals } = props
-  const totals = footerTotalLines(t, props, fixedTotals)
-  const { due, state } = useAmountDue({ source: { workshopOrderId: props.actionBinding.record.id }, gross: customerGross(props, fixedTotals), outstanding })
+  const { isCheckoutOpen } = props
+  const amounts = useFooterAmounts(t, props, outstanding)
   const mainRef = useMainActionShortcut()
 
   return (
@@ -231,12 +251,11 @@ export function CheckoutFooter({ primaryAction, issuedActions, reason, overAppro
       netStands={netStands}
       secondaryRow={issuedActions}
       className="mt-auto"
-      net={totals.net}
-      vat={totals.vat}
-      gross={state ? { ...totals.gross, badge: <StatusBadge status={state} /> } : totals.gross}
-      due={due}
+      {...amounts}
       hint={
-        <FooterHints {...props} hideOverrun={overApprovalInReason && !isCheckoutOpen} />
+        props.actionBinding.record.status === 'CANCELLED' ? null : (
+          <FooterHints {...props} hideOverrun={overApprovalInReason && !isCheckoutOpen} />
+        )
       }
       primaryAction={
         <div ref={mainRef} className="flex min-h-10 items-center md:justify-end" data-testid="workshop-order-main-action">

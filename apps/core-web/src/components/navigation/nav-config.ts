@@ -22,6 +22,7 @@ import {
   HandCoins,
   FileSignature,
   FileText,
+  Files,
   Gauge,
   Landmark,
   Layers,
@@ -70,6 +71,7 @@ export type NavAccessContext = {
   capabilities?: EffectiveCapabilities | null
   bankReconciliationEnabled?: boolean
   dunningEnabled?: boolean
+  counterCollectiveBillingEnabled?: boolean
   onlineBookingEnabled?: boolean
 }
 
@@ -500,6 +502,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: MailWarning,
         isVisible: (context) => context.dunningEnabled === true && hasPermission(context, 'finance.dunning.run'),
         isActive: prefixMatch('/finance/dunning'),
+      },
+      {
+        id: 'collective-invoices',
+        labelKey: 'modules.collectiveInvoices',
+        to: APP_ROUTE_PATHS.collectiveInvoices,
+        icon: Files,
+        isVisible: (context) =>
+          context.counterCollectiveBillingEnabled === true && hasPermission(context, 'invoice.collective.issue'),
+        isActive: prefixMatch('/finance/collective-invoices'),
       },
       {
         id: 'payment-journal',

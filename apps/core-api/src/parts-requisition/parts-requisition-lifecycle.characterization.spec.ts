@@ -134,6 +134,12 @@ describe('parts-requisition-lifecycle characterization', () => {
                   site_id: siteId,
                   scheduled_start_at: null,
                   vehicle: { make: 'Audi', make_brand_id: 7, plate: 'W-1' },
+                  customer: {
+                    type: 'PRIVATE',
+                    first_name: 'Eva',
+                    last_name: 'Berger',
+                    company_name: null,
+                  },
                 },
               },
             },
@@ -185,6 +191,7 @@ describe('parts-requisition-lifecycle characterization', () => {
       expect(result.data).toHaveLength(1);
       expect(result.data[0]?.workshopTaskLineItemId).toBe('line-short');
       expect(result.data[0]?.shortageQuantity).toBe('4');
+      expect(result.data[0]?.customerName).toBe('Eva Berger');
       expect(result.meta.total).toBe(1);
       expect(result.meta.pageSize).toBe(1);
     });

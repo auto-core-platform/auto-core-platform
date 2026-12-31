@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   cleanup,
   fireEvent,
@@ -660,6 +661,31 @@ describe('ApprovalsTab characterization', () => {
 
       await waitFor(() => expect(toast.error).toHaveBeenCalled())
       expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    it('shows an accepted mechanic finding as "Übernommen", every other done proposal as "Ausgeführt" (AUT-4825)', () => {
+      const payload_json = { workshop_order_id: 'order-1', finding: { text: 'Bremsschlauch porös' } }
+      const finding = { action_type: 'workshop_order.mechanic_finding', payload_json }
+      setupHooks({
+        proposals: [
+          proposal({ id: 'finding-done', status: 'EXECUTED', ...finding }),
+          proposal({ id: 'finding-failed', status: 'FAILED', ...finding }),
+          proposal({ id: 'discount-done', status: 'EXECUTED' }),
+        ],
+      })
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <ApprovalsTab />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      showAll()
+
+      expect(card('finding-done').getByText(deAgent.approvals.finding.accepted)).toBeInTheDocument()
+      expect(card('finding-done').queryByText(formatStatusLabel('EXECUTED'))).not.toBeInTheDocument()
+      expect(card('finding-failed').getByText(formatStatusLabel('FAILED'))).toBeInTheDocument()
+      expect(card('discount-done').getByText(formatStatusLabel('EXECUTED'))).toBeInTheDocument()
     })
 
     it('names who did a manual-only proposal and when in the history', () => {

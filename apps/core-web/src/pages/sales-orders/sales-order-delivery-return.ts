@@ -1,6 +1,5 @@
 import type { components } from '@/api/generated/openapi'
 import type { SalesOrder } from '@/api/types'
-import { getErrorCode, getErrorStatus } from '@/lib/error-utils'
 import { formatQuantityLocalized } from '@/lib/format/display'
 
 export type SalesDelivery = NonNullable<SalesOrder['delivery']>
@@ -43,19 +42,4 @@ export function formAfterReload(order: SalesOrder, form: ReturnForm, language: s
   const same = lines.find((line) => line.id === form.lineId)
   if (same) return { ...form, quantity: quantityText(same.open_quantity, language) }
   return formOfLine(lines[0], language, form.reason)
-}
-
-/** Answered before the server looks for a stored return, so they say nothing about an earlier request. */
-const BEFORE_STORED_CHECK = [401, 403, 429]
-
-/**
- * Whether the return may be booked although the request failed. The server looks for the key before every business rule,
- * so any other refusal proves that nothing is booked under it. SALES_DELIVERY_RETURN_CONCURRENT proves nothing: it also
- * stands for a lost database connection, which can hide a commit.
- */
-export function isUnclearAnswer(error: unknown, wasUnclear: boolean): boolean {
-  const status = getErrorStatus(error)
-  if (status === null || status === 408 || status >= 500) return true
-  if (getErrorCode(error) === 'SALES_DELIVERY_RETURN_CONCURRENT') return true
-  return wasUnclear && BEFORE_STORED_CHECK.includes(status)
 }

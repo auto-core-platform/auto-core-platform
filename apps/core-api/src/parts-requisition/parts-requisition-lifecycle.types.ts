@@ -5,6 +5,7 @@ import {
   Prisma,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import type { CustomerNameSource } from '../common/format/customer-name.js';
 
 export const OPEN_WORKSHOP_ORDER_STATUSES = [
   WorkshopOrderStatus.SCHEDULED,
@@ -73,6 +74,7 @@ export type ShortageLine = {
         make_brand_id: number | null;
         plate: string | null;
       };
+      customer?: CustomerNameSource | null;
     };
   };
 };

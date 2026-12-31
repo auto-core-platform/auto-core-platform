@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import {
   downloadPdfFromGetUrl,
@@ -6,6 +6,7 @@ import {
 } from '@/lib/async-pdf'
 import { fetchWithAuth } from './client'
 import { refreshReceivables } from '@/api/receivables-refresh'
+import { SALES_ORDERS_ROOT } from '@/features/realtime/realtime-query-roots'
 import { invoiceKeys } from './sales'
 import { workshopKeys } from './workshop'
 import { throwHttpError } from '@/lib/error-utils'
@@ -40,8 +41,7 @@ export const creditNoteKeys = {
   draftCount: (digest: string | undefined) => [...creditNoteKeys.all, 'draft-count', digest] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
   reversal: (id: string) => [...creditNoteKeys.detail(id), 'reversal'] as const,
-  stockReturnsAll: () => [...creditNoteKeys.all, 'stock-returns'] as const,
-  stockReturns: (id: string) => [...creditNoteKeys.stockReturnsAll(), id] as const,
+  stockReturns: (id: string) => [...creditNoteKeys.all, 'stock-returns', id] as const,
   invoiceContext: (invoiceId: string) =>
     [...creditNoteKeys.all, 'invoice-context', invoiceId] as const,
 }
@@ -218,6 +218,18 @@ export function useUpdateCreditNoteDraft() {
   })
 }
 
+/**
+ * After every answer, also a refusal or a lost one: the note may have changed. AUT-4049: a full credit reopens the
+ * workshop order behind the invoice. AUT-4541: a billing error opens or closes the deliveries of a collective invoice.
+ */
+function refreshAfterCreditNoteChange(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: creditNoteKeys.all })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
+  refreshReceivables(queryClient)
+  void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+  void queryClient.invalidateQueries({ queryKey: SALES_ORDERS_ROOT })
+}
+
 export function useFinalizeCreditNote() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -240,14 +252,8 @@ export function useFinalizeCreditNote() {
     },
     onSuccess: (creditNote) => {
       queryClient.setQueryData(creditNoteKeys.detail(creditNote.id), creditNote)
-      queryClient.invalidateQueries({ queryKey: creditNoteKeys.all })
-      queryClient.invalidateQueries({
-        queryKey: creditNoteKeys.invoiceContext(creditNote.originalInvoiceId),
-      })
-      // AUT-4049: a full credit reopens the workshop order behind the invoice.
-      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
-      refreshReceivables(queryClient)
     },
+    onSettled: () => refreshAfterCreditNoteChange(queryClient),
   })
 }
 
@@ -313,11 +319,8 @@ export function useReverseCreditNote() {
     },
     onSuccess: (creditNote) => {
       queryClient.setQueryData(creditNoteKeys.detail(creditNote.id), creditNote)
-      queryClient.invalidateQueries({ queryKey: creditNoteKeys.all })
-      queryClient.invalidateQueries({ queryKey: invoiceKeys.detail(creditNote.originalInvoiceId) })
-      queryClient.invalidateQueries({ queryKey: workshopKeys.all })
-      refreshReceivables(queryClient)
     },
+    onSettled: () => refreshAfterCreditNoteChange(queryClient),
   })
 }
 

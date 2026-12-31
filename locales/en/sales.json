@@ -99,6 +99,95 @@
       "loadFailed": "Customers could not be loaded.",
       "failed": "The draft could not be created."
     },
+    "collective": {
+      "title": "Collective invoice",
+      "back": "Back to the deliveries",
+      "backToMonth": "Back to collective invoices",
+      "open": "Collective invoice",
+      "openFor": "Collective invoice for {{customer}}, {{site}}, {{month}}",
+      "issue": "Issue collective invoice",
+      "resend": "Send again",
+      "recipient": "Invoice recipient",
+      "site": "Site",
+      "month": "Month",
+      "monthRunning": "Month not finished",
+      "part": "Invoice {{index}} of {{count}}",
+      "deliveries": "Deliveries",
+      "showMore": "Show more deliveries ({{count}})",
+      "orderedBy": "Ordered by {{name}}",
+      "deliverySubtotal": "Delivery total",
+      "blocked": "Blocked: {{names}}",
+      "unclear": "No answer received. The invoice may already be issued. Sending it again does not issue it twice.",
+      "done": "Collective invoice {{number}} issued",
+      "doneMore_one": "Collective invoice {{number}} issued. {{count}} more invoice of this month is still open.",
+      "doneMore_other": "Collective invoice {{number}} issued. {{count}} more invoices of this month are still open.",
+      "empty": "No delivery of this month is open any more.",
+      "notFound": "Collective invoice not found",
+      "loadFailed": "The preview could not be loaded",
+      "problem": {
+        "list": "Stops the invoice",
+        "missing": "Missing: {{fields}}",
+        "rate": "VAT {{rate}}"
+      },
+      "reasons": {
+        "customer": "Customer data is not complete",
+        "recipientVatId": "The VAT ID of the customer is missing",
+        "seller": "Data of your own company is not complete",
+        "paymentTerms": "The payment terms are missing",
+        "accounting": "The accounting mapping is missing",
+        "eInvoice": "The e-invoice is not possible yet",
+        "periodLocked": "The period is locked for bookings",
+        "other": "Solve the problem shown first",
+        "blockedOwnerOnly": "Customer blocked: only the owner can issue",
+        "resendFirst": "Send the unanswered invoice again first"
+      },
+      "oldMonth": {
+        "text": "Older month: the VAT may belong to the month of delivery.",
+        "hintLabel": "VAT for an older month",
+        "effect": "The VAT may have to be reported for the month of delivery, not for the month of the invoice. Please ask the tax office. No tax adviser has confirmed this rule yet."
+      },
+      "confirm": {
+        "hintLabel": "What issuing does",
+        "effect": "The invoice gets its number and cannot be changed afterwards. The orders count as invoiced.",
+        "date": "Invoice date",
+        "submit": "Issue"
+      },
+      "overview": {
+        "title": "Collective invoices",
+        "openAll": "All collective invoices",
+        "company": "Company",
+        "reload": "Reload",
+        "scopeHint": {
+          "label": "Which deliveries",
+          "text": "The list shows the open deliveries of your sites. For an early invoice choose the current month."
+        },
+        "groups": "Open in this month: {{total}} (per customer and site)",
+        "selectAll": "Select all",
+        "selectRow": "Select {{customer}}, {{site}}",
+        "returned": "Of these returned, net {{amount}}",
+        "blockedHint": {
+          "label": "Blocked customers",
+          "text": "Open blocked customers one by one. Only the owner can issue them, with a reason."
+        },
+        "issueSelected": "Issue selected ({{count}})",
+        "noneSelected": "Select at least one row first",
+        "confirmTitle": "Issue collective invoices?",
+        "confirmText_one": "{{count}} invoice, gross {{total}}, invoice date {{date}}. It gets its number and cannot be changed afterwards.",
+        "confirmText_other": "{{count}} invoices, gross {{total}}, invoice date {{date}}. Each gets its number and cannot be changed afterwards.",
+        "progress": "{{done}} of {{total}} processed",
+        "summary": "{{issued}} issued, {{failed}} not issued, {{waiting}} not sent",
+        "withoutAnswer": "{{count}} without an answer",
+        "notSent": "Not sent yet",
+        "resendRest": "Send again then also issues the remaining invoices.",
+        "leaveTitle": "Leave this page?",
+        "leaveText": "Invoices that are not sent yet will not be issued. An invoice without an answer may already be issued.",
+        "leaveConfirm": "Leave",
+        "leaveStay": "Stay here",
+        "page": "Page {{page}} of {{pages}}",
+        "empty": "No delivery is open in this month.",
+        "loadFailed": "Collective invoices could not be loaded"
+      }
+    },
     "detail": {
       "notFound": "Invoice not found.",
       "loadFailed": "Failed to load invoice",
@@ -445,6 +534,7 @@
         "pickedUpBy": "Picked up by {{name}}",
         "openNet": "Open net {{amount}}",
         "openGross": "Open gross {{amount}}",
+        "invoice": "Collective invoice {{number}}",
         "returns": "Returns",
         "returnRow": "{{date}} · {{quantity}} · {{part}}"
       },

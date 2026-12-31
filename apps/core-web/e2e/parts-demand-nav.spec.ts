@@ -113,9 +113,9 @@ test.describe('AUT-2783: Teilebedarf in the menu and in Cmd+K', () => {
     await entry(page).scrollIntoViewIfNeeded()
     await testInfo.attach('parts-demand-menu-active-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
-    // The list opens by vendor with both lines proposed for Teile Nord: order the first one only.
-    await page.getByRole('checkbox', { name: 'BP-2 Bremsteil 2 auswählen' }).click()
-    await page.getByRole('button', { name: DE_FINANCE.shortages.order, exact: true }).click()
+    // The list opens by vendor with both lines proposed for Teile Nord and nothing ticked: order the first one only.
+    await page.getByRole('checkbox', { name: 'BP-1 Bremsteil 1 auswählen' }).click()
+    await page.getByRole('button', { name: `${DE_FINANCE.shortages.order} (1)`, exact: true }).click()
 
     await expect(page).toHaveURL(/\/purchase-orders\/po-demand$/)
     await expect(entry(page).getByTestId(COUNT)).toHaveText('1')

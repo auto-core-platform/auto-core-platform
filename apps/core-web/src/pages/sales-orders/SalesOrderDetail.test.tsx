@@ -264,6 +264,32 @@ describe('SalesOrderDetail create invoice', () => {
     expect(card.queryAllByRole('button', { name: deSales.orders.detail.deliveryReturn.action })).toHaveLength(offered ? 1 : 0)
   })
 
+  it('WHEN a collective invoice bills the delivery THEN the card links it and nothing is shown as still to pay (AUT-4537)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...baseOrder,
+        status: 'INVOICED',
+        delivery: { ...partlyReturned, return_offered: false, invoice: { id: 'inv-9', invoice_number: 'RE-2026-0042' } },
+      },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const link = within(screen.getByTestId('sales-order-delivery')).getByRole('link', { name: 'Sammelrechnung RE-2026-0042' })
+    expect(link).toHaveAttribute('href', '/sales/invoices/inv-9')
+    expect(screen.queryByTestId('order-total-due')).toBeNull()
+    expect(screen.queryByText(deSales.orders.detail.next.recordPayment)).toBeNull()
+  })
+
   it.each([
     ['open order', { status: 'CONFIRMED', invoice: null }],
     ['locked order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],

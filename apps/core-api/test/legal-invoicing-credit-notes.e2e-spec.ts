@@ -406,6 +406,24 @@ describe('Legal invoicing credit notes (e2e)', () => {
     },
   );
 
+  it('AUT-4541: refuses a billing error on an ordinary invoice', async () => {
+    const invoice = await finalizeSalesInvoice();
+
+    const refused = await createDraftCredit(invoice.id, {
+      date: '2026-09-21',
+      reason: 'Wrong invoice',
+      mode: 'FULL',
+      billingError: true,
+    }).expect(422);
+
+    expect(refused.body.code).toBe('CREDIT_NOTE_CAUSE_INVALID');
+    expect(
+      await tenantPrisma.creditNote.count({
+        where: { original_invoice_id: invoice.id },
+      }),
+    ).toBe(0);
+  });
+
   it('AUT-1335: rejects blank reason on create, update and finalize', async () => {
     const invoice = await finalizeSalesInvoice();
 
@@ -492,6 +510,11 @@ describe('Legal invoicing credit notes (e2e)', () => {
       expect(first.body).toHaveProperty('pdfGeneratedAt');
       expect(first.body).toHaveProperty('pdfGenerationError');
 
+      // The mock stores no PDF; without one a replay asks again (AUT-4541).
+      await tenantPrisma.creditNote.updateMany({
+        where: { id: draft.body.id },
+        data: { pdf_storage_key: 'credit-notes/e2e.pdf' },
+      });
       await finalizeCredit(draft.body.id, 'cn-pdf-1').expect(201);
 
       expect(generate).toHaveBeenCalledTimes(1);

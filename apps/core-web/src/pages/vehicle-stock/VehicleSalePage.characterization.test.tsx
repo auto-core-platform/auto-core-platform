@@ -21,7 +21,9 @@ import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import VehicleSalePage from './VehicleSalePage'
 import * as vehicleStockApi from '@/api/vehicle-stock'
+import { deCommon } from '@/test/de-common'
 import { deVehicleStock } from '@/test/de-vehicleStock'
+import deErrors from '../../../../../locales/de/errors.json'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 
 // Pins page behavior that the other VehicleSalePage specs leave open (AUT-671).
@@ -541,6 +543,21 @@ describe('VehicleSalePage finalize', () => {
     expect(toast.error).toHaveBeenCalledWith(sale.finalizeFailed)
     expect(screen.getByRole('button', { name: sale.finalizeInvoice })).toBeEnabled()
     expect(currentLocation()).toBe('/vehicle-stock/sales/sale-1')
+  })
+
+  it('names the tax case without an account and offers the way to its row (AUT-4866)', async () => {
+    const params = { taxCase: 'IC_SUPPLY', legalEntityId: 'le-1' }
+    finalizeSale.mockRejectedValue(
+      Object.assign(new Error('api'), { status: 422, data: { statusCode: 422, code: 'ACCOUNTING_MAPPING_INCOMPLETE', params } }),
+    )
+    renderSalePage()
+
+    clickFinalizeAndConfirm()
+    await advance(0)
+
+    expect(toast.error).toHaveBeenCalledWith(deErrors.taxCaseAccountMissing.IC_SUPPLY, {
+      action: { label: deCommon.taxCaseAccount.open, onClick: expect.any(Function) },
+    })
   })
 })
 

@@ -15,6 +15,7 @@ export function OrderCancelDialog({ cancel }: { cancel: ReturnType<typeof useWor
       bins={cancel.bins}
       selectedLocations={cancel.selectedLocations}
       onReturnLocationChange={cancel.setReturnLocation}
+      issued={cancel.issued}
       isLoadingPreview={cancel.isLoadingPreview}
       previewError={cancel.previewError}
       customerNotice={cancel.customerNotice}

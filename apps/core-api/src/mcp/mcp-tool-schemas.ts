@@ -383,7 +383,9 @@ export const listInvoicesBaseSchema = z.object({
   customer_id: uuidSchema.optional(),
   order_id: uuidSchema
     .optional()
-    .describe('Workshop order or sales order ID the invoice was created from'),
+    .describe(
+      'Workshop order or sales order ID the invoice was created from, or a sales order whose deliveries it bills',
+    ),
   from: z
     .string()
     .date()

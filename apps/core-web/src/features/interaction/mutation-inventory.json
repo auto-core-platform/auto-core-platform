@@ -1177,6 +1177,20 @@
       "serverConfirmedReason": "The server books the stock back at its original cost and refuses more than the open quantity; the client cannot predict either."
     },
     {
+      "operationId": "invoice.collective.issue",
+      "owningHook": "useIssueCollectiveInvoice",
+      "sourceFile": "api/collective-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server numbers and issues the invoice and refuses it when a delivery changed since the preview; the client must not show an invoice before it exists."
+    },
+    {
+      "operationId": "invoice.collective.changeRecipient",
+      "owningHook": "useChangeCollectiveRecipient",
+      "sourceFile": "api/collective-invoice.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the new recipient and changes only deliveries that are still open; the client cannot predict either."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",

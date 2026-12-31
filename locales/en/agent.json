@@ -211,6 +211,7 @@
       "countLoaded": "{{loaded}} loaded"
     },
     "finding": {
+      "accepted": "Accepted",
       "photoAlt": "Finding photo {{index}}",
       "photoTitle": "Finding photo",
       "photosLoading": "Loading photos…",

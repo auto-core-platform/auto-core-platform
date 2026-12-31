@@ -153,6 +153,9 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
     });
   }
 
+  const countTasks = (orderId: string) =>
+    prisma.workshopTask.count({ where: { workshop_order_id: orderId } });
+
   /** What a refused answer must leave behind: nothing. */
   async function expectUntouched(
     finding: Awaited<ReturnType<typeof seedOrderWithFinding>>,
@@ -253,8 +256,12 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
 
   it('WHEN the customer says yes THEN one call takes the finding over, approves an unsent version and resumes the task', async () => {
     const finding = await seedOrderWithFinding();
+    const tasksBefore = await countTasks(finding.orderId);
 
     const res = await yes(finding, { note: 'bitte bis Freitag' }).expect(201);
+
+    // The work is on the finding's own task, so no second one appears (AUT-4825).
+    expect(await countTasks(finding.orderId)).toBe(tasksBefore);
 
     const version = await prisma.workshopEstimateVersion.findFirstOrThrow({
       where: { id: res.body.version_id },
@@ -302,6 +309,7 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
     const finding = await seedOrderWithFinding();
     // Saved before: a line change of its own already locks the tasks first.
     await setLines(finding, finding.lines.line_items_version, [PART]);
+    const tasksBefore = await countTasks(finding.orderId);
 
     const response = await sendWhileWorkHoldsTask(
       {
@@ -316,6 +324,7 @@ describe('Finding approved on the phone (e2e, AUT-4737)', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.total_gross).toBe('120.00');
+    expect(await countTasks(finding.orderId)).toBe(tasksBefore);
   });
 
   it('WHEN the customer says no THEN the finding stays on the order as declined and nothing is billed', async () => {

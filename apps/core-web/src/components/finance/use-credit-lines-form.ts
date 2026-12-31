@@ -11,6 +11,9 @@ import {
 
 export type DialogMode = 'FULL' | 'PARTIAL' | 'AMOUNT'
 
+/** What happened to the goods of a collective invoice (AUT-4541). */
+export type CreditCause = 'GOODS' | 'BILLING_ERROR'
+
 export type PartialLineState = {
   originalItemId: string
   description: string
@@ -117,6 +120,36 @@ function buildPartialLines(
   })
 }
 
+/** The same part can be on several deliveries of a collective invoice, so its lines name their delivery note. */
+function useCreditItems(invoice: Invoice): Invoice['items'] {
+  const { items, collective_deliveries: deliveries } = invoice
+  return React.useMemo(() => {
+    if (!deliveries?.length) return items
+    const numbers = new Map(deliveries.map(({ id, number }) => [id, number]))
+    return items.map((item) => {
+      const number = item.delivery_id ? numbers.get(item.delivery_id) : undefined
+      return number ? { ...item, description: `${number}: ${item.description}` } : item
+    })
+  }, [items, deliveries])
+}
+
+/** The cause has no default: a wrong one bills the same goods twice, or never again. */
+function useCreditCause(open: boolean, asksCause: boolean) {
+  const [cause, setCause] = React.useState<CreditCause | null>(null)
+  React.useEffect(() => {
+    if (open) setCause(null)
+  }, [open])
+  const isBillingError = asksCause && cause === 'BILLING_ERROR'
+  return {
+    asksCause,
+    cause,
+    setCause,
+    isBillingError,
+    causeMissing: asksCause && cause === null,
+    causePayload: asksCause ? { billingError: isBillingError } : {},
+  }
+}
+
 /**
  * Which positions or amounts of an invoice are credited, and why. Shared by the draft dialog and
  * the credit note request dialog (AUT-2952).
@@ -125,8 +158,14 @@ export function useCreditLinesForm(
   invoice: Invoice,
   open: boolean,
   creditContext: ReturnType<typeof useInvoiceCreditContext>['data'],
+  /** Only the draft of a collective invoice says whether the goods stay with the customer. */
+  asksCause = false,
 ) {
-  const [mode, setMode] = React.useState<DialogMode>('FULL')
+  const { causePayload, ...cause } = useCreditCause(open, asksCause)
+  const [pickedMode, setMode] = React.useState<DialogMode>('FULL')
+  // A billing error always credits the whole rest.
+  const mode = cause.isBillingError ? 'FULL' : pickedMode
+  const items = useCreditItems(invoice)
   const [reason, setReason] = React.useState('')
   const [partialLines, setPartialLines] = React.useState<PartialLineState[]>([])
 
@@ -140,8 +179,8 @@ export function useCreditLinesForm(
   React.useEffect(() => {
     if (!open || mode !== 'PARTIAL' || !creditContext) return
 
-    setPartialLines(buildPartialLines(invoice.items, creditContext.remainingLines))
-  }, [creditContext, invoice.items, mode, open])
+    setPartialLines(buildPartialLines(items, creditContext.remainingLines))
+  }, [creditContext, items, mode, open])
 
   const partialLineErrors = React.useMemo(() => {
     if (mode !== 'PARTIAL') return new Map<string, CreditQuantityValidation>()
@@ -165,7 +204,7 @@ export function useCreditLinesForm(
     .filter((line) => parseCreditQuantity(line.quantity) !== null)
 
   const isMarginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
-  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, invoice.items, isMarginScheme)
+  const amount = useCreditDiscount(invoice.id, open, mode === 'AMOUNT', creditContext, items, isMarginScheme)
   const isAmountMode = mode === 'AMOUNT'
   const guard = useSubmitGuard(
     open,
@@ -177,6 +216,7 @@ export function useCreditLinesForm(
   )
 
   return {
+    ...cause,
     mode,
     setMode,
     reason,
@@ -187,7 +227,10 @@ export function useCreditLinesForm(
     amount,
     guard,
     /** Request body without the credit date. */
-    payload: () => buildCreditLinesPayload({ mode, reason, amountLines: amount.apiLines, quantityLines: selectedPartialLines }),
+    payload: () => ({
+      ...buildCreditLinesPayload({ mode, reason, amountLines: amount.apiLines, quantityLines: selectedPartialLines }),
+      ...causePayload,
+    }),
   }
 }
 

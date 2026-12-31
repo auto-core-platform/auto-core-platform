@@ -31,15 +31,9 @@ export function formatDatevDateDdMmYyyy(isoDate: string): string {
   return `${formatDatevDateDdMm(isoDate)}${isoDate.slice(0, 4)}`;
 }
 
+/** `YYYYMMDDHHMMSSFFF`: 17 digits, all three of the milliseconds (AUT-4864). */
 export function formatDatevTimestampUtc(createdAt: Date): string {
-  const year = createdAt.getUTCFullYear();
-  const month = String(createdAt.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(createdAt.getUTCDate()).padStart(2, '0');
-  const hours = String(createdAt.getUTCHours()).padStart(2, '0');
-  const minutes = String(createdAt.getUTCMinutes()).padStart(2, '0');
-  const seconds = String(createdAt.getUTCSeconds()).padStart(2, '0');
-  const millis = String(createdAt.getUTCMilliseconds()).padStart(3, '0');
-  return `${year}${month}${day}${hours}${minutes}${seconds}${millis.slice(0, 1)}`;
+  return createdAt.toISOString().replace(/\D/g, '');
 }
 
 export function formatDatevYmd(isoDate: string): string {

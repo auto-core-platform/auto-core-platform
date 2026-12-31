@@ -7,6 +7,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
+import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { VEHICLE_IDENTITY_RESET } from '../vehicle/vehicle-identity.util.js';
@@ -28,6 +29,7 @@ import {
   WorkshopTaskStatus,
   workshopSiteProvider,
   workshopAuthorizedSiteProvider,
+  workshopLedgerProvider,
   workshopPositionPlanProvider,
 } from './workshop.spec.support.js';
 
@@ -81,6 +83,8 @@ describe('WorkshopIntakeService', () => {
         },
         workshopPositionPlanProvider,
         { provide: OnlineBookingNotificationService, useValue: {} },
+        workshopLedgerProvider,
+        { provide: InventoryValuationService, useValue: {} },
       ],
     }).compile();
 

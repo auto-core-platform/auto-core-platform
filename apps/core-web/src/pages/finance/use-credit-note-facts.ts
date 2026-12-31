@@ -34,6 +34,7 @@ export function useCreditNoteFacts(creditNote: CreditNoteResponseDto, invoice: I
       testId: 'credit-note-back-to-invoice',
       important: true,
     },
+    creditNote.billingError === true && { id: 'cause', label: t('creditNotes.detail.cause'), value: t('creditNotes.detail.causeBillingError'), important: true },
     !isEditable && { id: 'date', label: t('columns.date'), value: formatDateShort(creditNote.date) },
     !isEditable && isShortReason(creditNote.reason) && Boolean(creditNote.reason) && { id: 'reason', label: t('columns.reason'), value: creditNote.reason },
   ]

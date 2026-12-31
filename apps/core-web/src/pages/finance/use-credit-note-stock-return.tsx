@@ -69,8 +69,9 @@ const TITLES = {
 } as const
 
 function useReturnRows(creditNote: CreditNoteResponseDto, invoice: Invoice | undefined) {
+  // After a billing error the goods stay with the customer.
   const lines = React.useMemo(
-    () => (creditNote.status === 'FINALIZED' ? getStockReturnLines(creditNote, invoice) : []),
+    () => (creditNote.status === 'FINALIZED' && !creditNote.billingError ? getStockReturnLines(creditNote, invoice) : []),
     [creditNote, invoice],
   )
   const { data, isError, isLoading, refetch } = useCreditNoteStockReturns(lines.length > 0 ? creditNote.id : '')

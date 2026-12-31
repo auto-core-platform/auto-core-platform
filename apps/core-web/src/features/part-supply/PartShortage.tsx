@@ -9,7 +9,7 @@ import type { InventoryOtherSiteStock } from '@/api/types'
 import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { Button } from '@/components/ui/button'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { partsDemandForOrderPath } from '@/lib/app-route-paths'
 import { formatNumber, formatQuantityInput } from '@/lib/format'
 import { EMPTY_TRANSFER_CONTEXT } from '@/pages/stock-transfers/stock-transfer-context-fields'
 import { StockTransferCreateDialog } from '@/pages/stock-transfers/StockTransferCreateDialog'
@@ -99,7 +99,7 @@ export function PartShortage({ item, orderId }: { item: ShortLine; orderId: stri
       )}
       {can(access, 'parts.requisition.purchase') && (
         <Button asChild variant="outline" size="sm" className={BUTTON}>
-          <Link to={APP_ROUTE_PATHS.purchaseOrderShortages} aria-label={t('partSupply.orderAria', { name: item.description || item.itemNo })}>
+          <Link to={partsDemandForOrderPath(orderId)} aria-label={t('partSupply.orderAria', { name: item.description || item.itemNo })}>
             {t('partSupply.order')}
           </Link>
         </Button>

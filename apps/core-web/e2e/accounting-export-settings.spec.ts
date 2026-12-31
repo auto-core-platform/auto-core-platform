@@ -668,6 +668,48 @@ test.describe('Accounting export settings', () => {
     });
   }
 
+  test('AUT-4866: WHEN the link to a missing reverse charge account is opened THEN the row is focused in the optional group of special tax cases', async ({ page }, testInfo) => {
+    const problems = trackErrors(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const category = (key: string, taxRate: string) => ({
+      key,
+      label: key,
+      taxMode: 'STANDARD' as const,
+      taxRate,
+      suggestedRevenueAccount: null,
+    });
+    await installAccountingExportMocks(page, {
+      requiredSourceCategories: [category('labor', '19.00')],
+      optionalSourceCategories: [
+        category('labor', '7.00'),
+        category('core_charge', '19.00'),
+        ...['IC_SUPPLY', 'REVERSE_CHARGE', 'EXPORT', 'THIRD_COUNTRY_SERVICE'].map((name) => category(`tax_case:${name}`, '0.00')),
+      ],
+    });
+    for (const path of ['/api/me/sites', '/api/saved-views']) {
+      await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      );
+    }
+    await ensureDefaultScopeContextHandshake(page);
+    await page.goto(
+      '/settings/finance?subtab=accounting-export&legalEntityId=legal-entity-de#mapping-rev-tax_case:REVERSE_CHARGE:STANDARD:0.00',
+    );
+
+    const { mappings } = DE_SETTINGS.legalEntities.profile;
+    const group = page.getByRole('region', { name: mappings.specialTaxCases });
+    const row = group.getByRole('listitem').filter({ hasText: mappings.fixedCategories.taxCaseReverseCharge });
+    await expect(row.getByLabel(mappings.revenueAccount)).toBeFocused();
+    await expect(row.getByLabel(mappings.revenueAccount)).toBeInViewport();
+    await expect(group.getByRole('listitem')).toHaveCount(5);
+    await expectNoPageScroll(page);
+    expect(problems).toEqual([]);
+    await testInfo.attach('aut-4866-special-tax-cases-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
   test('AUT-2599: WHEN an RZL export is downloaded THEN the toast does not mention DATEV', async ({ page }, testInfo) => {
     await installAccountingExportMocks(page, { profileCode: 'ACP-RZL-AT-EUR-1' });
     await openAccountingExportTab(page);

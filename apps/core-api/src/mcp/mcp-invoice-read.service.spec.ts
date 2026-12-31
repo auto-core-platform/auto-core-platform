@@ -250,7 +250,7 @@ describe('McpInvoiceReadService.listInvoices', () => {
     );
   });
 
-  it('matches an order ID against both workshop and sales order links', async () => {
+  it('matches an order ID against workshop, sales and collective delivery links', async () => {
     const { service, prisma } = build();
 
     await service.listInvoices({ order_id: WORKSHOP_ORDER_ID });
@@ -261,6 +261,15 @@ describe('McpInvoiceReadService.listInvoices', () => {
           OR: [
             { workshop_order_id: WORKSHOP_ORDER_ID },
             { sales_order_id: WORKSHOP_ORDER_ID },
+            {
+              delivery_lines: {
+                some: {
+                  delivery_line: {
+                    delivery: { sales_order_id: WORKSHOP_ORDER_ID },
+                  },
+                },
+              },
+            },
           ],
         }),
       }),

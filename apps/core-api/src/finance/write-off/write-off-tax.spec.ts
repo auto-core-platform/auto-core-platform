@@ -1,5 +1,13 @@
 import { Prisma } from '@prisma/client';
-import { computeWriteOffTax, type WriteOffInvoice } from './write-off-tax.js';
+import {
+  collectiveLine,
+  prepareCollective,
+} from '../../invoices/collective/collective-invoice.spec.support.js';
+import {
+  computeWriteOffTax,
+  fillMissingAllocations,
+  type WriteOffInvoice,
+} from './write-off-tax.js';
 
 type Rate = { rate: string; gross: string };
 
@@ -149,6 +157,22 @@ describe('computeWriteOffTax (AUT-2915)', () => {
       invoice([{ rate: '0.00', gross: '900.00' }]),
     );
     expect(result).toMatchObject({ net: '20.00', tax: '0.00' });
+  });
+
+  it('AUT-4541: takes the VAT and the account from a collective invoice', async () => {
+    const { snapshot } = await prepareCollective({
+      lines: ['1', '2', '3'].map((id) => collectiveLine(id, '1', '0.33')),
+    });
+    const source: WriteOffInvoice = { snapshot, items: [], credit_notes: [] };
+
+    expect(compute('1.19', source)).toMatchObject({ net: '0.99', tax: '0.20' });
+    const lines = computeWriteOffTax(new Prisma.Decimal('1.19'), source)?.lines;
+    expect(lines).toMatchObject([{ allocation: { revenueAccount: '8400' } }]);
+    const withoutAccount = (lines ?? []).map((line) => ({
+      ...line,
+      allocation: null,
+    }));
+    expect(fillMissingAllocations(withoutAccount, source)).toEqual(lines);
   });
 
   it('has no answer without frozen VAT facts', () => {

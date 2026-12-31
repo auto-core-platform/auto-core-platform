@@ -11,7 +11,10 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { AgentProposalPolicyEvaluator } from './agent-proposal-policy-evaluator.service.js';
 import { AgentProposalReadService } from './agent-proposal-read.service.js';
 import { assertRoleMayApprove } from './agent-proposal.authorization.js';
-import { claimAndExecuteProposal } from './agent-proposal-decision-claim.js';
+import {
+  claimAndExecuteProposal,
+  type ApproveProposalOptions,
+} from './agent-proposal-decision-claim.js';
 import {
   assertOwnDecision,
   proposalAlreadyDecided,
@@ -141,7 +144,10 @@ export class AgentProposalDecisionService {
     return this.reads.toResponseWithDecider(tenantId, completed);
   }
 
-  async approveProposal(id: string): Promise<AgentProposalResponseDto> {
+  async approveProposal(
+    id: string,
+    options?: ApproveProposalOptions,
+  ): Promise<AgentProposalResponseDto> {
     const { role, tenantId, currentUser, proposal } =
       await loadSupervisorDecisionContext(
         this.prisma,
@@ -207,6 +213,7 @@ export class AgentProposalDecisionService {
       approverId: currentUser.id,
       executor,
       deciderContacts,
+      createFindingTask: options?.createFindingTask,
       onDecided: async (tx) => {
         pushRowIds.push(
           ...(await enqueueFindingDecisionPush(

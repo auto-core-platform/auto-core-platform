@@ -1,5 +1,5 @@
 /**
- * Invoices and credit notes (schema 1 and 2) as Typst blocks. Built only from the frozen
+ * Invoices and credit notes (schema 1 to 3) as Typst blocks. Built only from the frozen
  * snapshot and its frozen logo, so an issued document never follows live master data.
  */
 import { Prisma } from '@prisma/client';
@@ -31,6 +31,7 @@ import {
   isDachRechnungSnapshot,
   type FormatDate,
 } from './invoice-pdf.content.js';
+import { deliveriesTable } from './invoice-pdf.deliveries.js';
 import {
   rowsByWarrantyClaim,
   warrantyClaimRows,
@@ -667,19 +668,23 @@ function invoiceBlocks(parts: Parts): TypstBlock[] {
     ...addressBlocks(parts),
     ...vehicleBlocks(parts),
     { type: 'gap', mm: 3 },
-    itemsTable(parts),
+    parts.snapshot.schema_version === 3
+      ? deliveriesTable(parts, (item) => quantityText(parts, item))
+      : itemsTable(parts),
     { type: 'gap', mm: 3 },
     ...totalsBlocks(parts),
     ...closingBlocks(parts),
   ];
 }
 
-/** Collective invoices (v3) need their own approved fixture before they can render. */
+/** A collective invoice (v3) prints its lines by delivery, so it cannot render without them. */
 function assertSupportedSnapshot(snapshot: InvoiceSnapshot): void {
   const version: unknown = snapshot.schema_version;
-  if (version !== undefined && version !== 1 && version !== 2) {
-    throw createRenderInputUnavailableError();
-  }
+  const supported =
+    version === 3
+      ? Boolean(snapshot.deliveries?.length)
+      : version === undefined || version === 1 || version === 2;
+  if (!supported) throw createRenderInputUnavailableError();
 }
 
 /** The frozen letterhead of a branded snapshot; a missing or altered logo fails closed. */

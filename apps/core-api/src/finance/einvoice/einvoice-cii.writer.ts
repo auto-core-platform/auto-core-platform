@@ -1,7 +1,8 @@
 /**
  * The one CII writer for both outbound profiles (ADR-0054 §2). Pure and deterministic: equal input
- * gives equal bytes. Element order follows the CII schema. It writes no notes, no attachments, no
- * extensions, no gross invoicing elements and no CategoryTradeTax.
+ * gives equal bytes. Element order follows the CII schema. The only note is the delivery note number
+ * in a line of a collective invoice. It writes no attachments, no extensions, no gross invoicing
+ * elements and no CategoryTradeTax.
  */
 import { Prisma } from '@prisma/client';
 import {
@@ -15,11 +16,9 @@ import {
   type EInvoiceLine,
   type EInvoiceParty,
   type EInvoiceStandardInvoiceInput,
+  INVALID_XML_CHARACTER,
   projectStandardInvoice,
 } from './einvoice-standard-invoice.js';
-
-const INVALID_XML_CHARACTER =
-  /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
 
 const ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -141,11 +140,25 @@ function lineAdjustment(allowance: string): Xml {
   );
 }
 
+/** BG-26 with the day of the delivery as start and end. */
+function linePeriod(day: string | null): Xml {
+  if (!day) return '';
+  return node(
+    'ram:BillingSpecifiedPeriod',
+    dateString('ram:StartDateTime', day),
+    dateString('ram:EndDateTime', day),
+  );
+}
+
 function lineItem(line: EInvoiceLine): Xml {
   const unit = { unitCode: line.unitCode };
   return node(
     'ram:IncludedSupplyChainTradeLineItem',
-    node('ram:AssociatedDocumentLineDocument', leaf('ram:LineID', line.id)),
+    node(
+      'ram:AssociatedDocumentLineDocument',
+      leaf('ram:LineID', line.id),
+      node('ram:IncludedNote', leaf('ram:Content', line.note)),
+    ),
     node('ram:SpecifiedTradeProduct', leaf('ram:Name', line.name)),
     node(
       'ram:SpecifiedLineTradeAgreement',
@@ -166,6 +179,7 @@ function lineItem(line: EInvoiceLine): Xml {
         leaf('ram:TypeCode', 'VAT'),
         ...vat(line.taxRate),
       ),
+      linePeriod(line.supplyDate),
       lineAdjustment(line.allowance),
       node(
         'ram:SpecifiedTradeSettlementLineMonetarySummation',

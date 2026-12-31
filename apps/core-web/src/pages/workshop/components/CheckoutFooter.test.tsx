@@ -27,7 +27,7 @@ const OVER_APPROVAL = { versions: [{ status: 'APPROVED', total_gross: '100.00' }
 type FooterProps = ComponentProps<typeof CheckoutFooter>
 
 /** 100 net, 120 gross. */
-function renderFooter(props: Partial<FooterProps> = {}) {
+function renderFooter(props: Partial<FooterProps> = {}, status = 'COMPLETED') {
   const fixed = {
     isCheckoutOpen: false,
     primaryActionLabel: 'Abrechnung',
@@ -39,7 +39,7 @@ function renderFooter(props: Partial<FooterProps> = {}) {
     onPrimaryAction: vi.fn(),
     actionBinding: {
       definitions: createWorkOrderDetailActions(((key: string) => key) as unknown as TFunction<'workshop'>),
-      record: { id: 'wo-1', status: 'COMPLETED', invoice: null },
+      record: { id: 'wo-1', status, invoice: null },
       access: accessForRole('SALES'),
     },
   } as unknown as FooterProps
@@ -96,6 +96,26 @@ describe('CheckoutFooter', () => {
     const footer = renderFooter({ isCheckoutOpen, overApprovalInReason: true, reason: 'Mehrkosten klären' })
     expect(footer.queryAllByTestId('checkout-overrun-hint')).toHaveLength(hints)
     expect(footer.queryAllByText('Mehrkosten klären')).toHaveLength(1 - hints)
+  })
+
+  it.each([
+    ['nothing was paid', []],
+    ['a down payment was only requested', [{ status: 'OPEN', gross: '50.00', paid: '0.00' }]],
+  ])('WHEN the order is cancelled and %s THEN there is no amount and no billing (AUT-4826)', (_name, rows) => {
+    payments.rows = rows
+    const footer = renderFooter({}, 'CANCELLED')
+    expect(footer.queryAllByRole('term')).toHaveLength(0)
+    expect(footer.queryByRole('button', { name: 'Abrechnung' })).not.toBeInTheDocument()
+  })
+
+  it('WHEN a cancelled order has a received down payment THEN only that stands as credit (AUT-4826)', () => {
+    payments.rows = [{ status: 'OPEN', gross: '50.00', paid: '20.00' }]
+    const footer = renderFooter({}, 'CANCELLED')
+    expect(footer.getByTestId('order-total-due')).toHaveTextContent(`${deSales.orders.totals.credit}€ 20,00`)
+    expect(footer.getByTestId('order-total-down-payment')).toHaveTextContent('−€ 20,00')
+    expect(footer.queryByTestId('order-total-down-payment-open')).not.toBeInTheDocument()
+    expect(footer.queryByTestId('checkout-gross')).not.toBeInTheDocument()
+    expect(footer.queryByTestId('checkout-net')).not.toBeInTheDocument()
   })
 
   it('WHEN billing is the step THEN the button opens it', () => {

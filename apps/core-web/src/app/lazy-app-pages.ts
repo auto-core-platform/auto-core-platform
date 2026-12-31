@@ -37,6 +37,8 @@ export const StockTransferDetail = lazyWithRetry(() => import('@/pages/stock-tra
 export const InvoiceDraftEditPage = lazyWithRetry(() => import('@/pages/sales/InvoiceDraftEditPage'))
 export const loadInvoiceListPage = () => import('@/pages/sales/InvoiceListPage')
 export const InvoiceListPage = lazyWithRetry(loadInvoiceListPage)
+export const CollectiveInvoicePage = lazyWithRetry(() => import('@/pages/sales/collective-invoice/CollectiveInvoicePage'))
+export const CollectiveInvoiceOverviewPage = lazyWithRetry(() => import('@/pages/sales/collective-invoice/CollectiveInvoiceOverviewPage'))
 export const InvoiceDetailPage = lazyWithRetry(() => import('@/pages/sales/InvoiceDetailPage'))
 export const loadPurchaseBillsPage = () => import('@/pages/purchase-bills/PurchaseBillsPage')
 export const PurchaseBillsPage = lazyWithRetry(loadPurchaseBillsPage)

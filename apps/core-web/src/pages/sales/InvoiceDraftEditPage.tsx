@@ -252,6 +252,7 @@ function InvoiceDraftEditor({ invoice }: { invoice: Invoice }) {
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
         errorSettingsPath={finalize.errorSettingsPath}
+        taxCaseAccountPath={finalize.taxCaseAccountPath}
         customerFixPath={finalize.customerFixPath}
         onConfirm={finalize.confirm}
         unbilledLines={finalize.unbilledLines}

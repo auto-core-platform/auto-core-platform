@@ -14,7 +14,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
+import { isIssuedInvoiceSnapshot } from '../../invoices/invoice-snapshot-v3.js';
 import {
   DATEV_ALLOCATION_RULES,
   type AccountingExportAllocationRules,
@@ -101,6 +101,7 @@ function rowTextIssue(
       ['Document number', row.documentNumber],
       ['Booking text', row.bookingText],
       ['Original invoice number', row.originalInvoiceNumber],
+      ['BU key', row.buKey ?? undefined],
     ] as const;
     for (const [label, value] of fields) {
       if (value !== undefined && !rules.textRule(value)) {
@@ -303,7 +304,7 @@ export function collectBlockersForInvoice(
     });
   }
 
-  if (!isInvoiceSnapshotV2(invoice.snapshot)) {
+  if (!isIssuedInvoiceSnapshot(invoice.snapshot)) {
     blockers.push({
       code: 'LEGACY_DOCUMENT_UNSUPPORTED',
       message: 'Invoice requires a version-2 snapshot.',

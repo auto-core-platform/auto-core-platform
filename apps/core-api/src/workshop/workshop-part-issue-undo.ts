@@ -1,9 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import {
-  type InventoryTransaction,
   PartsReservationStatus,
   Prisma,
-  TransactionType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import type { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
@@ -19,6 +17,10 @@ import {
 } from '../parts-requisition/parts-requisition.helpers.js';
 
 import { ensureOrderTote } from './workshop-order-tote.js';
+import {
+  buildIssueReversalBookings,
+  loadOpenIssueRows,
+} from './workshop-part-issue-return.js';
 import { returnImportedIssue } from './workshop-part-issue-undo-imported.js';
 
 export const WORKSHOP_PART_NOT_ISSUED = 'WORKSHOP_PART_NOT_ISSUED';
@@ -54,18 +56,12 @@ export async function undoIssuedLineQuantity(
   await lockRequisitionTask(tx, tenantId, taskId);
   await lockRequisitionLine(tx, tenantId, lineItemId);
 
-  const open = await tx.inventoryTransaction.findMany({
-    where: {
-      tenant_id: tenantId,
-      site_id: siteId,
-      type: TransactionType.WORKSHOP_CONSUMPTION,
-      quantity: { lt: new Prisma.Decimal(0) },
-      reversed_by: { none: {} },
-      parts_reservation: { workshop_task_line_item_id: lineItemId },
-    },
-    orderBy: [{ createdAt: 'desc' }, { seq: 'desc' }],
+  const open = await loadOpenIssueRows(tx, {
+    tenantId,
+    siteId,
+    lineItemIds: [lineItemId],
   });
-  const [latest] = open;
+  const latest = open[0]?.row;
   if (!latest) {
     const returnLocationId = params.returnLocationId ?? null;
     const returned = await returnImportedIssue(tx, {
@@ -83,7 +79,7 @@ export async function undoIssuedLineQuantity(
   }
   // All rows of one issue share the transaction timestamp.
   const rows = open.filter(
-    (row) =>
+    ({ row }) =>
       row.createdAt.getTime() === latest.createdAt.getTime() &&
       row.parts_reservation_id !== null,
   );
@@ -97,14 +93,20 @@ export async function undoIssuedLineQuantity(
     latest.location_id,
   );
   await ledger.recordTransactions(
-    buildUndoBookings(rows, lineItemId, toteId),
+    buildIssueReversalBookings(
+      rows.map(({ row, openQuantity }) => ({
+        row,
+        quantity: openQuantity,
+        targetLocationId: toteId,
+      })),
+      () => lineItemId,
+    ),
     tx,
   );
 
   let total = new Prisma.Decimal(0);
   const requisitionIds = new Set<string>();
-  for (const row of rows) {
-    const back = row.quantity.negated();
+  for (const { row, openQuantity: back } of rows) {
     total = total.add(back);
     const requisitionId = await restoreIssuedSlice(tx, {
       tenantId,
@@ -120,47 +122,6 @@ export async function undoIssuedLineQuantity(
   }
   const lineStatus = await finishUndo(tx, tenantId, taskId, lineItemId);
   return { total, returnedTo: null, lineStatus };
-}
-
-/** Reverses each consumption row where it was booked; stock of a tote the order no longer holds then moves on. */
-function buildUndoBookings(
-  rows: InventoryTransaction[],
-  lineItemId: string,
-  toteId: string,
-) {
-  return rows.flatMap((row) => {
-    const back = {
-      itemId: row.item_id,
-      costBasis: row.cost_basis,
-      partsReservationId: row.parts_reservation_id,
-    };
-    const quantity = row.quantity.negated();
-    const reversal = {
-      ...back,
-      locationId: row.location_id,
-      quantity,
-      type: TransactionType.WORKSHOP_CONSUMPTION,
-      referenceId: `WO-UNDO-${lineItemId}-${row.id}`,
-      reversalOfTransactionId: row.id,
-    };
-    if (row.location_id === toteId) return [reversal];
-    const move = { ...back, referenceId: `WO-UNDO-MOVE-${row.id}` };
-    return [
-      reversal,
-      {
-        ...move,
-        locationId: row.location_id,
-        quantity: row.quantity,
-        type: TransactionType.TRANSFER_OUT,
-      },
-      {
-        ...move,
-        locationId: toteId,
-        quantity,
-        type: TransactionType.TRANSFER_IN,
-      },
-    ];
-  });
 }
 
 async function finishUndo(

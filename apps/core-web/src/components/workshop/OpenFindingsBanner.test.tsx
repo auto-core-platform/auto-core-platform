@@ -1,10 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { WorkshopOrder } from '@/api/types'
+import { workshopKeys } from '@/api/workshop'
+import { DocumentNotices } from '@/components/document/DocumentNotices'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { changeUiLanguage } from '@/lib/i18n'
+import { orderFindingsQuery } from './MechanicFindingAdvisorPanel'
 import { OpenFindingsBanner } from './OpenFindingsBanner'
 import deWorkshop from '../../../../../locales/de/workshop.json'
 import enWorkshop from '../../../../../locales/en/workshop.json'
@@ -12,7 +16,7 @@ import enWorkshop from '../../../../../locales/en/workshop.json'
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   role: 'SALES' as string,
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 vi.mock('sonner', () => ({ toast: mocks.toast }))
@@ -48,7 +52,10 @@ const order = (over: Record<string, unknown> = {}) =>
 
 const ok = (body: unknown) => ({ ok: true, json: async () => body })
 let findings: unknown[] = []
+let findingsGate: Promise<void> | null = null
+let orderGate: Promise<void> | null = null
 let approveStatus = 200
+let approveBody: Record<string, unknown> = {}
 let linesStatus = 200
 const posted = () =>
   mocks.fetchWithAuth.mock.calls
@@ -59,13 +66,20 @@ beforeEach(async () => {
   await changeUiLanguage('de')
   mocks.role = 'SALES'
   findings = [finding()]
+  findingsGate = null
+  orderGate = null
   approveStatus = 200
+  approveBody = {}
   linesStatus = 200
   mocks.fetchWithAuth.mockImplementation(async (url: string) => {
-    if (url.endsWith('/mechanic-findings')) return ok({ data: findings })
-    if (url.endsWith('/approve') && approveStatus !== 200) {
-      return { ok: false, status: approveStatus, json: async () => ({}), text: async () => '' }
+    if (url.endsWith('/mechanic-findings')) {
+      await findingsGate
+      return ok({ data: findings })
     }
+    if (url.endsWith('/approve') && approveStatus !== 200) {
+      return { ok: false, status: approveStatus, json: async () => approveBody, text: async () => '' }
+    }
+    if (url.endsWith('/approve')) return ok({ id: 'p1', status: 'EXECUTED', preview_json: null, ...approveBody })
     if (url.endsWith('/line-items') && linesStatus !== 200) {
       return { ok: false, status: linesStatus, json: async () => ({}), text: async () => '' }
     }
@@ -78,13 +92,68 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-function renderBanner(value: WorkshopOrder = order()) {
+function LocationProbe() {
+  const { pathname, search } = useLocation()
+  return (
+    <>
+      <div data-testid='location'>{pathname + search}</div>
+      <Link to='/customers/customer-1'>leave</Link>
+    </>
+  )
+}
+
+/** As on the order page: the banner is the detail of a notice, which is gone with the last open finding. */
+function BannerInNotices({ value }: { value: WorkshopOrder }) {
+  const { data } = useQuery(orderFindingsQuery(value.id))
+  useQuery({
+    queryKey: workshopKeys.detail(value.id),
+    queryFn: async () => {
+      await orderGate
+      return value
+    },
+  })
+  const isOpen = (data?.data ?? []).some((entry) => entry.status === 'PENDING')
+  return (
+    <DocumentNotices
+      notices={isOpen ? [{ id: 'findings', content: 'Offener Befund' }] : []}
+      details={<OpenFindingsBanner order={value} />}
+    />
+  )
+}
+
+function renderBanner(value: WorkshopOrder = order(), page = <OpenFindingsBanner order={value} />) {
+  window.history.replaceState(null, '', '/workshop/orders/order-1')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
-    <QueryClientProvider client={client}>
-      <OpenFindingsBanner order={value} />
-    </QueryClientProvider>,
+    <BrowserRouter>
+      <QueryClientProvider client={client}>
+        <Routes>
+          <Route path='/workshop/orders/:id' element={page} />
+          <Route path='*' element={null} />
+        </Routes>
+        <LocationProbe />
+      </QueryClientProvider>
+    </BrowserRouter>,
   )
+}
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)))
+
+/** Accepts the finding and stops while the page loads the findings again; the returned function lets them arrive. */
+async function acceptWithSlowReload() {
+  approveBody = { preview_json: { created_task_id: 'task-new' } }
+  renderBanner()
+  const button = await screen.findByRole('button', { name: copy.accept })
+  let release = () => {}
+  findingsGate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  fireEvent.click(button)
+  const loads = () => mocks.fetchWithAuth.mock.calls.filter(([url]) => url.endsWith('/mechanic-findings'))
+  await waitFor(() => expect(loads().length).toBeGreaterThan(1))
+  await settle()
+  findings = [finding({ status: 'EXECUTED' })]
+  return release
 }
 
 describe('OpenFindingsBanner', () => {
@@ -119,11 +188,74 @@ describe('OpenFindingsBanner', () => {
     expect(screen.queryByTestId('open-findings-banner')).not.toBeInTheDocument()
   })
 
-  it('approves a finding without lines and changes no task', async () => {
+  it('opens the task that accepting a finding without lines created', async () => {
+    approveBody = { preview_json: { created_task_id: 'task-new' } }
     renderBanner()
     fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
-    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith(copy.accepted))
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/workshop/orders/order-1?focusTask=task-new'))
+    expect(mocks.toast.success).toHaveBeenCalledWith(copy.taskCreated)
     expect(posted()).toEqual([['POST', '/api/agent-proposals/p1/approve']])
+  })
+
+  it('takes no second answer while the page still loads the created task, also not in Cmd+K', async () => {
+    const release = await acceptWithSlowReload()
+    expect(screen.getByRole('button', { name: copy.accept })).toBeDisabled()
+    expect(screen.getByRole('button', { name: copy.reject })).toBeDisabled()
+    const palette = renderHook(() => useMountedPageActions())
+    await waitFor(() =>
+      expect(palette.result.current.find((item) => item.id === 'workshopFinding.accept')?.disabled).toBe(true),
+    )
+    release()
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?focusTask=task-new'))
+    expect(mocks.toast.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not pull the advisor back when they left the order before the created task was loaded', async () => {
+    const release = await acceptWithSlowReload()
+    fireEvent.click(screen.getByRole('link', { name: 'leave' }))
+    expect(screen.getByTestId('location').textContent).toBe('/customers/customer-1')
+    release()
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith(copy.taskCreated))
+    await settle()
+    expect(screen.getByTestId('location').textContent).toBe('/customers/customer-1')
+  })
+
+  it('opens the created task also when the notice of the last open finding is gone before the order is loaded', async () => {
+    approveBody = { preview_json: { created_task_id: 'task-new' } }
+    renderBanner(order(), <BannerInNotices value={order()} />)
+    // The details are closed, but stay mounted.
+    const button = await screen.findByRole('button', { name: copy.accept, hidden: true })
+    let release = () => {}
+    orderGate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    findings = [finding({ status: 'EXECUTED' })]
+    fireEvent.click(button)
+    await waitFor(() => expect(screen.queryByTestId('open-findings-banner')).not.toBeInTheDocument())
+    expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/order-1')
+    release()
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?focusTask=task-new'))
+  })
+
+  it('claims no new task when the finding without lines was accepted before', async () => {
+    renderBanner()
+    fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
+    await waitFor(() => expect(mocks.toast.info).toHaveBeenCalledWith(copy.alreadyAccepted))
+    expect(mocks.toast.success).not.toHaveBeenCalled()
+    expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/order-1')
+  })
+
+  it('says that the finding is still open when its task was not created', async () => {
+    approveStatus = 409
+    approveBody = { code: 'AGENT_FINDING_TASK_NOT_CREATED', message: 'not created' }
+    renderBanner()
+    fireEvent.click(await screen.findByRole('button', { name: copy.accept }))
+    await waitFor(() =>
+      expect(mocks.toast.error).toHaveBeenCalledWith('Die Aufgabe wurde nicht angelegt. Der Befund ist noch offen.'),
+    )
+    expect(mocks.toast.success).not.toHaveBeenCalled()
+    expect(screen.getByTestId('location').textContent).toBe('/workshop/orders/order-1')
+    expect(screen.getByTestId('open-finding-p1')).toBeInTheDocument()
   })
 
   it('approves first and then adds the proposed lines to the task', async () => {

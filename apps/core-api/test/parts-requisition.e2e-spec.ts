@@ -802,7 +802,21 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
       },
     );
 
-    it('lists shortages with plate and catalog link for a back-office role', async () => {
+    it('lists shortages with plate, customer and catalog link for a back-office role', async () => {
+      const customer = await fixture.prisma.customer.create({
+        data: {
+          tenant_id: fixture.tenant.tenantId,
+          type: 'COMPANY',
+          company_name: 'Berger Transporte GmbH',
+          first_name: 'Eva',
+          last_name: 'Berger',
+        },
+      });
+      await fixture.prisma.workshopOrder.update({
+        where: { id: fixture.orderId },
+        data: { customer_id: customer.id },
+      });
+
       const response = await request(app.getHttpServer())
         .get('/api/parts-requisitions/shortages')
         .set('Authorization', `Bearer ${fixture.authToken}`);
@@ -812,6 +826,7 @@ describe('Parts requisition persistence and site authorization (e2e)', () => {
         expect.objectContaining({
           workshopTaskLineItemId: fixture.lineId,
           catalogItemId: fixture.catalogItemId,
+          customerName: 'Berger Transporte GmbH (Eva Berger)',
         }),
       );
       expect(response.body.data[0]).toHaveProperty('plate');

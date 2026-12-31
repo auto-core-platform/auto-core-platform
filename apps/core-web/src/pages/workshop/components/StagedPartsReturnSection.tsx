@@ -1,22 +1,30 @@
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { StorageLocation } from '@/api/locations'
 import type { CancelWorkshopOrderPreviewItem } from '@/api/workshop'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { STAYS_ISSUED } from './staged-return-bins'
 
 function formatBinLabel(bin: { code: string; name: string }): string {
   return bin.name && bin.code && bin.name !== bin.code ? `${bin.name} (${bin.code})` : bin.name || bin.code
 }
 
-interface StagedPartReturnRowProps {
+interface PartReturnRowProps {
   part: CancelWorkshopOrderPreviewItem
   bins: StorageLocation[]
   selectedId: string
   isCancelling: boolean
   onReturnLocationChange?: (reservationId: string, locationId: string) => void
+  /** A line can be staged and issued at once: ids and the name of the select keep the two rows apart. */
+  rowTestId?: string
+  selectTestId?: string
+  selectLabel?: string
+  /** Issued before the cutover: offers "does not come back" beside the bins (AUT-4826). */
+  mayStayIssued?: boolean
 }
 
-function resolveStagedPartDisplay(
+function resolvePartDisplay(
   part: CancelWorkshopOrderPreviewItem,
   bins: StorageLocation[],
   selectedId: string,
@@ -34,40 +42,48 @@ function resolveStagedPartDisplay(
   }
 }
 
-function StagedPartReturnRow({
+function partReturnSummary(
+  t: TFunction<'workshop'>,
+  values: { quantity: string; part: string },
+  selectedId: string,
+  bin: { code: string; name: string } | undefined,
+): string {
+  if (selectedId === STAYS_ISSUED) return t('statusMenu.dialog.staysIssuedLine', values)
+  if (!bin) return t('statusMenu.dialog.returnLineMissing', values)
+  return t('statusMenu.dialog.returnLine', { ...values, location: bin.name || bin.code })
+}
+
+/** One part and the bin it goes back to, for staged and issued parts. */
+export function PartReturnRow({
   part,
   bins,
   selectedId,
   isCancelling,
   onReturnLocationChange,
-}: StagedPartReturnRowProps) {
+  rowTestId = 'cancel-staged-part',
+  selectTestId = 'cancel-return-bin',
+  selectLabel,
+  mayStayIssued = false,
+}: PartReturnRowProps) {
   const { t } = useTranslation('workshop')
   const formatQty = useQuantityWithUnit()
-  const { selectedBin, availableBins, partLabel, showDefaultHint } = resolveStagedPartDisplay(
+  const { selectedBin, availableBins, partLabel, showDefaultHint } = resolvePartDisplay(
     part,
     bins,
     selectedId,
   )
-  const qtyWithUnit = formatQty(part.quantity, part.unit)
-  const summaryText = selectedBin
-    ? t('statusMenu.dialog.returnLine', {
-        quantity: qtyWithUnit,
-        part: partLabel,
-        location: selectedBin.name || selectedBin.code,
-      })
-    : t('statusMenu.dialog.returnLineMissing', {
-        quantity: qtyWithUnit,
-        part: partLabel,
-      })
+  const quantity = formatQty(part.quantity, part.unit)
+  const summaryText = partReturnSummary(t, { quantity, part: partLabel }, selectedId, selectedBin)
 
   return (
-    <li className="rounded-md border bg-muted/30 p-3 space-y-2" data-testid={`cancel-staged-part-${part.reservationId}`}>
+    <li className="rounded-md border bg-muted/30 p-3 space-y-2" data-testid={`${rowTestId}-${part.reservationId}`}>
       <div className="space-y-0.5">
         <p className="text-sm font-medium leading-snug">{summaryText}</p>
         {part.itemNo && part.description ? <p className="text-xs text-muted-foreground">{part.description}</p> : null}
         {showDefaultHint ? (
           <p className="text-xs text-muted-foreground">{t('statusMenu.dialog.defaultBinHint')}</p>
         ) : null}
+        {mayStayIssued ? <p className="text-xs text-muted-foreground">{t('statusMenu.dialog.beforeCutoverHint')}</p> : null}
       </div>
 
       <Select
@@ -77,12 +93,13 @@ function StagedPartReturnRow({
       >
         <SelectTrigger
           className="min-h-11 w-full"
-          aria-label={`${t('statusMenu.dialog.returnLocationLabel')}: ${partLabel}`}
-          data-testid={`cancel-return-bin-${part.reservationId}`}
+          aria-label={`${selectLabel ?? t('statusMenu.dialog.returnLocationLabel')}: ${partLabel}`}
+          data-testid={`${selectTestId}-${part.reservationId}`}
         >
           <SelectValue placeholder={t('statusMenu.dialog.returnLocationPlaceholder')} />
         </SelectTrigger>
         <SelectContent>
+          {mayStayIssued ? <SelectItem value={STAYS_ISSUED}>{t('statusMenu.dialog.staysIssuedOption')}</SelectItem> : null}
           {availableBins.map((bin) => (
             <SelectItem key={bin.id} value={bin.id}>
               {formatBinLabel(bin)}
@@ -144,7 +161,7 @@ export function StagedPartsReturnSection({
         </p>
         <ul className="space-y-2.5">
           {stagedParts.map((part) => (
-            <StagedPartReturnRow
+            <PartReturnRow
               key={part.reservationId}
               part={part}
               bins={bins}

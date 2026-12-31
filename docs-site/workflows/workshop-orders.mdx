@@ -88,15 +88,21 @@ Nach einer Unterschrift, einem gesendeten oder freigegebenen KVA (auch telefonis
 
 **Zusatzarbeit am Telefon klären:** Unter **Offene Befunde** öffnet **Telefonisch klären** einen Dialog mit Befund, Foto, Telefonnummer, Mehrbetrag sowie altem und neuem Gesamtbetrag (brutto). Bei **Ja** sind Name, Zeitpunkt, Kanal **Telefon** und Betrag vorausgefüllt und änderbar; ACP gibt die Version in einem Schritt frei, ohne sie an den Kunden zu senden, und setzt auf Wunsch die wartende Aufgabe fort. Bei **Nein** bleibt der Befund als abgelehnt am Auftrag, seine Positionen werden nicht verrechnet. **Nicht erreicht** legt einen Rückruf in **Meine Aufgaben** an. Braucht ein Kostenträger die Zustimmung, verlangt der Dialog dessen Freigabenummer. Hat sich der Betrag inzwischen geändert, wird nichts gespeichert und der neue Betrag angezeigt.
 
+**Befund ohne Positionen übernehmen:** **In Kostenvoranschlag übernehmen** legt aus dem Text eine eigene Aufgabe an und öffnet sie, damit Sie die Positionen eintragen. So kann der Kunde diese Arbeit einzeln annehmen oder ablehnen. Der Befund zeigt danach **Übernommen** und führt mit **Zur Aufgabe** dorthin.
+
 Hat der Mechaniker einen Befund als **Sicherheitsmangel** gesendet, steht er oben im Auftrag und als Markierung in der Auftragsliste. Beim **Fertigmelden** und bei **Fahrzeug übergeben** fragt ACP **Kunde informiert?**. Bei **Ja** tragen Sie die informierte Person ein. ACP speichert Antwort, Person, Benutzer und Zeit. Bei **Nein** bleibt die Warnung stehen und wird beim nächsten Mal wieder gefragt.
 
 ## Stornieren
 
-**Auftrag stornieren** verlangt einen **Grund**: **Kunde abgesagt**, **Nicht erschienen**, **Doppelt angelegt** oder **Anderes**, dazu eine freiwillige Notiz. Der Dialog nennt, was wegfällt: Termin, KVA und reservierte Teile. Danach steht im Kopf **Storniert am … von … · Grund**, und die Liste zeigt stornierte Aufträge unter **Storniert**.
+**Auftrag stornieren** verlangt einen **Grund**: **Kunde abgesagt**, **Nicht erschienen**, **Doppelt angelegt** oder **Anderes**, dazu eine freiwillige Notiz. Der Dialog nennt, was wegfällt: Termin, KVA, reservierte und entnommene Teile. Danach steht im Kopf **Storniert am … von … · Grund**, und die Liste zeigt stornierte Aufträge unter **Storniert**.
+
+**Entnommene Teile** stehen im Dialog mit einem Lagerplatz. Beim Stornieren bucht ACP sie dorthin zurück; die Buchungen stehen mit der Auftragsnummer im **Bestandsbuch**. Ist ein Teil verbaut, verbraucht oder beschädigt, stornieren Sie nicht: Melden Sie den Auftrag fertig und rechnen Sie ihn ab. Einen geplanten Auftrag nehmen Sie dafür zuerst mit **Fahrzeug annehmen** an. Nur bei Teilen, die schon vor der Übernahme aus dem Altsystem entnommen waren, gibt es auch **Kommt nicht zurück**: Das Teil bleibt entnommen, der Bestand ändert sich nicht.
 
 Bei einem künftigen geplanten Termin fragt der Dialog nach dem Kunden: **Kunde per E-Mail absagen** (abwählbar, mit freiwilliger Nachricht). Ohne bestätigte E-Mail-Adresse steht dort **Keine bestätigte E-Mail: Kunde anrufen**. Ohne Bestätigen wird nichts gesendet.
 
-Zurück geht es mit **Rückgängig** in der Meldung oder **Storno aufheben** im Status-Menü. Der Auftrag bekommt seinen früheren Status, Termin und Teile werden neu geprüft. Ist die Bühne inzwischen belegt oder fehlt Bestand, nennt ACP das; ein zurückgezogener KVA muss neu gesendet werden. Eine abgesagte Bestellung oder eine bereits versendete Mail wird nicht zurückgeholt. Mit **Arbeit abbrechen** beendete Aufträge lassen sich nicht wiederherstellen.
+Zurück geht es mit **Rückgängig** in der Meldung oder **Storno aufheben** im Status-Menü. Der Auftrag bekommt seinen früheren Status, Termin und Teile werden neu geprüft. Ist die Bühne inzwischen belegt oder fehlt Bestand, nennt ACP das; ein zurückgezogener KVA muss neu gesendet werden. Zurückgebuchte Teile müssen neu kommissioniert und entnommen werden. Eine abgesagte Bestellung oder eine bereits versendete Mail wird nicht zurückgeholt. Mit **Arbeit abbrechen** beendete Aufträge lassen sich nicht wiederherstellen.
+
+Wurde ein Auftrag früher mit entnommenen Teilen storniert, fehlen diese Teile im Bestand. Heben Sie dann das Storno auf und stornieren Sie erneut mit Rückgabe, aber **nur, wenn der Bestand des Teils seither nicht gezählt oder korrigiert wurde**. Sonst lassen Sie den Auftrag, wie er ist: Der Bestand stimmt schon.
 
 ## Kunde nimmt das Auto mit
 

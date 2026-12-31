@@ -2852,6 +2852,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/unbilled-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handed over orders that wait for the collective invoice, of all authorized sites, by recipient, site and month (AUT-4540) */
+        get: operations["SalesController_unbilledDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/capped-count": {
         parameters: {
             query?: never;
@@ -6592,7 +6609,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview staged parts and their return bins before cancelling a workshop order (AUT-3124) */
+        /** Preview staged and issued parts and their return bins before cancelling a workshop order (AUT-3124) */
         get: operations["WorkshopController_getCancelPreview"];
         put?: never;
         post?: never;
@@ -17524,6 +17541,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/collective-invoices/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every collective invoice one company could issue for a month, for the authorized sites of the user, with every reason that stops it (AUT-4540) */
+        get: operations["CollectiveInvoiceController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/collective-invoices/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show what the open counter deliveries of one recipient, site and month would bill, with every reason that stops the invoice (AUT-4537) */
+        get: operations["CollectiveInvoiceController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/collective-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue one collective invoice exactly as the preview showed it; books no stock (AUT-4537) */
+        post: operations["CollectiveInvoiceController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/collective-invoices/recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose who gets the new invoice of the deliveries that a billing-error credit note released (AUT-4541) */
+        post: operations["CollectiveInvoiceController_changeRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/checkout": {
         parameters: {
             query?: never;
@@ -21458,6 +21543,8 @@ export interface components {
             vehicleMakeBrandId?: number | null;
             /** @description Licence plate of the workshop order vehicle. */
             plate: string | null;
+            /** @description Customer of the workshop order, for display and search. */
+            customerName: string | null;
             /**
              * Format: date-time
              * @description Scheduled start of the workshop order.
@@ -22845,6 +22932,31 @@ export interface components {
             invoice_only?: boolean;
         };
         /**
+         * @description AUT-4537: set on a collective invoice, which has no single source order.
+         * @enum {string}
+         */
+        InvoiceOrigin: "COLLECTIVE_COUNTER";
+        InvoiceDeliveryCustomerDto: {
+            type: components["schemas"]["CustomerType"];
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
+        InvoiceCollectiveDeliveryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example LS-2026-000123 */
+            number: string;
+            /** @example 2026-12-03 */
+            date: string;
+            /** Format: uuid */
+            sales_order_id: string;
+            /** @example SO-2026-1001 */
+            order_number: string;
+            /** @description Set when it is not the invoice recipient. */
+            ordering_customer?: components["schemas"]["InvoiceDeliveryCustomerDto"];
+        };
+        /**
          * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
          * @enum {string}
          */
@@ -22932,6 +23044,8 @@ export interface components {
             revenue_group_name?: string | null;
             /** @description The automatic shop supplies surcharge line. */
             is_shop_supplies?: boolean;
+            /** @description AUT-4537: delivery of `collective_deliveries` this line belongs to. Only on the detail read. */
+            delivery_id?: string;
         };
         InvoiceResponseDto: {
             customer_id: string;
@@ -22976,6 +23090,10 @@ export interface components {
             sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description AUT-4537: set on a collective invoice, which has no single source order. */
+            origin?: components["schemas"]["InvoiceOrigin"] | null;
+            /** @description AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read. */
+            collective_deliveries?: components["schemas"]["InvoiceCollectiveDeliveryDto"][];
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
@@ -23105,6 +23223,20 @@ export interface components {
             /** Format: date-time */
             completed_at: string;
         };
+        BillableOrdersResponseDto: {
+            /** @description Completed sales orders without an invoice. */
+            sales_order_total: number;
+            /** @description Completed workshop orders without an invoice. */
+            workshop_order_total: number;
+            /** @description Sum of both order types. */
+            total: number;
+            /** @description Capped preview. */
+            sales_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Capped preview. */
+            workshop_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Number of unbilled deliveries. */
+            unbilled_delivery_total: number;
+        };
         UnbilledDeliveryGroupDto: {
             recipient_customer_id: string;
             customer_name: string;
@@ -23133,21 +23265,15 @@ export interface components {
             /** @description The month is over at the site. */
             month_finished: boolean;
         };
-        BillableOrdersResponseDto: {
-            /** @description Completed sales orders without an invoice. */
-            sales_order_total: number;
-            /** @description Completed workshop orders without an invoice. */
-            workshop_order_total: number;
-            /** @description Sum of both order types. */
-            total: number;
-            /** @description Capped preview. */
-            sales_orders: components["schemas"]["BillableOrderDto"][];
-            /** @description Capped preview. */
-            workshop_orders: components["schemas"]["BillableOrderDto"][];
-            /** @description Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first. */
-            unbilled_deliveries: components["schemas"]["UnbilledDeliveryGroupDto"][];
-            /** @description Number of unbilled deliveries. */
-            unbilled_delivery_total: number;
+        UnbilledDeliveriesResponseDto: {
+            /** @description Of all authorized sites, oldest month first. */
+            groups: components["schemas"]["UnbilledDeliveryGroupDto"][];
+            /** @description The last page when a later one was asked for. */
+            page: number;
+            /** @description At least 1. */
+            page_count: number;
+            /** @description Groups of all pages. */
+            group_count: number;
         };
         InvoiceAggregateGroupDto: {
             count: number;
@@ -23216,6 +23342,10 @@ export interface components {
             sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description AUT-4537: set on a collective invoice, which has no single source order. */
+            origin?: components["schemas"]["InvoiceOrigin"] | null;
+            /** @description AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read. */
+            collective_deliveries?: components["schemas"]["InvoiceCollectiveDeliveryDto"][];
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
@@ -23430,6 +23560,10 @@ export interface components {
             sales_order?: components["schemas"]["InvoiceSalesOrderRefDto"] | null;
             /** @description Origin workshop order number, searchable in the list. */
             workshop_order?: components["schemas"]["InvoiceOrderRefDto"] | null;
+            /** @description AUT-4537: set on a collective invoice, which has no single source order. */
+            origin?: components["schemas"]["InvoiceOrigin"] | null;
+            /** @description AUT-4537: delivery notes of a collective invoice, by date and number. Only on the detail read. */
+            collective_deliveries?: components["schemas"]["InvoiceCollectiveDeliveryDto"][];
             /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
@@ -24801,6 +24935,8 @@ export interface components {
             outstandingTotal: string;
             /** @description Position fees plus the notice fee; shown apart. */
             feeTotal: string;
+            /** @description Invoices without a fee because the customer is not in default yet (German companies only). */
+            feeWithheldCount: number;
             /** @description Customer has an overpayment (no offsetting). */
             hasCredit: boolean;
             positions: components["schemas"]["DunningProposalPositionDto"][];
@@ -26594,6 +26730,10 @@ export interface components {
             /** @description Null after an erasure of the customer. */
             reason: string | null;
         };
+        SalesDeliveryInvoiceDto: {
+            id: string;
+            invoice_number: string | null;
+        };
         SalesDeliveryDetailDto: {
             id: string;
             sales_order_id: string;
@@ -26615,6 +26755,8 @@ export interface components {
              * @example 45.00
              */
             open_gross: string;
+            /** @description The collective invoice that bills this delivery (AUT-4537). Null while it is not billed. */
+            invoice: components["schemas"]["SalesDeliveryInvoiceDto"] | null;
             /** @description Goods of this delivery can still be returned before billing. */
             return_offered: boolean;
         };
@@ -26784,6 +26926,29 @@ export interface components {
             /** @description Required to convert a quote whose validity has passed. */
             acceptExpired?: boolean;
         };
+        CreditNoteDeliveryRecipientDto: {
+            id: string;
+            name: string;
+        };
+        CreditNoteDeliveryInvoiceDto: {
+            id: string;
+            invoiceNumber: string;
+        };
+        CreditNoteReleasedDeliveryDto: {
+            id: string;
+            deliveryNumber: string;
+            /** @example 2026-12-03 */
+            deliveryDate: string;
+            salesOrderId: string;
+            orderNumber: string;
+            /** @example 50.00 */
+            openNet: string;
+            recipient: components["schemas"]["CreditNoteDeliveryRecipientDto"];
+            /** @description Not billed again yet. */
+            billable: boolean;
+            /** @description The invoice that bills the delivery now. */
+            invoice: components["schemas"]["CreditNoteDeliveryInvoiceDto"] | null;
+        };
         /** @enum {string} */
         CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
         CreditNoteItemResponseDto: {
@@ -26809,6 +26974,10 @@ export interface components {
             id: string;
             /** @description Only on the detail read. */
             hasEInvoice?: boolean;
+            /** @description The invoice was wrong and the goods stay with the customer (AUT-4541). */
+            billingError?: boolean;
+            /** @description Only on the detail read, only for a billing error. */
+            releasedDeliveries?: components["schemas"]["CreditNoteReleasedDeliveryDto"][];
             originalInvoiceId: string;
             status: components["schemas"]["CreditNoteStatus"];
             creditNumber: string | null;
@@ -26942,11 +27111,13 @@ export interface components {
             reason: string;
             /** @enum {string} */
             mode: "FULL" | "PARTIAL";
+            /** @description Required for a collective invoice, never true for another one (AUT-4541). True: the invoice was wrong and the goods stay with the customer, which needs mode FULL and makes the deliveries billable again. False: goods came back or a price reduction. */
+            billingError?: boolean;
             lines?: components["schemas"]["CreditNotePartialLineDto"][];
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED" | "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -29376,6 +29547,24 @@ export interface components {
             /** @enum {string} */
             resolutionSource: "origin" | "default" | "none";
         };
+        CancelWorkshopOrderPreviewIssuedItemDto: {
+            reservationId: string;
+            lineItemId: string;
+            itemNo: string | null;
+            description: string;
+            quantity: number;
+            unit: string | null;
+            originLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            defaultLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            resolvedLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            /** @enum {string} */
+            resolutionSource: "origin" | "default" | "none";
+            /**
+             * @description LEDGER: issued here. BEFORE_CUTOVER: imported as issued, may stay out. MISSING: no booking, cannot be returned.
+             * @enum {string}
+             */
+            issueSource: "LEDGER" | "BEFORE_CUTOVER" | "MISSING";
+        };
         CancelWorkshopOrderCustomerNoticeDto: {
             /** @description Address the cancellation can be mailed to; null when the customer has to be called. */
             email: string | null;
@@ -29385,6 +29574,8 @@ export interface components {
             estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
             reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+            /** @description Issued parts; the quantity is what was issued. */
+            issuedParts: components["schemas"]["CancelWorkshopOrderPreviewIssuedItemDto"][];
             /** @description Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
             /** @description Clocked minutes on the order, running times included. */
@@ -29397,6 +29588,22 @@ export interface components {
             reservationId: string;
             /** Format: uuid */
             locationId: string;
+        };
+        CancelWorkshopOrderIssuedReturnDto: {
+            /** Format: uuid */
+            reservationId: string;
+            /** @description Issued quantity from the preview; refused when it changed. */
+            quantity: number;
+            /**
+             * Format: uuid
+             * @description Bin the part goes back into. Required unless staysIssued.
+             */
+            locationId?: string;
+            /**
+             * @description The part does not come back. Only for parts issued before the cutover.
+             * @enum {boolean}
+             */
+            staysIssued?: true;
         };
         CancelWorkshopOrderDto: {
             /**
@@ -29413,6 +29620,8 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            /** @description One entry per issued part of the preview (AUT-4826). Refused with 409 when it does not match what is issued. */
+            issuedReturns?: components["schemas"]["CancelWorkshopOrderIssuedReturnDto"][];
             /** @description Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written. */
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
@@ -30368,6 +30577,11 @@ export interface components {
             summary: string | null;
             /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */
             proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
+            /**
+             * Format: uuid
+             * @description Task that accepting a finding without proposed lines created; null once it is deleted.
+             */
+            created_task_id: string | null;
             created_at: string;
         };
         WorkshopJobMediaDto: {
@@ -42239,6 +42453,208 @@ export interface components {
              */
             location_id?: string;
         };
+        CollectivePreviewVatDto: {
+            /** @example 20.00 */
+            rate: string;
+            /** @example 314.00 */
+            net: string;
+            /**
+             * @description Worked out once on the net of this rate.
+             * @example 62.80
+             */
+            tax: string;
+        };
+        CollectivePreviewBlockedCustomerDto: {
+            id: string;
+            name: string;
+            block_level: components["schemas"]["CustomerBlockLevel"];
+            block_reason: string | null;
+        };
+        CollectivePreviewProblemDto: {
+            /**
+             * @description Error code that issuing would answer with.
+             * @example CUSTOMER_IDENTITY_INCOMPLETE
+             */
+            code: string;
+            /**
+             * @example [
+             *       "address_street"
+             *     ]
+             */
+            missing_fields?: string[];
+            /**
+             * @description Line of this invoice, counted from 1.
+             * @example 2
+             */
+            line_number?: string;
+            /** @example 20.00 */
+            tax_rate?: string;
+        };
+        CollectivePreviewNamedDto: {
+            id: string;
+            name: string;
+        };
+        CollectiveOverviewRowDto: {
+            /** @description Send it back to issue exactly this invoice. */
+            fingerprint: string;
+            delivery_count: number;
+            line_count: number;
+            /** @example 314.00 */
+            total_net: string;
+            /** @example 62.80 */
+            total_tax: string;
+            /** @example 376.80 */
+            total_gross: string;
+            vat: components["schemas"]["CollectivePreviewVatDto"][];
+            /** @description Only an owner with a reason can issue then. */
+            blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description Empty when the invoice can be issued. */
+            problems: components["schemas"]["CollectivePreviewProblemDto"][];
+            recipient: components["schemas"]["CollectivePreviewNamedDto"];
+            site: components["schemas"]["CollectivePreviewNamedDto"];
+            /**
+             * @description Place among the invoices of this recipient and site.
+             * @example 1
+             */
+            part_number: number;
+            /**
+             * @description More than 1 only above 250 deliveries or 1,000 lines of one recipient and site.
+             * @example 1
+             */
+            part_count: number;
+            /**
+             * @description Net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is not part of the invoice and is not counted.
+             * @example 72.00
+             */
+            returned_net: string;
+            /** @description The month is over at the site. */
+            month_finished: boolean;
+            /** @description With an invoice of today the VAT may have to be reported for an earlier month. */
+            vat_may_belong_to_old_month: boolean;
+        };
+        CollectiveInvoiceOverviewDto: {
+            /** @example 2026-12 */
+            month: string;
+            /** @description The last page when a later one was asked for. */
+            page: number;
+            /** @description At least 1. */
+            page_count: number;
+            /** @description Groups of recipient and site of all pages. */
+            group_count: number;
+            /** @description One row per invoice, by recipient, site and part. */
+            rows: components["schemas"]["CollectiveOverviewRowDto"][];
+        };
+        CollectivePreviewLineDto: {
+            /** @description Id of the delivery line. */
+            id: string;
+            part_number: string | null;
+            description: string;
+            /**
+             * @description Open quantity, without returned goods.
+             * @example 4.000
+             */
+            quantity: string;
+            unit: string | null;
+            /** @example 12.50 */
+            unit_price: string;
+            line_discount_type: components["schemas"]["DiscountType"] | null;
+            /** @description As the invoice prints it: after a return only the share of a flat discount for the open quantity. */
+            line_discount_value: string | null;
+            /** @example 50.00 */
+            net_amount: string;
+            /** @example 20.00 */
+            tax_rate: string;
+        };
+        CollectivePreviewDeliveryDto: {
+            id: string;
+            /** @example LS-2026-000123 */
+            delivery_number: string;
+            /**
+             * Format: date
+             * @description Calendar day of the site.
+             */
+            delivery_date: string;
+            sales_order_id: string;
+            order_number: string;
+            /** @description Only set when somebody else ordered than the recipient. */
+            ordering_customer_name: string | null;
+            /** @description Who fetched the goods. Not printed on the invoice. */
+            picked_up_by: string | null;
+            /** @example 50.00 */
+            net: string;
+            lines: components["schemas"]["CollectivePreviewLineDto"][];
+        };
+        CollectivePreviewPartDto: {
+            /** @description Send it back to issue exactly this invoice. */
+            fingerprint: string;
+            delivery_count: number;
+            line_count: number;
+            /** @example 314.00 */
+            total_net: string;
+            /** @example 62.80 */
+            total_tax: string;
+            /** @example 376.80 */
+            total_gross: string;
+            vat: components["schemas"]["CollectivePreviewVatDto"][];
+            /** @description Only an owner with a reason can issue then. */
+            blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description Empty when the invoice can be issued. */
+            problems: components["schemas"]["CollectivePreviewProblemDto"][];
+            /** @description By date and number. */
+            deliveries: components["schemas"]["CollectivePreviewDeliveryDto"][];
+        };
+        CollectiveInvoicePreviewDto: {
+            recipient: components["schemas"]["CollectivePreviewNamedDto"];
+            site: components["schemas"]["CollectivePreviewNamedDto"];
+            /** @example 2026-12 */
+            month: string;
+            /** @description The month is over at the site. */
+            month_finished: boolean;
+            /** @description With an invoice of today the VAT may have to be reported for an earlier month. */
+            vat_may_belong_to_old_month: boolean;
+            /** @description One entry per invoice: more than one only above 250 deliveries or 1,000 lines, empty when nothing is open. */
+            parts: components["schemas"]["CollectivePreviewPartDto"][];
+        };
+        IssueCollectiveInvoiceDto: {
+            /**
+             * Format: uuid
+             * @description Invoice recipient.
+             */
+            recipientCustomerId: string;
+            /** Format: uuid */
+            siteId: string;
+            /**
+             * @description Calendar month of the deliveries at the site.
+             * @example 2026-12
+             */
+            month: string;
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
+            /** @description Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE. */
+            fingerprint: string;
+        };
+        IssuedCollectiveInvoiceDto: {
+            id: string;
+            invoice_number: string;
+            /** Format: date */
+            date: string;
+            /** Format: date */
+            due_date: string;
+            /** @example 376.80 */
+            total_gross: string;
+        };
+        ChangeCollectiveRecipientDto: {
+            /**
+             * Format: uuid
+             * @description The billing-error credit note that released the deliveries.
+             */
+            creditNoteId: string;
+            /**
+             * Format: uuid
+             * @description The customer who gets the new invoice.
+             */
+            recipientCustomerId: string;
+        };
         WorkshopCheckoutOpenDraftDto: {
             costBearer: components["schemas"]["CostBearer"];
             /** @description Gross, two decimals. */
@@ -49133,6 +49549,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillableOrdersResponseDto"];
+                };
+            };
+        };
+    };
+    SalesController_unbilledDeliveries: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnbilledDeliveriesResponseDto"];
                 };
             };
         };
@@ -75481,6 +75918,102 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LocationResponseDto"][];
                 };
+            };
+        };
+    };
+    CollectiveInvoiceController_overview: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+                /** @description Calendar month of the deliveries at the site. */
+                month: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectiveInvoiceOverviewDto"];
+                };
+            };
+        };
+    };
+    CollectiveInvoiceController_preview: {
+        parameters: {
+            query: {
+                /** @description Calendar month of the deliveries at the site. */
+                month: string;
+                /** @description Invoice recipient. */
+                recipientCustomerId: string;
+                siteId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectiveInvoicePreviewDto"];
+                };
+            };
+        };
+    };
+    CollectiveInvoiceController_issue: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The same key returns the same invoice. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCollectiveInvoiceDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedCollectiveInvoiceDto"];
+                };
+            };
+        };
+    };
+    CollectiveInvoiceController_changeRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCollectiveRecipientDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

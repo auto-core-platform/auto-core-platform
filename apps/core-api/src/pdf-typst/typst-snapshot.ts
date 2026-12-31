@@ -72,7 +72,7 @@ const blockSchema: z.ZodType<TypstBlock> = z.lazy(() =>
         .array(
           z.strictObject({
             cells: z.array(long).max(10),
-            style: z.enum(['normal', 'muted', 'strong']).optional(),
+            style: z.enum(['normal', 'muted', 'strong', 'group']).optional(),
           }),
         )
         .max(MAX_ROWS),
@@ -241,11 +241,7 @@ function normalizeStrings(
 
 let bundledRanges: [number, number][] | undefined;
 
-/**
- * Throws the renderer's 422 when a string holds a character no bundled font covers. For the
- * moments before text is frozen, so that it never reaches a PDF that can then not be created.
- */
-export function assertPdfRenderableText(value: unknown): void {
+function bundledGlyphRanges(): [number, number][] {
   bundledRanges ??= (
     JSON.parse(
       readFileSync(
@@ -254,7 +250,15 @@ export function assertPdfRenderableText(value: unknown): void {
       ),
     ) as { glyph_ranges: [number, number][] }
   ).glyph_ranges;
-  normalizeStrings(value, bundledRanges);
+  return bundledRanges;
+}
+
+/**
+ * Throws the renderer's 422 when a string holds a character no bundled font covers. For the
+ * moments before text is frozen, so that it never reaches a PDF that can then not be created.
+ */
+export function assertPdfRenderableText(value: unknown): void {
+  normalizeStrings(value, bundledGlyphRanges());
 }
 
 /** Applies the same colour, contrast, band and decorative text rules as the branding settings. */
@@ -374,4 +378,18 @@ export function validateTypstSnapshot(
     invalid('snapshot too large');
   }
   return snapshot;
+}
+
+/**
+ * Throws the renderer's 422 when a document breaks a limit of the template, for example the number
+ * of rows. For the moment before a document is frozen; characters no font covers pass.
+ */
+export function assertPdfRenderableSnapshot(
+  tenantId: string,
+  snapshot: TypstSnapshot,
+): void {
+  validateTypstSnapshot(
+    { tenantId, snapshot, substituteUnsupported: true },
+    bundledGlyphRanges(),
+  );
 }

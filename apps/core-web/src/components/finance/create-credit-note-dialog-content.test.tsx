@@ -575,3 +575,99 @@ describe('CreateCreditNoteDialog line cards on the phone (AUT-2953)', () => {
     expect(screen.getByRole('textbox', { name: 'Nachlass für Bremsbeläge' })).not.toHaveAttribute('aria-invalid', 'true')
   })
 })
+
+describe('CreateCreditNoteDialog cause of a collective invoice (AUT-4541)', () => {
+  const text = deFinance.creditNotes.createDialog
+  const collective = {
+    ...invoice,
+    origin: 'COLLECTIVE_COUNTER',
+    collective_deliveries: [
+      { id: 'd-1', number: 'LS-2026-000001' },
+      { id: 'd-2', number: 'LS-2026-000002' },
+    ],
+    items: [
+      { id: 'item-1', delivery_id: 'd-1', description: 'Ölfilter', unit_price: '50.00', tax_rate: 20 },
+      { id: 'item-2', delivery_id: 'd-2', description: 'Ölfilter', unit_price: '50.00', tax_rate: 20 },
+    ],
+  } as unknown as Invoice
+  const remainingLines = ['item-1', 'item-2'].map((originalItemId) => ({
+    originalItemId, remainingQuantity: '1', remainingNet: '50.00', remainingTax: '10.00', remainingGross: '60.00',
+  }))
+
+  afterEach(() => {
+    cleanup()
+    mocks.creditContext = undefined
+    vi.clearAllMocks()
+  })
+
+  function open(forInvoice: Invoice = collective) {
+    mocks.creditContext = { remainingLines }
+    mocks.mutateAsync.mockResolvedValue({ id: 'cn-1' })
+    renderDialog(forInvoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Falscher Empfänger' } })
+  }
+  const causeField = () => screen.getByRole('combobox', { name: text.cause.label })
+  async function pick(field: HTMLElement, option: string) {
+    fireEvent.click(field)
+    fireEvent.click(await screen.findByRole('option', { name: option }))
+  }
+  const createButton = () => screen.getByRole('button', { name: deFinance.actions.createDraft })
+
+  it('WHEN no cause is chosen THEN Create is disabled and says why', () => {
+    open()
+
+    expect(causeField()).toHaveAttribute('aria-required', 'true')
+    expect(causeField()).toHaveTextContent(text.cause.placeholder)
+    expect(createButton()).toBeDisabled()
+    expect(createButton()).toHaveAccessibleDescription(text.cause.missing)
+  })
+
+  it('WHEN it is a billing error THEN the whole rest is credited and nothing else can be chosen', async () => {
+    open()
+    await pick(causeField(), text.cause.billingError)
+
+    expect(screen.getByText(text.cause.effect)).toBeVisible()
+    expect(screen.getAllByRole('combobox')).toHaveLength(1)
+    expect(screen.getByTestId('credit-note-preview-gross')).toHaveTextContent('120,00')
+    fireEvent.click(createButton())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload).toMatchObject({ mode: 'FULL', billingError: true })
+  })
+
+  it('WHEN a partial credit was chosen before the billing error THEN its lines are gone and the rest is credited', async () => {
+    open()
+    await pick(causeField(), text.cause.goods)
+    await pick(screen.getAllByRole('combobox')[1], text.modePartial)
+    expect(await screen.findAllByRole('textbox', { name: /Ölfilter/ })).toHaveLength(2)
+    await pick(causeField(), text.cause.billingError)
+
+    expect(screen.queryByRole('textbox', { name: /Ölfilter/ })).toBeNull()
+    fireEvent.click(createButton())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    const { payload } = mocks.mutateAsync.mock.calls[0][0]
+    expect(payload).toMatchObject({ mode: 'FULL', billingError: true })
+    expect(payload.lines).toBeUndefined()
+  })
+
+  it('WHEN goods came back THEN each line names its delivery and the credit is no billing error', async () => {
+    open()
+    await pick(causeField(), text.cause.goods)
+    await pick(screen.getAllByRole('combobox')[1], text.modePartial)
+    fireEvent.change(await screen.findByRole('textbox', { name: /LS-2026-000002: Ölfilter/ }), { target: { value: '1' } })
+    fireEvent.click(createButton())
+
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload).toMatchObject({
+      mode: 'PARTIAL', billingError: false, lines: [{ originalItemId: 'item-2', quantity: '1' }],
+    })
+  })
+
+  it('WHEN the invoice is an ordinary one THEN no cause is asked for or sent', async () => {
+    open({ ...collective, origin: null, collective_deliveries: undefined } as unknown as Invoice)
+
+    expect(screen.queryByText(text.cause.label)).toBeNull()
+    fireEvent.click(createButton())
+    await waitFor(() => expect(mocks.mutateAsync).toHaveBeenCalled())
+    expect(mocks.mutateAsync.mock.calls[0][0].payload).not.toHaveProperty('billingError')
+  })
+})

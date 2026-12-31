@@ -153,7 +153,7 @@ Good to know:
 
 - The payer comes from `bill_to_external_id`. When it is empty, ACP takes the payer as for a new order (AUT-4623): the bill-to or leasing party of the vehicle, else the default payer of the customer. The orders preview names that payer (`IMPORT_ORDER_PAYER_INFERRED`). The lines must name the same payer as the order, so when the old system billed someone else, name them in `bill_to_external_id` before applying (the ordering customer too). After apply, change the payer on the order.
 - Shop supplies are added on the invoice when they are switched on for the company. If the old order already has such a line, remove one of them, or the customer pays twice.
-- There is no undo. Cancel a wrong order in ACP; to import it again, run the orders job with `open_order_reimport_cancelled`.
+- There is no undo. Cancel a wrong order in ACP; to import it again, run the orders job with `open_order_reimport_cancelled`. For parts issued before the cutover that are still in the car, choose "Kommt nicht zurück" in the cancel dialog.
 - A part issued before the cutover goes back to stock with "Entnahme zurücknehmen" and a bin.
 
 The import never writes stock movements, invoices, approvals or notifications.

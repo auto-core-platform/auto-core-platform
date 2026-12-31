@@ -38,7 +38,7 @@ function useDue(invoice: Invoice, gross: DocumentTotalLine): DocumentTotalsBarPr
 }
 
 /** The amounts of the bar. A margin-scheme invoice knows only its gross amount. */
-export function useInvoiceTotals(invoice: Invoice): Omit<DocumentTotalsBarProps, 'primaryAction'> {
+export function useInvoiceTotals(invoice: Invoice): Omit<DocumentTotalsBarProps, 'primaryAction'> & Required<Pick<DocumentTotalsBarProps, 'net'>> {
   const { t } = useTranslation('sales')
   const vat = useVatLines(invoice)
   const gross = line('gross', t('invoices.detail.totals.total'), toNumber(invoice.total_gross))

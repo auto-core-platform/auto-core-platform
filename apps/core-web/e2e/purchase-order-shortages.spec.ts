@@ -38,6 +38,7 @@ const shortage = {
   vehicleMake: 'VW',
   vehicleMakeBrandId: 7,
   plate: 'W-7741UA',
+  customerName: 'Erika Musterfrau',
   scheduledStartAt: '2026-12-09T08:00:00.000Z',
   catalogItemId: 'cat-1',
   suggestedUnitCost: '42.50',
@@ -125,6 +126,17 @@ async function pickVendor(page: Page) {
   await page.getByRole('option', { name: 'Teile Nord' }).click()
 }
 
+const lineBox = (page: Page) => page.getByTestId('shortage-row').getByRole('checkbox')
+/** The checkbox in the header of the only card. */
+const groupBox = (page: Page) => page.getByRole('checkbox', { name: /^Alle Positionen von / })
+
+/** Opened from the menu nothing is ticked (AUT-4406): one click ticks every line of the only card. */
+async function tickAll(page: Page) {
+  await expect(groupBox(page)).not.toBeChecked()
+  await groupBox(page).click()
+  await expect(groupBox(page)).toBeChecked()
+}
+
 test.describe('AUT-1575: order missing parts of workshop orders', () => {
   test('orders a shortage in few clicks, the line shows the job and the receipt names the tote', async ({ page }, testInfo) => {
     const errors = trackErrors(page)
@@ -151,6 +163,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
 
     // The list opens by vendor: the only fitting vendor is already proposed.
     await expect(page.getByRole('heading', { name: 'Teile Nord' })).toBeVisible()
+    await tickAll(page)
     await page.getByRole('button', { name: text.order }).click()
 
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
@@ -290,8 +303,9 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     const group = page.getByTestId('shortage-group')
     await expect(group).toContainText('Renault')
     await expect(group).not.toContainText('unbekannt')
-    await expect(page.getByRole('checkbox')).toBeEnabled()
+    await expect(lineBox(page)).toBeEnabled()
     await pickVendor(page)
+    await tickAll(page)
     await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
     await testInfo.attach('shortages-no-brand-orderable-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
@@ -347,6 +361,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('shortages-disabled-reason-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await pickVendor(page)
+    await tickAll(page)
     await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
     await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
     expect(errors).toEqual([])
@@ -364,6 +379,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await page.setViewportSize(size)
       await page.goto('/purchase-orders/shortages')
       await pickVendor(page)
+      await tickAll(page)
       const field = page.getByRole('textbox', { name: 'Stückkosten AF-1030-AUD' })
       const other = page.getByRole('textbox', { name: 'Stückkosten BP-1' })
       const order = page.getByRole('button', { name: text.order })
@@ -439,7 +455,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.goto(MAKE_VIEW)
     await expect(page.getByTestId('shortage-row')).toBeVisible()
     await expectNoPageScroll(page)
-    for (const target of [page.getByRole('checkbox'), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
+    for (const target of [groupBox(page), lineBox(page), page.getByRole('button', { name: text.order }), page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })]) {
       await expect.poll(heightOf(target)).toBeGreaterThanOrEqual(44)
     }
     await testInfo.attach('shortages-list-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -461,6 +477,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await testInfo.attach(`shortages-order-no-vendor-reason-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
       await pickVendor(page)
+      await tickAll(page)
       await expect(order).toBeEnabled()
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await testInfo.attach(`shortages-order-vendor-chosen-no-reason-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -474,6 +491,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toBeVisible()
     await pickVendor(page)
+    await tickAll(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('abc')
     await expect(page.getByRole('button', { name: text.order })).toBeDisabled()
     await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.cost)
@@ -484,6 +502,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto(MAKE_VIEW)
     await pickVendor(page)
+    await tickAll(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('1.234,50')
     await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
     await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
@@ -518,7 +537,8 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
         await route.fulfill(json({ id: 'res-1' }, 201))
       })
       await page.setViewportSize(size)
-      await page.goto(MAKE_VIEW)
+      // Opened from the order, its lines are preselected (AUT-4406), except the covered one.
+      await page.goto(`${MAKE_VIEW}&order=wo-3`)
 
       const stocked = page.getByTestId('shortage-row').filter({ hasText: 'SP-1029-VOL' })
       const ordered = page.getByTestId('shortage-row').filter({ hasText: 'AF-1030-AUD' })
@@ -604,6 +624,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await expect(page.getByRole('option', { name: 'Bosch Dienst' })).toBeVisible()
     await testInfo.attach('shortages-skoda-bosch-vendor-offered-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await page.getByRole('option', { name: 'Bosch Dienst' }).click()
+    await tickAll(page)
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
     await expect(page.getByText('Bosch Dienst').first()).toBeVisible()
@@ -634,6 +655,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.goto(MAKE_VIEW)
     await page.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
     await page.getByRole('option', { name: 'Skoda Parts Direct' }).click()
+    await tickAll(page)
     await page.getByRole('button', { name: text.order }).click()
 
     const dialog = page.getByRole('alertdialog')
@@ -653,6 +675,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await page.setViewportSize(size)
       await page.goto(MAKE_VIEW)
       const hint = page.getByTestId('no-vendor-hint')
+      await tickAll(page)
       await expect(hint).toContainText('SP-1029-VOL (Volkswagen)')
       await expect(hint).not.toContainText('BP-1020-BOS')
       await expect(page.getByTestId('disabled-reason')).toHaveText(text.reason.vendor)
@@ -694,6 +717,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto(MAKE_VIEW)
     await pickVendor(page)
+    await tickAll(page)
     await page.getByRole('button', { name: text.order }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
     await expect(page).toHaveURL(/\/purchase-orders\/shortages\?view=make$/)
@@ -716,6 +740,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await page.setViewportSize(DESKTOP)
     await page.goto(MAKE_VIEW)
     await pickVendor(page)
+    await tickAll(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('99999')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page.locator('[data-sonner-toast][data-mounted="true"]').first()).toBeVisible()
@@ -733,6 +758,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
     await testInfo.attach('shortages-new-session-row-listed-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await pickVendor(page)
+    await tickAll(page)
     await page.getByLabel(DE_FINANCE.columns.unitCost).fill('45')
     await page.getByRole('button', { name: text.order }).click()
     await expect(page).toHaveURL(/\/purchase-orders\/po-shortage$/)
@@ -741,7 +767,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
   })
 
   for (const { width, size } of [{ width: 375, size: PHONE }, { width: 1280, size: DESKTOP }]) {
-    test(`WHEN one vendor fits THEN it is preselected and one click orders (de-${width}, AUT-2782)`, async ({ page }, testInfo) => {
+    test(`WHEN one vendor fits THEN it is preselected and the ticked line is ordered (de-${width}, AUT-2782)`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const posts: unknown[] = []
       await mockQueue(page, [shortage], [vendor])
@@ -756,6 +782,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await page.goto('/purchase-orders/shortages')
 
       await expect(page.getByRole('combobox', { name: DE_FINANCE.columns.vendor })).toHaveText('Teile Nord')
+      await tickAll(page)
       await expect(page.getByTestId('disabled-reason')).toHaveCount(0)
       await expectNoPageScroll(page)
       await testInfo.attach(`shortages-single-vendor-preselected-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -817,6 +844,7 @@ test.describe('AUT-1575: order missing parts of workshop orders', () => {
       await testInfo.attach(`shortages-vendor-101-found-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
       await page.getByRole('option', { name: 'Lieferant 101' }).click()
       await expect(picker).toHaveText('Lieferant 101')
+      await tickAll(page)
       await expect(page.getByRole('button', { name: text.order })).toBeEnabled()
       expect(errors).toEqual([])
     })
@@ -945,7 +973,9 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
     test('one click opens the prefilled request, and the line then lists the open transfer', async ({ page }, testInfo) => {
       const errors = trackErrors(page)
       const { posted, neededBy } = await mockTransferQueue(page)
-      await page.goto(MAKE_VIEW)
+      // Opened from the order: its line starts ticked and is unticked once the transfer covers it.
+      await page.goto(`${MAKE_VIEW}&order=wo-3`)
+      await expect(page.getByRole('checkbox', { name: /BP-1/ })).toBeChecked()
 
       await expect(page.getByTestId('shortage-other-site')).toContainText('Wien: 5 frei')
       if (label === '375') {
@@ -966,7 +996,7 @@ for (const [label, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
       await testInfo.attach(`shortage-transfer-prefilled-de-${label}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await submitButton(page).click()
-      await expect(page).toHaveURL(/\/purchase-orders\/shortages\?view=make$/)
+      await expect(page).toHaveURL(/\/purchase-orders\/shortages\?view=make&order=wo-3$/)
       const transfer = page.getByTestId('shortage-transfer')
       await expect(transfer).toContainText('2 angefragt aus Wien · TR-2026-0031')
       await expect(transfer.getByRole('link', { name: 'TR-2026-0031' })).toHaveAttribute('href', '/stock-transfers/transfer-31')
@@ -1074,6 +1104,7 @@ test.describe('AUT-3545: refused and empty states', () => {
         await window.goto(MAKE_VIEW)
         await expect(window.getByTestId('shortage-row')).toHaveCount(2)
         await pickVendor(window)
+        await tickAll(window)
       }
 
       await page.getByRole('checkbox', { name: /AF-1030-AUD/ }).click()
@@ -1200,6 +1231,7 @@ for (const [width, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
       }
       await testInfo.attach(`shortages-by-vendor-bundled-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
+      await tickAll(page)
       await page.getByRole('button', { name: text.order }).click()
       await expect(page).toHaveURL(/\/purchase-orders\/po-bundle$/)
       // Phone renders line cards, desktop a table; only the visible one counts.
@@ -1219,6 +1251,7 @@ for (const [width, viewport] of [['1280', DESKTOP], ['375', PHONE]] as const) {
 
       await page.getByRole('combobox', { name: text.draftLabel }).click()
       await page.getByRole('option', { name: 'PO-2026-0050 ergänzen' }).click()
+      await tickAll(page)
       await expect(page.getByRole('button', { name: text.appendDraft })).toBeEnabled()
       await expectNoPageScroll(page)
       await testInfo.attach(`shortages-draft-offered-de-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
@@ -1246,6 +1279,7 @@ test('AUT-2781: a draft sent in the meantime is refused and the lines stay', asy
   await page.goto('/purchase-orders/shortages')
   await page.getByRole('combobox', { name: text.draftLabel }).click()
   await page.getByRole('option', { name: 'PO-2026-0050 ergänzen' }).click()
+  await tickAll(page)
   await page.getByRole('button', { name: text.appendDraft }).click()
   await expect(page.locator('[data-sonner-toast][data-type="error"]')).toBeVisible()
   await expect(page.getByTestId('shortage-row')).toHaveCount(3)
@@ -1406,6 +1440,28 @@ test('AUT-3293: WHEN a sent job line is cancelled from the order THEN the reason
   await dialog.getByRole('button', { name: DE_FINANCE.partCancellation.send }).click()
   await expect(dialog).toBeHidden()
   expect(posts).toEqual([{ channel: 'EMAIL', language: 'de', reason: 'Kunde verzichtet', recipientEmail: 'teile@nord.example' }])
+  expect(errors).toEqual([])
+})
+
+test('AUT-4406: WHEN the page is opened from an order THEN only its lines are listed and ticked, and the button counts them (de-375)', async ({ page }, testInfo) => {
+  const errors = trackErrors(page)
+  const second = { ...shortage, workshopTaskLineItemId: 'line-2', itemNo: 'OF-1', description: 'Ölfilter' }
+  const otherOrder = { ...shortage, workshopOrderId: 'wo-8', workshopOrderNumber: 'WO-2026-0008', workshopTaskLineItemId: 'line-8', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
+  await mockQueue(page, [shortage, second, otherOrder], [vendor])
+  await page.setViewportSize(PHONE)
+  await page.goto('/purchase-orders/shortages?order=wo-3')
+
+  const main = page.getByRole('main')
+  await expect(main.getByText('Nur Auftrag WO-2026-0003')).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Alle Aufträge' })).toBeVisible()
+  await expect(main.getByRole('searchbox', { name: 'Teilebedarf durchsuchen' })).toBeVisible()
+  await expect(page.getByTestId('shortage-row')).toHaveCount(2)
+  await expect(page.getByRole('checkbox', { name: /BP-1/ })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /OF-1/ })).toBeChecked()
+  await expect(groupBox(page)).toBeChecked()
+  await expect(page.getByRole('button', { name: 'Bestellen (2)' })).toBeEnabled()
+  await expectNoPageScroll(page)
+  await testInfo.attach('parts-demand-order-filter-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   expect(errors).toEqual([])
 })
 

@@ -25,6 +25,7 @@ import { Label } from '@/components/ui/label'
 import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
 import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
 import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
+import { isCollectiveInvoice } from '@/features/actions/invoice-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { guardDateSave } from '@/components/ui/date-guard'
@@ -120,20 +121,21 @@ function CreateDraftFooter({
   pending,
   invalid,
   creditContext,
-  discountReason,
+  formReason,
   onCancel,
   onCreate,
 }: {
   pending: boolean
   invalid: boolean
-  discountReason: string | null
+  /** What the fields still need before the draft can be created. */
+  formReason: string | null
   creditContext: { coverageStatus?: string } | undefined
   onCancel: () => void
   onCreate: () => void
 }) {
   const { t } = useTranslation('finance')
   const nothingLeft = useNothingLeftToCredit(creditContext)
-  const reason = nothingLeft.reason ?? discountReason
+  const reason = nothingLeft.reason ?? formReason
   return (
     <>
       <DialogFooter>
@@ -170,7 +172,7 @@ export function CreateCreditNoteDialog({
   const { data: creditContext, isLoading: isCreditContextLoading } =
     useInvoiceCreditContext(open ? invoice.id : '')
   const credit = useCreditDate(open, invoice.date.slice(0, 10), siteTimezone)
-  const form = useCreditLinesForm(invoice, open, creditContext)
+  const form = useCreditLinesForm(invoice, open, creditContext, isCollectiveInvoice(invoice))
 
   const handleCreate = async () => {
     if (credit.invalid) return
@@ -236,7 +238,7 @@ export function CreateCreditNoteDialog({
             pending={createMutation.isPending}
             invalid={credit.invalid}
             creditContext={creditContext}
-            discountReason={form.amount.blockReason}
+            formReason={form.causeMissing ? t('creditNotes.createDialog.cause.missing') : form.amount.blockReason}
             onCancel={() => onOpenChange(false)}
             onCreate={guardDateSave(handleCreate)}
           />

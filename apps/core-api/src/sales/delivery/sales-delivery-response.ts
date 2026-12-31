@@ -6,10 +6,12 @@ import {
 import type { SalesDeliveryDetailDto } from './dto/sales-delivery-detail.dto.js';
 import type { SalesDeliveryResponseDto } from './dto/sales-delivery-response.dto.js';
 import {
+  CREDITED_GOODS_SELECT,
   OPEN_DELIVERY_LINE_SELECT,
   openNetOf,
   openQuantityOf,
   openTotals,
+  returnedQuantityOf,
 } from './sales-delivery-open.js';
 
 /** What `toSalesDeliveryResponse` needs. */
@@ -43,6 +45,15 @@ export const SALES_DELIVERY_DETAIL_SELECT = {
           reason: true,
         },
       },
+      // At most one is not released: a line is billed once until a credit note releases it.
+      invoice_links: {
+        select: {
+          ...CREDITED_GOODS_SELECT,
+          released_by_credit_note_id: true,
+          createdAt: true,
+          invoice: { select: { id: true, invoice_number: true } },
+        },
+      },
     },
   },
 } satisfies Prisma.SalesDeliverySelect;
@@ -64,6 +75,21 @@ export function toSalesDeliveryResponse(
     delivery_date: dayOf(delivery.delivery_date),
     picked_up_by: delivery.picked_up_by,
   };
+}
+
+/** The invoice that bills the delivery now; the newest, when a billing error left a credited line on the old one. */
+function currentInvoiceOf(
+  lines: SalesDeliveryDetail['lines'],
+  orderStatus: SalesOrderStatus,
+): SalesDeliveryDetailDto['invoice'] {
+  if (orderStatus === SalesOrderStatus.DELIVERED) return null;
+  const [newest] = lines
+    .flatMap((line) => line.invoice_links)
+    .filter((link) => link.released_by_credit_note_id === null)
+    .sort(
+      (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+    );
+  return newest?.invoice ?? null;
 }
 
 /** AUT-4534: the delivery with what came back and what is still open for billing. */
@@ -92,7 +118,7 @@ export function toSalesDeliveryDetail(
         part_number: line.part_number,
         unit: line.unit,
         quantity: line.quantity.toString(),
-        returned_quantity: line.quantity.sub(open).toString(),
+        returned_quantity: returnedQuantityOf(line).toString(),
         open_quantity: open.toString(),
         open_net: openNetOf(line).toFixed(2),
         books_stock: line.catalog_item_id !== null,
@@ -107,6 +133,7 @@ export function toSalesDeliveryDetail(
     })),
     open_net: totals.net.toFixed(2),
     open_gross: totals.gross.toFixed(2),
+    invoice: currentInvoiceOf(delivery.lines, orderStatus),
     return_offered:
       orderStatus === SalesOrderStatus.DELIVERED &&
       delivery.lines.some((line) => openQuantityOf(line).gt(0)),

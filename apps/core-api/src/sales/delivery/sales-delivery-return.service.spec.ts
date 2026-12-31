@@ -51,6 +51,7 @@ const delivery = {
         returnRow('return-1', '2026-07-05T08:00:00.000Z'),
         returnRow('return-2', '2026-07-05T09:00:00.000Z'),
       ],
+      invoice_links: [] as object[],
     },
   ],
 };
@@ -140,8 +141,48 @@ describe('SalesDeliveryReturnService (AUT-4534)', () => {
       })),
       open_net: '25.00',
       open_gross: '30.00',
+      invoice: null,
       return_offered: true,
     });
+  });
+
+  it('names the collective invoice of the delivery (AUT-4537)', async () => {
+    const { prisma, giveBack } = setup();
+    const [line] = delivery.lines;
+    const link = (number: number, day: number, releasedBy: string | null) => ({
+      invoice: { id: `invoice-${number}`, invoice_number: `R-${number}` },
+      createdAt: new Date(Date.UTC(2026, 7, day)),
+      released_by_credit_note_id: releasedBy,
+      invoice_item: { credit_note_items: [{ quantity: d(1) }] },
+    });
+    const billed = {
+      ...delivery,
+      sales_order: { status: 'INVOICED' },
+      lines: [
+        // Credited in full on the first invoice, so it stayed there after the billing error.
+        { ...line, id: 'line-2', invoice_links: [link(1, 1, null)] },
+        {
+          ...line,
+          invoice_links: [link(1, 1, 'credit-note-1'), link(2, 5, null)],
+        },
+      ],
+    };
+    prisma.salesDelivery.findFirst.mockResolvedValue(billed);
+
+    await expect(giveBack()).resolves.toMatchObject({
+      invoice: { id: 'invoice-2', invoice_number: 'R-2' },
+      // Credited goods are no return before billing.
+      lines: [
+        { returned_quantity: '2', open_quantity: '1' },
+        { returned_quantity: '2', open_quantity: '0' },
+      ],
+    });
+
+    prisma.salesDelivery.findFirst.mockResolvedValue({
+      ...billed,
+      sales_order: { status: 'DELIVERED' },
+    });
+    await expect(giveBack()).resolves.toMatchObject({ invoice: null });
   });
 
   it.each([

@@ -466,7 +466,8 @@
       "finalizeDialog": {
         "title": "Gutschrift abschließen?",
         "description": "Dies vergibt eine permanente Gutschrift-Nummer und friert den Stand der Korrektur ein. Es erfolgt kein Lager-Rücklauf und keine Erstattung. Die Ursprungsrechnung bleibt unverändert.",
-        "confirm": "Gutschrift abschließen"
+        "confirm": "Gutschrift abschließen",
+        "billingError": "Danach sind die Lieferungen wieder abrechenbar. Die Ware bleibt beim Kunden."
       },
       "voidDialog": {
         "title": "Gutschrift-Entwurf ungültig stellen?",
@@ -491,6 +492,31 @@
         "finalize": "Gutschrift abschließen",
         "void": "Entwurf ungültig stellen",
         "downloadPdf": "PDF herunterladen"
+      },
+      "cause": "Ursache",
+      "causeBillingError": "Abrechnungsfehler",
+      "releasedDeliveries": {
+        "title": "Wieder abzurechnen",
+        "openNet": "Offen netto {{amount}}",
+        "recipient": "Empfänger: {{name}}",
+        "billedWith": "Neue Rechnung",
+        "toCollective": "Zur Sammelrechnung"
+      },
+      "changeRecipient": {
+        "action": "Rechnungsempfänger ändern",
+        "current": "Bisher: {{name}}",
+        "label": "Neuer Rechnungsempfänger",
+        "none": "Kunden wählen",
+        "search": "Kunden suchen…",
+        "loading": "Lädt…",
+        "empty": "Kein Kunde gefunden.",
+        "clear": "Auswahl entfernen",
+        "missing": "Bitte einen Kunden wählen.",
+        "infoLabel": "Folgen der Änderung",
+        "infoText": "Gilt für alle Lieferungen dieser Gutschrift, die noch nicht neu abgerechnet sind. Auch in ihren Aufträgen steht danach der neue Rechnungsempfänger.",
+        "submit": "Ändern",
+        "done": "Rechnungsempfänger geändert",
+        "failed": "Rechnungsempfänger nicht geändert"
       }
     },
     "createDialog": {
@@ -546,7 +572,17 @@
       "discountInexact": "Exakt nicht möglich: {{amount}} brutto",
       "discountPending": "Nachlass wird verteilt …",
       "discountBlocked": "Bitte Nachlass gesamt korrigieren",
-      "returnQuantity": "Menge zurück"
+      "returnQuantity": "Menge zurück",
+      "cause": {
+        "label": "Was ist passiert?",
+        "placeholder": "Bitte wählen",
+        "goods": "Ware zurück oder Nachlass",
+        "billingError": "Abrechnungsfehler, Ware bleibt beim Kunden",
+        "missing": "Bitte wählen, was passiert ist.",
+        "effect": "Der ganze Rest wird gutgeschrieben. Danach sind die Lieferungen wieder abrechenbar.",
+        "infoLabel": "Unterschied der beiden Fälle",
+        "infoText": "Ware zurück oder Nachlass: Die gutgeschriebene Ware wird nicht noch einmal abgerechnet. Abrechnungsfehler: Die Rechnung war falsch, zum Beispiel der Empfänger. Nach der Gutschrift stellen Sie für dieselben Lieferungen eine neue Rechnung aus."
+      }
     },
     "validation": {
       "invalidQuantity": "Geben Sie eine gültige Menge größer als null ein.",
@@ -590,7 +626,8 @@
       "toast": {
         "done": "Gutschrift storniert",
         "failed": "Gutschrift konnte nicht storniert werden"
-      }
+      },
+      "deliveriesWarning": "Die Lieferungen gehören dann wieder zur alten Rechnung."
     },
     "requests": {
       "cardTitle": "Gutschrift-Anforderungen",
@@ -618,7 +655,8 @@
         "title": "Anfordern zu {{invoiceNumber}}",
         "submit": "Anfordern",
         "created": "Gutschrift angefordert",
-        "failed": "Anforderung fehlgeschlagen"
+        "failed": "Anforderung fehlgeschlagen",
+        "billingErrorNote": "Rechnung falsch? Bitte die Buchhaltung informieren."
       },
       "rejectDialog": {
         "title": "Anforderung ablehnen",
@@ -3010,6 +3048,7 @@
     "noPlate": "ohne Kennzeichen",
     "appointment": "Termin {{date}}",
     "selectLine": "{{item}} auswählen",
+    "selectGroup": "Alle Positionen von {{group}} auswählen",
     "missing": "Fehlt: {{quantity}}",
     "stockFree": "Frei {{quantity}}",
     "stockOrdered": "Bestellt {{quantity}}",
@@ -3032,7 +3071,8 @@
     "reason": {
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
-      "lines": "Position wählen"
+      "lines": "Position wählen",
+      "sending": "Bestellung wird gesendet"
     },
     "groupBy": "Gruppierung",
     "byVendor": "Nach Lieferant",
@@ -3042,6 +3082,7 @@
     "draftNew": "Neue Bestellung",
     "draftAppend": "{{orderNumber}} ergänzen",
     "appendDraft": "Entwurf ergänzen",
+    "withCount": "{{label}} ({{lines}})",
     "appended": "Bestellung {{orderNumber}} ergänzt",
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
@@ -3071,7 +3112,16 @@
       "quantityLine": "Menge {{item}}",
       "quantityReason": "Menge eingeben"
     },
-    "notFound": "Nicht gefunden in {{bin}}"
+    "notFound": "Nicht gefunden in {{bin}}",
+    "filter": {
+      "search": "Teilebedarf durchsuchen",
+      "searchPlaceholder": "Auftrag, Kunde, Kennzeichen, Teil",
+      "onlyOrder": "Nur Auftrag {{number}}",
+      "onlyThisOrder": "Nur dieser Auftrag",
+      "allOrders": "Alle Aufträge",
+      "noMatch": "Keine Treffer.",
+      "orderEmpty": "Für diesen Auftrag fehlt kein Teil."
+    }
   },
   "vendorCredit": {
     "title": "Gutschriften",
@@ -3697,6 +3747,8 @@
       "selectCustomer": "Alle Rechnungen von {{name}} auswählen",
       "selectInvoice": "Rechnung {{number}} auswählen",
       "sum": "Offen {{open}} · Spesen {{fee}}",
+      "feeWithheld_one": "{{count}} Rechnung ohne Spesen: Kunde noch nicht in Verzug",
+      "feeWithheld_other": "{{count}} Rechnungen ohne Spesen: Kunde noch nicht in Verzug",
       "hasCredit": "Kunde hat Guthaben",
       "position": "fällig {{due}} · {{days}} Tage überfällig · Stufe {{level}}",
       "termMissing_one": "{{count}} Rechnung ohne Zahlungsziel fehlt im Vorschlag.",

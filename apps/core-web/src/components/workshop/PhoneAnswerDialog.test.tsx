@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { WorkshopOrder } from '@/api/types'
@@ -98,9 +99,11 @@ afterEach(() => {
 async function openDialog(order: WorkshopOrder = ORDER) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   render(
-    <QueryClientProvider client={client}>
-      <OpenFindingsBanner order={order} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <OpenFindingsBanner order={order} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   fireEvent.click(await screen.findByTestId('finding-phone-p1'))
   await screen.findByTestId('phone-answer-totals')
@@ -230,9 +233,11 @@ describe('PhoneAnswerDialog', () => {
     previewResponse = () => refused(422, { code: 'ESTIMATE_CUSTOMER_INCOMPLETE' })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={client}>
-        <OpenFindingsBanner order={ORDER} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <OpenFindingsBanner order={ORDER} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     fireEvent.click(await screen.findByTestId('finding-phone-p1'))
     expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement()
@@ -243,9 +248,11 @@ describe('PhoneAnswerDialog', () => {
     mocks.role = 'TECH'
     const client = new QueryClient()
     render(
-      <QueryClientProvider client={client}>
-        <OpenFindingsBanner order={ORDER} />
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <OpenFindingsBanner order={ORDER} />
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
     await screen.findByTestId('open-finding-p1')
     expect(screen.queryByRole('button', { name: openCopy })).not.toBeInTheDocument()

@@ -58,6 +58,7 @@ export const APP_ROUTE_PATHS = {
   purchaseBillDetail: '/purchase-bills/:id',
   salesInvoices: '/sales/invoices',
   salesInvoiceNew: '/sales/invoices/new',
+  salesInvoiceCollective: '/sales/invoices/collective',
   salesInvoiceEdit: '/sales/invoices/:id/edit',
   salesInvoiceDetail: '/sales/invoices/:id',
   financeInvoices: '/finance/invoices',
@@ -68,6 +69,7 @@ export const APP_ROUTE_PATHS = {
   legacyOpenItems: '/finance/legacy-open-items',
   receivables: '/finance/receivables',
   dunning: '/finance/dunning',
+  collectiveInvoices: '/finance/collective-invoices',
   revenue: '/finance/revenue',
   grossProfit: '/finance/gross-profit',
   paymentJournal: '/finance/payment-journal',
@@ -106,6 +108,11 @@ export const APP_ROUTE_PATHS = {
   tyreStorageDetail: '/workshop/tyre-storage/:id',
   agentSupervision: '/agent/supervision',
 } as const
+
+/** The parts demand with only the missing parts of this workshop order (AUT-4406). */
+export function partsDemandForOrderPath(orderId: string): string {
+  return `${APP_ROUTE_PATHS.purchaseOrderShortages}?order=${encodeURIComponent(orderId)}`
+}
 
 /** Redirect only. Kept out of {@link APP_ROUTE_PATHS} so the a11y route guard does not treat it as a page. */
 export const INVENTORY_ITEM_ALIAS_PATH = '/inventory/:itemId' as const

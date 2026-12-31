@@ -3,10 +3,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CreditNoteStatus, Prisma } from '@prisma/client';
-import type {
-  InvoiceSnapshotV2,
-  InvoiceSnapshotV2TaxBucket,
-} from '../invoices/invoice-snapshot-v2.js';
+import type { InvoiceSnapshotV2TaxBucket } from '../invoices/invoice-snapshot-v2.js';
+import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
 
 const ZERO = new Prisma.Decimal(0);
 const rateKey = (rate: string) => new Prisma.Decimal(rate).toFixed(2);
@@ -51,7 +49,7 @@ function bucketWithinLimit(
  * rate that is left out would otherwise slip through the per-rate check).
  */
 export function assertCreditWithinInvoiceTotals(input: {
-  originalSnapshot: InvoiceSnapshotV2;
+  originalSnapshot: IssuedInvoiceSnapshot;
   taxBreakdown: readonly InvoiceSnapshotV2TaxBucket[];
   priorCreditTaxBuckets: readonly InvoiceSnapshotV2TaxBucket[];
   totals?: { net: Prisma.Decimal; gross: Prisma.Decimal };
@@ -133,7 +131,7 @@ export async function assertCreditLeavesWriteOff(
 
 /** AUT-3338: the down payments covered the whole invoice, so nothing is left to pay on it. */
 export function isFullyPrepaid(
-  snapshot: Pick<InvoiceSnapshotV2, 'down_payments' | 'total_gross'>,
+  snapshot: Pick<IssuedInvoiceSnapshot, 'down_payments' | 'total_gross'>,
 ): boolean {
   return (
     !!snapshot.down_payments?.length &&

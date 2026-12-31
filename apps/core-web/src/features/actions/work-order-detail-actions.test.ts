@@ -60,6 +60,12 @@ describe('work order detail registry actions', () => {
         ENTITY_ACTION_IDS.workOrderReopenTask,
       ],
     ],
+    [
+      'a cancelled order (AUT-4826)',
+      order({ status: 'CANCELLED' }),
+      [],
+      [ENTITY_ACTION_IDS.workOrderCheckout, ENTITY_ACTION_IDS.workOrderAddTask, ENTITY_ACTION_IDS.workOrderDeleteTask],
+    ],
   ])('offers the page workflow buttons for %s', (_case, record, offered, withheld) => {
     const ids = visibleIds('SALES', record)
     for (const id of offered) expect(ids).toContain(id)

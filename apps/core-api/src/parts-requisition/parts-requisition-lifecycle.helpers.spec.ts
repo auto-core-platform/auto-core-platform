@@ -272,6 +272,7 @@ describe('parts-requisition-lifecycle.helpers', () => {
         vehicleMake: 'BMW',
         vehicleMakeBrandId: 10,
         plate: 'W-7741UA',
+        customerName: null,
         scheduledStartAt: new Date('2026-12-09T08:00:00.000Z'),
         catalogItemId: 'cat-1',
         suggestedUnitCost: '3.5',
@@ -289,6 +290,64 @@ describe('parts-requisition-lifecycle.helpers', () => {
         catalogItemBrandId: 7,
         catalogItemBrandName: 'Bosch',
       });
+    });
+
+    it.each([
+      {
+        name: 'a person',
+        customer: {
+          type: 'PRIVATE',
+          first_name: 'Eva',
+          last_name: 'Berger',
+          company_name: null,
+        },
+        expected: 'Eva Berger',
+      },
+      {
+        name: 'a company with its contact',
+        customer: {
+          type: 'COMPANY',
+          first_name: 'Eva',
+          last_name: 'Berger',
+          company_name: 'Berger Transporte GmbH',
+        },
+        expected: 'Berger Transporte GmbH (Eva Berger)',
+      },
+      { name: 'no customer', customer: null, expected: null },
+      {
+        name: 'a customer without a name',
+        customer: {
+          type: 'PRIVATE',
+          first_name: '',
+          last_name: '',
+          company_name: null,
+        },
+        expected: null,
+      },
+    ])('names the customer of the order: $name', ({ customer, expected }) => {
+      const result = toShortageResponse({
+        id: 'line-3',
+        workshop_task_id: 'task-3',
+        item_no: 'PART-300',
+        description: 'Brake pad',
+        quantity: new Prisma.Decimal(1),
+        catalog_item_id: null,
+        catalog_item: null,
+        parts_reservations: [],
+        workshop_task: {
+          id: 'task-3',
+          workshop_order: {
+            id: 'order-3',
+            order_number: 'WO-003',
+            site_id: siteId,
+            scheduled_start_at: null,
+            vehicle: { make: 'BMW', make_brand_id: 10, plate: null },
+            customer,
+          },
+        },
+      });
+
+      expect(result?.customerName).toBe(expected);
     });
 
     it('returns null when there is no shortage', () => {

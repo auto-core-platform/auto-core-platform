@@ -41,6 +41,7 @@ vi.mock('./lazy-app-pages', async (importOriginal) => {
   return {
     ...actual,
     BankReconciliationPage: () => <div>BankReconciliationPage</div>,
+    CollectiveInvoiceOverviewPage: () => <div>CollectiveInvoiceOverviewPage</div>,
     PickerlDueList: () => <div>PickerlDueList</div>,
     NotFoundPage: () => <div>Seite nicht gefunden</div>,
   }
@@ -118,6 +119,19 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
 
     expect(screen.getByText(deCommon.pageLoader.loading)).toBeInTheDocument()
     expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
+  })
+
+  it('opens /finance/collective-invoices with the flag off, but not without the permission', () => {
+    mocks.sessionQuery = { data: { counterCollectiveBillingEnabled: false }, isPending: false, isLoading: false }
+    mocks.role = 'ACCOUNTING'
+    renderRoute('/finance/collective-invoices')
+    expect(screen.getByText('CollectiveInvoiceOverviewPage')).toBeInTheDocument()
+
+    cleanup()
+    mocks.role = 'SALES'
+    renderRoute('/finance/collective-invoices')
+    expect(screen.getByText(deCommon.access.none)).toBeInTheDocument()
+    expect(screen.queryByText('CollectiveInvoiceOverviewPage')).not.toBeInTheDocument()
   })
 
   it('shows loading state on /vehicles/pickerl-due while session is pending, never 404', () => {

@@ -1463,6 +1463,43 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   });
 
+  describe("CANCELLED (locked) mode (AUT-4826)", () => {
+    const withIssuedPart = (status: "IN_PROGRESS" | "CANCELLED") => ({
+      ...baseOrder,
+      status,
+      tasks: baseOrder.tasks.map((task) => ({
+        ...task,
+        lineItems: task.lineItems.map((line) =>
+          line.id === "line-1" ? { ...line, partExecutionStatus: "CONSUMED", consumedQty: 1 } : line,
+        ),
+      })),
+    });
+
+    it("offers no new task, no other task status, no billing and no amount to pay", () => {
+      setupDefaultMocks(withIssuedPart("CANCELLED"));
+      renderComponent();
+
+      expect(screen.getByRole("table", { name: taskListCopy.tableLabel })).toBeInTheDocument();
+      expect(screen.queryByPlaceholderText(taskListCopy.newTaskPlaceholder)).not.toBeInTheDocument();
+      expect(screen.queryByTestId("task-status-picker-task-1")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: checkoutCopy.primaryAction })).not.toBeInTheDocument();
+      expect(screen.queryByTestId("checkout-gross")).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["IN_PROGRESS", 1],
+      ["CANCELLED", 0],
+    ] as const)("WHEN the order is %s THEN undoing an issue is offered %i times", (status, offered) => {
+      setupDefaultMocks(withIssuedPart(status));
+      const { container } = renderComponent();
+      fireEvent.click(within(screen.getByRole("table", { name: taskListCopy.tableLabel })).getByText("Oil Change"));
+
+      expect(container.querySelector('[data-line-item-id="line-1"]')).not.toBeNull();
+      // The details of a line are in the page, hidden until they are opened.
+      expect(screen.queryAllByRole("button", { name: /Entnahme zurücknehmen/, hidden: true })).toHaveLength(offered);
+    });
+  });
+
   describe("demo session task writes", () => {
     it("keeps task add, checkboxes and the fitment search usable on an editable order", () => {
       accessRole.role = "DEMO";

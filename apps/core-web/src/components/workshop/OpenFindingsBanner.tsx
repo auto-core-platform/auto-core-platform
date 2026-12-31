@@ -41,8 +41,9 @@ function showEstimate() {
 type BlockedKey = `openFindings.banner.${'closed' | 'taskGone' | 'taskDone' | 'linesBlocked'}`
 
 /**
- * Why a finding cannot go into the estimate right now. The approval refuses a done or removed task and closes the
- * finding as failed, so it is never offered then; proposed lines are never dropped silently.
+ * Why a finding cannot go into the estimate right now. The approval refuses a done or removed task: a finding without
+ * lines stays open then, one with lines is closed as failed. So it is never offered; proposed lines are never dropped
+ * silently.
  */
 function acceptBlockedKey(finding: WorkshopMechanicFinding, order: WorkshopOrder, canEditLines: boolean): BlockedKey | null {
   if (!isWorkshopEstimateOrderOpen(order.status)) return 'openFindings.banner.closed'
@@ -91,7 +92,7 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
     open.map((finding) => ({
       proposalId: finding.proposal_id,
       label: t(`openFindings.banner.${key}`, { task: taskTitle(finding) ?? finding.finding_text }),
-      blocked: acceptBlockedKey(finding, order, canEditLines) !== null,
+      blocked: answer.isPending || acceptBlockedKey(finding, order, canEditLines) !== null,
     }))
   usePaletteAnswers(labels, choicesFor('acceptChoice'), choicesFor('rejectChoice'), runContext)
   usePalettePhone(phoneAnswer.label, choicesFor('phoneChoice'), phoneAnswer.context)

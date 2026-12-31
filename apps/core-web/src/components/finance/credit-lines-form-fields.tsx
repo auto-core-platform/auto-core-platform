@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
+import { CreditCauseField } from '@/components/finance/credit-cause-field'
 import { CreditBalanceHint } from '@/components/finance/credit-note-balance-hint'
 import { CreateCreditNoteAmountLinesTable } from '@/components/finance/create-credit-note-amount-lines-table'
 import { CreateCreditNoteDiscountField } from '@/components/finance/create-credit-note-discount-field'
@@ -137,22 +138,17 @@ type CreditLinesFieldsProps = {
   withTotalDiscount?: boolean
 }
 
-/** Reason, correction type and the positions or amounts to credit. */
-export function CreditLinesFields({
+/** The correction type and what it needs: quantities or amounts per position. */
+function CorrectionFields({
   invoice,
   form,
   isCreditContextLoading,
-  autoFocusReason,
-  withTotalDiscount = false,
-}: CreditLinesFieldsProps) {
+  withTotalDiscount,
+}: Omit<CreditLinesFieldsProps, 'autoFocusReason'>) {
   const { mode, amount, guard } = form
   const marginScheme = invoice.tax_mode === 'MARGIN_SCHEME'
   return (
     <>
-      <div className="space-y-2">
-        <ReasonField inputRef={guard.reasonRef} value={form.reason} invalid={guard.reasonInvalid} dateFilled={autoFocusReason} onChange={form.setReason} />
-      </div>
-
       <CorrectionTypeField mode={mode} onChange={form.setMode} marginScheme={marginScheme} />
 
       {mode === 'PARTIAL' ? (
@@ -177,6 +173,21 @@ export function CreditLinesFields({
         </>
       ) : null}
       <QuantityError blocker={guard.quantityError} errorRef={guard.quantityErrorRef} />
+    </>
+  )
+}
+
+/** Reason, cause, correction type and the positions or amounts to credit. */
+export function CreditLinesFields({ autoFocusReason, ...props }: CreditLinesFieldsProps) {
+  const { form } = props
+  const { guard } = form
+  return (
+    <>
+      <div className="space-y-2">
+        <ReasonField inputRef={guard.reasonRef} value={form.reason} invalid={guard.reasonInvalid} dateFilled={autoFocusReason} onChange={form.setReason} />
+      </div>
+      {form.asksCause ? <CreditCauseField cause={form.cause} onChange={form.setCause} /> : null}
+      {form.isBillingError ? null : <CorrectionFields {...props} />}
     </>
   )
 }

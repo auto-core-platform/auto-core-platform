@@ -18,6 +18,11 @@ import type {
   CancelWorkshopOrderPreviewResponseDto,
 } from './dto/cancel-workshop-order.dto.js';
 import {
+  assertIssuedPartsNamed,
+  lockAndReadIssuedParts,
+  returnIssuedPartsOfOrder,
+} from './workshop-order-cancel-issued.js';
+import {
   captureCancelSnapshot,
   loadCancelLosses,
 } from './workshop-order-cancel-snapshot.js';
@@ -33,6 +38,7 @@ import {
   type WorkshopIntakeServices,
 } from './workshop-intake-update.helpers.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
+import { loadIssuedSlices } from './workshop-part-issue-return.js';
 import { resolveStagedReturnPreview } from './workshop-parts-return-location.helpers.js';
 import { loadAbortTimeFacts } from './workshop-order-abort.time.js';
 import {
@@ -179,6 +185,48 @@ export async function loadActiveSiteOrderForCancel(
   return { tenantId, persistedSiteId, existing };
 }
 
+type PreviewSlice = {
+  id: string;
+  location_id: string | null;
+  workshop_task_line_item: {
+    id: string;
+    item_no: string | null;
+    description: string;
+    catalog_item_id: string | null;
+    catalog_item: { unit: string | null } | null;
+  };
+};
+
+/** The slices as the dialog lists them, each with the bin it would go back into. */
+async function toPreviewItems<T extends PreviewSlice>(
+  services: WorkshopIntakeServices,
+  scope: { tenantId: string; siteId: string },
+  slices: T[],
+  quantityOf: (slice: T) => Prisma.Decimal,
+): Promise<CancelWorkshopOrderPreviewItemDto[]> {
+  const items: CancelWorkshopOrderPreviewItemDto[] = [];
+  for (const slice of slices) {
+    const line = slice.workshop_task_line_item;
+    const resolution = await resolveStagedReturnPreview({
+      db: services.prisma,
+      ...scope,
+      catalogItemId: line.catalog_item_id,
+      originLocationId: slice.location_id,
+      defaultLocations: services.defaultLocations,
+    });
+    items.push({
+      reservationId: slice.id,
+      lineItemId: line.id,
+      itemNo: line.item_no,
+      description: line.description,
+      quantity: new Prisma.Decimal(quantityOf(slice)).toNumber(),
+      unit: line.catalog_item?.unit ?? null,
+      ...resolution,
+    });
+  }
+  return items;
+}
+
 export async function executeGetCancelPreview(
   services: WorkshopIntakeServices,
   id: string,
@@ -218,27 +266,25 @@ export async function executeGetCancelPreview(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
 
-  const stagedParts: CancelWorkshopOrderPreviewItemDto[] = [];
-  for (const reservation of reservations) {
-    const line = reservation.workshop_task_line_item;
-    const resolution = await resolveStagedReturnPreview({
-      db: services.prisma,
-      tenantId,
-      siteId: persistedSiteId,
-      catalogItemId: line.catalog_item_id,
-      originLocationId: reservation.location_id,
-      defaultLocations: services.defaultLocations,
-    });
-    stagedParts.push({
-      reservationId: reservation.id,
-      lineItemId: line.id,
-      itemNo: line.item_no,
-      description: line.description,
-      quantity: new Prisma.Decimal(reservation.quantity_staged).toNumber(),
-      unit: line.catalog_item?.unit ?? null,
-      ...resolution,
-    });
-  }
+  const scope = { tenantId, siteId: persistedSiteId };
+  const stagedParts = await toPreviewItems(
+    services,
+    scope,
+    reservations,
+    (slice) => slice.quantity_staged,
+  );
+  const issuedSlices = await loadIssuedSlices(services.prisma, {
+    ...scope,
+    where: {
+      workshop_task_line_item: { workshop_task: { workshop_order_id: id } },
+    },
+  });
+  const issuedItems = await toPreviewItems(
+    services,
+    scope,
+    issuedSlices,
+    (slice) => slice.quantity_consumed,
+  );
 
   const recipient = await findCancelNoticeRecipient(services.prisma, {
     tenantId,
@@ -249,14 +295,18 @@ export async function executeGetCancelPreview(
   return {
     ...(await loadCancelLosses(services.prisma, tenantId, id, existing)),
     stagedParts,
+    issuedParts: issuedItems.map((item, index) => ({
+      ...item,
+      issueSource: issuedSlices[index].issueSource,
+    })),
     customerNotice: recipient ? { email: recipient.email } : null,
     ...(await loadAbortTimeFacts(services.prisma, tenantId, id)),
   };
 }
 
 /**
- * Cancels a SCHEDULED or INTAKE order (not stock prep), releases its part reservations and writes
- * `workshop_order.cancelled.v1`, all in one transaction.
+ * Cancels a SCHEDULED or INTAKE order (not stock prep), returns its issued parts, releases its part reservations and
+ * writes `workshop_order.cancelled.v1`, all in one transaction.
  * It locks the tasks first, as billing and goods receipts do: releasing the parts below needs them. The status update
  * comes next and holds the row lock, so a mechanic start that races it either
  * moves the order out of a cancellable status (this update matches nothing) or finds it CANCELLED.
@@ -323,14 +373,28 @@ export async function executeCancelWorkshopOrder(
       );
     }
     await assertNothingStarted(tx, tenantId, id);
+    const orderScope = { tenantId, siteId: persistedSiteId, orderId: id };
+    const issuedSlices = await lockAndReadIssuedParts(tx, orderScope);
+    const named = assertIssuedPartsNamed(
+      issuedSlices,
+      dto?.issuedReturns ?? [],
+    );
     // Read before anything is released.
     await storeCancelSnapshot(tx, dto, {
-      tenantId,
-      siteId: persistedSiteId,
-      orderId: id,
+      ...orderScope,
       status: existing.status,
       rescheduleNoticeFrom: existing.reschedule_notice_from_start_at,
       withdrawnEstimates: sentEstimateVersionIds.length > 0,
+      returnedReservationIds: named.returns.map((entry) => entry.reservationId),
+    });
+    // Before the release below, which moves only what is still staged or reserved.
+    await returnIssuedPartsOfOrder(tx, {
+      tenantId,
+      siteId: persistedSiteId,
+      ledger: services.ledger,
+      valuation: services.valuation,
+      slices: issuedSlices,
+      named,
     });
     await releaseNoticesForCancelledOrder(tx, tenantId, id);
     // Counted before the release below resets the staged quantities.

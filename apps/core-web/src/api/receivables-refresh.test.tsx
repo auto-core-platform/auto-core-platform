@@ -8,7 +8,8 @@ import { receivablesKeys } from './receivables'
 import { refreshReceivables } from './receivables-refresh'
 import { useConfirmBankReturn, useConfirmBankTransaction, useUndoBankTransaction } from './useBankReconciliation'
 import { useOffsetCredit, usePayoutCredit, useReverseCreditMovement } from './useCreditMovements'
-import { useFinalizeCreditNote } from './useCreditNotes'
+import { useChangeCollectiveRecipient } from './collective-invoice'
+import { creditNoteKeys, useFinalizeCreditNote, useReverseCreditNote } from './useCreditNotes'
 import { useCancelFiscalReceipt, useReconcileSettlement, useRecordSettlement } from './useInvoiceSettlement'
 import { useRecordTransferPayment, useReverseTransferPayment } from './useTransferPayments'
 import { useReverseVehicleSale } from './vehicle-stock'
@@ -83,5 +84,27 @@ describe('every booking refreshes the open items (AUT-4203)', () => {
     })
     expect(client.getQueryData(LIST_KEY)).toBeUndefined()
     expect(client.getQueryData(SUMMARY_KEY)).toBeUndefined()
+  })
+})
+
+describe('a refused credit note step reads the note again (AUT-4541)', () => {
+  const STEPS: [string, Run, unknown][] = [
+    ['finalizing', () => useFinalizeCreditNote(), { id: 'cn-1', payload: {} }],
+    ['reversing', () => useReverseCreditNote(), { id: 'cn-1', payload: {} }],
+    ['changing the recipient', () => useChangeCollectiveRecipient(), { creditNoteId: 'cn-1', recipientCustomerId: 'c-2' }],
+  ]
+
+  it.each(STEPS)('%s', async (_name, useStep, input) => {
+    vi.mocked(fetchWithAuth).mockImplementation(async () => new Response('{"statusCode":409}', { status: 409 }))
+    const client = seeded()
+    client.setQueryData(creditNoteKeys.detail('cn-1'), { id: 'cn-1' })
+    client.setQueryData(['sales-orders', 'x'], {})
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const { result } = renderHook(useStep, { wrapper })
+    await act(async () => {
+      await expect(result.current.mutateAsync(input as never)).rejects.toThrow()
+    })
+    expect(client.getQueryState(creditNoteKeys.detail('cn-1'))?.isInvalidated).toBe(true)
+    expect(client.getQueryState(['sales-orders', 'x'])?.isInvalidated).toBe(true)
   })
 })

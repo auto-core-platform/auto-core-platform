@@ -5,6 +5,7 @@ import {
   convertGrossUnitPriceToNet,
   type InvoiceSnapshotV2,
 } from '../../invoices/invoice-snapshot-v2.js';
+import type { InvoiceSnapshotV3 } from '../../invoices/invoice-snapshot-v3.js';
 import type { EInvoiceProfile } from './einvoice-profile.registry.js';
 import type {
   EInvoiceFrozenFacts,
@@ -18,8 +19,14 @@ export type FixtureLine = {
   grossPrice?: string;
   rate?: string;
   discountPercent?: string;
+  /** Flat discount of the whole line. */
+  discountFlat?: string;
+  /** Net frozen at the handover, when it is not price times quantity less discount. */
+  net?: string;
   name?: string;
   minutesPerAw?: string | null;
+  /** With it the invoice is a collective one; then every line needs it. */
+  delivery?: { number: string; date: string };
 };
 
 export type FixtureOptions = {
@@ -49,12 +56,119 @@ export const standardLines: FixtureLine[] = [
   },
 ];
 
+const filterDelivery = { number: 'LS-2026-0101', date: '2026-12-03' };
+const discDelivery = { number: 'LS-2026-0102', date: '2026-12-10' };
+const batteryDelivery = { number: 'LS-2026-0103', date: '2026-12-29' };
+
+/** Case 3 of the collective invoice for a German seller: 314.00 / 59.66 / 373.66. */
+export const caseThreeLines: FixtureLine[] = [
+  {
+    quantity: '4',
+    unit: 'pcs',
+    price: '12.50',
+    name: 'Ölfilter',
+    delivery: filterDelivery,
+  },
+  {
+    quantity: '2',
+    unit: 'pcs',
+    price: '80.00',
+    discountPercent: '10',
+    name: 'Bremsscheibe',
+    delivery: discDelivery,
+  },
+  {
+    quantity: '1',
+    unit: 'pcs',
+    price: '120.00',
+    name: 'Batterie',
+    delivery: batteryDelivery,
+  },
+];
+
+/** Two discs for 80.00 each less 5.00 for both, next to another delivery. */
+export const flatDiscountLines: FixtureLine[] = [
+  caseThreeLines[0],
+  {
+    quantity: '2',
+    unit: 'pcs',
+    price: '80.00',
+    discountFlat: '5.00',
+    name: 'Bremsscheibe',
+    delivery: discDelivery,
+  },
+];
+
+/** The most that one collective invoice bills: 250 deliveries of four lines. */
+export const largestCollectiveLines = (): FixtureLine[] =>
+  Array.from({ length: 1000 }, (_, index) => {
+    const delivery = Math.floor(index / 4);
+    const day = String(1 + Math.floor(delivery / 10)).padStart(2, '0');
+    return {
+      quantity: '2',
+      unit: 'pcs',
+      price: '12.50',
+      name: `Artikel ${index + 1}`,
+      delivery: {
+        number: `LS-2026-${1000 + delivery}`,
+        date: `2026-12-${day}`,
+      },
+    };
+  });
+
+function lineDiscount({ discountPercent, discountFlat }: FixtureLine) {
+  if (discountFlat) {
+    return {
+      lineDiscountType: DiscountType.FLAT_AMOUNT,
+      lineDiscountValue: decimal(discountFlat),
+    };
+  }
+  return {
+    lineDiscountType: discountPercent ? DiscountType.PERCENTAGE : null,
+    lineDiscountValue: discountPercent ? decimal(discountPercent) : null,
+  };
+}
+
+/** The snapshot as it is, or as a collective invoice when the lines name their deliveries. */
+function withDeliveries(
+  base: InvoiceSnapshotV2,
+  lines: FixtureLine[],
+): InvoiceSnapshotV2 | InvoiceSnapshotV3 {
+  if (!lines.some((line) => line.delivery)) return base;
+  const dates = new Map<string, string>();
+  for (const { delivery } of lines) {
+    if (delivery) dates.set(delivery.number, delivery.date);
+  }
+  return {
+    ...base,
+    schema_version: 3,
+    origin: 'COLLECTIVE_COUNTER',
+    billing_month: '2026-12',
+    billing_time_zone: 'Europe/Berlin',
+    source_fingerprint: 'a'.repeat(64),
+    deliveries: [...dates].map(([number, date]) => ({
+      id: `delivery-${number}`,
+      number,
+      date,
+      sales_order_id: `order-${number}`,
+      order_number: `SO-${number}`,
+    })),
+    items: base.items.map((item, index) => ({
+      ...item,
+      unit: lines[index].unit,
+      delivery_id: `delivery-${lines[index].delivery?.number}`,
+      delivery_line_id: `delivery-line-${index + 1}`,
+    })),
+  };
+}
+
 /** A committed snapshot as core builds it, with the facts an e-invoice adds. Dates are never compared with today. */
 export function invoiceInput(
   profile: EInvoiceProfile,
   options: FixtureOptions = {},
 ): EInvoiceStandardInvoiceInput {
-  const lines = (options.lines ?? standardLines).map((line, index) => {
+  const source = options.lines ?? standardLines;
+  const lines = source.map((line, index) => {
     const taxRate = decimal(line.rate ?? '19');
     const grossUnitPrice = line.grossPrice ? decimal(line.grossPrice) : null;
     return {
@@ -67,10 +181,8 @@ export function invoiceInput(
         : decimal(line.price ?? '0'),
       grossUnitPrice,
       taxRate,
-      lineDiscountType: line.discountPercent ? DiscountType.PERCENTAGE : null,
-      lineDiscountValue: line.discountPercent
-        ? decimal(line.discountPercent)
-        : null,
+      ...lineDiscount(line),
+      ...(line.net ? { fixedNet: decimal(line.net) } : {}),
       revenueGroupName: 'Werkstatterlöse',
       accountingAllocation: {
         profileCode: 'SKR03',
@@ -94,13 +206,16 @@ export function invoiceInput(
     : null;
   const targetGross = options.targetGross ? decimal(options.targetGross) : null;
   const committed = new Date('2027-01-11T10:00:00Z');
-  const snapshot: InvoiceSnapshotV2 = buildInvoiceSnapshotV2({
+  const supplyDays = source
+    .map((line) => line.delivery?.date ?? '2027-01-08')
+    .sort();
+  const base = buildInvoiceSnapshotV2({
     invoice: {
       tax_mode: InvoiceTaxMode.STANDARD,
       date: committed,
       due_date: new Date('2027-01-25T10:00:00Z'),
-      supply_date_from: new Date('2027-01-08T00:00:00Z'),
-      supply_date_to: new Date('2027-01-08T00:00:00Z'),
+      supply_date_from: new Date(`${supplyDays[0]}T00:00:00Z`),
+      supply_date_to: new Date(`${supplyDays.at(-1)}T00:00:00Z`),
       global_discount_type: globalType,
       global_discount_value: globalValue,
       global_discount_target_gross: targetGross,
@@ -187,5 +302,10 @@ export function invoiceInput(
       : null,
     ...(options.targetGross ? { targetGross: options.targetGross } : {}),
   };
-  return { profile, invoiceNumber: 'RE-2027-0001', snapshot, facts };
+  return {
+    profile,
+    invoiceNumber: 'RE-2027-0001',
+    snapshot: withDeliveries(base, source),
+    facts,
+  };
 }

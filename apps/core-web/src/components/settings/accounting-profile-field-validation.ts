@@ -6,6 +6,7 @@ import { getApiErrorBody, getBadRequestFields } from '@/api/api-error'
 import { PURCHASE_COST_TYPES, type PurchaseCostType } from '@/features/purchase-bills/cost-type'
 import type { DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
 import { getErrorStatus } from '@/lib/error-utils'
+import { mappingInputIds } from './accounting-mapping-anchor'
 import type { DatevPurchaseTaxFormValues } from './datev-purchase-tax-settings'
 import type { CostTypeAccountValues } from './legal-entities/accounting-profile-state'
 
@@ -201,12 +202,6 @@ function isValid(spec: FieldSpec, form: ProfileValues, saved: StoredChart | null
   if (spec.rule === 'chart') return isChartValid(form, saved)
   const value = spec.read(form).trim()
   return !spec.rule || value === '' || RULE_PATTERNS[spec.rule].test(value)
-}
-
-/** Input ids of one mapping row, shared by the table and the phone cards. */
-export function mappingInputIds(row: { key: string; taxMode: string; taxRate: string }) {
-  const rowKey = `${row.key}:${row.taxMode}:${row.taxRate}`
-  return { revenue: `mapping-rev-${rowKey}`, buKey: `mapping-bu-${rowKey}` }
 }
 
 /** What `parseMappingRules` of the API refuses; it skips a row without an account. */

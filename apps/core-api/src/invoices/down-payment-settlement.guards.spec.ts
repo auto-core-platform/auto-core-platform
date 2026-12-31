@@ -69,9 +69,7 @@ describe('down payment guards (AUT-3338)', () => {
   it('refuses a final margin invoice whose VAT the down payments already exceed', () => {
     const deducted = { marginTax: new Prisma.Decimal('100.00') } as never;
 
-    expect(() =>
-      remainingMargin({ margin_tax: '66.67' }, deducted),
-    ).toThrow(
+    expect(() => remainingMargin({ margin_tax: '66.67' }, deducted)).toThrow(
       expect.objectContaining({
         response: expect.objectContaining({ code: 'DOWN_PAYMENT_MISMATCH' }),
       }),
@@ -96,7 +94,14 @@ describe('down payment guards (AUT-3338)', () => {
 
       const code = await findCreditNoteReversalBlock(
         db as never,
-        { status: 'FINALIZED', snapshot: {}, eInvoiceDocument: null },
+        {
+          id: 'cn-1',
+          status: 'FINALIZED',
+          snapshot: {},
+          credit_number: 'GS-1',
+          billing_error: false,
+          eInvoiceDocument: null,
+        },
         { id: 'inv-dp', tenant_id: 'tenant-1' } as never,
       );
 

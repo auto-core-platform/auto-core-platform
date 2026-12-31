@@ -51,8 +51,22 @@ const remainingLines = lines.map((line) => ({
   remainingGross: line.gross,
 }));
 
-/** Opens the dialog on a three-line invoice and returns the collected console and network problems. */
-async function openDialog(page: Page, mode: string) {
+/** The same three lines as a collective invoice of two counter deliveries (AUT-4541). */
+const collectiveInvoice = {
+  ...invoice,
+  origin: 'COLLECTIVE_COUNTER',
+  collective_deliveries: [1, 2].map((number) => ({
+    id: `delivery-${number}`,
+    number: `LS-2026-00000${number}`,
+    date: invoice.date.slice(0, 10),
+    sales_order_id: `so-${number}`,
+    order_number: `SO-2026-100${number}`,
+  })),
+  items: invoice.items.map((item, index) => ({ ...item, delivery_id: index === 0 ? 'delivery-1' : 'delivery-2' })),
+};
+
+/** Opens the dialog on a three-line invoice with a reason and returns the collected console and network problems. */
+async function openWithReason(page: Page, body: typeof invoice = invoice) {
   const context = createMockInvoiceCreditContext({ remainingLines });
   const problems: string[] = [];
   page.on('console', (message) => {
@@ -72,12 +86,17 @@ async function openDialog(page: Page, mode: string) {
       json: { invoiceId: INVOICE_ID, invoiceStatus: 'ISSUED', rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '882.00', payment: null },
     }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: invoice }));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => route.fulfill({ json: body }));
   await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) => route.fulfill({ json: context }));
 
   await page.goto(`/sales/invoices/${INVOICE_ID}?action=invoice.createCreditNote`);
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(DE_FINANCE.columns.reason).fill('Kulanz');
+  return { dialog, problems };
+}
+
+async function openDialog(page: Page, mode: string) {
+  const { dialog, problems } = await openWithReason(page);
   await dialog.getByRole('combobox').first().click();
   await page.getByRole('option', { name: mode }).click();
   return { dialog, problems };
@@ -157,4 +176,23 @@ test.describe('Credit note dialog on the phone (AUT-2953)', () => {
       await testInfo.attach(`aut-2953-credit-note-table-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' });
     });
   }
+});
+
+test('WHEN a collective invoice is credited THEN the cause has to be chosen, and a billing error credits the whole rest (375px)', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 844 });
+  const { dialog, problems } = await openWithReason(page, collectiveInvoice);
+  const cause = dialog.getByRole('combobox', { name: texts.cause.label });
+  const create = dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft });
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveAccessibleDescription(texts.cause.missing);
+
+  await cause.click();
+  await page.getByRole('option', { name: texts.cause.billingError }).click();
+  await expect(create).toBeEnabled();
+  await expect(dialog.getByRole('combobox')).toHaveCount(1);
+  await expect(dialog.getByText(texts.cause.effect)).toBeVisible();
+  await expect(dialog.getByTestId('credit-note-preview-gross')).toContainText('882,00');
+  expect(await elementsPastTheScreen(page)).toEqual([]);
+  expect(problems).toEqual([]);
+  await testInfo.attach('credit-note-cause-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 });

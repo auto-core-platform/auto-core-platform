@@ -225,8 +225,10 @@ type Props = {
 }
 
 /** The credited lines; in a draft the same table is the editor. */
-export function CreditNoteLines({ creditNote, originalInvoice, draft, canEditDraft }: Props) {
+export function CreditNoteLines({ creditNote, originalInvoice, draft, ...props }: Props) {
   const { t } = useTranslation('finance')
+  // A billing error credits the whole rest, so its lines stay as they are.
+  const canEditDraft = props.canEditDraft && !creditNote.billingError
   const lines = visibleItems(creditNote, draft, canEditDraft).map((item) => creditedLine(item, originalInvoice, draft))
   // Margin-scheme invoices only allow full-document credits, so their lines stay as they are.
   const canChangeLines = canEditDraft && originalInvoice !== undefined && originalInvoice.tax_mode !== 'MARGIN_SCHEME'
@@ -246,14 +248,25 @@ export function CreditNoteLines({ creditNote, originalInvoice, draft, canEditDra
   )
 }
 
-export function FinalizeDialog({ open, onOpenChange, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; onConfirm: () => void }) {
+type FinalizeDialogProps = {
+  open: boolean
+  /** The deliveries of the invoice can be billed again afterwards. */
+  billingError: boolean
+  onOpenChange: (open: boolean) => void
+  onConfirm: () => void
+}
+
+export function FinalizeDialog({ open, billingError, onOpenChange, onConfirm }: FinalizeDialogProps) {
   const { t } = useTranslation('finance')
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('creditNotes.detail.finalizeDialog.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('creditNotes.detail.finalizeDialog.description')}</AlertDialogDescription>
+          <AlertDialogDescription>
+            {t('creditNotes.detail.finalizeDialog.description')}
+            {billingError ? ` ${t('creditNotes.detail.finalizeDialog.billingError')}` : null}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>

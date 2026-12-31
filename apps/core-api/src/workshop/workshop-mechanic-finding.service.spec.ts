@@ -81,6 +81,52 @@ describe('WorkshopMechanicFindingService mechanic name', () => {
   });
 });
 
+describe('WorkshopMechanicFindingService created task (AUT-4825)', () => {
+  const setup = (finding: Record<string, unknown>, found: string[]) => {
+    const findMany = jest.fn().mockResolvedValue(found.map((id) => ({ id })));
+    const row = {
+      ...proposal(finding),
+      status: 'EXECUTED',
+      preview_json: { created_task_id: 'task-new' },
+    };
+    const service = new WorkshopMechanicFindingService(
+      {
+        workshopOrder: { findFirst: jest.fn().mockResolvedValue({ id: ORDER_ID }) },
+        agentProposal: { findMany: jest.fn().mockResolvedValue([row]) },
+        workshopMedia: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopTask: { findMany },
+      } as never,
+      {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
+      } as never,
+      { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
+      { generateSignedReadUrl: jest.fn() } as never,
+    );
+    return { service, findMany };
+  };
+
+  it.each([
+    ['the id of a task on the order', ['task-new'], 'task-new'],
+    ['null for a deleted or foreign task', [], null],
+  ])('returns %s', async (_name, found, expected) => {
+    const { service, findMany } = setup({}, found);
+    const result = await service.listForOrder(ORDER_ID);
+    expect(result.data[0].created_task_id).toBe(expected);
+    expect(findMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', workshop_order_id: ORDER_ID, id: { in: ['task-new'] } },
+      select: { id: true },
+    });
+  });
+
+  it('ignores the id on a finding with proposed lines', async () => {
+    const { service, findMany } = setup({ proposed_line_items: [{ type: 'PART' }] }, ['task-new']);
+    const result = await service.listForOrder(ORDER_ID);
+    expect(result.data[0].created_task_id).toBeNull();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('WorkshopMechanicFindingService proposed lines', () => {
   it('returns the proposed lines of the finding', async () => {
     const lines = [

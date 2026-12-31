@@ -685,12 +685,13 @@ import {
 
 export { resolveInvoicePaymentTermsDays };
 
-export async function loadAndValidateSeller(
+export type PaymentTermsCustomer = Pick<Customer, 'payment_terms_days'> &
+  Partial<Pick<Customer, 'payment_mode'>>;
+
+export async function loadActiveSeller(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  customer?: Pick<Customer, 'payment_terms_days'> &
-    Partial<Pick<Customer, 'payment_mode'>>,
 ): Promise<LegalEntity> {
   const seller = await tx.legalEntity.findFirst({
     where: {
@@ -706,7 +707,14 @@ export async function loadAndValidateSeller(
       missingFields: ['legal_entity'],
     });
   }
+  return seller;
+}
 
+/** Payment terms first: the readiness needs them too and would hide their own refusal. */
+export function assertSellerReady(
+  seller: LegalEntity,
+  customer?: PaymentTermsCustomer,
+): void {
   if (customer) {
     resolveInvoicePaymentTermsDays(customer, seller);
   }
@@ -719,7 +727,16 @@ export async function loadAndValidateSeller(
       missingFields: sellerReadiness.missingFields,
     });
   }
+}
 
+export async function loadAndValidateSeller(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  customer?: PaymentTermsCustomer,
+): Promise<LegalEntity> {
+  const seller = await loadActiveSeller(tx, tenantId, legalEntityId);
+  assertSellerReady(seller, customer);
   return seller;
 }
 
@@ -805,8 +822,15 @@ export async function loadAccountingProfile(
 }
 
 type LineCategoryParams = {
-  invoice: Invoice;
-  item: InvoiceItem;
+  invoice: Pick<Invoice, 'tax_mode' | 'tax_case' | 'workshop_order_id'>;
+  item: Pick<
+    InvoiceItem,
+    | 'tax_rate'
+    | 'line_kind'
+    | 'catalog_item_id'
+    | 'revenue_group_id'
+    | 'revenue_group_name'
+  >;
   catalogItem: {
     revenue_group_id: number | null;
     revenue_group: { id: number; name: string } | null;
@@ -840,7 +864,11 @@ function coreLineCategory(kind: InvoiceLineKind | null | undefined) {
   return kind ? CORE_LINE_CATEGORIES[kind] : undefined;
 }
 
-function taxFreeCaseOf({ invoice }: LineCategoryParams) {
+function taxFreeCaseOf({
+  invoice,
+}: {
+  invoice: Pick<LineCategoryParams['invoice'], 'tax_case'>;
+}) {
   return invoice.tax_case && invoice.tax_case !== InvoiceTaxCase.DOMESTIC
     ? invoice.tax_case
     : undefined;
@@ -948,6 +976,35 @@ export function resolveLineCategory(
     taxMode,
     taxRate,
   };
+}
+
+/** Names the tax case whose row lacks an account, and the legal entity whose profile holds the row (AUT-4866). */
+function missingTaxCaseRow(
+  invoice: Pick<Invoice, 'tax_case'>,
+  seller: LegalEntity,
+  profile: LegalEntityAccountingProfile,
+) {
+  const taxCase = taxFreeCaseOf({ invoice });
+  // Without a debtor account no line resolves, so the row of the tax case is not the gap.
+  if (!taxCase || !profile.default_debtor_account?.trim()) return {};
+  return { taxCase, legalEntityId: seller.id };
+}
+
+/** `index` is the zero-based position of the first line without an account. */
+export function accountingMappingIncomplete(
+  index: number,
+  taxRate: string,
+  taxCaseRow: { taxCase?: InvoiceTaxCase; legalEntityId?: string } = {},
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+    message: 'Accounting mapping is incomplete for one or more invoice lines.',
+    missingFields: ['mapping_rules'],
+    // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
+    lineNumber: String(index + 1),
+    taxRate,
+    ...taxCaseRow,
+  });
 }
 
 export function resolveLineAllocation(
@@ -1113,16 +1170,11 @@ export async function resolveInvoiceLineAllocations(
       : resolveLineAllocation(categoryParams);
     const refundAllocation = resolveRefundAllocation(categoryParams);
     if (!allocation || refundAllocation === null) {
-      const taxRate = item.tax_rate.toFixed(2);
-      throw new UnprocessableEntityException({
-        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-        message:
-          'Accounting mapping is incomplete for one or more invoice lines.',
-        missingFields: ['mapping_rules'],
-        // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
-        lineNumber: String(index + 1),
-        taxRate,
-      });
+      throw accountingMappingIncomplete(
+        index,
+        item.tax_rate.toFixed(2),
+        missingTaxCaseRow(invoice, seller, profile),
+      );
     }
     return {
       id: item.id,
