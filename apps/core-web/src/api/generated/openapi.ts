@@ -42427,7 +42427,7 @@ export interface components {
             month_finished: boolean;
             /** @description With an invoice of today the VAT may have to be reported for an earlier month. */
             vat_may_belong_to_old_month: boolean;
-            /** @description One entry per invoice: more than one only above 500 deliveries or 5,000 lines, empty when nothing is open. */
+            /** @description One entry per invoice: more than one only above 250 deliveries or 1,000 lines, empty when nothing is open. */
             parts: components["schemas"]["CollectivePreviewPartDto"][];
         };
         IssueCollectiveInvoiceDto: {

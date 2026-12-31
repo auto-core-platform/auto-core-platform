@@ -8,9 +8,12 @@ import {
 import { collectivePreviewStale } from './collective-invoice-errors.js';
 import { collectiveFingerprint } from './collective-invoice-fingerprint.js';
 
-/** Limits of one invoice; a larger group becomes several invoices. */
-export const MAX_DELIVERIES = 500;
-export const MAX_LINES = 5000;
+/**
+ * Limits of one invoice; a larger group becomes several invoices. The PDF takes about 5 ms per line or heading and must
+ * be done within the 15 seconds of the renderer (ADR-0055).
+ */
+export const MAX_DELIVERIES = 250;
+export const MAX_LINES = 1000;
 
 /** One group of the list "Geliefert, nicht abgerechnet". */
 export interface CollectiveScope {

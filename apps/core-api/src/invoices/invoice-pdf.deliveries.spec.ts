@@ -110,74 +110,25 @@ describe('deliveries of a collective invoice (AUT-4537)', () => {
       }
     }, 60_000);
 
-    // TEMPORARY: measures variants in CI, replaced before the review.
-    it('measures the render time', async () => {
-      const typst = new TypstRenderer({
-        timeoutMs: 20_000,
-        slotWaitMs: 60_000,
-      });
-      const results: string[] = [];
-      const measure = async (
-        size: number,
-        groups: string,
-        perTable: number,
-      ) => {
-        const document = buildTestInvoiceDocument(
-          await renderable({
-            recipient: { ...collectiveRecipient, vat_id: 'ATU12345678' },
-            deliveries: Array.from({ length: size / 10 }, (_, index) =>
-              collectiveDelivery(String(index)),
-            ),
-            lines: Array.from({ length: size }, (_, index) =>
-              collectiveLine(
-                String(index),
-                String(Math.floor(index / 10)),
-                '12.34',
-              ),
-            ),
-          }),
-        );
-        const blocks = document.snapshot.blocks.flatMap((block) => {
-          if (block.type !== 'table') return [block];
-          const rows = block.rows.map((row) =>
-            row.style === 'group' && groups === 'plain'
-              ? { ...row, style: 'strong' as const }
-              : row,
-          );
-          const tables = [];
-          for (let start = 0; start < rows.length; start += perTable) {
-            tables.push({
-              ...block,
-              rows: rows.slice(start, start + perTable),
-            });
-          }
-          return tables;
-        });
-        const startedAt = Date.now();
-        const outcome = await typst
-          .render({
-            tenantId: 'tenant-a',
-            ...document,
-            snapshot: { ...document.snapshot, blocks },
-          })
-          .then(
-            (pdf) => String(pdf.length),
-            (error: Error) => error.message,
-          );
-        results.push(
-          [size, groups, perTable, Date.now() - startedAt, outcome].join(' | '),
-        );
-      };
-      for (const size of [500, 1000, 2000]) {
-        await measure(size, 'group', 10_000);
-        await measure(size, 'plain', 10_000);
-        await measure(size, 'group', 110);
-        await measure(size, 'plain', 110);
-      }
-      await measure(5000, 'group', 110);
-      await measure(5000, 'plain', 110);
-      console.log(`RENDER-TIMES\n${results.join('\n')}`);
-      expect(results).toHaveLength(14);
-    }, 400_000);
+    it('renders the largest invoice, 250 delivery notes with 1,000 lines, in time', async () => {
+      const deliveries = Array.from({ length: 250 }, (_, index) =>
+        collectiveDelivery(String(index)),
+      );
+      const lines = Array.from({ length: 1000 }, (_, index) =>
+        collectiveLine(String(index), String(Math.floor(index / 4)), '12.34'),
+      );
+
+      const pdf = await renderer.render(
+        'tenant-a',
+        await renderable({
+          // Above EUR 10,000 an Austrian invoice needs the VAT ID.
+          recipient: { ...collectiveRecipient, vat_id: 'ATU12345678' },
+          deliveries,
+          lines,
+        }),
+      );
+
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    }, 60_000);
   });
 });

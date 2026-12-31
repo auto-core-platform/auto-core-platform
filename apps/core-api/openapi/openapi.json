@@ -134276,7 +134276,7 @@
             "description": "With an invoice of today the VAT may have to be reported for an earlier month."
           },
           "parts": {
-            "description": "One entry per invoice: more than one only above 500 deliveries or 5,000 lines, empty when nothing is open.",
+            "description": "One entry per invoice: more than one only above 250 deliveries or 1,000 lines, empty when nothing is open.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CollectivePreviewPartDto"

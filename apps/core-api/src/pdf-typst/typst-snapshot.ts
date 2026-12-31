@@ -10,11 +10,10 @@ import { TypstRenderError } from './typst-render.error.js';
 
 export type { TypstSnapshot } from './typst-document.types.js';
 
-/** A collective invoice: 5,000 lines, 500 headings and some spare. */
-const MAX_ROWS = 6000;
+const MAX_ROWS = 2000;
 const MAX_BLOCKS = 500;
 const MAX_DEPTH = 5;
-const MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024;
+const MAX_SNAPSHOT_BYTES = 1024 * 1024;
 const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGES_BYTES = 16 * 1024 * 1024;

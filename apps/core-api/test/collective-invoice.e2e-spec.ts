@@ -722,32 +722,32 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
     expect(payments.map((row) => row.amount.toFixed(2))).toEqual(['60.00']);
   });
 
-  it('WHEN 500 deliveries with 5,000 lines are billed THEN one request issues them', async () => {
+  it('WHEN 250 deliveries with 1,000 lines are billed THEN one request issues them', async () => {
     const customerId = await collectiveCustomer();
     const rows = await insertDeliveries({
       customerId,
       site: siteId,
-      deliveries: 500,
-      linesEach: 10,
+      deliveries: 250,
+      linesEach: 4,
     });
     const part = await partOf(customerId);
-    expect(part).toMatchObject({ delivery_count: 500, line_count: 5000 });
+    expect(part).toMatchObject({ delivery_count: 250, line_count: 1000 });
 
-    // Measured in CI: 4.0 s for the whole request; the finance lock is held for a part of it. The limit leaves room for a
-    // busy runner and still fails when the database calls grow with the lines.
+    // Measured in CI: 4.0 s for five times as many lines. Others wait at most 5 seconds for the finance lock, which this
+    // request holds for a part of its time.
     const startedAt = Date.now();
     const res = await issue(customerId, part.fingerprint);
     const elapsed = Date.now() - startedAt;
-    console.log(`Collective invoice with 5,000 lines issued in ${elapsed} ms`);
+    console.log(`Collective invoice with 1,000 lines issued in ${elapsed} ms`);
 
     expect(res.status).toBe(201);
-    expect(res.body.total_gross).toBe('18000.00');
-    expect(elapsed).toBeLessThan(15_000);
+    expect(res.body.total_gross).toBe('3600.00');
+    expect(elapsed).toBeLessThan(5_000);
     expect(
       await tenantPrisma().invoiceDeliveryLine.count({
         where: { invoice_id: res.body.id },
       }),
-    ).toBe(5000);
+    ).toBe(1000);
     expect(new Set(await statusesOf(rows.map((row) => row.orderId)))).toEqual(
       new Set(['INVOICED']),
     );

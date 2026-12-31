@@ -96,7 +96,16 @@ The Typst sandbox works on Cloud Run: the process inside it cannot open a socket
 
 ### Document size (2026-12-31)
 
-A collective invoice (AUT-4537) has up to 500 deliveries and 5,000 lines. The limits of one document are therefore 6,000 table rows (before: 2,000) and 4 MiB of JSON (before: 1 MiB). The time limit of a render is unchanged.
+The limits of one document stay at 2,000 table rows, 1 MiB of JSON and 15 seconds. Measured in CI with a collective invoice (AUT-4537) of ten lines per delivery note, on a runner that ran other tests at the same time:
+
+| Lines | Render time |
+|---|---|
+| 500 | 2.8 to 3.6 s |
+| 1,000 | 5.5 to 6.6 s |
+| 2,000 | 8.8 to 14.8 s |
+| 5,000 | not done after 20 s |
+
+The time grows with the number of rows. Several tables instead of one, or headings that do not repeat, did not make it clearly faster. A collective invoice therefore has at most 250 deliveries and 1,000 lines.
 
 ## Mandatory cutover order
 

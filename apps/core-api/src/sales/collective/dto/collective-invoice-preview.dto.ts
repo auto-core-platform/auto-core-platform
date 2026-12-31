@@ -202,7 +202,7 @@ export class CollectiveInvoicePreviewDto {
   @ApiProperty({
     type: () => [CollectivePreviewPartDto],
     description:
-      'One entry per invoice: more than one only above 500 deliveries or 5,000 lines, empty when nothing is open.',
+      'One entry per invoice: more than one only above 250 deliveries or 1,000 lines, empty when nothing is open.',
   })
   parts!: CollectivePreviewPartDto[];
 }

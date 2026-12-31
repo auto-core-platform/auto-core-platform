@@ -70,25 +70,6 @@ describe('validateTypstSnapshot', () => {
     ).toThrow('INVALID_SNAPSHOT');
   });
 
-  it('takes the 6,000 rows of a large collective invoice, but no more', () => {
-    const rows = (length: number) =>
-      buildSnapshot({
-        blocks: [
-          {
-            type: 'table',
-            columns: [{ label: 'A', width_mm: null, align: 'left' }],
-            rows: Array.from({ length }, () => ({
-              cells: ['x'],
-              style: 'group' as const,
-            })),
-          },
-        ],
-      });
-
-    expect(validate(rows(6000)).blocks).toHaveLength(1);
-    expect(() => validate(rows(6001))).toThrow('INVALID_SNAPSHOT');
-  });
-
   it('rejects an SVG picture that reaches outside itself', () => {
     const snapshot = buildSnapshot({
       blocks: [
