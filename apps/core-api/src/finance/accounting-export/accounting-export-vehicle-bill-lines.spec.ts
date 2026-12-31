@@ -7,7 +7,10 @@ import {
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
+import {
+  allocationRulesForProfile,
+  type AccountingExportAllocationRules,
+} from './accounting-export-allocation-rules.js';
 import {
   buildPurchaseInvoiceCandidate,
   loadPurchaseInvoiceCandidates,
@@ -18,7 +21,7 @@ const D = (value: string) => new Prisma.Decimal(value);
 const STOCK = '3200';
 const EXPENSE = '3400';
 const FREIGHT = '3800';
-const rules = {
+const rules: AccountingExportAllocationRules = {
   ...allocationRulesForProfile(null, {
     purchaseExpenseAccount: EXPENSE,
     purchaseCostTypeAccounts: { FREIGHT },
