@@ -46,4 +46,5 @@
 /tools/spec-quality-baseline.json @vandean25
 /apps/core-web/src/features/**/*.baseline.json @vandean25
 /tools/check-*.mjs @vandean25
+/tools/checks/ @vandean25
 /tools/*-lib.mjs @vandean25
