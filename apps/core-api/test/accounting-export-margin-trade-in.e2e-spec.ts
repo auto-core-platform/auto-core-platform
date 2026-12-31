@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -361,7 +362,9 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
         },
       },
     });
-    const saleId = await createDraftSale('WVWAUT48820000001');
+    const saleId = await createDraftSale(
+      `WVWAUT4882${randomUUID().slice(0, 7).toUpperCase()}`,
+    );
     const downPayment = await post('/down-payments', {
       vehicleSaleId: saleId,
       amount: 1000,
@@ -370,7 +373,7 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
       amount: '1000.00',
       bookingDate: day,
       reference: 'Down payment',
-      idempotencyKey: `aut4882-pay-${saleId}`,
+      idempotencyKey: randomUUID(),
     }).expect(201);
     const sale = await post(`/vehicle-sales/${saleId}/finalize`).expect(201);
     const draft = await post(`/invoices/${sale.body.invoice.id}/credit-notes`, {
