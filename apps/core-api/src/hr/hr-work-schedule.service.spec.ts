@@ -116,7 +116,7 @@ describe('HrWorkScheduleService', () => {
           prisma as never,
           settingsService as never,
           tenantContext as never,
-          allSitesScope() as never,
+          allSitesScope(),
         ),
         new HrWorkScheduleWriter(
           prisma as never,
@@ -125,7 +125,7 @@ describe('HrWorkScheduleService', () => {
           siteContext as never,
           settingsService as never,
           { applyOnCreate: jest.fn(), preview: jest.fn() } as never,
-          allSitesScope() as never,
+          allSitesScope(),
         ),
         new HrWorkScheduleSeeder(siteContext as never),
       );

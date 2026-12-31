@@ -318,9 +318,13 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
 
   const note = { note: 'Nachtrag' };
   const reason = { reason: 'Falsch' };
-  const SINGLE: Array<
-    [string, Method, (p: Person) => string, ((p: Person) => object)?]
-  > = [
+  type Case = [
+    name: string,
+    method: Method,
+    path: (p: Person) => string,
+    body?: (p: Person) => object,
+  ];
+  const CASES: Case[] = [
     ['clock', 'get', (p) => `attendance/${p.id}/clock`],
     [
       'summary',
@@ -534,9 +538,12 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
       ];
     });
 
-  it.each(SINGLE)(
-    '%s of an employee of the other site answers 404 and changes nothing',
-    async (_name, method, path, body) => {
+  // One object per row: with a missing last column Jest would pass its `done` callback instead.
+  it.each(
+    CASES.map(([name, method, path, body]) => ({ name, method, path, body })),
+  )(
+    '$name of an employee of the other site answers 404 and changes nothing',
+    async ({ method, path, body }) => {
       const before = await stored();
       await call('manager', method, path(graz), body?.(graz)).expect(404);
       expect(await stored()).toEqual(before);
@@ -584,18 +591,30 @@ describe('HR data of the own sites only (AUT-4928, e2e)', () => {
           },
         }),
       );
-    await move(dateOnly(30));
-    await expect(named('manager', `attendance?${range}`)).resolves.toEqual([
-      'main',
-      'free',
-      'self',
-    ]);
-    await move(dateOnly(-1));
-    await expect(named('manager', `attendance?${range}`)).resolves.toEqual([
-      'main',
-      'graz',
-      'free',
-      'self',
-    ]);
+    try {
+      await move(dateOnly(30));
+      await expect(named('manager', `attendance?${range}`)).resolves.toEqual([
+        'main',
+        'free',
+        'self',
+      ]);
+      await move(dateOnly(-1));
+      await expect(named('manager', `attendance?${range}`)).resolves.toEqual([
+        'main',
+        'graz',
+        'free',
+        'self',
+      ]);
+    } finally {
+      await inTenant(() =>
+        prisma.employeeWorkSchedule.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            employee_id: graz.id,
+            id: { not: graz.scheduleId },
+          },
+        }),
+      );
+    }
   });
 });

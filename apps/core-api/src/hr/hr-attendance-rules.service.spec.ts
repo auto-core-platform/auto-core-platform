@@ -64,7 +64,7 @@ function setup(options: { country?: string; youthUntil?: string } = {}) {
       prisma,
       identity,
       context,
-      allSitesScope() as never,
+      allSitesScope(),
     ),
   };
 }

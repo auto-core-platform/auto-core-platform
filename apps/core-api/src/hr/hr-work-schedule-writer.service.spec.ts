@@ -101,7 +101,7 @@ describe('HrWorkScheduleWriter', () => {
       siteContext as never,
       settingsService as never,
       leaveConversion as never,
-      allSitesScope() as never,
+      allSitesScope(),
     );
   });
 

@@ -169,7 +169,7 @@ function setup(input: {
         .fn()
         .mockResolvedValue({ timezone: 'Europe/Vienna' }),
     } as never,
-    allSitesScope() as never,
+    allSitesScope(),
   );
 
   return {

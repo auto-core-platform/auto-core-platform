@@ -87,7 +87,7 @@ describe('HrLeaveService', () => {
       mockTenantContext as any,
       mockIdentityService as any,
       mockWorkdayService as any,
-      allSitesScope() as never,
+      allSitesScope(),
     );
   });
 
@@ -1476,7 +1476,7 @@ describe('HrLeaveService', () => {
           mockTenantContext as any,
           mockIdentityService as any,
           mockWorkdayService as any,
-          allSitesScope() as never,
+          allSitesScope(),
           resolver as any,
         );
         await expect(
@@ -2276,7 +2276,7 @@ describe('HrLeaveService', () => {
           mockTenantContext as never,
           mockIdentityService as never,
           realWorkday,
-          allSitesScope() as never,
+          allSitesScope(),
         );
 
         if (operation === 'preview') {

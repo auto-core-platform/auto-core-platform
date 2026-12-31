@@ -63,7 +63,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     identity as never,
     tenantContext as never,
     workdays,
-    allSitesScope() as never,
+    allSitesScope(),
   );
   const range = { from: '2025-12-05', to: '2025-12-09' };
 
@@ -178,7 +178,7 @@ describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
     identity as never,
     { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
     {} as never,
-    allSitesScope() as never,
+    allSitesScope(),
   );
   const version = (from: string, siteId: string | null) => ({
     effective_from: day(from),

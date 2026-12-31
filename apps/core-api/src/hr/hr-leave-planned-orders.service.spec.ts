@@ -52,7 +52,7 @@ function build({ role = 'ADMIN', rows = [orderRow()] } = {}) {
         .mockResolvedValue(['site-vie', 'site-grz']),
       tryGetSite: jest.fn().mockResolvedValue({ id: 'site-vie' }),
     } as never,
-    allSitesScope() as never,
+    allSitesScope(),
   );
   return { service, prisma };
 }

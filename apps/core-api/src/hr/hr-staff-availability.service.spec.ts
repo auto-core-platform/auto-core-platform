@@ -72,7 +72,7 @@ function createService(role: string) {
     siteContext as never,
     workSchedule as never,
     workshopSettings as never,
-    siteScope as never,
+    siteScope,
   );
   return { service, prisma, siteContext, siteScope, workshopSettings };
 }

@@ -43,7 +43,7 @@ describe('HR leave for TECH', () => {
       tenantContext as never,
       identity,
       {} as never,
-      allSitesScope() as never,
+      allSitesScope(),
     );
     return { service, prisma };
   }

@@ -41,7 +41,7 @@ describe('HrWorkScheduleReader', () => {
       prisma as never,
       settingsService as never,
       tenantContext as never,
-      allSitesScope() as never,
+      allSitesScope(),
     );
   });
 

@@ -121,7 +121,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
       mockTenantContext as any,
       mockIdentity as any,
       mockWorkday as any,
-      allSitesScope() as never,
+      allSitesScope(),
     );
   });
 

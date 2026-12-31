@@ -138,7 +138,7 @@ function setup(
     {
       loadTenantCalendar: async () => ({ timezone: 'Europe/Vienna' }),
     } as never,
-    allSitesScope() as never,
+    allSitesScope(),
   );
   const carry = (minutes?: number) =>
     service.applyCarryover({
