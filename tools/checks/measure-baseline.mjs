@@ -14,17 +14,21 @@ const GUARD_SPECS = [
   'src/permissions/legacy-role-comparisons.spec.ts',
 ]
 
+const FIVE_FILES = [
+  'src/permissions/authorization-lock.ts',
+  'src/health.controller.ts',
+  'src/site/site-default-mark.ts',
+  'src/hr/hr-attendance-lock.ts',
+  'src/inventory/catalog-item-numbers.ts',
+]
+
 /** Scenario -> check and arguments. The workflow check-baseline.yaml runs all of them. */
 export const SCENARIOS = Object.freeze({
   'lint-one-file': ['api-lint', 'src/permissions/authorization-lock.ts'],
-  'lint-five-files': [
-    'api-lint',
-    'src/permissions/authorization-lock.ts',
-    'src/health.controller.ts',
-    'src/site/site-default-mark.ts',
-    'src/hr/hr-attendance-lock.ts',
-    'src/inventory/catalog-item-numbers.ts',
-  ],
+  'lint-five-files': ['api-lint', ...FIVE_FILES],
+  'lint-fast-five-files': ['api-lint-fast', ...FIVE_FILES],
+  'lint-fast-all': ['api-lint-fast', '{src,test}/**/*.ts'],
+  'format-all': ['api-format', 'src/**/*.ts', '!src/**/*.spec.ts', '!src/**/*.spec.support.ts'],
   'types-api': ['api-types'],
   'types-api-four-checkers': ['api-types', '--checkers', '4'],
   'types-spec': ['api-types-spec'],

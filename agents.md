@@ -22,7 +22,7 @@ Lint, typecheck/build, related unit tests and only new or changed e2e specs; ful
 - First, after `npm ci` or a change in `prisma/schema.prisma`: `npm exec --workspace=core-api -- prisma generate`
 - Start heavy checks only with `npm run check -- <name> [arguments]`: it waits until their memory fits next to checks of other worktrees and prints time and peak memory (`docs/internal/05-Runbooks/local-checks.md`). `npm run check -- --help` lists them.
 - One unit test file: `npm run check -- api-test src/health.controller.spec.ts` or `npm run check -- web-test src/agents-md.test.ts`
-- Lint touched files: `npm run check -- api-lint <files>` (same with `web-lint`)
+- Lint changed files: `npm run lint:fast` while working (formatting and rules without types, seconds), `npm run lint:changed` before pushing (adds the type-aware rules, 4 GB). Fix formatting with `npm exec --workspace=core-api -- prettier --write <files>`
 - Types: `npm run check -- api-types-spec` (specs), `api-types` and `web-types` (never `npx tsc`, it starts TypeScript 5.9)
 - Texts: `npm run i18n:check`
 - One UI e2e spec: `npm run build:e2e --workspace=core-web && npm run build:pwa --workspace=core-web`, then `npm exec --workspace=core-web -- playwright test e2e/<name>.spec.ts`

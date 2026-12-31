@@ -34,6 +34,9 @@ jobs:
         scenario:
           - lint-one-file
           - lint-five-files
+          - lint-fast-five-files
+          - lint-fast-all
+          - format-all
           - types-api
           - types-api-four-checkers
           - types-spec

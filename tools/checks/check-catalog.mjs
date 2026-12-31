@@ -13,6 +13,8 @@ export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url
 const ONE_CHECKER = ['--checkers', '1']
 const TSC = ['node_modules/@typescript/native/bin/tsc']
 
+const eslintCache = (folder) => ['--cache', '--cache-strategy', 'content', '--cache-location', `node_modules/.cache/${folder}/`]
+
 export const CHECKS = Object.freeze({
   'api-lint': {
     description: 'Type-aware ESLint for backend files',
@@ -20,6 +22,22 @@ export const CHECKS = Object.freeze({
     bin: { package: 'eslint', file: 'bin/eslint.js' },
     needsArguments: 'files below apps/core-api, for example src/health.controller.ts',
     memoryMb: 4608,
+  },
+  'api-lint-fast': {
+    description: 'Backend ESLint rules that need no type information, with cache',
+    cwd: 'apps/core-api',
+    bin: { package: 'eslint', file: 'bin/eslint.js' },
+    args: ['--config', 'eslint.fast.config.mjs', ...eslintCache('eslint-fast')],
+    needsArguments: 'files below apps/core-api, or "src/**/*.ts" for all of them',
+    memoryMb: 1536,
+  },
+  'api-format': {
+    description: 'Backend formatting',
+    cwd: 'apps/core-api',
+    bin: { package: 'prettier', file: 'bin/prettier.cjs' },
+    args: ['--check', '--ignore-path', '.prettierignore', '--cache', '--cache-strategy', 'content'],
+    needsArguments: 'files below apps/core-api, or "src/**/*.ts" for all of them',
+    memoryMb: 1024,
   },
   'api-types': {
     description: 'Backend type check without output files',
@@ -51,7 +69,7 @@ export const CHECKS = Object.freeze({
     description: 'ESLint for frontend files, with cache',
     cwd: 'apps/core-web',
     bin: { package: 'eslint', file: 'bin/eslint.js' },
-    args: ['--cache', '--cache-strategy', 'content', '--cache-location', 'node_modules/.cache/eslint/'],
+    args: eslintCache('eslint'),
     needsArguments: 'files below apps/core-web, or . for all of them',
     memoryMb: 3072,
   },

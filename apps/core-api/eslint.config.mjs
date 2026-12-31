@@ -1,6 +1,6 @@
 // @ts-check
 import eslint from '@eslint/js';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -10,7 +10,8 @@ export default tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
-  eslintPluginPrettierRecommended,
+  // Formatting is checked by `npm run format:check`. This only turns off rules that contradict it.
+  eslintConfigPrettier,
   {
     languageOptions: {
       globals: {
@@ -29,7 +30,6 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
-      'prettier/prettier': ['error', { endOfLine: 'auto' }],
       // AUT-65: Ban raw Prisma queries in application code.
       // Raw queries bypass the tenant isolation extension entirely (ADR-0013).
       // Use typed Prisma operations instead. See: docs/internal/05-Runbooks/prisma-raw-query-prohibition.md
@@ -95,7 +95,6 @@ export default tseslint.config(
       '@typescript-eslint/unbound-method': 'off',
       '@typescript-eslint/require-await': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
-      'prettier/prettier': 'off',
       'no-restricted-syntax': 'off',
     },
   },
