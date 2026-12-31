@@ -654,6 +654,8 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.inspectionCatalogueVersion.deleteMany({});
   await tenantPrisma.vehicleLedgerEntry.deleteMany({});
   await tenantPrisma.creditNoteItem.deleteMany({});
+  // They point at credit notes, invoice lines, invoices and delivery lines.
+  await tenantPrisma.invoiceDeliveryLine.deleteMany({});
   await tenantPrisma.creditNote.deleteMany({});
   await tenantPrisma.creditNoteSequence.deleteMany({});
   await tenantPrisma.invoiceItem.deleteMany({});

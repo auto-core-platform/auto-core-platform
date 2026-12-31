@@ -280,7 +280,7 @@ describe('"Rückgabe" before billing (AUT-4534)', () => {
   })
 
   it('WHEN the server knows the key with other values THEN the dialog closes, says so and holds nothing', async () => {
-    server.returns = [lost, refusal('IDEMPOTENCY_KEY_REUSED', 422)]
+    server.returns = [lost, refusal('IDEMPOTENCY_KEY_REUSED')]
     show()
     const dialog = await filled()
     fireEvent.click(submit(dialog))
@@ -294,6 +294,7 @@ describe('"Rückgabe" before billing (AUT-4534)', () => {
 
   it.each([
     ['nothing may be returned any more', 'SALES_DELIVERY_NOT_RETURNABLE'],
+    ['a colleague already returned everything', 'SALES_DELIVERY_FULLY_RETURNED'],
     ['nothing is open any more', 'SALES_DELIVERY_RETURN_EXCEEDED'],
   ] as const)('WHEN %s THEN the dialog closes with a message', async (_name, code) => {
     server.returns = [() => json({ statusCode: 409, code, message: code, params: { remaining: '0' } }, 409)]

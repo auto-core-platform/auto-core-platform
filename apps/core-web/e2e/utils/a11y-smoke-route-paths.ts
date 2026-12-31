@@ -22,6 +22,7 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'settings: labor': '/settings/labor',
   'customers list with add customer dialog open': '/customers',
   'sales orders list': '/sales-orders',
+  'collective invoice': '/sales/invoices/collective?customer=cust-1&site=site-1&month=2026-02',
   'purchase orders list': '/purchase-orders',
   'parts shortage queue': '/purchase-orders/shortages',
   'goods without order': '/purchase-orders/without-order',

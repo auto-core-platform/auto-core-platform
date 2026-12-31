@@ -94,6 +94,10 @@ Measured in `europe-west3` with the worker image of commit `ddbe7417`, the real 
 
 The Typst sandbox works on Cloud Run: the process inside it cannot open a socket, and the image smoke test passes there with the same golden output as in CI. The photos repeat ten different pictures, so a protocol with only different photos needs slightly more. Loading from Cloud Storage and the database were not part of the measurement.
 
+### Document size (2026-12-31)
+
+A collective invoice (AUT-4537) has up to 500 deliveries and 5,000 lines. The limits of one document are therefore 6,000 table rows (before: 2,000) and 4 MiB of JSON (before: 1 MiB). The time limit of a render is unchanged.
+
 ## Mandatory cutover order
 
 [AUT-4291](https://linear.app/auto-core-platform/issue/AUT-4291) coordinates three separately reviewed PRs. Close the parent after C and its acceptance evidence. Phase B changes routing in the candidate. Keep production on one revision until C has removed all browser dependencies.

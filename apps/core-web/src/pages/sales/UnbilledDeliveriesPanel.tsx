@@ -1,10 +1,27 @@
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import type { UnbilledDeliveries } from '@/api/invoice-backlog'
+import { Button } from '@/components/ui/button'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoMonth } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
 
+function CollectiveInvoiceLink({ row }: { row: UnbilledDeliveries }) {
+  const { t } = useTranslation('sales')
+  const params = new URLSearchParams({ customer: row.recipient_customer_id, site: row.site_id, month: row.month })
+  const name = t('invoices.collective.openFor', { customer: row.customer_name, site: row.site_name, month: formatIsoMonth(row.month) })
+  return (
+    <Button variant="outline" size="sm" className="max-sm:min-h-11" asChild>
+      <Link to={`${APP_ROUTE_PATHS.salesInvoiceCollective}?${params}`} aria-label={name}>{t('invoices.collective.open')}</Link>
+    </Button>
+  )
+}
+
 function DeliveriesRow({ row }: { row: UnbilledDeliveries }) {
   const { t } = useTranslation('sales')
+  const canIssue = can(useAccess(), 'invoice.collective.issue')
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-2">
       <div className="min-w-0 break-words">
@@ -23,6 +40,7 @@ function DeliveriesRow({ row }: { row: UnbilledDeliveries }) {
         <p>{t('invoices.list.delivered.net', { amount: formatCurrency(row.net) })}</p>
         <p className="font-medium">{t('invoices.list.delivered.gross', { amount: formatCurrency(row.gross) })}</p>
       </div>
+      {canIssue ? <CollectiveInvoiceLink row={row} /> : null}
     </li>
   )
 }

@@ -16,7 +16,7 @@ import { RecordPage } from '@/components/page/RecordPage'
 import { RecordState } from '@/components/page/RecordState'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
+import { canCreateInvoiceCreditNote, canRequestCreditNote, invoicePdfConfig, isCollectiveInvoice, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
@@ -54,7 +54,7 @@ function useInvoiceCreditNotes(invoice: Invoice) {
     context,
     canManage,
     canRequest: canRequestCreditNote(access),
-    showGuidance: isInvoiceCreditEligible(invoice) && !canManage,
+    showGuidance: isInvoiceCreditEligible(invoice) && !isCollectiveInvoice(invoice) && !canManage,
     create: { open: create.open && creditable, onOpenChange: create.onOpenChange },
     request: { open: request.open && creditable, onOpenChange: request.onOpenChange },
   }

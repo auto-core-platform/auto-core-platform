@@ -12,8 +12,10 @@ import {
   computeInvoiceBalance,
   type InvoiceBalanceInput,
 } from '../finance/receivables/invoice-balance.js';
-import { isInvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.validation.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import {
+  isIssuedInvoiceSnapshot,
+  type IssuedInvoiceSnapshot,
+} from '../invoices/invoice-snapshot-v3.js';
 import { allowedInvoiceTaxRates } from '../sales/helpers/invoice-item-validation.helpers.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 
@@ -44,7 +46,7 @@ export function fiscalisationBlocker(
 ): FiscalisationBlocker | null {
   if (entity.rksv_mode !== RksvMode.REQUIRED_ACP_RKSV) return null;
   if (entity.country_iso !== LegalEntityCountry.AT) return 'ACP_COUNTRY';
-  if (!isInvoiceSnapshotV2(snapshot)) return null;
+  if (!isIssuedInvoiceSnapshot(snapshot)) return null;
   return hasOtherRate(snapshot, [ACP_VAT_RATE]) ? 'ACP_VAT_RATE' : null;
 }
 
@@ -56,7 +58,7 @@ export function assertSettlementInvoiceSlice(
    * it takes every rate and the margin scheme.
    */
   { cashRegister = false }: { cashRegister?: boolean } = {},
-): InvoiceSnapshotV2 {
+): IssuedInvoiceSnapshot {
   const byReference =
     cashRegister && entity.rksv_mode === RksvMode.REQUIRED_ACP_RKSV;
   if (
@@ -75,8 +77,8 @@ export function assertSettlementInvoiceSlice(
     });
   }
   const snapshot = invoice.snapshot;
-  if (!isInvoiceSnapshotV2(snapshot)) {
-    throw settlementNotInSlice('Settlement requires invoice snapshot v2.');
+  if (!isIssuedInvoiceSnapshot(snapshot)) {
+    throw settlementNotInSlice('Settlement requires an issued snapshot.');
   }
   if (!byReference) {
     assertSupportedVat(snapshot, entity);
@@ -88,7 +90,7 @@ export function assertSettlementInvoiceSlice(
 }
 
 function hasOtherRate(
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
   rates: readonly number[],
 ): boolean {
   return snapshot.items.some((line) => !rates.includes(Number(line.tax_rate)));
@@ -113,7 +115,7 @@ function assertSupportedTaxMode(
 
 /** An external register takes the entity's country rates and the fallback (AUT-4344). */
 function assertSupportedVat(
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
   entity: SettlementFiscalEntity,
 ): void {
   const unsupported =
@@ -134,7 +136,7 @@ function vatUnsupported(): UnprocessableEntityException {
 }
 
 function assertSnapshotTotals(
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
 ): void {
   const snapshotGross = new Prisma.Decimal(snapshot.total_gross);
@@ -152,7 +154,9 @@ function assertSnapshotTotals(
   }
 }
 
-function breakdownPayableGross(snapshot: InvoiceSnapshotV2): Prisma.Decimal {
+function breakdownPayableGross(
+  snapshot: IssuedInvoiceSnapshot,
+): Prisma.Decimal {
   const breakdownGross = snapshot.tax_breakdown.reduce(
     (acc, bucket) => acc.add(new Prisma.Decimal(bucket.gross)),
     new Prisma.Decimal(0),

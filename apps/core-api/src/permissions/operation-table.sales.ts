@@ -351,6 +351,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  // AUT-4537: monthly invoice over counter deliveries.
+  'CollectiveInvoiceController.preview': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
+  'CollectiveInvoiceController.issue': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
   // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
   'SalesOrderCheckoutController.checkout': op(
     'sales.order.invoice',

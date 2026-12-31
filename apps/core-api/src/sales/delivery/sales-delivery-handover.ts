@@ -12,7 +12,6 @@ import {
   guardedStatusUpdate,
 } from '../../common/utils/status-transition.js';
 import { isCollectiveBillingEnabled } from '../../customer/collective-billing.flag.js';
-import { assertCustomerNotBlocked } from '../../customer/customer-block.helpers.js';
 import {
   loadCatalogRevenueGroups,
   loadDefaultRevenueGroups,
@@ -47,6 +46,10 @@ import { releaseReservationsForSale } from '../helpers/sales-order-reservation.h
 import { assertSalesOrderVersionCurrent } from '../helpers/sales-order-stale.helpers.js';
 import { assertNotSalesQuote } from '../helpers/sales-quote.helpers.js';
 import type { HandOverSalesOrderDto } from './dto/hand-over-sales-order.dto.js';
+import {
+  assertCustomersNotBlocked,
+  type BlockAuthUser,
+} from './sales-delivery-block.js';
 import { isHandoverOffered } from './sales-delivery-eligibility.js';
 import {
   freezeDeliveryLines,
@@ -74,8 +77,7 @@ export interface HandoverRequest {
   dto: HandOverSalesOrderDto;
   /** Internal id of the acting user. */
   actorId: string;
-  /** Sign-in id and role, as the customer block records an override. */
-  authUser: { userId?: string | null; role?: string | null };
+  authUser: BlockAuthUser;
 }
 
 const HANDOVER_ORDER_INCLUDE = {
@@ -147,31 +149,6 @@ async function assertHandoverPossible(
       }),
     ),
   );
-}
-
-/** The payer and the ordering customer; one owner override with a reason covers both. */
-async function assertCustomersNotBlocked(
-  tx: Prisma.TransactionClient,
-  { dto, authUser }: HandoverRequest,
-  order: HandoverOrder,
-  audit: AuditService,
-): Promise<void> {
-  const payer = orderPayerRecordOf(order);
-  const customers =
-    payer.id === order.customer.id ? [payer] : [payer, order.customer];
-  for (const customer of customers) {
-    await assertCustomerNotBlocked({
-      customer,
-      action: 'INVOICING',
-      override: dto,
-      userRole: authUser.role,
-      userId: authUser.userId,
-      auditService: audit,
-      tx,
-      targetEntityType: 'SalesOrder',
-      targetEntityId: order.id,
-    });
-  }
 }
 
 /** Leaves on the order only what is in stock; the rest moves to a follow-up order (AUT-3373). */
@@ -278,7 +255,13 @@ export async function handOverSalesOrder(
 
   const stored = await loadOrder(tx, request, siteId);
   await assertHandoverPossible(tx, request, stored, ownership);
-  await assertCustomersNotBlocked(tx, request, stored, services.audit);
+  await assertCustomersNotBlocked(tx, {
+    customers: [orderPayerRecordOf(stored), stored.customer],
+    override: dto,
+    authUser: request.authUser,
+    audit: services.audit,
+    target: { type: 'SalesOrder', id: orderId },
+  });
 
   // Before the stock: its bookings carry the number and cannot be changed later.
   const deliveryNumber = await allocateDeliveryNumber(

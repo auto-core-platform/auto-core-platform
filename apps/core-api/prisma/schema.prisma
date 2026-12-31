@@ -416,6 +416,7 @@ model Tenant {
   sales_delivery_lines          SalesDeliveryLine[]
   sales_delivery_stock_bookings SalesDeliveryStockBooking[]
   sales_delivery_returns        SalesDeliveryReturn[]
+  invoice_delivery_lines        InvoiceDeliveryLine[]
   sales_delivery_sequences      SalesDeliverySequence[]
 
   @@map("tenants")
@@ -6724,6 +6725,7 @@ model SalesDeliveryLine {
 
   stock_bookings SalesDeliveryStockBooking[]
   returns        SalesDeliveryReturn[]
+  invoice_links  InvoiceDeliveryLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sales_order_item_id])
@@ -6870,6 +6872,34 @@ model InvoiceDelivery {
   @@map("invoice_deliveries")
 }
 
+/// AUT-4537: which delivery line an invoice line bills. Always the whole open quantity.
+model InvoiceDeliveryLine {
+  id                         String            @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  invoice_id                 String
+  invoice                    Invoice           @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  invoice_item_id            String
+  invoice_item               InvoiceItem       @relation(fields: [tenant_id, invoice_item_id], references: [tenant_id, id], onDelete: Restrict)
+  delivery_line_id           String
+  delivery_line              SalesDeliveryLine @relation(fields: [tenant_id, delivery_line_id], references: [tenant_id, id], onDelete: Restrict)
+  quantity                   Decimal           @db.Decimal(10, 3)
+  net_amount                 Decimal           @db.Decimal(10, 2)
+  /// Set when a credit note makes the delivery line billable again.
+  released_by_credit_note_id String?
+  released_by_credit_note    CreditNote?       @relation(fields: [tenant_id, released_by_credit_note_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt                  DateTime          @default(now())
+
+  // A delivery line is billed once: partial unique index `invoice_delivery_lines_active_delivery_line_key` in migration
+  // SQL, over the rows that no credit note has released.
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_item_id])
+  @@index([tenant_id, invoice_id])
+  @@index([tenant_id, delivery_line_id])
+  @@index([tenant_id, released_by_credit_note_id])
+  @@map("invoice_delivery_lines")
+}
+
 enum InvoiceDeliveryChannel {
   EMAIL
   HANDED_OVER
@@ -6901,6 +6931,12 @@ enum CreditNoteStatus {
 enum DiscountType {
   PERCENTAGE
   FLAT_AMOUNT
+}
+
+/// ADR-0032: an invoice over several source documents. It has no direct order link.
+enum InvoiceOrigin {
+  /// AUT-4537: monthly invoice over the delivery notes of counter sales.
+  COLLECTIVE_COUNTER
 }
 
 model Invoice {
@@ -6939,6 +6975,11 @@ model Invoice {
   billing_round     Int            @default(0)
   /// AUT-4049: set when finalized credit notes cover the whole invoice; its lines can then be billed again.
   fully_credited_at DateTime?
+  /// AUT-4537: null = ordinary invoice. An invoice with an origin has no source id of its own: CHECK
+  /// `invoices_collective_origin_no_source_check` in migration SQL.
+  origin            InvoiceOrigin?
+  /// AUT-4537: only set on an invoice issued with an Idempotency-Key.
+  idempotency_key   String?        @db.VarChar(128)
 
   status   InvoiceStatus @default(DRAFT)
   date     DateTime      @default(now())
@@ -6992,6 +7033,8 @@ model Invoice {
   dunningPositions DunningNoticePosition[]
   vehicle_deposits VehicleDeposit[]
   deliveries       InvoiceDelivery[]
+  /// AUT-4537: the billed lines of counter deliveries (`deliveries` are the e-mails and handovers of the invoice).
+  delivery_lines   InvoiceDeliveryLine[]
 
   /// AUT-4354: copied from the deciding customer; null = show.
   show_parts_discount Boolean?
@@ -7003,6 +7046,7 @@ model Invoice {
   @@unique([tenant_id, id])
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@unique([tenant_id, draft_number])
+  @@unique([tenant_id, idempotency_key])
   @@unique([tenant_id, sales_order_id]) // tenant-scoped
   @@unique([tenant_id, vehicle_sale_id])
   @@unique([tenant_id, legal_entity_id, id])
@@ -7160,6 +7204,7 @@ model InvoiceItem {
   /// AUT-644: taxable core value of an ALTTEIL_VAT line; its tax is charged, the value is not.
   core_value_net      Decimal?      @db.Decimal(10, 2)
   credit_note_items CreditNoteItem[]
+  delivery_lines    InvoiceDeliveryLine[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -7224,6 +7269,7 @@ model CreditNote {
   request              CreditNoteRequest?
   cash_movement_lines CashMovementLine[]
   eInvoiceDocument     EInvoiceDocument?
+  released_delivery_lines InvoiceDeliveryLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, credit_number])

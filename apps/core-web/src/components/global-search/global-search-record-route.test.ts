@@ -10,8 +10,8 @@ describe('parseGlobalSearchRecordRef', () => {
     },
   )
 
-  it('leaves the invoice create route outside the current record group', () => {
-    expect(parseGlobalSearchRecordRef('/sales/invoices/new')).toBeNull()
+  it.each(['/sales/invoices/new', '/sales/invoices/collective'])('leaves %s outside the current record group', (pathname) => {
+    expect(parseGlobalSearchRecordRef(pathname)).toBeNull()
   })
 
   it('reads tyre set detail routes but not the list or nested paths', () => {

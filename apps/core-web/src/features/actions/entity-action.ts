@@ -429,6 +429,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleReverse: 'vehicleSale.reverse',
   invoiceCreateFromOrder: 'invoice.createFromOrder',
   invoiceCreateFree: 'invoice.createFree',
+  invoiceCollectiveIssue: 'invoice.collectiveIssue',
   invoiceDownloadPdf: 'invoice.downloadPdf',
   invoicePreview: 'invoice.preview',
   invoiceSend: 'invoice.send',

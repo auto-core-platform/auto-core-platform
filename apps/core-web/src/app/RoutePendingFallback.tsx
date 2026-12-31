@@ -100,6 +100,7 @@ const DETAIL_SKELETON_ROUTE_PATTERNS = new Set<string>([
   APP_ROUTE_PATHS.stockTransferDetail,
   APP_ROUTE_PATHS.inventoryCountDetail,
   APP_ROUTE_PATHS.purchaseBillDetail,
+  APP_ROUTE_PATHS.salesInvoiceCollective,
   APP_ROUTE_PATHS.salesInvoiceEdit,
   APP_ROUTE_PATHS.salesInvoiceDetail,
   APP_ROUTE_PATHS.creditNoteDetail,

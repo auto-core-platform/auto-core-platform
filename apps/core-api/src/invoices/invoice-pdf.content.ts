@@ -18,7 +18,8 @@ import type { InvoiceSnapshot } from './invoice-snapshot.js';
 export type FormatDate = (value: string | Date) => string;
 
 export const isDachRechnungSnapshot = (snapshot: InvoiceSnapshot): boolean =>
-  snapshot.schema_version === 2 && snapshot.seller !== undefined;
+  (snapshot.schema_version === 2 || snapshot.schema_version === 3) &&
+  snapshot.seller !== undefined;
 
 export const isCreditNoteSnapshot = (snapshot: InvoiceSnapshot): boolean =>
   snapshot.document_kind === 'CREDIT_NOTE';

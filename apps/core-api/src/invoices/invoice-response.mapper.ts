@@ -32,7 +32,12 @@ import {
   paysImmediately,
   resolveInvoicePaymentTermsText,
 } from './invoice-snapshot-v2.js';
-import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
+import {
+  frozenNetsOf,
+  isIssuedInvoiceSnapshot,
+  type InvoiceSnapshotV3Delivery,
+} from './invoice-snapshot-v3.js';
+import { collectiveInvoiceDetail } from './collective/collective-invoice-detail.js';
 
 type DraftLineInput = {
   id?: string;
@@ -53,6 +58,7 @@ type InvoiceResponseWithPrivateFields = {
   payments?: readonly InvoiceBalancePayment[];
   write_offs?: readonly InvoiceBalanceWriteOff[];
   draft_number_seq?: unknown;
+  idempotency_key?: unknown;
   date_day?: unknown;
   tax_mode?: InvoiceTaxMode | null;
   global_discount_type?: DiscountType | null;
@@ -82,6 +88,7 @@ type PrivateInvoiceResponseField =
   | 'payments'
   | 'write_offs'
   | 'draft_number_seq'
+  | 'idempotency_key'
   | 'date_day'
   | 'legal_entity'
   | 'pdf_archive_bucket'
@@ -139,7 +146,7 @@ function netsBeforeInvoiceDiscount(
   netById: ReadonlyMap<string, string>,
 ): Map<string, string> {
   if (invoice.status !== InvoiceStatus.DRAFT) {
-    const frozen = isInvoiceSnapshotV2(invoice.snapshot)
+    const frozen = isIssuedInvoiceSnapshot(invoice.snapshot)
       ? invoice.snapshot.items
       : [];
     return new Map(
@@ -177,10 +184,15 @@ function withItemNetAmounts<T extends DraftLineInput>(
     invoice.global_discount_type ?? null,
     toGlobalDiscountValue(invoice),
   );
+  const frozenNets = frozenNetsOf(invoice.snapshot);
   const netById = new Map(
     lines.map((line) => [
       line.id,
-      (amounts.get(line.id)?.net ?? new Prisma.Decimal(0))
+      (
+        frozenNets?.get(line.id) ??
+        amounts.get(line.id)?.net ??
+        new Prisma.Decimal(0)
+      )
         .toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP)
         .toFixed(2),
     ]),
@@ -279,7 +291,7 @@ function resolvePaymentTerms(
   invoice: InvoiceResponseWithPrivateFields,
   snapshot: unknown,
 ): PaymentTermsSummary | undefined {
-  if (isInvoiceSnapshotV2(snapshot)) {
+  if (isIssuedInvoiceSnapshot(snapshot)) {
     const text = snapshot.payment_terms?.text?.trim();
     if (text) {
       return {
@@ -309,10 +321,15 @@ type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
   invoice_discount?: InvoiceDiscountSummary;
+  collective_deliveries?: InvoiceSnapshotV3Delivery[];
 } & (T extends { items: Array<infer I> }
     ? {
         items: Array<
-          I & { net_amount: string; net_before_invoice_discount?: string }
+          I & {
+            net_amount: string;
+            net_before_invoice_discount?: string;
+            delivery_id?: string;
+          }
         >;
       }
     : unknown);
@@ -354,6 +371,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     payments: _payments,
     write_offs: _writeOffs,
     draft_number_seq: _draftNumberSeq,
+    idempotency_key: _idempotencyKey,
     date_day: _dateDay,
     legal_entity: _legalEntity,
     pdf_archive_bucket: _pdfArchiveBucket,
@@ -367,6 +385,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   void [
     _snapshot,
     _draftNumberSeq,
+    _idempotencyKey,
     _dateDay,
     _legalEntity,
     _pdfArchiveBucket,
@@ -382,8 +401,8 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     snapshot: _snapshot,
   });
 
-  const isV2 = isInvoiceSnapshotV2(_snapshot);
-  const rounding = isV2 ? _snapshot.rounding_amount : undefined;
+  const isIssued = isIssuedInvoiceSnapshot(_snapshot);
+  const rounding = isIssued ? _snapshot.rounding_amount : undefined;
 
   const hasBalanceInputs =
     invoice.total_gross !== undefined &&
@@ -402,7 +421,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   const vat = resolveVatPresentation(
     invoice,
     response.tax_mode,
-    isV2 ? _snapshot : undefined,
+    isIssued ? _snapshot : undefined,
   );
 
   const paymentTerms = resolvePaymentTerms(invoice, _snapshot);
@@ -413,6 +432,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     ...workshopOrderPart(response),
     ...immediateDraftDueDate(invoice),
     ...itemsWithNet,
+    ...collectiveInvoiceDetail(invoice, itemsWithNet.items),
     ...(marginSchemeLegalNote
       ? { margin_scheme_legal_note: marginSchemeLegalNote }
       : {}),

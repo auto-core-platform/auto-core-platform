@@ -8,7 +8,7 @@ import {
   type InvoiceRenderOptions,
 } from './invoice-snapshot-render.adapter.js';
 import { isInvoiceSnapshot } from './invoice-snapshot.validation.js';
-import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
+import { isIssuedInvoiceSnapshot } from './invoice-snapshot-v3.js';
 
 const COMMITTED_INVOICE_STATUSES = new Set<InvoiceStatus>([
   InvoiceStatus.FINALIZED,
@@ -27,7 +27,7 @@ export async function resolveInvoiceSnapshot(
   if (
     isRecord(existingSnapshot) &&
     existingSnapshot.template_version === INVOICE_BRANDED_TEMPLATE_VERSION &&
-    !isInvoiceSnapshotV2(existingSnapshot)
+    !isIssuedInvoiceSnapshot(existingSnapshot)
   ) {
     throw new ConflictException({
       code: 'BRAND_RENDER_INPUT_UNAVAILABLE',
