@@ -67,6 +67,11 @@ export class DunningProposalNoticeDto {
     description: 'Position fees plus the notice fee; shown apart.',
   })
   feeTotal!: string;
+  @ApiProperty({
+    description:
+      'Invoices without a fee because the customer is not in default yet (German companies only).',
+  })
+  feeWithheldCount!: number;
   @ApiProperty({ description: 'Customer has an overpayment (no offsetting).' })
   hasCredit!: boolean;
   @ApiProperty({ type: [DunningProposalPositionDto] })

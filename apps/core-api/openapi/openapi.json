@@ -76830,6 +76830,10 @@
             "type": "string",
             "description": "Position fees plus the notice fee; shown apart."
           },
+          "feeWithheldCount": {
+            "type": "number",
+            "description": "Invoices without a fee because the customer is not in default yet (German companies only)."
+          },
           "hasCredit": {
             "type": "boolean",
             "description": "Customer has an overpayment (no offsetting)."
@@ -76848,6 +76852,7 @@
           "level",
           "outstandingTotal",
           "feeTotal",
+          "feeWithheldCount",
           "hasCredit",
           "positions"
         ]

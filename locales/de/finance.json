@@ -3747,6 +3747,8 @@
       "selectCustomer": "Alle Rechnungen von {{name}} auswählen",
       "selectInvoice": "Rechnung {{number}} auswählen",
       "sum": "Offen {{open}} · Spesen {{fee}}",
+      "feeWithheld_one": "{{count}} Rechnung ohne Spesen: Kunde noch nicht in Verzug",
+      "feeWithheld_other": "{{count}} Rechnungen ohne Spesen: Kunde noch nicht in Verzug",
       "hasCredit": "Kunde hat Guthaben",
       "position": "fällig {{due}} · {{days}} Tage überfällig · Stufe {{level}}",
       "termMissing_one": "{{count}} Rechnung ohne Zahlungsziel fehlt im Vorschlag.",

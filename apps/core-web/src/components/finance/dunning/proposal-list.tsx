@@ -51,6 +51,11 @@ function CustomerNotice({ notice, deselected, onToggle }: Omit<Props, 'proposal'
         {t('dunning.proposal.sum', { open: money(notice.outstandingTotal), fee: money(notice.feeTotal) })}
         {notice.hasCredit ? ` · ${t('dunning.proposal.hasCredit')}` : ''}
       </p>
+      {notice.feeWithheldCount > 0 ? (
+        <p className='pl-13 text-sm text-muted-foreground'>
+          {t('dunning.proposal.feeWithheld', { count: notice.feeWithheldCount })}
+        </p>
+      ) : null}
       {open ? (
         <ul className='mt-2 space-y-1 border-t pt-2'>
           {notice.positions.map((position) => {

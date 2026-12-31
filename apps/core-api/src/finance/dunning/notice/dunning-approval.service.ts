@@ -28,6 +28,7 @@ import { viennaToday } from '../../receivables/receivables-bucket.js';
 import {
   evaluateInvoices,
   groupNotices,
+  type ProposalContext,
   type ProposalNotice,
 } from '../proposal/dunning-proposal.build.js';
 import {
@@ -148,7 +149,10 @@ export class DunningApprovalService {
     // The letter must say where to pay (AUT-1084).
     assertDunningBankDetails(legalEntity);
 
-    const context = await loadDunningContext(tx, tenantId, today);
+    const context = {
+      ...(await loadDunningContext(tx, tenantId, today)),
+      countryIso: legalEntity.country_iso,
+    };
     const { entries, dropped } = await this.recheck(run, dto, context);
     const approval = await tx.dunningApproval.create({
       data: {
@@ -207,7 +211,7 @@ export class DunningApprovalService {
   private async recheck(
     run: ApprovalRun,
     dto: ApproveDunningDto,
-    context: DunningContext,
+    context: DunningContext & Pick<ProposalContext, 'countryIso'>,
   ) {
     const { tx, tenantId, legalEntityId, siteIds } = run;
     const invoiceIds = dto.positions.map((position) => position.invoiceId);

@@ -28,6 +28,7 @@ function notice(customerId: string, name: string, open: string, fee: string) {
     level: 1,
     outstandingTotal: open,
     feeTotal: fee,
+    feeWithheldCount: 0,
     hasCredit: false,
     positions: [
       {
@@ -122,6 +123,22 @@ describe('ProposalPanel', () => {
       positions: [{ invoiceId: 'inv-a', level: 1 }],
     })
     expect(await screen.findByRole('button', { name: t('approve.undo') })).toBeTruthy()
+  })
+
+  it('says at the customer why the fee is left out, and only there (AUT-4872)', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValue(
+      respond({
+        referenceDay: '2026-02-15',
+        legalEntityId: 'le-1',
+        notices: [anna, { ...bert, feeWithheldCount: 1 }],
+        paymentTermMissing: [],
+      }),
+    )
+    renderPanel()
+    await createProposal()
+
+    const reason = screen.getByText('1 Rechnung ohne Spesen: Kunde noch nicht in Verzug')
+    expect(reason.closest('li')!.textContent).toContain('Bert Berg')
   })
 
   it('undoes the whole approval with one call, from Cmd+K too, and offers it again after a refusal', async () => {
