@@ -132,8 +132,8 @@ test('the allowlists are compared with the merge base for every change', () => {
   for (const { file } of GROWTH_ALLOWLISTS) assert.ok(existsSync(inRepo(file)), file)
 })
 
-test('Windows leaves out the tests that need bash and says so', () => {
-  const needsShell = execFileSync('git', ['grep', '-lE', "'bash'|#!/usr/bin/env", '--', '*.test.mjs'], { cwd: REPO_ROOT, encoding: 'utf8' })
+test('Windows leaves out the tests that need bash or python3 and says so', () => {
+  const needsShell = execFileSync('git', ['grep', '-lE', "'bash'|'python3'|#!/usr/bin/env", '--', '*.test.mjs'], { cwd: REPO_ROOT, encoding: 'utf8' })
     .split('\n')
     .filter((file) => file && file !== 'tools/checks/verify-changed.test.mjs')
   assert.deepEqual(needsShell.sort(), [...NOT_ON_WINDOWS].sort())
@@ -165,7 +165,20 @@ test('packages and compiler options start the type checks, unknown files are nam
   assert.deepEqual(planned('package-lock.json'), types)
   assert.deepEqual(planned('apps/core-web/tsconfig.app.json'), ['web-types'])
   assert.deepEqual(planned('apps/core-api/tsconfig.spec.json'), ['api-types', 'api-types-spec'])
+  assert.deepEqual(planned('apps/core-api/scripts/is-direct-run.d.mts'), ['api-types-spec'])
   assert.match(planVerify(['.firebaserc']).leftToCi.join(), /no local test knows \.firebaserc/)
+})
+
+test('only the test that starts a build is left out, and it is named', () => {
+  assertPlanned(['apps/core-api/openapi/openapi.json'], 'web-test-related', ['scripts/e2e-shell-api-defaults.test.ts'])
+  const buildTest = ['apps/core-web/scripts/runtime-flags.production-build.test.ts']
+  assert.ok(!argumentsOf(buildTest, 'web-test-related').includes('scripts/runtime-flags.production-build.test.ts'))
+  assert.match(planVerify(buildTest).leftToCi.join(), /starts a complete build/)
+})
+
+test('a very large change still gets a plan', () => {
+  const files = Array.from({ length: 1500 }, (_, index) => `docs/internal/not-there-${index}.md`)
+  assert.ok(namesOf(files).includes('fallow'))
 })
 
 test('a generated file is compared with the file on disk', () => {

@@ -32,16 +32,16 @@ export function filesOfWorkspace(files, workspace, pattern) {
 }
 
 /** Splits a long list so that every part fits on one command line. */
-export function splitForCommandLine(files, limit = MAX_ARGUMENT_CHARACTERS) {
+export function splitForCommandLine(files, lengthOf = (file) => file.length + 3, limit = MAX_ARGUMENT_CHARACTERS) {
   const parts = []
   let used = Infinity
   for (const file of files) {
-    if (used + file.length + 3 > limit) {
+    if (used + lengthOf(file) > limit) {
       parts.push([])
       used = 0
     }
     parts.at(-1).push(file)
-    used += file.length + 3
+    used += lengthOf(file)
   }
   return parts
 }

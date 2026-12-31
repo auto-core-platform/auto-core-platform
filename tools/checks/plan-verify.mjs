@@ -6,7 +6,7 @@ import { FRONTEND_ONLY_LOCALE_NAMESPACES } from '../../.github/scripts/ci-path-f
 import { filesOfWorkspace, onlyExisting, splitForCommandLine } from './changed-files.mjs'
 import { REPO_ROOT, buildCheckCommand, buildNodeTestCommand, buildScriptCommand, buildToolCommand } from './check-catalog.mjs'
 import { planLint } from './lint-changed.mjs'
-import { FOLDER_READERS_WITHOUT_RULE, NOT_ON_WINDOWS, RATCHETS, RULES, WIDELY_USED } from './verify-rules.mjs'
+import { CI_ONLY, NOT_ON_WINDOWS, RATCHETS, RULES, WIDELY_USED } from './verify-rules.mjs'
 
 const API = 'apps/core-api'
 const WEB = 'apps/core-web'
@@ -16,8 +16,6 @@ const WEB_TEST = /^(src|scripts)\/.*\.(test|spec)\.tsx?$/
 const NODE_TEST = /^(tools|\.github\/scripts|apps\/core-web\/e2e-fullstack)\/.*\.test\.mjs$/
 /** The test of this planner uses many file names as examples. */
 const TEST_FILES = ['*.spec.ts', '*.test.ts', '*.test.tsx', '*.test.mjs', ':!tools/checks/verify-changed.test.mjs']
-/** Starts a complete build. */
-const CI_ONLY = new Set(FOLDER_READERS_WITHOUT_RULE.web)
 /** Data next to the code that reads it, for example Typst templates. */
 const MODULE_DATA = /^(apps\/core-api\/(src\/.+?\/))(?:fixtures|assets|__snapshots__)\/(?!.*\.ts$)/
 const INSTALLED_OR_CONFIG = /^(package(-lock)?\.json|(apps\/core-(?:api|web)\/)(package|tsconfig[\w.]*)\.json)$/
@@ -25,15 +23,19 @@ const MAX_NAMES = 10
 
 /** Tracked and new files that contain one of the texts. */
 function searchFiles(texts, pathspecs) {
-  if (texts.length === 0) return []
-  const patterns = texts.flatMap((text) => ['-e', text])
-  const { status, stdout, stderr } = spawnSync('git', ['grep', '--untracked', '-lF', ...patterns, '--', ...pathspecs], {
+  // Each text also needs `-e`.
+  const parts = splitForCommandLine(texts.map((text) => ['-e', text]), ([, text]) => text.length + 6)
+  return [...new Set(parts.flatMap((part) => grepFiles(part.flat(), pathspecs)))]
+}
+
+function grepFiles(patterns, pathspecs) {
+  const { status, stdout, stderr, error } = spawnSync('git', ['grep', '--untracked', '-lF', ...patterns, '--', ...pathspecs], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   })
   // 1 means no match.
-  if (status !== 0 && status !== 1) throw new Error(`git grep failed: ${stderr}`)
+  if (status !== 0 && status !== 1) throw new Error(`git grep failed: ${error?.message ?? stderr}`)
   return stdout.split('\n').filter(Boolean)
 }
 
@@ -80,7 +82,7 @@ function listFiles(folder) {
 function selectTests({ files, entries, workspace, pattern }) {
   const named = filesOfWorkspace(files, workspace, pattern)
   const guards = expandFolders(entries, workspace, pattern)
-  return [...new Set([...named, ...guards])].filter((file) => !CI_ONLY.has(file)).sort()
+  return [...new Set([...named, ...guards])].sort()
 }
 
 /** Changed source files whose importing tests are worth a local run, and those where CI has to do it. */
@@ -115,7 +117,9 @@ function planApiTests({ changedFiles, existing, naming, rules }) {
 function planWebTests({ existing, naming, rules }) {
   const { followed, wide } = splitSources(existing, WEB, WEB_TEST, WIDELY_USED.web)
   const selected = selectTests({ files: [...existing, ...naming], entries: collect(rules, 'web'), workspace: WEB, pattern: WEB_TEST })
-  return { commands: splitForCommandLine([...followed, ...selected]).map((part) => buildCheckCommand('web-test-related', part)), wide }
+  const files = [...followed, ...selected.filter((file) => file !== CI_ONLY)]
+  const build = (part) => buildCheckCommand('web-test-related', part)
+  return { commands: splitForCommandLine(files).map(build), wide, needsBuild: selected.filter((file) => file === CI_ONLY) }
 }
 
 function planNodeTests({ existing, naming, rules, platform }) {
@@ -137,7 +141,7 @@ function planTypeChecks(changedFiles) {
   const has = (workspace, pattern) => configOf(workspace) || filesOfWorkspace(changedFiles, workspace, pattern).length > 0
   const names = []
   if (has(API, /^(src|prisma)\/.*(?<!\.spec)\.(ts|prisma)$/)) names.push('api-types')
-  if (has(API, /^(src|test|scripts|prisma)\/.*\.(ts|prisma)$/)) names.push('api-types-spec')
+  if (has(API, /^(src|test|scripts|prisma)\/.*\.(m?ts|prisma)$/)) names.push('api-types-spec')
   if (has(WEB, /\.tsx?$/)) names.push('web-types')
   return names.map((name) => [buildCheckCommand(name)])
 }
@@ -170,11 +174,12 @@ function listNames(files) {
   return files.slice(0, MAX_NAMES).join(', ') + (more > 0 ? ` and ${more} more` : '')
 }
 
-function describeLeftOut({ wide, wholeApi, skipped, uncovered, locales }) {
+function describeLeftOut({ wide, wholeApi, needsBuild, skipped, uncovered, locales }) {
   const notes = []
   if (wide.length > 0) notes.push(`tests that import ${listNames(wide)} (used by most of the app)`)
   if (wholeApi.length > 0) notes.push(`${wholeApi.length} specs that load the complete API`)
   if (locales.length > 0) notes.push(`backend tests that read ${listNames(locales)} through a service`)
+  if (needsBuild.length > 0) notes.push(`${listNames(needsBuild)} (starts a complete build)`)
   if (skipped.length > 0) notes.push(`${listNames(skipped)} (not possible on Windows)`)
   if (uncovered.length > 0) notes.push(`no local test knows ${listNames(uncovered)}`)
   return notes
@@ -202,6 +207,7 @@ export function planVerify(changedFiles, { quick = false, base = 'origin/main', 
     leftToCi: describeLeftOut({
       wide: [...api.wide, ...web.wide],
       wholeApi: api.leftOut,
+      needsBuild: web.needsBuild,
       skipped: node.skipped,
       uncovered: findUncovered(changedFiles, context.naming),
       locales: changedFiles.filter(isLocaleOfApi),
