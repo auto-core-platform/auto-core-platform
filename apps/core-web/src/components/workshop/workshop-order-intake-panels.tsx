@@ -9,14 +9,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import type { TFunction } from 'i18next'
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 import { fuelLevelProblem } from '@/features/workshop/intake-form'
+import type { PlannerSearchResults, PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { IntakeField, RequiredField } from './IntakeRequiredField'
 import { INTAKE_FIELD_IDS } from './intake-field-ids'
 import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
+import { IntakeVehicleHits } from './IntakeVehicleHits'
 import { UnreadableCheckbox } from './UnreadableCheckbox'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -27,9 +29,11 @@ type IntakeExistingVehiclePanelProps = {
   search: string
   onSearchChange: (value: string) => void
   isLoading: boolean
-  vehicles: Vehicle[]
+  results: PlannerSearchResults
   selectedVehicle: ExistingVehicle | null
   onSelectVehicle: (vehicle: ExistingVehicle) => void
+  /** "Neues Fahrzeug" of a found customer without a car. */
+  onNewVehicleFor?: (customer: Customer) => void
   /** A selected vehicle without customer: the action to assign one (needs vehicle write). */
   onAssignOwner?: () => void
   /** The typed term has been searched; Enter takes nothing before that. */
@@ -41,13 +45,17 @@ export function IntakeExistingVehiclePanel({
   search,
   onSearchChange,
   isLoading,
-  vehicles,
+  results,
   selectedVehicle,
   onSelectVehicle,
+  onNewVehicleFor,
   onAssignOwner,
   settled,
 }: IntakeExistingVehiclePanelProps) {
-  const keys = useSearchHitKeys<Vehicle, HTMLDivElement>(isLoading ? [] : vehicles, (vehicle) => onSelectVehicle(vehicle as ExistingVehicle), settled && !isLoading)
+  const cars = results.customers.flatMap((group) => group.vehicles).concat(results.vehicles)
+  // A customer without a car is a second choice, so Enter does not take the only car then.
+  const onlyCars = results.customers.every((group) => group.vehicles.length > 0)
+  const keys = useSearchHitKeys<PlannerSearchVehicle, HTMLDivElement>(isLoading ? [] : cars, onSelectVehicle, settled && !isLoading && onlyCars)
   return (
     <>
       <div className="space-y-1.5">
@@ -61,70 +69,18 @@ export function IntakeExistingVehiclePanel({
         />
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <IntakeVehicleList
+        <IntakeVehicleHits
           t={t}
           isLoading={isLoading}
-          vehicles={vehicles}
+          results={results}
           selectedVehicleId={selectedVehicle?.id}
           onSelectVehicle={onSelectVehicle}
+          onNewVehicleFor={onNewVehicleFor}
           listRef={keys.listRef}
         />
         <IntakeSelectedVehicle t={t} selectedVehicle={selectedVehicle} onAssignOwner={onAssignOwner} />
       </div>
     </>
-  )
-}
-
-function IntakeVehicleList({
-  t,
-  isLoading,
-  vehicles,
-  selectedVehicleId,
-  onSelectVehicle,
-  listRef,
-}: {
-  t: TFunction<'workshop'>
-  isLoading: boolean
-  vehicles: Vehicle[]
-  selectedVehicleId?: string
-  onSelectVehicle: (vehicle: ExistingVehicle) => void
-  listRef: RefObject<HTMLDivElement | null>
-}) {
-  return (
-    <div className="border rounded-lg">
-      <div className="px-3 py-2 border-b text-sm font-medium">{t('orderIntake.vehicles')}</div>
-      <div ref={listRef} className="max-h-56 overflow-auto">
-        {isLoading && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.searching')}</div>}
-        {!isLoading && vehicles.length === 0 && (
-          <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noVehicles')}</div>
-        )}
-        {vehicles.map((vehicle) => (
-          <button
-            type="button"
-            key={vehicle.id}
-            onClick={() => onSelectVehicle(vehicle as ExistingVehicle)}
-            className={`w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-accent ${
-              selectedVehicleId === vehicle.id ? 'bg-accent' : ''
-            }`}
-          >
-            <div className="text-sm font-medium">
-              {formatVehicleLabel(vehicle)}
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {t('orderIntake.vehicleMeta', {
-                vin: vehicle.vin || t('orderIntake.na'),
-                plate: vehicle.plate || t('orderIntake.na'),
-              })}
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {vehicle.customer
-                ? t('orderIntake.customerLabel', { name: formatCustomerNameWithContact(vehicle.customer) })
-                : t('orderIntake.noCustomer')}
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 

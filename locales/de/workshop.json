@@ -4063,6 +4063,8 @@
     "vehicles": "Fahrzeuge",
     "searching": "Suche…",
     "noVehicles": "Keine Fahrzeuge gefunden.",
+    "newVehicle": "Neues Fahrzeug",
+    "newVehicleFor": "Neues Fahrzeug für {{name}}",
     "vehicleMeta": "FIN: {{vin}} · Kennzeichen: {{plate}}",
     "customerLabel": "Kunde: {{name}}",
     "selectedVehicle": "Gewähltes Fahrzeug",

@@ -1,8 +1,9 @@
 import { formatCustomerName } from '@/lib/format-customer-name'
 import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
+import type { Customer, Vehicle } from '@/api/types'
 import { useCustomer, useUpdateCustomer } from '@/api/customers'
 import { useCreateWorkshopOrder, useRegisterIntake, useWorkshopSearch } from '@/api/workshop'
 import { useVehicle } from '@/api/vehicles'
@@ -33,10 +34,12 @@ import type {
   NewVehicleForm,
   OtherSitePickerlOrder,
 } from '@/features/workshop/intake-form'
+import { buildPlannerSearchResults } from '@/features/workshop/planner/planner-search-results'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { IntakeDialogFooter } from './IntakeDialogFooter'
+import { INTAKE_FIELD_IDS } from './intake-field-ids'
 import { intakeReasonJump, intakeSubmitReasonText, withLoanerConfirmGate } from './intake-reason-text'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { useRegistrationOrderTarget } from './use-registration-order-target'
@@ -280,8 +283,20 @@ export function WorkshopOrderIntakeDialog({
   }
 
   const { data: searchData, isLoading } = useWorkshopSearch(debouncedSearch)
-  const vehicles = (searchData as WorkshopSearchResponse | undefined)?.data?.vehicles ?? []
-  const customers = (searchData as WorkshopSearchResponse | undefined)?.data?.customers ?? []
+  const searchResults = useMemo(() => buildPlannerSearchResults(searchData), [searchData])
+  const customers = searchData?.data?.customers ?? []
+
+  /** "Neues Fahrzeug" of a found customer without a car: the create tab opens with this customer chosen (AUT-4824). */
+  const startNewVehicleFor = (customer: Customer) => {
+    // Rendered at once, so the first vehicle field exists and can take the focus.
+    flushSync(() => {
+      setSelectedVehicle(null)
+      setCustomerMode('existing')
+      setSelectedCustomer({ ...customer, vehicles: [] })
+      setActiveTab('new-vehicle')
+    })
+    document.getElementById(INTAKE_FIELD_IDS.vin)?.focus()
+  }
 
   const checkInLaterRef = useRef(false)
   const createdToast = useCreatedOrderToast(listCreateMode)
@@ -496,9 +511,10 @@ export function WorkshopOrderIntakeDialog({
                 onSearchChange={setSearch}
                 isLoading={isLoading}
                 settled={search === debouncedSearch}
-                vehicles={vehicles}
+                results={searchResults}
                 selectedVehicle={selectedVehicle}
                 onSelectVehicle={setSelectedVehicle}
+                onNewVehicleFor={pickerlMode ? undefined : startNewVehicleFor}
                 onAssignOwner={ownerAssign.onAssignOwner}
               />
             </TabsContent>
