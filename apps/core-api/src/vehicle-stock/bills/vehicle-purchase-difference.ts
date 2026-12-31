@@ -6,7 +6,10 @@ import {
 } from '@prisma/client';
 import type { VehicleLedgerService } from '../vehicle-ledger.service.js';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
-import { bookingInstant, resultEffect } from './vehicle-purchase-bill.helpers.js';
+import {
+  bookingInstant,
+  resultEffect,
+} from './vehicle-purchase-bill.helpers.js';
 import { findSaleOfPurchase } from './vehicle-purchase-bill.queries.js';
 
 export type PurchaseDifference = {

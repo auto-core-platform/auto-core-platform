@@ -17,11 +17,13 @@ function setup(
       findFirst,
     },
   } as unknown as Prisma.TransactionClient;
-  const check = () =>
-    assertNotSettledVehiclePurchase(tx, 't1', {
-      vendor_id: 'v1',
-      vendor_invoice_number: 'RE-100',
-    });
+  const check = (linkedIds?: string[]) =>
+    assertNotSettledVehiclePurchase(
+      tx,
+      't1',
+      { vendor_id: 'v1', vendor_invoice_number: 'RE-100' },
+      linkedIds,
+    );
   return { check, updateMany, findFirst };
 }
 
@@ -31,6 +33,11 @@ describe('supplier bill for an already settled vehicle purchase (AUT-4417)', () 
     await expect(check()).rejects.toThrow(ConflictException);
     await expect(check()).rejects.toThrow('VP-1');
     expect(updateMany).toHaveBeenCalled();
+  });
+
+  it('AUT-4881: is refused for a purchase that a line names, whatever its number', async () => {
+    const { check } = setup('RE-200', { purchase_number: 'VP-1' });
+    await expect(check(['p1'])).rejects.toThrow('VP-1');
   });
 
   it('passes while the purchase is neither paid nor exported', async () => {

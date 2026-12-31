@@ -261,7 +261,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
     service = new PurchaseInvoiceService(
       prisma,
       { getTenantId: jest.fn().mockResolvedValue('t-1') } as any,
-      new PurchaseInvoiceLifecycleService(prisma),
+      new PurchaseInvoiceLifecycleService(prisma, {} as any),
       {} as any,
       {
         getSiteId: jest.fn().mockResolvedValue('site-1'),

@@ -110,7 +110,8 @@ export class VehicleBillLineService {
       const purchase = purchases.get(line.vehicle_purchase_id!)!;
       const rate = await loadSiteVatRate(tx, tenantId, purchase.site_id!);
       assertVehicleLineVat(line, purchase, rate);
-      await this.settle(tx, tenantId, { bill, postingDate, line, purchase }, choices);
+      const linked = { bill, postingDate, line, purchase };
+      await this.settle(tx, tenantId, linked, choices);
     }
   }
 

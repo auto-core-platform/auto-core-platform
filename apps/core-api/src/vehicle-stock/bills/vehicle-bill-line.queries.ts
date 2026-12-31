@@ -12,9 +12,6 @@ import {
 
 type Db = Prisma.TransactionClient | PrismaService;
 
-export const VEHICLE_NOT_LINKABLE_CODE =
-  'PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE';
-
 export type VehicleBill = {
   vendorId: string;
   /** Null: a draft without a company takes the cars of every company. */
@@ -81,7 +78,7 @@ export type LinkablePurchase = Awaited<
 
 function refuse(): never {
   throw new UnprocessableEntityException({
-    code: VEHICLE_NOT_LINKABLE_CODE,
+    code: 'PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE',
     message: 'A linked vehicle purchase does not fit this bill.',
   });
 }
