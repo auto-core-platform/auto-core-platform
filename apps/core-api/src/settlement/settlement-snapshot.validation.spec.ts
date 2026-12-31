@@ -16,6 +16,7 @@ import {
   resolveSettlementAmount,
   type SettlementFiscalEntity,
 } from './settlement-snapshot.validation.js';
+import { prepareCollective } from '../invoices/collective/collective-invoice.spec.support.js';
 import { buildSettlementSnapshot } from './settlement.test-fixtures.js';
 
 type Fixture = {
@@ -315,6 +316,29 @@ describe('margin scheme invoices (AUT-4483)', () => {
   it('ACP signing refuses it with its own code', () => {
     expect(() => assertSettlementInvoiceSlice(margin(), acp('AT'))).toThrow(
       refusal(SETTLEMENT_ERROR_CODES.SETTLEMENT_MARGIN_SCHEME_UNSUPPORTED),
+    );
+  });
+});
+
+describe('collective invoices (AUT-4537)', () => {
+  it('are paid like an ordinary invoice and compared with their frozen total', async () => {
+    const { snapshot } = await prepareCollective();
+    const invoice = makeInvoice({ origin: 'COLLECTIVE_COUNTER', snapshot });
+
+    expect(assertSettlementInvoiceSlice(invoice, external('AT'))).toBe(
+      snapshot,
+    );
+    expect(() =>
+      assertSettlementInvoiceSlice(
+        { ...invoice, total_gross: new Prisma.Decimal('119.99') },
+        external('AT'),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: SETTLEMENT_ERROR_CODES.SETTLEMENT_AMOUNT_MISMATCH,
+        }),
+      }),
     );
   });
 });

@@ -3,6 +3,7 @@ import {
   openNetOf,
   openQuantityOf,
   openTotals,
+  openTotalsByRate,
 } from './sales-delivery-open.js';
 
 const d = (value: string | number) => new Prisma.Decimal(value);
@@ -20,6 +21,23 @@ const amounts = (...lines: Parameters<typeof openTotals>[0]) => {
 };
 
 describe('open amounts of a delivery (AUT-4534)', () => {
+  it('lists the VAT per rate, lowest rate first (AUT-4537, case 14)', () => {
+    const at = (rate: number) => ({
+      ...line('100.00', '1'),
+      tax_rate: d(rate),
+    });
+    expect(
+      openTotalsByRate([at(19), at(16), at(19)]).map(({ rate, net, tax }) => [
+        rate,
+        net.toFixed(2),
+        tax.toFixed(2),
+      ]),
+    ).toEqual([
+      ['16.00', '100.00', '16.00'],
+      ['19.00', '200.00', '38.00'],
+    ]);
+  });
+
   it('leaves out one of two brake discs (case 4)', () => {
     expect(
       amounts(

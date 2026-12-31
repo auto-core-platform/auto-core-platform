@@ -201,6 +201,9 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.salesOrderNew} element={<RequirePermission anyOf={['sales.order.create']}><Lazy.SalesOrderCreate /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.salesOrderDetail} element={<Lazy.SalesOrderDetail />} />
               </Route>
+              <Route element={<LazyNamespaceLayout namespaces={['sales', 'customers', 'settings']} />}>
+                <Route path={APP_ROUTE_PATHS.salesInvoiceCollective} element={<RequirePermission anyOf={['invoice.collective.issue']}><Lazy.CollectiveInvoicePage /></RequirePermission>} />
+              </Route>
               <Route element={<LazyNamespaceLayout namespaces={['sales', 'finance']} />}>
                 <Route path={APP_ROUTE_PATHS.salesInvoiceNew} element={<SalesInvoiceNewRedirect />} />
                 <Route path={APP_ROUTE_PATHS.salesInvoiceEdit} element={<Lazy.InvoiceDraftEditPage />} />

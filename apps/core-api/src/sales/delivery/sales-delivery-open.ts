@@ -40,23 +40,36 @@ export function openNetOf(line: NetLine): Decimal {
     .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 }
 
-/** Open amounts as the collective invoice adds them up: VAT once per rate on the summed open net. */
-export function openTotals(lines: readonly OpenDeliveryLine[]): {
-  net: Decimal;
-  tax: Decimal;
-  gross: Decimal;
-} {
+/** VAT once per rate on the summed open net, lowest rate first. */
+export function openTotalsByRate(
+  lines: readonly OpenDeliveryLine[],
+): { rate: string; net: Decimal; tax: Decimal }[] {
   const netByRate = new Map<string, Decimal>();
   for (const line of lines) {
     const rate = line.tax_rate.toFixed(2);
     const before = netByRate.get(rate) ?? new Decimal(0);
     netByRate.set(rate, before.add(openNetOf(line)));
   }
+  return [...netByRate]
+    .map(([rate, net]) => ({
+      rate,
+      net,
+      tax: halfUpTax(net, new Decimal(rate)),
+    }))
+    .sort((left, right) => Number(left.rate) - Number(right.rate));
+}
+
+/** Open amounts as the collective invoice adds them up. */
+export function openTotals(lines: readonly OpenDeliveryLine[]): {
+  net: Decimal;
+  tax: Decimal;
+  gross: Decimal;
+} {
   let net = new Decimal(0);
   let tax = new Decimal(0);
-  for (const [rate, rateNet] of netByRate) {
-    net = net.add(rateNet);
-    tax = tax.add(halfUpTax(rateNet, new Decimal(rate)));
+  for (const row of openTotalsByRate(lines)) {
+    net = net.add(row.net);
+    tax = tax.add(row.tax);
   }
   return { net, tax, gross: net.add(tax) };
 }

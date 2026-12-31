@@ -1041,6 +1041,18 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_E_INVOICE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_INVOICE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_PREVIEW_STALE": {
+      "public": true,
+      "params": []
+    },
     "COMMAND_ID_REUSED": {
       "public": true,
       "params": []
@@ -6177,6 +6189,10 @@
       "params": []
     },
     "RRP_MISSING_FOR_MARGIN_RULE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_FULLY_RETURNED": {
       "public": true,
       "params": []
     },

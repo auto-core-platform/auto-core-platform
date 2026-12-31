@@ -395,6 +395,7 @@
     "purchaseOrderNew": "Neue Bestellung",
     "purchaseBillNew": "Neue Eingangsrechnung",
     "salesInvoiceNew": "Neue Rechnung",
+    "salesInvoiceCollective": "Sammelrechnung",
     "salesInvoiceEdit": "Rechnung bearbeiten",
     "purchaseInvoiceNew": "Neue Eingangsrechnung",
     "hrEmployees": "Mitarbeiter",

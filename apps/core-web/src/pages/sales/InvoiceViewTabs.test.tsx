@@ -1,11 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { InvoiceBacklogSwitch, InvoiceViewTabs } from './InvoiceViewTabs'
 
 const billable = vi.hoisted(() => ({ data: {} as Record<string, unknown> }))
 vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: billable.data, isError: false }) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
 
 registerGermanUiForTests()

@@ -99,6 +99,59 @@
       "loadFailed": "Kunden konnten nicht geladen werden.",
       "failed": "Entwurf konnte nicht angelegt werden."
     },
+    "collective": {
+      "title": "Sammelrechnung",
+      "back": "Zurück zu den Lieferungen",
+      "open": "Sammelrechnung",
+      "openFor": "Sammelrechnung für {{customer}}, {{site}}, {{month}}",
+      "issue": "Sammelrechnung ausstellen",
+      "resend": "Erneut senden",
+      "recipient": "Empfänger",
+      "site": "Standort",
+      "month": "Monat",
+      "monthRunning": "Monat läuft noch",
+      "part": "Rechnung {{index}} von {{count}}",
+      "deliveries": "Lieferungen",
+      "showMore": "Weitere Lieferungen anzeigen ({{count}})",
+      "orderedBy": "Bestellt von {{name}}",
+      "deliverySubtotal": "Summe der Lieferung",
+      "blocked": "Gesperrt: {{names}}",
+      "unclear": "Keine Antwort erhalten. Die Rechnung ist vielleicht schon ausgestellt. Erneut senden stellt sie nicht doppelt aus.",
+      "done": "Sammelrechnung {{number}} ausgestellt",
+      "doneMore_one": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnung dieses Monats ist noch offen.",
+      "doneMore_other": "Sammelrechnung {{number}} ausgestellt. {{count}} weitere Rechnungen dieses Monats sind noch offen.",
+      "empty": "Für diesen Monat ist keine Lieferung mehr offen.",
+      "notFound": "Sammelrechnung nicht gefunden",
+      "loadFailed": "Vorschau konnte nicht geladen werden",
+      "problem": {
+        "list": "Verhindert das Ausstellen",
+        "missing": "Fehlt: {{fields}}",
+        "rate": "USt {{rate}}"
+      },
+      "reasons": {
+        "customer": "Kundendaten sind nicht vollständig",
+        "recipientVatId": "UID des Kunden fehlt",
+        "seller": "Daten der eigenen Firma sind nicht vollständig",
+        "paymentTerms": "Zahlungsziel fehlt",
+        "accounting": "Zuordnung für die Buchhaltung fehlt",
+        "eInvoice": "Kunde braucht eine E-Rechnung",
+        "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
+        "other": "Erst das genannte Problem beheben",
+        "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",
+        "resendFirst": "Erst die unbeantwortete Rechnung erneut senden"
+      },
+      "oldMonth": {
+        "text": "Älterer Monat: Die USt gehört vielleicht in den Liefermonat.",
+        "hintLabel": "USt bei einem älteren Monat",
+        "effect": "Die USt muss vielleicht für den Monat der Lieferung gemeldet werden, nicht für den Monat der Rechnung. Bitte beim Finanzamt nachfragen. Diese Regel hat noch kein Steuerberater bestätigt."
+      },
+      "confirm": {
+        "hintLabel": "Folgen des Ausstellens",
+        "effect": "Die Rechnung bekommt ihre Nummer und lässt sich danach nicht mehr ändern. Die Aufträge gelten als verrechnet.",
+        "date": "Rechnungsdatum",
+        "submit": "Ausstellen"
+      }
+    },
     "detail": {
       "notFound": "Rechnung nicht gefunden.",
       "loadFailed": "Rechnung konnte nicht geladen werden.",
@@ -445,6 +498,7 @@
         "pickedUpBy": "Abgeholt von {{name}}",
         "openNet": "Offen netto {{amount}}",
         "openGross": "Offen brutto {{amount}}",
+        "invoice": "Sammelrechnung {{number}}",
         "returns": "Rückgaben",
         "returnRow": "{{date}} · {{quantity}} · {{part}}"
       },

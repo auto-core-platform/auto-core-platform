@@ -80,6 +80,7 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.purchaseBillDetail]: 'modules.purchaseBills',
   [APP_ROUTE_PATHS.salesInvoices]: 'modules.salesInvoices',
   [APP_ROUTE_PATHS.salesInvoiceNew]: 'routeTitles.salesInvoiceNew',
+  [APP_ROUTE_PATHS.salesInvoiceCollective]: 'routeTitles.salesInvoiceCollective',
   [APP_ROUTE_PATHS.salesInvoiceEdit]: 'routeTitles.salesInvoiceEdit',
   [APP_ROUTE_PATHS.salesInvoiceDetail]: 'modules.salesInvoices',
   [APP_ROUTE_PATHS.financeInvoices]: 'modules.salesInvoices',

@@ -14,6 +14,8 @@ describe('Invoice Snapshot Integrity', () => {
     invoice_number: 'INV-2023-001',
     draft_number: 'RE-D-1',
     draft_number_seq: 1,
+    origin: null,
+    idempotency_key: null,
     date: new Date('2023-01-01T10:00:00Z'),
     date_day: new Date('2023-01-01T00:00:00.000Z'),
     due_date: new Date('2023-01-15T10:00:00Z'),

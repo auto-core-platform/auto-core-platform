@@ -15,6 +15,7 @@ import {
   shareLineCost,
   type StockIssue,
 } from './gross-profit.cost.js';
+import { loadDeliveryCosts } from './gross-profit.delivery-cost.js';
 import type { CreditFacts, ItemFacts } from './gross-profit.entries.js';
 import { toLineSiblings } from './gross-profit.siblings.js';
 import type { ItemCost } from './gross-profit.types.js';
@@ -40,6 +41,7 @@ function invoiceSelect(tenantId: string) {
     id: true,
     invoice_number: true,
     date: true,
+    origin: true,
     workshop_order_id: true,
     customer: CUSTOMER_SELECT,
     workshop_order: {
@@ -425,7 +427,17 @@ export async function loadGrossProfitData(
   const saleCosts = await loadSaleCosts(
     prisma,
     tenantId,
-    articleLinesOf(stockInvoices, lineCosts),
+    articleLinesOf(
+      stockInvoices.filter((row) => !row.origin),
+      lineCosts,
+    ),
+  );
+  const deliveryCosts = await loadDeliveryCosts(
+    prisma,
+    tenantId,
+    stockInvoices
+      .filter((row) => row.origin)
+      .flatMap((row) => row.items.map((item) => item.id)),
   );
   const creditedInvoices = new Map(
     creditRows.flatMap((note) => {
@@ -448,7 +460,7 @@ export async function loadGrossProfitData(
     headers: headersOf(documents, invoices, credits),
     items: itemFacts(invoiceRows),
     credits: creditFacts(creditRows),
-    costs: new Map([...lineCosts, ...saleCosts]),
+    costs: new Map([...lineCosts, ...saleCosts, ...deliveryCosts]),
     hours,
   };
 }

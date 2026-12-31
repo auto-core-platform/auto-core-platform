@@ -139,6 +139,23 @@ export function originalUnitCost(
   return value.div(pieces).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
 }
 
+/** Why nothing can be returned. A cancelled order gave everything back and has no invoice to credit. */
+export function notReturnable(
+  status: SalesOrderStatus | undefined,
+): ConflictException {
+  if (status === SalesOrderStatus.CANCELLED) {
+    return new ConflictException({
+      code: 'SALES_DELIVERY_FULLY_RETURNED',
+      message: 'Everything from this delivery has already been returned.',
+    });
+  }
+  return new ConflictException({
+    code: 'SALES_DELIVERY_NOT_RETURNABLE',
+    message:
+      'This delivery cannot be returned here. After the invoice, please create a credit note.',
+  });
+}
+
 /** The delivery as it stands under the locks, and the line the goods belong to. */
 async function loadReturnable(
   tx: Prisma.TransactionClient,
@@ -150,11 +167,7 @@ async function loadReturnable(
     select: RETURNABLE_DELIVERY_SELECT,
   });
   if (delivery?.sales_order.status !== SalesOrderStatus.DELIVERED) {
-    throw new ConflictException({
-      code: 'SALES_DELIVERY_NOT_RETURNABLE',
-      message:
-        'This delivery cannot be returned here. After the invoice, please create a credit note.',
-    });
+    throw notReturnable(delivery?.sales_order.status);
   }
   const line = delivery.lines.find((row) => row.id === dto.delivery_line_id);
   if (!line) throw new NotFoundException('Delivery line not found');

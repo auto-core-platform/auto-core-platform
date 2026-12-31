@@ -21,6 +21,8 @@ export const invoiceKeys = {
     all: ['invoices'] as const,
     detail: (id: string) => [...invoiceKeys.all, id] as const,
     billableOrders: () => [...invoiceKeys.all, 'billable-orders'] as const,
+    collectivePreview: (selection: { recipientCustomerId: string; siteId: string; month: string } | null) =>
+        [...invoiceKeys.all, 'collective-preview', selection] as const,
     cursorList: (params: InvoiceCursorParams) => [...invoiceKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InvoiceCursorFilters) => [...invoiceKeys.all, 'capped-count', filters] as const,
     orderCostBearers: (orderId: string, signature: string) =>

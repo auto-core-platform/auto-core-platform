@@ -64,6 +64,14 @@ export class SalesDeliveryDetailReturnDto {
   reason!: string | null;
 }
 
+export class SalesDeliveryInvoiceDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  invoice_number!: string | null;
+}
+
 /** AUT-4534: the delivery with its lines, the returns before billing and the open amounts. */
 export class SalesDeliveryDetailDto extends SalesDeliveryResponseDto {
   @ApiProperty({ type: () => [SalesDeliveryDetailLineDto] })
@@ -83,6 +91,14 @@ export class SalesDeliveryDetailDto extends SalesDeliveryResponseDto {
     example: '45.00',
   })
   open_gross!: string;
+
+  @ApiProperty({
+    type: () => SalesDeliveryInvoiceDto,
+    nullable: true,
+    description:
+      'The collective invoice that bills this delivery (AUT-4537). Null while it is not billed.',
+  })
+  invoice!: SalesDeliveryInvoiceDto | null;
 
   @ApiProperty({
     description: 'Goods of this delivery can still be returned before billing.',

@@ -19,12 +19,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { getErrorCode } from '@/lib/error-utils'
 import { DEFAULT_INVENTORY_UNIT } from '@/lib/inventory-unit'
+import { isUnclearAnswer } from '@/lib/unclear-answer'
 import { SelectField } from '@/pages/vendors/order-setup/SelectField'
 import {
   formAfterReload,
   formOfLine,
   formOfRequest,
-  isUnclearAnswer,
   openLinesOf,
   type DeliveryLine,
   type ReturnBody,
@@ -34,6 +34,9 @@ import { deliveryPartText, useDeliveryQuantity } from './use-delivery-quantity'
 import type { SalesOrderDeliveryReturnStep } from './useSalesOrderDeliveryReturn'
 
 const REASON_MAX = 500
+
+/** The order moved on and nothing can be returned any more: the reloaded page shows its new state. */
+const CLOSING_CODES = ['SALES_DELIVERY_NOT_RETURNABLE', 'SALES_DELIVERY_FULLY_RETURNED']
 
 type ReturnStep = Pick<SalesOrderDeliveryReturnStep, 'close' | 'unclear' | 'setUnclear'>
 
@@ -73,7 +76,7 @@ function useReturnSubmit(opened: SalesOrder, { close, unclear, setUnclear }: Ret
       return
     }
     toast.error(translateSalesApiError(t, error))
-    if (code === 'SALES_DELIVERY_NOT_RETURNABLE') close()
+    if (code && CLOSING_CODES.includes(code)) close()
   }
 
   const send = async (body: ReturnBody) => {
@@ -81,7 +84,7 @@ function useReturnSubmit(opened: SalesOrder, { close, unclear, setUnclear }: Ret
     try {
       await returnGoods.mutateAsync({ ...request.body, orderId: order.id, idempotencyKey: request.key })
     } catch (error: unknown) {
-      const isUnclear = isUnclearAnswer(error, unclear !== null)
+      const isUnclear = isUnclearAnswer(error, unclear !== null, 'SALES_DELIVERY_RETURN_CONCURRENT')
       setUnclear(isUnclear ? request : null)
       // The locked fields show what was sent, not what was typed.
       if (isUnclear) setForm(formOfRequest(request.body, i18n.language))

@@ -716,7 +716,7 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
       // The lost answer of the last return is repeated: nothing is booked again.
       await giveBack(orderId, last, { key: lastKey }).expect(201);
       const refused = await giveBack(orderId, last).expect(409);
-      expect(refused.body.code).toBe('SALES_DELIVERY_NOT_RETURNABLE');
+      expect(refused.body.code).toBe('SALES_DELIVERY_FULLY_RETURNED');
       expect(await returnsOf(orderId)).toHaveLength(2);
     });
 

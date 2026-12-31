@@ -26,7 +26,7 @@ export function sumIssues(issues: readonly StockIssue[]) {
   );
 }
 
-function coverageOf(
+export function coverageOf(
   costed: Prisma.Decimal,
   billed: Prisma.Decimal,
 ): Prisma.Decimal {

@@ -5,6 +5,7 @@ import { draftTitlePattern } from './utils/invoice-draft';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
 import { mockCursorList } from './utils/cursor-list-mock';
+import { COLLECTIVE_INVOICE, COLLECTIVE_INVOICE_PREVIEW } from './utils/collective-invoice-mock';
 
 /** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
 const copy = DE_SALES.invoices.list.backlog;
@@ -70,7 +71,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     });
   }
 
-  test('WHEN deliveries wait for the collective invoice THEN their tab lists them per customer and month (375px)', async ({ page }, testInfo) => {
+  test('WHEN deliveries wait for the collective invoice THEN their tab leads to the preview and the invoice is issued there (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const problems = watchForErrors(page);
     const row = {
@@ -88,9 +89,44 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(panel.getByRole('listitem')).toHaveCount(2);
     await expect(panel.getByRole('listitem').first()).toContainText(DE_SALES.invoices.list.delivered.monthFinished);
     await expect(panel.getByRole('listitem').first()).toContainText('180,00');
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    expect(problems).toEqual([]);
+    const fitsTheScreen = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    await expect.poll(fitsTheScreen).toBe(true);
     await testInfo.attach('invoice-unbilled-deliveries-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const previews: string[] = [];
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/collective-invoices/preview'), async (route) => {
+      previews.push(new URL(route.request().url()).search);
+      await route.fulfill({ json: COLLECTIVE_INVOICE_PREVIEW });
+    });
+    const collective = DE_SALES.invoices.collective;
+    await panel.getByRole('listitem').first().getByRole('link').click();
+    await page.waitForURL('**/sales/invoices/collective?customer=cust-1&site=site-1&month=2026-02');
+    await expect(page.getByRole('heading', { level: 1, name: collective.title })).toBeVisible();
+    await expect(page.getByText('LS-2026-000002')).toBeVisible();
+    expect(previews[0]).toBe('?recipientCustomerId=cust-1&siteId=site-1&month=2026-02');
+    await page.getByText('LS-2026-000001').click();
+    await expect(page.getByRole('link', { name: 'SO-2026-1001' })).toBeVisible();
+    await expect.poll(fitsTheScreen).toBe(true);
+    expect(problems).toEqual([]);
+    await testInfo.attach('collective-invoice-preview-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+    const issued: unknown[] = [];
+    await page.route(/\/api\/sales\/collective-invoices$/, async (route) => {
+      issued.push(route.request().postDataJSON());
+      await route.fulfill({ status: 201, json: { id: COLLECTIVE_INVOICE.id, invoice_number: COLLECTIVE_INVOICE.invoice_number } });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${COLLECTIVE_INVOICE.id}`), (route) => route.fulfill({ json: COLLECTIVE_INVOICE }));
+    await page.getByRole('button', { name: collective.issue }).click();
+    const confirm = page.getByRole('dialog', { name: collective.issue });
+    await expect(confirm.getByRole('button', { name: collective.confirm.submit, exact: true })).toBeVisible();
+    await expect(confirm).toContainText('180,00');
+    await testInfo.attach('collective-invoice-confirm-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    await confirm.getByRole('button', { name: collective.confirm.submit, exact: true }).click();
+    await page.waitForURL(`**/sales/invoices/${COLLECTIVE_INVOICE.id}`);
+    expect(issued).toEqual([{ recipientCustomerId: 'cust-1', siteId: 'site-1', month: '2026-02', fingerprint: COLLECTIVE_INVOICE_PREVIEW.parts[0]!.fingerprint }]);
+    await expect(page.getByText('LS-2026-000002')).toBeVisible();
+    await expect.poll(fitsTheScreen).toBe(true);
+    await testInfo.attach('collective-invoice-issued-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {

@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries) and slice 3 (return before billing) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing) and slice 4 (preview, issue and PDF for one customer and month) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -170,7 +170,7 @@ Lines are grouped under "Lieferschein LS-2026-000123 vom 03.12.2026". Each line 
 3. The partial unique index is the last protection in the database.
 4. The idempotency key returns the first invoice after a repeated click.
 
-One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the fleet spec. A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows.
+One invoice can hold at most 250 deliveries and 1,000 lines. The fleet spec names 500 and 5,000, but a PDF of that size takes longer than the 15 seconds of the renderer (measured in [ADR-0055](../../01-ADR/2026-12-22-unified-typst-pdf-pipeline.md)). A larger group becomes several invoices, in the order of delivery date and number. The preview shows them as separate rows. A delivery is never divided. One issue holds the finance lock of the tenant, and other invoices wait at most 5 seconds for it. The whole request for the largest invoice took 1.8 seconds in CI; an e2e test fails above 10 seconds.
 
 ## Roles
 
@@ -188,7 +188,7 @@ Two new operations are needed: one for this customer field (`customer.collective
 | Case | Behaviour |
 |---|---|
 | Delivery on the last evening of the month | The calendar day of the site counts, not UTC. |
-| Delivery of an old month is found later | Own invoice for the old month with today's invoice date. The screen warns that VAT may belong to the old month. |
+| Delivery of an old month is found later | Own invoice for the old month with today's invoice date. The screen warns that VAT may belong to the old month. Austria: when the billed month is before the month that precedes the invoice. Germany: when it is before the month of the invoice. See [VAT period](#law). |
 | VAT rate changes on the first day of a month | Two invoices, because each covers one month. |
 | VAT rate changes within a month | One invoice with one total per VAT rate. The rate of the delivery day counts. |
 | Price or discount changes after handover | No effect on existing deliveries. |
@@ -266,7 +266,7 @@ Each slice can be merged alone. The platform flag for this feature stays off unt
 | 9 | Structured e-invoice for this origin | 4 and the structured invoice writer of [ADR-0054](../../01-ADR/2026-12-22-structured-e-invoicing.md); needed before use in Germany |
 
 - The credit limit warning at the handover and the rule "only auf Rechnung" come with slice 8. Handover works without them until then. A delivered order already counts in the used amount since slice 2.
-- Slice 4: the stock bookings of a handover carry the delivery number, not the invoice number. The gross profit report (`loadSaleCosts` in `gross-profit.loader.ts`) finds the cost by invoice number, so it needs the way over the delivery lines.
+- The stock bookings of a handover carry the delivery number, not the invoice number. The gross profit report therefore finds the cost of a collective invoice over its delivery lines (`gross-profit.delivery-cost.ts`).
 - Before the flag goes on for a company: the list of unbilled deliveries loads all lines of all unbilled deliveries. Sum them in the database, or load them only when the tab is open.
 - The feature is not switched on for a German company before slices 7 and 9 are done.
 - Slice 9 gets its own issue. AUT-4297 covers the workshop collective invoice and requires AUT-652.

@@ -34,7 +34,7 @@ Sales-order and vehicle-sale source uniqueness, legacy snapshot restrictions, fi
 
 ## Amendment 2026-12-25: Collective Invoice for Counter Sales
 
-Accepted for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); not implemented. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
+Accepted for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); issuing implemented with AUT-4537, flag off, credit notes and new billing not yet. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
 
 This record kept the rule "one invoice per sales order". Business customers who fetch parts daily need one invoice per month, so a second collective origin is allowed:
 
@@ -46,6 +46,8 @@ This record kept the rule "one invoice per sales order". Business customers who 
 6. **One site, legal entity, recipient and calendar month per invoice.** Number series, credits per original invoice and commit per invoice are unchanged.
 
 The workshop origin keeps all its own rules and its own flag. Neither origin waits for the other; the one built first creates the shared base (origin field, snapshot v3, readers that know the origin).
+
+The counter origin was built first (AUT-4537). The shared base is `Invoice.origin` (null for every ordinary invoice), `Invoice.idempotency_key` (unique per tenant) and snapshot v3 (`invoice-snapshot-v3.ts`): the fields of v2 plus origin, billing month, source fingerprint, the list of deliveries, and the delivery of each line. The sources of a counter invoice are in `InvoiceDeliveryLine`; a partial unique index allows one link per delivery line that no credit note has released. The workshop origin needs its own source table and its own part of the snapshot.
 
 ## Alternatives Considered
 

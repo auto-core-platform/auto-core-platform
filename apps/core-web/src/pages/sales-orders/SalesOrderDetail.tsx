@@ -107,6 +107,8 @@ function useOutstanding(order: SalesOrder): Outstanding {
   const { invoice } = order
   const issued = invoice && isInvoiceCreditEligible(invoice)
   const { data, isError } = useInvoice(issued && can(access, 'invoice.read') ? invoice.id : '')
+  // The order is one of many on its collective invoice: what is still open there says nothing about this order.
+  if (order.delivery?.invoice) return 'unknown'
   if (!issued) return 'none'
   if (data) return hasInvoiceBalance(data) ? Number(data.outstanding_amount) : 'unknown'
   return isError ? 'failed' : 'unknown'

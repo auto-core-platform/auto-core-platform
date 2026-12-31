@@ -8,7 +8,9 @@ import {
 import {
   computeStandardInvoiceBilledLineAmounts,
   downPaymentLineIds,
+  halfUpTax,
 } from '../invoices/invoice-snapshot-v2.js';
+import { frozenNetsOf } from '../invoices/invoice-snapshot-v3.js';
 import type {
   RevenueReportAmounts,
   RevenueReportCore,
@@ -30,7 +32,10 @@ export type RevenueInvoiceRow = {
   total_net: Prisma.Decimal;
   total_tax: Prisma.Decimal;
   total_gross: Prisma.Decimal;
-  /** AUT-3338: names the down payment lines, which the invoice discount leaves alone. */
+  /**
+   * AUT-3338: names the down payment lines, which the invoice discount leaves alone.
+   * AUT-4537: holds the nets of a collective invoice.
+   */
   snapshot?: unknown;
   items: Array<{
     id: string;
@@ -138,9 +143,25 @@ function standardInvoiceLineAmounts(
   );
 }
 
+/** AUT-4537: the nets of a collective invoice were frozen at the handover. */
+function frozenBilledLines(
+  invoice: RevenueInvoiceRow,
+  nets: ReadonlyMap<string, Prisma.Decimal>,
+): Map<string, RevenueReportAmounts> {
+  return new Map(
+    invoice.items.map((item) => {
+      const net = nets.get(item.id) ?? ZERO;
+      const vat = halfUpTax(net, item.tax_rate);
+      return [item.id, amountsFromParts(net, vat, net.add(vat))];
+    }),
+  );
+}
+
 function standardInvoiceBilledLines(
   invoice: RevenueInvoiceRow,
 ): Map<string, RevenueReportAmounts> {
+  const frozen = frozenNetsOf(invoice.snapshot);
+  if (frozen) return frozenBilledLines(invoice, frozen);
   const deductions = downPaymentLineIds(invoice.snapshot);
   const billed = computeStandardInvoiceBilledLineAmounts(
     invoice.items.map((item) => ({

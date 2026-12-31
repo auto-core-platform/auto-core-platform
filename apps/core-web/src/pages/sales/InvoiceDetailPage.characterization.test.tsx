@@ -449,6 +449,47 @@ describe('InvoiceDetailPage characterization: line items', () => {
   })
 })
 
+describe('InvoiceDetailPage: collective invoice of the counter (AUT-4537)', () => {
+  const collective = makeInvoice({
+    origin: 'COLLECTIVE_COUNTER',
+    collective_deliveries: [
+      { id: 'd-1', number: 'LS-2026-000001', date: '2026-12-03', sales_order_id: 'so-1', order_number: 'SO-2026-1001' },
+      {
+        id: 'd-2', number: 'LS-2026-000002', date: '2026-12-10', sales_order_id: 'so-2', order_number: 'SO-2026-1002',
+        ordering_customer: { type: 'COMPANY', company_name: 'Muster Filiale GmbH', first_name: '', last_name: '' },
+      },
+    ],
+    items: [
+      makeItem({ id: 'a', description: 'Oil filter', delivery_id: 'd-1', net_amount: '50.00' }),
+      makeItem({ id: 'b', description: 'Brake disc', delivery_id: 'd-2', net_amount: '144.00' }),
+      makeItem({ id: 'c', description: 'Brake pads', delivery_id: 'd-2', net_amount: '120.00' }),
+    ],
+  })
+
+  it('groups the lines under their deliveries with a sum each and links the orders', () => {
+    renderPage(collective)
+    const rows = bodyRows().map(([title]) => title)
+    expect(rows).toEqual([
+      'LS-2026-000001 · 03.12.2026 · SO-2026-1001',
+      'Oil filter',
+      'LS-2026-000002 · 10.12.2026 · SO-2026-1002 · Bestellt von Muster Filiale GmbH',
+      'Brake disc',
+      'Brake pads',
+    ])
+    const subtotal = deSales.invoices.collective.deliverySubtotal
+    expect(screen.getByLabelText(`${subtotal}: ${formatCurrency(264)}`, { normalizer: (text) => text })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'SO-2026-1002' })).toHaveAttribute('href', '/sales-orders/so-2')
+    expect(screen.getByText('2 Lieferungen')).toBeInTheDocument()
+  })
+
+  it.each(['OWNER', 'SALES'] as const)('offers no credit note to %s', async (role) => {
+    mockRole = role
+    renderPage(collective)
+    expect(await findPageStep(ENTITY_ACTION_IDS.invoiceCreateCreditNote)).toBeNull()
+    expect(await findPageStep(ENTITY_ACTION_IDS.invoiceRequestCreditNote)).toBeNull()
+  })
+})
+
 describe('InvoiceDetailPage characterization: workshop task groups', () => {
   const workshopItems = [
     makeItem({ id: 'a', description: 'Labour', quantity: '2', unit_price: '50' }),

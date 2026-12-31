@@ -805,8 +805,15 @@ export async function loadAccountingProfile(
 }
 
 type LineCategoryParams = {
-  invoice: Invoice;
-  item: InvoiceItem;
+  invoice: Pick<Invoice, 'tax_mode' | 'tax_case' | 'workshop_order_id'>;
+  item: Pick<
+    InvoiceItem,
+    | 'tax_rate'
+    | 'line_kind'
+    | 'catalog_item_id'
+    | 'revenue_group_id'
+    | 'revenue_group_name'
+  >;
   catalogItem: {
     revenue_group_id: number | null;
     revenue_group: { id: number; name: string } | null;
@@ -948,6 +955,21 @@ export function resolveLineCategory(
     taxMode,
     taxRate,
   };
+}
+
+/** `index` is the zero-based position of the first line without an account. */
+export function accountingMappingIncomplete(
+  index: number,
+  taxRate: string,
+): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+    message: 'Accounting mapping is incomplete for one or more invoice lines.',
+    missingFields: ['mapping_rules'],
+    // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
+    lineNumber: String(index + 1),
+    taxRate,
+  });
 }
 
 export function resolveLineAllocation(
@@ -1113,16 +1135,7 @@ export async function resolveInvoiceLineAllocations(
       : resolveLineAllocation(categoryParams);
     const refundAllocation = resolveRefundAllocation(categoryParams);
     if (!allocation || refundAllocation === null) {
-      const taxRate = item.tax_rate.toFixed(2);
-      throw new UnprocessableEntityException({
-        code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-        message:
-          'Accounting mapping is incomplete for one or more invoice lines.',
-        missingFields: ['mapping_rules'],
-        // 1-based position (rows can be recreated on save); sent to clients via the detail-key allowlist.
-        lineNumber: String(index + 1),
-        taxRate,
-      });
+      throw accountingMappingIncomplete(index, item.tax_rate.toFixed(2));
     }
     return {
       id: item.id,

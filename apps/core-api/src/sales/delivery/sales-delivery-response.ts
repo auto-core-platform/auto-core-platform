@@ -43,6 +43,11 @@ export const SALES_DELIVERY_DETAIL_SELECT = {
           reason: true,
         },
       },
+      // At most one: a line is billed once until a credit note releases it.
+      invoice_links: {
+        where: { released_by_credit_note_id: null },
+        select: { invoice: { select: { id: true, invoice_number: true } } },
+      },
     },
   },
 } satisfies Prisma.SalesDeliverySelect;
@@ -107,6 +112,8 @@ export function toSalesDeliveryDetail(
     })),
     open_net: totals.net.toFixed(2),
     open_gross: totals.gross.toFixed(2),
+    invoice:
+      delivery.lines.flatMap((line) => line.invoice_links)[0]?.invoice ?? null,
     return_offered:
       orderStatus === SalesOrderStatus.DELIVERED &&
       delivery.lines.some((line) => openQuantityOf(line).gt(0)),

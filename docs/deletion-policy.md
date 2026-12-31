@@ -93,6 +93,7 @@ This document defines when deletion is allowed in Auto Core Platform.
 | SalesDeliveryLine | No | Prices, discount and VAT rate as frozen at the handover. Removed only with tenant purge. |
 | SalesDeliveryReturn | No | AUT-4534: goods of a delivery line that came back before billing. No update/delete API; an erasure clears its free-text reason. Removed only with tenant purge. |
 | SalesDeliveryStockBooking | No | Links a delivery line, and a return of it, to its immutable stock bookings. Removed only with tenant purge. |
+| InvoiceDeliveryLine | No | AUT-4537: which invoice line bills which delivery line. No update/delete API; a credit note for a billing error will only mark it as released. Removed only with tenant purge. |
 | SalesDeliverySequence | No | Numbering integrity record per legal entity and year; never reset or recycle consumed numbers. Removed only with tenant purge. |
 | Invoice | No | Financial/legal document; use status cancellation flow. |
 | Payment | No | Status transitions only; no hard delete. Tenant purge may remove rows with the tenant. |

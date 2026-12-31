@@ -51,6 +51,7 @@ const delivery = {
         returnRow('return-1', '2026-07-05T08:00:00.000Z'),
         returnRow('return-2', '2026-07-05T09:00:00.000Z'),
       ],
+      invoice_links: [] as object[],
     },
   ],
 };
@@ -140,8 +141,21 @@ describe('SalesDeliveryReturnService (AUT-4534)', () => {
       })),
       open_net: '25.00',
       open_gross: '30.00',
+      invoice: null,
       return_offered: true,
     });
+  });
+
+  it('names the collective invoice of the delivery (AUT-4537)', async () => {
+    const { prisma, giveBack } = setup();
+    const invoice = { id: 'invoice-1', invoice_number: 'RE-2026-0042' };
+    const [line] = delivery.lines;
+    prisma.salesDelivery.findFirst.mockResolvedValue({
+      ...delivery,
+      lines: [line, { ...line, invoice_links: [{ invoice }] }],
+    });
+
+    await expect(giveBack()).resolves.toMatchObject({ invoice });
   });
 
   it.each([

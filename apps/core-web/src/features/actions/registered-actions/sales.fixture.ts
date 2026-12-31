@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 
 import {
   createInvoiceListActions,
+  invoiceCollectiveIssueAction,
   invoiceDetailActions,
   invoiceDiscardDraftAction,
   invoiceFinalizeAction,
@@ -73,6 +74,7 @@ export const registeredSalesActions = () => [
   ...Object.values(invoiceDetailActions(t)),
   invoiceDiscardDraftAction(t),
   invoiceFinalizeAction(t),
+  invoiceCollectiveIssueAction(t),
   invoiceSendAction(t, false),
   invoicePrintAction(t),
   invoiceOpenWorkshopOrderAction(t),
