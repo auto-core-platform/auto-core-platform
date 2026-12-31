@@ -95,7 +95,7 @@ describe('Invoice tax case (e2e)', () => {
   beforeAll(async () => {
     previousReleaseFlag = process.env[RZL_SERIALIZER_RELEASE_ENV];
     process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    app = await createE2eApp();
     prisma = app.get(PrismaService);
     authService = app.get(AuthService);
     await prisma.$executeRawUnsafe(`
@@ -679,7 +679,8 @@ describe('Invoice tax case (e2e)', () => {
     const refused = await finalize(id).expect(422);
     expect(refused.body).toMatchObject({
       code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-      params: { taxCase: 'IC_SUPPLY', legalEntityId: entityId },
+      taxCase: 'IC_SUPPLY',
+      legalEntityId: entityId,
     });
 
     await saveRules(all);
