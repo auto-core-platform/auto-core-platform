@@ -65,7 +65,7 @@ export function CollectiveInvoicePart({ part, place, action }: Props) {
   const title = place ? `${t('invoices.collective.part', place)} · ${deliveries}` : deliveries
   return (
     <PageCard title={title} testId="collective-invoice-part">
-      <CollectiveInvoiceProblems problems={part.problems} blockedCustomers={part.blocked_customers} />
+      <CollectiveInvoiceProblems part={part} />
       <Deliveries part={part} />
       <div className={action ? 'max-w-md' : 'max-w-md md:hidden'}>
         <PartAmounts part={part} />

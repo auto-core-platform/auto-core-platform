@@ -65,7 +65,6 @@ function toLine(
     description: line.description,
     partNumber: line.part_number,
     unit: line.unit,
-    isLabor: line.is_labor,
     quantity: line.openQuantity,
     unitPrice: line.unit_price,
     ...discountShare(line),

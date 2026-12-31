@@ -126,7 +126,6 @@
       "problem": {
         "list": "Stops the invoice",
         "missing": "Missing: {{fields}}",
-        "line": "Line {{line}}",
         "rate": "VAT {{rate}}"
       },
       "reasons": {

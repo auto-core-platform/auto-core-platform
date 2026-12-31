@@ -173,6 +173,10 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
           { code: 'CUSTOMER_IDENTITY_INCOMPLETE', missing_fields: ['address_street', 'address_zip', 'unknown_field'] },
           { code: 'ACCOUNTING_MAPPING_INCOMPLETE', line_number: '2', tax_rate: '20.00' },
         ],
+        deliveries: [
+          delivery,
+          { ...delivery, id: 'd-2', delivery_number: 'LS-2026-000002', lines: [{ ...delivery.lines[0], id: 'dl-2', part_number: 'BS-7', description: 'Bremsscheibe' }] },
+        ],
       }),
     ])
     await show()
@@ -180,10 +184,18 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
     expect(customer).toHaveTextContent(deErrors.codes.CUSTOMER_IDENTITY_INCOMPLETE)
     expect(customer).toHaveTextContent(`Fehlt: ${deCustomers.dialog.street}, ${deCustomers.dialog.zip}`)
     expect(customer).not.toHaveTextContent('unknown')
-    expect(mapping).toHaveTextContent('Position 2 · USt 20 %')
+    expect(mapping).toHaveTextContent('LS-2026-000002 · BS-7 · Bremsscheibe · USt 20 %')
     expect(issueButtons()[0]).toBeDisabled()
     expect(issueButtons()[0]).toHaveAccessibleDescription(T.reasons.customer)
     expect(paletteEntry()).toBeNull()
+  })
+
+  it('WHEN the period is locked THEN the button says so before anything is sent', async () => {
+    server.preview = preview([part({ problems: [{ code: 'FISCAL_PERIOD_LOCKED' }] })])
+    await show()
+    expect(screen.getByRole('list', { name: T.problem.list })).toHaveTextContent(deErrors.codes.FISCAL_PERIOD_LOCKED)
+    expect(issueButtons()[0]).toBeDisabled()
+    expect(issueButtons()[0]).toHaveAccessibleDescription(T.reasons.periodLocked)
   })
 
   it('WHEN a customer is blocked THEN only the owner can issue', async () => {

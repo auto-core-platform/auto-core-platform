@@ -23,7 +23,6 @@ export interface CollectiveInvoiceLine {
   description: string;
   partNumber: string | null;
   unit: string | null;
-  isLabor: boolean;
   quantity: Prisma.Decimal;
   unitPrice: Prisma.Decimal;
   discountType: DiscountType | null;

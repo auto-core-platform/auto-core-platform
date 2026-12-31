@@ -91,6 +91,7 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(panel.getByRole('listitem').first()).toContainText('180,00');
     const fitsTheScreen = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
     await expect.poll(fitsTheScreen).toBe(true);
+    await testInfo.attach('invoice-unbilled-deliveries-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 
     const previews: string[] = [];
     await page.route(AutoCorePage.apiRouteMatcher('/api/sales/collective-invoices/preview'), async (route) => {
@@ -116,11 +117,16 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     });
     await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${COLLECTIVE_INVOICE.id}`), (route) => route.fulfill({ json: COLLECTIVE_INVOICE }));
     await page.getByRole('button', { name: collective.issue }).click();
-    await page.getByRole('dialog').getByRole('button', { name: collective.confirm.submit, exact: true }).click();
+    const confirm = page.getByRole('dialog', { name: collective.issue });
+    await expect(confirm.getByRole('button', { name: collective.confirm.submit, exact: true })).toBeVisible();
+    await expect(confirm).toContainText('180,00');
+    await testInfo.attach('collective-invoice-confirm-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    await confirm.getByRole('button', { name: collective.confirm.submit, exact: true }).click();
     await page.waitForURL(`**/sales/invoices/${COLLECTIVE_INVOICE.id}`);
     expect(issued).toEqual([{ recipientCustomerId: 'cust-1', siteId: 'site-1', month: '2026-02', fingerprint: COLLECTIVE_INVOICE_PREVIEW.parts[0]!.fingerprint }]);
     await expect(page.getByText('LS-2026-000002')).toBeVisible();
     await expect.poll(fitsTheScreen).toBe(true);
+    await testInfo.attach('collective-invoice-issued-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {

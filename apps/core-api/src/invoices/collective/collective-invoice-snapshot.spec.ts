@@ -247,6 +247,17 @@ describe('collectCollectiveInvoiceProblems (AUT-4537)', () => {
     ]);
   });
 
+  it('names a locked period, as the issue does', async () => {
+    const tx = collectiveTx();
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+      lock_date: new Date('2099-12-31T00:00:00.000Z'),
+    });
+
+    await expect(problemsOf({}, tx)).resolves.toEqual([
+      { code: 'FISCAL_PERIOD_LOCKED' },
+    ]);
+  });
+
   it('asks for the UID of a business above EUR 10,000 gross in Austria', async () => {
     const lines = [collectiveLine('1', '1', '9000.00')];
 

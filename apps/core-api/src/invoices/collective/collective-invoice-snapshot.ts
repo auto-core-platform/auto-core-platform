@@ -14,6 +14,10 @@ import {
 import { assertEInvoiceIssuanceAllowed } from '../../e-invoice/e-invoice-issuance.gate.js';
 import type { ResolvedAccountingAllocation } from '../../finance/accounting-profile/accounting-profile.types.js';
 import {
+  assertNotInLockedFiscalPeriod,
+  loadEffectiveLockDate,
+} from '../../finance/fiscal-lock.helpers.js';
+import {
   assertPdfRenderableSnapshot,
   assertPdfRenderableText,
 } from '../../pdf-typst/typst-snapshot.js';
@@ -188,6 +192,13 @@ async function checkCollectiveInvoice(
   const problems: HttpException[] = [];
   const { totalGross } = computeStandardInvoiceTotals(lines.map(billedLine));
 
+  // The issue has checked it under the lock already; the preview learns it only here.
+  await attempt(problems, async () =>
+    assertNotInLockedFiscalPeriod(
+      input.issueDate,
+      await loadEffectiveLockDate(tx, tenantId, legalEntityId),
+    ),
+  );
   await attempt(problems, assertBrandingWriterEnabled);
   // Also checks the payment terms.
   const seller = await attempt(problems, () =>

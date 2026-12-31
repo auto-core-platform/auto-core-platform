@@ -69,6 +69,9 @@ export function collectiveTx(sellerOverrides: Record<string, unknown> = {}) {
         mapping_rules: ['20.00', '19.00', '16.00'].map(mappingRule),
       }),
     },
+    legalEntityFinanceSettings: {
+      findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
+    },
     documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
     documentBrandAsset: { findFirst: jest.fn() },
   };
@@ -113,7 +116,6 @@ export const collectiveLine = (
   description: `Part ${id}`,
   partNumber: `P-${id}`,
   unit: 'PCS',
-  isLabor: false,
   quantity: d('1'),
   unitPrice: d(net),
   discountType: null,

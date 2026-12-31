@@ -106,7 +106,7 @@
       "openFor": "Sammelrechnung für {{customer}}, {{site}}, {{month}}",
       "issue": "Sammelrechnung ausstellen",
       "resend": "Erneut senden",
-      "recipient": "Rechnungsempfänger",
+      "recipient": "Empfänger",
       "site": "Standort",
       "month": "Monat",
       "monthRunning": "Monat läuft noch",
@@ -126,7 +126,6 @@
       "problem": {
         "list": "Verhindert das Ausstellen",
         "missing": "Fehlt: {{fields}}",
-        "line": "Position {{line}}",
         "rate": "USt {{rate}}"
       },
       "reasons": {
