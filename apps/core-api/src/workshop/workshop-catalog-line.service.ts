@@ -13,6 +13,7 @@ import {
 import { AtpService } from '../inventory/atp.service.js';
 import { catalogHitSkuHash } from './catalog-hit-sku.js';
 import { lockReservationRows } from './workshop-task.helpers.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { reserveNewPartLines } from './workshop-line-reservation.helpers.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
@@ -160,6 +161,7 @@ export class WorkshopCatalogLineService {
 
             this.assertCurrentBinding(task, claims, orderId);
             this.assertOrderEditable(task.workshop_order);
+            await lockAllTasksOfOrder(tx, { tenantId, orderId });
             await this.lockEditableOrder(tx, tenantId, orderId);
 
             const existingLine = await tx.workshopTaskLineItem.findFirst({

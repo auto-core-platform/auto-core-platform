@@ -100,6 +100,7 @@ function versionRow(overrides: Record<string, unknown> = {}) {
 function build() {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'order-1' }]),
+    workshopTask: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       findFirstOrThrow: jest.fn().mockResolvedValue({ status: 'INTAKE' }),
     },

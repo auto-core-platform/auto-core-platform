@@ -1091,6 +1091,7 @@ describe('TyreStorageService', () => {
       clock.setOverride(new Date('2026-11-20T10:00:00Z'));
       mockPrisma.tyreStorageSettings.upsert.mockResolvedValue(feeSettings);
       mockPrisma.tyreStorageSettings.findFirst.mockResolvedValue(feeSettings);
+      mockPrisma.$queryRaw = jest.fn().mockResolvedValue([]);
       mockPrisma.workshopOrder = {
         findFirst: jest.fn().mockResolvedValue({
           id: orderId,

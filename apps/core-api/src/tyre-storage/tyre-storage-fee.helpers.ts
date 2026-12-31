@@ -15,6 +15,7 @@ import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisi
 import { storageFeeTexts } from './tyre-storage-fee-texts.js';
 import type { TyreSwapSettingsSlice } from './tyre-storage-season.helpers.js';
 import { assertNewLineNotBilled } from '../workshop/workshop-billed-lines.js';
+import { lockAllTasksOfOrder } from '../workshop/workshop-order-tasks-lock.js';
 
 type FeePeriodSettings = TyreSwapSettingsSlice &
   Pick<TyreStorageSettings, 'storage_fee_grace_weeks'>;
@@ -355,6 +356,18 @@ async function claimStorageFee(
     });
   }
   return { period, season: set.season };
+}
+
+/**
+ * Call it first in a transaction that ends in `applyStorageFee`: a parts receipt or billing that holds a task waits for
+ * the site or the order row, so the fee must not wait for a task while it holds one of them.
+ */
+export async function lockStorageFeeTasks(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  plan: Pick<StorageFeePlan, 'orderId'> | undefined,
+): Promise<void> {
+  if (plan) await lockAllTasksOfOrder(tx, { tenantId, orderId: plan.orderId });
 }
 
 /** Puts the fee on the order as a FEE line paid by the customer and remembers season and line on the set. No plan, no change. */

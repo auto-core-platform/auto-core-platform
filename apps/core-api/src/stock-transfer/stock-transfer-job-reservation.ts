@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import {
   PartsReservationKind,
   PartsReservationStatus,
@@ -39,13 +40,38 @@ const SKIPPED_BY_STATUS: Partial<
 };
 
 /**
- * AUT-3546: locks the workshop order the transfer is for (order, then its tasks) before stock rows are touched, so
- * pick, manual reserve, cancel and billing cannot interleave. Null when the transfer has no order at this site.
+ * Locks the tasks of the workshop order the transfer is for and returns their ids. Billing the order locks tasks, site,
+ * then the order row, and starting work on it tasks, then the order row: call this before the site lock.
+ */
+export async function lockJobTasksForReceive(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  transfer: { workshop_order_id: string | null; to_site_id: string },
+): Promise<string[]> {
+  if (!transfer.workshop_order_id) return [];
+  const tasks = await tx.workshopTask.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: transfer.workshop_order_id,
+      workshop_order: { site_id: transfer.to_site_id },
+    },
+    select: { id: true },
+  });
+  const taskIds = tasks.map((task) => task.id);
+  await lockWorkshopTasks(tx, tenantId, taskIds);
+  return taskIds;
+}
+
+/**
+ * AUT-3546: locks the row of the workshop order the transfer is for before stock rows are touched, so pick, manual
+ * reserve, cancel and billing cannot interleave. Its tasks are locked already (`lockJobTasksForReceive`). Null when the
+ * transfer has no order at this site.
  */
 export async function lockJobForReceive(
   tx: Prisma.TransactionClient,
   tenantId: string,
   transfer: { workshop_order_id: string | null; to_site_id: string },
+  lockedTaskIds: readonly string[],
 ): Promise<ReceiveJob | null> {
   const workshopOrderId = transfer.workshop_order_id;
   if (!workshopOrderId) return null;
@@ -68,11 +94,12 @@ export async function lockJobForReceive(
     },
   });
   if (!order) return null;
-  await lockWorkshopTasks(
-    tx,
-    tenantId,
-    order.tasks.map((task) => task.id),
-  );
+  // Added while this waited. A new task needs the order row, so none can follow from here on.
+  if (order.tasks.some((task) => !lockedTaskIds.includes(task.id))) {
+    throw new ConflictException(
+      'The workshop order changed during receiving. Refresh and retry.',
+    );
+  }
   return {
     workshopOrderId,
     workshopOrderNumber: order.order_number,

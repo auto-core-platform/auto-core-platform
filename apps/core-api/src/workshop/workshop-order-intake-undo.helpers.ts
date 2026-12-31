@@ -23,6 +23,7 @@ import {
 import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
 import { parseAppointmentSlot } from './workshop-schedule.service.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 
 type Block = NonNullable<WorkshopIntakeUndoStatusDto['block']>;
@@ -253,8 +254,9 @@ async function restoreVehicleMileage(
 }
 
 /**
- * AUT-3915: puts an accepted appointment back to SCHEDULED with its time, bay, mechanic and texts. The status
- * update runs first and holds the row lock, so a mechanic start that races it cannot slip through. A taken bay
+ * AUT-3915: puts an accepted appointment back to SCHEDULED with its time, bay, mechanic and texts. It locks
+ * the tasks first, as billing and goods receipts do. The status update comes next and holds the row lock, so a
+ * mechanic start that races it cannot slip through. A taken bay
  * rolls everything back with `WORKSHOP_BAY_OCCUPIED`.
  */
 export async function executeUndoIntake(
@@ -273,6 +275,7 @@ export async function executeUndoIntake(
   const restored = { ...snapshot.order, ...slotOverride(dto, snapshot) };
 
   return services.prisma.$transaction(async (tx) => {
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: id });
     const updated = await tx.workshopOrder.updateMany({
       where: {
         id,

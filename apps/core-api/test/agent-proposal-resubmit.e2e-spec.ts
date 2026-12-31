@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -141,7 +142,8 @@ describe('Agent proposal resubmit (e2e)', () => {
     ).resolves.toBe(1);
   });
 
-  it('names the reason when the task of a line proposal was deleted', async () => {
+  /** An order with one task and a line proposal for it, or for a task that is gone. */
+  async function seedLineProposal(expiresInMs: number, taskGone = false) {
     // A line proposal runs in the active site: the tenant's admin works in MAIN.
     const siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
     await basePrisma.user.update({
@@ -166,7 +168,9 @@ describe('Agent proposal resubmit (e2e)', () => {
         order_number: `WO-${randomUUID().slice(0, 8)}`,
         customer_id: customer.id,
         vehicle_id: vehicle.id,
+        tasks: { create: { tenant_id: tenant.tenantId, title: 'Brakes' } },
       },
+      include: { tasks: true },
     });
     const proposal = await prisma.agentProposal.create({
       data: {
@@ -176,8 +180,7 @@ describe('Agent proposal resubmit (e2e)', () => {
         payload_json: {
           agent_id: 'workshop-agent',
           workshop_order_id: order.id,
-          // The task the proposal pointed at is gone.
-          workshop_task_id: randomUUID(),
+          workshop_task_id: taskGone ? randomUUID() : order.tasks[0].id,
           line_item: {
             type: 'PART',
             item_no: 'ZZ-1',
@@ -188,9 +191,38 @@ describe('Agent proposal resubmit (e2e)', () => {
         },
         preview_json: { execution_context: { site_id: siteId } },
         status: 'PENDING',
-        expires_at: new Date(Date.now() - 60_000),
+        expires_at: new Date(Date.now() + expiresInMs),
       },
     });
+    return { admin, order, proposal };
+  }
+
+  it('approves a line without holding the site while the order is worked on', async () => {
+    const { admin, order, proposal } = await seedLineProposal(60 * 60 * 1000);
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId: tenant.tenantId,
+        workshopOrderId: order.id,
+      },
+      () =>
+        request(app.getHttpServer())
+          .post(`/api/agent-proposals/${proposal.id}/approve`)
+          .set('Authorization', admin),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('EXECUTED');
+    const lines = await prisma.workshopTaskLineItem.findMany({
+      where: { workshop_task_id: order.tasks[0].id },
+    });
+    expect(lines).toMatchObject([{ item_no: 'ZZ-1' }]);
+  });
+
+  it('names the reason when the task of a line proposal was deleted', async () => {
+    const { admin, proposal } = await seedLineProposal(-60_000, true);
 
     const res = await resubmit(proposal.id, admin).expect(409);
 

@@ -13,6 +13,7 @@ import {
   seedTestTenantMember,
   type TestTenantResult,
 } from './tenant-test-utils.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(60000);
@@ -504,6 +505,36 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     };
     expect(await parties(bought.id)).toEqual([target.id, target.id]);
     expect(await parties(billed.id)).toEqual([other.id, target.id]);
+  });
+
+  it('waits for work on a task of the source without holding its order', async () => {
+    const source = await createCustomer();
+    const target = await createCustomer();
+    const { order } = await createOrder(source.id);
+    const task = await prisma.workshopTask.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        workshop_order_id: order.id,
+        title: 'Service',
+        payer_customer_id: source.id,
+      },
+    });
+
+    const response = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId: tenant.tenantId,
+        workshopOrderId: order.id,
+      },
+      () => merge(source.id, target.id),
+    );
+
+    expect(response.status).toBe(200);
+    const moved = await prisma.workshopTask.findFirstOrThrow({
+      where: { id: task.id },
+    });
+    expect(moved.payer_customer_id).toBe(target.id);
   });
 
   it('folds consent bookkeeping, dunning blocks, receipts and import ids into the target', async () => {

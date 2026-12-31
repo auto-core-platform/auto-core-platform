@@ -20,6 +20,7 @@ import {
 import { assertOrderLineSumWithinCapAfterAdd } from '../workshop/workshop-line-total-cap.js';
 import { defaultTaskBearerFields } from '../workshop/workshop-cost-bearer.helpers.js';
 import { assertOrderEditable } from '../workshop/workshop-order.helpers.js';
+import { lockAllTasksOfOrder } from '../workshop/workshop-order-tasks-lock.js';
 import { proposeLineItemInputSchema } from '../mcp/mcp-tool-schemas.js';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
 import {
@@ -165,6 +166,8 @@ export async function addLineItemWithoutSync(
       `Action payload site (${payloadSiteId}) does not match caller authorized site (${siteId})`,
     );
   }
+  // Before the site row, which a parts receipt or billing takes while it holds a task.
+  await lockAllTasksOfOrder(prisma, { tenantId, orderId });
   const callerSite = await prisma.site.updateMany({
     where: { id: siteId, tenant_id: tenantId, is_active: true },
     data: { is_active: true },
@@ -217,7 +220,6 @@ export async function addLineItemWithoutSync(
     });
   }
   const { quantity, unitPrice } = proposedLinePricing(line);
-  // Locks every task of the order, so it runs before this task is touched (same lock order as the line editor).
   await assertOrderLineSumWithinCapAfterAdd(prisma, {
     tenantId,
     siteId,

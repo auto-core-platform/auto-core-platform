@@ -39,6 +39,7 @@ import {
   findCancelNoticeRecipient,
   queueCancelNoticeInTx,
 } from './workshop-order-cancel-notice.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 /** Only an order whose work has not started can be cancelled (AUT-1159). */
@@ -256,7 +257,8 @@ export async function executeGetCancelPreview(
 /**
  * Cancels a SCHEDULED or INTAKE order (not stock prep), releases its part reservations and writes
  * `workshop_order.cancelled.v1`, all in one transaction.
- * The status update runs first and holds the row lock, so a mechanic start that races it either
+ * It locks the tasks first, as billing and goods receipts do: releasing the parts below needs them. The status update
+ * comes next and holds the row lock, so a mechanic start that races it either
  * moves the order out of a cancellable status (this update matches nothing) or finds it CANCELLED.
  */
 export async function executeCancelWorkshopOrder(
@@ -301,6 +303,7 @@ export async function executeCancelWorkshopOrder(
 
   let mail: OnlineBookingEmailResult | null = null;
   const cancelled = await services.prisma.$transaction(async (tx) => {
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: id });
     const updated = await tx.workshopOrder.updateMany({
       where: {
         id,
