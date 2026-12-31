@@ -148,6 +148,26 @@ describe('executeReopenCancelledOrder (AUT-4028)', () => {
     });
   });
 
+  it('has an issued part that went back to its bin picked again (AUT-4826)', async () => {
+    const { services, tx, tryReservePartLine } = createServices({
+      snapshot: {
+        ...snapshot,
+        lines: [{ ...line, partExecutionStatus: 'CONSUMED' }],
+      },
+    });
+
+    await executeReopenCancelledOrder(services, 'wo-1');
+
+    expect(tx.workshopTaskLineItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          part_execution_status: 'PENDING_PICK',
+        }),
+      }),
+    );
+    expect(tryReservePartLine).toHaveBeenCalledTimes(1);
+  });
+
   it('names a taken bay and missing stock instead of failing', async () => {
     const { services, tx } = createServices({
       bayError: bayConflict('WORKSHOP_BAY_OCCUPIED'),

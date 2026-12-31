@@ -24,7 +24,7 @@ type ReturnImportedIssueParams = {
 };
 
 /** Issued before the cutover (AUT-631): the import wrote the slice, and no ledger row ever moved its stock. */
-async function findImportedIssue(
+export async function findImportedIssue(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,

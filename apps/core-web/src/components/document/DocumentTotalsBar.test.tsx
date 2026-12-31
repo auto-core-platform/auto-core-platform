@@ -35,6 +35,12 @@ describe('DocumentTotalsBar', () => {
     expect(screen.getByText('Offener Wert').parentElement).not.toHaveClass('max-md:hidden')
   })
 
+  it('keeps only the action where there is no amount at all', () => {
+    render(<DocumentTotalsBar primaryAction={<button type="button">Weiter</button>} />)
+    expect(screen.queryAllByRole('term')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeInTheDocument()
+  })
+
   it('shows the reason line under a disabled primary action and none while enabled', () => {
     const { rerender } = render(
       <DocumentTotalsBar

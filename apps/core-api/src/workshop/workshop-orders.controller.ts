@@ -310,7 +310,7 @@ export class WorkshopOrdersController {
   @ApiOperation({
     operationId: 'WorkshopController_getCancelPreview',
     summary:
-      'Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)',
+      'Preview staged and issued parts and their return bins before cancelling a workshop order (AUT-3124)',
   })
   @ApiOkResponse({ type: CancelWorkshopOrderPreviewResponseDto })
   cancelPreview(@Param('id') id: string) {

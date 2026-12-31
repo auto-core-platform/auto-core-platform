@@ -11,6 +11,8 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { CatalogItemDefaultLocationService } from '../inventory/catalog-item-default-location.service.js';
+import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type { AbortWorkshopOrderDto } from './dto/abort-workshop-order.dto.js';
@@ -100,6 +102,8 @@ export class WorkshopIntakeService {
   private readonly defaultLocations?: CatalogItemDefaultLocationService;
   private readonly estimateSignatures?: WorkshopEstimateSignatureService;
   private readonly bookingNotifications: OnlineBookingNotificationService;
+  private readonly ledger: LedgerService;
+  private readonly valuation: InventoryValuationService;
   private readonly vehicleDocuments?: VehicleDocumentService;
   private readonly outbox?: NotificationOutboxService;
 
@@ -114,6 +118,8 @@ export class WorkshopIntakeService {
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
     bookingNotifications: OnlineBookingNotificationService,
+    ledger: LedgerService,
+    valuation: InventoryValuationService,
     @Optional() auditService?: AuditService,
     @Optional() defaultLocations?: CatalogItemDefaultLocationService,
     @Optional() estimateSignatures?: WorkshopEstimateSignatureService,
@@ -130,6 +136,8 @@ export class WorkshopIntakeService {
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
     this.bookingNotifications = bookingNotifications;
+    this.ledger = ledger;
+    this.valuation = valuation;
     this.auditService = auditService;
     this.defaultLocations = defaultLocations;
     this.estimateSignatures = estimateSignatures;
@@ -146,6 +154,8 @@ export class WorkshopIntakeService {
       partsRequisitionService: this.partsRequisitionService,
       domainEventStore: this.domainEventStore,
       requestContext: this.requestContext,
+      ledger: this.ledger,
+      valuation: this.valuation,
       positionPlan: this.positionPlan,
       auditService: this.auditService,
       defaultLocations: this.defaultLocations,

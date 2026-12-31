@@ -262,7 +262,8 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       label: t('checkout.primaryAction'),
       icon: ShoppingCart,
       isAllowed: canOpenBackOfficeDetail,
-      isEnabled: (record) => !isWorkOrderInvoiceOpenable(record) || record.isCheckoutOpen === true,
+      // Nothing is billed on a cancelled order; an open checkout can always be closed.
+      isEnabled: (record) => record.isCheckoutOpen === true || (record.status !== 'CANCELLED' && !isWorkOrderInvoiceOpenable(record)),
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCheckout, (page) => page.toggleCheckout),
     },
     {

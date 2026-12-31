@@ -94,11 +94,15 @@ Hat der Mechaniker einen Befund als **Sicherheitsmangel** gesendet, steht er obe
 
 ## Stornieren
 
-**Auftrag stornieren** verlangt einen **Grund**: **Kunde abgesagt**, **Nicht erschienen**, **Doppelt angelegt** oder **Anderes**, dazu eine freiwillige Notiz. Der Dialog nennt, was wegfällt: Termin, KVA und reservierte Teile. Danach steht im Kopf **Storniert am … von … · Grund**, und die Liste zeigt stornierte Aufträge unter **Storniert**.
+**Auftrag stornieren** verlangt einen **Grund**: **Kunde abgesagt**, **Nicht erschienen**, **Doppelt angelegt** oder **Anderes**, dazu eine freiwillige Notiz. Der Dialog nennt, was wegfällt: Termin, KVA, reservierte und entnommene Teile. Danach steht im Kopf **Storniert am … von … · Grund**, und die Liste zeigt stornierte Aufträge unter **Storniert**.
+
+**Entnommene Teile** stehen im Dialog mit einem Lagerplatz. Beim Stornieren bucht ACP sie dorthin zurück; die Buchungen stehen mit der Auftragsnummer im **Bestandsbuch**. Ist ein Teil verbaut, verbraucht oder beschädigt, stornieren Sie nicht: Melden Sie den Auftrag fertig und rechnen Sie ihn ab. Einen geplanten Auftrag nehmen Sie dafür zuerst mit **Fahrzeug annehmen** an. Nur bei Teilen, die schon vor der Übernahme aus dem Altsystem entnommen waren, gibt es auch **Kommt nicht zurück**: Das Teil bleibt entnommen, der Bestand ändert sich nicht.
 
 Bei einem künftigen geplanten Termin fragt der Dialog nach dem Kunden: **Kunde per E-Mail absagen** (abwählbar, mit freiwilliger Nachricht). Ohne bestätigte E-Mail-Adresse steht dort **Keine bestätigte E-Mail: Kunde anrufen**. Ohne Bestätigen wird nichts gesendet.
 
-Zurück geht es mit **Rückgängig** in der Meldung oder **Storno aufheben** im Status-Menü. Der Auftrag bekommt seinen früheren Status, Termin und Teile werden neu geprüft. Ist die Bühne inzwischen belegt oder fehlt Bestand, nennt ACP das; ein zurückgezogener KVA muss neu gesendet werden. Eine abgesagte Bestellung oder eine bereits versendete Mail wird nicht zurückgeholt. Mit **Arbeit abbrechen** beendete Aufträge lassen sich nicht wiederherstellen.
+Zurück geht es mit **Rückgängig** in der Meldung oder **Storno aufheben** im Status-Menü. Der Auftrag bekommt seinen früheren Status, Termin und Teile werden neu geprüft. Ist die Bühne inzwischen belegt oder fehlt Bestand, nennt ACP das; ein zurückgezogener KVA muss neu gesendet werden. Zurückgebuchte Teile müssen neu kommissioniert und entnommen werden. Eine abgesagte Bestellung oder eine bereits versendete Mail wird nicht zurückgeholt. Mit **Arbeit abbrechen** beendete Aufträge lassen sich nicht wiederherstellen.
+
+Wurde ein Auftrag früher mit entnommenen Teilen storniert, fehlen diese Teile im Bestand. Heben Sie dann das Storno auf und stornieren Sie erneut mit Rückgabe, aber **nur, wenn der Bestand des Teils seither nicht gezählt oder korrigiert wurde**. Sonst lassen Sie den Auftrag, wie er ist: Der Bestand stimmt schon.
 
 ## Kunde nimmt das Auto mit
 

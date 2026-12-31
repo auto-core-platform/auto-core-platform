@@ -9366,6 +9366,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ISSUED_PART_NOT_RETURNABLE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_KPI_TARGET_INVALID": {
       "public": true,
       "params": []
@@ -9448,6 +9452,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_CANCELLED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_CLOSED": {
       "public": true,
       "params": []
@@ -9465,6 +9473,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_INTAKE_VALUES_SEPARATE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_ISSUED_PARTS_NOT_RETURNED": {
       "public": true,
       "params": []
     },

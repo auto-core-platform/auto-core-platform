@@ -16,6 +16,7 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { OnOrderParts } from '@/features/part-cancellations/OnOrderParts'
+import { IssuedPartsReturnSection, type IssuedPartsReturn } from './IssuedPartsReturnSection'
 import { StagedPartsReturnSection } from './StagedPartsReturnSection'
 import { hasUnchosenBin } from './staged-return-bins'
 import { CancelOrderCustomerNotice, type CancelCustomerNotice } from './CancelOrderCustomerNotice'
@@ -30,6 +31,8 @@ interface CancelOrderDialogProps {
   bins?: StorageLocation[]
   selectedLocations?: Record<string, string>
   onReturnLocationChange?: (reservationId: string, locationId: string) => void
+  /** AUT-4826: parts already issued; each needs a bin, or the choice that it stays issued, before the order can be cancelled. */
+  issued?: IssuedPartsReturn
   isLoadingPreview?: boolean
   previewError?: boolean
   customerNotice?: CancelCustomerNotice | null
@@ -43,15 +46,20 @@ interface CancelOrderDialogProps {
 }
 
 /** Why the confirm button is blocked; loading and load errors block so no customer notice is skipped unseen. */
-function resolveDisabledReasonKey(isLoadingPreview: boolean, previewError: boolean, missingBin: boolean, missingReason: boolean) {
-  if (isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
-  if (previewError) return 'statusMenu.dialog.loadErrorReason' as const
-  if (missingReason) return 'cancelUndo.reasonMissing' as const
+function resolveDisabledReasonKey({ issued, ...state }: ConfirmState) {
+  if (state.isLoadingPreview) return 'statusMenu.dialog.loadingReason' as const
+  if (state.previewError) return 'statusMenu.dialog.loadErrorReason' as const
+  if (issued.parts.some((part) => part.issueSource === 'MISSING')) return 'statusMenu.dialog.issuedNotReturnable' as const
+  if (state.missingReason) return 'cancelUndo.reasonMissing' as const
+  const missingBin =
+    hasUnchosenBin(state.hasStagedParts, state.stagedParts, state.selectedLocations) ||
+    hasUnchosenBin(true, issued.parts, issued.selectedLocations)
   if (missingBin) return 'statusMenu.dialog.missingBinReason' as const
   return null
 }
 
 const NOTHING_ON_ORDER: ComponentProps<typeof OnOrderParts> = { parts: [], wish: 'CANCEL', onWishChange: () => {} }
+const NOTHING_ISSUED: IssuedPartsReturn = { parts: [], selectedLocations: {} }
 
 function KeepAppointmentChoice({ choice, disabled }: { choice: CancelOrderDialogProps['keepAppointment']; disabled: boolean }) {
   const { t } = useTranslation('workshop')
@@ -74,11 +82,11 @@ function KeepAppointmentChoice({ choice, disabled }: { choice: CancelOrderDialog
 
 type CancelConsequencesProps = Pick<
   CancelOrderDialogProps,
-  'hasStagedParts' | 'isLoadingPreview' | 'previewError' | 'stagedParts' | 'bins' | 'selectedLocations' | 'isCancelling' | 'onReturnLocationChange' | 'customerNotice' | 'onOrder'
+  'hasStagedParts' | 'isLoadingPreview' | 'previewError' | 'stagedParts' | 'bins' | 'selectedLocations' | 'isCancelling' | 'onReturnLocationChange' | 'issued' | 'customerNotice' | 'onOrder'
 >
 
-/** What a real cancellation touches: staged parts, parts on order and the customer notice. */
-function CancelConsequences({ customerNotice = null, onOrder = NOTHING_ON_ORDER, isCancelling, ...parts }: CancelConsequencesProps) {
+/** What a real cancellation touches: staged and issued parts, parts on order and the customer notice. */
+function CancelConsequences({ customerNotice = null, onOrder = NOTHING_ON_ORDER, issued = NOTHING_ISSUED, isCancelling, ...parts }: CancelConsequencesProps) {
   const { hasStagedParts = false, isLoadingPreview = false, previewError = false, stagedParts = [], bins = [], selectedLocations = {} } = parts
   return (
     <>
@@ -92,6 +100,7 @@ function CancelConsequences({ customerNotice = null, onOrder = NOTHING_ON_ORDER,
         isCancelling={isCancelling}
         onReturnLocationChange={parts.onReturnLocationChange}
       />
+      <IssuedPartsReturnSection issued={issued} bins={bins} isCancelling={isCancelling} />
       <OnOrderParts {...onOrder} />
       <CancelOrderCustomerNotice notice={customerNotice} disabled={isCancelling} />
     </>
@@ -120,14 +129,14 @@ type ConfirmState = {
   hasStagedParts: boolean
   stagedParts: Parameters<typeof hasUnchosenBin>[1]
   selectedLocations: Parameters<typeof hasUnchosenBin>[2]
+  issued: IssuedPartsReturn
   missingReason: boolean
 }
 
 /** Label of the confirm button and why it is blocked. */
 function resolveConfirmState(t: TFunction<'workshop'>, state: ConfirmState) {
   // Keeping the appointment cancels nothing, so parts and the customer notice do not apply.
-  const missingBin = hasUnchosenBin(state.hasStagedParts && !state.isLoadingPreview && !state.previewError, state.stagedParts, state.selectedLocations)
-  const key = state.keeping ? null : resolveDisabledReasonKey(state.isLoadingPreview, state.previewError, missingBin, state.missingReason)
+  const key = state.keeping ? null : resolveDisabledReasonKey(state)
   const idleLabel = state.keeping ? t('intakeUndo.action') : t('statusMenu.dialog.confirm')
   const disabledReason = key ? t(key) : null
   return {
@@ -146,6 +155,7 @@ export function CancelOrderDialog({
   bins = [],
   selectedLocations = {},
   onReturnLocationChange,
+  issued = NOTHING_ISSUED,
   isLoadingPreview = false,
   previewError = false,
   customerNotice = null,
@@ -168,6 +178,7 @@ export function CancelOrderDialog({
     previewError,
     stagedParts,
     selectedLocations,
+    issued,
     missingReason: reason.reason === null,
   })
 
@@ -197,6 +208,7 @@ export function CancelOrderDialog({
           selectedLocations={selectedLocations}
           isCancelling={isCancelling}
           onReturnLocationChange={onReturnLocationChange}
+          issued={issued}
           customerNotice={customerNotice}
           onOrder={onOrder}
         />

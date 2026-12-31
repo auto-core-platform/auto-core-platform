@@ -1,17 +1,40 @@
 import {
   LocationType,
   PartsReservationStatus,
+  Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import type { CancelWorkshopOrderDto } from './dto/cancel-workshop-order.dto.js';
 import {
   executeCancelWorkshopOrder,
   executeGetCancelPreview,
 } from './workshop-order-cancel.helpers.js';
 
+type FakeReservation = Record<string, unknown>;
+
+/** Applies the parts of the reservation filters that tell issued, staged and active slices apart. */
+function matchesWhere(
+  row: FakeReservation,
+  where: Prisma.PartsReservationWhereInput,
+): boolean {
+  if (where.quantity_consumed && !(Number(row.quantity_consumed ?? 0) > 0)) {
+    return false;
+  }
+  if (where.quantity_staged && !(Number(row.quantity_staged ?? 0) > 0)) {
+    return false;
+  }
+  if (!where.status || !row.status) return true;
+  const allowed =
+    typeof where.status === 'string' ? [where.status] : where.status.in;
+  return !allowed || (allowed as unknown[]).includes(row.status);
+}
+
 function createServices(overrides?: {
   order?: Record<string, unknown> | null;
   reservations?: Array<Record<string, unknown>>;
+  issueRows?: Array<Record<string, unknown>>;
+  importedSlice?: Record<string, unknown>;
   bins?: Array<{ id: string; code: string; name: string }>;
   defaultBinId?: string | null;
 }) {
@@ -22,7 +45,30 @@ function createServices(overrides?: {
       ]
     ).map((b) => [b.id, b]),
   );
+  const findReservations = ({
+    where,
+  }: {
+    where: Prisma.PartsReservationWhereInput;
+  }) =>
+    Promise.resolve(
+      (overrides?.reservations ?? []).filter((row) => matchesWhere(row, where)),
+    );
+  const issueRecords = {
+    inventoryTransaction: {
+      findMany: jest.fn().mockResolvedValue(overrides?.issueRows ?? []),
+    },
+    externalIdMapping: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(overrides?.importedSlice ? { id: 'map-1' } : null),
+    },
+  };
+  const findImportedSlice = jest
+    .fn()
+    .mockResolvedValue(overrides?.importedSlice ?? null);
   const tx = {
+    ...issueRecords,
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
     workshopOrder: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findFirstOrThrow: jest.fn().mockResolvedValue({
@@ -45,7 +91,8 @@ function createServices(overrides?: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+      findFirst: findImportedSlice,
+      findMany: jest.fn(findReservations),
       count: jest
         .fn()
         .mockResolvedValue(
@@ -75,8 +122,10 @@ function createServices(overrides?: {
           : overrides.order,
       ),
     },
+    ...issueRecords,
     partsReservation: {
-      findMany: jest.fn().mockResolvedValue(overrides?.reservations ?? []),
+      findFirst: findImportedSlice,
+      findMany: jest.fn(findReservations),
     },
     storageLocation: tx.storageLocation,
     workshopBookingRequest: { findFirst: jest.fn().mockResolvedValue(null) },
@@ -97,6 +146,7 @@ function createServices(overrides?: {
   };
 
   const releaseReservation = jest.fn().mockResolvedValue(undefined);
+  const recordTransactions = jest.fn().mockResolvedValue([]);
   const services = {
     prisma,
     tenantContext: {
@@ -111,13 +161,20 @@ function createServices(overrides?: {
     partsRequisitionService: { releaseReservation },
     domainEventStore: { appendInTx: jest.fn().mockResolvedValue(undefined) },
     requestContext: {},
+    ledger: { recordTransactions },
+    valuation: { resolveLastEk: jest.fn() },
     defaultLocations: {
       resolveWarehouseRootId: jest.fn().mockResolvedValue('wh-1'),
       lookup: jest.fn().mockResolvedValue(overrides?.defaultBinId ?? null),
     },
   };
 
-  return { services: services as never, tx, releaseReservation };
+  return {
+    services: services as never,
+    tx,
+    releaseReservation,
+    recordTransactions,
+  };
 }
 
 describe('workshop-order-cancel.helpers (AUT-3124)', () => {
@@ -367,6 +424,7 @@ describe('cancellation ends sent estimate versions (AUT-3873)', () => {
 describe('cancel reason and what it releases (AUT-4028)', () => {
   const reserved = {
     id: 'res-1',
+    status: PartsReservationStatus.OPEN,
     quantity: 2,
     quantity_consumed: 0,
     quantity_returned: 0,
@@ -463,5 +521,188 @@ describe('cancel reason and what it releases (AUT-4028)', () => {
         unit: null,
       },
     ]);
+  });
+});
+
+describe('issued parts (AUT-4826)', () => {
+  const slice = (id: string, overrides?: Record<string, unknown>) => ({
+    id,
+    status: PartsReservationStatus.FULFILLED,
+    quantity: new Prisma.Decimal(2),
+    quantity_consumed: new Prisma.Decimal(2),
+    quantity_returned: new Prisma.Decimal(0),
+    quantity_staged: new Prisma.Decimal(0),
+    location_id: 'bin-a1',
+    purchase_order_item_id: null,
+    detached_at: null,
+    requisition_line: null,
+    workshop_task_line_item_id: `line-${id}`,
+    workshop_task_line_item: {
+      id: `line-${id}`,
+      workshop_task_id: 'task-1',
+      item_no: 'ZK-1',
+      description: 'Zündkerze',
+      catalog_item_id: 'cat-1',
+      catalog_item: { unit: 'pcs' },
+    },
+    ...overrides,
+  });
+  const issueRow = (reservationId: string, quantity: number) => ({
+    id: `row-${reservationId}`,
+    parts_reservation_id: reservationId,
+    item_id: 'cat-1',
+    location_id: 'tote-1',
+    quantity: new Prisma.Decimal(-quantity),
+    cost_basis: new Prisma.Decimal(5),
+  });
+
+  it('previews every issued slice with its source, also one whose rest was released', async () => {
+    const { services } = createServices({
+      reservations: [
+        slice('ledger', {
+          status: PartsReservationStatus.CANCELLED,
+          quantity: new Prisma.Decimal(3),
+          quantity_consumed: new Prisma.Decimal(1),
+        }),
+        slice('imported', { location_id: null }),
+        slice('missing'),
+      ],
+      issueRows: [issueRow('ledger', 1)],
+      importedSlice: { id: 'imported' },
+    });
+
+    const preview = await executeGetCancelPreview(services, 'wo-1');
+
+    expect(preview.stagedParts).toEqual([]);
+    expect(preview.issuedParts).toEqual([
+      expect.objectContaining({
+        reservationId: 'ledger',
+        quantity: 1,
+        issueSource: 'LEDGER',
+        resolvedLocation: expect.objectContaining({ id: 'bin-a1' }),
+      }),
+      expect.objectContaining({
+        reservationId: 'imported',
+        quantity: 2,
+        issueSource: 'BEFORE_CUTOVER',
+        resolutionSource: 'none',
+      }),
+      expect.objectContaining({
+        reservationId: 'missing',
+        issueSource: 'MISSING',
+      }),
+    ]);
+  });
+
+  it.each<[string, Partial<CancelWorkshopOrderDto> | undefined]>([
+    ['no return at all', undefined],
+    ['null instead of a list', { issuedReturns: null as never }],
+    [
+      'only a bin for staged parts',
+      { returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }] },
+    ],
+    [
+      'another quantity',
+      {
+        issuedReturns: [
+          { reservationId: 'res-1', quantity: 1, locationId: 'bin-a1' },
+        ],
+      },
+    ],
+    [
+      'a part that is not issued',
+      {
+        issuedReturns: [
+          { reservationId: 'res-1', quantity: 2, locationId: 'bin-a1' },
+          { reservationId: 'res-2', quantity: 2, locationId: 'bin-a1' },
+        ],
+      },
+    ],
+    [
+      'staysIssued for a part issued here',
+      {
+        issuedReturns: [
+          { reservationId: 'res-1', quantity: 2, staysIssued: true },
+        ],
+      },
+    ],
+    [
+      'both choices',
+      {
+        issuedReturns: [
+          {
+            reservationId: 'res-1',
+            quantity: 2,
+            locationId: 'bin-a1',
+            staysIssued: true,
+          },
+        ],
+      },
+    ],
+  ])('refuses %s before anything is released', async (_name, dto) => {
+    const { services, releaseReservation, recordTransactions } = createServices(
+      { reservations: [slice('res-1')], issueRows: [issueRow('res-1', 2)] },
+    );
+
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1', dto),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_ORDER_ISSUED_PARTS_NOT_RETURNED' },
+    });
+    expect(releaseReservation).not.toHaveBeenCalled();
+    expect(recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('cancels an order without issued parts when the list is null', async () => {
+    const { services, recordTransactions } = createServices();
+
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1', {
+        issuedReturns: null as never,
+      }),
+    ).resolves.toMatchObject({ status: WorkshopOrderStatus.CANCELLED });
+    expect(recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('refuses a part without a booking even when a bin is named', async () => {
+    const { services, recordTransactions } = createServices({
+      reservations: [slice('res-1')],
+    });
+
+    await expect(
+      executeCancelWorkshopOrder(services, 'wo-1', {
+        issuedReturns: [
+          { reservationId: 'res-1', quantity: 2, locationId: 'bin-a1' },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_ISSUED_PART_NOT_RETURNABLE' },
+    });
+    expect(recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('only audits a part issued before the cutover that stays issued', async () => {
+    const { services, tx, recordTransactions } = createServices({
+      reservations: [slice('res-1')],
+      importedSlice: { id: 'res-1' },
+    });
+
+    await executeCancelWorkshopOrder(services, 'wo-1', {
+      issuedReturns: [
+        { reservationId: 'res-1', quantity: 2, staysIssued: true },
+      ],
+    });
+
+    expect(recordTransactions).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+    expect(tx.auditLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entity_id: 'line-res-1',
+        source: 'workshop-order-cancel-return',
+        before: { quantity_consumed: 2 },
+        after: { stays_issued: 2 },
+      }),
+    });
   });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import type { CancelWorkshopOrderPreviewIssuedItem } from '@/api/workshop'
 import { CancelOrderDialog } from './CancelOrderDialog'
+import { STAYS_ISSUED } from './staged-return-bins'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -12,7 +14,7 @@ vi.mock('react-i18next', () => ({
         return `${params?.quantity} ${params?.part} – Lagerplatz wählen`
       }
       if (key === 'statusMenu.dialog.missingBinReason') {
-        return 'Lagerplatz für bereitgelegte Teile wählen.'
+        return 'Rückgabe für alle Teile wählen.'
       }
       if (key === 'unit.quantity') {
         return `${params?.qty} ${params?.unit}`
@@ -153,8 +155,123 @@ describe('CancelOrderDialog (AUT-3124)', () => {
     expect(screen.getByText('2 Stk. 0 986 494 123 – Lagerplatz wählen')).toBeInTheDocument()
     const confirm = screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })
     expect(confirm).toBeDisabled()
-    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Lagerplatz für bereitgelegte Teile wählen.')
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Rückgabe für alle Teile wählen.')
     expect(confirm).toHaveAttribute('aria-describedby', screen.getByTestId('disabled-reason').id)
+  })
+})
+
+describe('CancelOrderDialog issued parts (AUT-4826)', () => {
+  const binA = { id: 'bin-a1', code: 'A-01', name: 'Regal A, Fach 01' }
+  const binB = { id: 'bin-b2', code: 'B-02', name: 'Regal B, Fach 02' }
+  const bins = [binA, binB].map((bin) => ({ ...bin, type: 'bin' as const }))
+  const issuedPart = (issueSource: CancelWorkshopOrderPreviewIssuedItem['issueSource']): CancelWorkshopOrderPreviewIssuedItem => ({
+    reservationId: 'res-1',
+    lineItemId: 'line-1',
+    itemNo: 'BP-1',
+    description: 'Zündkerze',
+    quantity: 2,
+    unit: 'pcs',
+    originLocation: null,
+    defaultLocation: null,
+    resolvedLocation: null,
+    resolutionSource: 'none',
+    issueSource,
+  })
+  const renderDialog = (
+    issueSource: CancelWorkshopOrderPreviewIssuedItem['issueSource'],
+    choice?: string,
+    props: Partial<Parameters<typeof CancelOrderDialog>[0]> = {},
+  ) => {
+    const onReturnLocationChange = vi.fn()
+    render(
+      <CancelOrderDialog
+        reason={chosen}
+        open
+        isCancelling={false}
+        bins={bins}
+        issued={{ parts: [issuedPart(issueSource)], selectedLocations: choice ? { 'res-1': choice } : {}, onReturnLocationChange }}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+        {...props}
+      />,
+    )
+    return onReturnLocationChange
+  }
+  const confirmButton = () => screen.getByRole('button', { name: 'statusMenu.dialog.confirm' })
+  const issuedSelect = { name: 'statusMenu.dialog.issuedReturnLocationLabel: BP-1' }
+
+  it('says before the rows that a part that does not come back has to be billed', () => {
+    renderDialog('LEDGER', 'bin-a1')
+
+    const row = screen.getByTestId('cancel-issued-part-res-1')
+    expect(row).toHaveTextContent('2 Stk. BP-1 zurück nach Regal A, Fach 01')
+    const billingLine = screen.getByText('statusMenu.dialog.issuedNotBack')
+    expect(billingLine.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(confirmButton()).toBeEnabled()
+  })
+
+  it('blocks confirm until an issued part has a bin', () => {
+    renderDialog('LEDGER')
+
+    expect(confirmButton()).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('Rückgabe für alle Teile wählen.')
+  })
+
+  it('keeps two bins for a part that is staged and issued at once', async () => {
+    const onStagedChange = vi.fn()
+    const onIssuedChange = renderDialog('LEDGER', 'bin-b2', {
+      hasStagedParts: true,
+      stagedParts: [issuedPart('LEDGER')],
+      selectedLocations: { 'res-1': 'bin-a1' },
+      onReturnLocationChange: onStagedChange,
+    })
+
+    expect(screen.getByTestId('cancel-staged-part-res-1')).toHaveTextContent('Regal A, Fach 01')
+    expect(screen.getByTestId('cancel-issued-part-res-1')).toHaveTextContent('Regal B, Fach 02')
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'statusMenu.dialog.returnLocationLabel: BP-1' }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Regal B, Fach 02 (B-02)' }))
+    expect(onStagedChange).toHaveBeenCalledWith('res-1', 'bin-b2')
+    expect(onIssuedChange).not.toHaveBeenCalled()
+
+    fireEvent.click(await screen.findByRole('combobox', issuedSelect))
+    fireEvent.click(await screen.findByRole('option', { name: 'Regal A, Fach 01 (A-01)' }))
+    expect(onIssuedChange).toHaveBeenCalledWith('res-1', 'bin-a1')
+    expect(onStagedChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('wants a choice for a part issued before the cutover, which may stay issued', async () => {
+    const onChange = renderDialog('BEFORE_CUTOVER')
+
+    expect(screen.getByText('statusMenu.dialog.beforeCutoverHint')).toBeInTheDocument()
+    expect(confirmButton()).toBeDisabled()
+    fireEvent.click(screen.getByRole('combobox', issuedSelect))
+    fireEvent.click(await screen.findByRole('option', { name: 'statusMenu.dialog.staysIssuedOption' }))
+    expect(onChange).toHaveBeenCalledWith('res-1', STAYS_ISSUED)
+  })
+
+  it('can be confirmed once such a part stays issued', () => {
+    renderDialog('BEFORE_CUTOVER', STAYS_ISSUED)
+
+    expect(screen.getByTestId('cancel-issued-part-res-1')).toHaveTextContent('statusMenu.dialog.staysIssuedLine')
+    expect(confirmButton()).toBeEnabled()
+  })
+
+  it('offers only bins for a part issued here', async () => {
+    renderDialog('LEDGER')
+    fireEvent.click(screen.getByRole('combobox', issuedSelect))
+
+    expect(await screen.findAllByRole('option')).toHaveLength(bins.length)
+    expect(screen.queryByRole('option', { name: 'statusMenu.dialog.staysIssuedOption' })).not.toBeInTheDocument()
+  })
+
+  it('blocks confirm for a part without its booking and offers no bin', () => {
+    renderDialog('MISSING')
+
+    expect(screen.getByTestId('cancel-issued-part-res-1')).toHaveTextContent('statusMenu.dialog.issuedMissingBooking')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(confirmButton()).toBeDisabled()
+    expect(screen.getByTestId('disabled-reason')).toHaveTextContent('statusMenu.dialog.issuedNotReturnable')
   })
 })
 

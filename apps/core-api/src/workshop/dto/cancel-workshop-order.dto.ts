@@ -2,15 +2,24 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { WorkshopCancelReason } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
+  ArrayUnique,
+  Equals,
   IsArray,
   IsBoolean,
   IsEnum,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
+  Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import {
+  MAX_LINE_ITEM_QUANTITY,
+  MaxLineItemQuantity,
+} from './line-item-limits.js';
 
 export class CancelWorkshopOrderReturnLocationDto {
   @ApiProperty({ format: 'uuid' })
@@ -20,6 +29,42 @@ export class CancelWorkshopOrderReturnLocationDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   locationId!: string;
+}
+
+export class CancelWorkshopOrderIssuedReturnDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  reservationId!: string;
+
+  @ApiProperty({
+    minimum: 0.001,
+    maximum: MAX_LINE_ITEM_QUANTITY,
+    description: 'Issued quantity from the preview; refused when it changed.',
+  })
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0.001)
+  @MaxLineItemQuantity()
+  quantity!: number;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Bin the part goes back into. Required unless staysIssued.',
+  })
+  @ValidateIf(
+    (entry: CancelWorkshopOrderIssuedReturnDto) =>
+      entry.staysIssued !== true || entry.locationId !== undefined,
+  )
+  @IsUUID()
+  locationId?: string;
+
+  @ApiPropertyOptional({
+    enum: [true],
+    description:
+      'The part does not come back. Only for parts issued before the cutover.',
+  })
+  @IsOptional()
+  @Equals(true)
+  staysIssued?: true;
 }
 
 export class CancelWorkshopOrderDto {
@@ -57,6 +102,20 @@ export class CancelWorkshopOrderDto {
   @ValidateNested({ each: true })
   @Type(() => CancelWorkshopOrderReturnLocationDto)
   returnLocations?: CancelWorkshopOrderReturnLocationDto[];
+
+  @ApiPropertyOptional({
+    type: [CancelWorkshopOrderIssuedReturnDto],
+    description:
+      'One entry per issued part of the preview (AUT-4826). Refused with 409 when it does not match what is issued.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique(
+    (entry?: CancelWorkshopOrderIssuedReturnDto) => entry?.reservationId,
+  )
+  @ValidateNested({ each: true })
+  @Type(() => CancelWorkshopOrderIssuedReturnDto)
+  issuedReturns?: CancelWorkshopOrderIssuedReturnDto[];
 
   @ApiPropertyOptional({
     description:
@@ -128,6 +187,15 @@ export class CancelWorkshopOrderPreviewItemDto {
   resolutionSource!: 'origin' | 'default' | 'none';
 }
 
+export class CancelWorkshopOrderPreviewIssuedItemDto extends CancelWorkshopOrderPreviewItemDto {
+  @ApiProperty({
+    enum: ['LEDGER', 'BEFORE_CUTOVER', 'MISSING'],
+    description:
+      'LEDGER: issued here. BEFORE_CUTOVER: imported as issued, may stay out. MISSING: no booking, cannot be returned.',
+  })
+  issueSource!: 'LEDGER' | 'BEFORE_CUTOVER' | 'MISSING';
+}
+
 export class CancelWorkshopOrderCustomerNoticeDto {
   @ApiProperty({
     nullable: true,
@@ -183,6 +251,12 @@ export class CancelWorkshopOrderPreviewResponseDto {
 
   @ApiProperty({ type: [CancelWorkshopOrderPreviewItemDto] })
   stagedParts!: CancelWorkshopOrderPreviewItemDto[];
+
+  @ApiProperty({
+    type: [CancelWorkshopOrderPreviewIssuedItemDto],
+    description: 'Issued parts; the quantity is what was issued.',
+  })
+  issuedParts!: CancelWorkshopOrderPreviewIssuedItemDto[];
 
   @ApiProperty({
     nullable: true,

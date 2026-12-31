@@ -20,6 +20,8 @@ vi.mock('../hooks/useOrderReturnParts', () => ({
     resetReturnLocations: vi.fn(),
     stagedParts: [],
     returnLocations: [],
+    issuedParts: [],
+    issuedReturns: [],
   }),
 }))
 vi.mock('@/features/part-cancellations/use-on-order-wish', () => ({

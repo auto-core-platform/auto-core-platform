@@ -371,8 +371,9 @@ export function isWorkshopTechAssignableStatus(status: string | null | undefined
   return status === 'SCHEDULED' || status === 'INTAKE' || status === 'IN_PROGRESS'
 }
 
+/** The server refuses every edit of an invoiced or cancelled order. */
 export function isWorkshopOrderLockedStatus(status: string | null | undefined): boolean {
-  return status === 'INVOICED'
+  return status === 'INVOICED' || status === 'CANCELLED'
 }
 
 /** Scheduled, in intake or in progress: the API books the tyre storage fee only on these (AUT-4183). */

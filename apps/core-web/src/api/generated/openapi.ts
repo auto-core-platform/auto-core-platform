@@ -6609,7 +6609,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Preview staged parts and their return bins before cancelling a workshop order (AUT-3124) */
+        /** Preview staged and issued parts and their return bins before cancelling a workshop order (AUT-3124) */
         get: operations["WorkshopController_getCancelPreview"];
         put?: never;
         post?: never;
@@ -29547,6 +29547,24 @@ export interface components {
             /** @enum {string} */
             resolutionSource: "origin" | "default" | "none";
         };
+        CancelWorkshopOrderPreviewIssuedItemDto: {
+            reservationId: string;
+            lineItemId: string;
+            itemNo: string | null;
+            description: string;
+            quantity: number;
+            unit: string | null;
+            originLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            defaultLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            resolvedLocation: components["schemas"]["CancelWorkshopOrderPreviewLocationDto"] | null;
+            /** @enum {string} */
+            resolutionSource: "origin" | "default" | "none";
+            /**
+             * @description LEDGER: issued here. BEFORE_CUTOVER: imported as issued, may stay out. MISSING: no booking, cannot be returned.
+             * @enum {string}
+             */
+            issueSource: "LEDGER" | "BEFORE_CUTOVER" | "MISSING";
+        };
         CancelWorkshopOrderCustomerNoticeDto: {
             /** @description Address the cancellation can be mailed to; null when the customer has to be called. */
             email: string | null;
@@ -29556,6 +29574,8 @@ export interface components {
             estimates: components["schemas"]["CancelWorkshopOrderPreviewEstimateDto"][];
             reservedParts: components["schemas"]["CancelWorkshopOrderPreviewReservedPartDto"][];
             stagedParts: components["schemas"]["CancelWorkshopOrderPreviewItemDto"][];
+            /** @description Issued parts; the quantity is what was issued. */
+            issuedParts: components["schemas"]["CancelWorkshopOrderPreviewIssuedItemDto"][];
             /** @description Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer. */
             customerNotice: components["schemas"]["CancelWorkshopOrderCustomerNoticeDto"] | null;
             /** @description Clocked minutes on the order, running times included. */
@@ -29568,6 +29588,22 @@ export interface components {
             reservationId: string;
             /** Format: uuid */
             locationId: string;
+        };
+        CancelWorkshopOrderIssuedReturnDto: {
+            /** Format: uuid */
+            reservationId: string;
+            /** @description Issued quantity from the preview; refused when it changed. */
+            quantity: number;
+            /**
+             * Format: uuid
+             * @description Bin the part goes back into. Required unless staysIssued.
+             */
+            locationId?: string;
+            /**
+             * @description The part does not come back. Only for parts issued before the cutover.
+             * @enum {boolean}
+             */
+            staysIssued?: true;
         };
         CancelWorkshopOrderDto: {
             /**
@@ -29584,6 +29620,8 @@ export interface components {
             returnLocationId?: string;
             /** @description Per-reservation return bin overrides for staged parts. */
             returnLocations?: components["schemas"]["CancelWorkshopOrderReturnLocationDto"][];
+            /** @description One entry per issued part of the preview (AUT-4826). Refused with 409 when it does not match what is issued. */
+            issuedReturns?: components["schemas"]["CancelWorkshopOrderIssuedReturnDto"][];
             /** @description Email the cancellation to the customer (AUT-3784, AUT-4148). Refused with 422 when that mail cannot be written. */
             notifyCustomer?: boolean;
             /** @description Staff message added to the cancellation email. */
