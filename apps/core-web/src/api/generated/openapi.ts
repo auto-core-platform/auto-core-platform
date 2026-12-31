@@ -6939,6 +6939,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/reduce-issued": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lower a part line below its issued quantity and return the difference to a storage bin (AUT-4827) */
+        post: operations["WorkshopController_reduceIssuedPartLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/pick-staged": {
         parameters: {
             query?: never;
@@ -29787,6 +29804,25 @@ export interface components {
             quantity?: number;
             /** @description true: the part is still needed, the line keeps its quantity and is open again. false: the line quantity is lowered by the returned amount. */
             stillNeeded: boolean;
+        };
+        ReduceIssuedPartLineDto: {
+            /** @description New quantity of the line, below the issued quantity. */
+            quantity: number;
+            /** @description Issued quantity the user saw (consumedQty of the line). The difference to the new quantity goes back to stock. */
+            issuedQuantity: number;
+            /**
+             * Format: uuid
+             * @description Bin the returned parts go into.
+             */
+            returnLocationId: string;
+        };
+        ReduceIssuedPartLineResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description New quantity of the line. */
+            quantity: number;
+            /** @description Quantity that went back to stock. */
+            returned: number;
         };
         WorkshopStagedBoxDto: {
             /** Format: uuid */
@@ -56949,6 +56985,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WorkshopController_reduceIssuedPartLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lineId: string;
+                orderId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReduceIssuedPartLineDto"];
+            };
+        };
+        responses: {
+            /** @description The line is lowered and the difference is back in stock. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReduceIssuedPartLineResponseDto"];
+                };
             };
         };
     };

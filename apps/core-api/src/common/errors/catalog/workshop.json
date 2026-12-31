@@ -563,8 +563,8 @@
     "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
   },
   "WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE": {
-    "en": "Undo the part issue first before reducing the quantity or removing the line.",
-    "de": "Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.",
+    "en": "Parts were issued. Lower the quantity of the line and return them. To remove the line, open the task and undo the issue.",
+    "de": "Es sind Teile entnommen. Menge an der Position senken und zurückbuchen. Zum Entfernen die Aufgabe öffnen und die Entnahme zurücknehmen.",
     "public": true,
     "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
   },
@@ -781,9 +781,39 @@
     "de": "Für bereitgelegte Teile fehlt ein aktiver Rückgabe-Lagerplatz. Bitte Lagerplatz auswählen.",
     "public": true
   },
+  "WORKSHOP_PART_ISSUE_CHANGED": {
+    "en": "The issue has changed in the meantime. Check the quantity and try again.",
+    "de": "Die Entnahme hat sich inzwischen geändert. Bitte Menge prüfen und erneut versuchen.",
+    "public": true,
+    "note": "AUT-4827: a refusal on the way of an issued part back into stock."
+  },
+  "WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE": {
+    "en": "The order was closed without an invoice. If a part comes back, correct the stock in the inventory.",
+    "de": "Auftrag ist ohne Rechnung abgeschlossen. Kommt ein Teil zurück, den Bestand im Lager korrigieren.",
+    "public": true,
+    "note": "AUT-4827: a refusal on the way of an issued part back into stock."
+  },
+  "WORKSHOP_PART_UNDO_ORDER_COMPLETED": {
+    "en": "The order is finished. Lower the quantity of the line to return the parts. To return all of them, reopen the task first.",
+    "de": "Der Auftrag ist fertig. Menge der Position senken, dann kommen die Teile zurück ins Lager. Für alle Teile zuerst die Aufgabe wieder öffnen.",
+    "public": true,
+    "note": "AUT-4827: a refusal on the way of an issued part back into stock."
+  },
+  "WORKSHOP_PART_RETURN_ORDER_COMPLETED": {
+    "en": "The order is finished. Reopen the task first, then return the parts.",
+    "de": "Der Auftrag ist fertig. Erst die Aufgabe wieder öffnen, dann zurückbuchen.",
+    "public": true,
+    "note": "AUT-4827: a refusal on the way of an issued part back into stock."
+  },
+  "WORKSHOP_STOCK_PREP_COMPLETED": {
+    "en": "The preparation is finished and its cost is booked on the vehicle. If a part comes back, correct the stock in the inventory.",
+    "de": "Aufbereitung abgeschlossen, die Kosten sind am Fahrzeug gebucht. Kommt ein Teil zurück, den Bestand im Lager korrigieren.",
+    "public": true,
+    "note": "AUT-4827: a refusal on the way of an issued part back into stock."
+  },
   "WORKSHOP_PART_NOT_ISSUED": {
-    "en": "No issue to undo.",
-    "de": "Keine Entnahme zum Rückgängigmachen.",
+    "en": "No open issue. Reload and check the line.",
+    "de": "Keine offene Entnahme. Bitte neu laden und die Position prüfen.",
     "public": true,
     "note": "AUT-2404/2506: part gate of the back-office task completion, issue and cancel of part lines."
   },

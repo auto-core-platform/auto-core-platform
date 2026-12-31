@@ -225,6 +225,20 @@ export const ORDER_WITH_INVOICE_RELATIONS = {
   },
 } satisfies Prisma.WorkshopOrderInclude;
 
+const LINE_RESERVATION_SELECT = {
+  workshop_task_line_item_id: true,
+  status: true,
+  quantity: true,
+  quantity_staged: true,
+  quantity_consumed: true,
+  quantity_returned: true,
+  quantity_received: true,
+  purchase_order_item_id: true,
+  detached_at: true,
+  location_id: true,
+  location: { select: { id: true, name: true, code: true } },
+} satisfies Prisma.PartsReservationSelect;
+
 /** Non-cancelled reservations of a part line; they yield `pickedQty`, `stagedQty` and `blocksCompletion`. */
 export function buildLineReservationsInclude(tenantId: string) {
   return {
@@ -232,19 +246,24 @@ export function buildLineReservationsInclude(tenantId: string) {
       tenant_id: tenantId,
       status: { not: PartsReservationStatus.CANCELLED },
     },
-    select: {
-      workshop_task_line_item_id: true,
-      status: true,
-      quantity: true,
-      quantity_staged: true,
-      quantity_consumed: true,
-      quantity_returned: true,
-      quantity_received: true,
-      purchase_order_item_id: true,
-      detached_at: true,
-      location_id: true,
-      location: { select: { id: true, name: true, code: true } },
+    select: LINE_RESERVATION_SELECT,
+  } satisfies Prisma.WorkshopTaskLineItem$parts_reservationsArgs;
+}
+
+/**
+ * For the order detail: also the slices whose open rest was released after a part of them was issued. They are
+ * CANCELLED but still count in `consumedQty` (AUT-4827).
+ */
+function buildIssuedLineReservationsInclude(tenantId: string) {
+  return {
+    where: {
+      tenant_id: tenantId,
+      OR: [
+        { status: { not: PartsReservationStatus.CANCELLED } },
+        { quantity_consumed: { gt: 0 } },
+      ],
     },
+    select: LINE_RESERVATION_SELECT,
   } satisfies Prisma.WorkshopTaskLineItem$parts_reservationsArgs;
 }
 
@@ -268,7 +287,7 @@ export function buildOrderDetailInclude(tenantId: string) {
                 is_starter_battery: true,
               },
             },
-            parts_reservations: buildLineReservationsInclude(tenantId),
+            parts_reservations: buildIssuedLineReservationsInclude(tenantId),
           },
         },
       },

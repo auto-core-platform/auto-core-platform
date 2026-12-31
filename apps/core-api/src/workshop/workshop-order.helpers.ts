@@ -215,7 +215,10 @@ export function assertOrderEditable(order: {
     order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
     order.status === WorkshopOrderStatus.COMPLETED
   ) {
-    throw new BadRequestException(STOCK_PREP_LOCKED_MESSAGE);
+    throw new BadRequestException({
+      code: 'WORKSHOP_STOCK_PREP_COMPLETED',
+      message: STOCK_PREP_LOCKED_MESSAGE,
+    });
   }
 }
 
@@ -242,24 +245,31 @@ type LineWithReservations = {
   })[];
 };
 
+/** Order detail also loads cancelled slices with issued parts (AUT-4827); only their issued quantity counts. */
+const isLiveReservation = (reservation: {
+  status: PartsReservationStatus;
+}): boolean => reservation.status !== PartsReservationStatus.CANCELLED;
+
 /** AUT-3125: still on order for this line; removing the line detaches it from the purchase order. */
 function onOrderQuantityField(line: LineWithReservations) {
-  const onOrder = (line.parts_reservations ?? []).reduce(
-    (sum, reservation) =>
-      reservation.purchase_order_item_id &&
-      !reservation.detached_at &&
-      reservation.status !== PartsReservationStatus.FULFILLED
-        ? sum.add(
-            Prisma.Decimal.max(
-              new Prisma.Decimal(reservation.quantity).sub(
-                reservation.quantity_received ?? 0,
+  const onOrder = (line.parts_reservations ?? [])
+    .filter(isLiveReservation)
+    .reduce(
+      (sum, reservation) =>
+        reservation.purchase_order_item_id &&
+        !reservation.detached_at &&
+        reservation.status !== PartsReservationStatus.FULFILLED
+          ? sum.add(
+              Prisma.Decimal.max(
+                new Prisma.Decimal(reservation.quantity).sub(
+                  reservation.quantity_received ?? 0,
+                ),
+                0,
               ),
-              0,
-            ),
-          )
-        : sum,
-    new Prisma.Decimal(0),
-  );
+            )
+          : sum,
+      new Prisma.Decimal(0),
+    );
   return onOrder.gt(0) ? { onOrderQty: onOrder.toNumber() } : {};
 }
 
@@ -334,7 +344,7 @@ function blocksCompletionField(
   return {
     blocksCompletion: listBlockingPartLineIds(
       [line],
-      line.parts_reservations,
+      line.parts_reservations.filter(isLiveReservation),
     ).has(line.id),
   };
 }
@@ -356,7 +366,9 @@ function pickedQuantityField(line: LineWithReservations) {
   let returnLocationLabel: string | null = null;
 
   for (const reservation of line.parts_reservations) {
-    const resStaged = new Prisma.Decimal(reservation.quantity_staged);
+    const resStaged = isLiveReservation(reservation)
+      ? new Prisma.Decimal(reservation.quantity_staged)
+      : new Prisma.Decimal(0);
     const resConsumed = new Prisma.Decimal(reservation.quantity_consumed);
     picked = picked.add(resStaged).add(resConsumed);
     staged = staged.add(resStaged);

@@ -41,6 +41,8 @@ import {
   UndoWorkshopPayerChangeDto,
   WorkshopPayerChangePreviewDto,
   PickWorkshopPartsResponseDto,
+  ReduceIssuedPartLineDto,
+  ReduceIssuedPartLineResponseDto,
   ReplaceWorkshopTaskLineItemsDto,
   ReturnStagedPartLineDto,
   UndoIssuePartLineDto,
@@ -329,6 +331,27 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('returnStagedPartLine');
     return this.partLineActions.returnStaged(orderId, taskId, lineId, dto);
+  }
+
+  @Post('orders/:orderId/tasks/:taskId/line-items/:lineId/reduce-issued')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'WorkshopController_reduceIssuedPartLine',
+    summary:
+      'Lower a part line below its issued quantity and return the difference to a storage bin (AUT-4827)',
+  })
+  @ApiOkResponse({
+    description: 'The line is lowered and the difference is back in stock.',
+    type: ReduceIssuedPartLineResponseDto,
+  })
+  reduceIssuedPartLine(
+    @Param('orderId') orderId: string,
+    @Param('taskId') taskId: string,
+    @Param('lineId') lineId: string,
+    @Body() dto: ReduceIssuedPartLineDto,
+  ) {
+    this.logAction('reduceIssuedPartLine');
+    return this.partLineActions.reduceIssued(orderId, taskId, lineId, dto);
   }
 
   @Get('pick-staged')

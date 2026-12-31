@@ -87,6 +87,7 @@ const orderSelect = {
         orderBy: { createdAt: 'asc' },
         select: {
           id: true,
+          quantity: true,
           catalog_item: {
             select: {
               id: true,
@@ -108,6 +109,7 @@ const orderSelect = {
               quantity_received: true,
               quantity_staged: true,
               quantity_consumed: true,
+              quantity_returned: true,
               location: { select: { id: true, code: true, name: true } },
             },
           },
@@ -134,14 +136,31 @@ function oemList(value: Prisma.JsonValue | null): string[] {
     : [];
 }
 
+/**
+ * What the line still needs in total. Returned parts no longer count (AUT-4827), but a staged part that went back and
+ * is still needed leaves the line quantity as it was, so up to that quantity the reservations count in full.
+ */
+function targetQuantity({
+  quantity,
+  parts_reservations: reservations,
+}: Pick<LineRow, 'quantity' | 'parts_reservations'>): Decimal {
+  return Decimal.max(
+    sum(reservations.map((r) => r.quantity.sub(r.quantity_returned))),
+    Decimal.min(sum(reservations.map((r) => r.quantity)), quantity),
+  );
+}
+
 /** Quantities of one line from its reservations (ADR-0044 section 10, "Lines" and "Which lines can be issued"). */
-function lineQuantities(reservations: LineRow['parts_reservations']) {
+export function lineQuantities(
+  line: Pick<LineRow, 'quantity' | 'parts_reservations'>,
+) {
+  const reservations = line.parts_reservations;
   const open = (r: LineRow['parts_reservations'][number]) =>
     r.status === PartsReservationStatus.OPEN;
   const rest = (r: LineRow['parts_reservations'][number]) =>
     r.quantity.sub(r.quantity_received);
   return {
-    target: sum(reservations.map((r) => r.quantity)),
+    target: targetQuantity(line),
     actual: sum(
       reservations.map((r) => r.quantity_staged.add(r.quantity_consumed)),
     ),
@@ -409,7 +428,7 @@ function toView(
     if (!item) {
       return null;
     }
-    const quantities = lineQuantities(line.parts_reservations);
+    const quantities = lineQuantities(line);
     const reservedBins = reservedStorages(line.parts_reservations);
     const reservedCodes = reservedBins.map((bin) => bin.code);
     const others = (bins.get(item.id) ?? []).filter(

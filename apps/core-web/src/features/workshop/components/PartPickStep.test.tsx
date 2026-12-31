@@ -16,9 +16,9 @@ vi.mock('./WorkshopOrderPickDrawer', () => ({
     open ? <div role='dialog' data-commands-on-page={successorCommandsOnPage}>{orderId}</div> : null,
 }))
 
-function renderStep(approval: 'WAITING' | 'DECLINED' | null, inLine = false) {
+function renderStep(approval: 'WAITING' | 'DECLINED' | null, inLine = false, status = 'IN_PROGRESS') {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-  client.setQueryData(workshopOrderDetailQueryOptions('order-1').queryKey, { id: 'order-1', pick_approval: approval })
+  client.setQueryData(workshopOrderDetailQueryOptions('order-1').queryKey, { id: 'order-1', status, pick_approval: approval })
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -72,6 +72,12 @@ describe('PartPickStep (AUT-3875)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.partBlockers.pick }))
     expect(screen.getByRole('dialog')).toHaveAttribute('data-commands-on-page', 'true')
+  })
+
+  it('offers no picking on the line of a finished order (AUT-4827)', () => {
+    auth.role = 'SALES'
+    renderStep(null, true, 'COMPLETED')
+    expect(screen.queryByRole('button', { name: deWorkshop.partBlockers.pick })).not.toBeInTheDocument()
   })
 
   it('offers no picking on the line without the right to it', () => {

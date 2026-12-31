@@ -91,6 +91,36 @@ export function useReturnStagedWorkshopPartLine() {
   })
 }
 
+/** `issuedQuantity` is the one the user saw; the server refuses when it has changed. */
+export type ReduceIssuedPartLineInput = {
+  lineItemId: string
+  quantity: number
+  issuedQuantity: number
+  returnLocationId: string
+}
+
+/** Lowers the quantity of an issued part line and books the difference back into a bin (AUT-4827). */
+export function useReduceIssuedWorkshopPartLine() {
+  const refresh = useRefreshAfterPartLineChange()
+  return useMutation<unknown, Error, Omit<PartLineTarget, 'lineItemId'> & ReduceIssuedPartLineInput>({
+    mutationKey: ['workshop', 'part-line', 'reduce-issued'],
+    mutationFn: async ({ orderId, taskId, lineItemId, quantity, issuedQuantity, returnLocationId }) => {
+      const response = await fetchWithAuth(
+        `/api/workshop/orders/${encodeURIComponent(orderId)}/tasks/${encodeURIComponent(taskId)}/line-items/${encodeURIComponent(lineItemId)}/reduce-issued`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ quantity, issuedQuantity, returnLocationId }),
+        },
+      )
+      if (!response.ok) throw await parseHttpError(response, i18n.t('workshop:partBlockers.returnDialog.reduceFailed'))
+      return response.json()
+    },
+    // Also after a refusal: the issued quantity on screen is then likely stale.
+    onSettled: refresh,
+  })
+}
+
 /** Back-office cancel of an open free-text part request (AUT-2506). */
 export function useCancelWorkshopPartRequest() {
   const refresh = useRefreshAfterPartLineChange()

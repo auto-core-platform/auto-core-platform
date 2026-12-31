@@ -75,6 +75,12 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
       },
       undo: (returnLocationId?: string) =>
         api('post', `${linePath}/undo-issue`, { returnLocationId }),
+      reduce: (issuedQuantity: number, quantity: number) =>
+        api('post', `${linePath}/reduce-issued`, {
+          quantity,
+          issuedQuantity,
+          returnLocationId: bin.id,
+        }),
       issue: () => api('post', `${linePath}/issue`),
       pick: (quantity: number) =>
         api('post', `${order.id}/pick-parts`, {
@@ -348,6 +354,28 @@ describe('Parts issued before the cutover, used in ACP (AUT-631, e2e)', () => {
         params: { quantity: '4', unit: 'pcs' },
       }),
     ]);
+  });
+
+  it('returns a part of the quantity when the line is lowered, and the rest with the cancellation (AUT-4827)', async () => {
+    const part = await seed('4.000');
+    await part.reduce(4, 3).expect(200);
+    expect(await part.state()).toEqual({
+      onHand: [4],
+      ledger: [['ADJUSTMENT', 1]],
+      line: 'CONSUMED',
+    });
+
+    await part.cancelOrder(
+      await part.issuedReturns({ locationId: part.bin.id }),
+    );
+    expect(await part.state()).toEqual({
+      onHand: [7],
+      ledger: [
+        ['ADJUSTMENT', 1],
+        ['ADJUSTMENT', 3],
+      ],
+      line: 'CANCELLED',
+    });
   });
 
   it('takes back what ACP issued first and then the part from before the cutover', async () => {

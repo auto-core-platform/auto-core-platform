@@ -145,6 +145,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
     taskLineItemOverrides,
     handleTaskLineItemsChange,
     updateTaskLineItems,
+    reduceIssuedQuantity,
     clearTaskLineItemOverrides,
   } = useWorkshopTaskLineItems({
     orderId: order.id,
@@ -201,7 +202,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
   });
 
   return {
-    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, reduceIssuedQuantity, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   };
 }
@@ -209,7 +210,7 @@ function useWorkshopOrderPage(order: WorkshopOrder) {
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation("workshop");
   const {
-    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, checkout, pickerl, orderActions,
+    isLocked, taskWriteBlocked, checkInHref, expandedTaskId, setExpandedTaskId, handleTaskLineItemsChange, updateTaskLineItems, reduceIssuedQuantity, checkout, pickerl, orderActions,
     cancel, abort, intakeUndo, reopenCancelled, tech, schedule, fitment, taskActions, step, finish, actionBinding, newTaskInputRef, supplementary, internalClose,
   } = useWorkshopOrderPage(order);
   const payStep = useWorkshopOrderCheckout(order, checkout.createDraftInvoice, checkout.invalidDiscount);
@@ -315,6 +316,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
           onExpandedTaskIdChange={setExpandedTaskId}
           onTaskLineItemsChange={(taskId, items, options) => void handleTaskLineItemsChange(taskId, items, options)}
           onUpdateTaskLines={updateTaskLineItems}
+          onReduceIssued={reduceIssuedQuantity}
           onTaskMechanicNotesChange={orderActions.saveTaskNotes}
           onTaskDelete={taskActions.requestDeleteTask}
           canDeleteTask={taskActions.canDeleteTasks}

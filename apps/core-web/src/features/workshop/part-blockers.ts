@@ -38,7 +38,10 @@ export function partBlockerAction(line: PartBlockerLine): PartBlockerAction {
   return line.partExecutionStatus === 'STAGED' ? 'ISSUE' : 'PICK'
 }
 
+export function partBlockerName(line: PartBlockerLine): string {
+  return [line.itemNo, line.description].filter(Boolean).join(' ')
+}
+
 export function partBlockerLabel(line: PartBlockerLine): string {
-  const name = [line.itemNo, line.description].filter(Boolean).join(' ')
-  return `${name} × ${line.qty}`
+  return `${partBlockerName(line)} × ${line.qty}`
 }

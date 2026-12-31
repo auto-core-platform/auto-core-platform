@@ -97,6 +97,7 @@ export async function undoIssuedLineQuantity(
       rows.map(({ row, openQuantity }) => ({
         row,
         quantity: openQuantity,
+        openQuantity,
         targetLocationId: toteId,
       })),
       () => lineItemId,

@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
+import { WORKSHOP_PART_ISSUE_CHANGED } from './workshop-part-issue-errors.js';
 import {
   assignFreeToteToOrder,
   TOTE_OCCUPYING_ORDER_STATUSES,
@@ -60,9 +61,10 @@ export async function claimOrderTote(
     data: { staging_location_id: toteId },
   });
   if (count !== 1) {
-    throw new ConflictException(
-      'The staging tote of the order changed. Refresh and retry.',
-    );
+    throw new ConflictException({
+      code: WORKSHOP_PART_ISSUE_CHANGED,
+      message: 'The staging tote of the order changed. Refresh and retry.',
+    });
   }
 }
 

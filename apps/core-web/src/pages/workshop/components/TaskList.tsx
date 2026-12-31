@@ -23,6 +23,7 @@ import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/worksho
 import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import type { ReduceIssuedPartLineInput } from '@/api/workshop-part-lines'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
@@ -119,6 +120,8 @@ export interface TaskListProps {
     taskId: string,
     update: (lineItems: WorkshopTask['lineItems']) => TaskLineItem[],
   ) => Promise<boolean>
+  /** Lowers the quantity of an issued part and returns the difference (AUT-4827). */
+  onReduceIssued?: (taskId: string, input: ReduceIssuedPartLineInput) => Promise<void>
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
@@ -142,6 +145,7 @@ export function TaskList({
   onExpandedTaskIdChange,
   onTaskLineItemsChange,
   onUpdateTaskLines,
+  onReduceIssued,
   onTaskMechanicNotesChange,
   onTaskDelete,
   onOpenFitmentSearch,
@@ -152,6 +156,7 @@ export function TaskList({
     onTaskStatusChange,
     onExpandedTaskIdChange,
     onTaskLineItemsChange,
+    onReduceIssued,
     onTaskMechanicNotesChange,
     onTaskDelete,
     onOpenFitmentSearch,
@@ -199,6 +204,7 @@ type TaskRowActions = Pick<
   | 'onTaskStatusChange'
   | 'onExpandedTaskIdChange'
   | 'onTaskLineItemsChange'
+  | 'onReduceIssued'
   | 'onTaskMechanicNotesChange'
   | 'onTaskDelete'
   | 'onOpenFitmentSearch'
@@ -330,6 +336,7 @@ function RepairTasksCard({
               lineItems={toTaskLineItems(task)}
               isLocked={isLocked}
               onTaskLineItemsChange={actions.onTaskLineItemsChange}
+              onReduceIssued={actions.onReduceIssued}
               onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
               onOpenFitmentSearch={actions.onOpenFitmentSearch}
               onTaskDelete={actions.onTaskDelete}
@@ -787,6 +794,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
+  onReduceIssued: TaskListProps['onReduceIssued']
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
 }
 
@@ -798,6 +806,7 @@ function TaskRowDetails({
   lineItems,
   isLocked,
   onTaskLineItemsChange,
+  onReduceIssued,
   onTaskMechanicNotesChange,
   onOpenFitmentSearch,
   onTaskDelete,
@@ -826,6 +835,7 @@ function TaskRowDetails({
           readOnly={isLocked}
           taskDone={task.status === 'DONE'}
           onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
+          onReduceIssued={onReduceIssued && ((input) => onReduceIssued(task.id, input))}
           tools={
             <TaskTools
               {...rowActions}

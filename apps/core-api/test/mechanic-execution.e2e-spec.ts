@@ -1890,7 +1890,11 @@ describe('Mechanic Execution Engine (e2e)', () => {
     });
 
     it('undo-issue on a completed (400) or invoiced (409) order books nothing', async () => {
-      for (const status of ['COMPLETED', 'INVOICED'] as const) {
+      for (const [status, http, code] of [
+        ['COMPLETED', 400, 'WORKSHOP_PART_UNDO_ORDER_COMPLETED'],
+        // Seeded without an invoice, like an order with internal work only.
+        ['INVOICED', 409, 'WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE'],
+      ] as const) {
         const { task, line, reservation, adminToken } = await seedIssued(1);
         await runWithTenantContext(tenantId, () =>
           basePrisma.workshopOrder.update({
@@ -1898,10 +1902,11 @@ describe('Mechanic Execution Engine (e2e)', () => {
             data: { status },
           }),
         );
-        await request(app.getHttpServer())
+        const refused = await request(app.getHttpServer())
           .post(issuePath(task.id, line.id, 'undo-issue'))
           .set('Authorization', `Bearer ${adminToken}`)
-          .expect(status === 'INVOICED' ? 409 : 400);
+          .expect(http);
+        expect(refused.body.code).toBe(code);
         const ledger = await prisma.inventoryTransaction.findMany({
           where: { tenant_id: tenantId, parts_reservation_id: reservation.id },
         });
