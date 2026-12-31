@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import {
   buildBookingText,
@@ -29,6 +30,8 @@ type Reversal = {
   lineIds: ReadonlySet<string>;
 };
 
+const logger = new Logger('AccountingExportDeliveredCredits');
+
 const unquote = (field: string | undefined) => field?.replace(/^"|"$/g, '');
 
 function downPaymentLineIdsOf(creditNote: CreditNote): Set<string> {
@@ -42,9 +45,16 @@ function downPaymentLineIdsOf(creditNote: CreditNote): Set<string> {
   );
 }
 
+type FileRecord = (string | undefined)[];
+
+const readRecords = (fileBytes: Uint8Array): FileRecord[] =>
+  decodeDatevCsv(Buffer.from(fileBytes))
+    .split('\r\n')
+    .map((record) => record.split(';').map(unquote));
+
 /** The contra accounts of the rows a DATEV file holds for the lines a credit note took back on the debit side. */
 function writtenAccounts(
-  fileBytes: Uint8Array,
+  records: FileRecord[],
   creditNumber: string,
   row: AccountingExportBookingRow,
 ): string[] {
@@ -53,9 +63,7 @@ function writtenAccounts(
     documentNumber: creditNumber,
     originalInvoiceNumber: row.originalInvoiceNumber,
   });
-  return decodeDatevCsv(Buffer.from(fileBytes))
-    .split('\r\n')
-    .map((record) => record.split(';').map(unquote))
+  return records
     .filter(
       (fields) =>
         fields[COLUMN.BELEGFELD_1] === toDatevBelegfeld1(creditNumber) &&
@@ -69,21 +77,27 @@ function writtenAccounts(
 /**
  * Before AUT-4882 a margin credit note wrote its down payment line on the trade-in account, and only a credit note
  * with one negative line could be exported. So a file without a row on the line's own account was written by that
- * rule, and its one debit row names the account to take back.
+ * rule, and its first debit row names the account to take back. A rounding row can only follow it: rounding is
+ * appended last and grouping keeps the order.
  */
 function asWritten(
   { candidate, creditNote, lineIds }: Reversal,
-  fileBytes: Uint8Array,
+  records: FileRecord[],
 ): AccountingExportCandidate {
   return {
     ...candidate,
     rows: candidate.rows.map((row) => {
       if (!lineIds.has(row.lineId)) return row;
       const written = writtenAccounts(
-        fileBytes,
+        records,
         creditNote.credit_number ?? '',
         row,
       );
+      if (written.length === 0) {
+        logger.warn(
+          `Credit note ${creditNote.id} is delivered, but its down payment row was not found in the file.`,
+        );
+      }
       return written.length === 0 || written.includes(row.revenueAccount)
         ? row
         : { ...row, revenueAccount: written[0] };
@@ -131,20 +145,24 @@ export async function reverseDownPaymentsAsDelivered(
     },
     select: { document_manifest: true, file_bytes: true },
   });
-  const fileOf = new Map(
+  const runOf = new Map(
     runs.flatMap((run) =>
       readManifest(run.document_manifest).map(
-        (entry) => [manifestKey(entry), run.file_bytes] as const,
+        (entry) => [manifestKey(entry), run] as const,
       ),
     ),
   );
+  const recordsOf = new Map(
+    runs.map((run) => [run, readRecords(run.file_bytes)] as const),
+  );
   const corrected = new Map(
     reversals.flatMap((reversal) => {
-      const file = fileOf.get(
+      const run = runOf.get(
         manifestKey({ kind: 'CREDIT_NOTE', id: reversal.creditNote.id }),
       );
-      return file
-        ? [[reversal.candidate.id, asWritten(reversal, file)] as const]
+      const records = run && recordsOf.get(run);
+      return records
+        ? [[reversal.candidate.id, asWritten(reversal, records)] as const]
         : [];
     }),
   );
