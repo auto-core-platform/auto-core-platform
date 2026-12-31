@@ -220,6 +220,71 @@ describe('datev-serializer', () => {
     },
   );
 
+  describe('fields that follow the DATEV format description (AUT-4864)', () => {
+    function headerOf(dateFrom: string, dateTo: string, createdAt: string) {
+      return serializeDatevBuchungsstapel({
+        profile,
+        dateFrom,
+        dateTo,
+        createdAt: new Date(createdAt),
+        rows: [],
+      })
+        .csvText.split('\r\n')[0]
+        .split(';');
+    }
+
+    it('writes the creation time with all three digits of the milliseconds', () => {
+      const header = headerOf(
+        '2026-10-01',
+        '2026-10-31',
+        '2026-12-05T10:00:00.004Z',
+      );
+      expect(header[5]).toBe('20261205100000004');
+    });
+
+    it.each([
+      ['2026-10-01', '2026-10-31', '"ACP 2026-10"'],
+      ['2028-02-01', '2028-02-29', '"ACP 2028-02"'],
+      ['2026-10-01', '2026-10-15', '"ACP 20261001-20261015"'],
+      ['2026-10-02', '2026-10-31', '"ACP 20261002-20261031"'],
+      ['2028-02-01', '2028-02-28', '"ACP 20280201-20280228"'],
+      ['2026-10-01', '2026-11-30', '"ACP 20261001-20261130"'],
+      ['2026-01-01', '2026-12-31', '"ACP 20260101-20261231"'],
+    ])('names the batch of %s to %s %s', (dateFrom, dateTo, expected) => {
+      const header = headerOf(dateFrom, dateTo, '2027-01-15T10:00:00.000Z');
+      expect(header[16]).toBe(expected);
+    });
+
+    it('writes every row as not locked and a BU key in quotes, also with the supply period', () => {
+      const rows = ['3', '94', null].map((buKey) => ({
+        ...stockRow({ buKey }),
+        supplyDate: '2026-01-09',
+        taxPeriodDate: '2026-01-10',
+      }));
+      const lines = serializeDatevBuchungsstapel({
+        profile: {
+          ...profile,
+          serializerParams: { datev: { writeSupplyPeriod: true } },
+        },
+        dateFrom: '2026-01-01',
+        dateTo: '2026-01-31',
+        createdAt: new Date('2026-02-01T10:00:00.000Z'),
+        rows,
+      })
+        .csvText.trimEnd()
+        .split('\r\n')
+        .slice(2)
+        .map((line) => line.split(';'));
+
+      expect(lines.map((fields) => [fields[8], fields[113]])).toEqual([
+        ['"3"', '0'],
+        ['"94"', '0'],
+        ['', '0'],
+      ]);
+      expect(lines[0].slice(113, 116)).toEqual(['0', '09012026', '10012026']);
+    });
+  });
+
   const stockRow = (
     overrides: Partial<
       Parameters<typeof serializeDatevBuchungsstapel>[0]['rows'][number]
@@ -364,7 +429,7 @@ describe('datev-serializer', () => {
 
     expect(combinedLines).toHaveLength(2);
     expect(combinedLines[0]).toBe(baselineLines[0]);
-    expect(combinedLines[0].split(';')[8]).toBe('3');
+    expect(combinedLines[0].split(';')[8]).toBe('"3"');
     expect(combinedLines[1].split(';')[0]).toBe('2,47');
     expect(combinedLines[1].split(';')[8]).toBe('');
   });

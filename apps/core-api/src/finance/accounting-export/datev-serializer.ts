@@ -13,6 +13,7 @@ import {
   DATEV_EXTF_VERSION,
   DATEV_FORMAT_NAME,
   DATEV_FORMAT_REVISION,
+  DATEV_NOT_LOCKED,
   DATEV_PRODUCER_ID,
 } from './datev-format.constants.js';
 import {
@@ -26,6 +27,7 @@ import {
   joinDatevRow,
   quoteDatevField,
 } from './datev-csv.util.js';
+import { endOfMonth } from './not-exported/not-exported-months.js';
 import { toDatevBelegfeld1 } from './datev-belegfeld.js';
 import { isDatevSupplyPeriodEnabled } from '../accounting-profile/accounting-profile.serializer-params.js';
 import type {
@@ -63,6 +65,16 @@ function isoFiscalYearStart(input: DatevSerializerInput): string {
   return `${year}-${String(startMonth).padStart(2, '0')}-01`;
 }
 
+/** Header field 17, at most 30 characters: `ACP 2026-10` for a full month, else `ACP 20261001-20261015` (AUT-4864). */
+function batchName({ dateFrom, dateTo }: DatevSerializerInput): string {
+  const lastDay = endOfMonth(new Date(`${dateFrom}T00:00:00Z`))
+    .toISOString()
+    .slice(0, 10);
+  return dateFrom.endsWith('-01') && dateTo === lastDay
+    ? `ACP ${dateFrom.slice(0, 7)}`
+    : `ACP ${formatDatevYmd(dateFrom)}-${formatDatevYmd(dateTo)}`;
+}
+
 function buildAdminHeader(input: DatevSerializerInput): string[] {
   const fields = emptyAdminHeaderFields();
   const fiscalYearStart = isoFiscalYearStart(input).replaceAll('-', '');
@@ -80,11 +92,9 @@ function buildAdminHeader(input: DatevSerializerInput): string[] {
   fields[13] = String(input.profile.accountLength ?? 4);
   fields[14] = formatDatevYmd(input.dateFrom);
   fields[15] = formatDatevYmd(input.dateTo);
-  fields[16] = quoteDatevField(
-    `ACP Export ${input.dateFrom}_${input.dateTo}`.slice(0, 30),
-  );
+  fields[16] = quoteDatevField(batchName(input));
   fields[18] = '1';
-  fields[20] = '0';
+  fields[20] = DATEV_NOT_LOCKED;
   fields[21] = quoteDatevField('EUR');
 
   return fields;
@@ -163,7 +173,9 @@ function buildDataRow(
   fields[DATEV_DATA_COLUMN_INDEX.SOLL_HABEN] = quoteDatevField(row.polarity);
   fields[DATEV_DATA_COLUMN_INDEX.KONTO] = row.debtorAccount;
   fields[DATEV_DATA_COLUMN_INDEX.GEGENKONTO] = row.revenueAccount;
-  fields[DATEV_DATA_COLUMN_INDEX.BU_SCHLUESSEL] = row.buKey ?? '';
+  fields[DATEV_DATA_COLUMN_INDEX.BU_SCHLUESSEL] = quoteDatevField(
+    row.buKey ?? '',
+  );
   fields[DATEV_DATA_COLUMN_INDEX.BELEGDATUM] = formatDatevDateDdMm(
     belegdatum(row, fiscalYearStart),
   );
@@ -174,6 +186,7 @@ function buildDataRow(
   fields[DATEV_DATA_COLUMN_INDEX.BUCHUNGSTEXT] = quoteDatevField(
     row.bookingText,
   );
+  fields[DATEV_DATA_COLUMN_INDEX.FESTSCHREIBUNG] = DATEV_NOT_LOCKED;
   if (withSupplyPeriod) {
     writeSupplyPeriod(fields, row);
     writePostingPeriod(fields, row);

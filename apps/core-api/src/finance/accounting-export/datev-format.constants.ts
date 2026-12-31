@@ -2,7 +2,10 @@ export const DATEV_EXTF_VERSION = 700;
 export const DATEV_DATA_CATEGORY = 21;
 export const DATEV_FORMAT_NAME = 'Buchungsstapel';
 export const DATEV_FORMAT_REVISION = 13;
-export const DATEV_PRODUCER_ID = 'ACP';
+/** Header field 8 (Herkunft) holds at most two characters; DATEV replaces it on import (AUT-4864). */
+export const DATEV_PRODUCER_ID = 'AC';
+/** Header field 21 and row field 114: 0 = not locked. DATEV locks a batch whose rows leave the field empty. */
+export const DATEV_NOT_LOCKED = '0';
 export const DATEV_ADMIN_HEADER_FIELD_COUNT = 31;
 export const DATEV_BUCHUNGSSTAPEL_COLUMN_COUNT = 125;
 export const DATEV_MAX_DOCUMENTS_PER_RUN = 10_000;
@@ -19,6 +22,7 @@ export const DATEV_DATA_COLUMN_INDEX = {
   BELEGFELD_1: 10,
   BELEGFELD_2: 11,
   BUCHUNGSTEXT: 13,
+  FESTSCHREIBUNG: 113,
   LEISTUNGSDATUM: 114,
   DATUM_ZUORD_STEUERPERIODE: 115,
 } as const;
