@@ -62477,13 +62477,6 @@
           "purchase_order"
         ]
       },
-      "PurchaseShortageChoice": {
-        "type": "string",
-        "enum": [
-          "GOODS_FOLLOW",
-          "COMPLAINT"
-        ]
-      },
       "PurchaseInvoiceLineVehicleDto": {
         "type": "object",
         "properties": {
@@ -62505,6 +62498,13 @@
           "purchase_number",
           "make",
           "model"
+        ]
+      },
+      "PurchaseShortageChoice": {
+        "type": "string",
+        "enum": [
+          "GOODS_FOLLOW",
+          "COMPLAINT"
         ]
       },
       "PurchaseInvoiceLineResponseDto": {

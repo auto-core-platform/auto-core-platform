@@ -21,7 +21,8 @@ export function PurchaseBillVehicleSelect({ line, purchases, standardRate, onCha
 
   const choose = (id: string) => {
     const purchase = purchases.find((entry) => entry.id === id)
-    onChange(purchase ? linkVehicleUpdates(line, purchase, standardRate) : UNLINK_VEHICLE)
+    const previous = purchases.find((entry) => entry.id === linkedId)
+    onChange(purchase ? linkVehicleUpdates(line, purchase, standardRate, previous) : UNLINK_VEHICLE)
   }
 
   return (

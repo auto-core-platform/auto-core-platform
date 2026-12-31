@@ -9,6 +9,7 @@ import {
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { complainedNet } from '../../vehicle-stock/bills/vehicle-bill-line.js';
 import { billKey } from '../../vehicle-stock/payables/vehicle-payable.helpers.js';
+import { POSTED_BILL_WHERE } from '../../vehicle-stock/payables/vehicle-payable.queries.js';
 
 /** AUT-4881: the car a line of a supplier bill names, and what was decided about a higher price. */
 export type VehicleLineFacts = {
@@ -84,12 +85,11 @@ type MatchableBill = {
   id: string;
   vendor_invoice_number: string;
   vendor: { id: string };
-  lines: readonly VehicleLineFacts[];
   reversals?: readonly { id: string }[];
 };
 
 /**
- * Bills with supplier and number of a received car purchase that no line of the bill names. The purchase is left
+ * Bills with supplier and number of a received car purchase that no line of a bill names. The purchase is left
  * out of the export as booked with the bill, so the car would only be an expense.
  */
 export async function findBillsWithUnlinkedVehicle(
@@ -100,11 +100,10 @@ export async function findBillsWithUnlinkedVehicle(
   // A bill with a counter-entry cancels out, and the purchase is exported itself.
   const open = bills.filter((bill) => !bill.reversals?.length);
   if (open.length === 0) return new Set();
+  // site-scope-exempt: only names the caller's own bills; a car of any site of the tenant can be on them
   const purchases = await prisma.vehiclePurchase.findMany({
     where: {
       tenant_id: tenantId,
-      // Every company counts: the purchase is left out of the export of its own one.
-      site: { tenant_id: tenantId },
       vendor_id: { in: [...new Set(open.map((bill) => bill.vendor.id))] },
       status: VehiclePurchaseStatus.RECEIVED,
       acquisition_kind: VehicleAcquisitionKind.DIRECT,
@@ -113,27 +112,21 @@ export async function findBillsWithUnlinkedVehicle(
       export_booked_at: null,
       seller_invoice_number: { not: null },
       supplier_bill: { is: null },
+      purchase_invoice_lines: { none: { purchase_invoice: POSTED_BILL_WHERE } },
       payments: { none: { cancelled_at: null } },
     },
-    select: { id: true, vendor_id: true, seller_invoice_number: true },
+    select: { vendor_id: true, seller_invoice_number: true },
   });
-  const idsByKey = new Map<string, string[]>();
-  for (const purchase of purchases) {
-    if (!purchase.vendor_id || !purchase.seller_invoice_number) continue;
-    const key = billKey(purchase.vendor_id, purchase.seller_invoice_number);
-    idsByKey.set(key, [...(idsByKey.get(key) ?? []), purchase.id]);
-  }
+  const keys = new Set(
+    purchases.map((purchase) =>
+      billKey(purchase.vendor_id!, purchase.seller_invoice_number!),
+    ),
+  );
   return new Set(
     open
-      .filter((bill) => {
-        const linked = new Set(
-          bill.lines.map((line) => line.vehicle_purchase?.id),
-        );
-        const matching =
-          idsByKey.get(billKey(bill.vendor.id, bill.vendor_invoice_number)) ??
-          [];
-        return matching.some((id) => !linked.has(id));
-      })
+      .filter((bill) =>
+        keys.has(billKey(bill.vendor.id, bill.vendor_invoice_number)),
+      )
       .map((bill) => bill.id),
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   Prisma,
   PurchasePriceChoice,
+  PurchaseTaxCode,
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import {
@@ -76,21 +77,40 @@ describe('car lines of a supplier bill (AUT-4881)', () => {
     expect(net(null)).toBe('0.00');
   });
 
+  const checkVat = (
+    taxBasis: VehiclePurchaseTaxBasis | null,
+    rate: string,
+    taxCode: PurchaseTaxCode,
+  ) =>
+    assertVehicleLineVat(
+      { tax_rate: D(rate), tax_code: taxCode },
+      { tax_basis: taxBasis },
+      D('19'),
+    );
+
   it.each([
-    [margin, '19'],
-    [shownVat, '0'],
-    [shownVat, '7'],
-    [{ ...margin, tax_basis: null }, '19'],
-  ])('refuses VAT that contradicts the purchase', (purchase, rate) => {
-    expect(() =>
-      assertVehicleLineVat({ tax_rate: D(rate) }, purchase, D('19')),
-    ).toThrow('The VAT does not match the tax of the purchase.');
+    ['DEALER_MARGIN', '19', 'DOMESTIC'],
+    ['DEALER_MARGIN', '0', 'INTRA_COMMUNITY'],
+    ['VAT_SHOWN', '0', 'DOMESTIC'],
+    ['VAT_SHOWN', '7', 'DOMESTIC'],
+    ['EU_TAX_FREE', '0', 'DOMESTIC'],
+  ] as const)('refuses for %s: %s %% with %s', (taxBasis, rate, taxCode) => {
+    expect(() => checkVat(taxBasis, rate, taxCode)).toThrow(
+      'The VAT does not match the tax of the purchase.',
+    );
   });
 
-  it('takes the standard rate for shown VAT and none for a margin car', () => {
-    expect(() => {
-      assertVehicleLineVat({ tax_rate: D('19') }, shownVat, D('19'));
-      assertVehicleLineVat({ tax_rate: D('0') }, margin, D('19'));
-    }).not.toThrow();
+  it.each([
+    ['VAT_SHOWN', '19', 'DOMESTIC'],
+    ['DEALER_MARGIN', '0', 'DOMESTIC'],
+    ['EU_TAX_FREE', '0', 'INTRA_COMMUNITY'],
+  ] as const)('takes for %s: %s %% with %s', (taxBasis, rate, taxCode) => {
+    expect(() => checkVat(taxBasis, rate, taxCode)).not.toThrow();
+  });
+
+  it('asks for the tax type first while the purchase has none', () => {
+    expect(() => checkVat(null, '0', 'DOMESTIC')).toThrow(
+      'Vehicle purchase tax basis missing.',
+    );
   });
 });

@@ -1,6 +1,7 @@
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
+import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   exportBookingFields,
@@ -210,10 +211,13 @@ describe('Cars on a supplier bill (e2e)', () => {
   it('WHEN supplier and number match but no line names the car THEN the preview blocks the bill until it is linked', async () => {
     const car = await receive('SUPB03', 'RE-BLOCK');
     const billId = await posted('RE-BLOCK', [carLine()]);
+    // The preview needs a closed period; the correction needs an open one.
     const blockers = async () => {
+      await closeFinancePeriod(suite.basePrisma, suite.tenantId, today);
       const preview = await api('post', '/finance/accounting-exports/preview')
         .send(period())
         .expect(200);
+      await seedTenantLockDate(suite.prisma, suite.tenantId, null);
       return (preview.body.blockers as { code: string }[]).filter(
         (row) => row.code === 'VEHICLE_PURCHASE_NOT_LINKED',
       );
@@ -237,7 +241,7 @@ describe('Cars on a supplier bill (e2e)', () => {
   it('WHEN the period is exported THEN every car is in stock once and a sold one leaves the account at 0.00', async () => {
     const sold = await receive('SUPB04', 'RE-SOLD');
     await posted('RE-SOLD', [carLine(sold.id)]);
-    await sellStockVehicle(suite, sold.vehicleId, 35000);
+    await sellStockVehicle(suite, sold.vehicleId, 35700);
     const first = await receive('SUPB05', 'RE-PAIR');
     const second = await receive('SUPB06', 'RE-PAIR-2');
     await posted('RE-PAIR', [

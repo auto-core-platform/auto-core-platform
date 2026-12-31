@@ -187,6 +187,22 @@ export const TABLE_CLEANERS: TableCleaner[] = [
       return p.inventoryRevaluation.deleteMany();
     },
   },
+  {
+    table: 'vehicle_ledger_entries',
+    clean: async (p) => {
+      const vehicles = await p.vehicle.findMany({
+        where: {
+          tenant: { is: { slug: 'default-workshop' } },
+          vin: { in: [...DEMO_GEWAHRLEISTUNG_VINS] },
+        },
+        select: { id: true },
+      });
+      await p.vehicleLedgerEntry.deleteMany({
+        where: { vehicle_id: { in: vehicles.map(({ id }) => id) } },
+      });
+      await p.vehicleLedgerEntry.deleteMany();
+    },
+  },
   { table: 'purchase_invoices', clean: (p) => p.purchaseInvoice.deleteMany() },
   {
     table: 'purchase_receipt_lines',
@@ -852,22 +868,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'vehicle_inspection_records',
     clean: (p) => p.vehicleInspectionRecord.deleteMany(),
-  },
-  {
-    table: 'vehicle_ledger_entries',
-    clean: async (p) => {
-      const vehicles = await p.vehicle.findMany({
-        where: {
-          tenant: { is: { slug: 'default-workshop' } },
-          vin: { in: [...DEMO_GEWAHRLEISTUNG_VINS] },
-        },
-        select: { id: true },
-      });
-      await p.vehicleLedgerEntry.deleteMany({
-        where: { vehicle_id: { in: vehicles.map(({ id }) => id) } },
-      });
-      await p.vehicleLedgerEntry.deleteMany();
-    },
   },
   {
     table: 'vehicle_trade_in_revaluations',

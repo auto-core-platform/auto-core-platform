@@ -20602,14 +20602,14 @@ export interface components {
             unit_cost: string | null;
             purchase_order: components["schemas"]["PurchaseInvoiceLinePurchaseOrderDto"];
         };
-        /** @enum {string} */
-        PurchaseShortageChoice: "GOODS_FOLLOW" | "COMPLAINT";
         PurchaseInvoiceLineVehicleDto: {
             id: string;
             purchase_number: string;
             make: string;
             model: string;
         };
+        /** @enum {string} */
+        PurchaseShortageChoice: "GOODS_FOLLOW" | "COMPLAINT";
         PurchaseInvoiceLineResponseDto: {
             id: string;
             purchase_invoice_id: string;

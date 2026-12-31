@@ -98,7 +98,10 @@ function linkedIds(lines: readonly LinkedLine[]): string[] {
   return ids;
 }
 
-/** Refuses a link to a car of another supplier or company, not received, already settled or used twice. */
+/**
+ * Refuses a link to a car of another supplier or company, not received, already settled or used twice. A bill
+ * without a company takes the cars of one company only, else none could be assigned later.
+ */
 export async function assertVehicleLinesFit(
   db: Db,
   tenantId: string,
@@ -107,7 +110,10 @@ export async function assertVehicleLinesFit(
 ): Promise<Map<string, LinkablePurchase>> {
   const ids = linkedIds(lines);
   const purchases = await loadLinkablePurchases(db, tenantId, bill, ids);
-  if (purchases.length !== ids.length) refuse();
+  const companies = new Set(
+    purchases.map((purchase) => purchase.site?.legal_entity_id),
+  );
+  if (purchases.length !== ids.length || companies.size > 1) refuse();
   return new Map(purchases.map((purchase) => [purchase.id, purchase]));
 }
 

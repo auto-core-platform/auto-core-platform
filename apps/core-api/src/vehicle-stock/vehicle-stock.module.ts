@@ -57,7 +57,6 @@ import { VehicleCostVisibility } from './vehicle-cost-visibility.js';
 import { VehicleSaleController } from './vehicle-sale.controller.js';
 import { VehicleSaleTransitionService } from './vehicle-sale-transition.service.js';
 import { VehicleSaleFinalizeService } from './vehicle-sale-finalize.service.js';
-import { VehicleBillLineService } from './bills/vehicle-bill-line.service.js';
 import { VehicleSaleReversalService } from './vehicle-sale-reversal.service.js';
 import { VehicleSaleTradeInReturnService } from './vehicle-sale-trade-in-return.service.js';
 import { VehicleSaleTradeInService } from './vehicle-sale-trade-in.service.js';
@@ -137,7 +136,6 @@ import {
     VehicleLoanService,
     VehicleLoanLetterService,
     VehiclePurchaseBillService,
-    VehicleBillLineService,
     VehicleNovaStatusService,
     VehicleSaleTaxService,
     VehicleSaleLineService,
@@ -177,7 +175,6 @@ import {
     VehicleTestDriveService,
   ],
   exports: [
-    VehicleBillLineService,
     VehicleCostVisibility,
     VehicleLedgerService,
     VehicleSaleService,

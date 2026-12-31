@@ -4,7 +4,10 @@ import {
   PurchasePriceChoice,
   VehicleLedgerEntryType,
 } from '@prisma/client';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
+import {
+  lockSites,
+  lockSitesBeforeFinanceSettings,
+} from '../../site/document-retarget.helpers.js';
 import { VehicleLedgerService } from '../vehicle-ledger.service.js';
 import { loadSiteVatRate } from '../vehicle-sale-vat.js';
 import {
@@ -40,10 +43,16 @@ export class VehicleBillLineService {
   constructor(private readonly ledger: VehicleLedgerService) {}
 
   /**
-   * Locks the linked cars like "Rechnung abgleichen" does: sites of purchase and car, then the purchases.
-   * Runs before the finance settings lock, so no sale or cancellation runs in between.
+   * Locks the sites of the linked cars and their purchases, as sales, payments and "Rechnung abgleichen" do
+   * first, so none of them runs in between. Runs before the finance settings lock. A bill is taken back at a
+   * closed site too.
    */
-  async lock(tx: Tx, tenantId: string, invoiceId: string): Promise<string[]> {
+  async lock(
+    tx: Tx,
+    tenantId: string,
+    invoiceId: string,
+    { takeBack = false } = {},
+  ): Promise<string[]> {
     const lines = await tx.purchaseInvoiceLine.findMany({
       where: {
         tenant_id: tenantId,
@@ -65,21 +74,15 @@ export class VehicleBillLineService {
     const siteIds = purchases.flatMap((purchase) =>
       [purchase.site_id, purchase.vehicle?.site_id].flatMap((id) => id ?? []),
     );
-    await lockSitesAndAssertActive(
-      tx,
-      tenantId,
-      [...new Set(siteIds)],
-      'FOR NO KEY UPDATE',
-    );
-    const ids = purchases.map((purchase) => purchase.id);
-    await tx.vehiclePurchase.updateMany({
-      where: { id: { in: ids }, tenant_id: tenantId },
-      data: { updatedAt: new Date() },
-    });
-    return ids;
+    if (takeBack) await lockSites(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
+    else await lockSitesBeforeFinanceSettings(tx, tenantId, siteIds);
+    return purchases.map((purchase) => purchase.id);
   }
 
-  /** Checks the linked lines once more and settles what they are above or below the received prices. */
+  /**
+   * Checks the linked lines once more and settles what they are above or below the received prices. Runs after
+   * the finance settings lock, which the accounting export takes before it writes to the purchases.
+   */
   async book(
     tx: Tx,
     tenantId: string,
@@ -96,6 +99,13 @@ export class VehicleBillLineService {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     if (lines.length === 0) return;
+    await tx.vehiclePurchase.updateMany({
+      where: {
+        id: { in: lines.flatMap((line) => line.vehicle_purchase_id ?? []) },
+        tenant_id: tenantId,
+      },
+      data: { updatedAt: new Date() },
+    });
     const purchases = await assertVehicleLinesFit(
       tx,
       tenantId,

@@ -58,7 +58,7 @@ export async function loadPayablePurchases(
   return rows as PayablePurchase[];
 }
 
-const POSTED_BILL_WHERE = {
+export const POSTED_BILL_WHERE = {
   status: { in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID] },
   ...NOT_REVERSED_WHERE,
 } satisfies Prisma.PurchaseInvoiceWhereInput;

@@ -44,12 +44,26 @@ describe('cars on supplier bill lines (AUT-4881)', () => {
     expect(fromFile).toEqual({ vehiclePurchaseId: 'golf', vehicleLabel: 'VW Golf · FA-1', assignmentOpen: false })
   })
 
+  it('WHEN a line changes its car THEN the price of the first car goes, a price of the bill stays', () => {
+    const linked = line('a', { vehiclePurchaseId: 'polo', unitCost: 9000, taxRate: 0 })
+    expect(linkVehicleUpdates(linked, golf, 19, polo)).toMatchObject({ unitCost: 25000, taxRate: 19 })
+    expect(linkVehicleUpdates({ ...linked, unitCost: 9100 }, golf, 19, polo)).not.toHaveProperty('unitCost')
+  })
+
+  it('WHEN the car came tax-free from the EU THEN the line owes acquisition tax', () => {
+    const fromEu: LinkableVehiclePurchase = { ...polo, tax_basis: 'EU_TAX_FREE' }
+    const expected = { taxCode: 'INTRA_COMMUNITY', taxRate: 0, exportTaxRate: 19, unitCost: 9000 }
+    expect(linkVehicleUpdates(line('a'), fromEu, 19)).toMatchObject(expected)
+    expect(newVehicleLine(fromEu, 19)).toMatchObject(expected)
+  })
+
   it('WHEN the user may not see the price THEN only the car and its VAT are set', () => {
     expect(newVehicleLine({ ...golf, purchase_price: undefined }, 19)).toEqual({
       vehiclePurchaseId: 'golf',
       vehicleLabel: 'VW Golf · FA-1',
       taxRate: 19,
       taxCode: 'DOMESTIC',
+      exportTaxRate: null,
     })
   })
 

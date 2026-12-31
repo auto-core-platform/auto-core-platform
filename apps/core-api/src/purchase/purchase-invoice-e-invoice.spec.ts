@@ -252,6 +252,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
       purchaseInvoiceLine: {
+        count: jest.fn().mockResolvedValue(0),
         createMany: jest.fn(),
         deleteMany: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),

@@ -1,6 +1,8 @@
+import { UnprocessableEntityException } from '@nestjs/common';
 import {
   Prisma,
   PurchasePriceChoice,
+  PurchaseTaxCode,
   VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import { lineNetAmount } from '../../common/utils/unit-price.js';
@@ -65,17 +67,31 @@ export function complainedNet(
   return vehicleLineDifference(line, purchase)?.net ?? new Decimal(0);
 }
 
-/** The sale takes the net price out of stock only for a purchase with shown VAT, so the line must match it. */
+/**
+ * The sale takes the net price out of stock only for a purchase with shown VAT, and a tax-free car from the EU
+ * owes acquisition tax, so the line must match the purchase. An open tax type is answered first: it could still
+ * become shown VAT.
+ */
 export function assertVehicleLineVat(
-  line: Pick<VehicleBillLine, 'tax_rate'>,
+  line: Pick<VehicleBillLine, 'tax_rate'> & { tax_code: PurchaseTaxCode },
   purchase: Pick<LinkedPurchase, 'tax_basis'>,
   standardRate: Decimal,
 ): void {
+  if (!purchase.tax_basis) {
+    throw new UnprocessableEntityException({
+      code: 'VEHICLE_PURCHASE_TAX_BASIS_MISSING',
+      message: 'Vehicle purchase tax basis missing.',
+    });
+  }
+  const code =
+    purchase.tax_basis === VehiclePurchaseTaxBasis.EU_TAX_FREE
+      ? PurchaseTaxCode.INTRA_COMMUNITY
+      : PurchaseTaxCode.DOMESTIC;
   const expected =
     purchase.tax_basis === VehiclePurchaseTaxBasis.VAT_SHOWN
       ? standardRate
       : new Decimal(0);
-  if (!line.tax_rate.equals(expected)) {
+  if (line.tax_code !== code || !line.tax_rate.equals(expected)) {
     billInvalid(
       'VAT_INVALID',
       'The VAT does not match the tax of the purchase.',

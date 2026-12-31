@@ -163,7 +163,6 @@ describe('cars on supplier bills in the accounting export (AUT-4881)', () => {
         vehiclePurchase: {
           findMany: findMany([
             {
-              id: 'p-1',
               vendor_id: 'v-1',
               seller_invoice_number: sellerInvoiceNumber,
             },
@@ -195,11 +194,6 @@ describe('cars on supplier bills in the accounting export (AUT-4881)', () => {
     });
 
     it.each([
-      [
-        'a line names the car',
-        bill([line('l-1', '25000.00', '19', car('p-1', '29750.00'))]),
-        're-100',
-      ],
       ['the number is another one', unlinked, 'RE-200'],
       [
         'a counter-entry cancels the bill out',

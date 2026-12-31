@@ -391,7 +391,7 @@ export class PurchaseInvoiceLifecycleService {
           'The bill has a counter-entry and cannot be cancelled.',
         );
       }
-      await this.vehicleLines.lock(tx, tenantId, id);
+      await this.vehicleLines.lock(tx, tenantId, id, { takeBack: true });
       await assertBillPeriodOpen(tx, tenantId, id, postingDate);
 
       const activePayments = await tx.purchaseInvoicePayment.count({
@@ -574,7 +574,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
-      await this.vehicleLines.lock(tx, tenantId, id);
+      await this.vehicleLines.lock(tx, tenantId, id, { takeBack: true });
       // Check that the target booking date is in an open fiscal period for the bill's legal entity/entities.
       await assertBillPeriodOpen(tx, tenantId, id, invoiceDate);
 

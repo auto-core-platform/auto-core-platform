@@ -427,7 +427,7 @@ export class PurchaseInvoiceService {
     legalEntityId?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
-    const { companyId } = await this.receiptScope(tenantId, {
+    const { companyId, siteIds } = await this.receiptScope(tenantId, {
       invoiceId,
       legalEntityId,
     });
@@ -435,7 +435,10 @@ export class PurchaseInvoiceService {
       vendorId,
       legalEntityId: companyId,
     });
-    return purchases.map((purchase) => ({
+    const visible = purchases.filter(
+      ({ site_id: siteId }) => !siteIds || (siteId && siteIds.includes(siteId)),
+    );
+    return visible.map((purchase) => ({
       id: purchase.id,
       purchase_number: purchase.purchase_number,
       vehicle: `${purchase.make} ${purchase.model}`,
