@@ -166,6 +166,7 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
       returns: returned.map((pieces) => ({
         quantity: new Prisma.Decimal(pieces),
       })),
+      invoice_links: [],
     });
     const delivery = (
       day: string,

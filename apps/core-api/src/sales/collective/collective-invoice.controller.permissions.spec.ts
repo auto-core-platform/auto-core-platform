@@ -16,6 +16,11 @@ const ROUTES = [
     path: '/api/sales/collective-invoices/preview',
   },
   { handler: 'issue', method: 'POST', path: '/api/sales/collective-invoices' },
+  {
+    handler: 'changeRecipient',
+    method: 'POST',
+    path: '/api/sales/collective-invoices/recipient',
+  },
 ] as const;
 
 function canActivate(

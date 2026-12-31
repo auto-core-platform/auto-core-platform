@@ -149,17 +149,20 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
     };
   };
 
-  const giveBackOne = async (orderId: string) => {
+  const giveBack = async (orderId: string, quantity: number) => {
     const detail = await http('get', `/sales-orders/${orderId}`).expect(200);
-    await http('post', `/sales-orders/${orderId}/delivery/returns`)
+    return http('post', `/sales-orders/${orderId}/delivery/returns`)
       .set('Idempotency-Key', randomUUID())
       .send({
         delivery_line_id: detail.body.delivery.lines[0].id,
-        quantity: 1,
+        quantity,
         reason: 'Falsches Teil',
         location_id: binId,
-      })
-      .expect(201);
+      });
+  };
+
+  const giveBackOne = async (orderId: string) => {
+    expect((await giveBack(orderId, 1)).status).toBe(201);
   };
 
   /** Rows as a handover writes them, for cases where the handover itself is not the point. */
@@ -378,6 +381,8 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
   });
 
   afterAll(async () => {
+    // They point at credit notes, which the teardown deletes.
+    await tenantPrisma().creditNoteRequest.deleteMany();
     await teardownTestSuite(app, prisma, tenant);
   });
 
@@ -842,6 +847,622 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
       where: { invoice_id: body.id },
     });
     expect(payments.map((row) => row.amount.toFixed(2))).toEqual(['60.00']);
+  });
+
+  describe('credit notes on a collective invoice (AUT-4541)', () => {
+    const FREE = {
+      description: 'Sticker',
+      quantity: 1,
+      unit_price: 5,
+      line_discount_type: 'PERCENTAGE',
+      line_discount_value: 100,
+    };
+
+    interface IssuedInvoice {
+      id: string;
+      date: string;
+      total_gross: string;
+    }
+
+    interface IssuedCredit {
+      id: string;
+      version: number;
+      creditNumber: string;
+      totalNet: string;
+      totalTax: string;
+      totalGross: string;
+    }
+
+    type Delivered = Awaited<ReturnType<typeof deliver>>;
+    type Cause = { billingError: true } | { part: string; quantity: number };
+
+    /** Different articles per line, because stock receipts are stored per article. */
+    const deliverAll = async (customerId: string) => [
+      await deliver(customerId, FILTERS, 3),
+      await deliver(customerId, DISCS, 10),
+      await deliver(customerId, BATTERY, 25),
+    ];
+
+    const bill = async (customerId: string) => {
+      const { fingerprint } = await partOf(customerId);
+      const { body } = await issue(customerId, fingerprint).expect(201);
+      return body as IssuedInvoice;
+    };
+
+    const draftCredit = async (invoice: IssuedInvoice, cause: Cause) => {
+      const common = { date: invoice.date, reason: 'Fehler in der Rechnung' };
+      let body: object = { ...common, mode: 'FULL', billingError: true };
+      if ('part' in cause) {
+        const item = await tenantPrisma().invoiceItem.findFirstOrThrow({
+          where: { invoice_id: invoice.id, catalog_item_id: cause.part },
+          select: { id: true },
+        });
+        const quantity = cause.quantity.toFixed(3);
+        body = {
+          ...common,
+          mode: 'PARTIAL',
+          billingError: false,
+          lines: [{ originalItemId: item.id, quantity }],
+        };
+      }
+      const res = await http('post', `/invoices/${invoice.id}/credit-notes`)
+        .send(body)
+        .expect(201);
+      return res.body as { id: string; version: number };
+    };
+
+    const finalize = (
+      draft: { id: string; version: number },
+      idempotencyKey: string = randomUUID(),
+    ) =>
+      http('post', `/credit-notes/${draft.id}/finalize`).send({
+        expectedVersion: draft.version,
+        idempotencyKey,
+      });
+
+    const credit = async (invoice: IssuedInvoice, cause: Cause) => {
+      const { body } = await finalize(await draftCredit(invoice, cause)).expect(
+        201,
+      );
+      return body as IssuedCredit;
+    };
+
+    const reverse = (note: IssuedCredit) =>
+      http('post', `/credit-notes/${note.id}/reversal`).send({
+        expectedVersion: note.version,
+      });
+
+    /** The page shows the reason, the request is refused with the same one, and nothing changes. */
+    const expectReversalRefused = async (
+      note: IssuedCredit,
+      code: string,
+      deliveries: Delivered[],
+    ) => {
+      const before = await linksOf(deliveries);
+      const statuses = await orderStatuses(deliveries);
+      const state = await http(
+        'get',
+        `/credit-notes/${note.id}/reversal`,
+      ).expect(200);
+      expect(state.body.blockedCode).toBe(code);
+      const refused = await reverse(note).expect(409);
+      expect(refused.body.code).toBe(code);
+      expect(await linksOf(deliveries)).toEqual(before);
+      expect(await orderStatuses(deliveries)).toEqual(statuses);
+      await assertBilledOnce(deliveries);
+    };
+
+    const receive = (note: IssuedCredit, partId: string, quantity: number) =>
+      http('post', `/inventory/${partId}/receive`).send({
+        locationId: binId,
+        quantity,
+        creditNoteId: note.id,
+      });
+
+    /** In the order of the deliveries. */
+    const orderStatuses = async (deliveries: Delivered[]) => {
+      const orders = await tenantPrisma().salesOrder.findMany({
+        where: { id: { in: deliveries.map((row) => row.orderId) } },
+        select: { id: true, status: true },
+      });
+      return deliveries.map(
+        ({ orderId }) => orders.find((row) => row.id === orderId)?.status,
+      );
+    };
+
+    const linksOf = (deliveries: Delivered[]) =>
+      tenantPrisma().invoiceDeliveryLine.findMany({
+        where: {
+          delivery_line: {
+            delivery_id: { in: deliveries.map((row) => row.deliveryId) },
+          },
+        },
+        select: {
+          id: true,
+          invoice_id: true,
+          released_by_credit_note_id: true,
+        },
+        orderBy: { id: 'asc' },
+      });
+
+    const loadRawLines = (deliveries: Delivered[]) =>
+      tenantPrisma().salesDeliveryLine.findMany({
+        where: { delivery_id: { in: deliveries.map((row) => row.deliveryId) } },
+        select: {
+          id: true,
+          catalog_item_id: true,
+          quantity: true,
+          net_amount: true,
+          returns: { select: { quantity: true } },
+          delivery: { select: { sales_order: { select: { status: true } } } },
+          invoice_links: {
+            select: {
+              quantity: true,
+              released_by_credit_note_id: true,
+              invoice_item: {
+                select: {
+                  credit_note_items: {
+                    select: {
+                      quantity: true,
+                      credit_note: {
+                        select: {
+                          status: true,
+                          credit_number: true,
+                          billing_error: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+    type RawLine = Awaited<ReturnType<typeof loadRawLines>>[number];
+
+    const pieces = (rows: { quantity: unknown }[]) =>
+      rows.reduce((sum, row) => sum + Number(row.quantity), 0);
+
+    const receivedOf = async (line: RawLine, numbers: string[]) =>
+      pieces(
+        await tenantPrisma().inventoryTransaction.findMany({
+          where: {
+            item_id: line.catalog_item_id ?? undefined,
+            type: 'PURCHASE_RECEIPT',
+            reference_id: { in: numbers },
+          },
+          select: { quantity: true },
+        }),
+      );
+
+    /** The same goods are never on two valid invoices; counted from the rows, not with the code under test. */
+    const assertBilledOnce = async (deliveries: Delivered[]) => {
+      for (const line of await loadRawLines(deliveries)) {
+        const credits = line.invoice_links.flatMap(
+          (link) => link.invoice_item.credit_note_items,
+        );
+        const valid = credits.filter(
+          (row) => row.credit_note.status === 'FINALIZED',
+        );
+        const goods = credits.filter((row) => !row.credit_note.billing_error);
+        const kept = pieces([line]) - pieces(line.returns);
+        const received = await receivedOf(
+          line,
+          goods.flatMap((row) => row.credit_note.credit_number ?? []),
+        );
+        const active = line.invoice_links.filter(
+          (link) => link.released_by_credit_note_id === null,
+        );
+        const open = kept - pieces(goods.filter((row) => valid.includes(row)));
+        const { status } = line.delivery.sales_order;
+
+        if (Number(line.net_amount) > 0) {
+          expect(
+            pieces(line.invoice_links) - pieces(valid),
+          ).toBeLessThanOrEqual(kept - received);
+        }
+        expect(active.length).toBeLessThanOrEqual(1);
+        if (status !== 'CANCELLED') {
+          expect({ line: line.id, billable: status === 'DELIVERED' }).toEqual({
+            line: line.id,
+            billable: open > 0 && active.length === 0,
+          });
+        }
+      }
+    };
+
+    /** The outstanding amounts of the customer's open invoices. */
+    const openItems = async (customerId: string) => {
+      const { body } = await http(
+        'get',
+        `/finance/receivables?customerId=${customerId}&limit=100`,
+      ).expect(200);
+      return (body.data as { outstanding: string }[]).map(
+        (row) => row.outstanding,
+      );
+    };
+
+    it('WHEN the battery came back and the rest was wrong THEN only the rest is billed again (cases 5, 24 and 28)', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = await deliverAll(customerId);
+      const [filters, , battery] = deliveries;
+      const invoice = await bill(customerId);
+      await assertBilledOnce(deliveries);
+      expect(await openItems(customerId)).toEqual(['376.80']);
+
+      const returned = await credit(invoice, {
+        part: battery.partId,
+        quantity: 1,
+      });
+      expect(returned.totalGross).toBe('144.00');
+      const nothingOpen = await preview(customerId).expect(200);
+      expect(nothingOpen.body.parts).toEqual([]);
+      expect(await openItems(customerId)).toEqual(['232.80']);
+      await assertBilledOnce(deliveries);
+
+      const rest = await credit(invoice, { billingError: true });
+      expect(rest).toMatchObject({
+        totalNet: '194.00',
+        totalTax: '38.80',
+        totalGross: '232.80',
+      });
+      expect(await orderStatuses(deliveries)).toEqual([
+        'DELIVERED',
+        'DELIVERED',
+        'INVOICED',
+      ]);
+      expect(await openItems(customerId)).toEqual([]);
+      await assertBilledOnce(deliveries);
+
+      const refused = await receive(rest, filters.partId, 4).expect(409);
+      expect(refused.body.code).toBe('CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER');
+      await expectReversalRefused(
+        returned,
+        'CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS',
+        deliveries,
+      );
+
+      expect(await partOf(customerId)).toMatchObject({
+        delivery_count: 2,
+        total_gross: '232.80',
+      });
+      await reverse(rest).expect(201);
+      expect(await openItems(customerId)).toEqual(['232.80']);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN the recipient was wrong THEN another customer gets the same deliveries on a new invoice (case 19)', async () => {
+      const customerId = await collectiveCustomer();
+      const recipientId = await collectiveCustomer();
+      const deliveries = await deliverAll(customerId);
+      const invoice = await bill(customerId);
+      const bookings = () =>
+        tenantPrisma().inventoryTransaction.count({
+          where: { item_id: { in: deliveries.map((row) => row.partId) } },
+        });
+      const before = await bookings();
+      const changeRecipient = (creditNoteId: string, id: string) =>
+        http('post', '/sales/collective-invoices/recipient').send({
+          creditNoteId,
+          recipientCustomerId: id,
+        });
+
+      const note = await credit(invoice, { billingError: true });
+      expect(note.totalGross).toBe('376.80');
+      expect(await orderStatuses(deliveries)).toEqual([
+        'DELIVERED',
+        'DELIVERED',
+        'DELIVERED',
+      ]);
+      await assertBilledOnce(deliveries);
+
+      const unknown = await changeRecipient(note.id, randomUUID()).expect(400);
+      expect(unknown.body.code).toBe('CUSTOMER_BILL_TO_NOT_FOUND');
+      await changeRecipient(note.id, recipientId).expect(204);
+
+      const { body } = await http('get', `/credit-notes/${note.id}`).expect(
+        200,
+      );
+      expect(body.releasedDeliveries).toEqual(
+        deliveries.map(({ deliveryId }) =>
+          expect.objectContaining({
+            id: deliveryId,
+            billable: true,
+            recipient: expect.objectContaining({ id: recipientId }),
+          }),
+        ),
+      );
+      const orders = await tenantPrisma().salesOrder.findMany({
+        where: { id: { in: deliveries.map((row) => row.orderId) } },
+        select: { customer_id: true, bill_to_customer_id: true },
+      });
+      expect(orders).toEqual(
+        deliveries.map(() => ({
+          customer_id: customerId,
+          bill_to_customer_id: recipientId,
+        })),
+      );
+      const changes = await tenantPrisma().auditLog.findMany({
+        where: { entity_id: note.id, source: 'collective_recipient_change' },
+        select: { before: true, after: true },
+      });
+      expect(changes).toEqual([
+        {
+          before: { recipient_customer_id: customerId },
+          after: { recipient_customer_id: recipientId },
+        },
+      ]);
+
+      const second = await bill(recipientId);
+      expect(second.total_gross).toBe('376.80');
+      expect(await openItems(customerId)).toEqual([]);
+      expect(await openItems(recipientId)).toEqual(['376.80']);
+      expect(await bookings()).toBe(before);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN the billing error is reversed THEN the first invoice counts again, unless there is a new one (case 25)', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = await deliverAll(customerId);
+      const invoice = await bill(customerId);
+      const billed = await linksOf(deliveries);
+
+      const first = await credit(invoice, { billingError: true });
+      await assertBilledOnce(deliveries);
+      await reverse(first).expect(201);
+      expect(await linksOf(deliveries)).toEqual(billed);
+      expect(await orderStatuses(deliveries)).toEqual([
+        'INVOICED',
+        'INVOICED',
+        'INVOICED',
+      ]);
+      expect(await openItems(customerId)).toEqual(['376.80']);
+      await assertBilledOnce(deliveries);
+
+      const second = await credit(invoice, { billingError: true });
+      await bill(customerId);
+      await assertBilledOnce(deliveries);
+      await expectReversalRefused(
+        second,
+        'CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED',
+        deliveries,
+      );
+    });
+
+    it('WHEN two invoices of the same goods are credited THEN only one of them can come back', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = [await deliver(customerId, FILTERS, 3)];
+      const firstNote = await credit(await bill(customerId), {
+        billingError: true,
+      });
+      const secondNote = await credit(await bill(customerId), {
+        billingError: true,
+      });
+      await assertBilledOnce(deliveries);
+
+      await reverse(firstNote).expect(201);
+      await assertBilledOnce(deliveries);
+      await expectReversalRefused(
+        secondNote,
+        'CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED',
+        deliveries,
+      );
+    });
+
+    it('WHEN goods of the second invoice came back THEN the first one cannot come back', async () => {
+      const customerId = await collectiveCustomer();
+      const filters = await deliver(customerId, FILTERS, 3);
+      const deliveries = [filters];
+      const firstNote = await credit(await bill(customerId), {
+        billingError: true,
+      });
+      const second = await bill(customerId);
+      await credit(second, { part: filters.partId, quantity: 1 });
+      await assertBilledOnce(deliveries);
+      await credit(second, { billingError: true });
+      await assertBilledOnce(deliveries);
+
+      await expectReversalRefused(
+        firstNote,
+        'CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED',
+        deliveries,
+      );
+    });
+
+    it('WHEN the cause is missing THEN no credit note is created', async () => {
+      const customerId = await collectiveCustomer();
+      await deliver(customerId, FILTERS, 3);
+      const invoice = await bill(customerId);
+
+      const refused = await http('post', `/invoices/${invoice.id}/credit-notes`)
+        .send({ date: invoice.date, reason: 'Fehler', mode: 'FULL' })
+        .expect(422);
+
+      expect(refused.body.code).toBe('CREDIT_NOTE_CAUSE_INVALID');
+      expect(
+        await tenantPrisma().creditNote.count({
+          where: { original_invoice_id: invoice.id },
+        }),
+      ).toBe(0);
+    });
+
+    it('WHEN accounting takes over a request of sales THEN the credit note means returned goods', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = [await deliver(customerId, FILTERS, 3)];
+      const invoice = await bill(customerId);
+      const requested = await http(
+        'post',
+        `/invoices/${invoice.id}/credit-note-requests`,
+        await bearerOf(TenantMemberRole.SALES),
+      )
+        .send({ mode: 'FULL', reason: 'Ware zurück' })
+        .expect(201);
+
+      const draft = await http(
+        'post',
+        `/credit-note-requests/${requested.body.id}/convert`,
+        await bearerOf(TenantMemberRole.ACCOUNTING),
+      ).expect(201);
+
+      expect(draft.body).toMatchObject({
+        status: 'DRAFT',
+        billingError: false,
+        totalGross: '60.00',
+      });
+      await finalize(draft.body).expect(201);
+      expect(await orderStatuses(deliveries)).toEqual(['INVOICED']);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN the rest of the invoice grew after the draft THEN the billing error is not issued', async () => {
+      const customerId = await collectiveCustomer();
+      const filters = await deliver(customerId, FILTERS, 3);
+      const deliveries = [filters];
+      const invoice = await bill(customerId);
+      const goods = await credit(invoice, {
+        part: filters.partId,
+        quantity: 1,
+      });
+      const draft = await draftCredit(invoice, { billingError: true });
+      await reverse(goods).expect(201);
+      await assertBilledOnce(deliveries);
+
+      const refused = await finalize(draft).expect(409);
+      expect(refused.body.code).toBe('CREDIT_NOTE_BILLING_ERROR_NOT_FULL');
+      expect(await orderStatuses(deliveries)).toEqual(['INVOICED']);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN goods come back after the release THEN credited pieces cannot come back again', async () => {
+      const customerId = await collectiveCustomer();
+      const filters = await deliver(customerId, FILTERS, 3);
+      const deliveries = [filters];
+      const invoice = await bill(customerId);
+      await credit(invoice, { part: filters.partId, quantity: 2 });
+      const note = await credit(invoice, { billingError: true });
+      await assertBilledOnce(deliveries);
+
+      const tooMany = await giveBack(filters.orderId, 3);
+      expect([tooMany.status, tooMany.body.code]).toEqual([
+        409,
+        'SALES_DELIVERY_RETURN_EXCEEDED',
+      ]);
+      await giveBackOne(filters.orderId);
+      await assertBilledOnce(deliveries);
+      expect(await partOf(customerId)).toMatchObject({ total_net: '12.50' });
+      await expectReversalRefused(
+        note,
+        'CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED',
+        deliveries,
+      );
+    });
+
+    it('WHEN an invoice has a free line THEN all its deliveries can be billed again', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = [
+        await deliver(customerId, FILTERS, 3),
+        await deliver(customerId, FREE, 10),
+      ];
+      const invoice = await bill(customerId);
+      await credit(invoice, { billingError: true });
+      await assertBilledOnce(deliveries);
+      expect(await partOf(customerId)).toMatchObject({
+        delivery_count: 2,
+        total_gross: '60.00',
+      });
+
+      await bill(customerId);
+      expect(await orderStatuses(deliveries)).toEqual(['INVOICED', 'INVOICED']);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN reversal and new invoice are sent at once THEN exactly one of them succeeds', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = await deliverAll(customerId);
+      const note = await credit(await bill(customerId), { billingError: true });
+      const { fingerprint } = await partOf(customerId);
+
+      const answers = await Promise.all([
+        reverse(note),
+        issue(customerId, fingerprint),
+      ]);
+
+      expect(answers.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await orderStatuses(deliveries)).toEqual([
+        'INVOICED',
+        'INVOICED',
+        'INVOICED',
+      ]);
+      await assertBilledOnce(deliveries);
+    });
+
+    it('WHEN returned goods are in stock THEN their credit note cannot be reversed', async () => {
+      const customerId = await collectiveCustomer();
+      const battery = await deliver(customerId, BATTERY, 25);
+      const deliveries = [battery];
+      const note = await credit(await bill(customerId), {
+        part: battery.partId,
+        quantity: 1,
+      });
+      await receive(note, battery.partId, 1).expect(204);
+      await assertBilledOnce(deliveries);
+      await expectReversalRefused(
+        note,
+        'CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED',
+        deliveries,
+      );
+    });
+
+    it('WHEN stock receipt and reversal are sent at once THEN exactly one of them succeeds', async () => {
+      const customerId = await collectiveCustomer();
+      const battery = await deliver(customerId, BATTERY, 25);
+      const note = await credit(await bill(customerId), {
+        part: battery.partId,
+        quantity: 1,
+      });
+
+      const answers = await Promise.all([
+        receive(note, battery.partId, 1),
+        reverse(note),
+      ]);
+
+      expect(answers.filter((res) => res.status < 300)).toHaveLength(1);
+      expect(answers.filter((res) => res.status === 409)).toHaveLength(1);
+      await assertBilledOnce([battery]);
+    });
+
+    it('WHEN a billing error is issued twice with one key THEN both answers name the same credit note', async () => {
+      const customerId = await collectiveCustomer();
+      const deliveries = await deliverAll(customerId);
+      const draft = await draftCredit(await bill(customerId), {
+        billingError: true,
+      });
+      const usedNumbers = async () =>
+        (await tenantPrisma().creditNoteSequence.findMany()).reduce(
+          (sum, row) => sum + row.current,
+          0,
+        );
+      const before = await usedNumbers();
+      const key = randomUUID();
+
+      const [first, second] = await Promise.all([
+        finalize(draft, key),
+        finalize(draft, key),
+      ]);
+
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(second.body.creditNumber).toBe(first.body.creditNumber);
+      expect(await usedNumbers()).toBe(before + 1);
+      const links = await linksOf(deliveries);
+      expect(links.map((link) => link.released_by_credit_note_id)).toEqual([
+        draft.id,
+        draft.id,
+        draft.id,
+      ]);
+      await assertBilledOnce(deliveries);
+    });
   });
 
   it('WHEN 250 deliveries with 1,000 lines are billed THEN one request issues them', async () => {

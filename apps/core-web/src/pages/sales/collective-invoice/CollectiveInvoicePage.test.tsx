@@ -96,7 +96,7 @@ afterEach(() => {
 
 function Palette() {
   return useMountedPageActions().map((item) => (
-    <button key={item.id} type="button" data-testid={`palette-${item.id}`} onClick={() => item.onSelect?.()}>
+    <button key={item.id} type="button" data-testid={`palette-${item.id}`} title={item.label} onClick={() => item.onSelect?.()}>
       {item.id}
     </button>
   ))
@@ -266,6 +266,7 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
       expect(button).toBeDisabled()
       expect(button).toHaveAccessibleDescription(T.reasons.resendFirst)
     }
+    expect(paletteEntry()).toHaveAttribute('title', T.resend)
 
     fireEvent.click(screen.getByRole('button', { name: T.resend }))
     confirm = await dialog()
@@ -313,6 +314,7 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
 
   it('is offered in Cmd+K, opens the same dialog there, and is gone while the dialog is open', async () => {
     await show()
+    expect(paletteEntry()).toHaveAttribute('title', T.issue)
     fireEvent.click(paletteEntry()!)
     expect((await dialog()).getByRole('button', { name: T.confirm.submit })).toBeEnabled()
     expect(paletteEntry()).toBeNull()

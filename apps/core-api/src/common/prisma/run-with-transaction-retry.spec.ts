@@ -35,6 +35,34 @@ describe('runWithTransactionRetry (AUT-4530)', () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
+  it('starts no new attempt after the time limit of the caller (AUT-4541)', async () => {
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    const failAfter = (ms: number) =>
+      jest.fn().mockImplementation(async () => {
+        now += ms;
+        throw deadlock();
+      });
+    try {
+      const slow = failAfter(1_001);
+      await expect(
+        runWithTransactionRetry(slow, {
+          onExhausted,
+          lastAttemptStartMs: 1_000,
+        }),
+      ).rejects.toMatchObject({ response: { code: 'BUSY' } });
+      expect(slow).toHaveBeenCalledTimes(1);
+
+      const unlimited = failAfter(1_001);
+      await expect(
+        runWithTransactionRetry(unlimited, { onExhausted }),
+      ).rejects.toMatchObject({ response: { code: 'BUSY' } });
+      expect(unlimited).toHaveBeenCalledTimes(3);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('does not repeat another error', async () => {
     const error = new NotFoundException('x');
     const run = jest.fn().mockRejectedValue(error);

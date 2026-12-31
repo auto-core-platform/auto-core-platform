@@ -5,6 +5,7 @@ import { CreateCreditNoteDto } from './credit-note.dto.js';
 /** AUT-2952: position or amount plus reason; the credit date is set when accounting takes it over. */
 export class CreateCreditNoteRequestDto extends OmitType(CreateCreditNoteDto, [
   'date',
+  'billingError',
 ] as const) {}
 
 export class RejectCreditNoteRequestDto {

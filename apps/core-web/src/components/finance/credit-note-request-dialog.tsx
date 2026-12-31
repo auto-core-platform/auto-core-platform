@@ -9,6 +9,7 @@ import { CreditLinesFields, CreditPreview } from '@/components/finance/credit-li
 import { useCreditLinesForm } from '@/components/finance/use-credit-lines-form'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { isCollectiveInvoice } from '@/features/actions/invoice-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
@@ -51,6 +52,7 @@ export function CreditNoteRequestDialog({
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {isCollectiveInvoice(invoice) ? <p className="text-sm">{t('creditNotes.requests.dialog.billingErrorNote')}</p> : null}
           <CreditLinesFields
             invoice={invoice}
             form={form}

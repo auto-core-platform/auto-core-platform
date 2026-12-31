@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { InvoiceOrigin, type Prisma } from '@prisma/client';
 import { buildEInvoiceCandidate } from '../e-invoice/e-invoice-candidate.js';
 import { eInvoiceFactsIncomplete } from '../e-invoice/e-invoice-errors.js';
 import {
@@ -8,10 +8,12 @@ import {
 import { assertEInvoiceIssuanceAllowed } from '../e-invoice/e-invoice-issuance.gate.js';
 import type { EInvoicePreparedCandidate } from '../e-invoice/e-invoice-issuance.service.js';
 import type { EInvoiceCorrection } from '../finance/einvoice/einvoice-credit-note.js';
+import { collectiveEInvoiceUnsupported } from '../invoices/collective/collective-invoice-snapshot.js';
 import {
   INVOICE_BRANDED_TEMPLATE_VERSION,
   type InvoiceSnapshotV2,
 } from '../invoices/invoice-snapshot-v2.js';
+import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
 import {
   calendarYearInTimeZone,
   formatInvoiceNumber,
@@ -23,13 +25,14 @@ import {
 import type { CreditNoteSnapshotV2 } from './credit-note-snapshot.js';
 
 export function creditNoteCorrection(
-  original: InvoiceSnapshotV2,
+  original: IssuedInvoiceSnapshot,
   snapshot: CreditNoteSnapshotV2,
   draftLines: readonly { originalItemId: string; netAmount?: unknown }[],
 ): EInvoiceCorrection {
   return {
     reference: snapshot.original_document,
-    original,
+    // The writer reads no field that differs, and a collective invoice is refused before it runs.
+    original: { ...original, schema_version: 2 },
     amountOnlyLineIds: draftLines
       .filter((line) => line.netAmount !== undefined)
       .map((line) => line.originalItemId),
@@ -79,6 +82,7 @@ export async function creditNoteCandidate(
       updatedAt: Date;
     };
     invoice: EInvoiceFactSource & {
+      origin: InvoiceOrigin | null;
       supply_date_to: Date | null;
       date: Date;
       tax_mode: InvoiceSnapshotV2['tax_mode'];
@@ -101,6 +105,9 @@ export async function creditNoteCandidate(
     taxMode: invoice.tax_mode,
   });
   if (!structured) return null;
+  if (invoice.origin === InvoiceOrigin.COLLECTIVE_COUNTER) {
+    throw collectiveEInvoiceUnsupported();
+  }
   return buildEInvoiceCandidate(
     {
       tenantId,
@@ -133,7 +140,7 @@ export async function creditNoteCandidate(
  */
 export function withFrozenLetterhead(
   snapshot: CreditNoteSnapshotV2,
-  original: InvoiceSnapshotV2,
+  original: IssuedInvoiceSnapshot,
 ): CreditNoteSnapshotV2 {
   if (!original.branding) return snapshot;
   return {

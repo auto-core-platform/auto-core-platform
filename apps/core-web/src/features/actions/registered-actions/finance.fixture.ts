@@ -9,6 +9,7 @@ import {
   createSetCreditorAccountAction,
 } from '../accounting-export-readiness-actions'
 import { createBankReconciliationActions } from '../bank-reconciliation-actions'
+import { createCreditNoteChangeRecipientAction } from '../credit-note-recipient-actions'
 import { createCreditNoteRequestActions } from '../credit-note-request-actions'
 import {
   createCreditNoteReversalPdfAction,
@@ -46,6 +47,7 @@ export const registeredFinanceActions = () => [
   ...Object.values(createAccountingExportReadinessEmptyActions(t)),
   ...Object.values(createNotExportedActions(t)),
   ...createBankReconciliationActions(t),
+  createCreditNoteChangeRecipientAction(t, true),
   ...Object.values(createCreditNoteDraftActions(t)),
   ...Object.values(createCreditNoteListActions(t)),
   createCreditNotePrintAction(t),

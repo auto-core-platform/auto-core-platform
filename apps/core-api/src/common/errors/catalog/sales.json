@@ -41,6 +41,16 @@
     "de": "Gerade arbeitet jemand anderes an diesen Lieferungen. Bitte erneut senden.",
     "public": true
   },
+  "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
+    "en": "These deliveries are no longer open.",
+    "de": "Diese Lieferungen sind nicht mehr offen.",
+    "public": true
+  },
+  "COLLECTIVE_RECIPIENT_NOT_ALLOWED": {
+    "en": "A collective invoice is not possible for this customer.",
+    "de": "Für diesen Kunden ist keine Sammelrechnung möglich.",
+    "public": true
+  },
   "COLLECTIVE_E_INVOICE_UNSUPPORTED": {
     "en": "This customer needs a structured e-invoice. It is not available as a collective invoice yet.",
     "de": "Dieser Kunde braucht eine strukturierte E-Rechnung. Als Sammelrechnung ist sie noch nicht möglich.",

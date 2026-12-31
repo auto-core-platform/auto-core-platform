@@ -34,6 +34,16 @@ Stornierte Rechnungen können nicht exportiert werden. Eine Gutschrift, die die 
   <Accordion title="Wer darf das nutzen">
   **SALES** (Serviceberater): Lesen und PDF nur nach Erzeugung durch Büro. **TECH**: kein Menüpunkt. Anlegen und Abschluss: **OWNER**, **ADMIN** und **ACCOUNTING** (auch von der Rechnung aus **Gutschrift**).
   </Accordion>
+  <Accordion title="Gutschrift zu einer Sammelrechnung">
+  Bei einer Sammelrechnung fragt der Dialog zusätzlich **Was ist passiert?** (Pflicht):
+
+  - **Ware zurück oder Nachlass**: wie bei jeder anderen Rechnung. Die gutgeschriebene Ware wird nicht noch einmal abgerechnet. Vor jeder Position steht die Nummer des Lieferscheins.
+  - **Abrechnungsfehler, Ware bleibt beim Kunden**: die Rechnung war falsch, zum Beispiel der Empfänger. Der ganze Rest wird gutgeschrieben. Es wird nichts ins Lager gebucht.
+
+  Nach dem Abschluss eines Abrechnungsfehlers zeigt die Gutschrift die Karte **Wieder abzurechnen** mit den Lieferungen. War der Empfänger falsch, wählen Sie im Menü **⋯** zuerst **Rechnungsempfänger ändern**; das gilt für alle noch offenen Lieferungen dieser Gutschrift und auch für ihre Aufträge. **Zur Sammelrechnung** führt dann zur neuen Rechnung. Ist eine Lieferung neu abgerechnet, steht dort die neue Rechnung.
+
+  **Gutschrift stornieren** ist gesperrt, sobald eine der Lieferungen neu abgerechnet ist oder die zurückgegebene Ware schon ins Lager gebucht wurde. **SALES** kann nur eine Gutschrift anfordern; eine falsche Rechnung meldet er der Buchhaltung.
+  </Accordion>
   <Accordion title="Buchhaltungsexport">
     Gutschriften folgen denselben Bereitschaftsregeln wie Rechnungen. Siehe [Finanzen](/settings/finance#exportbereitschaft) und [Buchhaltungsexport](/workflows/accounting-export).
   </Accordion>

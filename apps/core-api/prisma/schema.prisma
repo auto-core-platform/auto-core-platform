@@ -7250,6 +7250,8 @@ model CreditNote {
   total_gross          Decimal          @default(0) @db.Decimal(10, 2)
   /// AUT-4550: the part of the totals that is not revenue, frozen when issued.
   non_revenue_total Decimal @default(0) @db.Decimal(12, 2)
+  /// AUT-4541: the invoice was wrong and the goods stay with the customer. False: goods came back, or a price reduction.
+  billing_error        Boolean          @default(false)
   snapshot             Json?
   idempotency_key      String?
   request_hash         String?

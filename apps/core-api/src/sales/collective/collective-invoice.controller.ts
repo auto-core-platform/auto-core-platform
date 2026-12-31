@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Headers,
+  HttpCode,
   Post,
   Query,
   UseGuards,
@@ -10,12 +11,15 @@ import {
 import {
   ApiCreatedResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { CollectiveInvoiceOverviewService } from './collective-invoice-overview.service.js';
+import { CollectiveInvoiceRecipientService } from './collective-invoice-recipient.service.js';
 import { CollectiveInvoiceService } from './collective-invoice.service.js';
+import { ChangeCollectiveRecipientDto } from './dto/change-collective-recipient.dto.js';
 import {
   CollectiveInvoiceOverviewDto,
   CollectiveInvoiceOverviewQueryDto,
@@ -33,6 +37,7 @@ export class CollectiveInvoiceController {
   constructor(
     private readonly invoices: CollectiveInvoiceService,
     private readonly overviews: CollectiveInvoiceOverviewService,
+    private readonly recipients: CollectiveInvoiceRecipientService,
   ) {}
 
   @Get('overview')
@@ -75,5 +80,16 @@ export class CollectiveInvoiceController {
     @Headers('idempotency-key') idempotencyKey?: string,
   ): Promise<IssuedCollectiveInvoiceDto> {
     return this.invoices.issue(dto, idempotencyKey);
+  }
+
+  @Post('recipient')
+  @HttpCode(204)
+  @ApiOperation({
+    summary:
+      'Choose who gets the new invoice of the deliveries that a billing-error credit note released (AUT-4541)',
+  })
+  @ApiNoContentResponse()
+  changeRecipient(@Body() dto: ChangeCollectiveRecipientDto): Promise<void> {
+    return this.recipients.change(dto);
   }
 }

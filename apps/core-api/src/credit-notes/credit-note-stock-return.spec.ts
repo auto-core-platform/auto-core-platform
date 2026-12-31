@@ -18,6 +18,7 @@ const finalized = {
   id: 'cn-1',
   status: 'FINALIZED' as const,
   credit_number: 'CN-2026-0026',
+  billing_error: false,
 };
 const bookedAt = new Date();
 
@@ -86,6 +87,20 @@ describe('credit note stock return', () => {
       }),
     ).resolves.toEqual([]);
     expect(db.creditNoteItem.findMany).not.toHaveBeenCalled();
+  });
+
+  it('has no goods to return for a billing error (AUT-4541)', async () => {
+    const db = fakeDb();
+    const billingError = { ...finalized, billing_error: true };
+    await expect(
+      loadStockReturnLines(db as never, 'tenant-1', billingError),
+    ).resolves.toEqual([]);
+
+    db.creditNote.findFirst.mockResolvedValue(billingError);
+    await expect(lock(db, 1)).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER' },
+    });
   });
 
   it('locks the note before counting and returns its number as ledger reference', async () => {

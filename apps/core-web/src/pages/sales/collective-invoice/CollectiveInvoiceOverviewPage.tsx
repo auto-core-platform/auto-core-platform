@@ -62,7 +62,7 @@ function FilterBar({ filters, disabled, loading, onReload }: FilterBarProps) {
           id={id}
           type="month"
           className={CONTROL}
-          value={filters.month}
+          value={filters.monthText}
           disabled={disabled}
           data-list-filter
           onChange={(event) => filters.setMonth(event.target.value)}

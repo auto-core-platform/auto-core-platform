@@ -691,6 +691,8 @@
     "reason": "Grund",
     "reversal_date": "Stornodatum",
     "reversal_number": "Stornonummer",
+    "billing_error": "Abrechnungsfehler",
+    "recipient_customer_id": "Rechnungsempfänger",
     "original_invoice_id": "Originalrechnung",
     "lines": "Positionen",
     "lock_date": "Sperrdatum",

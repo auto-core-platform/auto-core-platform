@@ -482,11 +482,14 @@ describe('InvoiceDetailPage: collective invoice of the counter (AUT-4537)', () =
     expect(screen.getByText('2 Lieferungen')).toBeInTheDocument()
   })
 
-  it.each(['OWNER', 'SALES'] as const)('offers no credit note to %s', async (role) => {
+  it.each([
+    ['OWNER', ENTITY_ACTION_IDS.invoiceCreateCreditNote, ENTITY_ACTION_IDS.invoiceRequestCreditNote],
+    ['SALES', ENTITY_ACTION_IDS.invoiceRequestCreditNote, ENTITY_ACTION_IDS.invoiceCreateCreditNote],
+  ] as const)('AUT-4541: offers %s only the own way to a credit note', async (role, offered, other) => {
     mockRole = role
     renderPage(collective)
-    expect(await findPageStep(ENTITY_ACTION_IDS.invoiceCreateCreditNote)).toBeNull()
-    expect(await findPageStep(ENTITY_ACTION_IDS.invoiceRequestCreditNote)).toBeNull()
+    expect(await findPageStep(other)).toBeNull()
+    expect(await findPageStep(offered)).not.toBeNull()
   })
 })
 

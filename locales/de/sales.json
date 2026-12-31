@@ -176,6 +176,7 @@
         "confirmText_other": "{{count}} Rechnungen, brutto {{total}}, Rechnungsdatum {{date}}. Jede bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
         "progress": "{{done}} von {{total}} bearbeitet",
         "summary": "{{issued}} ausgestellt, {{failed}} nicht ausgestellt, {{waiting}} nicht gesendet",
+        "withoutAnswer": "{{count}} ohne Antwort",
         "notSent": "Noch nicht gesendet",
         "resendRest": "Erneut senden stellt danach auch die übrigen Rechnungen aus.",
         "leaveTitle": "Seite verlassen?",

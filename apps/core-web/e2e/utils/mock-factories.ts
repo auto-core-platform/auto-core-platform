@@ -957,6 +957,18 @@ export const createMockLegalEntity = (
   ...overrides,
 });
 
+type MockReleasedDelivery = {
+  id: string;
+  deliveryNumber: string;
+  deliveryDate: string;
+  salesOrderId: string;
+  orderNumber: string;
+  openNet: string;
+  recipient: { id: string; name: string };
+  billable: boolean;
+  invoice: { id: string; invoiceNumber: string } | null;
+};
+
 type MockCreditNote = {
   id: string;
   customerName?: string | null;
@@ -966,6 +978,9 @@ type MockCreditNote = {
   creditNumber: string | null;
   date: string;
   reason: string;
+  /** AUT-4541: the goods of a collective invoice stay with the customer and are billed again. */
+  billingError?: boolean;
+  releasedDeliveries?: MockReleasedDelivery[];
   version: number;
   totalNet: string;
   totalTax: string;

@@ -24,7 +24,10 @@ import { SALES_ORDER_FULLY_RETURNED_REASON } from '../helpers/sales-order-cancel
 import type { ReturnSalesDeliveryDto } from './dto/return-sales-delivery.dto.js';
 import { lockDeliveryOrder, lockSalesDelivery } from './sales-delivery-lock.js';
 import { deliveryDayOf } from './sales-delivery-number.js';
-import { openQuantityOf } from './sales-delivery-open.js';
+import {
+  CREDITED_GOODS_SELECT,
+  openQuantityOf,
+} from './sales-delivery-open.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -55,6 +58,8 @@ const RETURNABLE_DELIVERY_SELECT = {
       unit: true,
       quantity: true,
       returns: { select: { quantity: true } },
+      // Goods credited on an earlier invoice must not come back a second time.
+      invoice_links: { select: CREDITED_GOODS_SELECT },
       stock_bookings: {
         // Only what the handover booked out, not earlier returns.
         where: { return_id: null },

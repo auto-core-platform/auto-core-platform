@@ -40,6 +40,7 @@ function creditNoteAuditValues(note: AuditedCreditNote, timeZone: string) {
     total_net: note.total_net.toFixed(2),
     total_tax: note.total_tax.toFixed(2),
     total_gross: note.total_gross.toFixed(2),
+    billing_error: note.billing_error,
     original_invoice_id: note.original_invoice_id,
     site_id: note.site_id,
     // Sorted: rewritten item rows come back in no fixed order.

@@ -141,6 +141,15 @@ function resolveAllocations(
   return allocations;
 }
 
+/** Refuses the invoice and its credit note (AUT-4541) until ACP can write them as an e-invoice. */
+export function collectiveEInvoiceUnsupported(): UnprocessableEntityException {
+  return new UnprocessableEntityException({
+    code: COLLECTIVE_E_INVOICE_UNSUPPORTED_CODE,
+    message:
+      'This customer needs a structured e-invoice. It is not available as a collective invoice yet.',
+  });
+}
+
 /** Before a number is taken: this invoice cannot be written as a structured e-invoice yet. */
 async function assertNoStructuredEInvoice(
   tx: Tx,
@@ -159,12 +168,7 @@ async function assertNoStructuredEInvoice(
     },
     await reads.eInvoiceSeller(input.recipient.id),
   );
-  if (!structured) return;
-  throw new UnprocessableEntityException({
-    code: COLLECTIVE_E_INVOICE_UNSUPPORTED_CODE,
-    message:
-      'This customer needs a structured e-invoice. It is not available as a collective invoice yet.',
-  });
+  if (structured) throw collectiveEInvoiceUnsupported();
 }
 
 /** Runs a step and keeps its refusal; any other error is no answer for the user and goes on. */

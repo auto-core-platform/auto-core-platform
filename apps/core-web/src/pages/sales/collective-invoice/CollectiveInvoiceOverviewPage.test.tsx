@@ -87,7 +87,7 @@ afterEach(() => {
 
 function Palette() {
   return useMountedPageActions().map((item) => (
-    <button key={item.id} type="button" data-testid={`palette-${item.id}`} onClick={() => item.onSelect?.()}>
+    <button key={item.id} type="button" data-testid={`palette-${item.id}`} title={item.label} onClick={() => item.onSelect?.()}>
       {item.id}
     </button>
   ))
@@ -201,6 +201,8 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
     server.issue = [issued(1), lost, issued(2), issued(3)]
     await confirmIssue(3)
     await waitFor(() => expect(panel()).toHaveTextContent(summary(1, 0, 1)))
+    expect(panel()).toHaveTextContent(`${summary(1, 0, 1)}, ${T.withoutAnswer.replace('{{count}}', '1')}`)
+    expect(paletteEntry()).toHaveAttribute('title', C.resend)
     expect(panel()).toHaveTextContent(C.unclear)
     expect(panel()).toHaveTextContent(T.notSent)
     expect(panel()).toHaveTextContent(T.resendRest)
@@ -208,6 +210,7 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
 
     await resend()
     await waitFor(() => expect(panel()).toHaveTextContent(summary(3, 0, 0)))
+    expect(panel()).not.toHaveTextContent(T.withoutAnswer.replace('{{count}} ', ''))
     expect(sent).toHaveLength(4)
     expect(sent[2]).toEqual(sent[1])
     expect(sent[3].body).toEqual(bodyOf(3))
@@ -340,6 +343,18 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
     expect(screen.getByTestId('address')).toHaveTextContent('/finance/collective-invoices?month=2026-12&company=le-2')
   })
 
+  it('WHEN the month field is cleared THEN it stays empty and the list stays, until a month is typed', async () => {
+    await show()
+    const month = screen.getByLabelText(C.month)
+    fireEvent.change(month, { target: { value: '' } })
+    expect(month).toHaveValue('')
+    expect(screen.getByTestId('address')).toHaveTextContent('month=2026-11')
+    fireEvent.change(month, { target: { value: '2026-12' } })
+    expect(month).toHaveValue('2026-12')
+    await waitFor(() => expect(overviewUrls.at(-1)).toContain('month=2026-12'))
+    expect(overviewUrls).toHaveLength(2)
+  })
+
   it('WHEN the link names a company without an own site THEN the company of the active site is shown', async () => {
     await show(`${PAGE}&company=le-foreign`)
     expect(overviewUrls).toEqual([OVERVIEW_URL])
@@ -350,6 +365,7 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
     await show()
     expect(paletteEntry()).toBeNull()
     fireEvent.click(tickOf('Kunde 2'))
+    expect(paletteEntry()).toHaveAttribute('title', C.issue)
     fireEvent.click(paletteEntry()!)
     fireEvent.click((await question()).getByRole('button', { name: C.confirm.submit }))
     await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([bodyOf(2)]))

@@ -5,6 +5,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import {
+  collectiveLine,
   prepareCollective,
   returnedPennyLine,
 } from '../invoices/collective/collective-invoice.spec.support.js';
@@ -649,5 +650,83 @@ describe('collective invoices (AUT-4537)', () => {
 
     expect(net(snapshot)).toEqual(['0.05']);
     expect(net(null)).toEqual(['18.00']);
+  });
+
+  it('AUT-4541: goods credits lower revenue, and an invoice billed again after an error counts once', async () => {
+    const collective = async (id: string, nets: Record<string, string>) => {
+      const lines = Object.entries(nets).map(([itemId, net]) =>
+        collectiveLine(itemId, '1', net),
+      );
+      const { snapshot } = await prepareCollective({ invoiceId: id, lines });
+      return workshopInvoice({
+        id,
+        workshop_order_id: null,
+        total_net: d(snapshot.total_net),
+        total_tax: d(snapshot.total_tax),
+        total_gross: d(snapshot.total_gross),
+        snapshot,
+        items: lines.map((line) => ({
+          id: line.itemId,
+          revenue_group_id: 2,
+          quantity: line.quantity,
+          unit_price: line.unitPrice,
+          line_total: line.net,
+          line_discount_type: null,
+          line_discount_value: null,
+          tax_rate: line.taxRate,
+        })),
+      });
+    };
+    const credit = (
+      id: string,
+      net: string,
+      tax: string,
+      gross: string,
+    ): RevenueCreditNoteRow => ({
+      id,
+      total_net: d(net),
+      total_tax: d(tax),
+      total_gross: d(gross),
+      snapshot: null,
+      original_invoice: {
+        workshop_order_id: null,
+        vehicle_sale_id: null,
+        tax_mode: InvoiceTaxMode.STANDARD,
+        total_tax: d('62.80'),
+      },
+      items: [
+        {
+          snapshot: { net, tax, gross },
+          original_invoice_item: { revenue_group_id: 2 },
+        },
+      ],
+    });
+    const totals = (
+      invoices: RevenueInvoiceRow[],
+      creditNotes: RevenueCreditNoteRow[],
+    ) => {
+      const { net, vat, gross } = aggregateRevenueReport({
+        groupNames: GROUP_NAMES,
+        period: {
+          from: '2026-12-01',
+          to: '2026-12-31',
+          timezone: 'Europe/Vienna',
+        },
+        site_id: null,
+        invoices,
+        creditNotes,
+      }).totals;
+      return [net, vat, gross].map((amount) => amount.toFixed(2));
+    };
+    const wrong = await collective('wrong', { '1': '120.00', '2': '194.00' });
+    const again = await collective('again', { '3': '194.00' });
+    const goods = credit('goods', '120.00', '24.00', '144.00');
+    const rest = credit('billing-error', '194.00', '38.80', '232.80');
+    const remaining = ['194.00', '38.80', '232.80'];
+
+    expect(totals([wrong], [])).toEqual(['314.00', '62.80', '376.80']);
+    expect(totals([wrong], [goods])).toEqual(remaining);
+    expect(totals([wrong], [goods, rest])).toEqual(['0.00', '0.00', '0.00']);
+    expect(totals([wrong, again], [goods, rest])).toEqual(remaining);
   });
 });
