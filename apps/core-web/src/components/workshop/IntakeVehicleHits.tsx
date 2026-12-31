@@ -5,19 +5,17 @@ import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
 import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import {
-  isPlannerSearchEmpty,
   plannerCustomerDisplayName,
-  type PlannerSearchResults,
   type PlannerSearchVehicle,
 } from '@/features/workshop/planner/planner-search-results'
 import { formatCustomerNameWithContact } from '@/lib/format-customer-name'
+import type { IntakeVehicleSearch } from './use-intake-vehicle-search'
 
 type WorkshopT = TFunction<'workshop'>
 
 type IntakeVehicleHitsProps = {
   t: WorkshopT
-  isLoading: boolean
-  results: PlannerSearchResults
+  search: IntakeVehicleSearch
   selectedVehicleId?: string
   onSelectVehicle: (vehicle: PlannerSearchVehicle) => void
   /** Registers a car for a found customer without one; left out where no car can be registered (§57a intake). */
@@ -82,16 +80,21 @@ function CustomerWithoutVehicle({ t, customer, onNewVehicleFor }: { t: WorkshopT
   )
 }
 
+function SearchNote({ t, search }: { t: WorkshopT; search: IntakeVehicleSearch }) {
+  if (search.isLoading) return <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.searching')}</div>
+  if (search.failed) return <div role="alert" className="p-3 text-sm text-destructive">{t('orderIntake.searchFailed')}</div>
+  if (search.noHits) return <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noVehicles')}</div>
+  return null
+}
+
 /** The hits of "Bestand suchen": found customers with their cars first, then the cars found by plate or VIN (AUT-4824). */
-export function IntakeVehicleHits({ t, isLoading, results, selectedVehicleId, onSelectVehicle, onNewVehicleFor, listRef }: IntakeVehicleHitsProps) {
+export function IntakeVehicleHits({ t, search, selectedVehicleId, onSelectVehicle, onNewVehicleFor, listRef }: IntakeVehicleHitsProps) {
+  const { results } = search
   return (
     <div className="border rounded-lg">
       <div className="px-3 py-2 border-b text-sm font-medium">{t('orderIntake.vehicles')}</div>
       <div ref={listRef} className="max-h-56 overflow-auto">
-        {isLoading && <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.searching')}</div>}
-        {!isLoading && isPlannerSearchEmpty(results) && (
-          <div className="p-3 text-sm text-muted-foreground">{t('orderIntake.noVehicles')}</div>
-        )}
+        <SearchNote t={t} search={search} />
         {results.customers.map(({ customer, vehicles }) => {
           if (vehicles.length === 0) {
             return <CustomerWithoutVehicle key={customer.id} t={t} customer={customer} onNewVehicleFor={onNewVehicleFor} />
@@ -102,7 +105,7 @@ export function IntakeVehicleHits({ t, isLoading, results, selectedVehicleId, on
               {vehicles.map((vehicle) => (
                 <VehicleHitButton key={vehicle.id} selected={selectedVehicleId === vehicle.id} onClick={() => onSelectVehicle(vehicle)}>
                   <CustomerHitName name={name} customer={customer} />
-                  <div className="text-sm">{joinLabelParts([vehicle.plate, formatVehicleLabel(vehicle)])}</div>
+                  <div className="text-sm">{joinLabelParts([vehicle.plate || vehicle.vin, formatVehicleLabel(vehicle)])}</div>
                   <CustomerHitPhone name={name} phone={customer.phone} />
                 </VehicleHitButton>
               ))}

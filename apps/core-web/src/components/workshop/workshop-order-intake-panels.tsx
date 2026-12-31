@@ -12,13 +12,14 @@ import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
 import type { IntakeCustomerMode, NewCustomerForm, NewVehicleForm } from '@/features/workshop/intake-form'
 import { fuelLevelProblem } from '@/features/workshop/intake-form'
-import type { PlannerSearchResults, PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
+import type { PlannerSearchVehicle } from '@/features/workshop/planner/planner-search-results'
 import { useSearchHitKeys } from '@/components/ui/use-search-hits'
 import { Textarea } from '@/components/ui/textarea'
 import { IntakeField, RequiredField } from './IntakeRequiredField'
 import { INTAKE_FIELD_IDS } from './intake-field-ids'
 import { IntakeFuelQuickPick } from './IntakeFuelQuickPick'
 import { IntakeVehicleHits } from './IntakeVehicleHits'
+import type { IntakeVehicleSearch } from './use-intake-vehicle-search'
 import { UnreadableCheckbox } from './UnreadableCheckbox'
 
 type ExistingVehicle = Vehicle & { customer: Customer | null }
@@ -28,30 +29,27 @@ type IntakeExistingVehiclePanelProps = {
   t: TFunction<'workshop'>
   search: string
   onSearchChange: (value: string) => void
-  isLoading: boolean
-  results: PlannerSearchResults
+  /** Enter takes nothing before the typed term has been searched (`settled`). */
+  vehicleSearch: IntakeVehicleSearch
   selectedVehicle: ExistingVehicle | null
   onSelectVehicle: (vehicle: ExistingVehicle) => void
   /** "Neues Fahrzeug" of a found customer without a car. */
   onNewVehicleFor?: (customer: Customer) => void
   /** A selected vehicle without customer: the action to assign one (needs vehicle write). */
   onAssignOwner?: () => void
-  /** The typed term has been searched; Enter takes nothing before that. */
-  settled: boolean
 }
 
 export function IntakeExistingVehiclePanel({
   t,
   search,
   onSearchChange,
-  isLoading,
-  results,
+  vehicleSearch,
   selectedVehicle,
   onSelectVehicle,
   onNewVehicleFor,
   onAssignOwner,
-  settled,
 }: IntakeExistingVehiclePanelProps) {
+  const { results, isLoading, settled } = vehicleSearch
   const cars = results.customers.flatMap((group) => group.vehicles).concat(results.vehicles)
   // A customer without a car is a second choice, so Enter does not take the only car then.
   const onlyCars = results.customers.every((group) => group.vehicles.length > 0)
@@ -71,8 +69,7 @@ export function IntakeExistingVehiclePanel({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <IntakeVehicleHits
           t={t}
-          isLoading={isLoading}
-          results={results}
+          search={vehicleSearch}
           selectedVehicleId={selectedVehicle?.id}
           onSelectVehicle={onSelectVehicle}
           onNewVehicleFor={onNewVehicleFor}

@@ -4062,6 +4062,7 @@
     "searchPlaceholder": "Plate or customer",
     "vehicles": "Vehicles",
     "searching": "Searching...",
+    "searchFailed": "Search failed. Please search again.",
     "noVehicles": "No vehicles found.",
     "newVehicle": "New vehicle",
     "newVehicleFor": "New vehicle for {{name}}",

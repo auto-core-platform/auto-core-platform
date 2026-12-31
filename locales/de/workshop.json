@@ -4062,6 +4062,7 @@
     "searchPlaceholder": "Kennzeichen oder Kunde",
     "vehicles": "Fahrzeuge",
     "searching": "Suche…",
+    "searchFailed": "Suche fehlgeschlagen. Bitte erneut suchen.",
     "noVehicles": "Keine Fahrzeuge gefunden.",
     "newVehicle": "Neues Fahrzeug",
     "newVehicleFor": "Neues Fahrzeug für {{name}}",

@@ -59,11 +59,13 @@ const EVA_WITHOUT_CAR = { ...EVA, vehicles: [] }
 
 type Hits = { vehicles: unknown[]; customers: unknown[] }
 // Stable result objects, like the query cache.
-const idleSearch = { data: { data: { vehicles: [], customers: [] } }, isLoading: false }
+const idleSearch = { data: undefined, isLoading: false, isError: false }
 
 /** Opens the dialog and types `term`; only this term has the given answer. */
-function openAndSearch(term: string, hits: Hits | 'loading', props: { pickerlMode?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
-  const answer = hits === 'loading' ? { data: undefined, isLoading: true } : { data: { data: hits }, isLoading: false }
+function openAndSearch(term: string, hits: Hits | 'loading' | 'failed', props: { pickerlMode?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
+  const answer = typeof hits === 'string'
+    ? { data: undefined, isLoading: hits === 'loading', isError: hits === 'failed' }
+    : { data: { data: hits }, isLoading: false, isError: false }
   vi.mocked(workshopApi.useWorkshopSearch).mockImplementation(((query: string) => (query === term ? answer : idleSearch)) as never)
   render(<WorkshopOrderIntakeDialog open onOpenChange={vi.fn()} {...props} />)
   const input = screen.getByLabelText(oi.searchLabel)
@@ -161,9 +163,36 @@ describe('WorkshopOrderIntakeDialog – customer search (AUT-4824)', () => {
 
   it('says "Keine Fahrzeuge gefunden" when neither a car nor a customer matches', async () => {
     openAndSearch('Xyz', { vehicles: [], customers: [] })
-    await waitFor(() => expect(workshopApi.useWorkshopSearch).toHaveBeenLastCalledWith('Xyz'))
+    // Typed, but not searched yet: no answer to show.
+    expect(screen.queryByText(oi.noVehicles)).not.toBeInTheDocument()
 
-    expect(screen.getByText(oi.noVehicles)).toBeInTheDocument()
+    expect(await screen.findByText(oi.noVehicles)).toBeInTheDocument()
+  })
+
+  it('does not say so before anything is typed, nor for a changed term that is not searched yet', async () => {
+    const input = openAndSearch('Xyz', { vehicles: [], customers: [] })
+    await screen.findByText(oi.noVehicles)
+
+    fireEvent.change(input, { target: { value: 'Xyzz' } })
+    expect(screen.queryByText(oi.noVehicles)).not.toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '' } })
+    await waitFor(() => expect(workshopApi.useWorkshopSearch).toHaveBeenLastCalledWith(''))
+    expect(screen.queryByText(oi.noVehicles)).not.toBeInTheDocument()
+  })
+
+  it('says that the search failed, not that nothing exists', async () => {
+    openAndSearch('Muster', 'failed')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(oi.searchFailed)
+    expect(screen.queryByText(oi.noVehicles)).not.toBeInTheDocument()
+  })
+
+  it('tells two cars of a customer without a plate apart by the VIN', async () => {
+    const cars = ['VWZZZ00000000001', 'VWZZZ00000000002'].map((vin) => ({ ...GOLF, id: vin, vin, plate: null }))
+    openAndSearch('Muster', { vehicles: [], customers: [{ ...MAX, vehicles: cars }] })
+
+    expect(await screen.findByRole('button', { name: /VWZZZ00000000001/ })).toHaveTextContent('Golf VII')
+    expect(screen.getByRole('button', { name: /VWZZZ00000000002/ })).toHaveTextContent('Golf VII')
   })
 
   it('does not say so for a customer without a car', async () => {
