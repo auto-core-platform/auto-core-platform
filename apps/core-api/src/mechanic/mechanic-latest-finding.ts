@@ -3,6 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { MechanicLatestFindingDto } from './dto/mechanic-task-detail.dto.js';
 import { isFindingWorkApproved } from './mechanic-finding-customer-approval.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
+import { readCreatedTaskId } from './mechanic-finding-payload.util.js';
 
 /** Statuses in which the advisor has answered a finding. */
 const ANSWERED_STATUSES: readonly AgentProposalStatus[] = [
@@ -35,6 +36,7 @@ export async function findLatestMechanicFinding(
       status: true,
       createdAt: true,
       payload_json: true,
+      preview_json: true,
       reason: true,
     },
   })) as {
@@ -42,6 +44,7 @@ export async function findLatestMechanicFinding(
     status: AgentProposalStatus;
     createdAt: Date;
     payload_json: unknown;
+    preview_json: unknown;
     reason: string | null;
   } | null;
   if (!row) {
@@ -65,6 +68,7 @@ export async function findLatestMechanicFinding(
         taskId,
         orderId,
         findingSentAt: row.createdAt,
+        createdTaskId: readCreatedTaskId(row.preview_json),
       })),
   };
 }

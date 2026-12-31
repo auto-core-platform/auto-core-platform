@@ -8,6 +8,7 @@ import { RegistrationIntakeApplyService } from '../registration-intake/registrat
 import { WorkshopBookingPackageService } from '../workshop/workshop-booking-package.service.js';
 import { PurchaseService } from '../purchase/purchase.service.js';
 import { WorkshopOrderCompletionService } from '../workshop/workshop-order-completion.service.js';
+import { WorkshopTaskService } from '../workshop/workshop-task.service.js';
 import { InvoiceWorkshopDraftProposeService } from '../invoices/invoice-workshop-draft-propose.service.js';
 import { WorkshopEstimateSendProposeService } from '../workshop/workshop-estimate-send-propose.service.js';
 import { WorkshopMediaUploadMcpService } from '../mechanic/workshop-media-upload-mcp.service.js';
@@ -38,6 +39,7 @@ import {
   updateCustomer,
   type PendingActionHandlerDeps,
 } from './pending-action-executor.handlers.js';
+import { applyMechanicFinding } from './pending-action-executor.mechanic-finding.js';
 import { asRecord } from './pending-action-executor.util.js';
 
 export type PendingActionRegistryDeps = PendingActionHandlerDeps & {
@@ -47,6 +49,7 @@ export type PendingActionRegistryDeps = PendingActionHandlerDeps & {
   invoiceWorkshopDraftPropose: InvoiceWorkshopDraftProposeService;
   workshopEstimateSendPropose: WorkshopEstimateSendProposeService;
   mechanicFindingPropose: MechanicFindingProposeService;
+  workshopTasks: WorkshopTaskService;
 };
 
 const lineItemDeps = (deps: PendingActionRegistryDeps) => ({
@@ -169,10 +172,7 @@ const EXECUTOR_FACTORIES: Partial<Record<PendingActionType, ExecutorFactory>> =
         return { site_id: siteId };
       },
       execute: (input, executionContext) =>
-        deps.mechanicFindingPropose.applyAcknowledgment(
-          input,
-          executionContext,
-        ),
+        applyMechanicFinding(deps, input, executionContext),
       buildResultSummary: (result) => ({
         workshop_task_id: (result as { workshop_task_id: string })
           .workshop_task_id,
@@ -461,6 +461,7 @@ export class PendingActionExecutorService implements PendingActionRegistryDeps {
   readonly workshopMediaUploadMcp: WorkshopMediaUploadMcpService;
   readonly mechanicFindingPropose: MechanicFindingProposeService;
   readonly weeklyReportMcp: WeeklyReportMcpService;
+  readonly workshopTasks: WorkshopTaskService;
 
   constructor(
     prisma: PrismaService,
@@ -477,6 +478,7 @@ export class PendingActionExecutorService implements PendingActionRegistryDeps {
     workshopMediaUploadMcp: WorkshopMediaUploadMcpService,
     mechanicFindingPropose: MechanicFindingProposeService,
     weeklyReportMcp: WeeklyReportMcpService,
+    workshopTasks: WorkshopTaskService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -492,6 +494,7 @@ export class PendingActionExecutorService implements PendingActionRegistryDeps {
     this.workshopMediaUploadMcp = workshopMediaUploadMcp;
     this.mechanicFindingPropose = mechanicFindingPropose;
     this.weeklyReportMcp = weeklyReportMcp;
+    this.workshopTasks = workshopTasks;
   }
 
   resolve(actionType: string): PendingActionExecutor {

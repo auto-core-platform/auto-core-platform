@@ -22,7 +22,8 @@ export async function elementsPastTheScreen(page: Page): Promise<string[]> {
       }
       return false
     }
-    const past = [...document.body.querySelectorAll<HTMLElement>('*')]
+    // On phones Sonner's invisible toast list is as wide as the screen plus its left offset. The toasts in it are checked.
+    const past = [...document.body.querySelectorAll<HTMLElement>('*:not([data-sonner-toaster])')]
       // sr-only text is a 1px box, whatever its scroll width.
       .filter((node) => node.getClientRects().length > 0 && !(node.offsetWidth <= 1 && node.offsetHeight <= 1) && !insideClip(node))
       .filter((node) => {

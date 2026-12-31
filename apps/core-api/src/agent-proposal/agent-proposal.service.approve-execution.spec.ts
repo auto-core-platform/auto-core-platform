@@ -21,6 +21,7 @@ describe('AgentProposalService approve execution', () => {
   let mockAgentPolicyService: any;
   let mockAgentActionLog: any;
   let mockPendingActionExecutors: any;
+  let mockWorkshopTasks: any;
 
   beforeEach(() => {
     ({
@@ -29,7 +30,90 @@ describe('AgentProposalService approve execution', () => {
       mockAgentPolicyService,
       mockAgentActionLog,
       mockPendingActionExecutors,
+      mockWorkshopTasks,
     } = createAgentProposalSpecHarness());
+  });
+
+  describe('approveProposal: text-only mechanic finding (AUT-4825)', () => {
+    const preview = {
+      execution_context: { site_id: 'site-1' },
+      mcp_command_idempotency: { command_id: commandId },
+    };
+    const finding = createMockProposal({
+      action_type: 'workshop_order.mechanic_finding',
+      payload_json: {
+        workshop_order_id: '44444444-4444-4444-8444-444444444444',
+        workshop_task_id: '55555555-5555-4555-8555-555555555555',
+        finding: { text: 'Bremsschlauch porös', media: [] },
+      },
+      preview_json: preview,
+    });
+
+    beforeEach(() => {
+      mockPrisma.agentProposal.findFirst.mockResolvedValue(finding);
+      mockPrisma.agentProposal.updateMany.mockResolvedValue({ count: 1 });
+      // The decision push finds no mechanic to notify.
+      mockPrisma.workshopTask.findFirst = jest.fn().mockResolvedValue(null);
+    });
+
+    const executedUpdate = () =>
+      mockPrisma.agentProposal.updateMany.mock.calls
+        .map(([args]: [{ data: { status: string } }]) => args.data)
+        .find(
+          (data: { status: string }) =>
+            data.status === AgentProposalStatus.EXECUTED,
+        );
+
+    it('stores the created task and keeps the other preview keys', async () => {
+      await service.approveProposal(proposalId);
+
+      expect(executedUpdate()).toEqual({
+        status: AgentProposalStatus.EXECUTED,
+        preview_json: { ...preview, created_task_id: 'task-new' },
+      });
+    });
+
+    it('creates no task when the caller switches it off', async () => {
+      await service.approveProposal(proposalId, { createFindingTask: false });
+
+      expect(mockWorkshopTasks.createTask).not.toHaveBeenCalled();
+      expect(executedUpdate()).toEqual({
+        status: AgentProposalStatus.EXECUTED,
+      });
+    });
+
+    it.each([
+      [
+        'an unexpected error',
+        new Error('connection lost'),
+        'AGENT_FINDING_TASK_NOT_CREATED',
+      ],
+      [
+        'a refusal with its own code',
+        new ConflictException({
+          code: 'WORKSHOP_FINDING_ORDER_CLOSED',
+          message: 'closed',
+        }),
+        'WORKSHOP_FINDING_ORDER_CLOSED',
+      ],
+    ])(
+      'answers 409 after %s and never marks the finding FAILED',
+      async (_name, error, code) => {
+        mockWorkshopTasks.createTask.mockRejectedValue(error);
+
+        await expect(service.approveProposal(proposalId)).rejects.toMatchObject(
+          { status: 409, response: { code } },
+        );
+
+        expect(mockPrisma.agentProposal.updateMany).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              status: AgentProposalStatus.FAILED,
+            }),
+          }),
+        );
+      },
+    );
   });
 
   describe('approveProposal: state guards, failures and dispatch', () => {

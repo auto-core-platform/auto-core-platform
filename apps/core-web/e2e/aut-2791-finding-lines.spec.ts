@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { ORDER_ID as SUPERVISION_ORDER_ID, agentProposal, openSupervision } from './helpers/agent-proposals'
 import { createMockWorkshopOrder } from './utils/mock-factories'
-import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
+import { mockJson, mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { openOrderNotices } from './utils/workshop-order-page'
 import { trackErrors } from './utils/track-errors'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -14,6 +14,7 @@ test.use({ hasTouch: true })
 /** AUT-2791: the proposed lines of a mechanic finding show on the supervision card and on the order, and one click adds them. */
 const ORDER_ID = 'order-finding-lines'
 const TASK_ID = 'task-finding-lines'
+const NEW_TASK_ID = 'task-from-finding'
 const FINDING = 'Radlager hinten links hat Spiel'
 const LINES = [
   { type: 'PART', item_no: 'RL-1', description: 'Radlager', quantity: 1, unit_price_cents: 8900 },
@@ -52,9 +53,9 @@ test('WHEN the advisor opens the finding on the supervision card THEN both lines
   expect(errors, 'console or network errors').toEqual([])
 })
 
-type Scenario = { patchStatus?: number; adopted?: boolean; blockingPart?: boolean; open?: boolean; viewport: { width: number; height: number } }
+type Scenario = { patchStatus?: number; adopted?: boolean; blockingPart?: boolean; open?: boolean; textOnly?: boolean; viewport: { width: number; height: number } }
 
-async function openOrder(page: Page, { patchStatus = 200, adopted = false, blockingPart = false, open = false }: Scenario) {
+async function openOrder(page: Page, { patchStatus = 200, adopted = false, blockingPart = false, open = false, textOnly = false }: Scenario) {
   let status = open ? 'PENDING' : 'APPROVED'
   const existing = {
     id: 'line-existing',
@@ -68,11 +69,20 @@ async function openOrder(page: Page, { patchStatus = 200, adopted = false, block
   let lineItems: unknown[] = adopted
     ? [existing, ...LINES.map((l, i) => ({ id: `a${i}`, type: l.type, itemNo: l.item_no, description: l.description, qty: l.quantity, unitPrice: l.unit_price_cents / 100 }))]
     : [existing]
-  const tasks = () => [{ id: TASK_ID, title: 'Fahrwerk prüfen', done: false, status: 'IN_PROGRESS', lineItemsVersion: 3, lineItems, mechanicNotes: '' }]
+  // Accepting a finding without lines creates its task (AUT-4825).
+  const hasNewTask = () => textOnly && status === 'EXECUTED'
+  const tasks = () => [
+    { id: TASK_ID, title: 'Fahrwerk prüfen', done: false, status: 'IN_PROGRESS', lineItemsVersion: 3, lineItems, mechanicNotes: '' },
+    ...(hasNewTask() ? [{ id: NEW_TASK_ID, title: FINDING, done: false, status: 'NOT_STARTED', lineItemsVersion: 1, lineItems: [], mechanicNotes: '' }] : []),
+  ]
   await mockWorkshopOrderDetail(page, { id: ORDER_ID, orderNumber: 'WO-2026-0071', status: 'IN_PROGRESS', tasks: tasks() })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
     route.fulfill(json({ ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0071', status: 'IN_PROGRESS', tasks: tasks() }), callback_phone: '+43 660 1234567' })),
   )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals/p-lines/approve'), (route) => {
+    status = 'EXECUTED'
+    return route.fulfill(json({ id: 'p-lines', status, preview_json: hasNewTask() ? { created_task_id: NEW_TASK_ID } : null }))
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-proposals/p-lines/reject'), (route) => {
     status = 'REJECTED'
     return route.fulfill(json({ id: 'p-lines', status }))
@@ -89,7 +99,8 @@ async function openOrder(page: Page, { patchStatus = 200, adopted = false, block
             finding_text: FINDING,
             summary: null,
             media: [],
-            proposed_line_items: LINES.map((l) => ({ ...l, labor_operation_id: null })),
+            proposed_line_items: textOnly ? [] : LINES.map((l) => ({ ...l, labor_operation_id: null })),
+            created_task_id: hasNewTask() ? NEW_TASK_ID : null,
             created_at: '2026-10-04T08:42:00.000Z',
         })),
       }),
@@ -213,6 +224,32 @@ test('WHEN the advisor rejects the open finding on a phone THEN the dialog asks 
   await dialog.getByRole('button', { name: banner.rejectConfirm, exact: true }).click()
 
   await expect(page.getByTestId('open-findings-banner')).toHaveCount(0)
+  expect(errors, 'console or network errors').toEqual([])
+})
+
+/** AUT-4825: a finding without lines becomes a task of its own, ready for its lines. */
+test('WHEN the advisor accepts a finding without lines on a phone THEN its new task opens with the cursor in the line entry', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const errors = trackErrors(page)
+  // What an open task loads.
+  await mockJson(page, '/api/standard-fees/available', [])
+  await mockJson(page, '/api/workshop/settings', {})
+  await mockJson(page, /\/tasks\/[^/]+\/labor-entries$/, [])
+  await openOrder(page, { open: true, textOnly: true, viewport: { width: 375, height: 812 } })
+
+  await openOrderNotices(page)
+  await page.getByTestId('open-finding-p-lines').getByRole('button', { name: banner.accept }).click()
+
+  const task = page.getByTestId(`task-details-${NEW_TASK_ID}`)
+  const entry = task.getByRole('combobox', { name: deWorkshop.taskLineEditor.searchPlaceholder })
+  await expect(entry).toBeFocused()
+  await expect(entry).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('open-finding-p-lines')).toHaveCount(0)
+  await expect(task.getByRole('link', { name: deWorkshop.taskList.fromFinding })).toHaveAttribute('href', /#mechanic-finding-p-lines$/)
+  await expect(page.getByTestId('mechanic-finding-p-lines')).toContainText(deWorkshop.mechanicFinding.accepted)
+  await expect(page).not.toHaveURL(/focusTask/)
+  await expectNoPageScroll(page)
+  await testInfo.attach('finding-text-only-new-task-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   expect(errors, 'console or network errors').toEqual([])
 })
 

@@ -2259,6 +2259,8 @@
     "title": "Mechaniker-Befunde",
     "description": "Beantwortete Befunde und Fotos aus der Werkstatt.",
     "openMedia": "{{mimeType}} öffnen",
+    "accepted": "Übernommen",
+    "openTask": "Zur Aufgabe",
     "lines": {
       "title": "Vorgeschlagene Positionen",
       "hintLabel": "Hinweis zu Positionen",
@@ -2304,6 +2306,8 @@
       "cancel": "Abbrechen",
       "rejectConfirm": "Ablehnen",
       "accepted": "Befund übernommen",
+      "taskCreated": "Aufgabe aus Befund angelegt",
+      "alreadyAccepted": "Befund war bereits übernommen",
       "rejected": "Befund abgelehnt",
       "acceptFailed": "Befund nicht übernommen",
       "rejectFailed": "Befund nicht abgelehnt",
@@ -3523,6 +3527,7 @@
     }
   },
   "taskList": {
+    "fromFinding": "Aus Mechaniker-Befund",
     "reportedIssue": "Kundenwunsch",
     "mechanic": {
       "label": "Mechaniker",

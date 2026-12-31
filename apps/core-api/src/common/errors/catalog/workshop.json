@@ -466,6 +466,16 @@
     "de": "Ein Termin darf höchstens 14 Tage dauern.",
     "public": true
   },
+  "WORKSHOP_FINDING_ORDER_CLOSED": {
+    "en": "The order takes no new work. The finding is still open.",
+    "de": "Der Auftrag nimmt keine neue Arbeit an. Der Befund ist noch offen.",
+    "public": true
+  },
+  "WORKSHOP_FINDING_TASK_CLOSED": {
+    "en": "The task is done or deleted. The finding is still open: reject it or add a task yourself.",
+    "de": "Die Aufgabe ist erledigt oder gelöscht. Der Befund ist noch offen: ablehnen oder Aufgabe selbst anlegen.",
+    "public": true
+  },
   "WORKSHOP_HOLIDAY_DATE_TAKEN": {
     "en": "On {{existingDate}} \"{{existingName}}\" is already entered.",
     "de": "Am {{existingDate}} ist bereits „{{existingName}}“ eingetragen.",

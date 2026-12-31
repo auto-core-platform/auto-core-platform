@@ -1,5 +1,7 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
 import { SIDE_ACTION, SideCardContent, SideCardHeader } from '@/components/document/SideCardHeader'
 import { Card } from '@/components/ui/card'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -11,6 +13,7 @@ import { MechanicFindingLines } from '@/components/workshop/MechanicFindingLines
 import { JobMediaList, type WorkshopJobMedia } from '@/components/workshop/JobMediaList'
 import { useAdoptFindingLines, type AdoptableFinding } from '@/components/workshop/useAdoptFindingLines'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { newEstimateOrderPath } from '@/features/workshop/new-estimate-prefill'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { parseFindingLines } from '@/lib/mechanic-finding-lines'
 import { useAccess } from '@/access/use-access'
@@ -25,6 +28,8 @@ export type WorkshopMechanicFinding = {
   media: Array<{ id: string; mime_type: string; caption: string | null; read_url: string }>
   summary: string | null
   proposed_line_items?: unknown[]
+  /** The task that accepting this finding created; null without one or when it was deleted. */
+  created_task_id?: string | null
   created_at: string
 }
 
@@ -54,6 +59,9 @@ export function orderFindingsQuery(orderId: string | null | undefined) {
     refetchOnMount: 'always' as const,
   }
 }
+
+/** Id of an answered finding on the order page; the task created from it links there. */
+export const mechanicFindingAnchorId = (proposalId: string) => `mechanic-finding-${proposalId}`
 
 type MechanicFindingAdvisorPanelProps = {
   orderId: string
@@ -90,30 +98,74 @@ export function MechanicFindingAdvisorPanel({ orderId, tasks }: MechanicFindingA
       <SideCardContent compact empty={false} className='space-y-3'>
         <JobMediaList media={jobMedia} />
         {findings.map((finding) => (
-          <article
+          <FindingArticle
             key={finding.proposal_id}
-            className='rounded-md border border-border p-3 space-y-2'
-            data-testid={`mechanic-finding-${finding.proposal_id}`}
-          >
-            <div className='flex flex-wrap items-center gap-2'>
-              <StatusBadge status={finding.status} />
-              {finding.summary && (
-                <span className='text-sm font-medium text-foreground'>{finding.summary}</span>
-              )}
-            </div>
-            <p className='text-sm whitespace-pre-wrap text-foreground'>{finding.finding_text}</p>
-            <FindingLinesBlock
-              finding={finding}
-              adoptable={adoptable.find((entry) => entry.proposalId === finding.proposal_id)}
-              adopt={adopt}
-              access={access}
-            />
-            <FindingMediaList media={finding.media} />
-          </article>
+            orderId={orderId}
+            tasks={tasks}
+            finding={finding}
+            adoptable={adoptable.find((entry) => entry.proposalId === finding.proposal_id)}
+            adopt={adopt}
+            access={access}
+          />
         ))}
       </SideCardContent>
     </Card>
   )
+}
+
+/** The link on a task created from a finding leads here: the finding scrolls into view, also on a second click. */
+function useFindingAnchor(proposalId: string) {
+  const id = mechanicFindingAnchorId(proposalId)
+  const { hash, key } = useLocation()
+  const isLinkedTo = hash === `#${id}`
+  const ref = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (isLinkedTo) ref.current?.scrollIntoView?.({ block: 'center' })
+  }, [isLinkedTo, key])
+
+  return { id, ref }
+}
+
+type FindingArticleProps = FindingLinesBlockProps & { orderId: string; tasks: WorkshopTask[] | undefined }
+
+function FindingArticle({ orderId, tasks, finding, adoptable, adopt, access }: FindingArticleProps) {
+  const { t } = useTranslation('workshop')
+  const { id: anchorId, ref: anchorRef } = useFindingAnchor(finding.proposal_id)
+  const createdTask = tasks?.find((task) => task.id === finding.created_task_id)
+  return (
+    <article
+      id={anchorId}
+      ref={anchorRef}
+      className='rounded-md border border-border p-3 space-y-2'
+      data-testid={`mechanic-finding-${finding.proposal_id}`}
+    >
+      <div className='flex flex-wrap items-center gap-2'>
+        <FindingStatusBadge status={finding.status} />
+        {finding.summary && (
+          <span className='text-sm font-medium text-foreground'>{finding.summary}</span>
+        )}
+      </div>
+      <p className='text-sm whitespace-pre-wrap break-words text-foreground'>{finding.finding_text}</p>
+      {createdTask && (
+        <Link
+          to={newEstimateOrderPath(orderId, createdTask.id)}
+          className='inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline'
+        >
+          {t('mechanicFinding.openTask')}
+        </Link>
+      )}
+      <FindingLinesBlock finding={finding} adoptable={adoptable} adopt={adopt} access={access} />
+      <FindingMediaList media={finding.media} />
+    </article>
+  )
+}
+
+/** An accepted finding is "Übernommen", never "Ausgeführt": nobody has done the work yet (AUT-4825). */
+function FindingStatusBadge({ status }: { status: string }) {
+  const { t } = useTranslation('workshop')
+  if (status !== 'APPROVED' && status !== 'EXECUTED') return <StatusBadge status={status} />
+  return <StatusBadge status='ACCEPTED' label={t('mechanicFinding.accepted')} />
 }
 
 type FindingLinesBlockProps = {

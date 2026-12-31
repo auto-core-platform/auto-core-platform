@@ -56,6 +56,7 @@ import {
 } from './workshop-estimate-approval-gate.js';
 import { requireSafetyDefectAnswer } from './workshop-safety-defect.js';
 import type { SafetyDefectAnswerDto } from './dto/safety-defect.dto.js';
+import { WORKSHOP_ESTIMATE_OPEN_ORDER_STATUSES } from './workshop-estimate.constants.js';
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
 import {
   assertTaskPartsComplete,
@@ -383,6 +384,9 @@ export async function resolveDefaultTaskScheduledDate(
   return new Date(Date.UTC(year, month - 1, day));
 }
 
+/** AUT-4825: the task comes from an accepted mechanic finding on `sourceTaskId`. */
+export type TaskFromFinding = { sourceTaskId: string };
+
 export interface ExecuteTaskCreationParams {
   tx: Prisma.TransactionClient;
   tenantId: string;
@@ -391,6 +395,7 @@ export interface ExecuteTaskCreationParams {
   dto: CreateWorkshopTaskDto;
   /** AUT-4590: the task comes from a recall or service campaign notice. */
   fromRecall?: boolean;
+  fromFinding?: TaskFromFinding;
 }
 
 /** AUT-4590: the manufacturer normally pays; without split invoicing only the mark says so. */
@@ -403,6 +408,35 @@ async function recallTaskFields(
     from_recall: true,
     ...(split ? { cost_bearer: CostBearer.WARRANTY } : {}),
   };
+}
+
+/** AUT-4825: refuses a closed order or source task. The mechanic and bay of the source task do the new work. */
+function findingTaskFields(
+  order: {
+    status: WorkshopOrderStatus;
+    tasks: {
+      id: string;
+      status: WorkshopTaskStatus;
+      mechanic_id: string | null;
+      bay_id: string | null;
+    }[];
+  },
+  { sourceTaskId }: TaskFromFinding,
+) {
+  if (!WORKSHOP_ESTIMATE_OPEN_ORDER_STATUSES.includes(order.status)) {
+    throw new ConflictException({
+      code: 'WORKSHOP_FINDING_ORDER_CLOSED',
+      message: 'The order takes no new work. The finding is still open.',
+    });
+  }
+  const source = order.tasks.find((task) => task.id === sourceTaskId);
+  if (!source || source.status === WorkshopTaskStatus.DONE) {
+    throw new ConflictException({
+      code: 'WORKSHOP_FINDING_TASK_CLOSED',
+      message: 'The task is done or deleted. The finding is still open.',
+    });
+  }
+  return { mechanic_id: source.mechanic_id, bay_id: source.bay_id };
 }
 
 export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
@@ -418,6 +452,9 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
   if (!order) {
     throw new NotFoundException(`Workshop order ${orderId} not found`);
   }
+  const findingFields = params.fromFinding
+    ? findingTaskFields(order, params.fromFinding)
+    : {};
   assertOrderEditable(order);
 
   const scheduledDate = await resolveDefaultTaskScheduledDate(
@@ -445,6 +482,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
             order.default_cost_bearer,
           )),
       ...(params.fromRecall ? await recallTaskFields(tx, tenantId) : {}),
+      ...findingFields,
     },
     include: {
       line_items: { orderBy: WORKSHOP_LINE_ITEM_ORDER },

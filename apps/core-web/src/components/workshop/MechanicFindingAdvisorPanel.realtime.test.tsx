@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { RealtimeDashboardSyncProvider } from '@/features/realtime/RealtimeDashboardSyncProvider'
@@ -63,11 +64,13 @@ describe('Mechanic findings on the order, realtime', () => {
     respondWith([finding('p1', 'Bremsscheibe verschlissen')])
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
-      <QueryClientProvider client={client}>
-        <RealtimeDashboardSyncProvider>
-          <OpenFindingsBanner order={{ id: 'order-1', status: 'IN_PROGRESS', tasks: [] } as unknown as WorkshopOrder} />
-        </RealtimeDashboardSyncProvider>
-      </QueryClientProvider>,
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <RealtimeDashboardSyncProvider>
+            <OpenFindingsBanner order={{ id: 'order-1', status: 'IN_PROGRESS', tasks: [] } as unknown as WorkshopOrder} />
+          </RealtimeDashboardSyncProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
     )
 
     expect(await screen.findByText('Bremsscheibe verschlissen')).toBeInTheDocument()

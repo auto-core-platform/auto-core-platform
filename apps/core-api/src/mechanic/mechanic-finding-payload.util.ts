@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { MECHANIC_FINDING_ACTION_TYPE } from './mechanic-finding.constants.js';
 import {
   proposeMechanicFindingInputSchema,
   type ProposeMechanicFindingInput,
@@ -8,6 +9,25 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+/** True for a finding without any proposed line; a malformed line still counts as a line. */
+export function isTextOnlyMechanicFinding(
+  actionType: string,
+  payload: unknown,
+): boolean {
+  if (actionType !== MECHANIC_FINDING_ACTION_TYPE) return false;
+  const record = asRecord(payload);
+  const finding = asRecord(record.finding);
+  return ![finding.proposed_line_items, record.proposed_line_items].some(
+    (lines) => Array.isArray(lines) && lines.length > 0,
+  );
+}
+
+/** AUT-4825: id of the task that accepting a text-only finding created. */
+export function readCreatedTaskId(preview: unknown): string | null {
+  const taskId = asRecord(preview).created_task_id;
+  return typeof taskId === 'string' ? taskId : null;
 }
 
 function mediaIdsFromFinding(finding: Record<string, unknown>): string[] {

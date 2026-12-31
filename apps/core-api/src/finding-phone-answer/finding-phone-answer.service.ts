@@ -115,7 +115,10 @@ export class FindingPhoneAnswerService {
           orderId,
           proposalId,
         );
-        await this.proposals.approveProposal(proposalId);
+        // The work and its price are on the finding's own task (AUT-4825).
+        await this.proposals.approveProposal(proposalId, {
+          createFindingTask: false,
+        });
         await this.addLines(orderId, taskId, dto);
         const result = await this.approvals.approveByPhoneInTx(tx, {
           orderId,

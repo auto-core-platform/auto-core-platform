@@ -23,6 +23,7 @@ import {
   derivePartExecutionStatusMap,
   executeExistingLineItemUpdates,
   executeLineDeletionsAndCancellations,
+  executeTaskCreation,
   fetchPartLineReservations,
   findLineReservationHistory,
   groupReservationsByLine,
@@ -44,6 +45,103 @@ import {
 } from './workshop-task-line-items.helpers.js';
 
 describe('workshop-task.helpers', () => {
+  describe('executeTaskCreation from a mechanic finding (AUT-4825)', () => {
+    const run = (
+      status: WorkshopOrderStatus,
+      source: Record<string, unknown> = {},
+      sourceTaskId = 'source',
+    ) => {
+      const create = jest.fn().mockResolvedValue({
+        id: 'task-new',
+        status: WorkshopTaskStatus.NOT_STARTED,
+      });
+      const tx = {
+        workshopOrder: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'order-1',
+            status,
+            scheduled_start_at: null,
+            default_cost_bearer: null,
+            invoices: [],
+            tasks: [
+              {
+                id: 'source',
+                status: WorkshopTaskStatus.IN_PROGRESS,
+                sequence: 4,
+                mechanic_id: null,
+                bay_id: null,
+                customer_declined_at: null,
+                ...source,
+              },
+            ],
+          }),
+        },
+        workshopTask: { create },
+      };
+      const creation = executeTaskCreation({
+        tx: tx as never,
+        tenantId: 'ten-1',
+        siteId: 'site-1',
+        orderId: 'order-1',
+        dto: { title: 'Bremsschlauch porös' },
+        fromFinding: { sourceTaskId },
+      });
+      return { creation, create };
+    };
+
+    it.each([
+      ['copies mechanic and bay', { mechanic_id: 'mech-1', bay_id: 'bay-1' }],
+      ['keeps no mechanic and no bay', { mechanic_id: null, bay_id: null }],
+    ])('%s of the source task', async (_name, assignment) => {
+      const { creation, create } = run(
+        WorkshopOrderStatus.IN_PROGRESS,
+        assignment,
+      );
+
+      await creation;
+
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            title: 'Bremsschlauch porös',
+            status: WorkshopTaskStatus.NOT_STARTED,
+            sequence: 5,
+            ...assignment,
+          }),
+        }),
+      );
+    });
+
+    it.each([
+      WorkshopOrderStatus.COMPLETED,
+      WorkshopOrderStatus.INVOICED,
+      WorkshopOrderStatus.CANCELLED,
+    ])('refuses an order that is %s', async (status) => {
+      const { creation, create } = run(status);
+
+      await expect(creation).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_FINDING_ORDER_CLOSED' },
+      });
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['done', { status: WorkshopTaskStatus.DONE }, 'source'],
+      ['deleted', {}, 'gone'],
+    ])('refuses a %s source task', async (_name, source, sourceTaskId) => {
+      const { creation, create } = run(
+        WorkshopOrderStatus.IN_PROGRESS,
+        source,
+        sourceTaskId,
+      );
+
+      await expect(creation).rejects.toMatchObject({
+        response: { code: 'WORKSHOP_FINDING_TASK_CLOSED' },
+      });
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('assertTaskNotBlockedByParts', () => {
     const txWith = (
       lines: Array<Record<string, unknown>>,

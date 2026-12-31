@@ -30537,6 +30537,11 @@ export interface components {
             summary: string | null;
             /** @description Lines the mechanic proposed with the finding. Approving the proposal does not add them to the task. */
             proposed_line_items: components["schemas"]["WorkshopMechanicFindingLineItemDto"][];
+            /**
+             * Format: uuid
+             * @description Task that accepting a finding without proposed lines created; null once it is deleted.
+             */
+            created_task_id: string | null;
             created_at: string;
         };
         WorkshopJobMediaDto: {

@@ -42,6 +42,10 @@
       "public": true,
       "params": []
     },
+    "AGENT_FINDING_TASK_NOT_CREATED": {
+      "public": true,
+      "params": []
+    },
     "AGENT_POLICY_LOOSER_THAN_PLATFORM": {
       "public": true,
       "params": []
@@ -9288,6 +9292,14 @@
         "estimateNumber",
         "estimateStatus"
       ]
+    },
+    "WORKSHOP_FINDING_ORDER_CLOSED": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_FINDING_TASK_CLOSED": {
+      "public": true,
+      "params": []
     },
     "WORKSHOP_HOLIDAY_DATE_TAKEN": {
       "public": true,

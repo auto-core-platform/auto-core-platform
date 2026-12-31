@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkshopTask } from '@/api/types'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -37,12 +38,14 @@ const finding = (lines: unknown[]) => ({
   created_at: '2026-08-27T10:00:00.000Z',
 })
 
-function renderPanel(tasks?: WorkshopTask[]) {
+function renderPanel(tasks?: WorkshopTask[], url = '/workshop/orders/order-1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={client}>
-      <MechanicFindingAdvisorPanel orderId='order-1' tasks={tasks} />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={[url]}>
+      <QueryClientProvider client={client}>
+        <MechanicFindingAdvisorPanel orderId='order-1' tasks={tasks} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -119,6 +122,52 @@ describe('MechanicFindingAdvisorPanel', () => {
     renderPanel()
     await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledWith('/api/workshop/orders/order-1/mechanic-findings'))
     expect(screen.queryByTestId('mechanic-finding-advisor-panel')).not.toBeInTheDocument()
+  })
+})
+
+describe('MechanicFindingAdvisorPanel accepted finding (AUT-4825)', () => {
+  const NEW_TASK = { id: 'task-new', title: 'Radlager hinten links hat Spiel', lineItems: [] } as unknown as WorkshopTask
+  const serve = (over: Record<string, unknown>) =>
+    fetchWithAuth.mockResolvedValue({ ok: true, json: async () => ({ data: [{ ...finding([]), ...over }] }) })
+
+  it.each([
+    ['de' as const, 'APPROVED', 'Übernommen', 'Zur Aufgabe'],
+    ['de' as const, 'EXECUTED', 'Übernommen', 'Zur Aufgabe'],
+    ['en' as const, 'EXECUTED', 'Accepted', 'Go to task'],
+  ])('shows it in %s with status %s as "%s" with a link to its task', async (language, status, label, link) => {
+    await changeUiLanguage(language)
+    serve({ status, created_task_id: 'task-new' })
+    renderPanel([NEW_TASK])
+    const article = within(await screen.findByTestId('mechanic-finding-p1'))
+    expect(article.getByText(label)).toBeInTheDocument()
+    expect(article.getByRole('link', { name: link })).toHaveAttribute('href', '/workshop/orders/order-1?focusTask=task-new')
+  })
+
+  it('has no link when the task is not on the order any more', async () => {
+    serve({ status: 'EXECUTED', created_task_id: 'task-new' })
+    renderPanel([])
+    const article = within(await screen.findByTestId('mechanic-finding-p1'))
+    expect(article.getByText('Übernommen')).toBeInTheDocument()
+    expect(article.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('keeps the status of a declined finding', async () => {
+    serve({ status: 'REJECTED' })
+    renderPanel([])
+    const article = within(await screen.findByTestId('mechanic-finding-p1'))
+    expect(article.getByText('Abgelehnt')).toBeInTheDocument()
+    expect(article.queryByText('Übernommen')).not.toBeInTheDocument()
+  })
+
+  it('scrolls to the finding that the URL names', async () => {
+    const original = Element.prototype.scrollIntoView
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    serve({ status: 'EXECUTED' })
+    renderPanel([], '/workshop/orders/order-1#mechanic-finding-p1')
+    const article = await screen.findByTestId('mechanic-finding-p1')
+    await waitFor(() => expect(scroll.mock.contexts).toEqual([article]))
+    Element.prototype.scrollIntoView = original
   })
 })
 

@@ -3,6 +3,8 @@ import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { AgentPolicyTier } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertSupervisorAccess } from './agent-proposal.authorization.js';
+import type { ApproveProposalOptions } from './agent-proposal-decision-claim.js';
+import { readHttpErrorCode } from './agent-proposal-decision-errors.js';
 import { AgentProposalDecisionService } from './agent-proposal-decision.service.js';
 import {
   resolveLineItemFinancials,
@@ -63,8 +65,13 @@ export class AgentProposalService {
     return this.decisions.completeProposalManually(id);
   }
 
-  async approveProposal(id: string): Promise<AgentProposalResponseDto> {
-    return this.decisions.approveProposal(id);
+  async approveProposal(
+    id: string,
+    options?: ApproveProposalOptions,
+  ): Promise<AgentProposalResponseDto> {
+    return options
+      ? this.decisions.approveProposal(id, options)
+      : this.decisions.approveProposal(id);
   }
 
   /**
@@ -143,15 +150,4 @@ export class AgentProposalService {
   ): LineItemFinancials {
     return resolveLineItemFinancials(record);
   }
-}
-
-function readHttpErrorCode(error: unknown): string | undefined {
-  if (!(error instanceof HttpException)) return undefined;
-  const body = error.getResponse();
-  return typeof body === 'object' &&
-    body !== null &&
-    'code' in body &&
-    typeof body.code === 'string'
-    ? body.code
-    : undefined;
 }

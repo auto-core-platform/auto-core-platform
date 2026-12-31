@@ -181,7 +181,15 @@ export function createAgentProposalSpecHarness() {
     normalizeSubmitPayload: jest.fn(async (input: unknown) => input),
     buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPreview: jest.fn(),
-    applyAcknowledgment: jest.fn(),
+    applyAcknowledgment: jest.fn().mockResolvedValue({
+      id: 'task-1',
+      entityId: 'task-1',
+      workshop_order_id: 'order-1',
+      workshop_task_id: 'task-1',
+    }),
+  };
+  const mockWorkshopTasks = {
+    createTask: jest.fn().mockResolvedValue({ id: 'task-new' }),
   };
   const mockPendingActionExecutors = new PendingActionExecutorService(
     mockPrisma,
@@ -198,6 +206,7 @@ export function createAgentProposalSpecHarness() {
     mockWorkshopMediaUploadMcp as never,
     mockMechanicFindingPropose as never,
     {} as never,
+    mockWorkshopTasks as never,
   );
 
   const policyEvaluator = new AgentProposalPolicyEvaluator(
@@ -265,6 +274,7 @@ export function createAgentProposalSpecHarness() {
     mockPartsRequisition,
     mockWorkshopBookingPackage,
     mockMechanicFindingPropose,
+    mockWorkshopTasks,
     mockSubmitPayloadNormalizer: submitPayloadNormalizer,
     mockPushNotifier,
   };

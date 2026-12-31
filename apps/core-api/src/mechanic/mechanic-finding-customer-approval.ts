@@ -16,13 +16,17 @@ export async function isFindingWorkApproved(
     taskId: string;
     orderId: string;
     findingSentAt: Date;
+    /** AUT-4825: the task the accepted finding created; its lines count too. */
+    createdTaskId: string | null;
   },
 ): Promise<boolean> {
-  const { tenantId, taskId, orderId, findingSentAt } = params;
+  const { tenantId, taskId, orderId, findingSentAt, createdTaskId } = params;
   const added = await prisma.workshopTaskLineItem.findMany({
     where: {
       tenant_id: tenantId,
-      workshop_task_id: taskId,
+      workshop_task_id: createdTaskId
+        ? { in: [taskId, createdTaskId] }
+        : taskId,
       createdAt: { gt: findingSentAt },
     },
     select: { id: true, part_execution_status: true },

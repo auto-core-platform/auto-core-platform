@@ -122,6 +122,29 @@ describe('findLatestMechanicFinding', () => {
     },
   );
 
+  it('also reads the lines of the task the accepted finding created (AUT-4825)', async () => {
+    (mockPrisma.agentProposal.findFirst as jest.Mock).mockResolvedValue({
+      id: 'p1',
+      status: AgentProposalStatus.EXECUTED,
+      createdAt: sentAt,
+      payload_json: { finding: { text: 'Discs worn' } },
+      preview_json: { created_task_id: 'task-new' },
+      reason: null,
+    });
+    givenApproval(['line-1'], 'APPROVED');
+
+    await expect(latest()).resolves.toMatchObject({ customerApproved: true });
+    expect(mockPrisma.workshopTaskLineItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT_ID,
+          workshop_task_id: { in: [TASK_ID, 'task-new'] },
+          createdAt: { gt: sentAt },
+        },
+      }),
+    );
+  });
+
   it.each([
     [
       'the added line is not in the approved version',
