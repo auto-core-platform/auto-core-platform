@@ -8,7 +8,6 @@ import {
 import { findHoliday } from '../common/calendar/working-days.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
 import type {
   AttendanceCalendarDayDto,
   AttendanceDayAbsenceDto,
@@ -16,7 +15,6 @@ import type {
   QueryHrAttendanceDto,
 } from './dto/hr-attendance.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
-import { loadAuthorizedEmployeeIds } from './hr-site-scope.js';
 import {
   HrWorkdayService,
   enumerateIsoDates,
@@ -58,7 +56,6 @@ export class HrAttendanceCalendarService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly workdays: HrWorkdayService,
-    private readonly siteContext: SiteContextService,
   ) {}
 
   /**
@@ -68,15 +65,9 @@ export class HrAttendanceCalendarService {
   async getHomeSites(day: string): Promise<AttendanceHomeSitesDto> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const allowed = new Set(authorizedSiteIds);
     const [sites, employees] = await Promise.all([
       this.prisma.site.findMany({
-        where: {
-          tenant_id: tenantId,
-          is_active: true,
-          id: { in: authorizedSiteIds },
-        },
+        where: { tenant_id: tenantId, is_active: true },
         select: { id: true, name: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
@@ -98,18 +89,16 @@ export class HrAttendanceCalendarService {
     ]);
     return {
       sites,
-      employees: employees
-        .map(({ id, workSchedules }) => {
-          const version =
-            workSchedules.find((row) => isoDay(row.effective_from) <= day) ??
-            workSchedules.at(-1);
-          return {
-            employeeId: id,
-            siteId: version?.site_id ?? null,
-            siteName: version?.site?.name ?? null,
-          };
-        })
-        .filter((row) => row.siteId === null || allowed.has(row.siteId)),
+      employees: employees.map(({ id, workSchedules }) => {
+        const version =
+          workSchedules.find((row) => isoDay(row.effective_from) <= day) ??
+          workSchedules.at(-1);
+        return {
+          employeeId: id,
+          siteId: version?.site_id ?? null,
+          siteName: version?.site?.name ?? null,
+        };
+      }),
     };
   }
 
@@ -128,27 +117,15 @@ export class HrAttendanceCalendarService {
       throw new BadRequestException('Date range cannot exceed 31 days');
     }
 
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const authorizedEmployeeIds = await loadAuthorizedEmployeeIds(
-      this.prisma,
-      tenantId,
-      authorizedSiteIds,
-      new Date(`${query.to}T00:00:00.000Z`),
-      query.employeeId ? [query.employeeId] : undefined,
-    );
-    if (authorizedEmployeeIds.length === 0) {
-      return [];
-    }
-
     const [employees, leaves, fallback] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
           tenant_id: tenantId,
-          id: { in: authorizedEmployeeIds },
+          ...(query.employeeId ? { id: query.employeeId } : {}),
         },
         select: { id: true, is_active: true, hired_on: true },
       }),
-      this.loadAbsences(tenantId, query, authorizedEmployeeIds),
+      this.loadAbsences(tenantId, query),
       this.workdays.loadTenantCalendar(tenantId),
     ]);
     const schedules = await this.workdays.loadSchedulesByEmployee(
@@ -176,12 +153,11 @@ export class HrAttendanceCalendarService {
   private loadAbsences(
     tenantId: string,
     query: QueryHrAttendanceDto,
-    employeeIds: string[],
   ): Promise<AbsenceRow[]> {
     return this.prisma.leaveRequest.findMany({
       where: {
         tenant_id: tenantId,
-        employee_id: { in: employeeIds },
+        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
         status: LeaveRequestStatus.BOOKED,
         start_on: { lte: new Date(`${query.to}T00:00:00Z`) },
         end_on: { gte: new Date(`${query.from}T00:00:00Z`) },

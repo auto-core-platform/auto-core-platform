@@ -490,22 +490,6 @@ describe('HrWorkScheduleWriter', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('rejects retargeting a schedule stored at an unauthorized site to an authorized site', async () => {
-      prisma.employeeWorkSchedule.findFirst.mockResolvedValue({
-        ...createSchedule('schedule-1', '2026-01-01'),
-        site_id: 'site-2',
-      });
-
-      await expect(
-        writer.updateForEmployee(
-          'employee-1',
-          'schedule-1',
-          createPayload({ siteId: 'site-1' }),
-        ),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-
     it('maps a schedule row that disappears mid-update (P2025) to NotFound', async () => {
       transaction.employeeWorkSchedule.update.mockRejectedValue(
         new Prisma.PrismaClientKnownRequestError(
@@ -545,18 +529,6 @@ describe('HrWorkScheduleWriter', () => {
           employee_id: 'employee-1',
         },
       });
-    });
-
-    it('rejects deleting a schedule stored at an unauthorized site', async () => {
-      prisma.employeeWorkSchedule.findFirst.mockResolvedValue({
-        ...createSchedule('schedule-9', '2062-01-01'),
-        site_id: 'site-2',
-      });
-
-      await expect(
-        writer.deleteForEmployee('employee-1', 'schedule-9'),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
-      expect(prisma.employeeWorkSchedule.deleteMany).not.toHaveBeenCalled();
     });
 
     it('keeps a version that already applies', async () => {

@@ -13,7 +13,6 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { SiteContextService } from '../site/site-context.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
@@ -44,7 +43,6 @@ describe('HrAttendanceService', () => {
     };
     employeeWorkSchedule: {
       findFirst: jest.Mock;
-      findMany: jest.Mock;
     };
     laborEntry: { findMany: jest.Mock; updateMany: jest.Mock };
     workshopTask: { updateMany: jest.Mock };
@@ -74,7 +72,7 @@ describe('HrAttendanceService', () => {
       },
       employee: {
         findFirst: jest.fn().mockResolvedValue({ id: 'emp-1' }),
-        findMany: jest.fn().mockResolvedValue([{ id: 'emp-1' }]),
+        findMany: jest.fn(),
       },
       site: {
         findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
@@ -88,7 +86,6 @@ describe('HrAttendanceService', () => {
       },
       employeeWorkSchedule: {
         findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([]),
       },
       laborEntry: {
         findMany: jest.fn().mockResolvedValue([]),
@@ -123,12 +120,6 @@ describe('HrAttendanceService', () => {
         { provide: TenantContextService, useValue: tenantContext },
         { provide: DashboardRealtimeService, useValue: realtime },
         { provide: AuditService, useValue: audit },
-        {
-          provide: SiteContextService,
-          useValue: {
-            listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
-          },
-        },
       ],
     }).compile();
 
@@ -1822,9 +1813,9 @@ describe('HrAttendanceService', () => {
 
       await service.punchMe(AttendanceEventType.CLOCK_IN);
 
-      expect(
-        prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type,
-      ).toBe('VACATION');
+      expect(prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type).toBe(
+        'VACATION',
+      );
     });
 
     it('WHEN the day summary looks up absences THEN every type counts', async () => {

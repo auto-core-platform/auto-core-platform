@@ -484,12 +484,12 @@ describe('Multi-Location guards (e2e)', () => {
         .get('/bays')
         .set('Authorization', authHeader)
         .expect(200);
-      expect(viennaList.body.data.map((bay: { id: string }) => bay.id)).toContain(
-        bayA.id,
-      );
-      expect(viennaList.body.data.map((bay: { id: string }) => bay.id)).not.toContain(
-        bayB.id,
-      );
+      expect(
+        viennaList.body.data.map((bay: { id: string }) => bay.id),
+      ).toContain(bayA.id);
+      expect(
+        viennaList.body.data.map((bay: { id: string }) => bay.id),
+      ).not.toContain(bayB.id);
 
       await tenantAPrisma.user.update({
         where: { id: user.id },
@@ -500,9 +500,9 @@ describe('Multi-Location guards (e2e)', () => {
         .get('/bays')
         .set('Authorization', authHeader)
         .expect(200);
-      expect(munichList.body.data.map((bay: { id: string }) => bay.id)).toEqual([
-        bayB.id,
-      ]);
+      expect(munichList.body.data.map((bay: { id: string }) => bay.id)).toEqual(
+        [bayB.id],
+      );
 
       const created = await request(app.getHttpServer())
         .post('/bays')
@@ -605,7 +605,7 @@ describe('Multi-Location guards (e2e)', () => {
         },
         select: { id: true },
       });
-      const ownerWithoutSite = await tenantAPrisma.user.create({
+      await tenantAPrisma.user.create({
         data: {
           firebaseUid: 'e2e-owner-no-site',
           email: `owner-nosite-${tenantA.tenantId}@example.com`,
@@ -639,7 +639,6 @@ describe('Multi-Location guards (e2e)', () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(salesUser.id).toBeDefined();
-      expect(ownerWithoutSite.id).toBeDefined();
     });
 
     it('getSite allows an active SiteMembership on that site', async () => {

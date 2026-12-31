@@ -62,7 +62,6 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     identity as never,
     tenantContext as never,
     workdays,
-    { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
   );
   const range = { from: '2025-12-05', to: '2025-12-09' };
 
@@ -177,9 +176,6 @@ describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
     identity as never,
     { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
     {} as never,
-    {
-      listAuthorizedSiteIds: jest.fn().mockResolvedValue(['main', 'grz']),
-    } as never,
   );
   const version = (from: string, siteId: string | null) => ({
     effective_from: day(from),
@@ -214,15 +210,6 @@ describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
       ['open', null],
       ['none', null],
     ]);
-  });
-
-  it('omits employees assigned to an unauthorized site (S22)', async () => {
-    prisma.employee.findMany.mockResolvedValue([
-      { id: 'emp-allowed', workSchedules: [version('2025-01-01', 'main')] },
-      { id: 'emp-other', workSchedules: [version('2025-01-01', 'other')] },
-    ]);
-    const result = await service.getHomeSites('2025-06-30');
-    expect(result.employees.map((e) => e.employeeId)).toEqual(['emp-allowed']);
   });
 
   it('limits sites, employees and schedules to the tenant', async () => {

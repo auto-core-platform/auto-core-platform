@@ -87,6 +87,10 @@ interface Scope {
   entitySiteIds: string[];
   /** Sites of the legal entity the member may select. */
   sites: { id: string; name: string }[];
+  /** The member works at every active site of the legal entity. */
+  coversEntity: boolean;
+  /** Without a chosen site: all sites, closed ones too, or only the member's. */
+  stockSiteIds: string[];
 }
 
 /** Stock value at a Stichtag (AUT-3146). Read only. */
@@ -106,9 +110,7 @@ export class InventoryValueService {
     const date = stichtag(query.date, today);
     const scope = await this.resolveScope(query);
     const siteId = query.siteId ?? null;
-    const authorizedEntitySiteIds = scope.sites.map((s) => s.id);
-    const hasAllEntitySites = scope.sites.length === scope.entitySiteIds.length;
-    const stockSiteIds = siteId ? [siteId] : authorizedEntitySiteIds;
+    const stockSiteIds = siteId ? [siteId] : scope.stockSiteIds;
     const cutoff = viennaDayStart(addCalendarDays(date, 1));
 
     const stock = await this.stockAt(scope.tenantId, stockSiteIds, cutoff);
@@ -119,7 +121,7 @@ export class InventoryValueService {
     const lines = buildValueLines(
       pools,
       stock,
-      siteId !== null || !hasAllEntitySites,
+      siteId !== null || !scope.coversEntity,
     );
     const items = await this.itemsById(
       scope.tenantId,
@@ -192,16 +194,23 @@ export class InventoryValueService {
     }
     const entitySites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
-      select: { id: true },
+      select: { id: true, is_active: true },
     });
+    const entitySiteIds = entitySites.map((s) => s.id);
+    const memberIds = sites.map((s) => s.id);
+    const coversEntity = entitySites.every(
+      (s) => !s.is_active || memberIds.includes(s.id),
+    );
     return {
       tenantId,
       legalEntityId,
       legalEntities: [...entities]
         .map(([id, name]) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-      entitySiteIds: entitySites.map((s) => s.id),
+      entitySiteIds,
       sites,
+      coversEntity,
+      stockSiteIds: coversEntity ? entitySiteIds : memberIds,
     };
   }
 

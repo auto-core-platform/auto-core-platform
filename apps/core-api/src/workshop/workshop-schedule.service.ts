@@ -336,6 +336,7 @@ export class WorkshopScheduleService {
     dto: CreateWorkshopOrderDto,
     excludeOrderId?: string,
     tx?: Prisma.TransactionClient,
+    keptMechanicId?: string | null,
   ): Promise<BookedWindow> {
     const { bayId, start, end } = parseBookingWindow(dto);
 
@@ -357,30 +358,12 @@ export class WorkshopScheduleService {
 
     const mechanicId: string | null = dto.mechanicId ?? null;
     if (mechanicId) {
-      const today = await resolveSiteToday(db, tenantId, siteId);
-      const mechanic = await db.employee.findFirst({
-        where: {
-          id: mechanicId,
-          tenant_id: tenantId,
-          is_active: true,
-          ...PLANNABLE_WHERE,
-        },
-        select: {
-          id: true,
-          workSchedules: currentScheduleSelect(today),
-        },
+      await this.assertMechanicBookable(db, {
+        tenantId,
+        siteId,
+        mechanicId,
+        isKept: mechanicId === keptMechanicId,
       });
-      if (!mechanic) {
-        throw new BadRequestException(
-          'Mechanic must be an active plannable employee',
-        );
-      }
-      if (!worksAtSite(mechanic.workSchedules, siteId)) {
-        throw new UnprocessableEntityException({
-          code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
-          message: `Employee ${mechanicId} does not work at this site`,
-        });
-      }
     }
 
     await this.assertBayFree({
@@ -394,6 +377,40 @@ export class WorkshopScheduleService {
     });
 
     return { bayId, mechanicId, start, end };
+  }
+
+  /** A mechanic of the site; one the order already has stays bookable after a move to another site (AUT-4924). */
+  private async assertMechanicBookable(
+    db: Prisma.TransactionClient | PrismaService,
+    input: {
+      tenantId: string;
+      siteId: string;
+      mechanicId: string;
+      isKept: boolean;
+    },
+  ): Promise<void> {
+    const { tenantId, siteId, mechanicId, isKept } = input;
+    const today = await resolveSiteToday(db, tenantId, siteId);
+    const mechanic = await db.employee.findFirst({
+      where: {
+        id: mechanicId,
+        tenant_id: tenantId,
+        is_active: true,
+        ...PLANNABLE_WHERE,
+      },
+      select: { id: true, workSchedules: currentScheduleSelect(today) },
+    });
+    if (!mechanic) {
+      throw new BadRequestException(
+        'Mechanic must be an active plannable employee',
+      );
+    }
+    if (!isKept && !worksAtSite(mechanic.workSchedules, siteId)) {
+      throw new UnprocessableEntityException({
+        code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
+        message: `Employee ${mechanicId} does not work at this site`,
+      });
+    }
   }
 
   /**
@@ -717,6 +734,7 @@ export class WorkshopScheduleService {
       },
       orderId,
       tx,
+      existing.mechanic_id,
     );
     await this.assertDayOpenIfMoved(existing, { start, end }, tx);
     return booked;

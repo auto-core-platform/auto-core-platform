@@ -85,10 +85,8 @@ import {
   type AttendanceDayWindow,
 } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
-import { loadAuthorizedEmployeeIds } from './hr-site-scope.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
-import { SiteContextService } from '../site/site-context.service.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
   AttendanceEventType.CLOCK_OUT,
@@ -139,7 +137,6 @@ export class HrAttendanceService {
     private readonly tenantContext: TenantContextService,
     private readonly realtime: DashboardRealtimeService,
     private readonly audit: AuditService,
-    private readonly siteContext: SiteContextService,
   ) {}
 
   private async getClockForEmployee(
@@ -439,16 +436,6 @@ export class HrAttendanceService {
         `Employee ${employeeId} not found in this tenant`,
       );
     }
-    const allowed = await this.employeesAtMySites(
-      tenantId,
-      new Date(),
-      employee.id,
-    );
-    if (allowed.length === 0) {
-      throw new NotFoundException(
-        `Employee ${employeeId} not found in this tenant`,
-      );
-    }
 
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -462,24 +449,14 @@ export class HrAttendanceService {
   async getAttendanceReportContext(): Promise<AttendanceReportContextDto> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
-    const [timezone, authorizedIds] = await Promise.all([
+    const [timezone, employees] = await Promise.all([
       loadAttendanceTimezone(this.prisma, tenantId),
-      loadAuthorizedEmployeeIds(
-        this.prisma,
-        tenantId,
-        authorizedSiteIds,
-        new Date(),
-      ),
+      this.prisma.employee.findMany({
+        where: { tenant_id: tenantId },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, is_active: true },
+      }),
     ]);
-    if (authorizedIds.length === 0) {
-      return { timezone, employees: [] };
-    }
-    const employees = await this.prisma.employee.findMany({
-      where: { tenant_id: tenantId, id: { in: authorizedIds } },
-      orderBy: { name: 'asc' },
-      select: { id: true, name: true, is_active: true },
-    });
     return {
       timezone,
       employees: employees.map(({ id, name, is_active }) => ({
@@ -501,14 +478,6 @@ export class HrAttendanceService {
       select: { id: true },
     });
     if (!employee) {
-      throw employeeNotFound(query.employeeId);
-    }
-    const allowed = await this.employeesAtMySites(
-      tenantId,
-      new Date(`${dayText}T00:00:00.000Z`),
-      employee.id,
-    );
-    if (allowed.length === 0) {
       throw employeeNotFound(query.employeeId);
     }
     const timezone = await loadAttendanceTimezone(
@@ -637,18 +606,10 @@ export class HrAttendanceService {
     );
     const rangeStart = windows[0].start;
     const rangeEnd = windows[windows.length - 1].end;
-    const authorizedIds = await this.employeesAtMySites(
-      tenantId,
-      new Date(`${query.to}T00:00:00.000Z`),
-      query.employeeId,
-    );
-    if (authorizedIds.length === 0) {
-      return [];
-    }
     const margin = 3 * 24 * 3_600_000;
     const base = {
       tenant_id: tenantId,
-      employee_id: { in: authorizedIds },
+      ...(query.employeeId ? { employee_id: query.employeeId } : {}),
       ...EFFECTIVE_ATTENDANCE_WHERE,
     };
     const select = { employee_id: true, type: true, occurred_at: true };
@@ -747,15 +708,6 @@ export class HrAttendanceService {
       throw new BadRequestException('Date range cannot exceed 31 days');
     }
 
-    const authorizedIds = await this.employeesAtMySites(
-      tenantId,
-      new Date(`${query.to}T00:00:00.000Z`),
-      query.employeeId,
-    );
-    if (authorizedIds.length === 0) {
-      return [];
-    }
-
     const rangeStart = zonedWallClockToUtc(timezone, fromY, fromM, fromD, 0, 0);
     const nextToStart = zonedWallClockToUtc(timezone, toY, toM, toD + 1, 0, 0);
     const rangeEnd = new Date(nextToStart.getTime() - 1);
@@ -763,7 +715,7 @@ export class HrAttendanceService {
     const events = await this.prisma.attendanceEvent.findMany({
       where: {
         tenant_id: tenantId,
-        employee_id: { in: authorizedIds },
+        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
         occurred_at: {
           gte: rangeStart,
           lte: rangeEnd,
@@ -906,48 +858,22 @@ export class HrAttendanceService {
     );
   }
 
-  private async employeesAtMySites(
-    tenantId: string,
-    refDate: Date,
-    employeeId?: string,
-  ): Promise<string[]> {
-    return loadAuthorizedEmployeeIds(
-      this.prisma,
-      tenantId,
-      await this.siteContext.listAuthorizedSiteIds(),
-      refDate,
-      employeeId ? [employeeId] : undefined,
-    );
-  }
-
-  private async requireEmployeeAtMySites(
-    tenantId: string,
-    employeeId: string,
-    refDate: Date,
-  ) {
-    const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, tenant_id: tenantId },
-    });
-    const allowed = employee
-      ? await this.employeesAtMySites(tenantId, refDate, employee.id)
-      : [];
-    if (!employee || allowed.length === 0) {
-      throw new NotFoundException(
-        `Employee ${employeeId} not found in this tenant`,
-      );
-    }
-    return employee;
-  }
-
   async punchEmployee(dto: CreateHrAttendanceDto): Promise<PunchResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
 
-    const employee = await this.requireEmployeeAtMySites(
-      tenantId,
-      dto.employeeId,
-      dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
-    );
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        id: dto.employeeId,
+        tenant_id: tenantId,
+      },
+    });
+
+    if (!employee) {
+      throw new NotFoundException(
+        `Employee ${dto.employeeId} not found in this tenant`,
+      );
+    }
 
     if (!employee.is_active && dto.type === AttendanceEventType.CLOCK_IN) {
       throw new NotFoundException(

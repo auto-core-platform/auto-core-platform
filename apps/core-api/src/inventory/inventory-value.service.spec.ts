@@ -1,61 +1,86 @@
+import { Prisma } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import { InventoryValueService } from './inventory-value.service.js';
 
-describe('InventoryValueService partial-site isolation (S25)', () => {
-  it('scopes stock and late count queries to authorized sites when caller omits siteId in a 2-site LE', async () => {
-    const groupBy = jest.fn().mockResolvedValue([]);
-    const prisma = {
-      site: {
-        findMany: jest.fn().mockImplementation(async ({ where }) => {
-          if (where.id?.in) {
-            return [
+/** The caller works at site-a; `otherSiteActive` says whether site-b of the same company is open. */
+function setup(otherSiteActive: boolean) {
+  const groupBy = jest
+    .fn()
+    .mockResolvedValue([
+      { item_id: 'item-1', _sum: { quantity: new Prisma.Decimal(5) } },
+    ]);
+  const prisma = {
+    site: {
+      findMany: jest.fn().mockImplementation(async ({ where }) =>
+        where.id?.in
+          ? [
               {
                 id: 'site-a',
                 name: 'Site A',
                 legal_entity_id: 'le-1',
                 legal_entity: { name: 'Entity 1' },
               },
-            ];
-          }
-          // All sites in le-1 include site-b which caller cannot access
-          return [{ id: 'site-a' }, { id: 'site-b' }];
-        }),
-      },
-      inventoryTransaction: {
-        groupBy,
-      },
-      inventoryValuation: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-      catalogItem: {
-        findMany: jest.fn().mockResolvedValue([]),
-      },
-    } as unknown as PrismaService;
-    const tenantContext = {
+            ]
+          : [
+              { id: 'site-a', is_active: true },
+              { id: 'site-b', is_active: otherSiteActive },
+            ],
+      ),
+    },
+    inventoryTransaction: { groupBy },
+    inventoryValuation: {
+      findMany: jest.fn().mockResolvedValue([
+        {
+          catalog_item_id: 'item-1',
+          average_unit_cost: new Prisma.Decimal(10),
+          valued_quantity: new Prisma.Decimal(3),
+        },
+      ]),
+    },
+    catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+  } as unknown as PrismaService;
+  const service = new InventoryValueService(
+    prisma,
+    {
       getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    } as unknown as TenantContextService;
-    const siteContext = {
+    } as unknown as TenantContextService,
+    {
       listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-a']),
       resolveSiteId: jest.fn().mockResolvedValue('site-a'),
-    } as unknown as SiteContextService;
+    } as unknown as SiteContextService,
+  );
+  return { groupBy, service };
+}
 
-    const service = new InventoryValueService(
-      prisma,
-      tenantContext,
-      siteContext,
-    );
-    const result = await service.report({}, new Date('2026-12-31T10:00:00Z'));
+describe('InventoryValueService site isolation (S25)', () => {
+  it.each([
+    ['only the stock of their site', 'is open', true, ['site-a'], '50.00'],
+    [
+      'the valued pool of the company',
+      'is closed',
+      false,
+      ['site-a', 'site-b'],
+      '30.00',
+    ],
+  ])(
+    'gives a member of one site %s when the other site %s',
+    async (_result, _state, otherSiteActive, siteIds, totalValue) => {
+      const { groupBy, service } = setup(otherSiteActive);
 
-    expect(result.sites).toEqual([{ id: 'site-a', name: 'Site A' }]);
-    expect(groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          site_id: { in: ['site-a'] },
+      const result = await service.report({}, new Date('2026-12-31T10:00:00Z'));
+
+      expect(result.sites).toEqual([{ id: 'site-a', name: 'Site A' }]);
+      expect(result.totalValue).toBe(totalValue);
+      expect(groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            site_id: { in: siteIds },
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
 });
