@@ -104,11 +104,20 @@ export const CHECKS = Object.freeze({
     memoryMb: 1024,
   },
   fallow: {
-    description: 'Fallow audit of the changes against origin/main',
+    description: 'Fallow audit against origin/main, also of uncommitted files',
     cwd: '.',
-    npmExec: 'fallow@4.0.1',
+    bin: { package: 'fallow', file: 'bin/fallow' },
     args: ['audit', '--base', 'origin/main', '--gate', 'new-only'],
     memoryMb: 3072,
+    reusePass: true,
+  },
+  'fallow-guard': {
+    description: 'Architecture rules of files: where they may import from',
+    cwd: '.',
+    bin: { package: 'fallow', file: 'bin/fallow' },
+    args: ['guard'],
+    needsArguments: 'files relative to the repository, for example apps/core-api/src/health.controller.ts',
+    memoryMb: 1024,
   },
 })
 
@@ -122,13 +131,7 @@ function resolveBin({ package: name, file }, cwd) {
   }
 }
 
-function npmExecArgs(spec, env) {
-  if (!env.npm_execpath) throw new Error('Start this check through npm: npm run check -- <name>')
-  return [env.npm_execpath, 'exec', '--yes', '--', spec]
-}
-
-function startArgs(check, cwd, env) {
-  if (check.npmExec) return npmExecArgs(check.npmExec, env)
+function startArgs(check, cwd) {
   if (check.bin) return [resolveBin(check.bin, cwd)]
   return check.script.map((file) => path.join(REPO_ROOT, file))
 }
@@ -137,16 +140,16 @@ function startArgs(check, cwd, env) {
 const lazyArgs = (command, buildArgs) => Object.defineProperty(command, 'args', { get: buildArgs, enumerable: true })
 
 /** The Node arguments and folder of a check. Every check is a Node process, so no shell has to quote its arguments. */
-export function buildCheckCommand(name, extraArgs = [], env = process.env) {
+export function buildCheckCommand(name, extraArgs = []) {
   const check = Object.hasOwn(CHECKS, name) ? CHECKS[name] : undefined
   if (!check) throw new Error(`Unknown check "${name}". Known: ${Object.keys(CHECKS).join(', ')}`)
   if (check.needsArguments && extraArgs.length === 0) {
     throw new Error(`"${name}" needs arguments: ${check.needsArguments}`)
   }
   const cwd = path.join(REPO_ROOT, check.cwd)
-  return lazyArgs({ name, cwd, extraArgs, memoryMb: check.memoryMb }, () => [
+  return lazyArgs({ name, cwd, extraArgs, memoryMb: check.memoryMb, reusePass: check.reusePass }, () => [
     ...(check.nodeArgs ?? []),
-    ...startArgs(check, cwd, env),
+    ...startArgs(check, cwd),
     ...(check.args ?? []),
     ...extraArgs,
   ])

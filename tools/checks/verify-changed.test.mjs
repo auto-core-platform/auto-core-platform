@@ -56,7 +56,12 @@ test('every test that scans folders has a rule', () => {
 })
 
 test('ESLint config: its architecture tests', () => {
-  assertPlanned(['apps/core-api/eslint.config.mjs'], 'api-test', ['scripts/backend-ci-eslint.spec.ts', 'scripts/eslint-fast-config.spec.ts'])
+  assertPlanned(['apps/core-api/eslint.config.mjs'], 'api-test', [
+    'scripts/backend-ci-eslint.spec.ts',
+    'scripts/eslint-architecture.spec.ts',
+    'scripts/eslint-fast-config.spec.ts',
+    'scripts/eslint-production-files.spec.ts',
+  ])
 })
 
 test('permissions: all permission tests, also the ones that load the complete API', () => {

@@ -59,10 +59,6 @@ describe('backend PR CI ESLint (AUT-131)', () => {
   const packageJson = JSON.parse(
     fs.readFileSync(path.join(CORE_API_ROOT, 'package.json'), 'utf8'),
   ) as { scripts: Record<string, string> };
-  const eslintConfig = fs.readFileSync(
-    path.join(CORE_API_ROOT, 'eslint.config.mjs'),
-    'utf8',
-  );
 
   it('runs npm run lint in the backend lint job', () => {
     expect(lintJob).toMatch(/^ {8}run: npm run lint --workspace=core-api$/m);
@@ -76,29 +72,5 @@ describe('backend PR CI ESLint (AUT-131)', () => {
 
   it('does not auto-fix when linting', () => {
     expect(packageJson.scripts.lint).not.toMatch(/--fix/);
-  });
-
-  it('bans Prisma raw query methods via no-restricted-syntax', () => {
-    expect(eslintConfig).toContain("property.name='$queryRaw'");
-    expect(eslintConfig).toContain("property.name='$queryRawUnsafe'");
-    expect(eslintConfig).toContain("property.name='$executeRaw'");
-    expect(eslintConfig).toContain("property.name='$executeRawUnsafe'");
-  });
-
-  it('bans direct calls to .client.$transaction via no-restricted-syntax (AUT-817)', () => {
-    expect(eslintConfig).toContain(
-      "MemberExpression[object.property.name='client'][property.name='$transaction']",
-    );
-  });
-
-  it('does not disable no-restricted-syntax for src application code', () => {
-    const exemptionMatch = eslintConfig.match(
-      /files:\s*\[([\s\S]*?)\]\s*,\s*rules:\s*\{[\s\S]*?no-restricted-syntax['"]:\s*'off'/,
-    );
-
-    expect(exemptionMatch).not.toBeNull();
-    const exemptFiles = exemptionMatch?.[1] ?? '';
-    expect(exemptFiles).not.toContain("'src/");
-    expect(exemptFiles).not.toContain('"src/');
   });
 });

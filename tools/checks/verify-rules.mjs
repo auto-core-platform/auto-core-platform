@@ -72,7 +72,7 @@ const API_ROUTE_SPECS = [
  */
 export const RULES = [
   { when: /^apps\/core-api\/src\/(?!.*\.spec\.ts$).*\.ts$/, api: API_SOURCE_GUARDS, scripts: ['error-codes:check', 'lint:prisma-tenant@core-api', 'check:esm@core-api'], node: ['.github/scripts/locale-namespace-guard.test.mjs'] },
-  { when: /^apps\/core-api\/eslint(\.fast)?\.config\.mjs$/, api: ['scripts/backend-ci-eslint.spec.ts', 'scripts/eslint-fast-config.spec.ts'] },
+  { when: /^apps\/core-api\/eslint(\.fast)?\.config\.mjs$/, api: ['scripts/backend-ci-eslint.spec.ts', 'scripts/eslint-architecture.spec.ts', 'scripts/eslint-fast-config.spec.ts', 'scripts/eslint-production-files.spec.ts'] },
   { when: /^apps\/core-api\/src\/permissions\//, api: ['src/permissions/'], wholeApi: true },
   { when: /^apps\/core-api\/src\/auth\//, api: ['src/auth/'], wholeApi: true },
   { when: /^apps\/core-api\/src\/mcp\//, api: ['src/mcp/', 'src/permissions/', 'src/agent-proposal/agent-action-type-labels.spec.ts'], wholeApi: true },

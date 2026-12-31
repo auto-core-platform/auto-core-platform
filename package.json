@@ -17,6 +17,8 @@
     "lint:fast": "node tools/checks/lint-changed.mjs",
     "lint:changed": "node tools/checks/lint-changed.mjs --typed",
     "verify:changed": "node tools/checks/verify-changed.mjs",
+    "health:guard": "node tools/checks/health-guard.mjs",
+    "health:audit": "node tools/checks/run-check.mjs fallow",
     "format:check": "npm run format:check --workspace=core-api",
     "check:baseline": "node tools/checks/measure-baseline.mjs",
     "check:test": "node --test tools/checks/*.test.mjs",
@@ -74,6 +76,7 @@
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@~7.1.2",
+    "fallow": "4.0.1",
     "js-yaml": "^4.3.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@^6.0.2"

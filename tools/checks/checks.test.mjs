@@ -19,13 +19,12 @@ import { runSteps } from './run-steps.mjs'
 const temp = mkdtempSync(path.join(os.tmpdir(), 'checks-test-'))
 after(() => rmSync(temp, { recursive: true, force: true }))
 const freshDirectory = () => mkdtempSync(path.join(temp, 'case-'))
-const npmEnv = { npm_execpath: '/npm-cli.js' }
 
 test('every check starts an existing file in an existing folder', () => {
   for (const [name, check] of Object.entries(CHECKS)) {
-    const { args, cwd } = buildCheckCommand(name, ['x'], npmEnv)
+    const { args, cwd } = buildCheckCommand(name, ['x'])
     assert.ok(existsSync(cwd), cwd)
-    if (!check.npmExec) assert.ok(existsSync(args[check.nodeArgs?.length ?? 0]), `${name}: ${args}`)
+    assert.ok(existsSync(args[check.nodeArgs?.length ?? 0]), `${name}: ${args}`)
     assert.equal(args.at(-1), 'x')
   }
 })
@@ -34,18 +33,11 @@ test('rejects unknown checks and missing arguments', () => {
   assert.throws(() => buildCheckCommand('nope'), /Unknown check "nope"/)
   assert.throws(() => buildCheckCommand('toString'), /Unknown check/)
   assert.throws(() => buildCheckCommand('api-lint'), /needs arguments/)
-  assert.throws(() => buildCheckCommand('fallow', [], {}).args, /through npm/)
 })
 
 test('runs the backend tests with the Node flags of the npm script', () => {
   const { scripts } = JSON.parse(readFileSync(path.join(REPO_ROOT, 'apps/core-api/package.json'), 'utf8'))
   assert.ok(scripts.test.startsWith(`node ${CHECKS['api-test'].nodeArgs.join(' ')} `), scripts.test)
-})
-
-test('Fallow runs in the version that CI uses', () => {
-  const workflow = readFileSync(path.join(REPO_ROOT, '.github/workflows/build.yaml'), 'utf8')
-  const version = workflow.match(/uses: fallow-rs\/fallow@[\s\S]*?\bversion: (\S+)/)?.[1]
-  assert.equal(CHECKS.fallow.npmExec, `fallow@${version}`)
 })
 
 test('a run that is alone always starts, others must fit budget and free memory', () => {

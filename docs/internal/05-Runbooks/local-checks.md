@@ -38,6 +38,16 @@ npm run verify:changed -- --quick   # steps 1 to 3
 - The fast check keeps a cache. The type-aware one has none, here and in CI: a changed type in one file can cause an error in an unchanged one.
 - Formatting is no longer an ESLint rule. CI checks it with `npm run format:check` in the job "Backend Typecheck, Build and Guards". The files are the same as before: `apps/core-api/src` without specs.
 
+## Code health: Fallow
+
+| Command (root) | What it does |
+|---|---|
+| `npm run health:audit` | the audit of "Code Health (Fallow)" in CI: only new findings since `origin/main` fail, a new `eslint-disable` included |
+| `npm run health:guard -- <files>` | lists from which folders the files may import. Without files: the changed ones |
+
+- Fallow is a dev dependency with an exact version, so nothing is downloaded at the start. `tools/checks/health.test.mjs` compares it with the version in CI. An update changes `package.json`, the lockfile, `.fallowrc.json` and `build.yaml` together; Dependabot leaves it out.
+- A passed audit is not repeated for the same commit, base commit, arguments and installed packages. This needs a clean working tree and no `FALLOW_*` variable. Failures and CI always run. The state is in `.checks/passes.json`; delete it to run again.
+
 ## How memory is shared
 
 - Each check has an expected peak in `tools/checks/check-catalog.mjs` and reserves it in `<temp folder>/acp-heavy-checks` before it starts. The folder is the same for all worktrees and agents on the computer.
