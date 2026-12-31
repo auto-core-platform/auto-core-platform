@@ -17,7 +17,7 @@ import {
 } from './inventory-count-list-cursor.js';
 import { loadLineProgress } from './inventory-count-line-progress.js';
 import {
-  INVENTORY_COUNT_ACTOR_INCLUDE,
+  inventoryCountActorInclude,
   serializeInventoryCount,
 } from './inventory-count-serializer.js';
 
@@ -65,7 +65,7 @@ export class InventoryCountCursorListService {
                 where: {
                   AND: [where, { tenant_id: tenantId, site_id: siteId }],
                 },
-                include: INVENTORY_COUNT_ACTOR_INCLUDE,
+                include: inventoryCountActorInclude(tenantId),
                 orderBy,
                 take,
               }),

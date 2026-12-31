@@ -1,24 +1,26 @@
 import {
-  PERSON_NAME_USER_SELECT,
   personName,
+  personNameUserSelect,
 } from '../common/format/person-name.js';
 import type { FollowUpEntryResponseDto } from './follow-up.dto.js';
 
-export const followUpEntrySelect = {
-  id: true,
-  outcome: true,
-  status: true,
-  note: true,
-  follow_up_on: true,
-  created_at: true,
-  is_current: true,
-  actor_member: {
-    select: {
-      tenant_id: true,
-      user: { select: PERSON_NAME_USER_SELECT },
+export function followUpEntrySelectForTenant(tenantId: string) {
+  return {
+    id: true,
+    outcome: true,
+    status: true,
+    note: true,
+    follow_up_on: true,
+    created_at: true,
+    is_current: true,
+    actor_member: {
+      select: {
+        tenant_id: true,
+        user: { select: personNameUserSelect(tenantId) },
+      },
     },
-  },
-} as const;
+  } as const;
+}
 
 type FollowUpEntryRow = {
   id: string;

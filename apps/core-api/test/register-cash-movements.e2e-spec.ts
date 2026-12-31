@@ -35,6 +35,7 @@ describe('German register cash movements (e2e)', () => {
   let secondId: string;
   let salesToken: string;
   let techToken: string;
+  let accountingToken: string;
   const storedVouchers: string[] = [];
 
   beforeAll(async () => {
@@ -74,6 +75,7 @@ describe('German register cash movements (e2e)', () => {
       );
     salesToken = await bearer(TenantMemberRole.SALES);
     techToken = await bearer(TenantMemberRole.TECH);
+    accountingToken = await bearer(TenantMemberRole.ACCOUNTING);
   });
 
   afterAll(async () => {
@@ -732,6 +734,11 @@ describe('German register cash movements (e2e)', () => {
       '/safe/bank-deposits',
     ]) {
       await post(path, {}, techToken).expect(403);
+    }
+    for (const path of ['/safe/counts', '/safe/bank-deposits']) {
+      await post(path, {}, salesToken).expect(403);
+      // Accounting passes the right and fails on the empty body only.
+      await post(path, {}, accountingToken).expect(400);
     }
     const get = (path: string, token: string) =>
       request(suite.app.getHttpServer())

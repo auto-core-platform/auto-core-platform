@@ -235,6 +235,12 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
         findFirst: jest
           .fn()
           .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([
+            { legal_entity_id: 'le-1' },
+            { legal_entity_id: 'le-2' },
+          ]),
       },
       purchaseOrderItem: {
         count: jest.fn().mockResolvedValue(0),
@@ -269,7 +275,9 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
     ['bill number', { vendorInvoiceNumber: 'RE-8' }],
     ['company', { legalEntityId: 'le-2' }],
   ])('update rejects another %s', async (_name, overrides) => {
-    prisma.purchaseInvoice.findFirst.mockResolvedValueOnce(bill());
+    prisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({ id: 'inv-1' })
+      .mockResolvedValueOnce(bill());
 
     await expect(
       service.update('inv-1', change(overrides)),
@@ -281,6 +289,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
 
   it('update gives a bill without a company the one of the e-invoice and keeps file total and open line', async () => {
     prisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({ id: 'inv-1' })
       .mockResolvedValueOnce(bill())
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ id: 'inv-1', lines: [] });
@@ -302,6 +311,7 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
 
   it('update rejects a new order line of a site the caller may not use', async () => {
     prisma.purchaseInvoice.findFirst
+      .mockResolvedValueOnce({ id: 'inv-1' })
       .mockResolvedValueOnce(bill())
       .mockResolvedValueOnce(null);
     const [item] = change().items;

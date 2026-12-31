@@ -203,12 +203,16 @@ export async function correctReceiptDocument(
   });
 }
 
-const RECEIPT_USER_SELECT = {
-  id: true,
-  firstName: true,
-  lastName: true,
-  employees: { select: { tenant_id: true, name: true } },
-} satisfies Prisma.UserSelect;
+const receiptUserSelect = (tenantId: string) =>
+  ({
+    id: true,
+    firstName: true,
+    lastName: true,
+    employees: {
+      where: { tenant_id: tenantId },
+      select: { tenant_id: true, name: true },
+    },
+  }) satisfies Prisma.UserSelect;
 
 /** Receipts of one purchase order of the active site, oldest first. */
 export async function listReceiptDocuments(
@@ -224,13 +228,14 @@ export async function listReceiptDocuments(
   if (!order) {
     throw new NotFoundException('Purchase Order not found');
   }
+  const userSelect = receiptUserSelect(tenantId);
   const receipts = await prisma.purchaseReceipt.findMany({
     where: { tenant_id: tenantId, purchase_order_id: orderId },
     orderBy: [{ received_on: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     include: {
       lines: { orderBy: { id: 'asc' } },
-      received_by_user: { select: RECEIPT_USER_SELECT },
-      reversed_by_user: { select: RECEIPT_USER_SELECT },
+      received_by_user: { select: userSelect },
+      reversed_by_user: { select: userSelect },
     },
   });
   const state = await loadReversalStockState(

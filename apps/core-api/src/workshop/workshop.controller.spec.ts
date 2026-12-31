@@ -151,6 +151,10 @@ describe('WorkshopOrderPdfController', () => {
           provide: TenantContextService,
           useValue: { setTenantIdForWorker: jest.fn() },
         },
+        {
+          provide: PermissionResolver,
+          useValue: { resolveUser: jest.fn().mockResolvedValue(null) },
+        },
       ],
     }).compile();
 
@@ -205,6 +209,8 @@ describe('WorkshopOrderTasksController', () => {
         { provide: WorkshopPartLineActionsService, useValue: {} },
         { provide: WorkshopCoreLineService, useValue: {} },
         { provide: EffectiveCapabilitiesService, useValue: {} },
+        { provide: TenantContextService, useValue: {} },
+        { provide: PermissionResolver, useValue: {} },
       ],
     })
       .overrideGuard(PermissionGuard)

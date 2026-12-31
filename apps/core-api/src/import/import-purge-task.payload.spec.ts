@@ -37,15 +37,28 @@ describe('ImportPurgeTaskPayload', () => {
   });
 
   it('rejects a non-integer or negative sequence before it can drive the batch chain', () => {
+    const now = Math.floor(Date.now() / 1000);
     expect(() =>
       verifyImportPurgeTaskPayload(
-        { ...payload, sequence: -1, signature: 'a'.repeat(64) },
+        {
+          ...payload,
+          sequence: -1,
+          iat: now,
+          exp: now + 3600,
+          signature: 'a'.repeat(64),
+        },
         secret,
       ),
     ).toThrow('Invalid import purge task payload structure');
     expect(() =>
       verifyImportPurgeTaskPayload(
-        { ...payload, sequence: 1.5, signature: 'a'.repeat(64) },
+        {
+          ...payload,
+          sequence: 1.5,
+          iat: now,
+          exp: now + 3600,
+          signature: 'a'.repeat(64),
+        },
         secret,
       ),
     ).toThrow('Invalid import purge task payload structure');

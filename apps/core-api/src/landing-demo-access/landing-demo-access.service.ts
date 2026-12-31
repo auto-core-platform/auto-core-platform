@@ -175,28 +175,7 @@ export class LandingDemoAccessService implements OnModuleInit {
     }
   }
 
-  /** Answers every request at a fixed deadline, independent of the path taken. */
   async submit(
-    body: LandingDemoAccessRequestDto,
-    meta: LandingDemoSubmitMeta,
-  ): Promise<{ ok: true }> {
-    const startedAt = Date.now();
-    try {
-      return await this.submitUnpadded(body, meta);
-    } finally {
-      const remaining =
-        LANDING_DEMO_RESPONSE_DEADLINE_MS - (Date.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
-      } else {
-        this.logger.warn(
-          `Landing demo response deadline of ${LANDING_DEMO_RESPONSE_DEADLINE_MS} ms exceeded; raise it to keep response times uniform.`,
-        );
-      }
-    }
-  }
-
-  private async submitUnpadded(
     body: LandingDemoAccessRequestDto,
     meta: LandingDemoSubmitMeta,
   ): Promise<{ ok: true }> {
@@ -204,11 +183,7 @@ export class LandingDemoAccessService implements OnModuleInit {
       return { ok: true };
     }
 
-    if (!this.config.enabled) {
-      throw new ServiceUnavailableException(
-        'Demo self-service is not enabled in this environment.',
-      );
-    }
+    this.assertAvailable();
 
     const captchaOk = await this.turnstile.verify(this.config, {
       token: body.turnstileToken,
@@ -240,6 +215,53 @@ export class LandingDemoAccessService implements OnModuleInit {
 
     const now = new Date();
     const normalizedEmail = normalizeDemoEmail(body.email);
+    const { name, betrieb } = this.requireContactNames(body);
+
+    const startedAt = Date.now();
+    try {
+      return await this.runProvisioningWithUniformResult({
+        body,
+        meta,
+        demoTenant,
+        normalizedEmail,
+        name,
+        betrieb,
+        now,
+      });
+    } finally {
+      const remaining =
+        LANDING_DEMO_RESPONSE_DEADLINE_MS - (Date.now() - startedAt);
+      if (remaining > 0) {
+        await new Promise<void>((resolve) => setTimeout(resolve, remaining));
+      } else {
+        this.logger.warn(
+          `Landing demo response deadline of ${LANDING_DEMO_RESPONSE_DEADLINE_MS} ms exceeded; raise it to keep response times uniform.`,
+        );
+      }
+    }
+  }
+
+  /** Fails closed: production needs a configured captcha. */
+  private assertAvailable(): void {
+    if (!this.config.enabled) {
+      throw new ServiceUnavailableException(
+        'Demo self-service is not enabled in this environment.',
+      );
+    }
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (!this.config.turnstileEnabled || !this.config.turnstileSecret?.trim())
+    ) {
+      throw new ServiceUnavailableException(
+        'Demo self-service captcha is not configured in production.',
+      );
+    }
+  }
+
+  private requireContactNames(body: LandingDemoAccessRequestDto): {
+    name: string;
+    betrieb: string;
+  } {
     const name = body.name.trim();
     const betrieb = body.betrieb.trim();
     if (!name || !betrieb) {
@@ -257,7 +279,24 @@ export class LandingDemoAccessService implements OnModuleInit {
         message: 'Name und Betrieb dürfen keine Zeilenumbrüche enthalten.',
       });
     }
+    return { name, betrieb };
+  }
 
+  private async runProvisioningWithUniformResult(input: {
+    body: LandingDemoAccessRequestDto;
+    meta: LandingDemoSubmitMeta;
+    demoTenant: {
+      id: string;
+      name: string;
+      default_locale: 'de' | 'en';
+    };
+    normalizedEmail: string;
+    name: string;
+    betrieb: string;
+    now: Date;
+  }): Promise<{ ok: true }> {
+    const { body, meta, demoTenant, normalizedEmail, name, betrieb, now } =
+      input;
     const decision = await this.resolveProvisioningDecision(normalizedEmail);
 
     const accessRequest =

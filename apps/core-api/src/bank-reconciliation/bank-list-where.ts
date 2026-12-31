@@ -32,10 +32,12 @@ export function bankListWhere(
   query: BankTransactionFilterQueryDto,
   statusWhere: Record<string, unknown>,
   remainders: BankRemainder[],
+  legalEntityIds: readonly string[],
 ): Record<string, unknown> {
   return {
     tenant_id: tenantId,
     AND: [
+      { legal_entity_id: { in: [...legalEntityIds] } },
       statusWhere,
       bookingDateWhere(query.dateFrom, query.dateTo),
       ...bankTransactionSearchWhere(query.q, tenantId, remainders),

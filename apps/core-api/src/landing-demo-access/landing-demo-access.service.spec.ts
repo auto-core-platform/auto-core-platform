@@ -245,6 +245,44 @@ describe('LandingDemoAccessService account isolation', () => {
     expect(grantCreate).not.toHaveBeenCalled();
   }
 
+  describe('in production (S14)', () => {
+    const environment = { ...process.env };
+
+    afterEach(() => {
+      for (const key of [
+        'NODE_ENV',
+        'LANDING_DEMO_TURNSTILE_ENABLED',
+        'LANDING_DEMO_TURNSTILE_SECRET',
+      ]) {
+        if (environment[key] === undefined) delete process.env[key];
+        else process.env[key] = environment[key];
+      }
+    });
+
+    it.each([
+      ['the captcha switched off', 'false', 'secret'],
+      ['no captcha secret', 'true', ''],
+    ])('answers 503 with %s', async (_case, enabled, secret) => {
+      process.env.NODE_ENV = 'production';
+      process.env.LANDING_DEMO_TURNSTILE_ENABLED = enabled;
+      process.env.LANDING_DEMO_TURNSTILE_SECRET = secret;
+      service = new LandingDemoAccessService(
+        systemPrisma,
+        rateLimits,
+        turnstile,
+        outbox,
+        notificationWakeUps,
+        demoGrants,
+      );
+
+      await expect(submitSettled(demoBody)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+      expect(turnstile.verify).not.toHaveBeenCalled();
+      expectNoProvisioning();
+    });
+  });
+
   // AUT-2740 scenarios 1 and 2
   it.each([
     {

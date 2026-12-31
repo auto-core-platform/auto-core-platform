@@ -46,6 +46,7 @@ import {
 } from './webhook-event-catalog.js';
 import { WebhookSenderService } from './webhook-sender.service.js';
 import { checkOutboundUrl } from '../../common/net/outbound-target-policy.js';
+import { assertHoldsEveryActiveSite } from '../api-keys/tenant-api-key.service.js';
 
 export const WEBHOOK_ENDPOINT_AUDIT_ENTITY_TYPE = 'WebhookEndpoint';
 export const WEBHOOK_ENDPOINT_AUDIT_SOURCE = 'webhook-endpoints';
@@ -121,6 +122,7 @@ export class WebhookEndpointService {
   ): Promise<WebhookEndpointWithSecretResponseDto> {
     const { tenantId, actorUserId } =
       await this.assertManager('api_key.create');
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteEnabled(tenantId);
     const kek = requireKek();
     const target = checkOutboundUrl(dto.url);
@@ -184,6 +186,7 @@ export class WebhookEndpointService {
   ): Promise<WebhookEndpointWithSecretResponseDto> {
     const { tenantId, actorUserId } =
       await this.assertManager('api_key.create');
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteEnabled(tenantId);
     const kek = requireKek();
     const existing = await this.findActive(tenantId, id);
@@ -237,7 +240,9 @@ export class WebhookEndpointService {
     id: string,
     now: Date = new Date(),
   ): Promise<WebhookTestPingResponseDto> {
-    const { tenantId } = await this.assertManager('api_key.create');
+    const { tenantId, actorUserId } =
+      await this.assertManager('api_key.create');
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteEnabled(tenantId);
     const kek = requireKek();
     const endpoint = await this.findActive(tenantId, id);
@@ -267,6 +272,7 @@ export class WebhookEndpointService {
   ): Promise<WebhookEndpointResponseDto> {
     const { tenantId, actorUserId } =
       await this.assertManager('api_key.create');
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteEnabled(tenantId);
     const existing = await this.findActive(tenantId, id);
     if (existing.enabled) {
@@ -345,6 +351,7 @@ export class WebhookEndpointService {
   ): Promise<WebhookReplayResponseDto> {
     const { tenantId, actorUserId } =
       await this.assertManager('api_key.create');
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteEnabled(tenantId);
     const endpoint = await this.findActive(tenantId, id);
 

@@ -119,6 +119,9 @@ describe('GcsDirectImportUploadStorage signing', () => {
       expires: expiresAt,
       contentType: 'text/csv',
       virtualHostedStyle: false,
+      extensionHeaders: {
+        'x-goog-content-length-range': '1,4096',
+      },
     });
   });
 });
@@ -197,6 +200,7 @@ describe('ImportDirectUploadService.start', () => {
     expect(started.headers).toEqual({
       'x-goog-resumable': 'start',
       'Content-Type': 'text/csv',
+      'x-goog-content-length-range': '1,100',
     });
     expect(storage.signResumableUpload).toHaveBeenCalledWith(
       expect.objectContaining({

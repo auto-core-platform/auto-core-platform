@@ -3,14 +3,33 @@ import { VendorCreditNoteService } from './vendor-credit-note.service.js';
 
 const D = (value: string) => new Prisma.Decimal(value);
 
-function setup(prisma: Record<string, unknown>) {
+function setup(
+  prisma: Record<string, unknown>,
+  authorizedLegalEntityIds: string[] = ['le-1', 'le-2'],
+) {
+  const withSites = {
+    site: {
+      findMany: jest.fn().mockResolvedValue(
+        authorizedLegalEntityIds.map((legal_entity_id) => ({
+          legal_entity_id,
+        })),
+      ),
+    },
+    ...prisma,
+  };
   return new VendorCreditNoteService(
-    prisma as never,
+    withSites as never,
     {
       getTenantId: () => Promise.resolve('t1'),
       getAuthenticatedUser: () => undefined,
     } as never,
-    {} as never,
+    {
+      listAuthorizedSiteIds: jest
+        .fn()
+        .mockResolvedValue(
+          authorizedLegalEntityIds.map((_, i) => `s-${i + 1}`),
+        ),
+    } as never,
     {} as never,
   );
 }
@@ -35,7 +54,18 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
       pageSize: 1000,
     });
 
-    const open = { tenant_id: 't1', remaining_amount: { gt: 0 } };
+    const open = {
+      tenant_id: 't1',
+      remaining_amount: { gt: 0 },
+      AND: [
+        {
+          OR: [
+            { legal_entity_id: { in: ['le-1', 'le-2'] } },
+            { legal_entity_id: null },
+          ],
+        },
+      ],
+    };
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: open, skip: 100, take: 100 }),
     );

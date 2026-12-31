@@ -94,6 +94,11 @@ import {
 import { withLateDocumentActor } from './purchase-invoice-late-document.js';
 
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
+import {
+  assertAuthorizedLegalEntity,
+  purchaseLegalEntityWhere,
+  resolveAuthorizedPurchaseScope,
+} from './purchase-legal-entity-scope.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -182,6 +187,15 @@ export class PurchaseInvoiceService {
     private readonly siteContext: SiteContextService,
   ) {}
 
+  private async authorizedLegalEntityIds(tenantId: string): Promise<string[]> {
+    const { authorizedLegalEntityIds } = await resolveAuthorizedPurchaseScope(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+    );
+    return authorizedLegalEntityIds;
+  }
+
   private async assertInvoiceDatePlausible(
     tenantId: string,
     invoiceDate: string,
@@ -221,17 +235,24 @@ export class PurchaseInvoiceService {
       purchaseOrderId?: string;
     },
   ): Promise<{ companyId: string | null; siteIds: string[] | null }> {
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     if (!scope.invoiceId) {
+      assertAuthorizedLegalEntity(authorized, scope.legalEntityId);
       const companyId = await this.newBillCompanyId(tenantId, scope);
       return { companyId, siteIds: null };
     }
     const bill = await this.prisma.purchaseInvoice.findFirst({
-      where: { id: scope.invoiceId, tenant_id: tenantId },
+      where: {
+        id: scope.invoiceId,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
       select: { legal_entity_id: true, supplier_e_invoice_receipt_id: true },
     });
+    if (!bill) throw new NotFoundException('Invoice not found');
     return {
-      companyId: bill?.legal_entity_id ?? null,
-      siteIds: bill?.supplier_e_invoice_receipt_id
+      companyId: bill.legal_entity_id ?? null,
+      siteIds: bill.supplier_e_invoice_receipt_id
         ? await this.siteContext.listAuthorizedSiteIds()
         : null,
     };
@@ -267,6 +288,18 @@ export class PurchaseInvoiceService {
    */
   async postingLock(billId?: string, legalEntityId?: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    if (billId && !legalEntityId) {
+      const bill = await this.prisma.purchaseInvoice.findFirst({
+        where: {
+          id: billId,
+          tenant_id: tenantId,
+          ...purchaseLegalEntityWhere(authorized),
+        },
+        select: { id: true },
+      });
+      if (!bill) throw new NotFoundException('Invoice not found');
+    }
     const entityIds =
       billId && !legalEntityId
         ? [...(await billLegalEntityIds(this.prisma, tenantId, billId))]
@@ -415,6 +448,11 @@ export class PurchaseInvoiceService {
           'Legal entity not found or belongs to another tenant',
         );
       }
+      assertAuthorizedLegalEntity(
+        await this.authorizedLegalEntityIds(tenantId),
+        entity.id,
+        'Legal entity not found or belongs to another tenant',
+      );
       if (country && entity.country_iso !== country) {
         throw new BadRequestException(
           'The legal entity must be in the same country as the active site.',
@@ -716,7 +754,16 @@ export class PurchaseInvoiceService {
     const taxPolicy = await this.resolveTaxPolicy(tenantId);
     const poItemTotals = aggregatePoItemTotals(items);
 
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    const legalEntityScope = purchaseLegalEntityWhere(authorized);
+
     const updatedInvoice = await billTransaction(this.prisma, async (tx) => {
+      const target = await tx.purchaseInvoice.findFirst({
+        where: { id, tenant_id: tenantId, ...legalEntityScope },
+        select: { id: true },
+      });
+      if (!target) throw new NotFoundException('Invoice not found');
+
       // Atomic lock: only a DRAFT at the revision the caller loaded (AUT-3259).
       if (!(await claimDraftRevision(tx, tenantId, id, expectedRevision))) {
         throw new BadRequestException(
@@ -725,7 +772,7 @@ export class PurchaseInvoiceService {
       }
 
       const existingInvoice = await tx.purchaseInvoice.findFirst({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...legalEntityScope },
         include: {
           lines: true,
           legal_entity: { select: { country_iso: true } },
@@ -883,8 +930,13 @@ export class PurchaseInvoiceService {
    */
   async assignLegalEntity(id: string, legalEntityId: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const invoice = await this.prisma.purchaseInvoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
       select: {
         status: true,
         legal_entity: { select: { country_iso: true } },
@@ -953,6 +1005,7 @@ export class PurchaseInvoiceService {
 
   async post(id: string, dto: PostPurchaseInvoiceDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     await this.lifecycleService.post(
       tenantId,
       id,
@@ -962,6 +1015,7 @@ export class PurchaseInvoiceService {
       await this.currentUserId(tenantId),
       new Date(),
       dto.totalDifferenceReason,
+      authorized,
     );
 
     return this.findOne(id);
@@ -969,16 +1023,36 @@ export class PurchaseInvoiceService {
 
   async cancel(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = await this.currentUserId(tenantId);
-    await this.lifecycleService.cancel(tenantId, userId, id, reason);
+    const [userId, authorized] = await Promise.all([
+      this.currentUserId(tenantId),
+      this.authorizedLegalEntityIds(tenantId),
+    ]);
+    await this.lifecycleService.cancel(
+      tenantId,
+      userId,
+      id,
+      reason,
+      undefined,
+      authorized,
+    );
     return this.afterPaymentChange(tenantId, id);
   }
 
   /** AUT-4594: a wrong draft goes back to the supplier with a reason. */
   async returnToVendor(id: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = await this.currentUserId(tenantId);
-    await this.lifecycleService.returnToVendor(tenantId, userId, id, reason);
+    const [userId, authorized] = await Promise.all([
+      this.currentUserId(tenantId),
+      this.authorizedLegalEntityIds(tenantId),
+    ]);
+    await this.lifecycleService.returnToVendor(
+      tenantId,
+      userId,
+      id,
+      reason,
+      undefined,
+      authorized,
+    );
     return this.findOne(id);
   }
 
@@ -988,6 +1062,7 @@ export class PurchaseInvoiceService {
     dto: { invoiceDate: string; reason: string },
   ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const created = await this.lifecycleService.createCounterEntry(
       tenantId,
       id,
@@ -995,6 +1070,7 @@ export class PurchaseInvoiceService {
       dto.reason,
       undefined,
       await this.currentUserId(tenantId),
+      authorized,
     );
     return this.findOne(created.id);
   }
@@ -1002,8 +1078,13 @@ export class PurchaseInvoiceService {
   /** New DRAFT with head and lines of a cancelled bill, for the corrected re-entry (AUT-1539). */
   async copyAsDraft(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const source = await this.prisma.purchaseInvoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
       include: {
         lines: true,
         supplier_e_invoice_receipt: { select: { legal_entity_id: true } },
@@ -1080,7 +1161,10 @@ export class PurchaseInvoiceService {
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = await this.currentUserId(tenantId);
+    const [userId, authorized] = await Promise.all([
+      this.currentUserId(tenantId),
+      this.authorizedLegalEntityIds(tenantId),
+    ]);
     const role = this.tenantContext.getAuthenticatedUser()?.role;
     const canOverrideSkonto = legacyAccessOfRole(role).permissions.has(
       'purchase.invoice.skonto_override',
@@ -1091,6 +1175,8 @@ export class PurchaseInvoiceService {
       id,
       dto,
       canOverrideSkonto,
+      undefined,
+      authorized,
     );
     return this.afterPaymentChange(tenantId, id);
   }
@@ -1102,7 +1188,10 @@ export class PurchaseInvoiceService {
     cancelledOn?: string,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = await this.currentUserId(tenantId);
+    const [userId, authorized] = await Promise.all([
+      this.currentUserId(tenantId),
+      this.authorizedLegalEntityIds(tenantId),
+    ]);
     await this.paymentService.cancel(
       tenantId,
       userId,
@@ -1110,6 +1199,8 @@ export class PurchaseInvoiceService {
       paymentId,
       reason,
       cancelledOn,
+      undefined,
+      authorized,
     );
     return this.afterPaymentChange(tenantId, id);
   }
@@ -1120,7 +1211,8 @@ export class PurchaseInvoiceService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const result = await this.lifecycleService.remove(tenantId, id);
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    const result = await this.lifecycleService.remove(tenantId, id, authorized);
 
     return result;
   }
@@ -1131,11 +1223,13 @@ export class PurchaseInvoiceService {
     expectedRevision?: number,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const result = await this.lifecycleService.removeLine(
       tenantId,
       invoiceId,
       lineId,
       expectedRevision,
+      authorized,
     );
 
     return result;
@@ -1144,11 +1238,17 @@ export class PurchaseInvoiceService {
   /** Open, overdue, due-soon and Skonto sums of posted bills, aggregated inside the tenant (AUT-1531, AUT-2767). */
   async summary(filters: { vendorId?: string; search?: string }) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const rows = await this.prisma.purchaseInvoice.findMany({
-      where: buildPurchaseInvoiceListWhere(tenantId, {
-        ...filters,
-        status: PurchaseInvoiceStatus.POSTED,
-      }),
+      where: {
+        AND: [
+          buildPurchaseInvoiceListWhere(tenantId, {
+            ...filters,
+            status: PurchaseInvoiceStatus.POSTED,
+          }),
+          purchaseLegalEntityWhere(authorized),
+        ],
+      },
       select: {
         total_amount: true,
         due_date: true,
@@ -1174,6 +1274,7 @@ export class PurchaseInvoiceService {
     document?: PurchaseInvoiceDocumentFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     assertValidPurchaseInvoiceDue(due);
     const direction = order === 'desc' ? 'desc' : 'asc';
     const orderBy =
@@ -1182,13 +1283,18 @@ export class PurchaseInvoiceService {
         : purchaseInvoiceOffsetOrderBy(sortBy, direction);
     const skip = (page - 1) * pageSize;
 
-    const where = buildPurchaseInvoiceListWhere(tenantId, {
-      vendorId,
-      status,
-      search,
-      due,
-      document,
-    });
+    const where = {
+      AND: [
+        buildPurchaseInvoiceListWhere(tenantId, {
+          vendorId,
+          status,
+          search,
+          due,
+          document,
+        }),
+        purchaseLegalEntityWhere(authorized),
+      ],
+    };
     const [data, total] = await fetchPurchaseInvoiceOffsetRows(this.prisma, {
       tenantId,
       where,
@@ -1215,8 +1321,13 @@ export class PurchaseInvoiceService {
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const invoice = await this.prisma.purchaseInvoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
       include: {
         vendor: true,
         created_by_user: { select: HISTORY_USER_SELECT },

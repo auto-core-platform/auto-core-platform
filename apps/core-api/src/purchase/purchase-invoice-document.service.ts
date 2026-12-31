@@ -11,6 +11,11 @@ import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { getErrorCode } from '../invoices/invoice-pdf-archive.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  purchaseLegalEntityWhere,
+  resolveAuthorizedPurchaseScope,
+} from './purchase-legal-entity-scope.js';
 import {
   assemblePurchaseDocument,
   type PurchaseDocumentUpload,
@@ -43,6 +48,7 @@ export class PurchaseInvoiceDocumentService {
     private readonly tenantContext: TenantContextService,
     private readonly storage: PdfStorage,
     private readonly audit: AuditService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async upload(
@@ -50,8 +56,14 @@ export class PurchaseInvoiceDocumentService {
     files: PurchaseDocumentUpload[],
   ): Promise<PurchaseDocumentInfo> {
     const tenantId = await this.tenantContext.getTenantId();
+    const { authorizedLegalEntityIds } = await resolveAuthorizedPurchaseScope(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+    );
+    const legalEntityScope = purchaseLegalEntityWhere(authorizedLegalEntityIds);
     const invoice = await this.prisma.purchaseInvoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, ...legalEntityScope },
       select: { status: true, document_storage_key: true },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
@@ -82,8 +94,8 @@ export class PurchaseInvoiceDocumentService {
       document_size_bytes: info.sizeBytes,
       document_uploaded_at: info.uploadedAt,
     };
-    if (late) await this.attachLate(tenantId, id, data);
-    else await this.replaceOnDraft(tenantId, id, data);
+    if (late) await this.attachLate(tenantId, id, legalEntityScope, data);
+    else await this.replaceOnDraft(tenantId, id, legalEntityScope, data);
     return info;
   }
 
@@ -91,10 +103,16 @@ export class PurchaseInvoiceDocumentService {
   private async replaceOnDraft(
     tenantId: string,
     id: string,
+    legalEntityScope: ReturnType<typeof purchaseLegalEntityWhere>,
     data: Prisma.PurchaseInvoiceUpdateManyMutationInput,
   ): Promise<void> {
     const updated = await this.prisma.purchaseInvoice.updateMany({
-      where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
+      where: {
+        id,
+        tenant_id: tenantId,
+        status: PurchaseInvoiceStatus.DRAFT,
+        ...legalEntityScope,
+      },
       data,
     });
     if (updated.count === 0) throw draftRequired();
@@ -104,6 +122,7 @@ export class PurchaseInvoiceDocumentService {
   private async attachLate(
     tenantId: string,
     id: string,
+    legalEntityScope: ReturnType<typeof purchaseLegalEntityWhere>,
     data: Prisma.PurchaseInvoiceUpdateManyMutationInput & {
       document_filename: string;
     },
@@ -115,6 +134,7 @@ export class PurchaseInvoiceDocumentService {
           tenant_id: tenantId,
           status: { in: LATE_DOCUMENT_STATUSES },
           document_storage_key: null,
+          ...legalEntityScope,
         },
         data,
       });
@@ -154,8 +174,17 @@ export class PurchaseInvoiceDocumentService {
     contentLength: number | null;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const { authorizedLegalEntityIds } = await resolveAuthorizedPurchaseScope(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+    );
     const invoice = await this.prisma.purchaseInvoice.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorizedLegalEntityIds),
+      },
       select: {
         document_storage_bucket: true,
         document_storage_key: true,

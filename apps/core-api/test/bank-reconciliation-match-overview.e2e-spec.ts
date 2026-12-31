@@ -245,6 +245,54 @@ describe('Bank reconciliation: match quality overview (AUT-2924, e2e)', () => {
     });
   });
 
+  it('rates a supplier debit only by the bills of its company', async () => {
+    const tenantId = fixture.ownership.tenant_id;
+    const other = await prisma.legalEntity.create({
+      data: { tenant_id: tenantId, name: 'Other Company', country_iso: 'AT' },
+    });
+    const vendor = await prisma.vendor.create({
+      data: { tenant_id: tenantId, name: 'Zwei Firmen Lieferant GmbH' },
+    });
+    const day = new Date(viennaToday());
+    const bill = (number: string, legal_entity_id: string) =>
+      prisma.purchaseInvoice.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id,
+          vendor_id: vendor.id,
+          invoice_number: number,
+          vendor_invoice_number: `V-${number}`,
+          vendor_invoice_number_normalized: `v-${number.toLowerCase()}`,
+          status: 'POSTED',
+          invoice_date: day,
+          due_date: day,
+          total_amount: 91,
+        },
+      });
+    const debit = async (reference: string) => {
+      const transfer = await fixture.transfer(reference, 91);
+      return prisma.bankTransaction.update({
+        where: { id: transfer.id, tenant_id: tenantId },
+        data: { is_credit: false },
+      });
+    };
+    await bill('ER-FOREIGN-1', other.id);
+    const foreign = await debit('ER-FOREIGN-1');
+
+    const before = await overview();
+    expect(before.get(foreign.id)).toMatchObject({
+      quality: 'NONE',
+      match: null,
+    });
+
+    const own = await bill('ER-OWN-1', fixture.ownership.legal_entity_id);
+    const matching = await debit('ER-OWN-1');
+    expect((await overview()).get(matching.id)).toMatchObject({
+      quality: 'UNAMBIGUOUS',
+      match: { invoiceId: own.id, invoiceNumber: 'ER-OWN-1' },
+    });
+  });
+
   it('rejects unknown match values and SALES, and never crosses tenants', async () => {
     await get(
       '/api/bank-reconciliation/transactions?status=UNMATCHED&match=ALL',

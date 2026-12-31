@@ -1,5 +1,10 @@
 import { UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'crypto';
+import {
+  isValidTaskHmacWindow,
+  issueTaskHmacWindow,
+  type TaskHmacWindow,
+} from '../services/task-hmac-window.js';
 
 export const PDF_TASK_KINDS = [
   'invoice',
@@ -21,19 +26,23 @@ export type PdfTaskClaims = {
   tenantId: string;
 };
 
-export type SignedPdfTaskPayload = PdfTaskClaims & {
-  signature: string;
-};
+export type SignedPdfTaskPayload = PdfTaskClaims &
+  TaskHmacWindow & {
+    signature: string;
+  };
 
 function isPdfTaskKind(value: string): value is PdfTaskKind {
   return (PDF_TASK_KINDS as readonly string[]).includes(value);
 }
 
-function canonicalString(claims: PdfTaskClaims): string {
-  return `${claims.kind}:${claims.resourceId}:${claims.tenantId}`;
+function canonicalString(claims: PdfTaskClaims & TaskHmacWindow): string {
+  return `${claims.kind}:${claims.resourceId}:${claims.tenantId}:${claims.iat}:${claims.exp}`;
 }
 
-function hmacSignature(claims: PdfTaskClaims, secret: string): string {
+function hmacSignature(
+  claims: PdfTaskClaims & TaskHmacWindow,
+  secret: string,
+): string {
   return crypto
     .createHmac('sha256', secret)
     .update(canonicalString(claims))
@@ -52,10 +61,13 @@ function signaturesMatch(expectedHex: string, providedHex: string): boolean {
 export function signPdfTaskPayload(
   claims: PdfTaskClaims,
   secret: string,
+  nowMs: number = Date.now(),
 ): SignedPdfTaskPayload {
+  const window = issueTaskHmacWindow(nowMs);
+  const full = { ...claims, ...window };
   return {
-    ...claims,
-    signature: hmacSignature(claims, secret),
+    ...full,
+    signature: hmacSignature(full, secret),
   };
 }
 
@@ -65,20 +77,23 @@ function isNonEmptyString(value: unknown): value is string {
 
 function hasValidTaskClaims(
   record: Record<string, unknown>,
-): record is PdfTaskClaims & { signature: string } {
+): record is PdfTaskClaims & TaskHmacWindow & { signature: string } {
   if (typeof record.kind !== 'string' || !isPdfTaskKind(record.kind)) {
     return false;
   }
   return (
     isNonEmptyString(record.resourceId) &&
     isNonEmptyString(record.tenantId) &&
-    isNonEmptyString(record.signature)
+    isNonEmptyString(record.signature) &&
+    typeof record.iat === 'number' &&
+    typeof record.exp === 'number'
   );
 }
 
 export function verifyPdfTaskPayload(
   payload: unknown,
   secret: string,
+  nowMs: number = Date.now(),
 ): PdfTaskClaims {
   if (!payload || typeof payload !== 'object') {
     throw new UnauthorizedException('Invalid PDF task payload');
@@ -89,12 +104,19 @@ export function verifyPdfTaskPayload(
     throw new UnauthorizedException('Invalid PDF task payload');
   }
 
+  if (!isValidTaskHmacWindow(record.iat, record.exp, nowMs)) {
+    throw new UnauthorizedException('Expired PDF task payload');
+  }
+
   const claims: PdfTaskClaims = {
     kind: record.kind,
     resourceId: record.resourceId,
     tenantId: record.tenantId,
   };
-  const expected = hmacSignature(claims, secret);
+  const expected = hmacSignature(
+    { ...claims, iat: record.iat, exp: record.exp },
+    secret,
+  );
   if (!signaturesMatch(expected, record.signature)) {
     throw new UnauthorizedException('Invalid PDF task payload signature');
   }

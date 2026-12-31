@@ -15,7 +15,12 @@ const invoice = (invoice_number: string, paid = 0) => ({
 
 const scope = {
   transfer: { legal_entity_id: 'entity-1' } as BankTransaction,
-  access: { tenantId: 'tenant-1', userId: 'user-1', siteIds: ['site-1'] },
+  access: {
+    tenantId: 'tenant-1',
+    userId: 'user-1',
+    siteIds: ['site-1'],
+    legalEntityIds: ['le-1'],
+  },
 };
 
 async function load(reference: string, rows: ReturnType<typeof invoice>[]) {

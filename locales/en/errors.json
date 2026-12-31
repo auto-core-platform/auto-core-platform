@@ -41,6 +41,7 @@
     "AGENT_PROPOSAL_VEHICLE_EXISTS": "The vehicle already exists.",
     "AIR_CONDITIONING": "Air conditioning.",
     "ALLOY_WHEELS": "Alloy wheels.",
+    "ALL_SITES_ACCESS_REQUIRED": "This needs access to every active site of the business.",
     "ALREADY_IMPORTED": "Saved views have already been imported for this user.",
     "ALTTEIL_VAT_NOT_APPLICABLE": "VAT on the old part applies in Germany only.",
     "ANNAHME_CHECK": "Annahme check.",

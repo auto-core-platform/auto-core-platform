@@ -265,8 +265,10 @@ export class CashBookService {
     return registers.filter(
       (register) =>
         (register.country !== LegalEntityCountry.DE || hasTse(register)) &&
-        (register.users.length === 0 ||
-          register.users.some((entry) => entry.user_id === userId)),
+        this.actors.mayWorkAtRegister(
+          userId,
+          register.users.map((entry) => entry.user_id),
+        ),
     );
   }
 }

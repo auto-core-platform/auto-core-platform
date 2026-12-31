@@ -1,5 +1,10 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  isValidTaskHmacWindow,
+  issueTaskHmacWindow,
+  type TaskHmacWindow,
+} from '../common/services/task-hmac-window.js';
 
 export type DocumentBrandingUploadTaskClaims = {
   assetId: string;
@@ -7,20 +12,24 @@ export type DocumentBrandingUploadTaskClaims = {
 };
 
 export type SignedDocumentBrandingUploadTask =
-  DocumentBrandingUploadTaskClaims & { signature: string };
+  DocumentBrandingUploadTaskClaims & TaskHmacWindow & { signature: string };
 
-function canonicalClaims(claims: DocumentBrandingUploadTaskClaims) {
-  return `document-branding-asset-validation:${claims.assetId}:${claims.tenantId}`;
+function canonicalClaims(
+  claims: DocumentBrandingUploadTaskClaims & TaskHmacWindow,
+) {
+  return `document-branding-asset-validation:${claims.assetId}:${claims.tenantId}:${claims.iat}:${claims.exp}`;
 }
 
 export function signDocumentBrandingUploadTask(
   claims: DocumentBrandingUploadTaskClaims,
   secret: string,
+  nowMs: number = Date.now(),
 ): SignedDocumentBrandingUploadTask {
+  const full = { ...claims, ...issueTaskHmacWindow(nowMs) };
   return {
-    ...claims,
+    ...full,
     signature: createHmac('sha256', secret)
-      .update(canonicalClaims(claims))
+      .update(canonicalClaims(full))
       .digest('hex'),
   };
 }
@@ -28,6 +37,7 @@ export function signDocumentBrandingUploadTask(
 export function verifyDocumentBrandingUploadTask(
   payload: unknown,
   secret: string,
+  nowMs: number = Date.now(),
 ): DocumentBrandingUploadTaskClaims {
   if (!payload || typeof payload !== 'object') {
     throw new UnauthorizedException('Invalid document branding task payload');
@@ -38,14 +48,23 @@ export function verifyDocumentBrandingUploadTask(
     !record.assetId ||
     typeof record.tenantId !== 'string' ||
     !record.tenantId ||
-    typeof record.signature !== 'string'
+    typeof record.signature !== 'string' ||
+    !isValidTaskHmacWindow(record.iat, record.exp, nowMs)
   ) {
     throw new UnauthorizedException('Invalid document branding task payload');
   }
 
   const claims = { assetId: record.assetId, tenantId: record.tenantId };
   const expected = Buffer.from(
-    createHmac('sha256', secret).update(canonicalClaims(claims)).digest('hex'),
+    createHmac('sha256', secret)
+      .update(
+        canonicalClaims({
+          ...claims,
+          iat: record.iat as number,
+          exp: record.exp as number,
+        }),
+      )
+      .digest('hex'),
     'hex',
   );
   const provided = Buffer.from(record.signature, 'hex');

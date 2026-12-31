@@ -218,6 +218,7 @@ describe('executeRegenerateDraftInvoice estimate gate (AUT-3894)', () => {
       executeRegenerateDraftInvoice(tx as any, {
         tenantId: 'tenant-1',
         invoiceId: 'inv-1',
+        authorizedSiteIds: ['site-1'],
       }),
     ).rejects.toMatchObject({
       response: { code: 'WORKSHOP_ESTIMATE_NOT_APPROVED' },

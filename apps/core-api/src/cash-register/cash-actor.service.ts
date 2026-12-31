@@ -27,16 +27,16 @@ export class CashActorService {
       this.tenantContext,
       tenantId,
     );
+    const access = await this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
     const listed = register.users.map((entry) => entry.user_id);
-    if (listed.length > 0 && !listed.includes(user.id)) {
+    if (!this.mayWorkAtRegister(user.id, listed)) {
       throw new ForbiddenException({
         code: CASH_REGISTER_ERROR_CODES.USER_NOT_LISTED,
         message: 'You are not a user of this register.',
       });
     }
-    const access = await this.permissions.resolveUser(
-      this.tenantContext.getAuthenticatedUser(),
-    );
     return {
       tenantId,
       site,
@@ -46,6 +46,17 @@ export class CashActorService {
       unlimited:
         access?.permissions.has('cash_register.approval.confirm') ?? false,
     };
+  }
+
+  /** Shared register access check: an empty list admits everybody of the site with the right role. */
+  mayWorkAtRegister(userId: string, listedUserIds: readonly string[]): boolean {
+    return listedUserIds.length === 0 || listedUserIds.includes(userId);
+  }
+
+  async resolveAccess() {
+    return this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
   }
 
   async currentUserId(tenantId: string): Promise<string> {

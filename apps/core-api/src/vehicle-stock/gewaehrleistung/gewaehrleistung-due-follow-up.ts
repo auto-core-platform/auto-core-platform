@@ -1,6 +1,6 @@
 import type { Prisma, WorkshopOrderStatus } from '@prisma/client';
 import {
-  followUpEntrySelect,
+  followUpEntrySelectForTenant,
   toFollowUpEntryResponse,
 } from '../../follow-up/follow-up.mapper.js';
 import {
@@ -62,7 +62,7 @@ export async function attachFollowUpState<
         follow_up_on: true,
         created_at: true,
         is_current: true,
-        actor_member: followUpEntrySelect.actor_member,
+        actor_member: followUpEntrySelectForTenant(scope.tenantId).actor_member,
       },
     }),
     db.workshopOrder.findMany({

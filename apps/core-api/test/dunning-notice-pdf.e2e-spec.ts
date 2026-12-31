@@ -20,6 +20,8 @@ import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -122,7 +124,13 @@ describe('Dunning notice PDF (e2e)', () => {
     const auth = app.get(AuthService);
     token = createTestAuthToken(auth, tenant);
     admin = `Bearer ${token}`;
-    accounting = await createMemberBearer(base, auth, tenant, 'ACCOUNTING');
+    accounting = await createSiteMemberBearer(
+      base,
+      auth,
+      tenant,
+      'ACCOUNTING',
+      await resolveTestMainSiteId(base, tenant.tenantId),
+    );
     sales = await createMemberBearer(base, auth, tenant, 'SALES');
     await fixture.enable(false);
     await setDunning(true);

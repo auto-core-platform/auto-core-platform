@@ -14,6 +14,7 @@ const PDF = Buffer.from('%PDF-1.4 supplier bill');
 describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
   let prisma: {
     purchaseInvoice: { findFirst: jest.Mock; updateMany: jest.Mock };
+    site: { findMany: jest.Mock };
   };
   let storage: {
     publishImmutableObject: jest.Mock;
@@ -31,6 +32,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
         }),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      site: {
+        findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
+      },
     };
     storage = {
       publishImmutableObject: jest.fn().mockResolvedValue({}),
@@ -45,14 +49,17 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       { getTenantId: jest.fn().mockResolvedValue('t-1') } as never,
       storage as never,
       audit as never,
+      { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['s-1']) } as never,
     );
   });
 
   it('stores a PDF under the tenant scope and records it on the draft', async () => {
-    const info = await service.upload('inv-1', [{
-      originalname: 'Rechnung.pdf',
-      buffer: PDF,
-    }]);
+    const info = await service.upload('inv-1', [
+      {
+        originalname: 'Rechnung.pdf',
+        buffer: PDF,
+      },
+    ]);
 
     expect(info).toMatchObject({
       filename: 'Rechnung.pdf',
@@ -65,11 +72,11 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
     );
     expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
+        where: expect.objectContaining({
           id: 'inv-1',
           tenant_id: 't-1',
           status: PurchaseInvoiceStatus.DRAFT,
-        },
+        }),
         data: expect.objectContaining({
           document_storage_bucket: 'bucket-1',
           document_storage_key: key,
@@ -96,7 +103,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
         status,
         document_storage_key,
       });
-      const rejected = service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]);
+      const rejected = service.upload('inv-1', [
+        { originalname: 'a.pdf', buffer: PDF },
+      ]);
       await expect(rejected).rejects.toBeInstanceOf(ConflictException);
       await expect(rejected).rejects.toMatchObject({
         response: { code: 'PURCHASE_DOCUMENT_LOCKED' },
@@ -115,14 +124,14 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       await service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]);
       expect(prisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
+          where: expect.objectContaining({
             id: 'inv-1',
             tenant_id: 't-1',
             status: {
               in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
             },
             document_storage_key: null,
-          },
+          }),
         }),
       );
       expect(audit.recordTenantMutation).toHaveBeenCalledWith(
@@ -162,7 +171,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
       service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]),
     ).rejects.toThrow(NotFoundException);
     expect(prisma.purchaseInvoice.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'inv-1', tenant_id: 't-1' } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'inv-1', tenant_id: 't-1' }),
+      }),
     );
   });
 

@@ -29,6 +29,8 @@ import { PayablesSummary } from './PayablesSummary'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS } from '@/features/dashboard-widgets/sources'
 import { ListSiteScopeNote } from '@/features/site-scope/SiteScopeNote'
 import { usePageWithinList } from '@/hooks/use-page-within-list'
+import { useAccess } from '@/access/use-access'
+import { can } from '@/access/access'
 import { PayablesTypeSwitch } from './PayablesTypeSwitch'
 import { VehiclePayablesView } from './vehicle-payables/VehiclePayablesView'
 
@@ -42,10 +44,13 @@ function withColumnFilter(previous: ColumnFiltersState, id: string, value: strin
 /** Payables: supplier bills, or vehicle purchases as their own type (`?type=vehicle`, AUT-4417). */
 export default function PayablesPage() {
   const { t } = useTranslation('finance')
+  const access = useAccess()
+  const { search } = useLocation()
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
-  const vehicle = new URLSearchParams(useLocation().search).get('type') === 'vehicle'
+  const canReadVehiclePayables = can(access, 'vehicle_purchase.payable.read')
+  const vehicle = canReadVehiclePayables && new URLSearchParams(search).get('type') === 'vehicle'
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
@@ -54,7 +59,7 @@ export default function PayablesPage() {
           <ListSiteScopeNote />
         </div>
       </div>
-      <PayablesTypeSwitch vehicle={vehicle} />
+      {canReadVehiclePayables ? <PayablesTypeSwitch vehicle={vehicle} /> : null}
       {vehicle ? <VehiclePayablesView /> : <BillPayables />}
     </>
   )

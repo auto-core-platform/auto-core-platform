@@ -15,6 +15,8 @@ import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -137,7 +139,13 @@ describe('Dunning approval (e2e)', () => {
     fixture = await bankFixture(prisma, tenantId);
     const auth = app.get(AuthService);
     admin = `Bearer ${createTestAuthToken(auth, tenant)}`;
-    accounting = await createMemberBearer(base, auth, tenant, 'ACCOUNTING');
+    accounting = await createSiteMemberBearer(
+      base,
+      auth,
+      tenant,
+      'ACCOUNTING',
+      await resolveTestMainSiteId(base, tenant.tenantId),
+    );
     sales = await createMemberBearer(base, auth, tenant, 'SALES');
     today = viennaToday();
     await fixture.enable(false);
@@ -409,15 +417,18 @@ describe('Dunning approval (e2e)', () => {
     const service = app.get(DunningApprovalService);
     const approveAt = async (instant: string) => {
       const row = await invoice(await customer());
-      const result = await runWithTenantContext(tenantId, () =>
-        service.approve(
-          {
-            legalEntityId: fixture.ownership.legal_entity_id,
-            positions: [{ invoiceId: row.id, level: 1 }],
-          },
-          randomUUID(),
-          new Date(instant),
-        ),
+      const result = await runWithTenantContext(
+        tenantId,
+        () =>
+          service.approve(
+            {
+              legalEntityId: fixture.ownership.legal_entity_id,
+              positions: [{ invoiceId: row.id, level: 1 }],
+            },
+            randomUUID(),
+            new Date(instant),
+          ),
+        { userId: `e2e-user-${tenantId}` },
       );
       return result.notices[0];
     };
@@ -469,15 +480,18 @@ describe('Dunning approval (e2e)', () => {
       .send({ channel: 'POST' })
       .expect(200);
     const second = (
-      await runWithTenantContext(tenantId, () =>
-        app.get(DunningApprovalService).approve(
-          {
-            legalEntityId: fixture.ownership.legal_entity_id,
-            positions: [{ invoiceId: row.id, level: 2 }],
-          },
-          randomUUID(),
-          new Date(`${addDays(today, 9)}T12:00:00.000Z`),
-        ),
+      await runWithTenantContext(
+        tenantId,
+        () =>
+          app.get(DunningApprovalService).approve(
+            {
+              legalEntityId: fixture.ownership.legal_entity_id,
+              positions: [{ invoiceId: row.id, level: 2 }],
+            },
+            randomUUID(),
+            new Date(`${addDays(today, 9)}T12:00:00.000Z`),
+          ),
+        { userId: `e2e-user-${tenantId}` },
       )
     ).notices[0];
     expect(second.fee).toBeNull();

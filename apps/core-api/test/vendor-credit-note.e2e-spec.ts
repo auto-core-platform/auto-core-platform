@@ -430,6 +430,22 @@ describe('Vendor credit notes (e2e)', () => {
       data: { legal_entity_id: second.id },
     });
 
+    // Without a site of the second company its bill is unknown; with one the companies still do not mix.
+    await offset(note.id, bill.id, 10).expect(404);
+    const site = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: second.id,
+        name: 'Zweite Filiale',
+        code: 'ZWEITE',
+      },
+    });
+    const admin = await prisma.tenantMember.findFirstOrThrow({
+      where: { tenant_id: tenantId, role: 'ADMIN', is_active: true },
+    });
+    await prisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: admin.user_id, site_id: site.id },
+    });
     const res = await offset(note.id, bill.id, 10).expect(400);
     expect(res.body.code).toBe('VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH');
     const offered = await http()

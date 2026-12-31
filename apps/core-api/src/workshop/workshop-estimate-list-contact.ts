@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
 import {
-  followUpEntrySelect,
+  followUpEntrySelectForTenant,
   toFollowUpEntryResponse,
 } from '../follow-up/follow-up.mapper.js';
 import {
@@ -60,7 +60,7 @@ export async function attachEstimateListContact(
           },
         },
         select: {
-          ...followUpEntrySelect,
+          ...followUpEntrySelectForTenant(tenantId),
           workshop_estimate_version_id: true,
         },
       }),

@@ -9,6 +9,8 @@ import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -114,11 +116,12 @@ describe('Bank Reconciliation Import (e2e)', () => {
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
     prismaB = createTenantAwarePrisma(basePrisma, tenantBId);
 
-    ownerHeaderA = await createMemberBearer(
+    ownerHeaderA = await createSiteMemberBearer(
       basePrisma,
       authService,
       tenantA,
       'OWNER',
+      await resolveTestMainSiteId(basePrisma, tenantA.tenantId),
     );
     salesHeaderA = await createMemberBearer(
       basePrisma,
@@ -126,11 +129,12 @@ describe('Bank Reconciliation Import (e2e)', () => {
       tenantA,
       'SALES',
     );
-    accountingHeaderA = await createMemberBearer(
+    accountingHeaderA = await createSiteMemberBearer(
       basePrisma,
       authService,
       tenantA,
       'ACCOUNTING',
+      await resolveTestMainSiteId(basePrisma, tenantA.tenantId),
     );
     techHeaderA = await createMemberBearer(
       basePrisma,

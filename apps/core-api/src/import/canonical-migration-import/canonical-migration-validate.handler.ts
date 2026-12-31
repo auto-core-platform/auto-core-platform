@@ -6,6 +6,8 @@ import {
   type MigrationManifest,
 } from '../migration-manifest.validator.js';
 
+const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
+
 export function validateCanonicalMigrationUpload(
   bundleService: CanonicalMigrationBundleService,
   uploads: {
@@ -19,6 +21,12 @@ export function validateCanonicalMigrationUpload(
     throw new BadRequestException({
       code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_MANIFEST_SCHEMA_INVALID,
       message: 'manifest file is required',
+    });
+  }
+  if (manifestFile.buffer.length > MAX_MANIFEST_BYTES) {
+    throw new BadRequestException({
+      code: MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_MANIFEST_SCHEMA_INVALID,
+      message: 'manifest.json exceeds the 2 MiB limit',
     });
   }
   let manifest: MigrationManifest;

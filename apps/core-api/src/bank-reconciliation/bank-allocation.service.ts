@@ -909,6 +909,7 @@ export class BankAllocationService {
       tx,
       access.tenantId,
       dto.originalTransactionId,
+      access.legalEntityIds,
     );
     const originalPayments = await settledTransferPayments(tx, original);
     // A manual transfer linked later keeps the invoice paid when unlinked: not a return target (AUT-2913).
@@ -988,7 +989,12 @@ export class BankAllocationService {
       if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
 
       const access = await loadBankAccess(tx, this.tenantContext, tenantId);
-      const transfer = await loadBankTransaction(tx, tenantId, id);
+      const transfer = await loadBankTransaction(
+        tx,
+        tenantId,
+        id,
+        access.legalEntityIds,
+      );
       const payments = await settledTransferPayments(tx, transfer);
       return action({ tx, transfer, access, payments });
     });

@@ -1,4 +1,9 @@
 {
+  "ALL_SITES_ACCESS_REQUIRED": {
+    "en": "This needs access to every active site of the business.",
+    "de": "Dafür brauchen Sie Zugriff auf alle aktiven Standorte des Betriebs.",
+    "public": true
+  },
   "API_KEYS_NOT_CONFIGURED": {
     "en": "API keys are not configured for this environment.",
     "de": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",

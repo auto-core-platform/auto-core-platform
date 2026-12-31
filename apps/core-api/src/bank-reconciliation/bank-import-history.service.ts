@@ -9,6 +9,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertBankReconciliationRole } from './bank-access.js';
+import { loadBankAccess } from './bank-matching.query.js';
 import {
   BANK_USER_NAME_SELECT,
   userDisplayName,
@@ -152,16 +153,28 @@ export class BankImportHistoryService {
   async listAccounts(): Promise<BankImportAccountsResponseDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const accounts = await this.prisma.bankStatementImport.groupBy({
       by: ['receiving_iban'],
-      where: { tenant_id: tenantId },
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: { in: access.legalEntityIds },
+      },
     });
     const data = await Promise.all(
       accounts.map(
         async ({ receiving_iban }): Promise<BankImportAccountDto> => {
           const [latest, recent] = await Promise.all([
             this.prisma.bankStatementImport.findFirstOrThrow({
-              where: { tenant_id: tenantId, receiving_iban },
+              where: {
+                tenant_id: tenantId,
+                legal_entity_id: { in: access.legalEntityIds },
+                receiving_iban,
+              },
               orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
               select: IMPORT_SELECT,
             }),
@@ -169,6 +182,7 @@ export class BankImportHistoryService {
             this.prisma.bankStatementImport.findMany({
               where: {
                 tenant_id: tenantId,
+                legal_entity_id: { in: access.legalEntityIds },
                 receiving_iban,
                 booking_to: { not: null },
               },
@@ -189,10 +203,11 @@ export class BankImportHistoryService {
               bookedUntil = row.booking_to;
             }
           }
-          const breaks = await this.balanceBreaks(tenantId, [
-            latest,
-            ...recent,
-          ]);
+          const breaks = await this.balanceBreaks(
+            tenantId,
+            access.legalEntityIds,
+            [latest, ...recent],
+          );
           return {
             legal_entity_id: latest.legal_entity_id,
             receiving_iban,
@@ -215,6 +230,7 @@ export class BankImportHistoryService {
    */
   private async balanceBreaks(
     tenantId: string,
+    legalEntityIds: readonly string[],
     rows: ImportRow[],
   ): Promise<Map<string, string | null>> {
     const spans = new Map<string, { first: Date; last: Date }>();
@@ -232,6 +248,7 @@ export class BankImportHistoryService {
       by: ['receiving_iban'],
       where: {
         tenant_id: tenantId,
+        legal_entity_id: { in: [...legalEntityIds] },
         OR: [...spans].map(([receiving_iban, { first }]) => ({
           receiving_iban,
           booking_to: { lt: first },
@@ -245,6 +262,7 @@ export class BankImportHistoryService {
     const periods = await this.prisma.bankStatementImport.findMany({
       where: {
         tenant_id: tenantId,
+        legal_entity_id: { in: [...legalEntityIds] },
         OR: [...spans].map(([receiving_iban, { first, last }]) => ({
           receiving_iban,
           booking_to: { gte: floorByIban.get(receiving_iban) ?? first },
@@ -270,6 +288,11 @@ export class BankImportHistoryService {
   ): Promise<ListBankStatementImportsResponseDto> {
     assertBankReconciliationRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
+    const access = await loadBankAccess(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const siteId = (await this.siteContext.findSiteId()) ?? '';
     const limit = Math.min(
       Math.max(query.limit ?? DEFAULT_LIST_LIMIT, 1),
@@ -292,6 +315,7 @@ export class BankImportHistoryService {
         limit,
         baseWhere: {
           tenant_id: tenantId,
+          legal_entity_id: { in: access.legalEntityIds },
           ...(query.receiving_iban
             ? { receiving_iban: query.receiving_iban }
             : {}),
@@ -302,7 +326,11 @@ export class BankImportHistoryService {
           this.prisma.bankStatementImport
             .findMany({ where, orderBy, take, select: IMPORT_SELECT })
             .then(async (rows) => {
-              const breaks = await this.balanceBreaks(tenantId, rows);
+              const breaks = await this.balanceBreaks(
+                tenantId,
+                access.legalEntityIds,
+                rows,
+              );
               return rows.map((row) => ({
                 ...row,
                 missing: breaks.get(row.id) ?? null,
