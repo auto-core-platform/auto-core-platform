@@ -190,8 +190,9 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
     countryIso: 'AT' | 'DE',
     roundingAmount = '0.01',
     invoiceNumber = 'RE-1',
+    taxKey: { taxTreatment?: string; buKey?: string } = {},
   ) => {
-    const roundedAllocation = { ...allocation, countryIso };
+    const roundedAllocation = { ...allocation, countryIso, ...taxKey };
     const snapshot = {
       ...baseSnapshot('5.00', '29.99'),
       items: ['l1', 'l2', 'l3'].map((id) => ({
@@ -289,6 +290,36 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
             documentKind: 'INVOICE',
             documentNumber: 'RE;1',
             message: expect.stringContaining('Document number of RE;1'),
+          },
+        ],
+      });
+    },
+  );
+
+  it.each(['3;9', '"9"', '-9'])(
+    'AUT-4864: blocks the BU key %s, which the DATEV file cannot carry in quotes',
+    async (buKey) => {
+      const { prisma, date } = roundedCandidates('DE', '0.00', 'RE-1', {
+        taxTreatment: 'manual_bu',
+        buKey,
+      });
+      const candidates = await loadAccountingExportCandidates(
+        prisma,
+        'tenant-1',
+        'le-1',
+        date,
+        date,
+        allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {}),
+      );
+      const invoice = candidates.find(({ kind }) => kind === 'INVOICE');
+
+      expect(invoice).toMatchObject({
+        rows: [],
+        blockers: [
+          {
+            code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+            documentId: 'inv-1',
+            message: 'BU key of RE-1 cannot be written to the export file.',
           },
         ],
       });

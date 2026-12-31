@@ -101,6 +101,7 @@ function rowTextIssue(
       ['Document number', row.documentNumber],
       ['Booking text', row.bookingText],
       ['Original invoice number', row.originalInvoiceNumber],
+      ['BU key', row.buKey ?? undefined],
     ] as const;
     for (const [label, value] of fields) {
       if (value !== undefined && !rules.textRule(value)) {

@@ -106,7 +106,7 @@ Produce one EXTF administration header, the complete official column-name row an
 | Soll/Haben-Kennzeichen | `S` for original invoice debit to debtor; `H` for credit to same debtor |
 | Konto | Frozen debtor account; slice 1 uses accountant-approved collective debtor, not an invented per-customer ledger |
 | Gegenkonto | Frozen revenue account |
-| BU-Schlüssel | Frozen explicit key when mapping uses manual tax handling; empty for approved automatic-tax account; never both mechanisms. Written in quotes, not padded to four digits (AUT-4864) |
+| BU-Schlüssel | Frozen explicit key when mapping uses manual tax handling; empty for approved automatic-tax account; never both mechanisms. Written in quotes, not padded to four digits; a key the file cannot carry (`;`, quotes, leading `= + - @`) blocks its document in the preview (AUT-4864) |
 | Belegdatum | Frozen document date in required DATEV representation, interpreted in header fiscal year (incoming documents: see “Date of Supply and Tax Period”, AUT-4613) |
 | Belegfeld 1 | This invoice/credit's own number, at most 36 characters of `A-Z a-z 0-9 $ & % * + - /` (umlauts transliterated, others `-`); a shortened number ends in a hash of the full number (`datev-belegfeld.ts`) |
 | Belegfeld 2 | Left empty in slice 1; do not misuse a due-date-sensitive field for original reference |
