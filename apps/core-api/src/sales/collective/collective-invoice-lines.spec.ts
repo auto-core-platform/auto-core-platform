@@ -95,6 +95,26 @@ describe('discount of an open quantity (AUT-4537)', () => {
   });
 });
 
+describe('unit of a collective invoice line (AUT-4542)', () => {
+  it('is hours for labour, and stays open for a fee', async () => {
+    const source = await load([
+      deliveryRow({
+        lines: [
+          lineRow(),
+          lineRow({ id: 'labour', unit: null, is_labor: true }),
+          lineRow({ id: 'fee', unit: null }),
+        ],
+      }),
+    ]);
+    const { lines } = toCollectiveInput(source, source.parts[0], {
+      id: 'invoice-1',
+      issueDate: new Date('2026-12-01T10:00:00.000Z'),
+    });
+
+    expect(lines.map((line) => line.unit)).toEqual(['Stk', 'h', null]);
+  });
+});
+
 describe('preview of a collective invoice (AUT-4537)', () => {
   it('works the VAT out once per rate, not per line (case 6)', async () => {
     const cheap = (id: string) =>

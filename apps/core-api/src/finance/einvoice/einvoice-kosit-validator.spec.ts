@@ -30,8 +30,12 @@ import {
   resolveInboundEInvoiceProfile,
 } from './einvoice-profile.registry.js';
 import {
+  caseThreeLines,
+  type FixtureLine,
   type FixtureOptions,
+  flatDiscountLines,
   invoiceInput,
+  largestCollectiveLines,
 } from './einvoice-standard-invoice.spec.support.js';
 import {
   type EInvoiceValidationProfile,
@@ -383,6 +387,98 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
       );
     },
   );
+
+  describe.each(einvoiceProfiles)(
+    'the collective counter invoice for $profileCode (AUT-4542)',
+    (profile) => {
+      const [filters, discs] = caseThreeLines;
+      it.each<[string, FixtureLine[]]>([
+        ['case 3 of a German seller', caseThreeLines],
+        [
+          'one delivery day',
+          [filters, { ...discs, delivery: filters.delivery }],
+        ],
+        [
+          'two rates and a flat discount after a return',
+          [
+            {
+              ...filters,
+              quantity: '2',
+              price: '5.00',
+              discountFlat: '3.33',
+              net: '6.67',
+            },
+            { ...discs, rate: '7' },
+          ],
+        ],
+        [
+          'free lines, one of them alone at its rate',
+          [
+            { ...filters, price: '0.00' },
+            { ...filters, discountPercent: '100' },
+            filters,
+            { ...discs, price: '0.00', discountPercent: undefined, rate: '7' },
+          ],
+        ],
+        [
+          'special characters in the text',
+          [{ ...filters, name: 'Öl & <Filter>\u0001 "5W"' }, discs],
+        ],
+      ])(
+        'passes the pinned rules with %s',
+        async (_label, lines) => {
+          const { xml } = serializeStandardInvoice(
+            invoiceInput(profile, { lines }),
+          );
+          await expect(ruleIds(profile, xml.toString('utf8'))).resolves.toEqual(
+            { decision: 'ACCEPT', rules: [] },
+          );
+        },
+        60_000,
+      );
+
+      it.each<[string, Record<string, CreditFixtureLine>, FixtureLine[]]>([
+        [
+          'a part of case 3',
+          { 'line-1': { quantity: '1' }, 'line-3': { quantity: '1' } },
+          caseThreeLines,
+        ],
+        [
+          'one of two pieces with a flat discount',
+          { 'line-2': { quantity: '1' } },
+          flatDiscountLines,
+        ],
+      ])(
+        'passes the pinned rules with a 381 over %s',
+        async (_label, credited, lines) => {
+          const { xml } = serializeCreditNote(
+            creditNoteInput(profile, credited, { lines }),
+          );
+          await expect(ruleIds(profile, xml.toString('utf8'))).resolves.toEqual(
+            { decision: 'ACCEPT', rules: [] },
+          );
+        },
+        60_000,
+      );
+    },
+  );
+
+  it('accepts the largest collective invoice and prints the time (AUT-4542)', async () => {
+    const { xml } = serializeStandardInvoice(
+      invoiceInput(xrechnung, { lines: largestCollectiveLines() }),
+    );
+    const text = xml.toString('utf8');
+    await ruleIds(xrechnung, text);
+    const startedAt = performance.now();
+    await expect(ruleIds(xrechnung, text)).resolves.toEqual({
+      decision: 'ACCEPT',
+      rules: [],
+    });
+    // Not asserted: this machine is not the production validator.
+    process.stdout.write(
+      `KoSIT check of 1,000 lines, warm: ${(performance.now() - startedAt).toFixed(0)} ms\n`,
+    );
+  }, 300_000);
 
   it('rejects an unknown unit code in the Factur-X code list', async () => {
     const result = await ruleIds(

@@ -105,7 +105,7 @@ import {
 import {
   creditNoteCandidate,
   creditNoteCorrection,
-  withFrozenLetterhead,
+  withStructuredFacts,
 } from './credit-note-e-invoice.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { hashCreditNoteFinalizeRequest } from './credit-note-request-hash.js';
@@ -992,7 +992,7 @@ export class CreditNotesService {
         timeZone,
         priorCreditTaxBuckets: figures.priorCreditTaxBuckets,
       });
-      const snapshot = withFrozenLetterhead(built, originalSnapshot);
+      const snapshot = withStructuredFacts(built, originalSnapshot);
       return creditNoteCandidate(tx, {
         tenantId,
         creditNote,
@@ -1103,9 +1103,9 @@ export class CreditNotesService {
       priorCreditTaxBuckets,
       margin,
     });
-    // A preflight exists only for an e-invoice, whose letterhead is frozen too.
+    // A preflight exists only for an e-invoice, which freezes its letterhead and deliveries too.
     const snapshot = preflight
-      ? withFrozenLetterhead(built, originalSnapshot)
+      ? withStructuredFacts(built, originalSnapshot)
       : built;
 
     // A correction follows the supply of the original invoice. Refuses before numbering.

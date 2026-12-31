@@ -64,7 +64,8 @@ function toLine(
     catalogItemId: line.catalog_item_id,
     description: line.description,
     partNumber: line.part_number,
-    unit: line.unit,
+    // The quantity of a labour line is hours; its handover froze no unit.
+    unit: line.unit ?? (line.is_labor ? 'h' : null),
     quantity: line.openQuantity,
     unitPrice: line.unit_price,
     ...discountShare(line),

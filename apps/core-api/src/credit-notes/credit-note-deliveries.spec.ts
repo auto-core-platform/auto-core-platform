@@ -335,6 +335,8 @@ describe('released deliveries on the credit note page (AUT-4541)', () => {
         released(1, 1, 'DELIVERED'),
         released(2, 1, 'DELIVERED'),
         released(3, 2, 'INVOICED', 'invoice-2'),
+        // Came back completely: nothing is left to bill.
+        released(4, 3, 'CANCELLED'),
       ],
     });
 

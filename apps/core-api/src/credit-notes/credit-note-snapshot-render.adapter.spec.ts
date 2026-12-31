@@ -128,6 +128,36 @@ describe('toRenderableCreditNoteSnapshot', () => {
     },
   );
 
+  it('prints the lines under their delivery note only with deliveries (AUT-4542)', () => {
+    const delivery = {
+      id: 'delivery-1',
+      number: 'LS-2026-0101',
+      date: '2026-09-21',
+      sales_order_id: 'order-1',
+      order_number: 'SO-1',
+    };
+    const render = (value: object) =>
+      toRenderableCreditNoteSnapshot(value, 'CN-2026-0001', 'credit-1')!;
+    const collective = render({
+      ...localizedSnapshot('de'),
+      items: [{ ...snapshot.items[0], delivery_id: 'delivery-1' }],
+      deliveries: [delivery],
+    });
+    const ordinary = render(localizedSnapshot('de'));
+
+    expect(collective).toMatchObject({
+      schema_version: 3,
+      deliveries: [delivery],
+      items: [{ delivery_id: 'delivery-1' }],
+    });
+    expect(invoiceText(collective)).toContain(
+      'Lieferschein LS-2026-0101 vom 21.09.2026',
+    );
+    expect(ordinary.schema_version).toBe(2);
+    expect(ordinary).not.toHaveProperty('deliveries');
+    expect(ordinary.items[0]).not.toHaveProperty('delivery_id');
+  });
+
   it('renders DE margin-scheme legal wording on Stornorechnung totals', () => {
     const renderable = toRenderableCreditNoteSnapshot(
       {

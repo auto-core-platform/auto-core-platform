@@ -5,7 +5,10 @@ import {
   type InvoiceItemNonRevenue,
 } from '@prisma/client';
 import { DEPOSIT_LINE_KINDS } from '../invoices/core-lines.js';
-import type { InvoiceSnapshotV2 } from '../invoices/invoice-snapshot-v2.js';
+import type {
+  InvoiceSnapshotV2,
+  InvoiceSnapshotV2Item,
+} from '../invoices/invoice-snapshot-v2.js';
 import {
   halfUpTax,
   INVOICE_SNAPSHOT_COUNTRY_PROFILE_VERSION,
@@ -14,7 +17,10 @@ import {
   type InvoiceSnapshotV2Margin,
   type InvoiceSnapshotV2TaxBucket,
 } from '../invoices/invoice-snapshot-v2.js';
-import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
+import type {
+  InvoiceSnapshotV3Delivery,
+  IssuedInvoiceSnapshot,
+} from '../invoices/invoice-snapshot-v3.js';
 import {
   pickDocumentReferences,
   pickLineReferences,
@@ -33,8 +39,14 @@ import {
 /** AUT-644: a correction that only gives back deposits. Never "Gutschrift". */
 export const ALTTEIL_RETURN_TITLE = 'Rechnungskorrektur – Altteilrückgabe';
 
-export type CreditNoteSnapshotV2 = Omit<InvoiceSnapshotV2, 'document_kind'> & {
+export type CreditNoteSnapshotV2 = Omit<
+  InvoiceSnapshotV2,
+  'document_kind' | 'items'
+> & {
   document_kind: 'CREDIT_NOTE';
+  items: (InvoiceSnapshotV2Item & { delivery_id?: string })[];
+  /** AUT-4542: only a structured credit note on a collective invoice: the deliveries it credits. */
+  deliveries?: InvoiceSnapshotV3Delivery[];
   credit_title:
     'Stornorechnung' | 'Rechnungskorrektur' | typeof ALTTEIL_RETURN_TITLE;
   original_document: {

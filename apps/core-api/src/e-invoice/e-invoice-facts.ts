@@ -25,7 +25,22 @@ export type EInvoiceFactSource = {
     gross_unit_price: Prisma.Decimal | null;
     line_discount_gross?: Prisma.Decimal | null;
   }[];
+  /** By line id: units frozen in a collective snapshot, used instead of the stored lines. */
+  frozenUnits?: Readonly<Record<string, EInvoiceSourceUnit>>;
 };
+
+/** Units of a snapshot with deliveries; undefined for every other one. A line without a unit is left out and refused. */
+export function frozenUnitsOf({
+  deliveries,
+  items,
+}: EInvoiceSnapshot): Record<string, EInvoiceSourceUnit> | undefined {
+  if (!deliveries) return undefined;
+  const units: Record<string, EInvoiceSourceUnit> = {};
+  for (const { id, unit } of items) {
+    if (unit) units[id] = { unit };
+  }
+  return units;
+}
 
 /**
  * BT-130 comes from the source line: workshop labour is billed in hours, parts in the unit of
@@ -35,7 +50,8 @@ async function lineUnits(
   tx: Prisma.TransactionClient,
   tenantId: string,
   invoice: EInvoiceFactSource,
-): Promise<Record<string, EInvoiceSourceUnit>> {
+): Promise<Readonly<Record<string, EInvoiceSourceUnit>>> {
+  if (invoice.frozenUnits) return invoice.frozenUnits;
   if (invoice.vehicle_sale_id) {
     return Object.fromEntries(
       invoice.items.map((item) => [item.id, { unit: 'pcs' }]),
@@ -107,6 +123,85 @@ async function payerOrderReference(
   return reference?.order_number ?? reference?.approval_number ?? null;
 }
 
+/** Entered gross prices and discounts of the lines, by line id. */
+function enteredGross(
+  items: EInvoiceFactSource['items'],
+): Pick<EInvoiceFrozenFacts, 'grossUnitPrices' | 'lineDiscountGross'> {
+  const grossUnitPrices: Record<string, string> = {};
+  const lineDiscountGross: Record<string, string> = {};
+  for (const item of items) {
+    if (item.gross_unit_price) {
+      grossUnitPrices[item.id] = item.gross_unit_price.toFixed(2);
+    }
+    if (item.line_discount_gross) {
+      lineDiscountGross[item.id] = item.line_discount_gross.toFixed(2);
+    }
+  }
+  return {
+    grossUnitPrices,
+    // Absent without one, so the facts of other invoices stay as they were.
+    ...(Object.keys(lineDiscountGross).length > 0 ? { lineDiscountGross } : {}),
+  };
+}
+
+function invoiceDiscount(
+  invoice: EInvoiceFactSource,
+): Pick<EInvoiceFrozenFacts, 'globalDiscount' | 'targetGross'> {
+  return {
+    globalDiscount:
+      invoice.global_discount_type && invoice.global_discount_value
+        ? {
+            type: invoice.global_discount_type,
+            value: invoice.global_discount_value.toFixed(2),
+          }
+        : null,
+    ...(invoice.global_discount_target_gross
+      ? { targetGross: invoice.global_discount_target_gross.toFixed(2) }
+      : {}),
+  };
+}
+
+type EInvoiceFactRows = {
+  seller: Endpoint & {
+    seller_contact_name: string | null;
+    payment_means_code: string | null;
+  };
+  recipient: (Endpoint & { buyer_reference: string | null }) | null;
+  override:
+    | (Endpoint & {
+        buyer_reference: string | null;
+        purchase_order_reference: string | null;
+      })
+    | null;
+  /** The reference of the source document; the override wins. */
+  purchaseOrderReference: string | null;
+  lineUnits: Readonly<Record<string, EInvoiceSourceUnit>>;
+};
+
+/** The facts from rows the caller has already read. */
+export function toEInvoiceFacts(
+  invoice: EInvoiceFactSource,
+  read: EInvoiceFactRows,
+): EInvoiceFrozenFacts {
+  const { seller, recipient, override } = read;
+  return {
+    seller: {
+      contactName: seller.seller_contact_name,
+      electronicAddress: seller.electronic_address,
+      electronicAddressScheme: seller.electronic_address_scheme,
+      paymentMeansCode: seller.payment_means_code,
+    },
+    buyer: buyerEndpoint(override, recipient),
+    buyerReference:
+      override?.buyer_reference ?? recipient?.buyer_reference ?? null,
+    purchaseOrderReference:
+      override?.purchase_order_reference ?? read.purchaseOrderReference,
+    lineUnits: read.lineUnits,
+    ...enteredGross(invoice.items),
+    ...invoiceDiscount(invoice),
+  };
+}
+
 export async function loadEInvoiceFacts(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -134,49 +229,21 @@ export async function loadEInvoiceFacts(
         where: { tenant_id: tenantId, invoice_id: invoice.id },
       })
     : null;
-  const grossUnitPrices: Record<string, string> = {};
-  const lineDiscountGross: Record<string, string> = {};
-  for (const item of invoice.items) {
-    if (item.gross_unit_price) {
-      grossUnitPrices[item.id] = item.gross_unit_price.toFixed(2);
-    }
-    if (item.line_discount_gross) {
-      lineDiscountGross[item.id] = item.line_discount_gross.toFixed(2);
-    }
-  }
-  return {
-    seller: {
-      contactName: seller.seller_contact_name,
-      electronicAddress: seller.electronic_address,
-      electronicAddressScheme: seller.electronic_address_scheme,
-      paymentMeansCode: seller.payment_means_code,
-    },
-    buyer: buyerEndpoint(override, recipient),
-    buyerReference:
-      override?.buyer_reference ?? recipient?.buyer_reference ?? null,
+  return toEInvoiceFacts(invoice, {
+    seller,
+    recipient,
+    override,
     purchaseOrderReference:
       override?.purchase_order_reference ??
       (await payerOrderReference(tx, tenantId, invoice)),
     lineUnits: await lineUnits(tx, tenantId, invoice),
-    grossUnitPrices,
-    // Absent without one, so the facts of other invoices stay as they were.
-    ...(Object.keys(lineDiscountGross).length > 0 ? { lineDiscountGross } : {}),
-    globalDiscount:
-      invoice.global_discount_type && invoice.global_discount_value
-        ? {
-            type: invoice.global_discount_type,
-            value: invoice.global_discount_value.toFixed(2),
-          }
-        : null,
-    ...(invoice.global_discount_target_gross
-      ? { targetGross: invoice.global_discount_target_gross.toFixed(2) }
-      : {}),
-  };
+  });
 }
 
 /**
  * A credit note repeats the frozen facts of the structured invoice it corrects. An original that was
- * issued as a PDF has none, so they are read from the original draft data and the master data.
+ * issued as a PDF has none, so they are read from the original draft data and the master data. A collective
+ * original also gives the units it has frozen.
  */
 export async function loadCorrectionFacts(
   tx: Prisma.TransactionClient,
@@ -186,5 +253,11 @@ export async function loadCorrectionFacts(
   original: EInvoiceSnapshot,
 ): Promise<EInvoiceFrozenFacts> {
   const frozen = original.e_invoice?.facts as EInvoiceFrozenFacts | undefined;
-  return frozen ?? loadEInvoiceFacts(tx, tenantId, legalEntityId, invoice);
+  return (
+    frozen ??
+    loadEInvoiceFacts(tx, tenantId, legalEntityId, {
+      ...invoice,
+      frozenUnits: frozenUnitsOf(original),
+    })
+  );
 }

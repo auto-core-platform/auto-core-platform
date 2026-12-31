@@ -44,7 +44,47 @@ const AFTER_MIDNIGHT = new Date('2026-12-31T23:00:01.000Z');
 
 type Row = Record<string, unknown>;
 
-function fakeTx(options: Parameters<typeof sourceDb>[0], claimed = 2) {
+/** What the e-invoice decision reads; this seller issues ordinarily. */
+const ordinarySeller = {
+  id: 'entity-1',
+  country_iso: 'AT',
+  eInvoiceSetting: null,
+  eInvoiceApprovals: [],
+  eInvoiceRecipients: [],
+};
+
+/** Complete for an XRechnung, which this recipient requires. */
+const structuredSeller = {
+  ...ordinarySeller,
+  country_iso: 'DE',
+  name: 'Synthetic Werkstatt GmbH',
+  address_street: 'Hauptstrasse 1',
+  address_zip: '10115',
+  address_city: 'Berlin',
+  vat_id: 'DE123456789',
+  tax_number: null,
+  iban: 'DE02120300000000202051',
+  email: 'office@example.test',
+  phone: '+49 30 1234567',
+  seller_contact_name: 'Erika Muster',
+  electronic_address: 'office@example.test',
+  electronic_address_scheme: 'EM',
+  payment_means_code: '58',
+  eInvoiceSetting: {
+    entitled: true,
+    enabled: true,
+    profile_codes: ['XRECHNUNG_CII_3_0'],
+  },
+  eInvoiceRecipients: [
+    { customer_type: 'B2B', required_profile: 'XRECHNUNG_CII_3_0' },
+  ],
+};
+
+function fakeTx(
+  options: Parameters<typeof sourceDb>[0],
+  claimed: number,
+  seller: object,
+) {
   const data = () =>
     jest.fn(async (args: { data: Row | Row[] }) => args.data as Row);
   const count = (value: number) =>
@@ -55,7 +95,7 @@ function fakeTx(options: Parameters<typeof sourceDb>[0], claimed = 2) {
     salesDelivery: { ...db.salesDelivery, updateMany: count(2) },
     salesOrder: { updateMany: count(claimed) },
     $queryRaw: jest.fn(async () => []),
-    legalEntity: { findFirst: jest.fn(async () => ({ id: 'entity-1' })) },
+    legalEntity: { findFirst: jest.fn(async () => seller) },
     legalEntityFinanceSettings: {
       findFirst: jest.fn(async () => ({
         id: 'settings-1',
@@ -109,6 +149,7 @@ function prepared(input: Input, total = ['194.00', '38.80', '232.80']) {
       input.lines.map((line) => [line.itemId, { revenueAccount: '8400' }]),
     ),
     logoAssetId: null,
+    eInvoiceProfile: null,
   };
 }
 
@@ -117,13 +158,20 @@ async function setup({
   claimed = 2,
   dto = {},
   role = 'ACCOUNTING',
-}: { recipient?: object; claimed?: number; dto?: object; role?: string } = {}) {
+  seller = ordinarySeller,
+}: {
+  recipient?: object;
+  claimed?: number;
+  dto?: object;
+  role?: string;
+  seller?: object;
+} = {}) {
   const source = await loadCollectiveSource(
     sourceDb({ deliveries, recipient }) as never,
     SCOPE,
   );
   const [part] = source.parts;
-  const tx = fakeTx({ deliveries, recipient }, claimed);
+  const tx = fakeTx({ deliveries, recipient }, claimed, seller);
   const audit = { recordTenantMutation: jest.fn(async () => undefined) };
   const { tenantId: _tenantId, ...scope } = SCOPE;
   return {
@@ -142,6 +190,7 @@ async function setup({
           authUser: { userId: 'user-1', role },
         },
         claimOf('entity-1', part),
+        null,
       ),
   };
 }
@@ -263,6 +312,16 @@ describe('issue of a collective invoice (AUT-4537)', () => {
       expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
       expect(tx.invoice.create).not.toHaveBeenCalled();
     }
+  });
+
+  it('takes no number when an e-invoice is required but was not checked (AUT-4542)', async () => {
+    const { tx, issue } = await setup({ seller: structuredSeller });
+
+    await expect(issue()).rejects.toMatchObject({
+      response: { code: 'E_INVOICE_PREVIEW_STALE' },
+    });
+    expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+    expect(tx.invoice.create).not.toHaveBeenCalled();
   });
 
   it('stops when the snapshot does not add up to the deliveries', async () => {

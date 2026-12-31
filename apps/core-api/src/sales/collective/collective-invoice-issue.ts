@@ -3,11 +3,17 @@ import {
   AuditLogAction,
   InvoiceOrigin,
   InvoiceStatus,
+  InvoiceTaxMode,
   Prisma,
   SalesOrderStatus,
 } from '@prisma/client';
 import type { AuditService } from '../../audit/audit.service.js';
+import {
+  type EInvoicePreflight,
+  openEInvoiceCommit,
+} from '../../e-invoice/e-invoice-commit.js';
 import { lockFinanceSettingsAndAssertOpen } from '../../finance/fiscal-lock.helpers.js';
+import { collectiveFactSource } from '../../invoices/collective/collective-invoice-e-invoice.js';
 import { prepareCollectiveInvoice } from '../../invoices/collective/collective-invoice-snapshot.js';
 import type {
   CollectiveInvoiceInput,
@@ -233,6 +239,33 @@ async function keepLogo(
   });
 }
 
+/** Before a number is taken: an invoice that must be structured needs the preflight of exactly this invoice. */
+function openEInvoice(
+  tx: Prisma.TransactionClient,
+  input: CollectiveInvoiceInput,
+  prepared: PreparedInvoice,
+  preflight: EInvoicePreflight | null,
+) {
+  const { tenantId, siteId, legalEntityId, recipient } = input;
+  const { snapshot, invoiceDate, supplyTo } = prepared;
+  return openEInvoiceCommit(tx, {
+    gate: {
+      tenantId,
+      legalEntityId,
+      customer: recipient,
+      supplyDate: supplyTo,
+      taxMode: InvoiceTaxMode.STANDARD,
+      now: input.issueDate,
+    },
+    sourceId: input.sourceFingerprint,
+    // There is no draft; the invoice day is what can change after the preflight.
+    draftUpdatedAt: invoiceDate,
+    invoice: collectiveFactSource(snapshot, recipient.id),
+    prepared: { snapshot, ownership: { siteId } },
+    preflight,
+  });
+}
+
 /**
  * AUT-4537: issues one collective invoice in the caller's transaction: orders, invoice, links and number, or nothing at
  * all. The stock left at the handover, so nothing is booked. Every invoice issue of the tenant waits for the finance
@@ -243,6 +276,7 @@ export async function issueCollectiveInvoice(
   audit: AuditService,
   request: CollectiveIssueRequest,
   claim: CollectiveClaim,
+  preflight: EInvoicePreflight | null,
 ) {
   const { scope, dto, authUser } = request;
   const issueDate = await lockAndClaim(tx, scope, claim);
@@ -261,6 +295,7 @@ export async function issueCollectiveInvoice(
   const input = toCollectiveInput(source, part, { id: invoiceId, issueDate });
   const prepared = await prepareCollectiveInvoice(tx, input);
   assertSameTotals(prepared, part);
+  const eInvoice = await openEInvoice(tx, input, prepared, preflight);
 
   // Last, so a refused invoice never takes a number. Its year is the one of the invoice date.
   const invoiceNumber = await generateInvoiceNumber(tx, scope.tenantId, {
@@ -268,12 +303,15 @@ export async function issueCollectiveInvoice(
     legalEntityId: input.legalEntityId,
     now: issueDate,
   });
-  const invoice = await createInvoice(tx, input, prepared, {
+  // The hybrid PDF is made from the stored snapshot, so it must be the sealed one.
+  const sealed = { ...prepared, snapshot: eInvoice.seal(invoiceNumber) };
+  const invoice = await createInvoice(tx, input, sealed, {
     invoiceNumber,
     idempotencyKey: request.idempotencyKey,
   });
-  await createLines(tx, input, prepared);
-  await keepLogo(tx, input, prepared.logoAssetId);
+  await createLines(tx, input, sealed);
+  await keepLogo(tx, input, sealed.logoAssetId);
+  await eInvoice.persist(tx, invoiceId);
   await audit.recordTenantMutation(
     {
       entityType: 'Invoice',

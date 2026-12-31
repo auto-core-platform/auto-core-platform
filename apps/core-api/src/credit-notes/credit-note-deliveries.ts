@@ -351,7 +351,10 @@ function toReleasedDelivery(
   };
 }
 
-/** The deliveries a credit note for a billing error made billable again, by date and number. */
+/**
+ * The deliveries a credit note for a billing error made billable again, by date and number. Without those that came
+ * back completely, which cancels their order: nothing is left to bill.
+ */
 export async function loadReleasedDeliveries(
   db: Tx,
   tenantId: string,
@@ -371,5 +374,10 @@ export async function loadReleasedDeliveries(
     if (lines) lines.push(line);
     else byDelivery.set(line.delivery.id, [line]);
   }
-  return [...byDelivery.values()].map(toReleasedDelivery);
+  return [...byDelivery.values()]
+    .filter(
+      ([{ delivery }]) =>
+        delivery.sales_order.status !== SalesOrderStatus.CANCELLED,
+    )
+    .map(toReleasedDelivery);
 }

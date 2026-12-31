@@ -4,6 +4,8 @@ import { serializeStandardInvoice } from './einvoice-cii.writer.js';
 import { einvoiceProfiles } from './einvoice-profile.registry.js';
 import type { EInvoiceStandardInvoiceInput } from './einvoice-standard-invoice.js';
 import {
+  caseThreeLines,
+  type FixtureLine,
   type FixtureOptions,
   invoiceInput,
 } from './einvoice-standard-invoice.spec.support.js';
@@ -362,5 +364,120 @@ describe('STANDARD invoice to CII (AUT-4293)', () => {
       lines: [{ quantity: '1', unit: 'pcs', price: '1.00', name: 'a\u0001b' }],
     });
     expect(reasonOf(input)).toBe('INVALID_TEXT');
+  });
+});
+
+describe('collective counter invoice to CII (AUT-4542)', () => {
+  const collective = () => invoiceInput(zugferd, { lines: caseThreeLines });
+  const delivery = { number: 'LS-2026-0101', date: '2026-12-03' };
+
+  it('writes the own date and delivery note of each line', () => {
+    const xml = write(collective());
+    expect(XMLValidator.validate(xml)).toBe(true);
+    const periods = xml.matchAll(
+      /<ram:StartDateTime><udt:DateTimeString format="102">(\d+)<\/udt:DateTimeString><\/ram:StartDateTime><ram:EndDateTime><udt:DateTimeString format="102">(\d+)</g,
+    );
+    expect([...periods].map(([, from, to]) => [from, to])).toEqual([
+      ['20261203', '20261203'],
+      ['20261210', '20261210'],
+      ['20261229', '20261229'],
+      // The period of the whole invoice.
+      ['20261203', '20261229'],
+    ]);
+    const notes = xml.matchAll(
+      /<\/ram:LineID><ram:IncludedNote><ram:Content>([^<]*)</g,
+    );
+    expect([...notes].map(([, note]) => note)).toEqual([
+      'Lieferschein LS-2026-0101',
+      'Lieferschein LS-2026-0102',
+      'Lieferschein LS-2026-0103',
+    ]);
+    expect(xml).toMatch(
+      /<\/ram:ApplicableTradeTax><ram:BillingSpecifiedPeriod>.{0,250}<\/ram:BillingSpecifiedPeriod><ram:SpecifiedTradeAllowanceCharge>/,
+    );
+  });
+
+  it('has the amounts of case 3 for a German seller', () => {
+    const { document } = serializeStandardInvoice(collective());
+    expect(document.lines.map(({ net }) => net)).toEqual([
+      '50.00',
+      '144.00',
+      '120.00',
+    ]);
+    expect(document.totals).toMatchObject({
+      net: '314.00',
+      tax: '59.66',
+      due: '373.66',
+    });
+  });
+
+  it('names the delivery note in the language of the document', () => {
+    const input = collective();
+    input.snapshot = { ...input.snapshot, document_locale: 'en' };
+    const { document } = serializeStandardInvoice(input);
+    expect(document.lines[0].note).toBe('Delivery note LS-2026-0101');
+  });
+
+  it('writes neither a line period nor a note for an ordinary invoice', () => {
+    expect(write(invoiceInput(zugferd))).not.toMatch(
+      /IncludedNote|BillingSpecifiedPeriod/,
+    );
+  });
+
+  it('removes a character XML cannot carry, because nobody can correct the line', () => {
+    const { document } = serializeStandardInvoice(
+      invoiceInput(zugferd, {
+        lines: [
+          { ...caseThreeLines[0], name: 'a\u0001b\u0002c & d' },
+          caseThreeLines[1],
+        ],
+      }),
+    );
+    expect(document.lines.map(({ name }) => name)).toEqual([
+      'abc & d',
+      'Bremsscheibe',
+    ]);
+  });
+
+  /** Two pieces for 0.09, one came back. */
+  const penny: FixtureLine = {
+    quantity: '1',
+    unit: 'pcs',
+    price: '0.05',
+    discountPercent: '10',
+    net: '0.05',
+  };
+
+  it('keeps the net frozen at the handover, only on a collective invoice', () => {
+    const { document } = serializeStandardInvoice(
+      invoiceInput(zugferd, { lines: [{ ...penny, delivery }] }),
+    );
+    expect(document.lines).toMatchObject([{ net: '0.05', allowance: '0.00' }]);
+    expect(reasonOf(invoiceInput(zugferd, { lines: [penny] }))).toBe(
+      'AMOUNT_MISMATCH',
+    );
+  });
+
+  it('still compares the VAT per rate with core', () => {
+    const input = collective();
+    input.snapshot.tax_breakdown[0].tax = '59.65';
+    expect(reasonOf(input)).toBe('AMOUNT_MISMATCH');
+  });
+
+  it('stops when a line has no delivery', () => {
+    const input = collective();
+    input.snapshot.items[1].delivery_id = 'unknown';
+    expect(reasonOf(input)).toBe('MISSING_FACTS');
+  });
+
+  it('names the missing buyer reference', () => {
+    const input = invoiceInput(xrechnung, { lines: caseThreeLines });
+    input.facts = { ...input.facts, buyerReference: null };
+    expect(() => serializeStandardInvoice(input)).toThrow(
+      expect.objectContaining({
+        reason: 'MISSING_FACTS',
+        missingFields: ['buyer_reference'],
+      }),
+    );
   });
 });

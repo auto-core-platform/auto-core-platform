@@ -3,12 +3,13 @@ import {
   allocateCreditLineAmounts,
   allocateCreditNetAmount,
 } from '../../credit-notes/credit-note-allocation.js';
+import { withStructuredFacts } from '../../credit-notes/credit-note-e-invoice.js';
 import {
   buildCreditNoteLineSnapshot,
   buildCreditNoteSnapshot,
   extractOriginalLineSnapshots,
 } from '../../credit-notes/credit-note-snapshot.js';
-import type { InvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.js';
+import type { IssuedInvoiceSnapshot } from '../../invoices/invoice-snapshot-v3.js';
 import type { EInvoiceCreditNoteInput } from './einvoice-credit-note.js';
 import type { EInvoiceProfile } from './einvoice-profile.registry.js';
 import {
@@ -33,7 +34,7 @@ export function creditNoteInput(
   options: FixtureOptions = {},
 ): EInvoiceCreditNoteInput {
   const invoice = invoiceInput(profile, options);
-  const original = invoice.snapshot as InvoiceSnapshotV2;
+  const original = invoice.snapshot as IssuedInvoiceSnapshot;
   const balances = extractOriginalLineSnapshots(original);
   const lineSnapshots = Object.entries(lines).map(([id, credit]) => {
     const originalSnapshotItem = original.items.find((item) => item.id === id)!;
@@ -58,7 +59,7 @@ export function creditNoteInput(
       isAmountCredit: 'netAmount' in credit,
     });
   });
-  const snapshot = buildCreditNoteSnapshot({
+  const built = buildCreditNoteSnapshot({
     originalSnapshot: original,
     originalInvoiceId: 'invoice-1',
     originalInvoiceNumber: invoice.invoiceNumber,
@@ -69,6 +70,7 @@ export function creditNoteInput(
     lineSnapshots,
     committedAt: new Date('2027-01-12T10:00:00Z'),
   });
+  const snapshot = withStructuredFacts(built, original);
   return {
     ...invoice,
     invoiceNumber: 'CN-2027-0001',

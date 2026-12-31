@@ -135,7 +135,7 @@
         "seller": "Daten der eigenen Firma sind nicht vollständig",
         "paymentTerms": "Zahlungsziel fehlt",
         "accounting": "Zuordnung für die Buchhaltung fehlt",
-        "eInvoice": "Kunde braucht eine E-Rechnung",
+        "eInvoice": "E-Rechnung ist noch nicht möglich",
         "periodLocked": "Der Zeitraum ist für Buchungen gesperrt",
         "other": "Erst das genannte Problem beheben",
         "blockedOwnerOnly": "Kundensperre: Nur der Inhaber kann ausstellen",

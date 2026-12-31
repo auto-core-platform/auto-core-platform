@@ -1,9 +1,12 @@
 import { InvoiceTaxMode } from '@prisma/client';
 import { XMLValidator } from 'fast-xml-parser';
+import { toRenderableCreditNoteSnapshot } from '../../credit-notes/credit-note-snapshot-render.adapter.js';
+import { invoiceText } from '../../invoices/invoice-pdf.spec.support.js';
 import { serializeCreditNote } from './einvoice-cii.writer.js';
 import type { EInvoiceCreditNoteInput } from './einvoice-credit-note.js';
 import { creditNoteInput } from './einvoice-credit-note.spec.support.js';
 import { einvoiceProfiles } from './einvoice-profile.registry.js';
+import { flatDiscountLines } from './einvoice-standard-invoice.spec.support.js';
 
 const [zugferd] = einvoiceProfiles;
 
@@ -46,6 +49,36 @@ describe('credit note to CII 381 (AUT-4296)', () => {
     expect(xml.toString('utf8')).toContain(
       '<udt:Indicator>true</udt:Indicator></ram:ChargeIndicator><ram:ActualAmount>0.01</ram:ActualAmount><ram:ReasonCode>ZZZ</ram:ReasonCode>',
     );
+  });
+
+  it('prints and writes the same delivery and flat discount for a collective invoice (AUT-4542)', () => {
+    const input = creditNoteInput(
+      zugferd,
+      { 'line-2': { quantity: '1' } },
+      { lines: flatDiscountLines },
+    );
+    const { xml, document } = serializeCreditNote(input);
+    const pdf = invoiceText(
+      toRenderableCreditNoteSnapshot(input.snapshot, 'CN-2027-0001', 'note-1')!,
+    );
+
+    expect(document.lines).toMatchObject([
+      {
+        net: '77.50',
+        allowance: '2.50',
+        supplyDate: '2026-12-10',
+        note: 'Lieferschein LS-2026-0102',
+      },
+    ]);
+    expect(xml.toString('utf8')).toContain(
+      '<ram:Content>Lieferschein LS-2026-0102</ram:Content>',
+    );
+    expect(pdf).toContain('Lieferschein LS-2026-0102 vom 10.12.2026');
+    expect(pdf).toMatch(/2,50/);
+    expect(pdf).not.toMatch(/5,00/);
+    // Nothing of the delivery that is not credited.
+    expect(xml.toString('utf8')).not.toContain('LS-2026-0101');
+    expect(pdf).not.toContain('LS-2026-0101');
   });
 
   type Damage = (input: EInvoiceCreditNoteInput) => void;

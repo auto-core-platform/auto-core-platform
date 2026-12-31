@@ -233,6 +233,30 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
     expect(sent[4]).toEqual(sent[1])
   })
 
+  it('WHEN the e-invoice check is not available THEN the row fails, the run stops, and sending again issues the rest', async () => {
+    const unavailable = refusal('E_INVOICE_VALIDATOR_UNAVAILABLE', 503)
+    await show()
+    tickAll()
+    server.issue = [unavailable, lost, unavailable, issued(3)]
+    await confirmIssue(3)
+    await waitFor(() => expect(panel()).toHaveTextContent(summary(0, 1, 2)))
+    expect(panel()).toHaveTextContent(deErrors.codes.E_INVOICE_VALIDATOR_UNAVAILABLE)
+    expect(panel()).toHaveTextContent(T.resendRest)
+    expect(sent.map(({ body }) => body)).toEqual([bodyOf(1)])
+
+    await resend()
+    await waitFor(() => expect(panel()).toHaveTextContent(summary(0, 1, 1)))
+    expect(sent.map(({ body }) => body)).toEqual([bodyOf(1), bodyOf(2)])
+
+    // The row was already unclear, so the same refusal neither settles it nor stops the run.
+    await resend()
+    await waitFor(() => expect(panel()).toHaveTextContent(summary(1, 1, 0)))
+    expect(panel()).toHaveTextContent(C.unclear)
+    expect(sent).toHaveLength(4)
+    expect(sent[2]).toEqual(sent[1])
+    expect(sent[3].body).toEqual(bodyOf(3))
+  })
+
   it('WHEN a request without an answer waits THEN a link asks first, and staying keeps the request', async () => {
     await show()
     tickAll()
