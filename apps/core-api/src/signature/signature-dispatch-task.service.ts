@@ -6,11 +6,15 @@ import { CloudTasksService } from '../common/services/cloud-tasks.service.js';
 export class SignatureDispatchTaskService {
   constructor(private readonly cloudTasks: CloudTasksService) {}
 
-  isEnabled(): boolean {
+  private targetBaseUrl(): string | undefined {
     return (
-      this.cloudTasks.isEnabled() &&
-      Boolean(process.env.CLOUD_TASKS_TARGET_BASE_URL)
+      process.env.CLOUD_TASKS_NOTIFICATION_TARGET_BASE_URL ||
+      process.env.CLOUD_TASKS_TARGET_BASE_URL
     );
+  }
+
+  isEnabled(): boolean {
+    return this.cloudTasks.isEnabled() && Boolean(this.targetBaseUrl());
   }
 
   /**
@@ -22,10 +26,11 @@ export class SignatureDispatchTaskService {
     tenantId: string;
     delaySeconds?: number;
   }): Promise<boolean> {
-    if (!this.isEnabled()) return false;
+    const targetBaseUrl = this.targetBaseUrl();
+    if (!this.cloudTasks.isEnabled() || !targetBaseUrl) return false;
     await this.cloudTasks.enqueueSignatureDispatch({
       ...params,
-      targetBaseUrl: process.env.CLOUD_TASKS_TARGET_BASE_URL as string,
+      targetBaseUrl,
     });
     return true;
   }

@@ -47,7 +47,10 @@ function storedKey(overrides: Record<string, unknown> = {}) {
     expires_at: null,
     revoked_at: null,
     replaced_by_key_id: null,
-    created_by: { email: 'owner@example.test', memberships: [{ is_active: true }] },
+    created_by: {
+      email: 'owner@example.test',
+      memberships: [{ is_active: true }],
+    },
     revoked_by: null,
     ...overrides,
   };
@@ -89,27 +92,41 @@ function createHarness(
         .mockResolvedValue({ public_api_write_enabled: writeEnabled }),
     },
     site: {
-      findMany: jest.fn().mockResolvedValue([{ id: 'site-a' }, { id: 'site-b' }]),
+      findMany: jest
+        .fn()
+        .mockResolvedValue([{ id: 'site-a' }, { id: 'site-b' }]),
     },
     siteMembership: {
-      findMany: jest.fn().mockResolvedValue(memberSites.map((id) => ({ site_id: id }))),
+      findMany: jest
+        .fn()
+        .mockResolvedValue(memberSites.map((id) => ({ site_id: id }))),
     },
-    $transaction: jest.fn(async (callback: (client: typeof transactionClient) => unknown) =>
-      callback(transactionClient),
+    $transaction: jest.fn(
+      async (callback: (client: typeof transactionClient) => unknown) =>
+        callback(transactionClient),
     ),
   };
   const tenantContext = {
     getAuthenticatedUser: jest.fn(() => user),
     getTenantId: jest.fn(async () => TENANT_ID),
   };
-  const audit = { recordTenantMutation: jest.fn().mockResolvedValue(undefined) };
+  const audit = {
+    recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new TenantApiKeyService(
     prisma as never,
     tenantContext as never,
     audit as never,
     new PermissionResolver(prisma as never),
   );
-  return { service, prisma, tenantApiKey, agentActionLog, transactionClient, audit };
+  return {
+    service,
+    prisma,
+    tenantApiKey,
+    agentActionLog,
+    transactionClient,
+    audit,
+  };
 }
 
 describe('TenantApiKeyService', () => {
@@ -128,14 +145,20 @@ describe('TenantApiKeyService', () => {
 
   describe('listRequests', () => {
     it('returns executed and refused requests of one key, tenant-scoped and newest first', async () => {
-      const { service, tenantApiKey, agentActionLog } = createHarness(ownerUser('ADMIN'));
+      const { service, tenantApiKey, agentActionLog } = createHarness(
+        ownerUser('ADMIN'),
+      );
       tenantApiKey.findFirst.mockResolvedValue({ id: KEY_ID });
       agentActionLog.findMany.mockResolvedValue([
         {
           id: 'log-2',
           created_at: new Date('2026-10-09T09:00:00.000Z'),
           status: 'REFUSED',
-          input_summary_json: { method: 'GET', route: '/api/public/v1/vehicles', scope: 'vehicles:read' },
+          input_summary_json: {
+            method: 'GET',
+            route: '/api/public/v1/vehicles',
+            scope: 'vehicles:read',
+          },
           result_summary_json: { httpStatus: 403, reason: 'missing_scope' },
         },
         {
@@ -148,14 +171,21 @@ describe('TenantApiKeyService', () => {
       ]);
       agentActionLog.count.mockResolvedValue(12);
 
-      const result = await service.listRequests(KEY_ID, { page: 2, pageSize: 5 });
+      const result = await service.listRequests(KEY_ID, {
+        page: 2,
+        pageSize: 5,
+      });
 
       expect(tenantApiKey.findFirst).toHaveBeenCalledWith({
         where: { id: KEY_ID, tenant_id: TENANT_ID },
         select: { id: true },
       });
       expect(agentActionLog.findMany).toHaveBeenCalledWith({
-        where: { tenant_id: TENANT_ID, actor_type: 'API_KEY', api_key_id: KEY_ID },
+        where: {
+          tenant_id: TENANT_ID,
+          actor_type: 'API_KEY',
+          api_key_id: KEY_ID,
+        },
         orderBy: [{ created_at: 'desc' }, { id: 'asc' }],
         skip: 5,
         take: 5,
@@ -202,33 +232,47 @@ describe('TenantApiKeyService', () => {
     });
 
     it('answers 404 for a key of another tenant', async () => {
-      const { service, tenantApiKey, agentActionLog } = createHarness(ownerUser());
+      const { service, tenantApiKey, agentActionLog } =
+        createHarness(ownerUser());
       tenantApiKey.findFirst.mockResolvedValue(null);
 
-      await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(agentActionLog.findMany).not.toHaveBeenCalled();
     });
 
-    it.each(['TECH', 'SALES'])('denies %s before reading the log', async (role) => {
-      const { service, agentActionLog } = createHarness(ownerUser(role));
+    it.each(['TECH', 'SALES'])(
+      'denies %s before reading the log',
+      async (role) => {
+        const { service, agentActionLog } = createHarness(ownerUser(role));
 
-      await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(ForbiddenException);
-      expect(agentActionLog.findMany).not.toHaveBeenCalled();
-    });
+        await expect(service.listRequests(KEY_ID, {})).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
+        expect(agentActionLog.findMany).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('role gate (OWNER and ADMIN only)', () => {
     it('refuses key management when the current membership lost its management permission', async () => {
       const { service } = createHarness(ownerUser(), 'SALES');
 
-      await expect(service.list(NOW)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.list(NOW)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
     it.each(['TECH', 'SALES'])(
       'denies %s on list, create and revoke before reading or mutating keys',
       async (role) => {
-        const { service, tenantApiKey, prisma } = createHarness(ownerUser(role));
+        const { service, tenantApiKey, prisma } = createHarness(
+          ownerUser(role),
+        );
 
-        await expect(service.list(NOW)).rejects.toBeInstanceOf(ForbiddenException);
+        await expect(service.list(NOW)).rejects.toBeInstanceOf(
+          ForbiddenException,
+        );
         await expect(
           service.create({ name: 'x', scopes: ['stock:read'] }, NOW),
         ).rejects.toBeInstanceOf(ForbiddenException);
@@ -245,7 +289,9 @@ describe('TenantApiKeyService', () => {
     it('denies a request without a tenant user', async () => {
       const { service } = createHarness(undefined);
 
-      await expect(service.list(NOW)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.list(NOW)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
 
     it('denies an API-key principal from managing keys', async () => {
@@ -336,12 +382,19 @@ describe('TenantApiKeyService', () => {
     });
 
     it('refuses a write scope with PUBLIC_API_WRITE_DISABLED when the flag is off', async () => {
-      const harness = createHarness(ownerUser(), 'OWNER', { writeEnabled: false });
+      const harness = createHarness(ownerUser(), 'OWNER', {
+        writeEnabled: false,
+      });
 
       await expect(
-        harness.service.create({ name: 'x', scopes: ['appointments:write'] }, NOW),
+        harness.service.create(
+          { name: 'x', scopes: ['appointments:write'] },
+          NOW,
+        ),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'PUBLIC_API_WRITE_DISABLED' }),
+        response: expect.objectContaining({
+          code: 'PUBLIC_API_WRITE_DISABLED',
+        }),
       });
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
     });
@@ -352,24 +405,31 @@ describe('TenantApiKeyService', () => {
       });
 
       await expect(
-        harness.service.create({ name: 'x', scopes: ['appointments:write'] }, NOW),
+        harness.service.create(
+          { name: 'x', scopes: ['appointments:write'] },
+          NOW,
+        ),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'API_KEY_SCOPE_EXCEEDS_CREATOR' }),
+        response: expect.objectContaining({
+          code: 'API_KEY_SCOPE_EXCEEDS_CREATOR',
+        }),
       });
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
       expect(harness.prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('does not check the flag or sites for read-only keys', async () => {
+    it('still requires every active site for read-only keys without checking the write flag (S18)', async () => {
       const harness = createHarness(ownerUser(), 'OWNER', {
         writeEnabled: false,
-        memberSites: [],
+        memberSites: ['site-a', 'site-b'],
       });
       stubCreate(harness);
 
       await expect(
         harness.service.create({ name: 'x', scopes: ['customers:read'] }, NOW),
-      ).resolves.toEqual(expect.objectContaining({ scopes: ['customers:read'] }));
+      ).resolves.toEqual(
+        expect.objectContaining({ scopes: ['customers:read'] }),
+      );
       expect(harness.prisma.tenant.findFirst).not.toHaveBeenCalled();
     });
   });
@@ -405,9 +465,13 @@ describe('TenantApiKeyService', () => {
       );
 
       expect(harness.tenantApiKey.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: KEY_ID, tenant_id: TENANT_ID } }),
+        expect.objectContaining({
+          where: { id: KEY_ID, tenant_id: TENANT_ID },
+        }),
       );
-      expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith({
+      expect(
+        harness.transactionClient.tenantApiKey.updateMany,
+      ).toHaveBeenCalledWith({
         where: {
           id: KEY_ID,
           tenant_id: TENANT_ID,
@@ -446,7 +510,9 @@ describe('TenantApiKeyService', () => {
 
       await harness.service.renew(KEY_ID, { gracePeriodDays: 30 }, NOW);
 
-      expect(harness.transactionClient.tenantApiKey.updateMany).toHaveBeenCalledWith(
+      expect(
+        harness.transactionClient.tenantApiKey.updateMany,
+      ).toHaveBeenCalledWith(
         expect.objectContaining({
           data: {
             expires_at: soon,
@@ -484,9 +550,9 @@ describe('TenantApiKeyService', () => {
         }),
         harness.transactionClient,
       );
-      expect(JSON.stringify(harness.audit.recordTenantMutation.mock.calls)).not.toContain(
-        renewed.token,
-      );
+      expect(
+        JSON.stringify(harness.audit.recordTenantMutation.mock.calls),
+      ).not.toContain(renewed.token);
     });
 
     it('returns 404 for a key of another tenant or an unknown id', async () => {
@@ -572,7 +638,8 @@ describe('TenantApiKeyService', () => {
         NOW,
       );
 
-      const persisted = transactionClient.tenantApiKey.create.mock.calls[0]?.[0] as {
+      const persisted = transactionClient.tenantApiKey.create.mock
+        .calls[0]?.[0] as {
         data: Record<string, unknown>;
       };
       expect(persisted.data).toEqual(
@@ -591,13 +658,22 @@ describe('TenantApiKeyService', () => {
       expect(parsed?.keyId).toBe(keyId);
       const secret = parsed?.secret ?? '';
       expect(
-        await verifyApiKeySecret(keyId, secret, String(persisted.data.secret_hash), PEPPER),
+        await verifyApiKeySecret(
+          keyId,
+          secret,
+          String(persisted.data.secret_hash),
+          PEPPER,
+        ),
       ).toBe(true);
-      expect(await hashApiKeySecret(keyId, secret, PEPPER)).toBe(persisted.data.secret_hash);
+      expect(await hashApiKeySecret(keyId, secret, PEPPER)).toBe(
+        persisted.data.secret_hash,
+      );
 
       // The plaintext secret and the digest must not reach the database row or the audit trail.
       expect(JSON.stringify(persisted.data)).not.toContain(secret);
-      const auditPayload = JSON.stringify(audit.recordTenantMutation.mock.calls);
+      const auditPayload = JSON.stringify(
+        audit.recordTenantMutation.mock.calls,
+      );
       expect(auditPayload).not.toContain(secret);
       expect(auditPayload).not.toContain(String(persisted.data.secret_hash));
     });
@@ -609,7 +685,10 @@ describe('TenantApiKeyService', () => {
           storedKey({ id: data.id, created_at: NOW }),
       );
 
-      const created = await service.create({ name: 'Audit me', scopes: ['stock:read'] }, NOW);
+      const created = await service.create(
+        { name: 'Audit me', scopes: ['stock:read'] },
+        NOW,
+      );
 
       expect(audit.recordTenantMutation).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -617,11 +696,16 @@ describe('TenantApiKeyService', () => {
           entityId: created.id,
           action: AuditLogAction.CREATE,
           actorUserId: DB_USER_ID,
-          after: expect.objectContaining({ id: created.id, scopes: expect.any(Array) }),
+          after: expect.objectContaining({
+            id: created.id,
+            scopes: expect.any(Array),
+          }),
         }),
         transactionClient,
       );
-      const auditPayload = JSON.stringify(audit.recordTenantMutation.mock.calls[0]);
+      const auditPayload = JSON.stringify(
+        audit.recordTenantMutation.mock.calls[0],
+      );
       expect(auditPayload).not.toContain('secret_hash');
       expect(auditPayload).not.toContain(created.token);
     });
@@ -670,7 +754,11 @@ describe('TenantApiKeyService', () => {
 
       await expect(
         service.create(
-          { name: 'x', scopes: ['stock:read'], expiresAt: '2026-01-01T00:00:00.000Z' },
+          {
+            name: 'x',
+            scopes: ['stock:read'],
+            expiresAt: '2026-01-01T00:00:00.000Z',
+          },
           NOW,
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -680,7 +768,8 @@ describe('TenantApiKeyService', () => {
 
   describe('revoke', () => {
     it('sets revoked_at and the revoking user, then writes an UPDATE audit entry', async () => {
-      const { service, tenantApiKey, transactionClient, audit } = createHarness(ownerUser());
+      const { service, tenantApiKey, transactionClient, audit } =
+        createHarness(ownerUser());
       tenantApiKey.findFirst.mockResolvedValue(storedKey());
       tenantApiKey.updateMany.mockResolvedValue({ count: 1 });
       tenantApiKey.findFirstOrThrow.mockResolvedValue(
@@ -698,7 +787,10 @@ describe('TenantApiKeyService', () => {
         data: { revoked_at: NOW, revoked_by_user_id: DB_USER_ID },
       });
       expect(audit.recordTenantMutation).toHaveBeenCalledWith(
-        expect.objectContaining({ action: AuditLogAction.UPDATE, entityId: KEY_ID }),
+        expect.objectContaining({
+          action: AuditLogAction.UPDATE,
+          entityId: KEY_ID,
+        }),
         transactionClient,
       );
       expect(result.status).toBe('REVOKED');
@@ -721,9 +813,13 @@ describe('TenantApiKeyService', () => {
       const { service, tenantApiKey } = createHarness(ownerUser());
       tenantApiKey.findFirst.mockResolvedValue(null);
 
-      await expect(service.revoke(KEY_ID, NOW)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.revoke(KEY_ID, NOW)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
       expect(tenantApiKey.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: KEY_ID, tenant_id: TENANT_ID } }),
+        expect.objectContaining({
+          where: { id: KEY_ID, tenant_id: TENANT_ID },
+        }),
       );
     });
   });
@@ -744,7 +840,10 @@ describe('TenantApiKeyService', () => {
   });
 });
 
-function restoreEnv(key: 'API_KEY_PEPPER' | 'NODE_ENV', value: string | undefined) {
+function restoreEnv(
+  key: 'API_KEY_PEPPER' | 'NODE_ENV',
+  value: string | undefined,
+) {
   if (value === undefined) {
     delete process.env[key];
   } else {

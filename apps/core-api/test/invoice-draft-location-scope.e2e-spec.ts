@@ -222,6 +222,17 @@ describe('Invoice draft location scope (AUT-2424, e2e)', () => {
         .expect(404),
     );
   });
+  it('returns 404 on regenerate of a draft of another location', async () => {
+    // Without the site filter this draft of a sales order answers 400 (no workshop order).
+    await expectDraftUntouched(() =>
+      request(app.getHttpServer())
+        .patch(`/api/invoices/${draftId}/regenerate`)
+        .set('Authorization', otherSiteBearer)
+        .send({})
+        .expect(404),
+    );
+  });
+
   it('returns 404 on discard of a draft of another location and keeps it', async () => {
     await expectDraftUntouched(() =>
       request(app.getHttpServer())

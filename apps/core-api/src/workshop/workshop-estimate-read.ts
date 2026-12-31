@@ -39,7 +39,7 @@ import {
 import { resolveEstimateRecipient } from './workshop-estimate-recipient.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import {
-  WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT,
+  workshopEstimateVersionSummarySelect,
   toWorkshopEstimateDto,
   toWorkshopEstimateDraftPreviewDto,
   toWorkshopEstimateVersionDetailDto,
@@ -105,7 +105,7 @@ export async function readWorkshopEstimate(
       createdAt: true,
       versions: {
         orderBy: { version: 'asc' },
-        select: WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT,
+        select: workshopEstimateVersionSummarySelect(scope.tenantId),
       },
     },
   });
@@ -241,7 +241,7 @@ export async function readWorkshopEstimateVersion(
       estimate: { site_id: scope.siteId },
     },
     select: {
-      ...WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT,
+      ...workshopEstimateVersionSummarySelect(scope.tenantId),
       estimate_id: true,
       snapshot: true,
       estimate: {

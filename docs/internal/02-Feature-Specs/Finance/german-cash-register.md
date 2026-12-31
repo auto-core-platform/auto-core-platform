@@ -58,6 +58,7 @@ Applies to Austria too (AUT-4575). The columns are the tenant roles; "Sales" als
 | Small expense, other money in | yes | yes | up to the limit |
 | Bank deposit, change money, transfer | yes | yes | yes |
 | Pay out a customer credit | yes | yes | no |
+| Count the safe, bring cash from the safe to the bank (AUT-4922) | yes | yes | no |
 | Correct a payment | yes | yes | only the own one, on the same day, before the closing |
 | Count and close the day | yes | yes | yes; a difference above the limit needs a second person from the first two columns |
 | Private movement | yes | no | no |

@@ -1,5 +1,10 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  isValidTaskHmacWindow,
+  issueTaskHmacWindow,
+  type TaskHmacWindow,
+} from '../common/services/task-hmac-window.js';
 
 export type DocumentBrandingExtractionTaskClaims = {
   extractionId: string;
@@ -9,20 +14,24 @@ export type DocumentBrandingExtractionTaskClaims = {
 };
 
 export type SignedDocumentBrandingExtractionTask =
-  DocumentBrandingExtractionTaskClaims & { signature: string };
+  DocumentBrandingExtractionTaskClaims & TaskHmacWindow & { signature: string };
 
-function canonicalClaims(claims: DocumentBrandingExtractionTaskClaims): string {
-  return `document-branding-extraction:${claims.extractionId}:${claims.legalEntityId}:${claims.tenantId}:${claims.expectedAttemptCount}`;
+function canonicalClaims(
+  claims: DocumentBrandingExtractionTaskClaims & TaskHmacWindow,
+): string {
+  return `document-branding-extraction:${claims.extractionId}:${claims.legalEntityId}:${claims.tenantId}:${claims.expectedAttemptCount}:${claims.iat}:${claims.exp}`;
 }
 
 export function signDocumentBrandingExtractionTask(
   claims: DocumentBrandingExtractionTaskClaims,
   secret: string,
+  nowMs: number = Date.now(),
 ): SignedDocumentBrandingExtractionTask {
+  const full = { ...claims, ...issueTaskHmacWindow(nowMs) };
   return {
-    ...claims,
+    ...full,
     signature: createHmac('sha256', secret)
-      .update(canonicalClaims(claims))
+      .update(canonicalClaims(full))
       .digest('hex'),
   };
 }
@@ -30,9 +39,13 @@ export function signDocumentBrandingExtractionTask(
 export function verifyDocumentBrandingExtractionTask(
   payload: unknown,
   secret: string,
+  nowMs: number = Date.now(),
 ): DocumentBrandingExtractionTaskClaims {
   if (!isTaskPayload(payload)) {
     throw new UnauthorizedException('Invalid document branding task payload');
+  }
+  if (!isValidTaskHmacWindow(payload.iat, payload.exp, nowMs)) {
+    throw new UnauthorizedException('Expired document branding task payload');
   }
   const claims = {
     extractionId: payload.extractionId,
@@ -41,7 +54,11 @@ export function verifyDocumentBrandingExtractionTask(
     expectedAttemptCount: payload.expectedAttemptCount,
   };
   const expected = Buffer.from(
-    createHmac('sha256', secret).update(canonicalClaims(claims)).digest('hex'),
+    createHmac('sha256', secret)
+      .update(
+        canonicalClaims({ ...claims, iat: payload.iat, exp: payload.exp }),
+      )
+      .digest('hex'),
     'hex',
   );
   const provided = Buffer.from(payload.signature, 'hex');
@@ -61,9 +78,9 @@ function isTaskPayload(
   const record = value as Record<string, unknown>;
   const fields = Object.keys(record).sort();
   return (
-    fields.length === 5 &&
+    fields.length === 7 &&
     fields.join(',') ===
-      'expectedAttemptCount,extractionId,legalEntityId,signature,tenantId' &&
+      'exp,expectedAttemptCount,extractionId,iat,legalEntityId,signature,tenantId' &&
     typeof record.extractionId === 'string' &&
     record.extractionId.length > 0 &&
     typeof record.legalEntityId === 'string' &&
@@ -72,6 +89,8 @@ function isTaskPayload(
     record.tenantId.length > 0 &&
     Number.isInteger(record.expectedAttemptCount) &&
     Number(record.expectedAttemptCount) >= 0 &&
+    typeof record.iat === 'number' &&
+    typeof record.exp === 'number' &&
     typeof record.signature === 'string' &&
     /^[a-f0-9]{64}$/i.test(record.signature)
   );

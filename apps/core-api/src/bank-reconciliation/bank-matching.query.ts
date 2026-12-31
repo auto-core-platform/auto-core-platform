@@ -11,7 +11,12 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 
-type Access = { tenantId: string; userId: string; siteIds: string[] };
+type Access = {
+  tenantId: string;
+  userId: string;
+  siteIds: string[];
+  legalEntityIds: string[];
+};
 type Database = Prisma.TransactionClient;
 
 /** Open invoice statuses a bank transfer can settle (ADR-0040 amendment, AUT-1078). */
@@ -49,12 +54,24 @@ export async function loadBankAccess(
       tenantMember: { tenant_id: tenantId, is_active: true },
       site: { tenant_id: tenantId, is_active: true },
     },
-    select: { site_id: true },
+    select: {
+      site_id: true,
+      site: { select: { legal_entity_id: true } },
+    },
   });
+  const siteIds = [...new Set(sites.map(({ site_id }) => site_id))];
+  const legalEntityIds = [
+    ...new Set(
+      sites
+        .map(({ site }) => site?.legal_entity_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
   return {
     tenantId,
     userId: member.user_id,
-    siteIds: sites.map(({ site_id }) => site_id),
+    siteIds,
+    legalEntityIds,
   };
 }
 
@@ -62,9 +79,16 @@ export async function loadBankTransaction(
   db: Database,
   tenantId: string,
   id: string,
+  legalEntityIds?: readonly string[],
 ) {
   const transfer = await db.bankTransaction.findFirst({
-    where: { tenant_id: tenantId, id },
+    where: {
+      tenant_id: tenantId,
+      id,
+      ...(legalEntityIds
+        ? { legal_entity_id: { in: [...legalEntityIds] } }
+        : {}),
+    },
   });
   if (!transfer) throw new NotFoundException();
   return transfer;

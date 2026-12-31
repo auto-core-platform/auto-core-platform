@@ -19,6 +19,7 @@ import {
   type PdfUploadResult,
 } from '../common/pdf/pdf-render-upload.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { readCachedWorkshopPdfMetadata } from './workshop-pdf.generation.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
@@ -94,6 +95,7 @@ export class WorkshopPdfService {
     private tenantContext: TenantContextService,
     private mediaStorage: MechanicMediaStorage,
     @Optional() private brandingStorage?: DocumentBrandingAssetStorage,
+    @Optional() private siteContext?: SiteContextService,
   ) {}
 
   async requestGeneration(
@@ -101,8 +103,9 @@ export class WorkshopPdfService {
     params: { targetBaseUrl: string },
   ): Promise<WorkshopPdfRequestGenerationResponse> {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteFilter = await this.resolveAuthorizedSiteFilter();
     const order = await this.prisma.client.workshopOrder.findFirst({
-      where: { id: workshopOrderId, tenant_id: tenantId },
+      where: { id: workshopOrderId, tenant_id: tenantId, ...siteFilter },
       select: {
         id: true,
         tenant_id: true,
@@ -210,8 +213,9 @@ export class WorkshopPdfService {
     stream: Readable;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const siteFilter = await this.resolveAuthorizedSiteFilter();
     const order = await this.prisma.client.workshopOrder.findFirst({
-      where: { id: workshopOrderId, tenant_id: tenantId },
+      where: { id: workshopOrderId, tenant_id: tenantId, ...siteFilter },
       select: {
         id: true,
         order_number: true,
@@ -243,6 +247,16 @@ export class WorkshopPdfService {
       contentLength: pdf.contentLength,
       stream: pdf.stream,
     };
+  }
+
+  private async resolveAuthorizedSiteFilter(): Promise<{
+    site_id: { in: string[] };
+  }> {
+    if (!this.siteContext) {
+      throw new NotFoundException('Workshop order not found');
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    return { site_id: { in: authorizedSiteIds } };
   }
 
   private buildPdfCacheContext(

@@ -15,8 +15,9 @@ export class TurnstileVerifier {
     >,
     input: TurnstileVerifyInput,
   ): Promise<boolean> {
+    const isProduction = process.env.NODE_ENV === 'production';
     if (!config.turnstileEnabled) {
-      return true;
+      return !isProduction;
     }
 
     const secret = config.turnstileSecret?.trim();

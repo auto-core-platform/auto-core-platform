@@ -1,6 +1,7 @@
 import {
   Headers,
   UseGuards,
+  UseInterceptors,
   Body,
   Controller,
   Delete,
@@ -22,6 +23,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import {
   AddWorkshopNoticeTaskDto,
@@ -149,6 +151,7 @@ export class WorkshopOrderTasksController {
   }
 
   @Post('orders/:id/tasks/:taskId/lines/from-catalog')
+  @UseInterceptors(PurchasePriceInterceptor)
   @ApiOperation({
     operationId: 'WorkshopController_addTaskLineFromCatalog',
   })

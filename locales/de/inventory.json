@@ -116,6 +116,7 @@
     "loadMoreFailed": "Weitere Buchungen konnten nicht geladen werden.",
     "retryLoadMore": "Erneut versuchen",
     "noLedgerActivity": "Noch keine Buchungen im Bestandsbuch.",
+    "saleReturn": "Rückgabe (Verkauf)",
     "reverseAction": "Gegenbuchung",
     "reverseInOrder": "In Bestellung stornieren",
     "reversedBadge": "Storniert",

@@ -98,6 +98,7 @@ export async function regenerateTenantInvoiceDraft(
   recallBillingConfirmed?: boolean,
 ) {
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
+  const authorizedSiteIds = await deps.siteContext.listAuthorizedSiteIds();
   return runInvoiceTenantTransaction(
     deps.prisma,
     deps.tenantContext,
@@ -105,6 +106,7 @@ export async function regenerateTenantInvoiceDraft(
       executeRegenerateDraftInvoice(transactionClient, {
         tenantId: scopedTenantId,
         invoiceId: targetInvoiceId,
+        authorizedSiteIds,
         recallBillingConfirmed,
       }),
   );

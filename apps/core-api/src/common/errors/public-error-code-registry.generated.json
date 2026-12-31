@@ -132,6 +132,10 @@
       "public": false,
       "params": []
     },
+    "ALL_SITES_ACCESS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ALREADY_IMPORTED": {
       "public": true,
       "params": []
@@ -6173,6 +6177,24 @@
       "params": []
     },
     "RRP_MISSING_FOR_MARGIN_RULE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_NOT_RETURNABLE": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "SALES_DELIVERY_RETURN_EXCEEDED": {
+      "public": true,
+      "params": [
+        "remaining"
+      ]
+    },
+    "SALES_DELIVERY_RETURN_LOCATION_REQUIRED": {
       "public": true,
       "params": []
     },

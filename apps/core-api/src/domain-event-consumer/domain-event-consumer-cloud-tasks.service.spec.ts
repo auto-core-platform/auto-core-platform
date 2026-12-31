@@ -106,6 +106,7 @@ describe('DomainEventConsumerCloudTasksService', () => {
 
   it('creates a signed wake-up with worker url and tenant header', async () => {
     const { service, client } = createService();
+    const calledAt = Math.floor(Date.now() / 1000);
 
     await service.enqueueWakeUp({
       tenantId: 'tenant-1',
@@ -128,10 +129,16 @@ describe('DomainEventConsumerCloudTasksService', () => {
     expect(task.httpRequest.headers).toMatchObject({
       'x-tenant-id': 'tenant-1',
     });
-    expect(JSON.parse(task.httpRequest.body.toString())).toEqual(
+    const body = JSON.parse(task.httpRequest.body.toString()) as {
+      iat: number;
+    };
+    // The window starts at the planned start, 30 s after the call.
+    expect(body.iat).toBeGreaterThanOrEqual(calledAt + 30);
+    expect(body).toEqual(
       signDomainEventConsumerTaskPayload(
         { tenantId: 'tenant-1', consumerKey: CONSUMER_KEY },
         'worker-secret-test',
+        body.iat * 1000,
       ),
     );
   });

@@ -398,6 +398,14 @@ describe('workshop-pick-allocation.helpers', () => {
           }),
         }),
       );
+      // AUT-4534: a bin can be filled only by a counter return.
+      const [query] = mockPrisma.inventoryTransaction.findMany.mock.calls[0];
+      expect(query.where.OR).toContainEqual({
+        item_id: 'item-1',
+        location_id: 'loc-1',
+        type: TransactionType.SALE_ISSUE,
+        quantity: { gt: 0 },
+      });
     });
   });
 

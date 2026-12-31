@@ -9,11 +9,15 @@ export interface BookedDeliveryNote {
   bookedBy: string | null;
 }
 
-const PERSON_SELECT = {
-  firstName: true,
-  lastName: true,
-  employees: { select: { tenant_id: true, name: true } },
-} as const;
+const personSelect = (tenantId: string) =>
+  ({
+    firstName: true,
+    lastName: true,
+    employees: {
+      where: { tenant_id: tenantId },
+      select: { tenant_id: true, name: true },
+    },
+  }) as const;
 
 /** `insensitive` compares with ILIKE, where `_` and `%` are wildcards: the rows are compared again here. */
 const CANDIDATES = 50;
@@ -64,7 +68,7 @@ async function findManualReceipt(
       reference_id: true,
       quantity: true,
       createdAt: true,
-      created_by: { select: PERSON_SELECT },
+      created_by: { select: personSelect(scope.tenantId) },
     },
   });
   const row = rows.find((r) => sameNumber(r.reference_id, scope.reference));
@@ -95,7 +99,7 @@ async function findOrderReceipt(
     select: {
       delivery_note_number: true,
       createdAt: true,
-      received_by_user: { select: PERSON_SELECT },
+      received_by_user: { select: personSelect(tenantId) },
       lines: {
         where: itemId
           ? { purchase_order_item: { catalog_item_id: itemId } }

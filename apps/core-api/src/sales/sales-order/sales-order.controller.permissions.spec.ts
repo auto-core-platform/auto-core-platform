@@ -164,6 +164,18 @@ describe('SalesDeliveryController permissions (AUT-4530)', () => {
     method: 'POST',
     path: '/api/sales-orders/o1/hand-over',
   };
+  const RETURN_ROUTES: Route[] = [
+    {
+      handler: 'returnGoods',
+      method: 'POST',
+      path: '/api/sales-orders/o1/delivery/returns',
+    },
+    {
+      handler: 'returnBins',
+      method: 'GET',
+      path: '/api/sales-orders/o1/delivery/return-bins',
+    },
+  ];
 
   it.each(['OWNER', 'ADMIN', 'SALES'])(
     'allows %s to hand an order over',
@@ -180,6 +192,26 @@ describe('SalesDeliveryController permissions (AUT-4530)', () => {
       await expect(
         canActivate(role, HAND_OVER, SalesDeliveryController),
       ).rejects.toThrow(ForbiddenException);
+    },
+  );
+
+  describe.each(RETURN_ROUTES.map((route) => [route.handler, route] as const))(
+    '%s (AUT-4534)',
+    (_name, route) => {
+      it.each(['OWNER', 'ADMIN', 'SALES'])('allows %s', async (role) => {
+        await expect(
+          canActivate(role, route, SalesDeliveryController),
+        ).resolves.toBe(true);
+      });
+
+      it.each(['ACCOUNTING', 'TECH', 'DEMO'])(
+        'denies %s with 403',
+        async (role) => {
+          await expect(
+            canActivate(role, route, SalesDeliveryController),
+          ).rejects.toThrow(ForbiddenException);
+        },
+      );
     },
   );
 });

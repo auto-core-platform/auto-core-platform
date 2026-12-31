@@ -375,13 +375,13 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'site',
   ),
   'CashMovementController.safeToBank': op(
-    'cash_register.transfer.record',
-    CASHIERS,
+    'cash_register.safe.manage',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'CashMovementController.countSafe': op(
-    'cash_register.transfer.record',
-    CASHIERS,
+    'cash_register.safe.manage',
+    ADMINS_ACCOUNTING,
     'site',
   ),
   'CashMovementController.voucher': op(

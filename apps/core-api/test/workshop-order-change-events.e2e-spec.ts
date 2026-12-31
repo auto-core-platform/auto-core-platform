@@ -10,7 +10,7 @@ import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
-  createMemberBearer,
+  createSiteMemberBearer,
   createTestAuthToken,
   createTenantAwarePrisma,
   createTestTenant,
@@ -56,11 +56,12 @@ describe('Workshop order change events (e2e, AUT-1159)', () => {
     tenant = await createTestTenant(prisma, 'order-change-events');
     tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    owner = await createMemberBearer(
+    owner = await createSiteMemberBearer(
       prisma,
       app.get(AuthService),
       tenant,
       'OWNER',
+      siteId,
     );
     staff = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
     await prisma.tenant.update({

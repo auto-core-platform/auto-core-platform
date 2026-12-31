@@ -7,6 +7,8 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -98,11 +100,13 @@ describe('Bank statement import history (e2e)', () => {
     tenantBId = tenantB.tenantId;
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
     prismaB = createTenantAwarePrisma(basePrisma, tenantBId);
-    ownerHeaderA = await createMemberBearer(
+    const siteAId = await resolveTestMainSiteId(basePrisma, tenantAId);
+    ownerHeaderA = await createSiteMemberBearer(
       basePrisma,
       authService,
       tenantA,
       'OWNER',
+      siteAId,
     );
     salesHeaderA = await createMemberBearer(
       basePrisma,
@@ -110,11 +114,12 @@ describe('Bank statement import history (e2e)', () => {
       tenantA,
       'SALES',
     );
-    accountingHeaderA = await createMemberBearer(
+    accountingHeaderA = await createSiteMemberBearer(
       basePrisma,
       authService,
       tenantA,
       'ACCOUNTING',
+      siteAId,
     );
     techHeaderA = await createMemberBearer(
       basePrisma,

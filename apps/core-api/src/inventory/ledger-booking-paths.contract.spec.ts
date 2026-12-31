@@ -199,6 +199,7 @@ const PATHS: ReadonlyArray<[string, BookingPath]> = [
     viaLedger(TransactionType.WORKSHOP_CONSUMPTION),
   ],
   ['mechanic handover', viaLedger(TransactionType.TRANSFER_OUT)],
+  ['counter return before billing', viaLedger(TransactionType.SALE_ISSUE)],
   ['opening-stock import', viaLedger(TransactionType.INITIAL_BALANCE)],
   [
     'MCP reserve_part (ATP reserve)',

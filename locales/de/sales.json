@@ -417,7 +417,8 @@
         "done": "Auftrag storniert",
         "hasInvoice": "Auftrag hat bereits eine Rechnung und kann nicht storniert werden.",
         "linesUnsaved": "Positionen nicht gespeichert – zuerst korrigieren.",
-        "cardTitle": "Stornogrund"
+        "cardTitle": "Stornogrund",
+        "fullyReturned": "vollständig zurückgegeben"
       },
       "handOver": {
         "action": "Übergeben",
@@ -441,7 +442,36 @@
       "deliveryCard": {
         "title": "Lieferschein",
         "date": "Geliefert am {{date}}",
-        "pickedUpBy": "Abgeholt von {{name}}"
+        "pickedUpBy": "Abgeholt von {{name}}",
+        "openNet": "Offen netto {{amount}}",
+        "openGross": "Offen brutto {{amount}}",
+        "returns": "Rückgaben",
+        "returnRow": "{{date}} · {{quantity}} · {{part}}"
+      },
+      "deliveryReturn": {
+        "action": "Rückgabe",
+        "title": "Rückgabe zu {{number}}",
+        "hintLabel": "Folgen der Rückgabe",
+        "effect": "Die Ware kommt zum ursprünglichen Einstandspreis ins Lager zurück, der offene Betrag sinkt. Ist alles zurück, wird der Auftrag storniert.",
+        "line": "Position",
+        "quantity": "Menge",
+        "bin": "Lagerplatz",
+        "reason": "Grund",
+        "lineOption": "{{part}} · {{open}} offen",
+        "alreadyReturned": "Schon zurückgegeben: {{quantity}}",
+        "binPlaceholder": "Lagerplatz wählen",
+        "binRequired": "Lagerplatz wählen",
+        "reasonRequired": "Grund angeben",
+        "maxOpen": "Höchstens {{max}} offen",
+        "binsFailed": "Lagerplätze nicht ladbar",
+        "cancelsOrder": "Damit ist alles zurück: Der Auftrag wird storniert.",
+        "changed": "Die offene Menge hat sich geändert. Bitte prüfen.",
+        "unclear": "Keine Antwort erhalten. Die Rückgabe ist vielleicht schon gebucht. Erneut senden bucht sie nicht doppelt.",
+        "alreadyBooked": "Die vorige Rückgabe ist bereits gebucht.",
+        "back": "Abbrechen",
+        "submit": "Rückgabe buchen",
+        "resend": "Erneut senden",
+        "done": "Rückgabe gebucht"
       },
       "releasePicks": "Kommissionierung zurücksetzen",
       "releasePicksTitle": "Kommissionierung zurücksetzen?",
@@ -547,7 +577,7 @@
       },
       "lockedDraftTitle": "Rechnungsentwurf vorhanden",
       "lockedDraftHint": "Solange der Rechnungsentwurf besteht, sind die Positionen hier gesperrt.",
-      "lockedDeliveredHint": "Der Auftrag ist übergeben. Positionen sind nicht mehr änderbar, die Notizen schon.",
+      "lockedDeliveredHint": "Der Auftrag ist übergeben. Positionen sind nicht mehr änderbar, die Notizen schon. Zurückgegebene Ware beim Lieferschein buchen.",
       "checkout": {
         "action": "Kassieren",
         "reason": {

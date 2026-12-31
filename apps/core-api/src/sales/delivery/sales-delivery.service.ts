@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -7,7 +6,6 @@ import {
 import { AuditService } from '../../audit/audit.service.js';
 import { runWithTransactionRetry } from '../../common/prisma/run-with-transaction-retry.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
-import { parseIdempotencyKey } from '../../customer/customer-create-idempotency.service.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { InventoryValuationService } from '../../inventory/inventory-valuation.service.js';
 import { StockMoveService } from '../../inventory/stock-move.service.js';
@@ -20,20 +18,11 @@ import {
   handOverSalesOrder,
   type HandoverRequest,
 } from './sales-delivery-handover.js';
+import { requireIdempotencyKey } from './sales-delivery-idempotency.js';
 import {
   SALES_DELIVERY_SELECT,
   toSalesDeliveryResponse,
 } from './sales-delivery-response.js';
-
-function requireIdempotencyKey(rawKey: string | undefined): string {
-  if (!rawKey?.trim()) {
-    throw new BadRequestException({
-      code: 'IDEMPOTENCY_KEY_REQUIRED',
-      message: 'Idempotency-Key header is required.',
-    });
-  }
-  return parseIdempotencyKey(rawKey);
-}
 
 /** AUT-4530: counter handover with a delivery note; the collective invoice bills it later. */
 @Injectable()

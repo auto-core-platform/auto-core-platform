@@ -63,8 +63,8 @@ import {
   loadStagingContextForLines,
 } from './inventory-count-staging.helpers.js';
 import {
-  INVENTORY_COUNT_ACTOR_INCLUDE,
-  INVENTORY_COUNT_INCLUDE,
+  inventoryCountActorInclude,
+  inventoryCountInclude,
   lineCostKey,
   serializeInventoryCount,
   type InventoryCountWithLines,
@@ -124,7 +124,7 @@ export class InventoryCountService {
     const counts = await this.prisma.inventoryCount.findMany({
       where: { tenant_id: tenantId, site_id: siteId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: INVENTORY_COUNT_ACTOR_INCLUDE,
+      include: inventoryCountActorInclude(tenantId),
       take: 200,
     });
     const progress = await loadLineProgress(
@@ -520,7 +520,7 @@ export class InventoryCountService {
   ): Promise<InventoryCountResponseDto> {
     const count = await client.inventoryCount.findFirst({
       where: { id, tenant_id: access.tenantId, site_id: access.siteId },
-      include: INVENTORY_COUNT_INCLUDE,
+      include: inventoryCountInclude(access.tenantId),
     });
     if (!count) {
       throw new NotFoundException(`Inventory count ${id} not found`);

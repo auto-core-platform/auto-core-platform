@@ -39,7 +39,11 @@ export class BankFollowUpService {
       if (!settings?.bank_reconciliation_enabled) throw new NotFoundException();
       const access = await loadBankAccess(tx, this.tenantContext, tenantId);
       const transfer = await tx.bankTransaction.findFirst({
-        where: { tenant_id: tenantId, id },
+        where: {
+          tenant_id: tenantId,
+          id,
+          legal_entity_id: { in: access.legalEntityIds },
+        },
         select: { id: true },
       });
       if (!transfer) throw new NotFoundException();
@@ -47,7 +51,12 @@ export class BankFollowUpService {
       const handledAt = new Date();
       const trimmed = note.trim();
       const updated = await tx.bankTransaction.updateMany({
-        where: { id, tenant_id: tenantId, ...BANK_FOLLOW_UP_WHERE },
+        where: {
+          id,
+          tenant_id: tenantId,
+          legal_entity_id: { in: access.legalEntityIds },
+          ...BANK_FOLLOW_UP_WHERE,
+        },
         data: {
           accounting_handled_at: handledAt,
           accounting_handled_by: access.userId,

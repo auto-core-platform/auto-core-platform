@@ -5,6 +5,8 @@ import { createGlobalValidationPipe } from '../../src/common/index.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -33,7 +35,13 @@ export async function startBankApp(slug: string) {
     fixture,
     tenantId,
     admin: `Bearer ${createTestAuthToken(auth, tenant)}`,
-    accounting: await createMemberBearer(base, auth, tenant, 'ACCOUNTING'),
+    accounting: await createSiteMemberBearer(
+      base,
+      auth,
+      tenant,
+      'ACCOUNTING',
+      await resolveTestMainSiteId(base, tenant.tenantId),
+    ),
     sales: await createMemberBearer(base, auth, tenant, 'SALES'),
   };
 }

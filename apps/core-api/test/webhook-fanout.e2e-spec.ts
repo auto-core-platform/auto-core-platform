@@ -25,6 +25,7 @@ import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -139,14 +140,25 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
     otherTenant = await createTestTenant(prisma, 'webhook-fanout-other');
     tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    owner = await createMemberBearer(prisma, authService, tenant, 'OWNER');
+    const otherSiteId = await resolveTestMainSiteId(
+      prisma,
+      otherTenant.tenantId,
+    );
+    owner = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenant,
+      'OWNER',
+      siteId,
+    );
     tech = await createMemberBearer(prisma, authService, tenant, 'TECH');
     sales = await createMemberBearer(prisma, authService, tenant, 'SALES');
-    otherOwner = await createMemberBearer(
+    otherOwner = await createSiteMemberBearer(
       prisma,
       authService,
       otherTenant,
       'OWNER',
+      otherSiteId,
     );
     admin = `Bearer ${createTestAuthToken(authService, tenant, { role: 'ADMIN' })}`;
     await setFlag(true);

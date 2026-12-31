@@ -9,6 +9,10 @@ import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../../finance/receivables/invoice-balance.js';
+import {
+  OPEN_DELIVERY_LINE_SELECT,
+  openTotals,
+} from '../../sales/delivery/sales-delivery-open.js';
 import { salesOrderTotals } from '../../sales/helpers/sales-order-invoice.helpers.js';
 import {
   buildWorkshopEstimateLines,
@@ -87,17 +91,22 @@ async function openSalesOrders(
       ],
     },
     select: {
+      status: true,
       items: true,
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
+      delivery: { select: { lines: { select: OPEN_DELIVERY_LINE_SELECT } } },
     },
   });
   return orders.reduce(
     (sum, order) =>
       sum.plus(
-        salesOrderTotals(
-          order.items,
-          order.loaner_fee_booking?.fee_unit_price_cents,
-        ).totalGross,
+        // Goods returned before billing are no longer owed (AUT-4534).
+        order.status === SalesOrderStatus.DELIVERED && order.delivery
+          ? openTotals(order.delivery.lines).gross
+          : salesOrderTotals(
+              order.items,
+              order.loaner_fee_booking?.fee_unit_price_cents,
+            ).totalGross,
       ),
     new Prisma.Decimal(0),
   );

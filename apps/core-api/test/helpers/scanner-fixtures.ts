@@ -13,6 +13,7 @@ import { resolveApiKeyPepper } from '../../src/public-api/api-keys/api-key-peppe
 import {
   createTenantAwarePrisma,
   type TestTenantResult,
+  withoutTenantContext,
 } from '../tenant-test-utils.js';
 
 const SOAP_URL = '/api/integrations/autoscan/soap';
@@ -107,7 +108,7 @@ export async function linkScannerUser(
 ): Promise<string> {
   const tp = createTenantAwarePrisma(prisma, tenant.tenantId);
   const scannerUserId = randomUUID();
-  const user = await prisma.user.create({
+  const user = await withoutTenantContext(prisma).user.create({
     data: {
       firebaseUid: `e2e-scanner-${scannerUserId}`,
       email: `scanner-${scannerUserId}@example.com`,

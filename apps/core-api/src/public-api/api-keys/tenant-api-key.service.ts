@@ -155,6 +155,7 @@ export class TenantApiKeyService {
       access,
       dto.scopes,
     );
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
 
     const pepper = requirePepper();
     const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);
@@ -235,6 +236,7 @@ export class TenantApiKeyService {
       access,
       existing.scopes,
     );
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
 
     const pepper = requirePepper();
     const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);
@@ -460,6 +462,39 @@ export class TenantApiKeyService {
     }
 
     return { tenantId, actorUserId: actor.id, access };
+  }
+}
+
+/**
+ * Ensures the caller holds active site memberships for every active site of the tenant (S18).
+ * Required before minting/renewing tenant-wide API keys or managing tenant-wide webhooks.
+ */
+export async function assertHoldsEveryActiveSite(
+  prisma: Pick<PrismaService, 'site' | 'siteMembership'>,
+  tenantId: string,
+  actorUserId: string,
+): Promise<void> {
+  const [sites, memberships] = await Promise.all([
+    prisma.site.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      select: { id: true },
+    }),
+    prisma.siteMembership.findMany({
+      where: {
+        tenant_id: tenantId,
+        user_id: actorUserId,
+        is_active: true,
+        tenantMember: { is_active: true },
+      },
+      select: { site_id: true },
+    }),
+  ]);
+  const memberSiteIds = new Set(memberships.map((m) => m.site_id));
+  if (!sites.every((site) => memberSiteIds.has(site.id))) {
+    throw new ForbiddenException({
+      code: 'ALL_SITES_ACCESS_REQUIRED',
+      message: 'Active access to every site of the tenant is required.',
+    });
   }
 }
 

@@ -338,6 +338,19 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['fiscal_lock', 'business_state'],
   ),
+  // AUT-4534: return before billing.
+  'SalesDeliveryController.returnGoods': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
+  'SalesDeliveryController.returnBins': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
   // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
   'SalesOrderCheckoutController.checkout': op(
     'sales.order.invoice',

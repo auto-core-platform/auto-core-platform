@@ -259,7 +259,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrdersController.cancelOrder': op(
     'workshop.order.update',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
   ),
@@ -289,7 +289,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'WorkshopOrdersController.abortOrder': op(
     'workshop.order.update',
-    BACK_OFFICE_DEMO,
+    BACK_OFFICE,
     'site',
     ['document_site', 'business_state'],
   ),

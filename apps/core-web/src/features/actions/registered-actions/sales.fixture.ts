@@ -30,6 +30,7 @@ import {
 } from '../page-control-actions'
 import {
   createSalesOrderCheckoutAction,
+  createSalesOrderDeliveryReturnAction,
   createSalesOrderHandOverAction,
   createSalesOrderLinePickAction,
   createSalesOrderLineReleasePicksAction,
@@ -55,6 +56,7 @@ export const registeredSalesActions = () => [
   ...Object.values(createInvoiceListActions(t)),
   createSalesOrderBillToAction(t),
   createSalesOrderCheckoutAction(t),
+  createSalesOrderDeliveryReturnAction(t),
   createSalesOrderFinishAction(t),
   createSalesOrderHandOverAction(t),
   createSalesOrderLinePickAction(t),

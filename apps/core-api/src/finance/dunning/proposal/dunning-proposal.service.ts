@@ -8,7 +8,10 @@ import {
 } from '../../receivables/invoice-balance.js';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
 import { loadCustomerLabels } from '../../receivables/receivables-items.js';
-import { loadMemberSiteIds } from '../../receivables/member-site-ids.js';
+import {
+  loadMemberSiteIds,
+  loadMemberSiteScope,
+} from '../../receivables/member-site-ids.js';
 import {
   evaluateInvoices,
   groupNotices,
@@ -43,16 +46,19 @@ export class DunningProposalService {
     now: Date = new Date(),
   ): Promise<DunningProposalDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const { siteIds, legalEntityIds } = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    if (!legalEntityIds.includes(query.legalEntityId)) {
+      throw new NotFoundException();
+    }
     const legalEntity = await this.prisma.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: query.legalEntityId },
       select: { id: true },
     });
     if (!legalEntity) throw new NotFoundException();
-    const siteIds = await loadMemberSiteIds(
-      this.prisma,
-      this.tenantContext,
-      tenantId,
-    );
 
     const today = viennaToday(now);
     const ctx = await loadDunningContext(this.prisma, tenantId, today);
@@ -81,7 +87,7 @@ export class DunningProposalService {
     const customerIds = notices.map((notice) => notice.customerId);
     const [labels, credit] = await Promise.all([
       loadCustomerLabels(this.prisma, tenantId, customerIds),
-      this.customersWithCredit(tenantId, siteIds, customerIds),
+      this.customersWithCredit(tenantId, siteIds, customerIds, legalEntity.id),
     ]);
     return {
       ...base,
@@ -170,11 +176,13 @@ export class DunningProposalService {
     tenantId: string,
     siteIds: readonly string[],
     customerIds: readonly string[],
+    legalEntityId: string,
   ): Promise<Set<string>> {
     if (customerIds.length === 0) return new Set();
     const invoices = await this.prisma.invoice.findMany({
       where: {
         tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
         site_id: { in: [...siteIds] },
         customer_id: { in: [...customerIds] },
         status: { in: [...OPEN_CAPABLE, InvoiceStatus.PAID] },

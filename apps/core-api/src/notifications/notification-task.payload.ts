@@ -1,23 +1,34 @@
 import { UnauthorizedException } from '@nestjs/common';
 import * as crypto from 'node:crypto';
+import {
+  isValidTaskHmacWindow,
+  issueTaskHmacWindow,
+  type TaskHmacWindow,
+} from '../common/services/task-hmac-window.js';
 
 export interface NotificationTaskClaims {
   outboxId: string;
   tenantId: string;
 }
 
-export type SignedNotificationTaskPayload = NotificationTaskClaims & {
-  signature: string;
-};
+export type SignedNotificationTaskPayload = NotificationTaskClaims &
+  TaskHmacWindow & {
+    signature: string;
+  };
 
 /** Prefix keeps a signature for one task kind from being replayed as another. */
 const CONTEXT = 'notification-outbox';
 
-function canonicalString(claims: NotificationTaskClaims): string {
-  return `${CONTEXT}:${claims.outboxId}:${claims.tenantId}`;
+function canonicalString(
+  claims: NotificationTaskClaims & TaskHmacWindow,
+): string {
+  return `${CONTEXT}:${claims.outboxId}:${claims.tenantId}:${claims.iat}:${claims.exp}`;
 }
 
-function hmacHex(claims: NotificationTaskClaims, secret: string): string {
+function hmacHex(
+  claims: NotificationTaskClaims & TaskHmacWindow,
+  secret: string,
+): string {
   return crypto
     .createHmac('sha256', secret)
     .update(canonicalString(claims))
@@ -37,13 +48,16 @@ function signaturesMatch(expectedHex: string, providedHex: string): boolean {
 export function signNotificationTaskPayload(
   claims: NotificationTaskClaims,
   secret: string,
+  nowMs: number = Date.now(),
 ): SignedNotificationTaskPayload {
-  return { ...claims, signature: hmacHex(claims, secret) };
+  const full = { ...claims, ...issueTaskHmacWindow(nowMs) };
+  return { ...full, signature: hmacHex(full, secret) };
 }
 
 export function verifyNotificationTaskPayload(
   payload: unknown,
   secret: string,
+  nowMs: number = Date.now(),
 ): NotificationTaskClaims {
   if (!payload || typeof payload !== 'object') {
     throw new UnauthorizedException('Invalid notification task payload');
@@ -54,7 +68,8 @@ export function verifyNotificationTaskPayload(
   if (
     !isNonEmpty(record.outboxId) ||
     !isNonEmpty(record.tenantId) ||
-    !isNonEmpty(record.signature)
+    !isNonEmpty(record.signature) ||
+    !isValidTaskHmacWindow(record.iat, record.exp, nowMs)
   ) {
     throw new UnauthorizedException('Invalid notification task payload');
   }
@@ -62,7 +77,15 @@ export function verifyNotificationTaskPayload(
     outboxId: record.outboxId,
     tenantId: record.tenantId,
   };
-  if (!signaturesMatch(hmacHex(claims, secret), record.signature)) {
+  if (
+    !signaturesMatch(
+      hmacHex(
+        { ...claims, iat: record.iat as number, exp: record.exp as number },
+        secret,
+      ),
+      record.signature,
+    )
+  ) {
     throw new UnauthorizedException('Invalid notification task signature');
   }
   return claims;

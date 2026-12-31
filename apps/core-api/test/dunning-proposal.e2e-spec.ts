@@ -26,6 +26,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
   createMemberBearer,
+  resolveTestMainSiteId,
   createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
@@ -160,11 +161,12 @@ describe('Dunning proposal (e2e)', () => {
       })
     ).id;
     admin = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
-    accounting = await createMemberBearer(
+    accounting = await createSiteMemberBearer(
       base,
       app.get(AuthService),
       tenant,
       'ACCOUNTING',
+      await resolveTestMainSiteId(base, tenant.tenantId),
     );
     sales = await createMemberBearer(
       base,
@@ -561,8 +563,8 @@ describe('Dunning proposal (e2e)', () => {
       where: { tenant_id: tenantId, site_id: fixture.site.id },
       data: { is_active: false },
     });
-    const none = (await propose({}, viennaAdmin).expect(200)).body as Proposal;
-    expect(none.notices).toEqual([]);
+    // Without a site of the company the company itself is unknown to the caller.
+    await propose({}, viennaAdmin).expect(404);
     await prisma.siteMembership.updateMany({
       where: { tenant_id: tenantId, site_id: fixture.site.id },
       data: { is_active: true },
@@ -581,19 +583,6 @@ describe('Dunning proposal (e2e)', () => {
         .set('Authorization', auth);
     const read = async (auth: string) =>
       (await dueSummary(auth).expect(200)).body as DueSummary;
-
-    beforeAll(async () => {
-      const member = await prisma.tenantMember.findFirstOrThrow({
-        where: { tenant_id: tenantId, role: 'ACCOUNTING' },
-      });
-      await prisma.siteMembership.create({
-        data: {
-          tenant_id: tenantId,
-          user_id: member.user_id,
-          site_id: fixture.site.id,
-        },
-      });
-    });
 
     it('answers 200 for ACCOUNTING, 403 for SALES and 404 when the flag is off', async () => {
       await dueSummary(accounting).expect(200);

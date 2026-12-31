@@ -111,6 +111,15 @@ describe('stock.cost.read (AUT-3137)', () => {
     expect(projected).toEqual({ data: [{ price, createdAt }] });
   });
 
+  it.each(['last_cost', 'last_cost_at', 'suggestedUnitCost'])(
+    'removes %s from a supplier article or order hint (S10)',
+    (key) => {
+      expect(omitPurchasePrices([{ id: 'a', [key]: '12.50' }])).toEqual([
+        { id: 'a' },
+      ]);
+    },
+  );
+
   it.each([
     ['SALES', { price: 74.9 }],
     ['ADMIN', { price: 74.9, cost_price: 33.5 }],

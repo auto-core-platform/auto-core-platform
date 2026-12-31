@@ -169,6 +169,20 @@ describe('SalesOrderNotices: one line (AUT-4741)', () => {
     expect(notice).toHaveTextContent('02.10.2026')
   })
 
+  it('says in the UI language that a cancelled order came back completely (AUT-4534)', () => {
+    show(
+      order({
+        status: 'CANCELLED',
+        cancel_reason: 'stored reason',
+        cancelled_at: '2026-10-02T10:00:00.000Z',
+        delivery: { id: 'd-1', delivery_number: 'LS-2026-000001' },
+      }),
+    )
+    const notice = screen.getByTestId('sales-order-cancelled-card')
+    expect(notice).toHaveTextContent(`${deSales.orders.detail.cancel.fullyReturned} · 02.10.2026`)
+    expect(notice).not.toHaveTextContent('stored reason')
+  })
+
   it('shows the most serious notice and opens the others with "+n"', () => {
     const payer = { id: 'cust-2', type: 'COMPANY', company_name: 'Leitner Bau GmbH', block_level: 'INVOICING', block_reason: 'Mahnstufe 3' }
     show(order({ customer: { id: 'cust-1', block_level: 'ALL', block_reason: 'Offene Rechnungen' }, bill_to_customer: payer }))

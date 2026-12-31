@@ -7,6 +7,8 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
+  resolveTestMainSiteId,
   createTenantAwarePrisma,
   createTestTenant,
   runWithTenantContext,
@@ -95,16 +97,25 @@ describe('Bank Reconciliation search and summary (e2e)', () => {
     );
     tenantAId = tenantA.tenantId;
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
-    [ownerA, salesA] = await Promise.all(
-      (['OWNER', 'SALES'] as const).map((role) =>
-        createMemberBearer(basePrisma, authService, tenantA, role),
-      ),
+    ownerA = await createSiteMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'OWNER',
+      await resolveTestMainSiteId(basePrisma, tenantAId),
     );
-    ownerB = await createMemberBearer(
+    salesA = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenantA,
+      'SALES',
+    );
+    ownerB = await createSiteMemberBearer(
       basePrisma,
       authService,
       tenantB,
       'OWNER',
+      await resolveTestMainSiteId(basePrisma, tenantB.tenantId),
     );
 
     await runWithTenantContext(tenantAId, async () => {

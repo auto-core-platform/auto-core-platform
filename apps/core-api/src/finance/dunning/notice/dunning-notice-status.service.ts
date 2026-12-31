@@ -13,6 +13,7 @@ import { AuditService } from '../../../audit/audit.service.js';
 import { TenantContextService } from '../../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { lockFinanceSettings } from '../../fiscal-lock.helpers.js';
+import { loadMemberSiteScope } from '../../receivables/member-site-ids.js';
 import type {
   DunningNoticeHistoryQueryDto,
   DunningNoticeRecordDto,
@@ -41,17 +42,26 @@ export class DunningNoticeStatusService {
     query: DunningNoticeHistoryQueryDto,
   ): Promise<DunningNoticeRecordDto[]> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberScope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     const rows = await this.prisma.dunningNotice.findMany({
       where: {
         tenant_id: tenantId,
+        legal_entity_id: { in: memberScope.legalEntityIds },
         customer_id: query.customerId,
-        ...(query.invoiceId
-          ? {
-              positions: {
+        positions: {
+          every: {
+            invoice: { site_id: { in: memberScope.siteIds } },
+          },
+          ...(query.invoiceId
+            ? {
                 some: { tenant_id: tenantId, invoice_id: query.invoiceId },
-              },
-            }
-          : {}),
+              }
+            : {}),
+        },
       },
       orderBy: [{ createdAt: 'desc' }, { notice_number: 'desc' }],
       take: HISTORY_LIMIT,
@@ -101,13 +111,36 @@ export class DunningNoticeStatusService {
     reason: string,
   ): Promise<DunningNoticeRecordDto[]> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberScope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     return this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
       const approval = await tx.dunningApproval.findFirst({
         where: { tenant_id: tenantId, id: approvalId },
-        include: { notices: { orderBy: { notice_number: 'asc' } } },
+        include: {
+          notices: {
+            orderBy: { notice_number: 'asc' },
+            include: {
+              positions: {
+                select: { invoice: { select: { site_id: true } } },
+              },
+            },
+          },
+        },
       });
       if (!approval) throw new NotFoundException();
+      const unauthorized = approval.notices.some(
+        (notice) =>
+          !memberScope.legalEntityIds.includes(notice.legal_entity_id) ||
+          notice.positions.some(
+            (position) =>
+              !memberScope.siteIds.includes(position.invoice.site_id ?? ''),
+          ),
+      );
+      if (unauthorized) throw new NotFoundException();
       const open = approval.notices.filter((notice) => !notice.cancelled_at);
       if (open.some((notice) => notice.sent_at)) {
         throw new ConflictException({
@@ -150,11 +183,23 @@ export class DunningNoticeStatusService {
     apply: (scope: Scope, notice: DunningNotice) => Promise<DunningNotice>,
   ): Promise<DunningNoticeRecordDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const memberScope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
     return this.prisma.$transaction(async (tx) => {
       // Same lock as the approval: levels cannot change under a running run.
       await lockFinanceSettings(tx, tenantId);
       const notice = await tx.dunningNotice.findFirst({
-        where: { tenant_id: tenantId, id },
+        where: {
+          tenant_id: tenantId,
+          id,
+          legal_entity_id: { in: memberScope.legalEntityIds },
+          positions: {
+            every: { invoice: { site_id: { in: memberScope.siteIds } } },
+          },
+        },
       });
       if (!notice) throw new NotFoundException();
       if (notice.cancelled_at) {

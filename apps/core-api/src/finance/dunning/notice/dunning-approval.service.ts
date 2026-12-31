@@ -23,6 +23,7 @@ import {
 } from '../../../invoices/invoice-snapshot-v2.helpers.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import { lockFinanceSettings } from '../../fiscal-lock.helpers.js';
+import { loadMemberSiteScope } from '../../receivables/member-site-ids.js';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
 import {
   evaluateInvoices,
@@ -53,6 +54,7 @@ type ApprovalRun = {
   tx: Prisma.TransactionClient;
   tenantId: string;
   legalEntityId: string;
+  siteIds: readonly string[];
 };
 
 @Injectable()
@@ -81,6 +83,14 @@ export class DunningApprovalService {
     const key = parseIdempotencyKey(rawKey);
     const requestHash = hashIdempotencyBody(dto);
     const tenantId = await this.tenantContext.getTenantId();
+    const scope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    if (!scope.legalEntityIds.includes(dto.legalEntityId)) {
+      throw new NotFoundException();
+    }
 
     return this.prisma.$transaction(
       async (tx) => {
@@ -88,7 +98,12 @@ export class DunningApprovalService {
         await lockFinanceSettings(tx, tenantId);
         const replay = await this.replay(tx, tenantId, key, requestHash);
         if (replay) return replay;
-        const run = { tx, tenantId, legalEntityId: dto.legalEntityId };
+        const run = {
+          tx,
+          tenantId,
+          legalEntityId: dto.legalEntityId,
+          siteIds: scope.siteIds,
+        };
         return this.create(run, dto, { key, requestHash }, viennaToday(now));
       },
       { maxWait: 10_000, timeout: 30_000 },
@@ -194,10 +209,15 @@ export class DunningApprovalService {
     dto: ApproveDunningDto,
     context: DunningContext,
   ) {
-    const { tx, tenantId, legalEntityId } = run;
+    const { tx, tenantId, legalEntityId, siteIds } = run;
     const invoiceIds = dto.positions.map((position) => position.invoiceId);
     const found = await tx.invoice.findMany({
-      where: { tenant_id: tenantId, id: { in: invoiceIds } },
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        site_id: { in: [...siteIds] },
+        id: { in: invoiceIds },
+      },
       orderBy: { id: 'asc' },
       select: { id: true },
     });
@@ -210,12 +230,14 @@ export class DunningApprovalService {
       legalEntityId,
       today: context.today,
       invoiceIds,
+      siteIds,
     };
     const candidates = await loadCandidateRows(tx, scope);
     const requested = await tx.invoice.findMany({
       where: {
         tenant_id: tenantId,
         legal_entity_id: legalEntityId,
+        site_id: { in: [...siteIds] },
         id: { in: invoiceIds },
       },
       select: { status: true, ...proposalRowSelect(tenantId) },

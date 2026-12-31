@@ -1290,12 +1290,34 @@ describe('Bank reconciliation matching (e2e)', () => {
       expect(find(scoped.body, otherEntityTx.id)).toBeUndefined();
       expect(find(scoped.body, foreign.id)).toBeUndefined();
 
-      const unscoped = await request(app.getHttpServer())
-        .get(
-          '/api/bank-reconciliation/transactions?status=UNMATCHED&includePartial=true&limit=100',
-        )
-        .set('Authorization', admin)
-        .expect(200);
+      const listAll = () =>
+        request(app.getHttpServer())
+          .get(
+            '/api/bank-reconciliation/transactions?status=UNMATCHED&includePartial=true&limit=100',
+          )
+          .set('Authorization', admin)
+          .expect(200);
+      // Without a site of the other company its payments stay hidden; with one they are listed.
+      const beforeJoin = await listAll();
+      expect(find(beforeJoin.body, ownTransfer.id)).toBeDefined();
+      expect(find(beforeJoin.body, otherEntityTx.id)).toBeUndefined();
+      const { tenant_id } = fixture.ownership;
+      const otherSite = await prisma.site.create({
+        data: {
+          tenant_id,
+          legal_entity_id: entity.id,
+          name: 'Other entity site',
+          code: 'OTHER-ENTITY',
+        },
+      });
+      const member = await prisma.tenantMember.findFirstOrThrow({
+        where: { tenant_id, role: 'ADMIN', is_active: true },
+      });
+      await prisma.siteMembership.create({
+        data: { tenant_id, user_id: member.user_id, site_id: otherSite.id },
+      });
+
+      const unscoped = await listAll();
       expect(find(unscoped.body, otherEntityTx.id)).toBeDefined();
       expect(find(unscoped.body, foreign.id)).toBeUndefined();
     });

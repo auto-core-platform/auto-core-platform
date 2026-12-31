@@ -756,7 +756,7 @@ describe('Purchase bills from supplier e-invoices (AUT-4302)', () => {
     });
   });
 
-  it('shows the bank warning on the bill, but the file only to its company', async () => {
+  it('shows the bank warning on the bill, and both bill and file only to their company', async () => {
     const vatId = nextVatId();
     const vendor = await createVendor(vatId, {
       iban: 'AT611904300234573201',
@@ -770,11 +770,9 @@ describe('Purchase bills from supplier e-invoices (AUT-4302)', () => {
     );
     expect(receipt.bankMismatch?.unknownIbans).toHaveLength(1);
     await send('get', `${ROUTE}/${receipt.id}`, otherCompanyBearer).expect(404);
-    const bill = await send(
-      'get',
-      `${BILLS}/${receipt.purchaseInvoiceId}`,
-      otherCompanyBearer,
-    ).expect(200);
+    const billPath = `${BILLS}/${receipt.purchaseInvoiceId}`;
+    await send('get', billPath, otherCompanyBearer).expect(404);
+    const bill = await send('get', billPath).expect(200);
     expect(bill.body.e_invoice.bank_mismatch.unknown_ibans).toHaveLength(1);
     expect(JSON.stringify(bill.body.e_invoice)).not.toContain('0440532013');
 

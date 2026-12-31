@@ -56,7 +56,12 @@ export class WorkshopCheckInAddendumController {
         { name: 'photos', maxCount: CHECK_IN_MAX_ADDENDUM_PHOTOS },
         { name: 'signature', maxCount: 1 },
       ],
-      { limits: { fileSize: MAX_IMAGE_BYTES } },
+      {
+        limits: {
+          files: CHECK_IN_MAX_ADDENDUM_PHOTOS + 1,
+          fileSize: Math.min(MAX_IMAGE_BYTES, 10 * 1024 * 1024),
+        },
+      },
     ),
   )
   @ApiConsumes('multipart/form-data')

@@ -110,6 +110,9 @@ describe('McpStockReadService AUT-428 stock ids', () => {
     };
     const tenantContext = {
       getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+      getAuthenticatedUser: jest
+        .fn()
+        .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
     };
     const siteContext = { getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE) };
     const service = new McpStockReadService(
@@ -604,6 +607,9 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
       } as unknown as SiteContextService,
       {
         getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'ADMIN', userId: 'u1' }),
       } as unknown as TenantContextService,
       {} as VehicleStockReportsService,
     );
@@ -619,5 +625,52 @@ describe('McpStockReadService search_parts fractional stock (AUT-2552)', () => {
     const parsed = mcpToolOutputSchemas.search_parts.safeParse(result);
     expect(parsed.error?.issues).toBeUndefined();
     expect(parsed.success).toBe(true);
+  });
+
+  it('omits purchase price fields from searchParts inventory branch when caller lacks stock.cost.read (S11)', async () => {
+    const inventoryService = {
+      findAll: jest.fn().mockResolvedValue({
+        data: [
+          {
+            id: CATALOG_ITEM,
+            sku: 'FILTER-1',
+            name: 'Oil Filter',
+            cost_price: '12.50',
+            vendor_costs: [{ vendor_id: 'v1', cost_price: '12.50' }],
+          },
+        ],
+        meta: { total: 1, page: 1, pageSize: 10 },
+      }),
+    };
+    const prisma = {
+      inventoryStock: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const permissionResolver = {
+      resolve: jest.fn().mockResolvedValue({
+        role: 'SALES',
+        permissions: new Set(['stock.read']),
+      }),
+    };
+    const service = new McpStockReadService(
+      {} as CatalogService,
+      inventoryService as unknown as InventoryService,
+      prisma as unknown as PrismaService,
+      {
+        getSiteId: jest.fn().mockResolvedValue(SITE_ACTIVE),
+      } as unknown as SiteContextService,
+      {
+        getTenantId: jest.fn().mockResolvedValue(TENANT_A),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ role: 'SALES', userId: 'u-sales' }),
+      } as unknown as TenantContextService,
+      {} as VehicleStockReportsService,
+      permissionResolver as never,
+    );
+
+    const result = await service.searchParts({ query: 'filter' });
+    if (!('data' in result)) throw new Error('expected a data result');
+    expect(result.data[0]).not.toHaveProperty('cost_price');
+    expect(result.data[0]).not.toHaveProperty('vendor_costs');
   });
 });

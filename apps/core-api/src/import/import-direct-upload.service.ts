@@ -106,6 +106,7 @@ export class ImportDirectUploadService {
       headers: {
         'x-goog-resumable': 'start',
         'Content-Type': contentType,
+        'x-goog-content-length-range': `1,${declaredBytes}`,
       },
       content_type: contentType,
       max_bytes: declaredBytes,

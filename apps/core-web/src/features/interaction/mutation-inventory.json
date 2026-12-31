@@ -1170,6 +1170,13 @@
       "serverConfirmedReason": "The server numbers the delivery note, books the stock out and refuses a changed, blocked or uncovered order; the client cannot predict any of it."
     },
     {
+      "operationId": "sales.order.returnDelivery",
+      "owningHook": "useReturnSalesDelivery",
+      "sourceFile": "api/sales-orders.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server books the stock back at its original cost and refuses more than the open quantity; the client cannot predict either."
+    },
+    {
       "operationId": "sales.order.delete",
       "owningHook": "useDeleteSalesOrder",
       "sourceFile": "api/sales-orders.ts",

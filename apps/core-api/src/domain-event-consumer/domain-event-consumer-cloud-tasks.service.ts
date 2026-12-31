@@ -9,6 +9,7 @@ import {
   initializeCloudTasksClient,
 } from '../common/services/cloud-tasks.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import { taskDispatchMs } from '../common/services/task-hmac-window.js';
 import { signDomainEventConsumerTaskPayload } from './domain-event-consumer-task.payload.js';
 
 @Injectable()
@@ -73,6 +74,7 @@ export class DomainEventConsumerCloudTasksService {
       payload: signDomainEventConsumerTaskPayload(
         { tenantId: params.tenantId, consumerKey: params.consumerKey },
         workerSecret,
+        taskDispatchMs(params.delaySeconds),
       ),
       invokerServiceAccount,
       targetBaseUrl,
