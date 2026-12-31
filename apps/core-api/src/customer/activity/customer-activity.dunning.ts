@@ -11,6 +11,7 @@ export function createDunningNoticeAdapter(
     type: 'dunning_notice',
     isPermitted: (access) => access.permissions.has('finance.dunning.run'),
     async fetchItems(ctx, cursor, take) {
+      if (ctx.authorizedSiteIds.length === 0) return [];
       const settings = await prisma.financeSettings.findFirst({
         where: { tenant_id: ctx.tenantId },
         select: { dunning_enabled: true },
@@ -21,10 +22,15 @@ export function createDunningNoticeAdapter(
         'dunning_notice',
         cursor,
       );
+      const siteIds = [...ctx.authorizedSiteIds];
       const base = {
         tenant_id: ctx.tenantId,
         customer_id: ctx.customerId,
         sent_at: { not: null },
+        positions: {
+          some: {},
+          every: { invoice: { site_id: { in: siteIds } } },
+        },
       };
       const rows = await prisma.dunningNotice.findMany({
         where: keyset ? { AND: [base, keyset] } : base,

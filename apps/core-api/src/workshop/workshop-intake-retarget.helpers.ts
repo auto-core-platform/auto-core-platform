@@ -24,6 +24,7 @@ import {
 } from '../site/document-retarget.helpers.js';
 import type { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
+import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
 import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
@@ -328,6 +329,15 @@ export async function executeUpdateOrderRetargeting(
       persistedSiteId,
       dto.siteId!,
     ]);
+    // A new mechanic must work at the target site; one the order already has may stay (AUT-4924).
+    if (dto.mechanicId !== existing.mechanic_id) {
+      await assertAssignableBoardResources({
+        tx,
+        tenantId,
+        siteId: dto.siteId!,
+        mechanicId: dto.mechanicId,
+      });
+    }
 
     await releaseActiveOrderReservations({
       tx,

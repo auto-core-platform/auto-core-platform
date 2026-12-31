@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   collectiveLine,
@@ -49,10 +49,17 @@ function setup() {
     site: {
       findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'member-1' }),
+    },
+    siteMembership: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'site-member-1' }),
+    },
   };
   const tenantContext = {
     getTenantId: async () => 'tenant-1',
-    getAuthenticatedUser: () => ({ role: 'OWNER' }),
+    getAuthenticatedUser: () => ({ userId: 'firebase-1', role: 'OWNER' }),
   };
   const requestPdf = jest.fn().mockResolvedValue(undefined);
   const service = new CreditNotesService(
@@ -123,6 +130,18 @@ describe('CreditNotesService.finalize with a key (AUT-4541)', () => {
     await service.finalize('note-1', dto);
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(requestPdf).toHaveBeenCalledTimes(requests);
+  });
+
+  it('does not answer a repeated key without access to the site (AUT-4924)', async () => {
+    const { prisma, requestPdf, service } = setup();
+    prisma.creditNote.findFirst.mockResolvedValue(stored);
+    prisma.siteMembership.findFirst.mockResolvedValue(null);
+
+    await expect(service.finalize('note-1', dto)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(prisma.creditNote.findFirst).not.toHaveBeenCalled();
+    expect(requestPdf).not.toHaveBeenCalled();
   });
 
   it('repeats after a deadlock and answers with its own code after three', async () => {

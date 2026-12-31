@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
   ConflictException,
+  ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -15,9 +16,11 @@ const mockLoadCandidates =
 jest.unstable_mockModule('../../site/site.authorization.js', () => ({
   requireActiveCurrentUser: async () => ({ id: 'user-1' }),
 }));
+const mockAssertCompleteScope =
+  jest.fn<(...args: unknown[]) => Promise<void>>();
 jest.unstable_mockModule('./accounting-export-scope.js', () => ({
   listAccountingExportSites: async () => [{ id: 'site-1' }],
-  assertCompleteAccountingExportScope: async () => undefined,
+  assertCompleteAccountingExportScope: mockAssertCompleteScope,
 }));
 jest.unstable_mockModule('./accounting-export-period.js', () => ({
   assertValidExportDateRange: (from: string, to: string) => ({
@@ -86,6 +89,7 @@ const dto = {
 const existingRow = {
   id: 'run-1',
   legal_entity_id: 'le-1',
+  site_ids: ['site-1'],
   date_from: new Date('2025-01-01'),
   date_to: new Date('2025-01-31'),
   file_sha256: 'sha',
@@ -135,9 +139,13 @@ function buildService(createImpl: Fn = async () => existingRow) {
       findFirst: async () => ({ lock_date: null }),
     },
     legalEntityAccountingProfile: { findFirst: async () => profile },
+    site: {
+      findMany: async () => [
+        { id: 'site-1', code: 'MAIN', name: 'Main', is_active: true },
+      ],
+    },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
     accountingExport,
-    site: { findMany: async () => [] },
     auditLog: { create: jest.fn<Fn>(async () => ({})) },
     $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
   };
@@ -185,6 +193,26 @@ describe('AccountingExportService.generate (characterisation)', () => {
       leftOutCount: 0,
       createdAt: '2025-02-01T00:00:00.000Z',
     });
+  });
+
+  it('rejects unauthorized idempotency replay and hash conflict with 403 before 409 (S24)', async () => {
+    const { service, accountingExport } = buildService();
+    mockAssertCompleteScope.mockRejectedValue(
+      new ForbiddenException({ code: 'EXPORT_SCOPE_INCOMPLETE' }),
+    );
+    accountingExport.findFirst.mockResolvedValueOnce({
+      ...existingRow,
+      request_hash: 'different-hash',
+    });
+
+    await expect(service.generate(dto as never)).rejects.toThrow(
+      ForbiddenException,
+    );
+
+    accountingExport.findFirst.mockResolvedValueOnce(existingRow);
+    await expect(service.generate(dto as never)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('writes the calculated period into the generated audit row (AUT-2594)', async () => {

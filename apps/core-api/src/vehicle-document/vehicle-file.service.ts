@@ -3,6 +3,7 @@ import type { VehicleDocumentCategory } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { DEALER_INVENTORY_ROLES } from '../site/site.constants.js';
 import { resolveActorUserId } from '../workshop/workshop-estimate-scope.js';
 import type { VehicleDocumentUpload } from './vehicle-document-file.js';
 import type {
@@ -94,10 +95,19 @@ export class VehicleFileService {
     const tenantId = await this.tenantContext.getTenantId();
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id: vehicleId, tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, inventory_role: true, site_id: true },
     });
     if (!vehicle) throw new NotFoundException('Vehicle not found');
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    if (
+      (DEALER_INVENTORY_ROLES as readonly string[]).includes(
+        vehicle.inventory_role,
+      ) &&
+      vehicle.site_id !== null &&
+      !siteIds.includes(vehicle.site_id)
+    ) {
+      throw new NotFoundException('Vehicle not found');
+    }
     return { tenantId, vehicleId, siteIds };
   }
 

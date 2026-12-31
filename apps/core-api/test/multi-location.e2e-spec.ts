@@ -484,12 +484,12 @@ describe('Multi-Location guards (e2e)', () => {
         .get('/bays')
         .set('Authorization', authHeader)
         .expect(200);
-      expect(viennaList.body.data.map((bay: { id: string }) => bay.id)).toContain(
-        bayA.id,
-      );
-      expect(viennaList.body.data.map((bay: { id: string }) => bay.id)).not.toContain(
-        bayB.id,
-      );
+      expect(
+        viennaList.body.data.map((bay: { id: string }) => bay.id),
+      ).toContain(bayA.id);
+      expect(
+        viennaList.body.data.map((bay: { id: string }) => bay.id),
+      ).not.toContain(bayB.id);
 
       await tenantAPrisma.user.update({
         where: { id: user.id },
@@ -500,9 +500,9 @@ describe('Multi-Location guards (e2e)', () => {
         .get('/bays')
         .set('Authorization', authHeader)
         .expect(200);
-      expect(munichList.body.data.map((bay: { id: string }) => bay.id)).toEqual([
-        bayB.id,
-      ]);
+      expect(munichList.body.data.map((bay: { id: string }) => bay.id)).toEqual(
+        [bayB.id],
+      );
 
       const created = await request(app.getHttpServer())
         .post('/bays')
@@ -586,7 +586,7 @@ describe('Multi-Location guards (e2e)', () => {
       expect(noGrantUser.id).toBeDefined();
     });
 
-    it('getSite requires membership or OWNER/ADMIN', async () => {
+    it('getSite requires an active site membership even for OWNER/ADMIN', async () => {
       const siteA = await mainSite(tenantA.tenantId);
       const tenantAPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
       const salesUser = await tenantAPrisma.user.create({
@@ -605,6 +605,22 @@ describe('Multi-Location guards (e2e)', () => {
         },
         select: { id: true },
       });
+      await tenantAPrisma.user.create({
+        data: {
+          firebaseUid: 'e2e-owner-no-site',
+          email: `owner-nosite-${tenantA.tenantId}@example.com`,
+          active_tenant_id: tenantA.tenantId,
+          active_site_id: null,
+          memberships: {
+            create: {
+              tenant_id: tenantA.tenantId,
+              role: 'OWNER',
+              is_active: true,
+            },
+          },
+        },
+        select: { id: true },
+      });
 
       // Sales role with no site membership → Forbidden on getSite.
       await expect(
@@ -612,6 +628,14 @@ describe('Multi-Location guards (e2e)', () => {
           tenantA.tenantId,
           () => siteService.getSite(siteA.id),
           { userId: 'e2e-sales-user', role: 'SALES' },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      // OWNER role with no site membership → Forbidden on getSite (S23).
+      await expect(
+        runWithTenantContext(
+          tenantA.tenantId,
+          () => siteService.getSite(siteA.id),
+          { userId: 'e2e-owner-no-site', role: 'OWNER' },
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(salesUser.id).toBeDefined();

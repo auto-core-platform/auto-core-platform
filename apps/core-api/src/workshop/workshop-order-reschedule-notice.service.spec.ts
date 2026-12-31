@@ -83,7 +83,11 @@ function build(
   };
   const prisma = {
     $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+    },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
     site: { findFirst: jest.fn().mockResolvedValue({ id: SITE }) },
     siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'm' }) },
   };

@@ -1209,6 +1209,7 @@ describe('SettlementService', () => {
         }),
       },
       cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',
@@ -1267,6 +1268,7 @@ describe('SettlementService', () => {
         }),
       },
       cashRegister: { findMany: jest.fn().mockResolvedValue([]) },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'u-1' }) },
       legalEntity: {
         findFirst: jest.fn().mockResolvedValue({
           id: 'le-1',

@@ -34,8 +34,10 @@ import {
   PaginationMetaDto,
 } from '../common/dto/paginated-response.dto.js';
 import { PdfWorker } from '../common/pdf/index.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import { CreditNoteListService } from './credit-note-list.service.js';
+import { assertCreditNoteReadRole } from './credit-note-read-access.js';
 import { CreditNoteRequestsService } from './credit-note-requests.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 import {
@@ -102,6 +104,7 @@ export class CreditNotesController {
     private readonly creditNotePdfService: CreditNotePdfService,
     private readonly creditNoteList: CreditNoteListService,
     private readonly eInvoiceArchive: EInvoiceArchiveReader,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   @Get('capped-count')
@@ -175,6 +178,7 @@ export class CreditNotesController {
     },
   })
   async getPdf(@Param('id', ResourceIdPipe) id: string) {
+    assertCreditNoteReadRole(this.tenantContext);
     // AUT-4300: the legal PDF of a structured document is its verified archive generation.
     const pdf =
       (await this.eInvoiceArchive.legalPdf({ creditNoteId: id })) ??

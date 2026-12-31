@@ -91,6 +91,9 @@ describe('WorkshopCheckInService', () => {
       }
       return [{ id: 'site-1', is_active: true }];
     });
+    mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-1' });
+    mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
+    mockPrisma.siteMembership.findFirst.mockResolvedValue({ id: 'sm-1' });
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
       role: 'ADMIN',
       userId: 'u-1',

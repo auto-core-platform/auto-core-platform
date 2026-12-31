@@ -1,7 +1,4 @@
-import {
-  WorkshopEstimateStatus,
-  WorkshopOrderStatus,
-} from '@prisma/client';
+import { WorkshopEstimateStatus, WorkshopOrderStatus } from '@prisma/client';
 import type { WorkshopEstimateOverrunService } from './workshop-estimate-overrun.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
 
@@ -153,7 +150,9 @@ export function createHarnessTx(): HarnessTx {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     site: { findFirst: jest.fn() },
-    tenant: { findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }) },
+    tenant: {
+      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
+    },
     documentBrandProfile: { findFirst: jest.fn().mockResolvedValue(null) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
     revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
@@ -183,7 +182,12 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     auditLog: tx.auditLog,
     workshopEstimateApproval: tx.workshopEstimateApproval,
     workshopEstimateOverrun: tx.workshopEstimateOverrun,
-    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    user: {
+      findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }),
+      findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }),
+    },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: jest
@@ -195,7 +199,9 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
     getSiteId: jest.fn().mockResolvedValue(HARNESS_SITE_ID),
   };
   const pdf = {
-    requestGeneration: jest.fn().mockResolvedValue({ mode: 'enqueued', taskId: 't1' }),
+    requestGeneration: jest
+      .fn()
+      .mockResolvedValue({ mode: 'enqueued', taskId: 't1' }),
     getPdf: jest.fn(),
   };
   const outbox = {
@@ -207,7 +213,9 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
   const overruns: Pick<WorkshopEstimateOverrunService, 'observe'> = {
     observe: jest.fn().mockResolvedValue(null),
   };
-  const estimateRealtime = { emitVersion: jest.fn().mockResolvedValue(undefined) };
+  const estimateRealtime = {
+    emitVersion: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new WorkshopEstimateService(
     prisma as never,
     tenantContext as never,
