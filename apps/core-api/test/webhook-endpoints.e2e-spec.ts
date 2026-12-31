@@ -506,6 +506,52 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     });
   });
 
+  describe('a manager without access to every site (S18)', () => {
+    it('may not create, rotate, ping, enable or replay', async () => {
+      const { id } = await createOk();
+      const db = createTenantAwarePrisma(prisma, tenantA.tenantId);
+      const main = await db.site.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId, code: 'MAIN' },
+      });
+      const second = await db.site.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          legal_entity_id: main.legal_entity_id,
+          name: 'Second site',
+          code: 'HOOK-SITE2',
+        },
+      });
+      const endpoints = () =>
+        db.webhookEndpoint.count({ where: { tenant_id: tenantA.tenantId } });
+      const before = await endpoints();
+      try {
+        const answers = [await create()];
+        for (const [action, body] of [
+          ['rotate', {}],
+          ['test-ping', {}],
+          ['enable', {}],
+          ['replay', { fromSequence: '0' }],
+        ] as const) {
+          answers.push(
+            await request(app.getHttpServer())
+              .post(`/webhook-endpoints/${id}/${action}`)
+              .set('Authorization', ownerA)
+              .send(body),
+          );
+        }
+
+        expect(answers.map((res) => [res.status, res.body.code])).toEqual(
+          Array(5).fill([403, 'ALL_SITES_ACCESS_REQUIRED']),
+        );
+        expect(await endpoints()).toBe(before);
+        expect(network.posts).toHaveLength(0);
+      } finally {
+        await db.site.delete({ where: { id: second.id } });
+      }
+      await pingReq(id).expect(200);
+    });
+  });
+
   describe('revoke', () => {
     it('revokes idempotently, then blocks rotate and test ping', async () => {
       const { id } = await createOk();

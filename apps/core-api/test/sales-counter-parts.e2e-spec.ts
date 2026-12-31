@@ -138,6 +138,24 @@ describe('Parts counter orders for customers (AUT-4512, e2e)', () => {
     expect(
       demand.map((line: { shortageQuantity: string }) => line.shortageQuantity),
     ).toEqual(['2', '1']);
+    // Whoever orders needs the price: the order dialog fills the cost from this hint.
+    const sales = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      TenantMemberRole.SALES,
+    );
+    const seenBySales = await call(
+      'get',
+      '/counter-parts/demand',
+      sales,
+    ).expect(200);
+    expect(
+      seenBySales.body.map((line: { suggestedUnitCost: string | null }) =>
+        Number(line.suggestedUnitCost),
+      ),
+    ).toEqual([8, 8]);
 
     const ordered = await call('post', '/counter-parts/supplier-orders')
       .send({

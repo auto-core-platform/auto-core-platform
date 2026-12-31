@@ -5,6 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestTenantGraph,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -133,6 +134,29 @@ describe('Supplier articles from receipts and by hand (e2e, AUT-3712)', () => {
     const after = await articles(part.id);
     expect(after).toHaveLength(1);
     expect(Number(after[0].last_cost)).toBe(13.25);
+  });
+
+  it('WHEN sales reads the supplier articles THEN the last price is missing (S10)', async () => {
+    const part = await createPart();
+    await receive(part.id, 12.5);
+    const sales = await createSiteMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'SALES',
+      siteId,
+    );
+
+    const seen = await api()
+      .get(`/api/vendors/${vendorId}/articles?catalogItemId=${part.id}`)
+      .set('Authorization', sales)
+      .expect(200);
+
+    expect(seen.body).toHaveLength(1);
+    expect(seen.body[0]).toHaveProperty('vendor_article_no');
+    expect(seen.body[0]).not.toHaveProperty('last_cost');
+    expect(seen.body[0]).not.toHaveProperty('last_cost_at');
+    expect((await articles(part.id))[0]).toHaveProperty('last_cost');
   });
 
   it('WHEN a delivery is booked late THEN its date counts and a newer price stays', async () => {

@@ -1,9 +1,11 @@
 import {
   ExecutionContext,
+  ForbiddenException,
   InternalServerErrorException,
   UnauthorizedException,
   Logger,
 } from '@nestjs/common';
+import { OAuth2Client } from 'google-auth-library';
 import { CloudTasksWorkerGuard } from './cloud-tasks-worker.guard.js';
 
 describe('CloudTasksWorkerGuard', () => {
@@ -94,6 +96,79 @@ describe('CloudTasksWorkerGuard', () => {
       delete process.env.CLOUD_TASKS_INVOKER_SA;
       delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
     }
+  });
+
+  describe('OIDC token in production (S17)', () => {
+    const INVOKER = 'invoker@example.iam.gserviceaccount.com';
+    const OIDC_ENV = {
+      NODE_ENV: 'production',
+      CLOUD_TASKS_INVOKER_SA: INVOKER,
+      CLOUD_TASKS_OIDC_AUDIENCE: 'https://worker.example.com',
+    };
+    const before = { ...process.env };
+    let verifyIdToken: jest.SpyInstance;
+
+    beforeEach(() => {
+      Object.assign(process.env, OIDC_ENV);
+      delete process.env.CLOUD_TASKS_OIDC_ENFORCED;
+      verifyIdToken = jest.spyOn(OAuth2Client.prototype, 'verifyIdToken');
+    });
+
+    afterEach(() => {
+      for (const key of [
+        ...Object.keys(OIDC_ENV),
+        'CLOUD_TASKS_OIDC_ENFORCED',
+      ]) {
+        if (before[key] === undefined) delete process.env[key];
+        else process.env[key] = before[key];
+      }
+    });
+
+    const call = (authorization?: string) =>
+      guard.canActivate(
+        createMockContext({
+          'x-cloud-tasks-secret': 'valid-secret',
+          ...(authorization ? { authorization } : {}),
+        }),
+      );
+    const tokenOf = (payload: object) =>
+      verifyIdToken.mockResolvedValue({ getPayload: () => payload });
+
+    it('is required without a switch as soon as the invoker account is set', async () => {
+      await expect(call()).rejects.toThrow(UnauthorizedException);
+
+      delete process.env.CLOUD_TASKS_INVOKER_SA;
+      await expect(call()).resolves.toBe(true);
+    });
+
+    it('admits a verified token of the invoker for the expected audience', async () => {
+      tokenOf({ email: INVOKER, email_verified: true });
+
+      await expect(call('Bearer good')).resolves.toBe(true);
+      expect(verifyIdToken).toHaveBeenCalledWith({
+        idToken: 'good',
+        audience: OIDC_ENV.CLOUD_TASKS_OIDC_AUDIENCE,
+      });
+    });
+
+    it.each([
+      ['another account', { email: 'other@example.com', email_verified: true }],
+      ['an unverified address', { email: INVOKER, email_verified: false }],
+    ])('refuses a token of %s', async (_case, payload) => {
+      tokenOf(payload);
+
+      await expect(call('Bearer other')).rejects.toThrow(ForbiddenException);
+    });
+
+    it('refuses a token for another audience and a broken token', async () => {
+      verifyIdToken.mockRejectedValueOnce(
+        new Error('Wrong recipient, payload audience != requiredAudience'),
+      );
+      await expect(call('Bearer foreign')).rejects.toThrow(ForbiddenException);
+
+      verifyIdToken.mockRejectedValueOnce(new Error('Token used too late'));
+      await expect(call('Bearer old')).rejects.toThrow(UnauthorizedException);
+    });
   });
 
   it('should throw UnauthorizedException and log warning if secret is invalid', async () => {

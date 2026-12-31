@@ -2,7 +2,11 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
-import { cleanupTestTenantGraph } from './tenant-test-utils.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  cleanupTestTenantGraph,
+  createSiteMemberBearer,
+} from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 const OTHER_COMPANY = 'PURCHASE_INVOICE_RECEIPT_OF_OTHER_COMPANY';
@@ -172,6 +176,123 @@ describe('PurchaseInvoice company of receipts (AUT-4592 e2e)', () => {
     );
     // Without a company the one a new bill would get (active site) applies.
     expect(ids(await offered({}))).toEqual(ids(forA));
+  });
+
+  describe('WHEN a member of one company reads a shared supplier (S8)', () => {
+    let memberOfA: string;
+    const bills: Record<string, string> = {};
+
+    beforeAll(async () => {
+      const main = await prisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, code: 'MAIN' },
+      });
+      memberOfA = await createSiteMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        { tenantId, firebaseUid: 'unused', email: 'unused', role: 'ADMIN' },
+        'ADMIN',
+        main.id,
+      );
+      for (const [name, company, total] of [
+        ['SCOPE-A', companyA, 100],
+        ['SCOPE-B', companyB, 40],
+        ['SCOPE-NONE', null, 7],
+      ] as const) {
+        const row = await prisma.purchaseInvoice.create({
+          data: {
+            tenant_id: tenantId,
+            vendor_id: vendorId,
+            legal_entity_id: company,
+            invoice_number: name,
+            vendor_invoice_number: `V-${name}`,
+            vendor_invoice_number_normalized: `v-${name.toLowerCase()}`,
+            status: 'POSTED',
+            invoice_date: new Date(today),
+            due_date: new Date(today),
+            total_amount: total,
+          },
+        });
+        bills[name] = row.id;
+      }
+      await prisma.vendorCreditNote.create({
+        data: {
+          tenant_id: tenantId,
+          vendor_id: vendorId,
+          legal_entity_id: companyB,
+          credit_number: 'GS-SCOPE-B',
+          credit_number_normalized: 'gs-scope-b',
+          document_storage_bucket: 'test',
+          document_storage_key: 'gs-scope-b.pdf',
+          document_sha256: '0'.repeat(64),
+          document_filename: 'gs-scope-b.pdf',
+          document_content_type: 'application/pdf',
+          document_size_bytes: 1,
+          credit_date: new Date(today),
+          tax_rate: 20,
+          total_amount: 5,
+          remaining_amount: 5,
+        },
+      });
+    });
+
+    afterAll(async () => {
+      await prisma.vendorCreditNote.deleteMany();
+      await prisma.purchaseInvoice.deleteMany({
+        where: { id: { in: Object.values(bills) } },
+      });
+    });
+
+    const read = async (path: string, bearer: string) =>
+      (await api().get(`/api${path}`).set('Authorization', bearer).expect(200))
+        .body;
+
+    it('THEN bill history and open amounts leave out the other company', async () => {
+      const history = await read(
+        `/vendors/${vendorId}/invoices?search=SCOPE`,
+        memberOfA,
+      );
+      expect(
+        history.data
+          .map((row: { invoice_number: string }) => row.invoice_number)
+          .sort(),
+      ).toEqual(['SCOPE-A', 'SCOPE-NONE']);
+      expect(history.total_amount_sum).toBe('107.00');
+
+      const own = { open_amount: '107.00', credit_amount: '0.00' };
+      expect(
+        await read(`/vendors/${vendorId}/payables`, memberOfA),
+      ).toMatchObject(own);
+      expect(await read('/vendors/payables', memberOfA)).toEqual([
+        expect.objectContaining({ vendor_id: vendorId, ...own }),
+      ]);
+      // A member of both companies sees everything, net of the credit.
+      expect(
+        await read(`/vendors/${vendorId}/payables`, `Bearer ${token}`),
+      ).toMatchObject({ open_amount: '142.00', credit_amount: '5.00' });
+    });
+
+    it('THEN the global search finds only bills that also open', async () => {
+      const found = async (bearer: string) =>
+        (
+          (
+            await read(
+              '/search?q=SCOPE&types=purchase_invoice&limit=10',
+              bearer,
+            )
+          ).groups as { results: { id: string }[] }[]
+        )
+          .flatMap((group) => group.results)
+          .map(({ id }) => id)
+          .sort();
+
+      const visible = await found(memberOfA);
+      expect(visible).toEqual([bills['SCOPE-A'], bills['SCOPE-NONE']].sort());
+      for (const id of visible)
+        await read(`/purchase-invoices/${id}`, memberOfA);
+      expect(await found(`Bearer ${token}`)).toEqual(
+        Object.values(bills).sort(),
+      );
+    });
   });
 
   it('WHEN a bill takes a receipt of the other company THEN saving is refused with its own code', async () => {

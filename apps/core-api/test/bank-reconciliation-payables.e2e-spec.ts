@@ -177,6 +177,8 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
     });
     const transfer = await debit(55.5, 'ER-PAY-OTHER');
 
+    const found = await suggestions(transfer.id).expect(200);
+    expect(JSON.stringify(found.body)).not.toContain('ER-PAY-OTHER');
     await confirm(transfer.id, invoice.id).expect(404);
 
     expect((await billState(invoice.id)).payments).toEqual([]);

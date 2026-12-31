@@ -334,7 +334,10 @@ export class BankMatchOverviewService {
     const found = await this.payables.matches(
       this.prisma,
       tenantId,
-      debits.map(({ transfer }) => debitEvidence(transfer)),
+      debits.map(({ transfer }) => ({
+        debit: debitEvidence(transfer),
+        legalEntityId: transfer.legal_entity_id,
+      })),
     );
     debits.forEach((debit, index) => {
       debit.candidates = found[index].map(({ invoice, match }) => ({

@@ -7,7 +7,6 @@ import {
   Post,
   Query,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -18,7 +17,6 @@ import {
 } from '@nestjs/swagger';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
-import { PurchasePriceInterceptor } from '../../permissions/purchase-price-visibility.js';
 import { CounterCancellationService } from './counter-cancellation.service.js';
 import { CounterPartsService } from './counter-parts.service.js';
 import { CounterPickupService } from './counter-pickup.service.js';
@@ -42,7 +40,6 @@ export class CounterPartsController {
   ) {}
 
   @Get('demand')
-  @UseInterceptors(PurchasePriceInterceptor)
   @ApiQuery({
     name: 'salesOrderId',
     required: false,

@@ -80,7 +80,24 @@ function toResult({ row, score }: ScoredRow<PurchaseInvoiceRow>): SearchResult {
   };
 }
 
-/** Purchase invoices have no site_id on the schema, so results are tenant-wide. */
+/** Bills of the companies the caller has a site of, plus bills without a company, like the bill page itself. */
+function companyWhere(
+  tenantId: string,
+  siteIds: string[],
+): Prisma.PurchaseInvoiceWhereInput {
+  return {
+    OR: [
+      { legal_entity_id: null },
+      {
+        legal_entity: {
+          tenant_id: tenantId,
+          sites: { some: { tenant_id: tenantId, id: { in: siteIds } } },
+        },
+      },
+    ],
+  };
+}
+
 export class PurchaseInvoiceSearchProvider implements SearchProvider {
   readonly type = 'purchase_invoice';
   readonly allowedRoles = listReadRoles(
@@ -90,6 +107,8 @@ export class PurchaseInvoiceSearchProvider implements SearchProvider {
   constructor(private readonly prisma: PrismaService) {}
 
   async search(ctx: SearchContext): Promise<SearchResult[]> {
+    const { siteIds } = await ctx.getSiteScope();
+    const company = companyWhere(ctx.tenantId, siteIds);
     const rows = await collectMatches<
       PurchaseInvoiceRow,
       Prisma.PurchaseInvoiceWhereInput
@@ -98,7 +117,7 @@ export class PurchaseInvoiceSearchProvider implements SearchProvider {
       (tier) => matchWhere(ctx.tenantId, ctx.query, tier),
       (match) =>
         this.prisma.purchaseInvoice.findMany({
-          where: { ...match, tenant_id: ctx.tenantId },
+          where: { tenant_id: ctx.tenantId, AND: [match, company] },
           select: SELECT,
           orderBy: ORDER_BY,
           take: ctx.limit,

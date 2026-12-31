@@ -15,6 +15,14 @@ export function issueTaskHmacWindow(
   return { iat, exp: iat + ttlSeconds };
 }
 
+/** Planned start of a task: its window begins there, so a late retry keeps the full lifetime. */
+export function taskDispatchMs(
+  delaySeconds: number | undefined,
+  nowMs: number = Date.now(),
+): number {
+  return nowMs + Math.max(0, delaySeconds ?? 0) * 1000;
+}
+
 /** Validates an `iat`/`exp` window (Unix seconds) with bounded clock skew. */
 export function isValidTaskHmacWindow(
   iat: unknown,

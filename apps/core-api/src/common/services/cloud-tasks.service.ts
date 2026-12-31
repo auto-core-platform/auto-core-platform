@@ -24,6 +24,7 @@ import {
   buildPdfTaskUrl,
 } from './cloud-tasks.urls.js';
 import { buildTaskRequest } from './cloud-tasks.request.js';
+import { taskDispatchMs } from './task-hmac-window.js';
 import {
   buildDocumentBrandingAssetValidationRequest,
   createDocumentBrandingExtractionTask,
@@ -137,6 +138,7 @@ export class CloudTasksService {
         const payload = signPdfTaskPayload(
           { kind, resourceId, tenantId },
           env.workerSecret,
+          taskDispatchMs(delaySeconds),
         );
 
         const task = buildTaskRequest({
@@ -222,6 +224,7 @@ export class CloudTasksService {
           expectedAttemptCount: params.expectedAttemptCount,
         },
         env.workerSecret,
+        taskDispatchMs(params.delaySeconds),
       ),
       invokerServiceAccount: env.invokerServiceAccount,
       targetBaseUrl: params.targetBaseUrl,
@@ -272,6 +275,7 @@ export class CloudTasksService {
           tenantId: params.tenantId,
         },
         env.workerSecret,
+        taskDispatchMs(params.delaySeconds),
       ),
       invokerServiceAccount: env.invokerServiceAccount,
       targetBaseUrl: params.targetBaseUrl,

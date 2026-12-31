@@ -9,6 +9,7 @@ import {
   initializeCloudTasksClient,
 } from '../common/services/cloud-tasks.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import { taskDispatchMs } from '../common/services/task-hmac-window.js';
 import { signNotificationTaskPayload } from './notification-task.payload.js';
 
 /**
@@ -81,6 +82,7 @@ export class NotificationCloudTasksService {
       payload: signNotificationTaskPayload(
         { outboxId: params.outboxId, tenantId: params.tenantId },
         workerSecret,
+        taskDispatchMs(params.delaySeconds),
       ),
       invokerServiceAccount,
       targetBaseUrl,
