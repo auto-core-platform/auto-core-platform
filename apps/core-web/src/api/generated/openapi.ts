@@ -21543,6 +21543,8 @@ export interface components {
             vehicleMakeBrandId?: number | null;
             /** @description Licence plate of the workshop order vehicle. */
             plate: string | null;
+            /** @description Customer of the workshop order, for display and search. */
+            customerName: string | null;
             /**
              * Format: date-time
              * @description Scheduled start of the workshop order.

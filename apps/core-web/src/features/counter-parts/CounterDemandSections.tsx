@@ -9,6 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { createCounterPartOrderAction } from '@/features/actions/counter-part-actions'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
+import { matchesPartsDemandSearch } from '@/pages/purchase-orders/shortage-filter'
 import { CounterActionButton } from './CounterActionButton'
 import { CounterOrderDialog } from './CounterOrderDialog'
 import { useCounterTexts } from './use-counter-texts'
@@ -18,15 +19,16 @@ function LoadError() {
   return <p role="alert" className="text-sm text-destructive">{t('counterParts.loadFailed')}</p>
 }
 
-/** Customer lines without stock, next to the workshop demand; several customers go on one supplier order. */
-export function CounterDemandSection() {
+/** Customer lines without stock, next to the workshop demand; several customers go on one supplier order. With a search only its matches show. */
+export function CounterDemandSection({ search = '' }: { search?: string }) {
   const { t } = useCounterTexts()
   const quantityWithUnit = useQuantityWithUnit()
   const demand = useCounterDemand()
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState(false)
   const openDialog = useCallback(() => setOpen(true), [])
-  const lines = demand.data ?? []
+  const allLines = demand.data ?? []
+  const lines = allLines.filter((line) => matchesPartsDemandSearch([line.orderNumber, line.customerName, line.sku, line.name], search))
   const chosen = lines.filter((line) => selected.has(line.salesOrderItemId))
   const reason = chosen.length === 0 ? t('counterParts.selectFirst') : null
 
@@ -88,7 +90,8 @@ export function CounterDemandSection() {
         open={open}
         onOpenChange={(next) => {
           setOpen(next)
-          if (!next) setSelected(new Set())
+          // Ticks of lines the search hides stay: they were not in the dialog.
+          if (!next) setSelected(new Set(allLines.filter((line) => selected.has(line.salesOrderItemId) && !lines.includes(line)).map((line) => line.salesOrderItemId)))
         }}
       />
     </Card>

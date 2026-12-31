@@ -97,6 +97,14 @@ export async function fetchShortages(
                   plate: true,
                 },
               },
+              customer: {
+                select: {
+                  type: true,
+                  first_name: true,
+                  last_name: true,
+                  company_name: true,
+                },
+              },
             },
           },
         },

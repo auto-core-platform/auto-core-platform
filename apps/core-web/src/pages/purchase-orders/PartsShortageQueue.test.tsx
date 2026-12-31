@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -56,11 +56,11 @@ vi.mock('@/api/vendors')
 // The refill list has its own tests; here only the tab matters.
 vi.mock('./RefillQueue', () => ({ RefillQueue: () => <div data-testid="refill-queue" /> }))
 // The parts to cancel have their own tests (features/part-cancellations).
-vi.mock('@/features/part-cancellations/PartCancellationsCard', () => ({ PartCancellationsCard: () => null }))
+vi.mock('@/features/part-cancellations/PartCancellationsCard', () => ({ PartCancellationsCard: () => <div data-testid="part-cancellations" /> }))
 // The customer sections have their own tests (features/counter-parts).
 vi.mock('@/features/counter-parts/CounterDemandSections', () => ({
-  CounterDemandSection: () => null,
-  CounterPickupSection: () => null,
+  CounterDemandSection: ({ search }: { search?: string }) => <div data-testid="counter-demand">{search}</div>,
+  CounterPickupSection: () => <div data-testid="counter-pickups" />,
 }))
 const draftOrders = vi.hoisted(() => ({ value: [] as { id: string; order_number: string; vendor_id: string }[] }))
 vi.mock('@/api/purchase-orders', async () => ({
@@ -92,6 +92,7 @@ const brakePads: PartsShortage = {
   vehicleMake: 'VW',
   vehicleMakeBrandId: 7,
   plate: 'W-7741UA',
+  customerName: 'Erika Musterfrau',
   scheduledStartAt: '2026-12-09T08:00:00.000Z',
   catalogItemId: 'cat-1',
   suggestedUnitCost: '42.50',
@@ -135,12 +136,28 @@ const teileNord: ListedVendor = { id: 'v-1', name: 'Teile Nord', supportedBrands
 const audiOnly: ListedVendor = { id: 'v-2', name: 'Audi only', supportedBrands: [{ id: 9, name: 'Audi' }] }
 const teileSued: ListedVendor = { id: 'v-3', name: 'Teile Süd', supportedBrands: vw }
 
+/** The checkbox of one line; a card has its own for all its lines. */
+const lineBox = (itemNo = 'BP-1') => screen.getByRole('checkbox', { name: new RegExp(`^${itemNo} .*auswählen$`) })
+const groupBox = () => screen.getByRole('checkbox', { name: /^Alle Positionen von/ })
+/** Nothing is ticked at the start (AUT-4406): ticks every card. */
+const tickAll = () => screen.getAllByRole('checkbox', { name: /^Alle Positionen von/ }).forEach((box) => fireEvent.click(box))
+/** The order button; with ticked lines its label ends with their number. */
+const orderButton = () => screen.getByRole('button', { name: /^Bestellen/ })
+
 describe('PartsShortageQueue', () => {
   let mutate: ReturnType<typeof vi.fn>
   let reserveMutate: ReturnType<typeof vi.fn>
 
-  const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null }) =>
-    asMock(requisitionApi.usePartsShortages).mockReturnValue({ isLoading: false, error: null, isLoadingError: Boolean(value.error) && !value.data, ...value })
+  const setShortages = (value: { data?: PartsShortage[]; isLoading?: boolean; error?: Error | null; isFetching?: boolean; isFetchedAfterMount?: boolean }) =>
+    asMock(requisitionApi.usePartsShortages).mockReturnValue({
+      isLoading: false,
+      isFetching: false,
+      isFetchedAfterMount: true,
+      error: null,
+      isError: Boolean(value.error),
+      isLoadingError: Boolean(value.error) && !value.data,
+      ...value,
+    })
 
   /** The per-make view (AUT-1575); the vendor view has its own block below. */
   const renderPage = (entry = '/?view=make') =>
@@ -188,10 +205,11 @@ describe('PartsShortageQueue', () => {
       mockVendorList(skodaVendor, boschVendor, bosch2)
       setShortages({ data: [skodaBosch] })
       renderPage()
+      tickAll()
       fireEvent.click(screen.getByRole('combobox'))
       expect(within(screen.getByRole('group', { name: text.otherBrandVendors })).getByRole('option', { name: 'Skoda Parts Direct' })).toBeInTheDocument()
       fireEvent.click(await screen.findByRole('option', { name: 'Bosch Dienst' }))
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      fireEvent.click(orderButton())
       expect(mutate).toHaveBeenCalledWith(
         expect.objectContaining({ vendorId: 'v-bosch' }),
         expect.any(Object),
@@ -202,6 +220,7 @@ describe('PartsShortageQueue', () => {
       mockVendorList(boschVendor, allVendor, all2)
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
+      tickAll()
       fireEvent.click(screen.getByRole('combobox'))
       expect(await screen.findByRole('option', { name: 'Alle Marken' })).toBeInTheDocument()
       expect(within(screen.getByRole('group', { name: text.otherBrandVendors })).getByRole('option', { name: 'Bosch Dienst' })).toBeInTheDocument()
@@ -227,9 +246,10 @@ describe('PartsShortageQueue', () => {
         if (!input.confirmOtherBrands) options.onError(refusal)
       })
       renderPage()
+      tickAll()
       fireEvent.click(screen.getByRole('combobox'))
       fireEvent.click(await screen.findByRole('option', { name: 'Skoda Parts Direct' }))
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      fireEvent.click(orderButton())
       const dialog = screen.getByRole('alertdialog')
       expect(dialog).toHaveTextContent(deFinance.otherBrand.title)
       expect(dialog).toHaveTextContent(/Skoda Parts Direct.*Bosch.*BP-1020-BOS/)
@@ -241,6 +261,9 @@ describe('PartsShortageQueue', () => {
       mockVendorList(boschVendor, bosch2, skodaVendor)
       setShortages({ data: [skodaBosch, { ...skodaVw, brandHasVendor: false }] })
       renderPage()
+      // Nothing is ticked yet, so no part is claimed to be without a vendor.
+      expect(screen.queryByTestId('no-vendor-hint')).not.toBeInTheDocument()
+      tickAll()
       expect(screen.getByTestId('no-vendor-hint')).toHaveTextContent('SP-1029-VOL (Volkswagen)')
       expect(screen.getByTestId('no-vendor-hint')).not.toHaveTextContent('BP-1020-BOS')
       expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
@@ -253,6 +276,7 @@ describe('PartsShortageQueue', () => {
       mockVendorList(boschVendor, { id: 'v-vw', name: 'VW Dienst', supportedBrands: [{ id: 7, name: 'VW' }] })
       setShortages({ data: [skodaBosch, skodaVw] })
       renderPage()
+      tickAll()
       const hint = screen.getByTestId('no-vendor-hint')
       expect(hint).toHaveTextContent('BP-1020-BOS (Bosch)')
       expect(hint).toHaveTextContent('SP-1029-VOL (Volkswagen)')
@@ -285,16 +309,18 @@ describe('PartsShortageQueue', () => {
   it('blocks ordering while a unit cost is invalid', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
+    tickAll()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
-    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    expect(orderButton()).toBeDisabled()
   })
 
   describe('unit cost limits at the field (AUT-2785)', () => {
     const second: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-7', itemNo: 'AF-1030-AUD', description: 'Luftfilter' }
     const field = (itemNo: string) => screen.getByRole('textbox', { name: `Stückkosten ${itemNo}` })
-    const chooseVendor = async () => {
+    const tickAndChooseVendor = async () => {
+      tickAll()
       fireEvent.click(screen.getByRole('combobox'))
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     }
@@ -302,12 +328,12 @@ describe('PartsShortageQueue', () => {
     it.each(['', 'abc', '-3', '100000', '99999999999'])('marks only the field holding %j and blocks the order without a call', async (value) => {
       setShortages({ data: [brakePads, second] })
       renderPage()
-      await chooseVendor()
+      await tickAndChooseVendor()
       fireEvent.change(field('AF-1030-AUD'), { target: { value } })
       expect(field('AF-1030-AUD')).toHaveAttribute('aria-invalid', 'true')
       expect(field('AF-1030-AUD')).toHaveAccessibleDescription(text.unitCostError)
       expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
-      const order = screen.getByRole('button', { name: text.order })
+      const order = orderButton()
       expect(order).toBeDisabled()
       fireEvent.click(order)
       expect(mutate).not.toHaveBeenCalled()
@@ -316,11 +342,11 @@ describe('PartsShortageQueue', () => {
     it('marks more than 4 decimals while typing and accepts 4 (AUT-3264)', async () => {
       setShortages({ data: [brakePads, second] })
       renderPage()
-      await chooseVendor()
+      await tickAndChooseVendor()
       fireEvent.change(field('AF-1030-AUD'), { target: { value: '0,03456' } })
       expect(field('AF-1030-AUD')).toHaveAttribute('aria-invalid', 'true')
       expect(field('AF-1030-AUD')).toHaveAccessibleDescription('Höchstens 4 Nachkommastellen')
-      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      expect(orderButton()).toBeDisabled()
       fireEvent.change(field('AF-1030-AUD'), { target: { value: '0,034' } })
       expect(field('AF-1030-AUD')).not.toHaveAttribute('aria-invalid')
     })
@@ -328,11 +354,11 @@ describe('PartsShortageQueue', () => {
     it.each([['0', 0], ['99.999,99', 99999.99]])('accepts %j', async (value, unitCost) => {
       setShortages({ data: [brakePads] })
       renderPage()
-      await chooseVendor()
+      await tickAndChooseVendor()
       fireEvent.change(field('BP-1'), { target: { value } })
       expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
       expect(screen.queryByTestId('field-error')).not.toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      fireEvent.click(orderButton())
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ lines: [{ shortage: brakePads, unitCost }] }), expect.any(Object))
     })
 
@@ -340,7 +366,9 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [brakePads] })
       renderPage()
       fireEvent.change(field('BP-1'), { target: { value: 'abc' } })
-      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.click(lineBox())
+      expect(field('BP-1')).toHaveAttribute('aria-invalid', 'true')
+      fireEvent.click(lineBox())
       expect(field('BP-1')).not.toHaveAttribute('aria-invalid')
       expect(field('BP-1')).toHaveAttribute('aria-required', 'false')
     })
@@ -349,7 +377,8 @@ describe('PartsShortageQueue', () => {
   it('says "Lieferant wählen" under the disabled order button, and drops the line once a vendor is chosen', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
-    const order = screen.getByRole('button', { name: text.order })
+    tickAll()
+    const order = orderButton()
     expect(order).toBeDisabled()
     expect(order).not.toHaveAttribute('title')
     const reason = screen.getByTestId('disabled-reason')
@@ -358,13 +387,14 @@ describe('PartsShortageQueue', () => {
     expect(reason.textContent?.length).toBeLessThanOrEqual(60)
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-    expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+    expect(orderButton()).toBeEnabled()
     expect(screen.queryByTestId('disabled-reason')).not.toBeInTheDocument()
   })
 
   it('names the unit cost as reason when the cost is invalid', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
+    tickAll()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: 'abc' } })
@@ -374,7 +404,9 @@ describe('PartsShortageQueue', () => {
   it('cannot select a line without a catalog item and offers to assign one instead of repeating a note', () => {
     setShortages({ data: [freeText] })
     renderPage()
-    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(lineBox('X-9')).toBeDisabled()
+    expect(groupBox()).toBeDisabled()
+    expect(groupBox()).not.toBeChecked()
     expect(screen.getByRole('button', { name: text.assign })).toBeInTheDocument()
   })
 
@@ -386,7 +418,7 @@ describe('PartsShortageQueue', () => {
       renderPage()
       expect(screen.getByRole('heading', { name: 'Renault' })).toBeInTheDocument()
       expect(screen.queryByText(/unbekannt/i)).not.toBeInTheDocument()
-      expect(screen.getByRole('checkbox')).toBeEnabled()
+      expect(lineBox()).toBeEnabled()
       fireEvent.click(screen.getByRole('combobox'))
       expect(await screen.findByRole('option', { name: 'Teile Nord' })).toBeInTheDocument()
       expect(screen.getByRole('option', { name: 'Audi only' })).toBeInTheDocument()
@@ -395,10 +427,11 @@ describe('PartsShortageQueue', () => {
     it('orders the line, keeping the link to the workshop order', async () => {
       setShortages({ data: [renault] })
       renderPage()
+      tickAll()
       expect(screen.getByRole('link', { name: 'WO-2026-0003' })).toBeInTheDocument()
       fireEvent.click(screen.getByRole('combobox'))
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      fireEvent.click(orderButton())
       expect(mutate).toHaveBeenCalledWith(
         expect.objectContaining({ vendorId: 'v-1' }),
         expect.anything(),
@@ -409,7 +442,8 @@ describe('PartsShortageQueue', () => {
   it('names the reason directly under a disabled order button (AUT-2309)', async () => {
     setShortages({ data: [brakePads] })
     renderPage()
-    expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+    tickAll()
+    expect(orderButton()).toBeDisabled()
     expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.vendor)
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
@@ -443,9 +477,12 @@ describe('PartsShortageQueue', () => {
       mockVendorList(teileNord, audiOnly)
       setShortages({ data: [brakePads] })
       renderPage()
+      // Proposed for the lines of the card, before anything is ticked.
       expect(picker()).toHaveTextContent('Teile Nord')
       expect(price()).toHaveValue('42.50')
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      tickAll()
+      expect(picker()).toHaveTextContent('Teile Nord')
+      fireEvent.click(orderButton())
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1' }), expect.anything())
     })
 
@@ -454,7 +491,9 @@ describe('PartsShortageQueue', () => {
       renderPage()
       expect(picker()).toHaveTextContent('Teile Süd')
       expect(price()).toHaveValue('37.5')
-      expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+      tickAll()
+      expect(picker()).toHaveTextContent('Teile Süd')
+      expect(orderButton()).toBeEnabled()
     })
 
     it('follows the vendor with the suggested price, falls back to the article price and keeps a typed price', async () => {
@@ -528,16 +567,17 @@ describe('PartsShortageQueue', () => {
     setShortages({ data: [brakePads] })
     mutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
     renderPage()
+    tickAll()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '99999' } })
-    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    fireEvent.click(orderButton())
     expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
     expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
     expect(screen.getByLabelText(deFinance.columns.unitCost)).toHaveValue('99999')
 
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
-    fireEvent.click(screen.getByRole('button', { name: text.order }))
+    fireEvent.click(orderButton())
     expect(mutate).toHaveBeenLastCalledWith(
       { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 45 }] },
       expect.any(Object),
@@ -547,6 +587,7 @@ describe('PartsShortageQueue', () => {
   it('keeps the rows, the vendor and the edited cost when a re-read fails (AUT-2783)', async () => {
     setShortages({ data: [brakePads] })
     const view = renderPage()
+    tickAll()
     fireEvent.click(screen.getByRole('combobox'))
     fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
     fireEvent.change(screen.getByLabelText(deFinance.columns.unitCost), { target: { value: '45' } })
@@ -589,13 +630,13 @@ describe('PartsShortageQueue', () => {
       openOrders: [{ purchaseOrderId: 'po-6', orderNumber: 'PO-2026-0006', quantity: '10' }],
     }
 
-    it('shows free stock and the open order with a link, and keeps the line selected for ordering', () => {
+    it('shows free stock and the open order with a link, and still preselects the line of the order', () => {
       setShortages({ data: [onOrder] })
-      renderPage()
+      renderPage('/?view=make&order=wo-3')
       const stock = screen.getByTestId('shortage-stock')
       expect(stock).toHaveTextContent('Frei 0 · Bestellt 10 (PO-2026-0006)')
       expect(screen.getByRole('link', { name: 'PO-2026-0006' })).toHaveAttribute('href', '/purchase-orders/po-6')
-      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(lineBox('AF-1030-AUD')).toBeChecked()
       expect(screen.queryByRole('button', { name: /reservieren/i })).not.toBeInTheDocument()
     })
 
@@ -608,8 +649,8 @@ describe('PartsShortageQueue', () => {
 
     it('does not preselect a line the free stock covers and reserves it from the named bin', () => {
       setShortages({ data: [stocked] })
-      renderPage()
-      expect(screen.getByRole('checkbox')).not.toBeChecked()
+      renderPage('/?view=make&order=wo-3')
+      expect(lineBox('SP-1029-VOL')).not.toBeChecked()
       fireEvent.click(screen.getByRole('button', { name: /SP-1029-VOL.*reservieren/ }))
       expect(reserveMutate).toHaveBeenCalledWith(
         { workshopTaskLineItemId: 'line-1', quantity: 4, locationId: 'bin-1' },
@@ -639,17 +680,17 @@ describe('PartsShortageQueue', () => {
     it('lets the user select a covered line for ordering anyway', async () => {
       setShortages({ data: [stocked] })
       renderPage()
-      fireEvent.click(screen.getByRole('checkbox'))
-      expect(screen.getByRole('checkbox')).toBeChecked()
+      fireEvent.click(lineBox('SP-1029-VOL'))
+      expect(lineBox('SP-1029-VOL')).toBeChecked()
       fireEvent.click(screen.getByRole('combobox'))
       fireEvent.click(await screen.findByRole('option', { name: 'Teile Nord' }))
-      expect(screen.getByRole('button', { name: text.order })).toBeEnabled()
+      expect(orderButton()).toBeEnabled()
     })
 
     it('blocks ordering with a reason while only covered lines are in the group', () => {
       setShortages({ data: [stocked] })
-      renderPage()
-      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      renderPage('/?view=make&order=wo-3')
+      expect(orderButton()).toBeDisabled()
     })
 
     it('names split stock without offering a reservation', () => {
@@ -696,10 +737,10 @@ describe('PartsShortageQueue', () => {
 
     it('counts the open transfer as expected, links it and no longer preselects the line for ordering', () => {
       setShortages({ data: [onTheWay] })
-      renderPage()
+      renderPage('/?view=make&order=wo-3')
       expect(screen.getByTestId('shortage-transfer')).toHaveTextContent('2 unterwegs aus Wien · TR-2026-0018')
       expect(screen.getByRole('link', { name: 'TR-2026-0018' })).toHaveAttribute('href', '/stock-transfers/tr-18')
-      expect(screen.getByRole('checkbox')).not.toBeChecked()
+      expect(lineBox()).not.toBeChecked()
     })
 
     const refetch = (view: ReturnType<typeof renderPage>, data: PartsShortage[]) => {
@@ -713,21 +754,22 @@ describe('PartsShortageQueue', () => {
 
     it('keeps a line the user unticked unticked when the refetch brings a covering transfer', () => {
       setShortages({ data: [inWien] })
-      const view = renderPage()
-      fireEvent.click(screen.getByRole('checkbox'))
+      const view = renderPage('/?view=make&order=wo-3')
+      expect(lineBox()).toBeChecked()
+      fireEvent.click(lineBox())
       refetch(view, [onTheWay])
       expect(screen.getByTestId('shortage-transfer')).toBeInTheDocument()
-      expect(screen.getByRole('checkbox')).not.toBeChecked()
+      expect(lineBox()).not.toBeChecked()
     })
 
     it('keeps a covered line the user ticked ticked when its transfer disappears and comes back', () => {
       setShortages({ data: [onTheWay] })
       const view = renderPage()
-      fireEvent.click(screen.getByRole('checkbox'))
+      fireEvent.click(lineBox())
       refetch(view, [inWien])
-      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(lineBox()).toBeChecked()
       refetch(view, [onTheWay])
-      expect(screen.getByRole('checkbox')).toBeChecked()
+      expect(lineBox()).toBeChecked()
     })
 
     it('hints at the open transfer when the same part is requested a second time', () => {
@@ -792,10 +834,11 @@ describe('PartsShortageQueue', () => {
     it('is the default and orders the lines of two makes in one request', () => {
       setShortages({ data: [brakePads, audiLine] })
       renderPage('/')
+      tickAll()
       expect(screen.getByRole('radio', { name: text.byVendor })).toBeChecked()
       expect(screen.getAllByTestId('shortage-group')).toHaveLength(1)
       expect(screen.getByRole('heading', { name: 'Teile Nord' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      fireEvent.click(orderButton())
       expect(mutate).toHaveBeenCalledTimes(1)
       expect(mutate).toHaveBeenCalledWith(
         { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 42.5 }, { shortage: audiLine, unitCost: 42.5 }] },
@@ -820,10 +863,11 @@ describe('PartsShortageQueue', () => {
       mutate.mockImplementationOnce((_vars, options) => options.onSuccess({ id: 'po-7', order_number: 'PO-2026-0007' }))
       setShortages({ data: [brakePads] })
       renderPage('/')
+      tickAll()
       fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
       expect(screen.queryByRole('option', { name: /PO-2026-0008/ })).not.toBeInTheDocument()
       fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
-      fireEvent.click(screen.getByRole('button', { name: text.appendDraft }))
+      fireEvent.click(screen.getByRole('button', { name: `${text.appendDraft} (1)` }))
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
       expect(toast.success).toHaveBeenCalledWith('Bestellung PO-2026-0007 ergänzt')
       expect(navigateMock).toHaveBeenCalledWith('/purchase-orders/po-7')
@@ -834,12 +878,14 @@ describe('PartsShortageQueue', () => {
       setShortages({ data: [{ ...brakePads, suggestedVendorIds: ['v-1'] }, freeText] })
       renderPage('/')
       const orderChildren = () => getSelectionPaletteSection()?.items.find((entry) => entry.id === 'partsShortage.order')?.children ?? []
+      expect(orderChildren()).toEqual([])
+      tickAll()
       // The card without a vendor is not ready, so only one order is offered.
-      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.order}: Teile Nord`])
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.order} (1): Teile Nord`])
 
       fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
       fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
-      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.appendDraft}: Teile Nord`])
+      expect(orderChildren().map((entry) => entry.label)).toEqual([`${text.appendDraft} (1): Teile Nord`])
       act(() => orderChildren()[0]!.onSelect?.())
       expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
     })
@@ -877,9 +923,264 @@ describe('PartsShortageQueue', () => {
       mutate.mockImplementationOnce((_vars, options) => options.onError(new Error('x')))
       setShortages({ data: [brakePads] })
       renderPage('/')
-      fireEvent.click(screen.getByRole('button', { name: text.order }))
+      tickAll()
+      fireEvent.click(orderButton())
       expect(toast.error).toHaveBeenCalledWith(text.orderFailed)
       expect(screen.getAllByTestId('shortage-row')).toHaveLength(1)
+    })
+  })
+
+  describe('selection and filter (AUT-4406)', () => {
+    const airFilter: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-air', itemNo: 'LF-2', description: 'Luftfilter' }
+    const covered: PartsShortage = { ...brakePads, workshopTaskLineItemId: 'line-covered', itemNo: 'ZK-3', description: 'Zündkerze', freeQuantity: '5' }
+    const oilFilter: PartsShortage = {
+      ...brakePads,
+      workshopTaskLineItemId: 'line-oil',
+      workshopOrderId: 'wo-4',
+      workshopOrderNumber: 'WO-2026-0004',
+      customerName: 'Autohaus Süd GmbH',
+      plate: 'G-123AB',
+      itemNo: 'OF-7',
+      description: 'Ölfilter',
+    }
+    function Location() {
+      return <span data-testid="location">{useLocation().search}</span>
+    }
+    const open = (entry: string, ...data: PartsShortage[]) => {
+      setShortages({ data })
+      render(
+        <MemoryRouter initialEntries={[entry]}>
+          <PartsShortageQueue />
+          <Location />
+        </MemoryRouter>,
+      )
+    }
+    const params = () => Object.fromEntries(new URLSearchParams(screen.getByTestId('location').textContent ?? ''))
+    const search = (value: string) => {
+      vi.useFakeTimers()
+      fireEvent.change(screen.getByRole('searchbox', { name: text.filter.search }), { target: { value } })
+      act(() => {
+        vi.advanceTimersByTime(300)
+      })
+      vi.useRealTimers()
+    }
+    const rows = () => screen.queryAllByTestId('shortage-row')
+
+    it('WHEN opened from the menu THEN nothing is ticked and the button says what to do', () => {
+      open('/', brakePads, oilFilter)
+      for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked()
+      expect(screen.getByRole('button', { name: text.order })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.lines)
+    })
+
+    it('WHEN opened from an order THEN only its lines show, ticked unless covered, and only they are ordered', () => {
+      open('/?order=wo-3', brakePads, airFilter, covered, oilFilter)
+      expect(rows()).toHaveLength(3)
+      expect(screen.getByText('Nur Auftrag WO-2026-0003')).toBeInTheDocument()
+      expect(lineBox()).toBeChecked()
+      expect(lineBox('LF-2')).toBeChecked()
+      expect(lineBox('ZK-3')).not.toBeChecked()
+      fireEvent.click(screen.getByRole('button', { name: 'Bestellen (2)' }))
+      expect(mutate).toHaveBeenCalledTimes(1)
+      expect(mutate).toHaveBeenCalledWith(
+        { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 42.5 }, { shortage: airFilter, unitCost: 42.5 }] },
+        expect.any(Object),
+      )
+    })
+
+    it('WHEN "Alle Aufträge" is chosen THEN every order shows, nothing is ticked, and view and search stay', () => {
+      open('/?view=make&order=wo-3&q=WO-2026', brakePads, oilFilter)
+      expect(rows()).toHaveLength(1)
+      fireEvent.click(screen.getByRole('link', { name: text.filter.allOrders }))
+      expect(params()).toEqual({ view: 'make', q: 'WO-2026' })
+      expect(rows()).toHaveLength(2)
+      for (const box of screen.getAllByRole('checkbox')) expect(box).not.toBeChecked()
+      expect(screen.queryByTestId('parts-demand-order')).not.toBeInTheDocument()
+    })
+
+    it('WHEN the grouping changes THEN the order and the search stay', () => {
+      open('/?order=wo-3&q=BP', brakePads, oilFilter)
+      fireEvent.click(screen.getByRole('radio', { name: text.byMake }))
+      expect(params()).toEqual({ order: 'wo-3', q: 'BP', view: 'make' })
+    })
+
+    it('WHEN the checkbox of the card is used THEN it ticks all lines, also covered ones, and unticks all', () => {
+      open('/', brakePads, covered, oilFilter)
+      fireEvent.click(lineBox())
+      expect(groupBox()).toBePartiallyChecked()
+      expect(orderButton()).toHaveTextContent('Bestellen (1)')
+
+      fireEvent.click(groupBox())
+      expect(groupBox()).toBeChecked()
+      for (const itemNo of ['BP-1', 'ZK-3', 'OF-7']) expect(lineBox(itemNo)).toBeChecked()
+      expect(orderButton()).toHaveTextContent('Bestellen (3)')
+
+      fireEvent.click(groupBox())
+      expect(groupBox()).not.toBeChecked()
+      for (const itemNo of ['BP-1', 'ZK-3', 'OF-7']) expect(lineBox(itemNo)).not.toBeChecked()
+      expect(orderButton()).toBeDisabled()
+    })
+
+    it('WHEN a search hides ticked lines THEN only the visible ones are ordered, and the hidden ticks come back', () => {
+      open('/', brakePads, oilFilter)
+      tickAll()
+      expect(orderButton()).toHaveTextContent('Bestellen (2)')
+
+      search('Ölfilter')
+      expect(rows()).toHaveLength(1)
+      expect(orderButton()).toHaveTextContent('Bestellen (1)')
+      const orders = getSelectionPaletteSection()?.items.find((entry) => entry.id === 'partsShortage.order')?.children
+      expect(orders?.map((entry) => entry.label)).toEqual(['Bestellen (1): Teile Nord'])
+      fireEvent.click(orderButton())
+      expect(mutate).toHaveBeenCalledWith({ vendorId: 'v-1', lines: [{ shortage: oilFilter, unitCost: 42.5 }] }, expect.any(Object))
+
+      search('gibt es nicht')
+      expect(rows()).toHaveLength(0)
+      search('')
+      expect(params()).toEqual({})
+      expect(lineBox()).toBeChecked()
+      expect(orderButton()).toHaveTextContent('Bestellen (2)')
+    })
+
+    it('WHEN a search hides a card THEN its chosen draft is still chosen afterwards', async () => {
+      draftOrders.value = [{ id: 'po-7', order_number: 'PO-2026-0007', vendor_id: 'v-1' }]
+      open('/', brakePads)
+      tickAll()
+      fireEvent.click(screen.getByRole('combobox', { name: text.draftLabel }))
+      fireEvent.click(await screen.findByRole('option', { name: 'PO-2026-0007 ergänzen' }))
+
+      search('gibt es nicht')
+      expect(rows()).toHaveLength(0)
+      search('')
+      fireEvent.click(screen.getByRole('button', { name: 'Entwurf ergänzen (1)' }))
+      expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ vendorId: 'v-1', purchaseOrderId: 'po-7' }), expect.any(Object))
+    })
+
+    it('WHEN a search hides the card while its order is sent THEN the answer still shows and no second order starts', () => {
+      const setPending = (isPending: boolean) => asMock(requisitionApi.useOrderShortages).mockReturnValue({ mutate, isPending })
+      const sent: { onError?: (error: Error) => void } = {}
+      mutate.mockImplementation((_input: unknown, options: { onError: (error: Error) => void }) => {
+        sent.onError = options.onError
+        setPending(true)
+      })
+      open('/', brakePads, { ...oilFilter, catalogItemBrandId: 9, catalogItemBrandName: 'Audi' })
+      fireEvent.click(lineBox())
+      fireEvent.click(screen.getByRole('button', { name: 'Bestellen (1)' }))
+
+      search('Ölfilter')
+      expect(lineBox('OF-7')).toBeInTheDocument()
+      expect(rows()).toHaveLength(1)
+      expect(orderButton()).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(text.reason.sending)
+      search('BP-1')
+      expect(orderButton()).toHaveAttribute('aria-busy', 'true')
+      expect(orderButton()).toBeDisabled()
+
+      search('gibt es nicht')
+      setPending(false)
+      act(() =>
+        sent.onError?.(
+          Object.assign(new Error('refused'), {
+            status: 400,
+            data: { code: 'VENDOR_BRAND_NOT_SUPPORTED', vendorName: 'Teile Nord', brandName: 'VW', itemNo: 'BP-1' },
+          }),
+        ),
+      )
+      fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.otherBrand.confirm }))
+      expect(mutate).toHaveBeenCalledTimes(2)
+      expect(mutate).toHaveBeenLastCalledWith(
+        { vendorId: 'v-1', lines: [{ shortage: brakePads, unitCost: 42.5 }], confirmOtherBrands: true },
+        expect.any(Object),
+      )
+    })
+
+    it('WHEN the page opens THEN the list is read again, not taken from the cache of the menu badge', () => {
+      open('/?order=wo-3', brakePads)
+      expect(requisitionApi.usePartsShortages).toHaveBeenCalledWith(true, undefined, 'always')
+    })
+
+    it('WHEN the cached list does not name the order THEN nothing is claimed until the fresh list is there', () => {
+      setShortages({ data: [oilFilter], isFetching: true, isFetchedAfterMount: false })
+      renderPage('/?order=wo-3')
+      expect(screen.queryByText(text.filter.orderEmpty)).not.toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+      cleanup()
+
+      setShortages({ data: [oilFilter], error: new Error('502') })
+      renderPage('/?order=wo-3')
+      expect(screen.queryByText(text.filter.orderEmpty)).not.toBeInTheDocument()
+      expect(screen.getByText(text.loadFailed)).toBeInTheDocument()
+      cleanup()
+
+      // Later polls of the list must not bring the loading state back.
+      setShortages({ data: [oilFilter], isFetching: true })
+      renderPage('/?order=wo-3')
+      expect(screen.getByText(text.filter.orderEmpty)).toBeInTheDocument()
+    })
+
+    it('WHEN the card is ticked during a search THEN the hidden lines stay unticked', () => {
+      open('/?q=OF-7', brakePads, oilFilter)
+      fireEvent.click(groupBox())
+      search('')
+      expect(lineBox('OF-7')).toBeChecked()
+      expect(lineBox()).not.toBeChecked()
+    })
+
+    it.each([
+      ['order number', 'WO-2026-0004'],
+      ['customer', 'autohaus süd'],
+      ['plate', 'g123ab'],
+      ['part number', 'OF7'],
+      ['part name', 'ölfil'],
+    ])('finds a line by %s', (_criterion, query) => {
+      open(`/?q=${encodeURIComponent(query)}`, brakePads, oilFilter)
+      expect(rows()).toHaveLength(1)
+      expect(rows()[0]).toHaveTextContent('OF-7 Ölfilter')
+    })
+
+    it.each([
+      ['a search without a match', '/?q=xyz', [brakePads], text.filter.noMatch],
+      ['a search without a match in the order', '/?order=wo-3&q=OF-7', [brakePads, oilFilter], text.filter.noMatch],
+      ['an order without missing parts', '/?order=wo-9', [brakePads], text.filter.orderEmpty],
+      ['an order while nothing is missing at all', '/?order=wo-9', [], text.filter.orderEmpty],
+      ['no demand', '/', [], text.empty],
+    ])('says why no line shows: %s', (_case, entry, data, message) => {
+      open(entry, ...data)
+      expect(screen.getByText(message)).toBeInTheDocument()
+      expect(rows()).toHaveLength(0)
+      expect(screen.queryByRole('radio', { name: text.byVendor })).not.toBeInTheDocument()
+    })
+
+    it('names the filter without a number while the order has no line', () => {
+      open('/?order=wo-9', brakePads)
+      expect(screen.getByText(text.filter.onlyThisOrder)).toBeInTheDocument()
+    })
+
+    it('keeps the vendor of a card while a search hides the lines it was proposed for', () => {
+      mockVendorList(teileNord, audiOnly)
+      // A part without a brand joins the vendor of the other lines.
+      open('/', brakePads, { ...oilFilter, catalogItemBrandId: null, catalogItemBrandName: null })
+      expect(screen.getByRole('heading', { name: 'Teile Nord' })).toBeInTheDocument()
+      search('OF-7')
+      expect(rows()).toHaveLength(1)
+      expect(screen.getByRole('heading', { name: 'Teile Nord' })).toBeInTheDocument()
+    })
+
+    it('shows the sections of other business only without an order, and hands them the search', () => {
+      open('/?q=OF-7', brakePads)
+      expect(screen.getByTestId('part-cancellations')).toBeInTheDocument()
+      expect(screen.getByTestId('counter-pickups')).toBeInTheDocument()
+      expect(screen.getByTestId('counter-demand')).toHaveTextContent('OF-7')
+      cleanup()
+
+      open('/?order=wo-3', brakePads)
+      for (const section of ['part-cancellations', 'counter-pickups', 'counter-demand']) expect(screen.queryByTestId(section)).not.toBeInTheDocument()
+    })
+
+    it('shows the customer between order number and plate, and nothing when there is none', () => {
+      open('/', brakePads, { ...oilFilter, customerName: null })
+      expect(rows()[0]).toHaveTextContent('WO-2026-0003 · Erika Musterfrau · W-7741UA')
+      expect(rows()[1]).toHaveTextContent('WO-2026-0004 · G-123AB')
     })
   })
 })

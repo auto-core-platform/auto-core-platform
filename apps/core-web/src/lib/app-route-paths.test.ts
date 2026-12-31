@@ -16,6 +16,7 @@ import {
   MECHANIC_ROUTE_PATHS,
   isKnownAppPath,
   matchKnownAppRoutePattern,
+  partsDemandForOrderPath,
 } from './app-route-paths'
 
 const KNOWN_ROUTE_PATTERNS = [
@@ -117,6 +118,12 @@ describe('isKnownAppPath', () => {
   it('rejects unknown routes', () => {
     expect(isKnownAppPath('/this-route-does-not-exist-qa')).toBe(false)
     expect(isKnownAppPath('/login')).toBe(false)
+  })
+})
+
+describe('partsDemandForOrderPath', () => {
+  it('opens the parts demand with the order as filter', () => {
+    expect(partsDemandForOrderPath('wo/1&2')).toBe('/purchase-orders/shortages?order=wo%2F1%262')
   })
 })
 

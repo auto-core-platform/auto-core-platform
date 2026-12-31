@@ -123,6 +123,13 @@ export class PartsShortageResponseDto {
   plate!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Customer of the workshop order, for display and search.',
+  })
+  customerName!: string | null;
+
+  @ApiProperty({
     type: Date,
     nullable: true,
     description: 'Scheduled start of the workshop order.',

@@ -65658,6 +65658,11 @@
             "nullable": true,
             "description": "Licence plate of the workshop order vehicle."
           },
+          "customerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Customer of the workshop order, for display and search."
+          },
           "scheduledStartAt": {
             "format": "date-time",
             "type": "string",
@@ -65768,6 +65773,7 @@
           "siteId",
           "vehicleMake",
           "plate",
+          "customerName",
           "scheduledStartAt",
           "catalogItemId",
           "suggestedUnitCost",

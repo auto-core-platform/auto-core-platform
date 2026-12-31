@@ -236,6 +236,44 @@ describe('counter demand and pickups (AUT-4512)', () => {
     )
   })
 
+  it('WHEN a search hides a chosen line THEN only the visible one goes into the order, and the hidden tick stays (AUT-4406)', () => {
+    state.demand = [demandLine, { ...demandLine, salesOrderItemId: 'line-2', orderNumber: 'SO-2026-0002', customerName: 'Max Muster', sku: 'FI-1', name: 'Filter' }]
+    const section = (search: string) => (
+      <MemoryRouter>
+        <CounterDemandSection search={search} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(section(''))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Wischerblatt auswählen' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Filter auswählen' }))
+
+    rerender(section('muster fi1'))
+    expect(screen.queryByRole('checkbox', { name: 'Wischerblatt auswählen' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Auswahl bestellen' }))
+    const dialog = within(screen.getByRole('dialog'))
+    fireEvent.click(dialog.getByRole('button', { name: 'Bestellung anlegen' }))
+    expect(state.createOrder).toHaveBeenCalledWith(
+      { vendorId: 'vendor-1', lines: [{ salesOrderItemId: 'line-2', unitCost: 8.5 }] },
+      expect.anything(),
+    )
+    fireEvent.click(dialog.getByRole('button', { name: 'Abbrechen' }))
+
+    rerender(section(''))
+    expect(screen.getByRole('checkbox', { name: 'Wischerblatt auswählen' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('checkbox', { name: 'Filter auswählen' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it.each(['SO-2026-0001', 'erika', 'wb1', 'wischer'])('WHEN the search is "%s" THEN only the customer line it fits shows', (search) => {
+    state.demand = [{ ...demandLine, salesOrderItemId: 'line-2', orderNumber: 'SO-2026-0002', customerName: 'Max Muster', sku: 'FI-1', name: 'Filter' }, demandLine]
+    show(<CounterDemandSection search={search} />)
+    expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual(['Wischerblatt auswählen'])
+  })
+
+  it('WHEN no customer line matches the search THEN the section is absent (AUT-4406)', () => {
+    state.demand = [demandLine]
+    expect(show(<CounterDemandSection search="Ölfilter" />).container.textContent).toBe('')
+  })
+
   it('WHEN a line arrives while the dialog is open THEN its hidden cost price is ordered with it (AUT-4741)', () => {
     const late = { ...demandLine, salesOrderItemId: 'line-2', name: 'Filter', suggestedUnitCost: '3.2' } as CounterDemandLine
     const dialog = (lines: CounterDemandLine[]) => (

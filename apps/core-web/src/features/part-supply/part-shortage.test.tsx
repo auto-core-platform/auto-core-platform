@@ -89,7 +89,7 @@ describe('part without free stock on the order line (AUT-4057)', () => {
 
     expect(await screen.findByText('Graz 6 frei')).toBeInTheDocument()
     expect(screen.getByText('Fehlt 1')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })).toHaveAttribute('href', '/purchase-orders/shortages')
+    expect(screen.getByRole('link', { name: 'Fehlteil Luftfilter bestellen' })).toHaveAttribute('href', '/purchase-orders/shortages?order=o1')
     const dialog = await openTransfer()
     expect(await dialog.findByText('WO-2026-0059')).toBeInTheDocument()
     expect(dialog.queryByText('o1')).toBeNull()
