@@ -2340,6 +2340,32 @@ describe('workshop-intake.helpers', () => {
       expect(result.data.vehicles[0].active_order).toBeNull();
     });
 
+    it.each(['Muster', '0664 1234567', '+43 664 1234567'])(
+      'returns a customer found by "%s" with the cars (AUT-4824)',
+      async (query) => {
+        const prisma = buildPrisma([]);
+        prisma.vehicle.findMany.mockResolvedValue([]);
+
+        const result = await executeSearchWorkshop(
+          prisma,
+          'tenant-1',
+          'site-1',
+          query,
+        );
+
+        expect(prisma.customer.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: buildWorkshopCustomerSearchWhere('tenant-1', query),
+            include: { vehicles: { where: { decommissioned_at: null } } },
+          }),
+        );
+        expect(result.data.vehicles).toEqual([]);
+        expect(result.data.customers).toMatchObject([
+          { id: 'c-1', vehicles: [{ id: 'v-1' }] },
+        ]);
+      },
+    );
+
     it('attaches the live order per vehicle, scoped to tenant and site', async () => {
       const now = Date.now();
       const day = 86_400_000;

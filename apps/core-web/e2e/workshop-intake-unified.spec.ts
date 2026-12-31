@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { mockJson, watchForErrors } from './helpers/quick-register'
 import { mockEmptyLastOdometer } from './utils/start-service-mocks'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
 import deCustomers from '../../../locales/de/customers.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 const SEARCH_RESULT = {
@@ -180,6 +181,30 @@ test.describe(`AUT-1961: eine Annahme für alle Einstiege (${width}px)`, () => {
   })
 })
 }
+
+test.describe('AUT-4824: Kundensuche im Annahme-Dialog', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN a customer name is typed THEN the list shows the car of one customer and "Neues Fahrzeug" for the one without a car', async ({ page }, testInfo) => {
+    const problems = watchForErrors(page)
+    const oi = deWorkshop.orderIntake
+    const golf = { id: 'veh-golf', year: 2018, make: 'Volkswagen', model: 'Golf VII', vin: 'WVWZZZAUZJW000001', plate: 'W-12345AB' }
+    const anna = { id: 'cus-anna', first_name: 'Anna', last_name: 'Huber', phone: '+43 660 1234567', block_level: 'NONE', vehicles: [golf] }
+    const bernd = { id: 'cus-bernd', first_name: 'Bernd', last_name: 'Huber', phone: '+43 664 7654321', block_level: 'NONE', vehicles: [] }
+    await openIntake(page, { data: { vehicles: [], customers: [anna, bernd] } })
+    await page.getByRole('button', { name: deWorkshop.intakeDashboard.quickRegister }).click()
+    const dialog = page.getByRole('dialog', { name: oi.title })
+    await dialog.getByRole('tab', { name: oi.tabExisting }).click()
+    await dialog.getByLabel(oi.searchLabel, { exact: true }).fill('Huber')
+
+    await expect(dialog.getByRole('button', { name: /Anna Huber.*W-12345AB.*Golf VII/ })).toBeInViewport()
+    await expect(dialog.getByRole('button', { name: oi.newVehicleFor.replace('{{name}}', 'Bernd Huber') })).toBeInViewport()
+    await expect(dialog.getByText(oi.noVehicles)).toHaveCount(0)
+    await expectNoPageScroll(page)
+    expect(problems, 'console, page and network errors').toEqual([])
+    await testInfo.attach('intake-dialog-customer-search-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
 
 test.describe('AUT-1965: Tastaturfluss der Annahme', () => {
   test.use({ viewport: { width: 375, height: 812 } })
