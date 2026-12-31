@@ -188,7 +188,7 @@ describe('AUT-4866: special tax cases', () => {
       .slice(1)
       .map((row) => within(row).getAllByRole('cell')[0].textContent)
 
-  it('lists every optional row without a required one in a group marked as optional, none of them as missing', () => {
+  it('lists every optional row without a required one in an optional group, tax cases first and none as missing', () => {
     profileFixture = buildProfile({
       required_source_categories: [category('labor', 'Arbeit', '8400')],
       optional_source_categories: [
@@ -203,13 +203,13 @@ describe('AUT-4866: special tax cases', () => {
 
     const names = mappings.fixedCategories
     expect(rowNames()).toEqual([
-      names.core_charge,
-      names.core_refund,
-      names.altteil_vat,
       names.taxCaseIcSupply,
       names.taxCaseReverseCharge,
       names.taxCaseExport,
       names.taxCaseThirdCountryService,
+      names.core_charge,
+      names.core_refund,
+      names.altteil_vat,
     ])
     expect(within(group()).getByText(mappings.optional)).toBeInTheDocument()
     expect(within(group()).queryByText(mappings.rowMissing)).not.toBeInTheDocument()

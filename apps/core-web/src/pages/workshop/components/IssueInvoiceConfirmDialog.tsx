@@ -20,7 +20,8 @@ import { useZeroTotalConfirm } from '../hooks/useZeroTotalConfirm'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
 import { unpricedInvoiceLines } from './unpriced-lines'
 import { InvoiceNumberSettingsLink } from '@/components/sales/InvoiceNumberSettingsLink'
-import type { InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
+import { TaxCaseAccountLink } from '@/components/sales/TaxCaseAccountLink'
+import type { InvoiceSettingsNotice } from '@/lib/invoice-settings-notice'
 import { formatCurrency } from '@/lib/utils'
 import type { Invoice, WorkshopTask } from '@/api/types'
 import {
@@ -43,8 +44,8 @@ interface IssueInvoiceConfirmDialogProps {
   isIssuing: boolean
   /** Customer fields the server named as missing after a failed issue (422 CUSTOMER_IDENTITY_INCOMPLETE). */
   missingFields?: MissingCustomerField[]
-  /** Set after an issue refused because the next number is already used. */
-  numberTaken?: InvoiceNumberTakenNotice | null
+  /** Set after an issue refused for something that is fixed in the settings. */
+  settingsNotice?: InvoiceSettingsNotice | null
   /** Status of the order's loaner; a car that is still out is asked about before invoicing. */
   loanerStatus?: string
   /** The order's tasks, to tell its package text lines from lines without a price. */
@@ -113,11 +114,11 @@ function PreIssueReminders({ loanerStatus, readings }: Pick<IssueInvoiceConfirmD
 function IssueFailureNotes({
   missingFields,
   customerId,
-  numberTaken,
+  settingsNotice,
 }: {
   missingFields: MissingCustomerField[]
   customerId: string | undefined
-  numberTaken: InvoiceNumberTakenNotice | null | undefined
+  settingsNotice: InvoiceSettingsNotice | null | undefined
 }) {
   const { t } = useTranslation(['workshop', 'common', 'customers'])
   return (
@@ -141,10 +142,16 @@ function IssueFailureNotes({
           )}
         </Alert>
       )}
-      {numberTaken && (
+      {settingsNotice?.reason === 'taxCaseAccount' && (
+        <Alert variant='destructive' className='space-y-2'>
+          <p>{settingsNotice.message}</p>
+          <TaxCaseAccountLink to={settingsNotice.settingsPath} />
+        </Alert>
+      )}
+      {settingsNotice?.reason === 'numberTaken' && (
         <Alert variant='destructive' data-testid='issue-confirm-number-taken' className='space-y-2'>
-          <p>{numberTaken.message}</p>
-          <InvoiceNumberSettingsLink to={numberTaken.settingsPath} />
+          <p>{settingsNotice.message}</p>
+          <InvoiceNumberSettingsLink to={settingsNotice.settingsPath} />
         </Alert>
       )}
     </>
@@ -194,7 +201,7 @@ export function IssueInvoiceConfirmDialog({
   totals,
   isIssuing,
   missingFields = [],
-  numberTaken,
+  settingsNotice,
   loanerStatus,
   orderTasks,
   readings,
@@ -224,7 +231,7 @@ export function IssueInvoiceConfirmDialog({
         <UnpricedLinesNote lines={unpricedInvoiceLines(invoice, orderTasks)} testId='issue-confirm-unpriced-lines' />
         {zero.isZero && <ZeroTotalConfirm confirmed={zero.confirmed} onChange={zero.setConfirmed} />}
         <PreIssueReminders loanerStatus={loanerStatus} readings={readings} />
-        <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} numberTaken={numberTaken} />
+        <IssueFailureNotes missingFields={missingFields} customerId={invoice?.customer?.id} settingsNotice={settingsNotice} />
         <IssueConfirmFooter isIssuing={isIssuing} zeroReason={zeroReason} previewButton={previewButton} onConfirm={onConfirm} />
       </AlertDialogContent>
     </AlertDialog>

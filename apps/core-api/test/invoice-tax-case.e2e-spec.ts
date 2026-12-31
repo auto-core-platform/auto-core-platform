@@ -656,15 +656,14 @@ describe('Invoice tax case (e2e)', () => {
         optional_source_categories: { key: string }[];
         mapping_readiness: { unmapped_categories: string[] };
       };
-    const saveRules = async (rules: { sourceCategoryKey: string }[]) =>
-      request(http())
+    const saveRules = async (rules: { sourceCategoryKey: string }[]) => {
+      const { version } = await loadProfile();
+      await request(http())
         .patch(profileUrl)
         .set('Authorization', auth())
-        .send({
-          expectedVersion: (await loadProfile()).version,
-          mappingRules: rules,
-        })
+        .send({ expectedVersion: version, mappingRules: rules })
         .expect(200);
+    };
     const rowKey = taxCaseSourceCategoryKey('IC_SUPPLY');
     const all = (await loadProfile()).mapping_rules;
 

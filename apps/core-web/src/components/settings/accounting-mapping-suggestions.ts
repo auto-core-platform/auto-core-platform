@@ -74,12 +74,14 @@ export function mergeOptionalCategories(
   return merged
 }
 
-/** Optional rows without a required row of the same key, such as the tax-free cases: a group of their own. */
+/** Optional rows without a required row of the same key: a group of their own, the tax-free cases first. */
 export function standaloneOptionalCategories(
   required: SourceCategoryDefinition[],
   optional: SourceCategoryDefinition[],
 ): SourceCategoryDefinition[] {
-  return optional.filter((category) => !required.some((candidate) => candidate.key === category.key))
+  const standalone = optional.filter((category) => !required.some((candidate) => candidate.key === category.key))
+  const isTaxCase = (category: SourceCategoryDefinition) => category.key.startsWith('tax_case:')
+  return [...standalone.filter(isTaxCase), ...standalone.filter((category) => !isTaxCase(category))]
 }
 
 export function isSameCategory(a: SourceCategoryDefinition, b: SourceCategoryDefinition): boolean {
