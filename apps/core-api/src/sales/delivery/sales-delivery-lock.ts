@@ -48,21 +48,18 @@ export async function lockDeliveryOrder(
   return { ...initial, lockDate };
 }
 
-/** The delivery of an order, locked after the order row (see `lockDeliveryOrder`). */
+/**
+ * The delivery of an order, locked after the order row (see `lockDeliveryOrder`). Writing the value it already has takes
+ * the row lock without raw SQL.
+ */
 export async function lockSalesDelivery(
   tx: Prisma.TransactionClient,
   tenantId: string,
   siteId: string,
   orderId: string,
 ): Promise<void> {
-  // eslint-disable-next-line no-restricted-syntax -- tenant and site scoped row lock: deliveries come after sales orders in the lock order.
-  await tx.$queryRaw`
-    SELECT id
-    FROM sales_deliveries
-    WHERE tenant_id = ${tenantId}
-      AND site_id = ${siteId}
-      AND sales_order_id = ${orderId}
-    ORDER BY id
-    FOR UPDATE
-  `;
+  await tx.salesDelivery.updateMany({
+    where: { tenant_id: tenantId, site_id: siteId, sales_order_id: orderId },
+    data: { sales_order_id: orderId },
+  });
 }

@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import type { StorageLocation } from '@/api/locations'
 import { salesOrderDetailQueryOptions, useDeliveryReturnBins, useReturnSalesDelivery } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
@@ -136,6 +137,18 @@ function useMissingField() {
   }
 }
 
+const NOTHING_BLOCKED = { quantityReason: null, blockedReason: null }
+
+/** Why the return cannot be sent yet: the first reason, and the one that belongs to the quantity. */
+function useReturnReasons() {
+  const quantityReasonOf = useReturnQuantityReason()
+  const missingFieldOf = useMissingField()
+  return (line: DeliveryLine, form: ReturnForm, binsFailed: boolean) => {
+    const quantityReason = quantityReasonOf(line, form.quantity)
+    return { quantityReason, blockedReason: quantityReason ?? missingFieldOf(line, form, binsFailed) }
+  }
+}
+
 function bodyOf(line: DeliveryLine, form: ReturnForm): ReturnBody {
   return {
     delivery_line_id: line.id,
@@ -181,6 +194,89 @@ function LineField({
   )
 }
 
+/** The order changed meanwhile, or the last request may be booked already. */
+function ReturnNotices({ changed, unclear }: { changed: boolean; unclear: boolean }) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      {changed && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {t('orders.detail.deliveryReturn.changed')}
+        </p>
+      )}
+      {unclear && (
+        <p role="status" className="text-sm font-medium">
+          {t('orders.detail.deliveryReturn.unclear')}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Quantity, the bin of goods that go back into stock, and the reason. */
+function ReturnFields({
+  id,
+  line,
+  form,
+  quantityReason,
+  bins,
+  onChange: change,
+}: {
+  id: string
+  line: DeliveryLine
+  form: ReturnForm
+  quantityReason: string | null
+  bins: StorageLocation[]
+  onChange: (values: Partial<ReturnForm>) => void
+}) {
+  const { t } = useTranslation('sales')
+  return (
+    <>
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-quantity`} className={REQUIRED_LABEL_CLASS}>
+          {t('orders.detail.deliveryReturn.quantity')}
+        </Label>
+        <Input
+          id={`${id}-quantity`}
+          className="max-sm:min-h-11"
+          value={form.quantity}
+          onChange={(event) => change({ quantity: event.target.value })}
+          {...quantityInputProps({ text: form.quantity, reason: quantityReason, reasonId: `${id}-reason-line` })}
+        />
+      </div>
+      {line.books_stock && (
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-bin`} className={REQUIRED_LABEL_CLASS}>
+            {t('orders.detail.deliveryReturn.bin')}
+          </Label>
+          <BinPicker
+            id={`${id}-bin`}
+            ariaLabel={t('orders.detail.deliveryReturn.bin')}
+            placeholder={t('orders.detail.deliveryReturn.binPlaceholder')}
+            value={form.locationId}
+            onChange={(locationId) => change({ locationId })}
+            locations={bins}
+          />
+        </div>
+      )}
+      <div className="space-y-2">
+        <Label htmlFor={`${id}-why`} className={REQUIRED_LABEL_CLASS}>
+          {t('orders.detail.deliveryReturn.reason')}
+        </Label>
+        <Textarea
+          id={`${id}-why`}
+          aria-required="true"
+          maxLength={REASON_MAX}
+          rows={3}
+          className="max-sm:min-h-11"
+          value={form.reason}
+          onChange={(event) => change({ reason: event.target.value })}
+        />
+      </div>
+    </>
+  )
+}
+
 /** Mounted only while the dialog is open, so its values start new each time, or with those of the unclear request. */
 function OpenedDialog({ opened, step }: { opened: SalesOrder; step: ReturnStep }) {
   const { t, i18n } = useTranslation('sales')
@@ -189,13 +285,11 @@ function OpenedDialog({ opened, step }: { opened: SalesOrder; step: ReturnStep }
   const lines = openLinesOf(order)
   const line = lines.find((entry) => entry.id === form.lineId) ?? lines[0]
   const bins = useDeliveryReturnBins(order.id, { enabled: line.books_stock })
-  const quantityReasonOf = useReturnQuantityReason()
-  const missingFieldOf = useMissingField()
+  const reasonsOf = useReturnReasons()
 
   const isUnclear = step.unclear !== null
   // The reloaded order may already contain an unclear return, so nothing is checked here before it is sent again.
-  const quantityReason = isUnclear ? null : quantityReasonOf(line, form.quantity)
-  const blockedReason = isUnclear ? null : (quantityReason ?? missingFieldOf(line, form, bins.isError))
+  const { quantityReason, blockedReason } = isUnclear ? NOTHING_BLOCKED : reasonsOf(line, form, bins.isError)
   const cancelsOrder = lines.length === 1 && parseQuantityText(form.quantity) === Number(line.open_quantity)
   const change = (values: Partial<ReturnForm>) => setForm((current) => ({ ...current, ...values }))
 
@@ -208,16 +302,7 @@ function OpenedDialog({ opened, step }: { opened: SalesOrder; step: ReturnStep }
             <InfoHint label={t('orders.detail.deliveryReturn.hintLabel')}>{t('orders.detail.deliveryReturn.effect')}</InfoHint>
           </div>
         </DialogHeader>
-        {changed && (
-          <p role="alert" className="text-sm font-medium text-destructive">
-            {t('orders.detail.deliveryReturn.changed')}
-          </p>
-        )}
-        {isUnclear && (
-          <p role="status" className="text-sm font-medium">
-            {t('orders.detail.deliveryReturn.unclear')}
-          </p>
-        )}
+        <ReturnNotices changed={changed} unclear={isUnclear} />
         <fieldset disabled={submitting || isUnclear} className="min-w-0 space-y-4">
           <LineField
             id={`${id}-line`}
@@ -225,47 +310,7 @@ function OpenedDialog({ opened, step }: { opened: SalesOrder; step: ReturnStep }
             line={line}
             onChange={(next) => setForm((current) => formOfLine(next, i18n.language, current.reason))}
           />
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-quantity`} className={REQUIRED_LABEL_CLASS}>
-              {t('orders.detail.deliveryReturn.quantity')}
-            </Label>
-            <Input
-              id={`${id}-quantity`}
-              className="max-sm:min-h-11"
-              value={form.quantity}
-              onChange={(event) => change({ quantity: event.target.value })}
-              {...quantityInputProps({ text: form.quantity, reason: quantityReason, reasonId: `${id}-reason-line` })}
-            />
-          </div>
-          {line.books_stock && (
-            <div className="space-y-2">
-              <Label htmlFor={`${id}-bin`} className={REQUIRED_LABEL_CLASS}>
-                {t('orders.detail.deliveryReturn.bin')}
-              </Label>
-              <BinPicker
-                id={`${id}-bin`}
-                ariaLabel={t('orders.detail.deliveryReturn.bin')}
-                placeholder={t('orders.detail.deliveryReturn.binPlaceholder')}
-                value={form.locationId}
-                onChange={(locationId) => change({ locationId })}
-                locations={bins.data ?? []}
-              />
-            </div>
-          )}
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-why`} className={REQUIRED_LABEL_CLASS}>
-              {t('orders.detail.deliveryReturn.reason')}
-            </Label>
-            <Textarea
-              id={`${id}-why`}
-              aria-required="true"
-              maxLength={REASON_MAX}
-              rows={3}
-              className="max-sm:min-h-11"
-              value={form.reason}
-              onChange={(event) => change({ reason: event.target.value })}
-            />
-          </div>
+          <ReturnFields id={id} line={line} form={form} quantityReason={quantityReason} bins={bins.data ?? []} onChange={change} />
         </fieldset>
         {cancelsOrder && <p className="text-sm">{t('orders.detail.deliveryReturn.cancelsOrder')}</p>}
         <DialogFooter className="gap-2 max-sm:flex-col">

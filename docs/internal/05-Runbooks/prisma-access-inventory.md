@@ -50,7 +50,6 @@ The search returned 94 matching lines in 61 files. The first table groups all li
 | `src/purchase/purchase-invoice.helpers.ts:440` (bound use 445) | `$executeRaw` | Serialize bill numbers for a vendor | tenant key |
 | `src/purchase/purchase-lock.helpers.ts:49` | `$queryRaw` | Lock purchase dependencies | T, fixed table set |
 | `src/purchase/purchase-order-create-savepoint.ts:19,21` (bound use 22, 26) | `$executeRawUnsafe` | Set or roll back the purchase number savepoint | transaction control, internal attempt number |
-| `src/sales/delivery/sales-delivery-lock.ts:59` | `$queryRaw` | Lock the delivery of a sales order for a return | T + S |
 | `src/sales/helpers/invoice-inventory.helpers.ts:345` | `$queryRaw` | Lock stock for sale invoicing | T |
 | `src/settlement/settlement.service.ts:1223` | `$queryRaw` | Lock the settlement register | T + S |
 | `src/site/document-retarget.helpers.ts:141` | `$queryRaw` | Lock the selected sites for retargeting | T + site IDs, fixed lock modes |
