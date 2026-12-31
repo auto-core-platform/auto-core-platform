@@ -27,6 +27,7 @@ import {
 } from './hr-attendance-sequence.js';
 import { mapAttendanceEvent } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { runSerializableWithRetry } from './hr-serializable-retry.js';
 import { lockEmployeeAttendance } from './hr-attendance-lock.js';
 
@@ -121,6 +122,7 @@ export class HrAttendanceShiftService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   async createShift(
@@ -177,8 +179,8 @@ export class HrAttendanceShiftService {
       where: { id: employeeId, tenant_id: tenantId },
       select: { id: true },
     });
-    if (!employee) {
-      throw new HttpException(
+    const notFound = () =>
+      new HttpException(
         {
           statusCode: HttpStatus.NOT_FOUND,
           code: 'HTTP_404',
@@ -186,7 +188,8 @@ export class HrAttendanceShiftService {
         },
         HttpStatus.NOT_FOUND,
       );
-    }
+    if (!employee) throw notFound();
+    await this.siteScope.assertEmployee(employeeId, notFound);
 
     const createdIds = await runSerializableWithRetry(() =>
       this.prisma.$transaction(

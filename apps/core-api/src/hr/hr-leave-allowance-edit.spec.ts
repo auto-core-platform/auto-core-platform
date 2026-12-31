@@ -1,6 +1,7 @@
 import { EmployeeService } from '../employee/employee.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleLeaveConversion } from './hr-work-schedule.leave-conversion.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const TENANT = 'tenant-1';
 const EMPLOYEE = 'emp-1';
@@ -168,6 +169,7 @@ function setup(input: {
         .fn()
         .mockResolvedValue({ timezone: 'Europe/Vienna' }),
     } as never,
+    allSitesScope() as never,
   );
 
   return {

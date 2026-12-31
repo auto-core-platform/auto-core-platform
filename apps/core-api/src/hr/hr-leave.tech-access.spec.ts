@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 /** TECH may manage only their own absences (AUT-2493): other employees' leave stays untouched and unseen. */
 describe('HR leave for TECH', () => {
@@ -42,6 +43,7 @@ describe('HR leave for TECH', () => {
       tenantContext as never,
       identity,
       {} as never,
+      allSitesScope() as never,
     );
     return { service, prisma };
   }

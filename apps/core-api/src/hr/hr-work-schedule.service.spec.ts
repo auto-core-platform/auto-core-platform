@@ -8,6 +8,7 @@ import { HrWorkScheduleSeeder } from './hr-work-schedule-seeder.service.js';
 import { HrWorkScheduleWriter } from './hr-work-schedule-writer.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const scheduleDays = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   weekday,
@@ -115,6 +116,7 @@ describe('HrWorkScheduleService', () => {
           prisma as never,
           settingsService as never,
           tenantContext as never,
+          allSitesScope() as never,
         ),
         new HrWorkScheduleWriter(
           prisma as never,
@@ -123,6 +125,7 @@ describe('HrWorkScheduleService', () => {
           siteContext as never,
           settingsService as never,
           { applyOnCreate: jest.fn(), preview: jest.fn() } as never,
+          allSitesScope() as never,
         ),
         new HrWorkScheduleSeeder(siteContext as never),
       );

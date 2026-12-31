@@ -29,6 +29,10 @@ import {
 } from './hr-attendance-sequence.js';
 import type { SummaryEvent } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import {
+  HrSiteScopeService,
+  type EmployeeIdFilter,
+} from './hr-site-scope.service.js';
 import { loadLeaveCountry } from './hr-leave.entitlement.js';
 import { toDateOnlyString } from './hr-work-schedule.mapper.js';
 
@@ -76,6 +80,7 @@ export class HrAttendanceRulesService {
     private readonly prisma: PrismaService,
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   private async loadRules(
@@ -100,7 +105,11 @@ export class HrAttendanceRulesService {
     const [{ country, rules }, youths] = await Promise.all([
       this.loadRules(tenantId),
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId, youth_until: { not: null } },
+        where: {
+          tenant_id: tenantId,
+          id: await this.siteScope.employeeFilter(),
+          youth_until: { not: null },
+        },
         select: { id: true, youth_until: true },
       }),
     ]);
@@ -124,6 +133,10 @@ export class HrAttendanceRulesService {
   ): Promise<AttendanceRulesResponseDto> {
     this.identity.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    await this.siteScope.assertEmployees(
+      (dto.youthEmployees ?? []).map(({ employeeId }) => employeeId),
+      employeeNotFound,
+    );
     await this.prisma.$transaction(async (tx) => {
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
@@ -153,9 +166,8 @@ export class HrAttendanceRulesService {
     }
     const rows = await this.computeHints(
       tenantId,
-      query.from,
-      query.to,
-      query.employeeId,
+      query,
+      await this.siteScope.employeeFilter(query.employeeId),
     );
     if (this.identity.isOwnerAdmin()) return rows;
     // The payroll files only need the break limit; the other limits can tell that someone is a youth (AUT-3018).
@@ -171,14 +183,17 @@ export class HrAttendanceRulesService {
   ): Promise<AttendanceEmployeeHintsDto[]> {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
-    return this.computeHints(tenantId, query.from, query.to, me.id);
+    return this.computeHints(
+      tenantId,
+      { from: query.from, to: query.to, employeeId: me.id },
+      me.id,
+    );
   }
 
   private async computeHints(
     tenantId: string,
-    from: string,
-    to: string,
-    employeeId: string | undefined,
+    { from, to, employeeId }: QueryHrAttendanceDto,
+    employees: EmployeeIdFilter,
   ): Promise<AttendanceEmployeeHintsDto[]> {
     assertRange(from, to);
     const [{ rules }, timezone] = await Promise.all([
@@ -196,7 +211,7 @@ export class HrAttendanceRulesService {
     const rows = await this.prisma.attendanceEvent.findMany({
       where: {
         tenant_id: tenantId,
-        ...(employeeId ? { employee_id: employeeId } : {}),
+        employee_id: employees,
         occurred_at: {
           gte: dayStartUtc(start, timezone),
           lt: dayStartUtc(end, timezone),

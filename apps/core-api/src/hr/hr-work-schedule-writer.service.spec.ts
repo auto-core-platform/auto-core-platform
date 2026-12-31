@@ -8,6 +8,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { HrWorkScheduleWriter } from './hr-work-schedule-writer.service.js';
 import { createSchedule, createWeek } from './hr-work-schedule.spec.support.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 function createTransactionClient() {
   return {
@@ -100,6 +101,7 @@ describe('HrWorkScheduleWriter', () => {
       siteContext as never,
       settingsService as never,
       leaveConversion as never,
+      allSitesScope() as never,
     );
   });
 

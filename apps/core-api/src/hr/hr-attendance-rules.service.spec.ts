@@ -5,6 +5,7 @@ import { validate } from 'class-validator';
 import { UpdateAttendanceRulesDto } from './dto/hr-attendance-rules.dto.js';
 import { HrAttendanceRulesService } from './hr-attendance-rules.service.js';
 import { countryDefaultRules } from './hr-attendance-rules.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const TENANT = 'tenant-a';
 const EMPLOYEE = '11111111-1111-4111-8111-111111111111';
@@ -59,7 +60,12 @@ function setup(options: { country?: string; youthUntil?: string } = {}) {
   return {
     prisma,
     identity,
-    service: new HrAttendanceRulesService(prisma, identity, context),
+    service: new HrAttendanceRulesService(
+      prisma,
+      identity,
+      context,
+      allSitesScope() as never,
+    ),
   };
 }
 

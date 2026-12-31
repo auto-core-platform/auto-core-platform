@@ -9,6 +9,7 @@ import type {
   QueryLeavePlannedOrdersDto,
 } from './dto/hr-leave-planned-orders.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { splitDateRangeByYear } from './hr-leave.helpers.js';
 import { HrWorkdayService } from './hr-workday.service.js';
 
@@ -34,6 +35,7 @@ export class HrLeavePlannedOrdersService {
     private readonly identityService: HrIdentityService,
     private readonly workdayService: HrWorkdayService,
     private readonly siteContext: SiteContextService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   async listPlannedOrders(
@@ -120,6 +122,7 @@ export class HrLeavePlannedOrdersService {
     if (!employee) {
       throw new NotFoundException(`Employee ${requestedId} not found`);
     }
+    await this.siteScope.assertEmployee(requestedId);
     return employee.id;
   }
 }

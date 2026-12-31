@@ -4,6 +4,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { runGetStaffAvailability } from './hr-staff-availability.run.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
 
@@ -31,6 +32,7 @@ export class HrStaffAvailabilityService {
     private readonly siteContext: SiteContextService,
     private readonly workSchedule: HrWorkScheduleService,
     private readonly workshopSettings: WorkshopSettingsService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   getStaffAvailability(query: StaffAvailabilityQuery) {
@@ -41,6 +43,7 @@ export class HrStaffAvailabilityService {
         siteContext: this.siteContext,
         workSchedule: this.workSchedule,
         workshopSettings: this.workshopSettings,
+        siteScope: this.siteScope,
       },
       query,
     );

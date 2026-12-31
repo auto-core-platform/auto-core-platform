@@ -11,6 +11,7 @@ import {
   NotificationEventType,
 } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 describe('HrLeaveService approval (AUT-1425)', () => {
   let service: HrLeaveService;
@@ -120,6 +121,7 @@ describe('HrLeaveService approval (AUT-1425)', () => {
       mockTenantContext as any,
       mockIdentity as any,
       mockWorkday as any,
+      allSitesScope() as never,
     );
   });
 

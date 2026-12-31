@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { HrStaffAvailabilityService } from './hr-staff-availability.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000a1';
 const SITE_ID = '00000000-0000-4000-8000-0000000000b1';
@@ -64,14 +65,16 @@ function createService(role: string) {
       })),
     }),
   };
+  const siteScope = allSitesScope();
   const service = new HrStaffAvailabilityService(
     prisma as never,
     tenantContext as never,
     siteContext as never,
     workSchedule as never,
     workshopSettings as never,
+    siteScope as never,
   );
-  return { service, prisma, siteContext, workshopSettings };
+  return { service, prisma, siteContext, siteScope, workshopSettings };
 }
 
 describe('HrStaffAvailabilityService', () => {
@@ -111,6 +114,16 @@ describe('HrStaffAvailabilityService', () => {
       on_leave: true,
       leave_day_part: 'MORNING',
     });
+  });
+
+  it('lists only employees of the sites of the caller (AUT-4928)', async () => {
+    const { service, prisma, siteScope } = createService('ADMIN');
+    const visible = { in: [EMPLOYEE_ID] };
+    jest.mocked(siteScope.employeeFilter).mockResolvedValue(visible);
+
+    await service.getStaffAvailability({ date: AVAILABILITY_DATE });
+
+    expect(prisma.employee.findMany.mock.calls[0][0].where.id).toBe(visible);
   });
 
   it('returns MCP not_permitted for non-admin callers', async () => {

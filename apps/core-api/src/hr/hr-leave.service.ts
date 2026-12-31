@@ -38,6 +38,7 @@ import type {
   UpdateLeaveRequestDto,
 } from './dto/hr-leave.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import {
   recordLeaveNoticeInTx,
   recordLeaveRequestedOutboxInTx,
@@ -130,6 +131,7 @@ export class HrLeaveService {
     private readonly tenantContext: TenantContextService,
     private readonly identityService: HrIdentityService,
     private readonly workdayService: HrWorkdayService,
+    private readonly siteScope: HrSiteScopeService,
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
@@ -293,13 +295,7 @@ export class HrLeaveService {
     };
     if (query.employeeId) {
       this.identityService.assertOwnerAdmin();
-      const employee = await this.prisma.employee.findFirst({
-        where: { id: query.employeeId, tenant_id: tenantId },
-      });
-      if (!employee) {
-        throw new NotFoundException(`Employee ${query.employeeId} not found`);
-      }
-      target = employee;
+      target = await this.requireEmployee(tenantId, query.employeeId);
     } else {
       target = await this.identityService.resolveMe();
     }
@@ -414,6 +410,12 @@ export class HrLeaveService {
     if (!booking || (me && booking.employee_id !== me.id)) {
       throw new NotFoundException('Leave request not found');
     }
+    if (!me) {
+      await this.siteScope.assertEmployee(
+        booking.employee_id,
+        () => new NotFoundException('Leave request not found'),
+      );
+    }
 
     if (
       booking.status === LeaveRequestStatus.CANCELLED ||
@@ -524,11 +526,8 @@ export class HrLeaveService {
     const tenantId = await this.tenantContext.getTenantId();
     const where: Prisma.LeaveRequestWhereInput = {
       tenant_id: tenantId,
+      employee_id: await this.siteScope.employeeFilter(query.employeeId),
     };
-
-    if (query.employeeId) {
-      where.employee_id = query.employeeId;
-    }
 
     if (query.from && query.to) {
       where.start_on = { lte: toUtcDateOnly(query.to) };
@@ -581,6 +580,10 @@ export class HrLeaveService {
     if (!existing) {
       throw new NotFoundException(`Leave request ${id} not found`);
     }
+    await this.siteScope.assertEmployee(
+      existing.employee_id,
+      () => new NotFoundException(`Leave request ${id} not found`),
+    );
 
     validateLeaveTransition(existing.status, 'update');
 
@@ -694,12 +697,7 @@ export class HrLeaveService {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
 
-    const employee = await this.prisma.employee.findFirst({
-      where: { id: employeeId, tenant_id: tenantId },
-    });
-    if (!employee) {
-      throw new NotFoundException(`Employee ${employeeId} not found`);
-    }
+    const employee = await this.requireEmployee(tenantId, employeeId);
 
     const calendar = await this.workdayService.loadTenantCalendar(tenantId);
     const currentYear = Number(
@@ -751,7 +749,11 @@ export class HrLeaveService {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
     const rows = await this.prisma.leaveRequest.findMany({
-      where: { tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
+      where: {
+        tenant_id: tenantId,
+        employee_id: await this.siteScope.employeeFilter(),
+        status: LeaveRequestStatus.REQUESTED,
+      },
       orderBy: [{ start_on: 'asc' }, { createdAt: 'asc' }],
       include: { employee: { select: { id: true, name: true, role: true } } },
     });
@@ -788,6 +790,14 @@ export class HrLeaveService {
   ): Promise<LeaveRequestResponseDto> {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    const request = await this.prisma.leaveRequest.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { employee_id: true },
+    });
+    const notFound = () =>
+      new NotFoundException(`Leave request ${id} not found`);
+    if (!request) throw notFound();
+    await this.siteScope.assertEmployee(request.employee_id, notFound);
     const decidedByUserId = await this.resolvePostgresUserId();
 
     const row = await this.prisma.$transaction(async (tx) => {
@@ -808,9 +818,7 @@ export class HrLeaveService {
         where: { id, tenant_id: tenantId },
         include: { employee: { select: { id: true, name: true, role: true } } },
       });
-      if (!found) {
-        throw new NotFoundException(`Leave request ${id} not found`);
-      }
+      if (!found) throw notFound();
       if (result.count === 0) {
         throw new ConflictException({
           code: LEAVE_ERROR_CODES.NOT_PENDING,
@@ -885,6 +893,7 @@ export class HrLeaveService {
     const rows = await this.prisma.leaveNotice.findMany({
       where: {
         tenant_id: tenantId,
+        employee_id: await this.siteScope.employeeFilter(),
         scope: LeaveNoticeScope.MANAGER,
         read_at: null,
       },
@@ -897,10 +906,12 @@ export class HrLeaveService {
   async markManagerLeaveNoticeRead(id: string): Promise<void> {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    const employees = await this.siteScope.employeeFilter();
     const result = await this.prisma.leaveNotice.updateMany({
       where: {
         id,
         tenant_id: tenantId,
+        employee_id: employees,
         scope: LeaveNoticeScope.MANAGER,
         read_at: null,
       },
@@ -911,6 +922,7 @@ export class HrLeaveService {
         where: {
           id,
           tenant_id: tenantId,
+          employee_id: employees,
           scope: LeaveNoticeScope.MANAGER,
         },
         select: { id: true },
@@ -1148,7 +1160,7 @@ export class HrLeaveService {
     }
   }
 
-  /** The employee of this tenant, or 404. */
+  /** The employee of this tenant at a site of the caller, or 404. */
   async requireEmployee(tenantId: string, employeeId: string) {
     const employee = await this.prisma.employee.findFirst({
       where: { id: employeeId, tenant_id: tenantId },
@@ -1156,6 +1168,7 @@ export class HrLeaveService {
     if (!employee) {
       throw new NotFoundException(`Employee ${employeeId} not found`);
     }
+    await this.siteScope.assertEmployee(employeeId);
     return employee;
   }
 

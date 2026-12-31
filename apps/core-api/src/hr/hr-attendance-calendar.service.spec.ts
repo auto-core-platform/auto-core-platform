@@ -2,6 +2,7 @@ import { ForbiddenException } from '@nestjs/common';
 import { LeaveType } from '@prisma/client';
 import { HrAttendanceCalendarService } from './hr-attendance-calendar.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -62,6 +63,7 @@ describe('HrAttendanceCalendarService (AUT-3015)', () => {
     identity as never,
     tenantContext as never,
     workdays,
+    allSitesScope() as never,
   );
   const range = { from: '2025-12-05', to: '2025-12-09' };
 
@@ -176,6 +178,7 @@ describe('HrAttendanceCalendarService home sites (AUT-3027)', () => {
     identity as never,
     { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
     {} as never,
+    allSitesScope() as never,
   );
   const version = (from: string, siteId: string | null) => ({
     effective_from: day(from),
