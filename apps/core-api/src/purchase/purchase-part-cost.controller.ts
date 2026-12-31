@@ -1,20 +1,12 @@
-import {
-  Controller,
-  Get,
-  Query,
-  UseGuards,
-  UseInterceptors,
-} from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
-import { PurchasePriceInterceptor } from '../permissions/purchase-price-visibility.js';
 import { PurchasePartCostDto } from './dto/purchase-part-cost.dto.js';
 import { PurchasePartCostService } from './purchase-part-cost.service.js';
 
 /** Two routes, because ordering and billing are granted apart. */
 @Controller()
 @UseGuards(PermissionGuard)
-@UseInterceptors(PurchasePriceInterceptor)
 export class PurchasePartCostController {
   constructor(private readonly service: PurchasePartCostService) {}
 
