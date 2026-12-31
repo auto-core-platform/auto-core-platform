@@ -173,6 +173,13 @@ test('.cursor/Dockerfile triggers backend and docker, while .cursor rules stay d
   })
 })
 
+test('changes to the local check runner need no app jobs', () => {
+  assert.deepEqual(
+    classifyChangedPaths(['tools/checks/run-check.mjs', '.github/workflows/check-baseline.yaml']),
+    Object.fromEntries(Object.keys(ALL_TRUE_OUTPUTS).map((key) => [key, false])),
+  )
+})
+
 test('fails closed on empty lists, build.yaml edits, and unrecognized paths', () => {
   assert.deepEqual(classifyChangedPaths([]), ALL_TRUE_OUTPUTS)
   assert.deepEqual(classifyChangedPaths(['.github/workflows/build.yaml']), ALL_TRUE_OUTPUTS)
