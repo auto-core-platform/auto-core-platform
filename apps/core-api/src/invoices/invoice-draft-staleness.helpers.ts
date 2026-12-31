@@ -293,9 +293,14 @@ async function findDraft(
   tx: Prisma.TransactionClient,
   tenantId: string,
   invoiceId: string,
+  authorizedSiteIds: readonly string[],
 ) {
   const invoice = await tx.invoice.findFirst({
-    where: { id: invoiceId, tenant_id: tenantId },
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      site_id: { in: [...authorizedSiteIds] },
+    },
     include: DRAFT_INCLUDE,
   });
   if (!invoice) throw new NotFoundException('Invoice not found');
@@ -370,15 +375,16 @@ export async function executeRegenerateDraftInvoice(
   params: {
     tenantId: string;
     invoiceId: string;
+    authorizedSiteIds: readonly string[];
     recallBillingConfirmed?: boolean;
   },
 ) {
-  const { tenantId, invoiceId } = params;
-  const unlocked = await findDraft(tx, tenantId, invoiceId);
+  const { tenantId, invoiceId, authorizedSiteIds } = params;
+  const unlocked = await findDraft(tx, tenantId, invoiceId, authorizedSiteIds);
   const order = await loadLockedOrderForDraft(tx, tenantId, unlocked);
   // AUT-3317: an issue or a discount change may have committed while waiting; same lock order as issue.
   await lockInvoiceRowForUpdate(tx, tenantId, invoiceId);
-  const draft = await findDraft(tx, tenantId, invoiceId);
+  const draft = await findDraft(tx, tenantId, invoiceId, authorizedSiteIds);
   assertOrderInvoiceable(order, { splitInvoicing: true });
   // AUT-3871, AUT-3894: regenerating takes over the order lines, so the estimate gate applies to them again.
   await assertEstimateApprovedOrAcknowledged(tx, {
@@ -453,7 +459,7 @@ export async function executeRegenerateDraftInvoice(
   });
 }
 
-/** The draft to discard: it must come from an order, and a sales draft from one of the caller's sites. */
+/** The draft to discard: it must come from an order at one of the caller's authorized sites. */
 async function findDiscardableDraft(
   tx: Prisma.TransactionClient,
   params: { tenantId: string; invoiceId: string; authorizedSiteIds: string[] },
@@ -469,8 +475,7 @@ async function findDiscardableDraft(
     },
   });
   const otherSite =
-    invoice?.sales_order_id &&
-    !params.authorizedSiteIds.includes(invoice.site_id ?? '');
+    !invoice || !params.authorizedSiteIds.includes(invoice.site_id ?? '');
   if (!invoice || otherSite) throw new NotFoundException('Invoice not found');
   if (!invoice.workshop_order_id && !invoice.sales_order_id) {
     throw new BadRequestException('Invoice is not linked to an order');

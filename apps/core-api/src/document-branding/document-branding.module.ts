@@ -32,11 +32,7 @@ import { DocumentBrandingExtractionRecoveryService } from './document-branding-e
 
 @Module({
   imports: [PrismaModule, CommonModule],
-  controllers: [
-    DocumentBrandingController,
-    DocumentBrandingUploadWorkerController,
-    DocumentBrandingExtractionWorkerController,
-  ],
+  controllers: [DocumentBrandingController],
   providers: [
     DocumentBrandingService,
     DocumentBrandingProfileStore,

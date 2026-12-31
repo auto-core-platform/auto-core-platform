@@ -16,9 +16,12 @@ export class BankIgnoreRulesService {
   ) {}
 
   async list(): Promise<BankIgnoreRulesDto> {
-    const tenantId = await this.scope();
+    const { tenantId, legalEntityIds } = await this.scope();
     const rules = await this.prisma.bankIgnoreRule.findMany({
-      where: { tenant_id: tenantId },
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: { in: legalEntityIds },
+      },
       orderBy: [{ counterparty_name: 'asc' }, { id: 'asc' }],
     });
     return {
@@ -33,25 +36,32 @@ export class BankIgnoreRulesService {
   }
 
   async update(id: string, dto: UpdateBankIgnoreRuleDto): Promise<void> {
-    const tenantId = await this.scope();
+    const { tenantId, legalEntityIds } = await this.scope();
     const { count } = await this.prisma.bankIgnoreRule.updateMany({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        legal_entity_id: { in: legalEntityIds },
+      },
       data: { reason: dto.reason.trim() },
     });
     if (count !== 1) throw new NotFoundException();
   }
 
   async remove(id: string): Promise<void> {
-    const tenantId = await this.scope();
+    const { tenantId, legalEntityIds } = await this.scope();
     const { count } = await this.prisma.bankIgnoreRule.deleteMany({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        legal_entity_id: { in: legalEntityIds },
+      },
     });
     if (count !== 1) throw new NotFoundException();
   }
 
-  private async scope(): Promise<string> {
+  private async scope() {
     const tenantId = await this.tenantContext.getTenantId();
-    await loadBankAccess(this.prisma, this.tenantContext, tenantId);
-    return tenantId;
+    return loadBankAccess(this.prisma, this.tenantContext, tenantId);
   }
 }

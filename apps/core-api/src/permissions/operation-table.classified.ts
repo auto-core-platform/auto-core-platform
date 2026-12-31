@@ -232,14 +232,6 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'service_job',
     'Cloud Tasks worker. Cloud Tasks identity and task-tenant guards.',
   ),
-  'DocumentBrandingUploadWorkerController.validate': classified(
-    'service_job',
-    'Cloud Tasks worker. Cloud Tasks identity and upload-task guards.',
-  ),
-  'DocumentBrandingExtractionWorkerController.extract': classified(
-    'service_job',
-    'Cloud Tasks worker. Cloud Tasks identity and extraction-task guards.',
-  ),
   'WorkshopEstimateDecidedConsumerWorkerController.run': classified(
     'service_job',
     'Cloud Tasks worker. Cloud Tasks identity and consumer-task guards.',

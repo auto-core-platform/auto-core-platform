@@ -1,4 +1,17 @@
-/** The user fields a readable name needs. The employee records carry a name when the user account has none. */
+/** The user fields a readable name needs, scoped to one tenant. The employee record carries a name when the user account has none. */
+export function personNameUserSelect(tenantId: string) {
+  return {
+    firstName: true,
+    lastName: true,
+    email: true,
+    employees: {
+      where: { tenant_id: tenantId },
+      select: { name: true, tenant_id: true },
+    },
+  } as const;
+}
+
+/** @deprecated Prefer `personNameUserSelect(tenantId)` so nested employee reads are filtered by tenant. */
 export const PERSON_NAME_USER_SELECT = {
   firstName: true,
   lastName: true,

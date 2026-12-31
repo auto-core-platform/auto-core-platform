@@ -5,6 +5,11 @@ import {
   fetchKeysetListPage,
   listCursorSortUnsupportedException,
 } from '../common/list-cursor/index.js';
+import { SiteContextService } from '../site/site-context.service.js';
+import {
+  purchaseLegalEntityWhere,
+  resolveAuthorizedPurchaseScope,
+} from './purchase-legal-entity-scope.js';
 import {
   ACTIVE_REVERSALS_INCLUDE,
   PURCHASE_INVOICE_LIST_LINES,
@@ -28,7 +33,10 @@ import {
  */
 @Injectable()
 export class PurchaseInvoiceListService {
-  constructor(private readonly scopeContext: ScopeContextSnapshotService) {}
+  constructor(
+    private readonly scopeContext: ScopeContextSnapshotService,
+    private readonly siteContext: SiteContextService,
+  ) {}
 
   findAllWithCursor(
     query: PurchaseInvoiceCursorQuery,
@@ -37,7 +45,7 @@ export class PurchaseInvoiceListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'PurchaseInvoiceController.findAll' },
-      ({ tx, tenantId, siteId, scopeContextDigest }) => {
+      async ({ tx, tenantId, siteId, scopeContextDigest }) => {
         assertValidPurchaseInvoiceStatus(query.status);
         assertValidPurchaseInvoiceDue(query.due);
         const { field, direction, config } = resolvePurchaseInvoiceCursorSort(
@@ -48,6 +56,14 @@ export class PurchaseInvoiceListService {
         if (query.due === 'pay_week' && field === 'due_date') {
           throw listCursorSortUnsupportedException();
         }
+        const { authorizedLegalEntityIds } =
+          await resolveAuthorizedPurchaseScope(tx, this.siteContext, tenantId);
+        const legalEntityScope = purchaseLegalEntityWhere(
+          authorizedLegalEntityIds,
+        );
+        const baseWhere = {
+          AND: [buildPurchaseInvoiceListWhere(tenantId, query), legalEntityScope],
+        };
         return fetchKeysetListPage(
           {
             endpoint: PURCHASE_INVOICE_CURSOR_ENDPOINT,
@@ -60,12 +76,12 @@ export class PurchaseInvoiceListService {
             sortConfig: config,
             cursor: query.cursor,
             limit: resolvePurchaseInvoiceCursorLimit(query.limit),
-            baseWhere: buildPurchaseInvoiceListWhere(tenantId, query),
+            baseWhere,
           },
           {
             findMany: (where, orderBy, take) =>
               tx.purchaseInvoice.findMany({
-                where: { AND: [where, { tenant_id: tenantId }] },
+                where: { AND: [where, { tenant_id: tenantId }, legalEntityScope] },
                 include: {
                   vendor: true,
                   payments: { where: { cancelled_at: null } },
@@ -92,13 +108,17 @@ export class PurchaseInvoiceListService {
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'PurchaseInvoiceController.cappedCount' },
-      ({ tx, tenantId }) => {
+      async ({ tx, tenantId }) => {
         assertValidPurchaseInvoiceStatus(query.status);
         assertValidPurchaseInvoiceDue(query.due);
-        return cappedPurchaseInvoiceListCount(
-          tx,
-          buildPurchaseInvoiceListWhere(tenantId, query),
-        );
+        const { authorizedLegalEntityIds } =
+          await resolveAuthorizedPurchaseScope(tx, this.siteContext, tenantId);
+        return cappedPurchaseInvoiceListCount(tx, {
+          AND: [
+            buildPurchaseInvoiceListWhere(tenantId, query),
+            purchaseLegalEntityWhere(authorizedLegalEntityIds),
+          ],
+        });
       },
     );
   }

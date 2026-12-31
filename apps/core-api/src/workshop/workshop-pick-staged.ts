@@ -121,7 +121,10 @@ export async function loadStagedBoxes(
         select: {
           firstName: true,
           lastName: true,
-          employees: { select: { tenant_id: true, name: true } },
+          employees: {
+            where: { tenant_id: tenantId },
+            select: { tenant_id: true, name: true },
+          },
         },
       },
       parts_reservation: {

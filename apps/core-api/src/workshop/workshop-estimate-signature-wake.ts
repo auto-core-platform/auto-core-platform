@@ -30,7 +30,9 @@ export async function wakeWaitingSignatureDispatches(
         where: { id, tenant_id: tenantId, status: 'PREPARING' },
         data: { next_dispatch_at: now },
       });
-      const targetBaseUrl = process.env.CLOUD_TASKS_TARGET_BASE_URL;
+      const targetBaseUrl =
+        process.env.CLOUD_TASKS_NOTIFICATION_TARGET_BASE_URL ||
+        process.env.CLOUD_TASKS_TARGET_BASE_URL;
       if (deps.cloudTasks.isEnabled() && targetBaseUrl) {
         await deps.cloudTasks.enqueueSignatureDispatch({
           signatureRequestId: id,

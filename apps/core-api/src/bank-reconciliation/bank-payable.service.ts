@@ -229,6 +229,12 @@ function candidateWhere(q: string): {
   };
 }
 
+function companyWhere(legalEntityId: string): Prisma.PurchaseInvoiceWhereInput {
+  return {
+    OR: [{ legal_entity_id: legalEntityId }, { legal_entity_id: null }],
+  };
+}
+
 @Injectable()
 export class BankPayableService {
   /** Best suggestions of open bills for one debit (rule based, human confirmation required). */
@@ -243,7 +249,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       transfer.tenant_id,
-      {},
+      companyWhere(transfer.legal_entity_id),
       paidWindow([transfer.booking_date]),
       (rows) => {
         for (const row of rows) {
@@ -323,7 +329,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       transfer.tenant_id,
-      where,
+      { AND: [where, companyWhere(transfer.legal_entity_id)] },
       paidWindow([transfer.booking_date]),
       (rows) => {
         for (const row of rows) {
@@ -359,6 +365,7 @@ export class BankPayableService {
     db: Database,
     tenantId: string,
     debits: readonly (PayableDebit | null)[],
+    legalEntityId?: string,
   ): Promise<Set<number>> {
     const hits = new Set<number>();
     if (!debits.some((debit) => debit !== null)) return hits;
@@ -367,7 +374,7 @@ export class BankPayableService {
     await forEachPayablePage(
       db,
       tenantId,
-      {},
+      legalEntityId ? companyWhere(legalEntityId) : {},
       paidWindow(debits.flatMap((debit) => (debit ? [debit.bookingDate] : []))),
       (rows) => {
         const invoices = rows.map((row) =>
@@ -449,15 +456,18 @@ export class BankPayableService {
   /** Locks the bill and decides how the debit settles it; refuses a debit above the open amount. */
   private async resolvePlan(context: DebitContext, invoiceId: string) {
     const { tx, transfer, access } = context;
-    const locked = await this.lockInvoice(tx, access.tenantId, invoiceId, [
-      PurchaseInvoiceStatus.POSTED,
-      PurchaseInvoiceStatus.PAID,
-    ]);
+    const locked = await this.lockInvoice(
+      tx,
+      access.tenantId,
+      invoiceId,
+      [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
+      transfer.legal_entity_id,
+    );
     if (!locked) throw bankInvoiceNotFound();
     const row = await tx.purchaseInvoice.findFirst({
       where: payableWhere(
         access.tenantId,
-        { id: invoiceId },
+        { id: invoiceId, ...companyWhere(transfer.legal_entity_id) },
         paidWindow([transfer.booking_date]),
       ),
       select: PAYABLE_SELECT,
@@ -572,9 +582,15 @@ export class BankPayableService {
     tenantId: string,
     invoiceId: string,
     statuses: PurchaseInvoiceStatus[],
+    legalEntityId?: string,
   ): Promise<boolean> {
     const locked = await tx.purchaseInvoice.updateMany({
-      where: { id: invoiceId, tenant_id: tenantId, status: { in: statuses } },
+      where: {
+        id: invoiceId,
+        tenant_id: tenantId,
+        status: { in: statuses },
+        ...(legalEntityId ? companyWhere(legalEntityId) : {}),
+      },
       data: { updatedAt: new Date() },
     });
     return locked.count === 1;

@@ -37,6 +37,7 @@ import {
   lockBillLockDate,
 } from './purchase-invoice-period.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
+import { purchaseLegalEntityWhere } from './purchase-legal-entity-scope.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -61,14 +62,23 @@ async function lockBillOrFail(
   code: string,
   message: string,
   now: Date,
+  authorizedLegalEntityIds?: readonly string[],
 ): Promise<void> {
+  const legalEntityScope = authorizedLegalEntityIds
+    ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+    : {};
   const locked = await tx.purchaseInvoice.updateMany({
-    where: { id, tenant_id: tenantId, status: { in: statuses } },
+    where: {
+      id,
+      tenant_id: tenantId,
+      status: { in: statuses },
+      ...legalEntityScope,
+    },
     data: { updatedAt: now },
   });
   if (locked.count > 0) return;
   const exists = await tx.purchaseInvoice.findFirst({
-    where: { id, tenant_id: tenantId },
+    where: { id, tenant_id: tenantId, ...legalEntityScope },
     select: { id: true },
   });
   if (!exists) throw new NotFoundException('Invoice not found');
@@ -156,11 +166,15 @@ export class PurchaseInvoiceLifecycleService {
     roundToDocumentTotal = false,
     userId?: string,
     now: Date = new Date(),
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<{ success: boolean }> {
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     return this.prisma.$transaction(async (tx) => {
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...legalEntityScope },
       });
 
       if (!invoice) throw new NotFoundException('Invoice not found');
@@ -238,6 +252,7 @@ export class PurchaseInvoiceLifecycleService {
     id: string,
     reason: string,
     now: Date = new Date(),
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<void> {
     const trimmed = reason.trim();
     if (!trimmed) {
@@ -255,6 +270,7 @@ export class PurchaseInvoiceLifecycleService {
         PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
         'Only posted, unpaid bills can be cancelled.',
         now,
+        authorizedLegalEntityIds,
       );
 
       const bill = await tx.purchaseInvoice.findFirstOrThrow({
@@ -345,6 +361,7 @@ export class PurchaseInvoiceLifecycleService {
     id: string,
     reason: string,
     now: Date = new Date(),
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<void> {
     const trimmed = reason.trim();
     if (!trimmed) {
@@ -362,6 +379,7 @@ export class PurchaseInvoiceLifecycleService {
         PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
         'Only a draft can be returned to the supplier.',
         now,
+        authorizedLegalEntityIds,
       );
       const lines = await tx.purchaseInvoiceLine.findMany({
         where: { purchase_invoice_id: id, tenant_id: tenantId },
@@ -395,6 +413,7 @@ export class PurchaseInvoiceLifecycleService {
     reason: string,
     now: Date = new Date(),
     userId?: string,
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<{ id: string }> {
     const trimmedReason = reason.trim();
     if (!trimmedReason) {
@@ -425,6 +444,7 @@ export class PurchaseInvoiceLifecycleService {
         PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_REVERSIBLE,
         'Only posted or paid bills can be reversed with a counter-entry.',
         now,
+        authorizedLegalEntityIds,
       );
 
       const original = await tx.purchaseInvoice.findFirstOrThrow({
@@ -519,11 +539,23 @@ export class PurchaseInvoiceLifecycleService {
     });
   }
 
-  async remove(tenantId: string, id: string): Promise<{ success: boolean }> {
+  async remove(
+    tenantId: string,
+    id: string,
+    authorizedLegalEntityIds?: readonly string[],
+  ): Promise<{ success: boolean }> {
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     await this.prisma.$transaction(async (tx) => {
       // Atomic status enforcement: "touch" the invoice to ensure it's DRAFT and lock it
       const lockResult = await tx.purchaseInvoice.updateMany({
-        where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: PurchaseInvoiceStatus.DRAFT,
+          ...legalEntityScope,
+        },
         data: { updatedAt: new Date() },
       });
 
@@ -534,7 +566,7 @@ export class PurchaseInvoiceLifecycleService {
       }
 
       const invoice = await tx.purchaseInvoice.findFirst({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...legalEntityScope },
         include: { lines: true },
       });
 
@@ -558,7 +590,12 @@ export class PurchaseInvoiceLifecycleService {
 
       // Atomic delete check
       const result = await tx.purchaseInvoice.deleteMany({
-        where: { id, tenant_id: tenantId, status: PurchaseInvoiceStatus.DRAFT },
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: PurchaseInvoiceStatus.DRAFT,
+          ...legalEntityScope,
+        },
       });
 
       if (result.count === 0) {
@@ -576,8 +613,19 @@ export class PurchaseInvoiceLifecycleService {
     invoiceId: string,
     lineId: string,
     expectedRevision?: number,
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<{ success: boolean; draft_revision: number }> {
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     return this.prisma.$transaction(async (tx) => {
+      if (authorizedLegalEntityIds) {
+        const invoice = await tx.purchaseInvoice.findFirst({
+          where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
+          select: { id: true },
+        });
+        if (!invoice) throw new NotFoundException('Invoice not found');
+      }
       // 1. Only a DRAFT at the revision the caller loaded (AUT-3259)
       if (
         !(await claimDraftRevision(tx, tenantId, invoiceId, expectedRevision))

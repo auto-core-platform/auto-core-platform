@@ -17,7 +17,18 @@ import {
   type LineStagingContext,
 } from './inventory-count-staging.helpers.js';
 
-/** AUT-2131: `employees` is filtered by tenant in `resolveActorLabel`, name resolution: employee name → first/last name, never the email (AUT-2558). */
+/** AUT-2131: `employees` is filtered by tenant in SQL and in `resolveActorLabel`, name resolution: employee name → first/last name, never the email (AUT-2558). */
+export function userLabelSelect(tenantId: string) {
+  return {
+    firstName: true,
+    lastName: true,
+    employees: {
+      where: { tenant_id: tenantId },
+      select: { tenant_id: true, name: true },
+    },
+  } as const;
+}
+
 const USER_LABEL_SELECT = {
   firstName: true,
   lastName: true,
@@ -27,6 +38,46 @@ const USER_LABEL_SELECT = {
 const ACTOR_SELECT = { select: USER_LABEL_SELECT } as const;
 
 /** AUT-2122: who created, opened, completed, posted and cancelled a count. */
+export function inventoryCountActorInclude(tenantId: string) {
+  const actor = { select: userLabelSelect(tenantId) } as const;
+  return {
+    created_by: actor,
+    opened_by: actor,
+    completed_by: actor,
+    posted_by: actor,
+    cancelled_by: actor,
+    root_location: { select: { code: true } },
+  } satisfies Prisma.InventoryCountInclude;
+}
+
+export function inventoryCountInclude(tenantId: string) {
+  const actor = { select: userLabelSelect(tenantId) } as const;
+  return {
+    ...inventoryCountActorInclude(tenantId),
+    lines: {
+      include: {
+        catalog_item: {
+          select: {
+            sku: true,
+            name: true,
+            unit: true,
+            ean: true,
+            oem_normalized: true,
+          },
+        },
+        location: { select: { code: true, type: true } },
+        entries: {
+          orderBy: [{ createdAt: 'asc' }],
+          include: {
+            counted_by: actor,
+          },
+        },
+      },
+    },
+  } satisfies Prisma.InventoryCountInclude;
+}
+
+/** @deprecated Prefer `inventoryCountActorInclude(tenantId)` so nested employee reads are filtered by tenant. */
 export const INVENTORY_COUNT_ACTOR_INCLUDE = {
   created_by: ACTOR_SELECT,
   opened_by: ACTOR_SELECT,
@@ -36,6 +87,7 @@ export const INVENTORY_COUNT_ACTOR_INCLUDE = {
   root_location: { select: { code: true } },
 } satisfies Prisma.InventoryCountInclude;
 
+/** @deprecated Prefer `inventoryCountInclude(tenantId)` so nested employee reads are filtered by tenant. */
 export const INVENTORY_COUNT_INCLUDE = {
   ...INVENTORY_COUNT_ACTOR_INCLUDE,
   lines: {

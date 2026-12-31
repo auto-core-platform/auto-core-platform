@@ -8,7 +8,10 @@ import {
 } from '../../receivables/invoice-balance.js';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
 import { loadCustomerLabels } from '../../receivables/receivables-items.js';
-import { loadMemberSiteIds } from '../../receivables/member-site-ids.js';
+import {
+  loadMemberSiteIds,
+  loadMemberSiteScope,
+} from '../../receivables/member-site-ids.js';
 import {
   evaluateInvoices,
   groupNotices,
@@ -40,6 +43,14 @@ export class DunningProposalService {
     now: Date = new Date(),
   ): Promise<DunningProposalDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const scope = await loadMemberSiteScope(
+      this.prisma,
+      this.tenantContext,
+      tenantId,
+    );
+    if (!scope.legalEntityIds.includes(query.legalEntityId)) {
+      throw new NotFoundException();
+    }
     const legalEntity = await this.prisma.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: query.legalEntityId },
       select: { id: true },
@@ -56,6 +67,7 @@ export class DunningProposalService {
       tenantId,
       legalEntityId: legalEntity.id,
       today,
+      siteIds: scope.siteIds,
     });
     const { positions, missing } = evaluateInvoices(rows, ctx);
     const excludedInvoices = new Set(query.excludeInvoiceIds ?? []);
@@ -72,7 +84,12 @@ export class DunningProposalService {
     const customerIds = notices.map((notice) => notice.customerId);
     const [labels, credit] = await Promise.all([
       loadCustomerLabels(this.prisma, tenantId, customerIds),
-      this.customersWithCredit(tenantId, customerIds),
+      this.customersWithCredit(
+        tenantId,
+        customerIds,
+        legalEntity.id,
+        scope.siteIds,
+      ),
     ]);
     return {
       ...base,
@@ -160,11 +177,15 @@ export class DunningProposalService {
   private async customersWithCredit(
     tenantId: string,
     customerIds: readonly string[],
+    legalEntityId: string,
+    siteIds: readonly string[],
   ): Promise<Set<string>> {
     if (customerIds.length === 0) return new Set();
     const invoices = await this.prisma.invoice.findMany({
       where: {
         tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        site_id: { in: [...siteIds] },
         customer_id: { in: [...customerIds] },
         status: { in: [...OPEN_CAPABLE, InvoiceStatus.PAID] },
       },

@@ -478,6 +478,7 @@ export class CashMovementService {
     const movement = await this.prisma.cashMovement.findFirst({
       where: { id: movementId, tenant_id: tenantId, site_id: siteId },
       select: {
+        register_id: true,
         voucher_key: true,
         voucher_content_type: true,
         number: true,
@@ -485,6 +486,13 @@ export class CashMovementService {
     });
     if (!movement?.voucher_key) {
       throw new NotFoundException('Voucher not found');
+    }
+    const access = await this.actors.resolveAccess();
+    const isSupervisor =
+      (access?.permissions.has('cash_register.safe.manage') ?? false) ||
+      (access?.permissions.has('cash_register.approval.confirm') ?? false);
+    if (!isSupervisor) {
+      await this.actors.atRegister(siteId, movement.register_id);
     }
     const object = await this.storage.getPdfStream({
       key: movement.voucher_key,

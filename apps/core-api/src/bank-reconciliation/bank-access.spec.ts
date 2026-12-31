@@ -28,11 +28,17 @@ describe('bank reconciliation role access (AUT-1328)', () => {
     const db = {
       tenantMember: { findFirst },
       siteMembership: { findMany: jest.fn().mockResolvedValue([]) },
+      site: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const context = contextFor('ACCOUNTING');
     await expect(
       loadBankAccess(db as never, context, 'tenant-1'),
-    ).resolves.toEqual({ tenantId: 'tenant-1', userId: 'user-1', siteIds: [] });
+    ).resolves.toEqual({
+      tenantId: 'tenant-1',
+      userId: 'user-1',
+      siteIds: [],
+      legalEntityIds: [],
+    });
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

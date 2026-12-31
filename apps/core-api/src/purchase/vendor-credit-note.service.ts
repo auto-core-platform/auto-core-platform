@@ -50,6 +50,11 @@ import {
   openExpectedCredit,
 } from './purchase-billed-goods.helpers.js';
 import { releaseSettledGoods } from './purchase-billed-goods.release.js';
+import {
+  assertAuthorizedLegalEntity,
+  purchaseLegalEntityWhere,
+  resolveAuthorizedPurchaseScope,
+} from './purchase-legal-entity-scope.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -107,6 +112,15 @@ export class VendorCreditNoteService {
     private readonly storage: PdfStorage,
   ) {}
 
+  private async authorizedLegalEntityIds(tenantId: string): Promise<string[]> {
+    const { authorizedLegalEntityIds } = await resolveAuthorizedPurchaseScope(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+    );
+    return authorizedLegalEntityIds;
+  }
+
   async list(query: {
     vendorId?: string;
     openOnly?: boolean;
@@ -157,29 +171,37 @@ export class VendorCreditNoteService {
     tenantId: string,
     query: { vendorId?: string; forBillId?: string },
   ): Promise<Prisma.VendorCreditNoteWhereInput & { tenant_id: string }> {
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    const authorizedScope = purchaseLegalEntityWhere(authorized);
     if (!query.forBillId) {
       return {
         tenant_id: tenantId,
         ...(query.vendorId ? { vendor_id: query.vendorId } : {}),
+        AND: [authorizedScope],
       };
     }
     const bill = await this.prisma.purchaseInvoice.findFirst({
-      where: { id: query.forBillId, tenant_id: tenantId },
+      where: { id: query.forBillId, tenant_id: tenantId, ...authorizedScope },
       select: { vendor_id: true, legal_entity_id: true },
     });
     if (!bill) throw new NotFoundException('Invoice not found');
     return {
       tenant_id: tenantId,
       vendor_id: bill.vendor_id,
-      // A bill without a company can take any credit of its supplier.
-      ...(bill.legal_entity_id
-        ? {
-            OR: [
-              { legal_entity_id: bill.legal_entity_id },
-              { legal_entity_id: null },
-            ],
-          }
-        : {}),
+      AND: [
+        authorizedScope,
+        // A bill without a company can take any credit of its supplier (within caller's authorized LEs).
+        ...(bill.legal_entity_id
+          ? [
+              {
+                OR: [
+                  { legal_entity_id: bill.legal_entity_id },
+                  { legal_entity_id: null },
+                ],
+              },
+            ]
+          : []),
+      ],
     };
   }
 
@@ -188,6 +210,7 @@ export class VendorCreditNoteService {
     vendorId?: string,
   ): Promise<ExpectedSupplierCreditListDto> {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const bills = await this.prisma.purchaseInvoice.findMany({
       where: {
         tenant_id: tenantId,
@@ -196,6 +219,7 @@ export class VendorCreditNoteService {
         reversals: { none: {} },
         lines: { some: { expected_credit: { gt: 0 } } },
         ...(vendorId ? { vendor_id: vendorId } : {}),
+        ...purchaseLegalEntityWhere(authorized),
       },
       select: {
         id: true,
@@ -380,6 +404,7 @@ export class VendorCreditNoteService {
   > {
     const entitySelect = { select: { id: true, country_iso: true } } as const;
     if (billId) {
+      const authorized = await this.authorizedLegalEntityIds(tenantId);
       const bill = await this.prisma.purchaseInvoice.findFirst({
         where: {
           id: billId,
@@ -388,6 +413,7 @@ export class VendorCreditNoteService {
           status: {
             in: [PurchaseInvoiceStatus.POSTED, PurchaseInvoiceStatus.PAID],
           },
+          ...purchaseLegalEntityWhere(authorized),
         },
         select: { legal_entity: entitySelect },
       });
@@ -447,8 +473,13 @@ export class VendorCreditNoteService {
     contentLength: number | null;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
     const row = await this.prisma.vendorCreditNote.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: {
+        id,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
     });
     if (!row) throw notFound();
     const object = await this.storage.getPdfStream({
@@ -480,27 +511,43 @@ export class VendorCreditNoteService {
         'The payment amount must be positive.',
       );
     }
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    const authorizedScope = purchaseLegalEntityWhere(authorized);
     const userId = await this.currentUserId(tenantId);
     const row = await this.prisma.$transaction(async (tx) => {
       // Touch-locks: concurrent offsets of one note, then payments of one bill, run one after the other.
       await tx.vendorCreditNote.updateMany({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...authorizedScope },
         data: { updatedAt: now },
       });
       await tx.purchaseInvoice.updateMany({
-        where: { id: dto.purchaseInvoiceId, tenant_id: tenantId },
+        where: {
+          id: dto.purchaseInvoiceId,
+          tenant_id: tenantId,
+          ...authorizedScope,
+        },
         data: { updatedAt: now },
       });
       const credit = await tx.vendorCreditNote.findFirst({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...authorizedScope },
         include: VIEW_INCLUDE,
       });
       if (!credit) throw notFound();
       const bill = await tx.purchaseInvoice.findFirst({
-        where: { id: dto.purchaseInvoiceId, tenant_id: tenantId },
+        where: {
+          id: dto.purchaseInvoiceId,
+          tenant_id: tenantId,
+          ...authorizedScope,
+        },
         include: { payments: true, reversals: ACTIVE_REVERSALS_INCLUDE },
       });
       if (!bill) throw new NotFoundException('Invoice not found');
+      assertAuthorizedLegalEntity(
+        authorized,
+        credit.legal_entity_id,
+        'Supplier credit note not found.',
+      );
+      assertAuthorizedLegalEntity(authorized, bill.legal_entity_id);
       const open = openAmount(bill.total_amount, bill.payments);
       assertOffsetAllowed(credit, bill, amount, open);
       await tx.vendorCreditNote.updateMany({

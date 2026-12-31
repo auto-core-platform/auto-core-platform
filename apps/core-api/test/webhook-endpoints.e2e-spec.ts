@@ -18,8 +18,10 @@ import {
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestTenant,
+  resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -75,11 +77,13 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
 
     tenantA = await createTestTenant(prisma, 'webhooks-a');
     tenantB = await createTestTenant(prisma, 'webhooks-b');
-    ownerA = await createMemberBearer(prisma, authService, tenantA, 'OWNER');
-    adminA = await createMemberBearer(prisma, authService, tenantA, 'ADMIN');
+    const siteA = await resolveTestMainSiteId(prisma, tenantA.tenantId);
+    const siteB = await resolveTestMainSiteId(prisma, tenantB.tenantId);
+    ownerA = await createSiteMemberBearer(prisma, authService, tenantA, 'OWNER', siteA);
+    adminA = await createSiteMemberBearer(prisma, authService, tenantA, 'ADMIN', siteA);
     techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
     salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
-    ownerB = await createMemberBearer(prisma, authService, tenantB, 'OWNER');
+    ownerB = await createSiteMemberBearer(prisma, authService, tenantB, 'OWNER', siteB);
     await setFlag(tenantA, true);
     await setFlag(tenantB, true);
   });
@@ -580,11 +584,12 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
 
       const tenantC = await createTestTenant(prisma, 'webhooks-c');
       try {
-        const bearer = await createMemberBearer(
+        const bearer = await createSiteMemberBearer(
           prisma,
           app.get(AuthService),
           tenantC,
           'OWNER',
+          await resolveTestMainSiteId(prisma, tenantC.tenantId),
         );
         const empty = await request(app.getHttpServer())
           .get('/webhook-endpoints')

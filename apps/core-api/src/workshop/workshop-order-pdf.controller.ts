@@ -1,8 +1,17 @@
-import { Controller, Get, Logger, Param, Post, Res } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Logger,
+  Param,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ResourceIdPipe } from '../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { PdfWorker } from '../common/pdf/index.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { WorkshopPdfGenerationResponseDto } from './dto/index.js';
 import * as pdf from './workshop-pdf.service.js';
 import {
@@ -12,6 +21,7 @@ import {
 import { ApiWorkshopOrderPdfDownload } from './workshop-orders.openapi-decorators.js';
 
 @ApiTags('Workshop')
+@UseGuards(PermissionGuard)
 @Controller('workshop')
 export class WorkshopOrderPdfController {
   private readonly logger = new Logger(WorkshopOrderPdfController.name);

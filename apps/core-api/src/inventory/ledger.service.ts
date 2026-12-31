@@ -30,60 +30,64 @@ import { assertStockQuantityValid } from './stock-quantity-unit.js';
 
 import Decimal = Prisma.Decimal;
 
-const HISTORY_SELECT = {
-  id: true,
-  seq: true,
-  quantity: true,
-  type: true,
-  reference_id: true,
-  cost_basis: true,
-  reason: true,
-  note: true,
-  value_source: true,
-  override_reason: true,
-  created_by_user_id: true,
-  created_by: {
-    select: {
-      firstName: true,
-      lastName: true,
-      employees: { select: { tenant_id: true, name: true } },
+const historySelect = (tenantId: string) =>
+  ({
+    id: true,
+    seq: true,
+    quantity: true,
+    type: true,
+    reference_id: true,
+    cost_basis: true,
+    reason: true,
+    note: true,
+    value_source: true,
+    override_reason: true,
+    created_by_user_id: true,
+    created_by: {
+      select: {
+        firstName: true,
+        lastName: true,
+        employees: {
+          where: { tenant_id: tenantId },
+          select: { tenant_id: true, name: true },
+        },
+      },
     },
-  },
-  location_id: true,
-  reversal_of_transaction_id: true,
-  movement_group_id: true,
-  stock_transfer: { select: { id: true, transfer_number: true } },
-  parts_reservation: {
-    select: {
-      workshop_task_line_item: {
-        select: {
-          workshop_task: {
-            select: {
-              workshop_order: { select: { id: true, order_number: true } },
+    location_id: true,
+    reversal_of_transaction_id: true,
+    movement_group_id: true,
+    stock_transfer: { select: { id: true, transfer_number: true } },
+    parts_reservation: {
+      select: {
+        workshop_task_line_item: {
+          select: {
+            workshop_task: {
+              select: {
+                workshop_order: { select: { id: true, order_number: true } },
+              },
             },
           },
         },
       },
     },
-  },
-  reversed_by: {
-    select: { id: true },
-  },
-  createdAt: true,
-  item: {
-    select: {
-      sku: true,
-      name: true,
-      unit: true,
+    reversed_by: {
+      select: { id: true },
     },
-  },
-  location: {
-    select: {
-      name: true,
-      code: true,
+    createdAt: true,
+    item: {
+      select: {
+        sku: true,
+        name: true,
+        unit: true,
+      },
     },
-  },
-} satisfies Prisma.InventoryTransactionSelect;
+    location: {
+      select: {
+        name: true,
+        code: true,
+      },
+    },
+  }) satisfies Prisma.InventoryTransactionSelect;
 
 const HISTORY_SORT: CursorSortConfig = {
   prismaField: 'createdAt',
@@ -93,7 +97,7 @@ const HISTORY_SORT: CursorSortConfig = {
 };
 
 type HistoryRow = Prisma.InventoryTransactionGetPayload<{
-  select: typeof HISTORY_SELECT;
+  select: ReturnType<typeof historySelect>;
 }>;
 
 function extendedValueOf(row: HistoryRow): string | null {
@@ -701,7 +705,7 @@ export class LedgerService {
       },
       {
         findMany: (where, orderBy, take) =>
-          this.findHistoryRows(where, orderBy, take),
+          this.findHistoryRows(tenantId, where, orderBy, take),
         mapRow: (row) => mapHistoryRow(row, tenantId),
         readSortValue: (row, field) =>
           field === 'seq' ? Number(row.seq) : row[field as 'createdAt'],
@@ -729,6 +733,7 @@ export class LedgerService {
       this.siteContext.getSiteId(),
     ]);
     const [row] = await this.findHistoryRows(
+      tenantId,
       {
         tenant_id: tenantId,
         site_id: siteId,
@@ -826,13 +831,14 @@ export class LedgerService {
   }
 
   private async findHistoryRows(
+    tenantId: string,
     where: Record<string, unknown>,
     orderBy: Record<string, unknown>[],
     take: number,
   ) {
     return await this.prisma.inventoryTransaction.findMany({
       where: where,
-      select: HISTORY_SELECT,
+      select: historySelect(tenantId),
       orderBy: orderBy,
       take,
     });

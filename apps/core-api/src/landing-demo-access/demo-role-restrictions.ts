@@ -79,6 +79,19 @@ export const DEMO_MUTATION_BLOCKED_SUBSTRINGS = [
   '/labor/operations',
   '/stock-transfers/',
   '/approve',
+  '/merge',
+  '/erase',
+  '/signature-requests',
+  '/email',
+  '/resend',
+  '/ready-email',
+  '/appointment-confirmation',
+  '/overrun/notify',
+  '/reschedule-notice',
+  '/supplementary-billing',
+  '/parts-requisitions/order',
+  '/cancel',
+  '/abort',
 ] as const;
 
 export function hashClientIp(ip: string | null | undefined): string | null {

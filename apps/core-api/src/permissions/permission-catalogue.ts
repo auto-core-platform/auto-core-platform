@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 15;
+export const PERMISSION_CATALOGUE_VERSION = 16;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -126,6 +126,11 @@ const DEFINITIONS = [
     'cash_register.receipt.reprint',
     'Kassenbeleg erneut drucken',
     'Reprint register receipt',
+  ],
+  [
+    'cash_register.safe.manage',
+    'Tresor zählen und zur Bank einzahlen',
+    'Count safe and deposit to bank',
   ],
   [
     'cash_register.transfer.record',
@@ -905,6 +910,11 @@ const DEFINITIONS = [
     'vehicle_purchase.delete',
     'Fahrzeugankauf löschen',
     'Delete vehicle purchase',
+  ],
+  [
+    'vehicle_purchase.payable.read',
+    'Fahrzeug-Verbindlichkeiten ansehen',
+    'View vehicle purchase payables',
   ],
   [
     'vehicle_purchase.read',

@@ -13,6 +13,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
+  canReadPurchasePrices,
+  omitPurchasePrices,
+} from '../permissions/purchase-price-visibility.js';
+import {
   canReadVehicleCost,
   omitVehicleCost,
 } from '../vehicle-stock/vehicle-cost-visibility.js';
@@ -94,7 +98,12 @@ export class McpStockReadService {
       page,
       pageSize,
     });
-    return await this.enrichInventorySearchResult(inventoryResult);
+    const enriched = await this.enrichInventorySearchResult(inventoryResult);
+    const allowed = await canReadPurchasePrices(
+      this.tenantContext,
+      this.permissionResolver,
+    );
+    return allowed ? enriched : omitPurchasePrices(enriched);
   }
 
   async getStockLevel(input: { catalog_item_id?: string; sku?: string }) {

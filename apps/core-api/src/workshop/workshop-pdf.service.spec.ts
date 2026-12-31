@@ -188,6 +188,10 @@ describe('WorkshopPdfService', () => {
         getTenantId: jest.fn().mockResolvedValue(tenantId),
       } as unknown as TenantContextService,
       asFake<MechanicMediaStorage>(mediaStorage),
+      undefined,
+      {
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      } as never,
     );
   });
 
@@ -784,6 +788,9 @@ describe('WorkshopPdfService', () => {
         { getTenantId: jest.fn().mockResolvedValue(tenantId) } as never,
         {} as never,
         brandingStorage as never,
+        {
+          listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+        } as never,
       );
 
       const makeOrder = (id: string, legalEntityId: string) => ({

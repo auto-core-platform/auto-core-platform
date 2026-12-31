@@ -28,7 +28,12 @@ export class BankReturnSuggestionsService {
       this.tenantContext,
       tenantId,
     );
-    const debit = await loadBankTransaction(this.prisma, tenantId, id);
+    const debit = await loadBankTransaction(
+      this.prisma,
+      tenantId,
+      id,
+      access.legalEntityIds,
+    );
     if (
       !debit.is_return_debit ||
       debit.status !== BankTransactionStatus.UNMATCHED

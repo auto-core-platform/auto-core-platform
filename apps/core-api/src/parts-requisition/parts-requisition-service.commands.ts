@@ -1,9 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { canReadPurchasePrices } from '../permissions/purchase-price-visibility.js';
 import type { PurchaseOrderWithRelations } from '../purchase/purchase.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreatePartsRequisitionDto } from './dto/create-parts-requisition.dto.js';
@@ -184,14 +186,30 @@ export class PartsRequisitionService {
     private readonly siteContext: SiteContextService,
     private readonly atpService: AtpService,
     private readonly ledgerService: LedgerService,
+    @Optional()
+    @Inject(PermissionResolver)
+    private readonly permissionResolver?: PermissionResolver,
   ) {}
 
   createOnHandReservation(dto: CreatePartsReservationDto) {
     return createOnHandReservationCommand(this.deps(), dto);
   }
 
-  getShortages(query: PartsShortagesQueryDto) {
-    return queryPartsShortagesCommand(this.deps(), query);
+  async getShortages(query: PartsShortagesQueryDto) {
+    const result = await queryPartsShortagesCommand(this.deps(), query);
+    const allowed = await canReadPurchasePrices(
+      this.tenantContext,
+      this.permissionResolver,
+    );
+    if (allowed) return result;
+    return {
+      ...result,
+      data: result.data.map((row) => ({
+        ...row,
+        suggestedUnitCost: null,
+        vendorCosts: [],
+      })),
+    };
   }
 
   consumeReservation(

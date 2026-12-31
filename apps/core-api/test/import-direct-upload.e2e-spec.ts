@@ -268,6 +268,7 @@ describe('Direct GCS import upload (e2e)', () => {
     expect(response.body.headers).toEqual({
       'x-goog-resumable': 'start',
       'Content-Type': 'text/csv',
+      'x-goog-content-length-range': '1,100',
     });
     expect(response.body.max_bytes).toBe(100);
     expect(

@@ -346,7 +346,7 @@ describe('TenantApiKeyService', () => {
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
     });
 
-    it('refuses with API_KEY_SCOPE_EXCEEDS_CREATOR when the creator is not a member of every active site', async () => {
+    it('refuses with ALL_SITES_ACCESS_REQUIRED when the creator is not a member of every active site', async () => {
       const harness = createHarness(ownerUser('ADMIN'), 'ADMIN', {
         memberSites: ['site-a'],
       });
@@ -354,16 +354,16 @@ describe('TenantApiKeyService', () => {
       await expect(
         harness.service.create({ name: 'x', scopes: ['appointments:write'] }, NOW),
       ).rejects.toMatchObject({
-        response: expect.objectContaining({ code: 'API_KEY_SCOPE_EXCEEDS_CREATOR' }),
+        response: expect.objectContaining({ code: 'ALL_SITES_ACCESS_REQUIRED' }),
       });
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
       expect(harness.prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('does not check the flag or sites for read-only keys', async () => {
+    it('still requires every active site for read-only keys without checking the write flag (S18)', async () => {
       const harness = createHarness(ownerUser(), 'OWNER', {
         writeEnabled: false,
-        memberSites: [],
+        memberSites: ['site-a', 'site-b'],
       });
       stubCreate(harness);
 

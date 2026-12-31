@@ -1,4 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import {
+  isValidTaskHmacWindow,
+  issueTaskHmacWindow,
+  type TaskHmacWindow,
+} from '../common/services/task-hmac-window.js';
 
 const CONTEXT = 'domain-event-consumer:v1';
 
@@ -8,9 +13,10 @@ export type DomainEventConsumerTaskClaims = {
 };
 
 export type SignedDomainEventConsumerTaskPayload =
-  DomainEventConsumerTaskClaims & {
-    signature: string;
-  };
+  DomainEventConsumerTaskClaims &
+    TaskHmacWindow & {
+      signature: string;
+    };
 
 export class InvalidDomainEventConsumerTaskSignatureError extends Error {
   constructor() {
@@ -19,12 +25,14 @@ export class InvalidDomainEventConsumerTaskSignatureError extends Error {
   }
 }
 
-function canonicalString(claims: DomainEventConsumerTaskClaims): string {
-  return `${CONTEXT}:${claims.consumerKey}:${claims.tenantId}`;
+function canonicalString(
+  claims: DomainEventConsumerTaskClaims & TaskHmacWindow,
+): string {
+  return `${CONTEXT}:${claims.consumerKey}:${claims.tenantId}:${claims.iat}:${claims.exp}`;
 }
 
 function hmacHex(
-  claims: DomainEventConsumerTaskClaims,
+  claims: DomainEventConsumerTaskClaims & TaskHmacWindow,
   secret: string,
 ): string {
   return createHmac('sha256', secret)
@@ -51,26 +59,41 @@ function signaturesMatch(expected: string, actual: unknown): boolean {
 export function signDomainEventConsumerTaskPayload(
   claims: DomainEventConsumerTaskClaims,
   secret: string,
+  nowMs: number = Date.now(),
 ): SignedDomainEventConsumerTaskPayload {
-  return { ...claims, signature: hmacHex(claims, secret) };
+  const full = { ...claims, ...issueTaskHmacWindow(nowMs) };
+  return { ...full, signature: hmacHex(full, secret) };
 }
 
 export function verifyDomainEventConsumerTaskPayload(
   record: unknown,
   secret: string,
+  nowMs: number = Date.now(),
 ): DomainEventConsumerTaskClaims {
   if (!record || typeof record !== 'object') {
     throw new InvalidDomainEventConsumerTaskSignatureError();
   }
-  const { tenantId, consumerKey, signature } = record as Record<
+  const { tenantId, consumerKey, iat, exp, signature } = record as Record<
     string,
     unknown
   >;
-  if (typeof tenantId !== 'string' || typeof consumerKey !== 'string') {
+  if (
+    typeof tenantId !== 'string' ||
+    typeof consumerKey !== 'string' ||
+    !isValidTaskHmacWindow(iat, exp, nowMs)
+  ) {
     throw new InvalidDomainEventConsumerTaskSignatureError();
   }
   const claims: DomainEventConsumerTaskClaims = { tenantId, consumerKey };
-  if (!signaturesMatch(hmacHex(claims, secret), signature)) {
+  if (
+    !signaturesMatch(
+      hmacHex(
+        { ...claims, iat: iat as number, exp: exp as number },
+        secret,
+      ),
+      signature,
+    )
+  ) {
     throw new InvalidDomainEventConsumerTaskSignatureError();
   }
   return claims;

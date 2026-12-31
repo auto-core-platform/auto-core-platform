@@ -28,6 +28,7 @@ import {
 import { lockFinanceSettings } from '../finance/fiscal-lock.helpers.js';
 import { assertBillPeriodOpen } from './purchase-invoice-period.js';
 import type { RecordPurchaseInvoicePaymentDto } from './dto/purchase-invoice-payment.dto.js';
+import { purchaseLegalEntityWhere } from './purchase-legal-entity-scope.js';
 
 function fail(code: string, message: string): never {
   throw new BadRequestException({ code, message });
@@ -48,14 +49,24 @@ export class PurchaseInvoicePaymentService {
     dto: RecordPurchaseInvoicePaymentDto,
     canOverrideSkonto = false,
     now: Date = new Date(),
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<void> {
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     await this.prisma.$transaction(async (tx) => {
       // Finance settings before the bill row, like posting and the bank matching.
       await lockFinanceSettings(tx, tenantId);
-      await this.lockPostedInvoice(tx, tenantId, invoiceId, now);
+      await this.lockPostedInvoice(
+        tx,
+        tenantId,
+        invoiceId,
+        now,
+        authorizedLegalEntityIds,
+      );
 
       const invoice = await tx.purchaseInvoice.findFirstOrThrow({
-        where: { id: invoiceId, tenant_id: tenantId },
+        where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
         include: { payments: true },
       });
       const open = openAmount(invoice.total_amount, invoice.payments);
@@ -130,19 +141,24 @@ export class PurchaseInvoicePaymentService {
     tenantId: string,
     invoiceId: string,
     now: Date,
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<void> {
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     const locked = await tx.purchaseInvoice.updateMany({
       where: {
         id: invoiceId,
         tenant_id: tenantId,
         status: PurchaseInvoiceStatus.POSTED,
         ...NOT_REVERSED_WHERE,
+        ...legalEntityScope,
       },
       data: { updatedAt: now },
     });
     if (locked.count > 0) return;
     const exists = await tx.purchaseInvoice.findFirst({
-      where: { id: invoiceId, tenant_id: tenantId },
+      where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
       select: { id: true },
     });
     if (!exists) throw new NotFoundException('Invoice not found');
@@ -160,13 +176,24 @@ export class PurchaseInvoicePaymentService {
     reason: string | undefined,
     cancelledOn?: string,
     now: Date = new Date(),
+    authorizedLegalEntityIds?: readonly string[],
   ): Promise<void> {
     const trimmedReason = requireCancelReason(reason);
+    const legalEntityScope = authorizedLegalEntityIds
+      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
+      : {};
     await this.prisma.$transaction(async (tx) => {
       await lockFinanceSettings(tx, tenantId);
+      if (authorizedLegalEntityIds) {
+        const exists = await tx.purchaseInvoice.findFirst({
+          where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
+          select: { id: true },
+        });
+        if (!exists) throw new NotFoundException('Invoice not found');
+      }
       // Same invoice lock as record(): a concurrent record() must see this cancel before it settles the bill.
       await tx.purchaseInvoice.updateMany({
-        where: { id: invoiceId, tenant_id: tenantId },
+        where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
         data: { updatedAt: now },
       });
       const payment = await tx.purchaseInvoicePayment.findFirst({

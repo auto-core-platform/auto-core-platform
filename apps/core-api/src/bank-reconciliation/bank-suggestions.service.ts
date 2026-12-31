@@ -65,7 +65,12 @@ export async function loadAllocatableTransfer(
 ) {
   const tenantId = await tenantContext.getTenantId();
   const access = await loadBankAccess(prisma, tenantContext, tenantId);
-  const transfer = await loadBankTransaction(prisma, tenantId, id);
+  const transfer = await loadBankTransaction(
+    prisma,
+    tenantId,
+    id,
+    access.legalEntityIds,
+  );
   if (transfer.status === 'IGNORED' || !isAllocatableCredit(transfer))
     return null;
   const available = unallocatedAmount(
@@ -82,8 +87,13 @@ export async function loadOpenDebit(
   id: string,
 ) {
   const tenantId = await tenantContext.getTenantId();
-  await loadBankAccess(prisma, tenantContext, tenantId);
-  const transfer = await loadBankTransaction(prisma, tenantId, id);
+  const access = await loadBankAccess(prisma, tenantContext, tenantId);
+  const transfer = await loadBankTransaction(
+    prisma,
+    tenantId,
+    id,
+    access.legalEntityIds,
+  );
   return isSupplierDebit(transfer) && transfer.status !== 'MATCHED'
     ? transfer
     : null;
@@ -127,7 +137,17 @@ export async function invoiceMatchEvidence(
   });
   const shortReference = await loadShortReferences(
     db,
-    { transfer, access: { tenantId: transfer.tenant_id, userId: '', siteIds } },
+    {
+      transfer,
+      access: {
+        tenantId: transfer.tenant_id,
+        userId: '',
+        siteIds,
+        legalEntityIds: transfer.legal_entity_id
+          ? [transfer.legal_entity_id]
+          : [],
+      },
+    },
     [transfer],
   );
 

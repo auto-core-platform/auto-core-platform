@@ -27,16 +27,16 @@ export class CashActorService {
       this.tenantContext,
       tenantId,
     );
+    const access = await this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
     const listed = register.users.map((entry) => entry.user_id);
-    if (listed.length > 0 && !listed.includes(user.id)) {
+    if (!this.mayWorkAtRegister(user.id, listed, access)) {
       throw new ForbiddenException({
         code: CASH_REGISTER_ERROR_CODES.USER_NOT_LISTED,
         message: 'You are not a user of this register.',
       });
     }
-    const access = await this.permissions.resolveUser(
-      this.tenantContext.getAuthenticatedUser(),
-    );
     return {
       tenantId,
       site,
@@ -46,6 +46,35 @@ export class CashActorService {
       unlimited:
         access?.permissions.has('cash_register.approval.confirm') ?? false,
     };
+  }
+
+  /**
+   * Shared register access check (S12): listed users may work at the register; when the list
+   * is empty, `SALES` callers must additionally hold `invoice.settlement.record`.
+   */
+  mayWorkAtRegister(
+    userId: string,
+    listedUserIds: readonly string[],
+    access:
+      | { role?: string | null; permissions: ReadonlySet<string> }
+      | null
+      | undefined,
+  ): boolean {
+    if (listedUserIds.length > 0) {
+      return listedUserIds.includes(userId);
+    }
+    const role =
+      access?.role ?? this.tenantContext.getAuthenticatedUser()?.role;
+    if (role === 'SALES') {
+      return access?.permissions.has('invoice.settlement.record') ?? false;
+    }
+    return true;
+  }
+
+  async resolveAccess() {
+    return this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
   }
 
   async currentUserId(tenantId: string): Promise<string> {

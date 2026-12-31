@@ -14,9 +14,11 @@ import { resolveApiKeyPepper } from '../src/public-api/api-keys/api-key-pepper.j
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
+  resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -66,7 +68,8 @@ describe('Public API keys (e2e, AUT-411)', () => {
     tenantBPrisma = createTenantAwarePrisma(prisma, tenantB.tenantId);
 
     adminA = `Bearer ${createTestAuthToken(authService, tenantA, { role: 'ADMIN' })}`;
-    ownerA = await createMemberBearer(prisma, authService, tenantA, 'OWNER');
+    const siteA = await resolveTestMainSiteId(prisma, tenantA.tenantId);
+    ownerA = await createSiteMemberBearer(prisma, authService, tenantA, 'OWNER', siteA);
     techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
     salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
 
@@ -130,7 +133,13 @@ describe('Public API keys (e2e, AUT-411)', () => {
 
   describe('admin key management (OWNER and ADMIN)', () => {
     it('keeps the key of a deactivated admin working and flags its creator in the list (AUT-3522)', async () => {
-      const leaver = await createMemberBearer(prisma, authService, tenantA, 'ADMIN');
+      const leaver = await createSiteMemberBearer(
+        prisma,
+        authService,
+        tenantA,
+        'ADMIN',
+        await resolveTestMainSiteId(prisma, tenantA.tenantId),
+      );
       const created = await request(app.getHttpServer())
         .post('/tenant-api-keys')
         .set('Authorization', leaver)

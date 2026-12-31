@@ -30,7 +30,7 @@ import {
   summarizeOpenNoticeActions,
 } from './vehicle-notice-open.query.js';
 import {
-  followUpEntrySelect,
+  followUpEntrySelectForTenant,
   toFollowUpEntryResponse,
 } from '../follow-up/follow-up.mapper.js';
 import { openNoticeVehicleFilter } from './vehicle-notice-search.js';
@@ -228,7 +228,7 @@ export class VehicleNoticeService {
           ...NOTICE_ORDER_SELECT,
           follow_up_entries: {
             where: { tenant_id: tenantId, is_current: true },
-            select: followUpEntrySelect,
+            select: followUpEntrySelectForTenant(tenantId),
             take: 1,
           },
           vehicle: {

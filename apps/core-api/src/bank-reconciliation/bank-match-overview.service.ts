@@ -110,7 +110,10 @@ export class BankMatchOverviewService {
     );
     const shown = await this.openPayments(
       tenantId,
-      bankListWhere(tenantId, query, open, remainders),
+      {
+        ...bankListWhere(tenantId, query, open, remainders),
+        AND: [{ legal_entity_id: { in: access.legalEntityIds } }],
+      },
       MAX_ASSESSED,
     );
     const shownIds = new Set(shown.map(({ transfer }) => transfer.id));
@@ -118,6 +121,7 @@ export class BankMatchOverviewService {
     const rivals = await this.openPayments(tenantId, {
       AND: [
         open,
+        { legal_entity_id: { in: access.legalEntityIds } },
         { id: { notIn: [...shownIds] } },
         {
           OR: [

@@ -2,12 +2,17 @@ import { NotFoundException } from '@nestjs/common';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 
-/** Sites the signed-in member may see; a caller who is no active member answers 404. */
-export async function loadMemberSiteIds(
+export type MemberSiteScope = {
+  siteIds: string[];
+  legalEntityIds: string[];
+};
+
+/** Sites and legal entities the signed-in member may see; a caller who is no active member answers 404. */
+export async function loadMemberSiteScope(
   prisma: PrismaService,
   tenantContext: TenantContextService,
   tenantId: string,
-): Promise<string[]> {
+): Promise<MemberSiteScope> {
   const firebaseUid = tenantContext.getAuthenticatedUser()?.userId ?? '';
   const member = await prisma.tenantMember.findFirst({
     where: { tenant_id: tenantId, is_active: true, user: { firebaseUid } },
@@ -22,7 +27,32 @@ export async function loadMemberSiteIds(
       tenantMember: { tenant_id: tenantId, is_active: true },
       site: { tenant_id: tenantId, is_active: true },
     },
-    select: { site_id: true },
+    select: {
+      site_id: true,
+      site: { select: { legal_entity_id: true } },
+    },
   });
-  return memberships.map(({ site_id }) => site_id);
+  const siteIds = [...new Set(memberships.map(({ site_id }) => site_id))];
+  const legalEntityIds = [
+    ...new Set(
+      memberships
+        .map(({ site }) => site?.legal_entity_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  return { siteIds, legalEntityIds };
+}
+
+/** Sites the signed-in member may see; a caller who is no active member answers 404. */
+export async function loadMemberSiteIds(
+  prisma: PrismaService,
+  tenantContext: TenantContextService,
+  tenantId: string,
+): Promise<string[]> {
+  const { siteIds } = await loadMemberSiteScope(
+    prisma,
+    tenantContext,
+    tenantId,
+  );
+  return siteIds;
 }
