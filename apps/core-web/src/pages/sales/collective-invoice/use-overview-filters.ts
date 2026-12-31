@@ -27,6 +27,19 @@ function useCompany(wanted: string | null) {
   return { companies, companyId: known ?? ofActiveSite ?? companies[0]?.id, sites: { isError, isPending, refetch } }
 }
 
+/** What stands in the month field: also an unfinished text, until the shown month changes. */
+function useMonthText(month: string, showMonth: (month: string) => void) {
+  const [draft, setDraft] = useState({ month, text: month })
+  return {
+    monthText: draft.month === month ? draft.text : month,
+    setMonth: (text: string) => {
+      const isMonth = MONTH.test(text)
+      setDraft({ month: isMonth ? text : month, text })
+      if (isMonth) showMonth(text)
+    },
+  }
+}
+
 /** Company, month and page, kept in the URL so that a link and "back" show the same list. */
 export function useOverviewFilters() {
   const [params, setParams] = useSearchParams()
@@ -53,16 +66,16 @@ export function useOverviewFilters() {
       { replace: true },
     )
 
+  const { monthText, setMonth } = useMonthText(month, (next) => write({ month: next }))
+
   return {
     companies,
     companyId,
-    month,
+    monthText,
     selection,
     sites,
     setCompany: (company: string) => write({ company }),
-    setMonth: (next: string) => {
-      if (MONTH.test(next)) write({ month: next })
-    },
+    setMonth,
     setPage: (next: number) => {
       if (next !== page) write(next > 1 ? { page: String(next) } : {})
     },

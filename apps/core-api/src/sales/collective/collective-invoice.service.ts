@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
-import { runWithTransactionRetry } from '../../common/prisma/run-with-transaction-retry.js';
+import {
+  LAST_ATTEMPT_START_MS,
+  LONG_TRANSACTION,
+  runWithTransactionRetry,
+} from '../../common/prisma/run-with-transaction-retry.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { collectCollectiveInvoiceProblems } from '../../invoices/collective/collective-invoice-snapshot.js';
 import { isInvoiceSnapshotV3 } from '../../invoices/invoice-snapshot-v3.js';
@@ -43,10 +47,6 @@ import type {
   IssueCollectiveInvoiceDto,
 } from './dto/issue-collective-invoice.dto.js';
 import type { IssuedCollectiveInvoiceDto } from './dto/issued-collective-invoice.dto.js';
-
-const ISSUE_TRANSACTION = { maxWait: 10_000, timeout: 30_000 };
-/** No new attempt after this time: the browser would not wait for it. */
-const LAST_ATTEMPT_START_MS = 40_000;
 
 /**
  * AUT-4537: the monthly invoice over counter deliveries, for one recipient, site and month. Platform flag and customer
@@ -93,7 +93,6 @@ export class CollectiveInvoiceService {
     dto: IssueCollectiveInvoiceDto,
     rawKey: string | undefined,
   ): Promise<IssuedCollectiveInvoiceDto> {
-    const startedAt = Date.now();
     const idempotencyKey = requireIdempotencyKey(rawKey);
     const tenantId = await this.tenantContext.getTenantId();
     // Read before the transaction: inside it these reads would need a second connection.
@@ -107,15 +106,10 @@ export class CollectiveInvoiceService {
       dto,
       authUser: { userId: authUser?.userId, role: authUser?.role },
     };
-    return runWithTransactionRetry(
-      async () => {
-        if (Date.now() - startedAt > LAST_ATTEMPT_START_MS) {
-          throw collectiveInvoiceConcurrent();
-        }
-        return this.attempt(request);
-      },
-      { onExhausted: collectiveInvoiceConcurrent },
-    );
+    return runWithTransactionRetry(() => this.attempt(request), {
+      onExhausted: collectiveInvoiceConcurrent,
+      lastAttemptStartMs: LAST_ATTEMPT_START_MS,
+    });
   }
 
   private async requireAuthorizedSite(siteId: string): Promise<string[]> {
@@ -152,7 +146,7 @@ export class CollectiveInvoiceService {
     );
     const invoice = await this.prisma.$transaction(
       (tx) => issueCollectiveInvoice(tx, this.audit, request, claim),
-      ISSUE_TRANSACTION,
+      LONG_TRANSACTION,
     );
     return toIssuedCollectiveInvoice(invoice);
   }

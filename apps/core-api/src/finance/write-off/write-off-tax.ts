@@ -1,6 +1,8 @@
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
-import type { InvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.js';
-import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
+import {
+  isIssuedInvoiceSnapshot,
+  type IssuedInvoiceSnapshot,
+} from '../../invoices/invoice-snapshot-v3.js';
 import type { ResolvedAccountingAllocation } from '../accounting-profile/accounting-profile.types.js';
 import {
   isCreditNoteSnapshotV2,
@@ -43,7 +45,7 @@ const containedTax = (gross: Prisma.Decimal, rate: Prisma.Decimal) =>
 
 function allocationsOf(
   invoice: Pick<WriteOffInvoice, 'items'>,
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
 ) {
   return snapshot.items.flatMap((line) => {
     const item = invoice.items.find(({ id }) => id === line.id);
@@ -73,7 +75,7 @@ export function fillMissingAllocations(
   invoice: Pick<WriteOffInvoice, 'snapshot' | 'items'>,
 ): WriteOffTaxLine[] {
   const { snapshot } = invoice;
-  if (!isInvoiceSnapshotV2(snapshot)) return lines;
+  if (!isIssuedInvoiceSnapshot(snapshot)) return lines;
   const allocations = allocationsOf(invoice, snapshot);
   return lines.map((line) => ({
     ...line,
@@ -89,7 +91,7 @@ export function fillMissingAllocations(
 /** Gross per rate that is still invoiced: the invoice minus its finalized credit notes. */
 function openBuckets(
   invoice: WriteOffInvoice,
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
 ): Bucket[] {
   const credited = invoice.credit_notes.flatMap((creditNote) =>
     isCreditNoteSnapshotV2(creditNote.snapshot)
@@ -156,7 +158,7 @@ function remainingMarginTax(
 function marginLines(
   amount: Prisma.Decimal,
   invoice: WriteOffInvoice,
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
   allocations: ReturnType<typeof allocationsOf>,
 ): WriteOffTaxLine[] | null {
   if (!snapshot.margin) return null;
@@ -172,7 +174,7 @@ function marginLines(
 function standardLines(
   amount: Prisma.Decimal,
   invoice: WriteOffInvoice,
-  snapshot: InvoiceSnapshotV2,
+  snapshot: IssuedInvoiceSnapshot,
 ): WriteOffTaxLine[] | null {
   const buckets = openBuckets(invoice, snapshot);
   if (!buckets.length) return null;
@@ -197,7 +199,7 @@ export function computeWriteOffTax(
   invoice: WriteOffInvoice,
 ): WriteOffTax | null {
   const { snapshot } = invoice;
-  if (!isInvoiceSnapshotV2(snapshot)) return null;
+  if (!isIssuedInvoiceSnapshot(snapshot)) return null;
   const lines =
     snapshot.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
       ? marginLines(amount, invoice, snapshot, allocationsOf(invoice, snapshot))

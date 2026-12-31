@@ -164,6 +164,41 @@
     "de": "Die Gutschriftsmenge muss größer als 0 sein.",
     "public": true
   },
+  "CREDIT_NOTE_CAUSE_INVALID": {
+    "en": "Please choose whether goods came back or the invoice was wrong.",
+    "de": "Bitte wählen, ob Ware zurückkam oder falsch abgerechnet wurde.",
+    "public": true
+  },
+  "CREDIT_NOTE_BILLING_ERROR_NOT_FULL": {
+    "en": "The rest of the invoice has changed. Please discard the draft and create it again.",
+    "de": "Der Rest der Rechnung hat sich geändert. Bitte den Entwurf verwerfen und neu anlegen.",
+    "public": true
+  },
+  "CREDIT_NOTE_CONCURRENT": {
+    "en": "Someone else is working on this document right now. Please send again.",
+    "de": "Gerade arbeitet jemand anderes an diesem Beleg. Bitte erneut senden.",
+    "public": true
+  },
+  "CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER": {
+    "en": "Billing error: the goods stay with the customer.",
+    "de": "Abrechnungsfehler: Die Ware bleibt beim Kunden.",
+    "public": true
+  },
+  "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED": {
+    "en": "Blocked: a delivery has been billed again.",
+    "de": "Gesperrt: Eine Lieferung wurde inzwischen neu abgerechnet.",
+    "public": true
+  },
+  "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED": {
+    "en": "Blocked: goods of a delivery have come back.",
+    "de": "Gesperrt: Ware einer Lieferung kam inzwischen zurück.",
+    "public": true
+  },
+  "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
+    "en": "Blocked: reverse the billing-error credit note first.",
+    "de": "Gesperrt: Zuerst die Gutschrift wegen Abrechnungsfehler stornieren.",
+    "public": true
+  },
   "LEGACY_DOCUMENT_UNSUPPORTED": {
     "en": "Legacy document is not supported.",
     "de": "Dieser Altbeleg wird nicht unterstützt.",

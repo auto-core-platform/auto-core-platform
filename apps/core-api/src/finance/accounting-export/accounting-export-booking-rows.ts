@@ -2,7 +2,7 @@ import { taxCaseOfSourceCategoryKey } from '../accounting-profile/accounting-pro
 import { InvoiceTaxMode, Prisma } from '@prisma/client';
 import type { CreditNoteSnapshotV2 } from '../../credit-notes/credit-note-snapshot.js';
 import type { InvoiceSnapshotV2TaxBucket } from '../../invoices/invoice-snapshot-v2.js';
-import { isInvoiceSnapshotV2 } from '../../invoices/invoice-snapshot-v2.validation.js';
+import { isIssuedInvoiceSnapshot } from '../../invoices/invoice-snapshot-v3.js';
 import {
   isNovaAllocation,
   isPassThroughAllocation,
@@ -241,7 +241,7 @@ export function buildInvoiceRows(
   documentDate: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportBookingRow[] {
-  if (!isInvoiceSnapshotV2(invoice.snapshot) || !invoice.invoice_number) {
+  if (!isIssuedInvoiceSnapshot(invoice.snapshot) || !invoice.invoice_number) {
     return [];
   }
 

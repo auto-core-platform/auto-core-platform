@@ -176,6 +176,7 @@
         "confirmText_other": "{{count}} invoices, gross {{total}}, invoice date {{date}}. Each gets its number and cannot be changed afterwards.",
         "progress": "{{done}} of {{total}} processed",
         "summary": "{{issued}} issued, {{failed}} not issued, {{waiting}} not sent",
+        "withoutAnswer": "{{count}} without an answer",
         "notSent": "Not sent yet",
         "resendRest": "Send again then also issues the remaining invoices.",
         "leaveTitle": "Leave this page?",

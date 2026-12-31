@@ -373,6 +373,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['fiscal_lock', 'business_state'],
   ),
+  'CollectiveInvoiceController.changeRecipient': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
   // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
   'SalesOrderCheckoutController.checkout': op(
     'sales.order.invoice',

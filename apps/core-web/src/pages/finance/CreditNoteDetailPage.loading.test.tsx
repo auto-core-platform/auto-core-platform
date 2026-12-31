@@ -32,14 +32,16 @@ const issued = { ...draft, status: 'FINALIZED', creditNumber: 'CN-2026-0001', pd
 const invoice = { id: 'inv-1', status: 'FINALIZED', invoice_number: 'RE-2026-0001', date: '2026-02-01T00:00:00.000Z', customer: null, items: [] }
 
 let answerNote: () => Response | Promise<Response>
+let answerReverse: () => Response
 const noteRequests = vi.fn()
 
-function answer(input: RequestInfo | URL) {
+function answer(input: RequestInfo | URL, init?: RequestInit) {
   const path = new URL(String(input), 'http://localhost').pathname
   if (path === NOTE_PATH) {
     noteRequests()
     return Promise.resolve().then(answerNote)
   }
+  if (path === `${NOTE_PATH}/reversal` && init?.method === 'POST') return Promise.resolve(answerReverse())
   if (path === '/api/sales/invoices/inv-1') return Promise.resolve(json(200, invoice))
   if (path === `${NOTE_PATH}/reversal`) return Promise.resolve(json(200, { blockedCode: null, paidOutAmount: '0.00', earlierMonth: false }))
   return Promise.resolve(json(200, {}))
@@ -169,5 +171,39 @@ describe('keyboard on the credit note page', () => {
 
     expect(screen.getAllByRole('menuitem')).toHaveLength(1)
     expect(screen.getByTestId('palette')).toHaveTextContent([mainStep, menuStep].sort().join(' '))
+  })
+
+  it.each([[true, null], [false, { id: 'inv-2', invoiceNumber: 'RE-2026-0002' }]] as const)(
+    'AUT-4541: WHEN a released delivery is billable: %s THEN Ctrl+K offers the recipient step only then',
+    async (billable, newInvoice) => {
+      const delivery = {
+        id: 'd-1', deliveryNumber: 'LS-2026-000001', deliveryDate: '2026-02-05', salesOrderId: 'so-1', orderNumber: 'SO-2026-1001',
+        openNet: '50.00', recipient: { id: 'cust-1', name: 'Muster GmbH' }, billable, invoice: newInvoice,
+      }
+      answerNote = () => json(200, { ...issued, billingError: true, releasedDeliveries: [delivery] })
+      renderPage()
+      await screen.findByText('LS-2026-000001')
+      await waitFor(() => expect(screen.getByTestId('palette')).toHaveTextContent('creditNote.reverse'))
+      expect(screen.getByTestId('palette').textContent?.includes('creditNote.changeRecipient')).toBe(billable)
+    },
+  )
+})
+
+describe('credit note that somebody else reversed meanwhile (AUT-4541)', () => {
+  it('WHEN the reversal is refused THEN the page shows the note as reversed without the step', async () => {
+    answerNote = () => json(200, issued)
+    renderPage()
+    await screen.findByRole('button', { name: deCommon.peek.moreActions })
+    openMoreMenu(deCommon.peek.moreActions)
+    fireEvent.click(await screen.findByRole('menuitem', { name: new RegExp(reversal.action) }))
+    const question = within(await screen.findByRole('alertdialog'))
+
+    answerReverse = () => json(409, { statusCode: 409, code: 'CREDIT_NOTE_ALREADY_REVERSED', message: 'x' })
+    answerNote = () => json(200, { ...issued, status: 'REVERSED', reversalNumber: 'ST-2026-0001', reversalDate: '2026-03-05' })
+    fireEvent.click(question.getByRole('button', { name: reversal.confirm }))
+
+    expect(await screen.findByTestId('credit-note-reversed')).toHaveTextContent('ST-2026-0001')
+    await waitFor(() => expect(screen.getByTestId('palette')).not.toHaveTextContent('creditNote.reverse'))
+    expect(document.querySelector('[data-action-id="creditNote.reverse"]')).toBeNull()
   })
 })

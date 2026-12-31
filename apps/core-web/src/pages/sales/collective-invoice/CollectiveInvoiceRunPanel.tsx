@@ -36,11 +36,14 @@ function useStatusText({ items, busy }: Pick<CollectiveInvoiceRun, 'items' | 'bu
   const { t } = useTranslation('sales')
   const countOf = (state: CollectiveRunItem['state']) => items.filter((item) => item.state === state).length
   const waiting = countOf('waiting')
+  const unclear = countOf('unclear')
+  const summary = [
+    t('invoices.collective.overview.summary', { issued: countOf('issued'), failed: countOf('failed'), waiting }),
+    ...(unclear > 0 ? [t('invoices.collective.overview.withoutAnswer', { count: unclear })] : []),
+  ].join(', ')
   return {
-    text: busy
-      ? t('invoices.collective.overview.progress', { done: items.length - waiting, total: items.length })
-      : t('invoices.collective.overview.summary', { issued: countOf('issued'), failed: countOf('failed'), waiting }),
-    resendsRest: !busy && waiting > 0 && countOf('unclear') > 0,
+    text: busy ? t('invoices.collective.overview.progress', { done: items.length - waiting, total: items.length }) : summary,
+    resendsRest: !busy && waiting > 0 && unclear > 0,
   }
 }
 

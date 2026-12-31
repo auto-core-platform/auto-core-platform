@@ -61,7 +61,9 @@ const note = (issued: boolean) =>
     ],
   })
 
-async function open(page: Page, { issued, width, height, dark }: { issued: boolean; width: number; height: number; dark: boolean }) {
+type View = { issued: boolean; width: number; height: number; dark: boolean }
+
+async function open(page: Page, { issued, width, height, dark }: View, changed: Record<string, unknown> = {}) {
   const errors = trackErrors(page)
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
   await page.setViewportSize({ width, height })
@@ -76,6 +78,7 @@ async function open(page: Page, { issued, width, height, dark }: { issued: boole
       creditNumber: 'GS-2026-0031',
       lines: [{ itemId: 'item-pads', creditedQuantity: '1', bookedQuantity: '0', remainingQuantity: '1', lastBookedAt: null }],
     },
+    ...changed,
   }
   for (const [path, body] of Object.entries(answers)) {
     await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
@@ -133,3 +136,50 @@ for (const { name, ...view } of [
     expect(errors).toEqual([])
   })
 }
+
+/** AUT-4541: the goods of a collective invoice stayed with the customer; one delivery is still open, one is billed again. */
+const released = (number: number, invoiceNumber: string | null) => ({
+  id: `delivery-${number}`,
+  deliveryNumber: `LS-2026-00000${number}`,
+  deliveryDate: invoice.date.slice(0, 10),
+  salesOrderId: `so-${number}`,
+  orderNumber: `SO-2026-100${number}`,
+  openNet: invoiceNumber ? '0.00' : '45.00',
+  recipient: { id: 'cust-wrong', name: 'Muster GmbH' },
+  billable: invoiceNumber === null,
+  invoice: invoiceNumber ? { id: 'inv-new', invoiceNumber } : null,
+})
+
+test('WHEN a billing error is issued THEN its deliveries are listed to be billed again and can get another recipient (de-375)', async ({ page }, testInfo) => {
+  const errors = await open(page, { issued: true, width: 375, height: 844, dark: false }, {
+    [`/api/sales/invoices/${INVOICE_ID}`]: { ...invoice, site_id: 'site-1' },
+    [`/api/credit-notes/${NOTE_ID}`]: { ...note(true), billingError: true, releasedDeliveries: [released(1, null), released(2, 'RE-2026-0150')] },
+    '/api/customers': { data: [{ id: 'cust-right', type: 'COMPANY', company_name: 'Probe KG' }], meta: { total: 1, page: 1, pageSize: 10, pageCount: 1 } },
+  })
+  const changes: unknown[] = []
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/collective-invoices/recipient'), async (route) => {
+    changes.push(route.request().postDataJSON())
+    await route.fulfill({ status: 204 })
+  })
+
+  const card = page.getByTestId('credit-note-released-deliveries')
+  await expect(card).toContainText('LS-2026-000001')
+  await expect(card.getByRole('link', { name: 'RE-2026-0150' })).toBeVisible()
+  await expect(card.getByRole('link', { name: text.detail.releasedDeliveries.toCollective })).toBeVisible()
+  await expect(page.getByTestId('credit-note-stock-return-hint')).toHaveCount(0)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  await testInfo.attach('credit-note-billing-error-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+
+  await new RecordPagePOM(page).run('creditNote.changeRecipient')
+  const dialog = page.getByRole('dialog', { name: text.detail.changeRecipient.action })
+  const submit = dialog.getByRole('button', { name: text.detail.changeRecipient.submit })
+  await expect(submit).toBeDisabled()
+  await testInfo.attach('credit-note-recipient-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+  await dialog.getByRole('combobox', { name: text.detail.changeRecipient.label }).click()
+  await page.getByRole('option', { name: 'Probe KG' }).click()
+  await submit.click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => changes).toEqual([{ creditNoteId: NOTE_ID, recipientCustomerId: 'cust-right' }])
+  expect(errors).toEqual([])
+})

@@ -23,7 +23,7 @@ export function CollectiveOverviewIssueBar({ run, selectedCount, onIssue }: Prop
   const openIssue = useStableRun(() => (resends ? void run.resend() : onIssue()))
   const context = useMemo(() => ({ openIssue }), [openIssue])
   const record = useMemo(() => ({ issuable }), [issuable])
-  const action = useMemo(() => invoiceCollectiveIssueAction(t), [t])
+  const action = useMemo(() => invoiceCollectiveIssueAction(t, resends), [t, resends])
   const definitions = useMemo(() => [action], [action])
   usePublishPageActions(definitions, record, context, access)
 

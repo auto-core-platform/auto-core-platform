@@ -466,7 +466,8 @@
       "finalizeDialog": {
         "title": "Finalize credit note?",
         "description": "This assigns a permanent CN number and freezes the correction snapshot. No stock will be returned and no refund will be issued. The original invoice remains unchanged.",
-        "confirm": "Finalize credit note"
+        "confirm": "Finalize credit note",
+        "billingError": "After that the deliveries can be billed again. The goods stay with the customer."
       },
       "voidDialog": {
         "title": "Void draft credit note?",
@@ -491,6 +492,31 @@
         "finalize": "Finalize credit note",
         "void": "Void draft",
         "downloadPdf": "Download PDF"
+      },
+      "cause": "Cause",
+      "causeBillingError": "Billing error",
+      "releasedDeliveries": {
+        "title": "To be billed again",
+        "openNet": "Open net {{amount}}",
+        "recipient": "Recipient: {{name}}",
+        "billedWith": "New invoice",
+        "toCollective": "To the collective invoice"
+      },
+      "changeRecipient": {
+        "action": "Change invoice recipient",
+        "current": "So far: {{name}}",
+        "label": "New invoice recipient",
+        "none": "Choose a customer",
+        "search": "Search customers…",
+        "loading": "Loading…",
+        "empty": "No customer found.",
+        "clear": "Clear the selection",
+        "missing": "Please choose a customer.",
+        "infoLabel": "What the change does",
+        "infoText": "Counts for all deliveries of this credit note that are not billed again yet. Their orders then show the new invoice recipient too.",
+        "submit": "Change",
+        "done": "Invoice recipient changed",
+        "failed": "Invoice recipient not changed"
       }
     },
     "createDialog": {
@@ -546,7 +572,17 @@
       "discountInexact": "Exact amount not possible: {{amount}} gross",
       "discountPending": "Distributing the discount …",
       "discountBlocked": "Please correct the total discount",
-      "returnQuantity": "Return qty"
+      "returnQuantity": "Return qty",
+      "cause": {
+        "label": "What happened?",
+        "placeholder": "Please choose",
+        "goods": "Goods returned or price reduction",
+        "billingError": "Billing error, the goods stay with the customer",
+        "missing": "Please choose what happened.",
+        "effect": "The whole rest is credited. After that the deliveries can be billed again.",
+        "infoLabel": "How the two cases differ",
+        "infoText": "Goods returned or price reduction: the credited goods are not billed again. Billing error: the invoice was wrong, for example the recipient. After the credit note you issue a new invoice for the same deliveries."
+      }
     },
     "validation": {
       "invalidQuantity": "Enter a valid quantity greater than zero.",
@@ -590,7 +626,8 @@
       "toast": {
         "done": "Credit note reversed",
         "failed": "Could not reverse the credit note"
-      }
+      },
+      "deliveriesWarning": "The deliveries then belong to the old invoice again."
     },
     "requests": {
       "cardTitle": "Credit note requests",
@@ -618,7 +655,8 @@
         "title": "Request for {{invoiceNumber}}",
         "submit": "Request",
         "created": "Credit note requested",
-        "failed": "Request failed"
+        "failed": "Request failed",
+        "billingErrorNote": "Invoice wrong? Please tell accounting."
       },
       "rejectDialog": {
         "title": "Reject request",

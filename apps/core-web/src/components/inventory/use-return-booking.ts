@@ -45,6 +45,7 @@ export function useReturnBooking({
     inputReason,
     /** Disables the submit button. */
     submitReason: blocked ?? inputReason,
-    refresh: () => queryClient.invalidateQueries({ queryKey: creditNoteKeys.stockReturnsAll() }),
+    /** Everything of the note: goods back in stock can also block its reversal. */
+    refresh: () => queryClient.invalidateQueries({ queryKey: creditNoteKeys.all }),
   }
 }

@@ -5,6 +5,7 @@ import { draftTitlePattern } from './utils/invoice-draft';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
 import { mockCursorList } from './utils/cursor-list-mock';
+import { settledBoxes } from './utils/settled-boxes';
 import { COLLECTIVE_INVOICE, COLLECTIVE_INVOICE_OVERVIEW, COLLECTIVE_INVOICE_PREVIEW, COLLECTIVE_INVOICE_SITES } from './utils/collective-invoice-mock';
 
 /** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
@@ -129,6 +130,12 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     expect(issued).toEqual([{ recipientCustomerId: 'cust-1', siteId: 'site-1', month: '2026-02', fingerprint: COLLECTIVE_INVOICE_PREVIEW.parts[0]!.fingerprint }]);
     await expect(page.getByText('LS-2026-000002')).toBeVisible();
     await expect.poll(fitsTheScreen).toBe(true);
+    // The sum of a delivery stands beside its title, above the first line.
+    const group = page.locator('tr', { hasText: 'LS-2026-000001' });
+    const boxes = await settledBoxes(page, { title: group.locator('th'), sum: group.locator('td'), line: page.locator('tr', { hasText: 'Ölfilter' }) });
+    expect(boxes.sum.x).toBeGreaterThanOrEqual(boxes.title.x + boxes.title.width - 1);
+    expect(boxes.sum.y + boxes.sum.height).toBeLessThanOrEqual(boxes.line.y + 1);
+    await group.scrollIntoViewIfNeeded();
     await testInfo.attach('collective-invoice-issued-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 

@@ -1,9 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import type {
-  InvoiceSnapshotV2,
-  InvoiceSnapshotV2TaxBucket,
-} from '../invoices/invoice-snapshot-v2.js';
+import type { InvoiceSnapshotV2TaxBucket } from '../invoices/invoice-snapshot-v2.js';
+import type { IssuedInvoiceSnapshot } from '../invoices/invoice-snapshot-v3.js';
 import {
   allocateCreditLineAmounts,
   allocateCreditNetAmount,
@@ -46,7 +44,7 @@ function sumBuckets(
 export function proposeCreditDiscount(input: {
   unit: CreditDistributionUnit;
   value: Prisma.Decimal;
-  originalSnapshot: InvoiceSnapshotV2;
+  originalSnapshot: IssuedInvoiceSnapshot;
   originalLines: OriginalLineSnapshot[];
   priorCredits: PriorCreditLine[];
   quantityLines: ReadonlyArray<{

@@ -53413,6 +53413,31 @@
         ]
       }
     },
+    "/api/sales/collective-invoices/recipient": {
+      "post": {
+        "operationId": "CollectiveInvoiceController_changeRecipient",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeCollectiveRecipientDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Choose who gets the new invoice of the deliveries that a billing-error credit note released (AUT-4541)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
     "/api/invoices/workshop-orders/{orderId}/checkout": {
       "get": {
         "operationId": "WorkshopOrderCheckoutController_checkout",
@@ -83386,6 +83411,89 @@
           }
         }
       },
+      "CreditNoteDeliveryRecipientDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CreditNoteDeliveryInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber"
+        ]
+      },
+      "CreditNoteReleasedDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "deliveryNumber": {
+            "type": "string"
+          },
+          "deliveryDate": {
+            "type": "string",
+            "example": "2026-12-03"
+          },
+          "salesOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "openNet": {
+            "type": "string",
+            "example": "50.00"
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/CreditNoteDeliveryRecipientDto"
+          },
+          "billable": {
+            "type": "boolean",
+            "description": "Not billed again yet."
+          },
+          "invoice": {
+            "nullable": true,
+            "description": "The invoice that bills the delivery now.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreditNoteDeliveryInvoiceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "deliveryNumber",
+          "deliveryDate",
+          "salesOrderId",
+          "orderNumber",
+          "openNet",
+          "recipient",
+          "billable",
+          "invoice"
+        ]
+      },
       "CreditNoteStatus": {
         "type": "string",
         "enum": [
@@ -83470,6 +83578,17 @@
           "hasEInvoice": {
             "type": "boolean",
             "description": "Only on the detail read."
+          },
+          "billingError": {
+            "type": "boolean",
+            "description": "The invoice was wrong and the goods stay with the customer (AUT-4541)."
+          },
+          "releasedDeliveries": {
+            "description": "Only on the detail read, only for a billing error.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteReleasedDeliveryDto"
+            }
           },
           "originalInvoiceId": {
             "type": "string"
@@ -83955,6 +84074,10 @@
               "PARTIAL"
             ]
           },
+          "billingError": {
+            "type": "boolean",
+            "description": "Required for a collective invoice, never true for another one (AUT-4541). True: the invoice was wrong and the goods stay with the customer, which needs mode FULL and makes the deliveries billable again. False: goods came back or a price reduction."
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -83983,7 +84106,10 @@
               "CREDIT_NOTE_REVERSAL_ORDER_REBILLED",
               "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED",
               "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED",
-              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED"
+              "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED",
+              "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED",
+              "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED",
+              "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS"
             ]
           },
           "paidOutAmount": {
@@ -134594,6 +134720,25 @@
           "date",
           "due_date",
           "total_gross"
+        ]
+      },
+      "ChangeCollectiveRecipientDto": {
+        "type": "object",
+        "properties": {
+          "creditNoteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The billing-error credit note that released the deliveries."
+          },
+          "recipientCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The customer who gets the new invoice."
+          }
+        },
+        "required": [
+          "creditNoteId",
+          "recipientCustomerId"
         ]
       },
       "WorkshopCheckoutOpenDraftDto": {

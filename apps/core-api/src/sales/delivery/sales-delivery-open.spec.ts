@@ -13,7 +13,18 @@ const line = (net: string, quantity: string, ...returned: string[]) => ({
   net_amount: d(net),
   tax_rate: d(20),
   returns: returned.map((pieces) => ({ quantity: d(pieces) })),
+  invoice_links: [] as {
+    invoice_item: { credit_note_items: { quantity: Prisma.Decimal }[] };
+  }[],
 });
+
+/** One link per invoice of the line, with the pieces credited on it as returned goods. */
+const billed = (...credited: string[][]) =>
+  credited.map((pieces) => ({
+    invoice_item: {
+      credit_note_items: pieces.map((quantity) => ({ quantity: d(quantity) })),
+    },
+  }));
 
 const amounts = (...lines: Parameters<typeof openTotals>[0]) => {
   const { net, tax, gross } = openTotals(lines);
@@ -65,6 +76,21 @@ describe('open amounts of a delivery (AUT-4534)', () => {
       '0.00',
       '0.00',
     ]);
+  });
+
+  it('leaves out goods credited on every invoice of the line (AUT-4541)', () => {
+    const filters = {
+      ...line('50.00', '4', '1'),
+      invoice_links: billed(['1'], ['0', '1']),
+    };
+    expect(openQuantityOf(filters).toString()).toBe('1');
+    expect(openNetOf(filters).toFixed(2)).toBe('12.50');
+  });
+
+  it('is zero after a credit note over the whole line (case 5)', () => {
+    const battery = { ...line('120.00', '1'), invoice_links: billed(['1']) };
+    expect(openQuantityOf(battery).isZero()).toBe(true);
+    expect(amounts(battery)).toEqual(['0.00', '0.00', '0.00']);
   });
 
   it('works out the VAT once per rate', () => {

@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing), slice 4 (preview, issue and PDF for one customer and month) and slice 5 (month-end screen for all customers of a company) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing), slice 4 (preview, issue and PDF for one customer and month), slice 5 (month-end screen for all customers of a company) and slice 6 (credit note, new billing after a billing error, reversal and the invoice readers) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -206,10 +206,12 @@ Two new operations are needed: one for this customer field (`customer.collective
 | Customer is blocked for invoicing or completely | Handover is refused. Only an owner can override with a reason, as today. Existing deliveries stay in the list. Issuing their invoice needs the same override. |
 | Customer has another invoice recipient | The recipient is fixed at handover. The preview groups by recipient and shows who collected the goods. |
 | Two sites deliver to one customer | Two invoices. |
-| Invoice was issued with a wrong recipient | Credit note over the **whole remaining amount** as a billing error. In the same transaction the lines become billable again, without quantities already credited for returned goods. The user chooses the correct recipient for these deliveries; old and new go to the audit log. A credit note for returned goods never opens a line. |
+| Invoice was issued with a wrong recipient | Credit note over the **whole remaining amount** as a billing error. In the same transaction the lines become billable again, without quantities already credited for returned goods. The user chooses the correct recipient on the page of the credit note, for all deliveries it released and that are not billed again; old and new go to the audit log. A credit note for returned goods never opens a line. |
+| Price reduction after billing | A credit note with the first choice, "goods returned or price reduction". It opens no line. After a later billing error the new invoice bills the full frozen price, so the reduction must be granted again. |
 | Stock return on a credit note for a billing error | Refused, because the goods stay with the customer: `409 CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER`. The page does not offer it. |
 | A credit note for a billing error is reversed | If one of its lines is billed again: `409 CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED`. If one of its lines was returned in the meantime: `409 CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED`, because the old invoice would contain goods that came back. Otherwise the lines belong to the old invoice again and the orders are `INVOICED`, in the same transaction. |
 | A credit note for returned goods is reversed after a billing-error credit note on the same invoice | Refused while the billing-error credit note is valid: `409 CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS`. Otherwise the old invoice and the new billing would contain the same goods. |
+| A credit note for returned goods is reversed after the goods were booked into stock | Refused for a collective invoice: `409 CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED`. The goods would be in stock and on a valid invoice. |
 | Two customer records are merged | Unbilled deliveries move to the remaining customer, also where the merged one is the recipient. Issued invoices keep their snapshot. The remaining customer keeps its own setting. |
 | Handover in a locked period | Refused, as for other stock bookings with a fiscal effect. |
 | Reverse charge, export or intra-community supply | Not in the first version. ACP offers the normal invoice. |

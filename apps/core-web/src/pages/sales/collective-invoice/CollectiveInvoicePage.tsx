@@ -92,7 +92,7 @@ function useIssueInPalette(issue: CollectiveInvoiceIssue, openNext: (() => void)
   const context = useMemo(() => ({ openIssue }), [openIssue])
   const issuable = run !== null && issue.opened === null
   const record = useMemo(() => ({ issuable }), [issuable])
-  const definitions = useMemo(() => [invoiceCollectiveIssueAction(t)], [t])
+  const definitions = useMemo(() => [invoiceCollectiveIssueAction(t, issue.isUnclear)], [t, issue.isUnclear])
   usePublishPageActions(definitions, record, context, access)
 }
 

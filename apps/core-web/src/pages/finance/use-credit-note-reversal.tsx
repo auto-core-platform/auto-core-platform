@@ -25,8 +25,8 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnlyLocalized } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 
-/** The facts to read before reversing: money already paid out, an earlier month, stock. */
-function useReversalWarnings(state: CreditNoteReversalStateDto | undefined, hasStockLines: boolean) {
+/** The facts to read before reversing: money already paid out, an earlier month, stock, deliveries to bill again. */
+function useReversalWarnings(state: CreditNoteReversalStateDto | undefined, hasStockLines: boolean, billingError: boolean) {
   const { t } = useTranslation('finance')
   return React.useMemo(() => {
     const paidOut = Number(state?.paidOutAmount ?? 0)
@@ -34,8 +34,9 @@ function useReversalWarnings(state: CreditNoteReversalStateDto | undefined, hasS
       ...(paidOut > 0 ? [t('creditNotes.reversal.paidOutWarning', { amount: formatCurrency(paidOut) })] : []),
       ...(state?.earlierMonth ? [t('creditNotes.reversal.earlierMonth')] : []),
       ...(hasStockLines ? [t('creditNotes.reversal.stockWarning')] : []),
+      ...(billingError ? [t('creditNotes.reversal.deliveriesWarning')] : []),
     ]
-  }, [state, hasStockLines, t])
+  }, [state, hasStockLines, billingError, t])
 }
 
 function useReversalContext(creditNote: CreditNoteResponseDto, state: CreditNoteReversalStateDto | undefined) {
@@ -112,7 +113,7 @@ export function useCreditNoteReversal(creditNote: CreditNoteResponseDto, hasStoc
   const issued = creditNote.status === 'FINALIZED'
   const reversed = creditNote.status === 'REVERSED'
   const { data: state } = useCreditNoteReversalState(creditNote.id, issued)
-  const warnings = useReversalWarnings(state, hasStockLines)
+  const warnings = useReversalWarnings(state, hasStockLines, creditNote.billingError === true)
   const { context, pending } = useReversalContext(creditNote, state)
   const steps = React.useMemo<PageStep<{ id: string }, CreditNoteReversalContext>[]>(() => {
     if (reversed) return [{ place: 'documents', action: createCreditNoteReversalPdfAction(t, true) }]

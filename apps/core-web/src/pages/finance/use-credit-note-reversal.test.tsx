@@ -118,6 +118,29 @@ describe('useCreditNoteReversal (AUT-2954)', () => {
     expect(step).toHaveTextContent(deErrors.codes.CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD)
   })
 
+  it.each([
+    'CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED',
+    'CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED',
+    'CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS',
+  ] as const)('AUT-4541: blocks the step with the reason of %s', async (blockedCode) => {
+    renderPage({ state: { blockedCode } })
+
+    const step = await openStep()
+    expect(step).toHaveAttribute('aria-disabled', 'true')
+    expect(step).toHaveTextContent(deErrors.codes[blockedCode])
+  })
+
+  it.each([true, false])('AUT-4541: WHEN the billing error is %s THEN the question says whether the deliveries go back', async (billingError) => {
+    renderPage({ creditNote: note('FINALIZED', { billingError }) })
+
+    fireEvent.click(await openStep())
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog.textContent?.includes(reversal.deliveriesWarning)).toBe(billingError)
+    // The open question outlives the page and would cover the next one.
+    fireEvent.click(within(dialog).getByRole('button', { name: deCommon.actions.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+  })
+
   it('tells sales who can reverse and offers no button', () => {
     renderPage({ role: 'SALES' })
 

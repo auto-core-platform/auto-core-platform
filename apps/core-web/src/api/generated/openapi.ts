@@ -17592,6 +17592,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/collective-invoices/recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose who gets the new invoice of the deliveries that a billing-error credit note released (AUT-4541) */
+        post: operations["CollectiveInvoiceController_changeRecipient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/checkout": {
         parameters: {
             query?: never;
@@ -26905,6 +26922,29 @@ export interface components {
             /** @description Required to convert a quote whose validity has passed. */
             acceptExpired?: boolean;
         };
+        CreditNoteDeliveryRecipientDto: {
+            id: string;
+            name: string;
+        };
+        CreditNoteDeliveryInvoiceDto: {
+            id: string;
+            invoiceNumber: string;
+        };
+        CreditNoteReleasedDeliveryDto: {
+            id: string;
+            deliveryNumber: string;
+            /** @example 2026-12-03 */
+            deliveryDate: string;
+            salesOrderId: string;
+            orderNumber: string;
+            /** @example 50.00 */
+            openNet: string;
+            recipient: components["schemas"]["CreditNoteDeliveryRecipientDto"];
+            /** @description Not billed again yet. */
+            billable: boolean;
+            /** @description The invoice that bills the delivery now. */
+            invoice: components["schemas"]["CreditNoteDeliveryInvoiceDto"] | null;
+        };
         /** @enum {string} */
         CreditNoteStatus: "DRAFT" | "FINALIZED" | "VOID" | "REVERSED";
         CreditNoteItemResponseDto: {
@@ -26930,6 +26970,10 @@ export interface components {
             id: string;
             /** @description Only on the detail read. */
             hasEInvoice?: boolean;
+            /** @description The invoice was wrong and the goods stay with the customer (AUT-4541). */
+            billingError?: boolean;
+            /** @description Only on the detail read, only for a billing error. */
+            releasedDeliveries?: components["schemas"]["CreditNoteReleasedDeliveryDto"][];
             originalInvoiceId: string;
             status: components["schemas"]["CreditNoteStatus"];
             creditNumber: string | null;
@@ -27063,11 +27107,13 @@ export interface components {
             reason: string;
             /** @enum {string} */
             mode: "FULL" | "PARTIAL";
+            /** @description Required for a collective invoice, never true for another one (AUT-4541). True: the invoice was wrong and the goods stay with the customer, which needs mode FULL and makes the deliveries billable again. False: goods came back or a price reduction. */
+            billingError?: boolean;
             lines?: components["schemas"]["CreditNotePartialLineDto"][];
         };
         CreditNoteReversalStateDto: {
             /** @enum {string|null} */
-            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | null;
+            blockedCode: "CREDIT_NOTE_NOT_REVERSIBLE" | "CREDIT_NOTE_ALREADY_REVERSED" | "CREDIT_NOTE_REVERSAL_E_INVOICE_UNSUPPORTED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RETURNED" | "CREDIT_NOTE_REVERSAL_VEHICLE_RESOLD" | "CREDIT_NOTE_REVERSAL_ORDER_REBILLED" | "CREDIT_NOTE_REVERSAL_ORDER_NOT_COMPLETED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_ORDER_INVOICED" | "CREDIT_NOTE_REVERSAL_DOWN_PAYMENT_CANCELLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED" | "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED" | "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS" | null;
             /** @example 0.00 */
             paidOutAmount: string;
             /** @description The credit note is from an earlier month than today. */
@@ -42549,6 +42595,18 @@ export interface components {
             due_date: string;
             /** @example 376.80 */
             total_gross: string;
+        };
+        ChangeCollectiveRecipientDto: {
+            /**
+             * Format: uuid
+             * @description The billing-error credit note that released the deliveries.
+             */
+            creditNoteId: string;
+            /**
+             * Format: uuid
+             * @description The customer who gets the new invoice.
+             */
+            recipientCustomerId: string;
         };
         WorkshopCheckoutOpenDraftDto: {
             costBearer: components["schemas"]["CostBearer"];
@@ -75888,6 +75946,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["IssuedCollectiveInvoiceDto"];
                 };
+            };
+        };
+    };
+    CollectiveInvoiceController_changeRecipient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeCollectiveRecipientDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

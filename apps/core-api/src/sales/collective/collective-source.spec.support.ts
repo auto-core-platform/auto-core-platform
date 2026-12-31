@@ -44,6 +44,9 @@ export const lineRow = (overrides: object = {}) => ({
   revenue_group_id: null,
   revenue_group_name: null,
   returns: [] as { quantity: Prisma.Decimal }[],
+  invoice_links: [] as {
+    invoice_item: { credit_note_items: { quantity: Prisma.Decimal }[] };
+  }[],
   ...overrides,
 });
 

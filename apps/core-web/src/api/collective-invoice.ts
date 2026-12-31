@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { receivablesKeys } from './receivables'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
 import { salesOrderKeys } from './sales-orders'
+import { CREDIT_NOTES_ROOT, RECEIVABLES_ROOT } from '@/features/realtime/realtime-query-roots'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
@@ -85,7 +85,7 @@ export function refreshAfterCollectiveInvoice(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: invoiceKeys.all }),
     queryClient.invalidateQueries({ queryKey: salesOrderKeys.all }),
-    queryClient.invalidateQueries({ queryKey: receivablesKeys.all }),
+    queryClient.invalidateQueries({ queryKey: RECEIVABLES_ROOT }),
   ])
 }
 
@@ -99,6 +99,28 @@ export function useIssueCollectiveInvoice() {
     // Also after a refusal or a lost answer: the invoice may exist, or somebody else changed a delivery.
     onSettled: () => {
       void refreshAfterCollectiveInvoice(queryClient)
+    },
+  })
+}
+
+/** Gives the deliveries that a billing-error credit note opened again another invoice recipient (AUT-4541). */
+export function useChangeCollectiveRecipient() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: [...invoiceKeys.all, 'change-collective-recipient'],
+    mutationFn: async (input: Schemas['ChangeCollectiveRecipientDto']) => {
+      const response = await fetchWithAuth('/api/sales/collective-invoices/recipient', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      await throwIfSalesResponseNotOk(response, 'Failed to change the invoice recipient')
+    },
+    // Also after a refusal: the deliveries may be billed again meanwhile.
+    onSettled: () => {
+      void refreshAfterCollectiveInvoice(queryClient)
+      void queryClient.invalidateQueries({ queryKey: CREDIT_NOTES_ROOT })
     },
   })
 }

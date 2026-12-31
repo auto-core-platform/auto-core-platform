@@ -1053,6 +1053,14 @@
       "public": true,
       "params": []
     },
+    "COLLECTIVE_RECIPIENT_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "COLLECTIVE_RECIPIENT_NOT_CHANGEABLE": {
+      "public": true,
+      "params": []
+    },
     "COMMAND_ID_REUSED": {
       "public": true,
       "params": []
@@ -1137,6 +1145,22 @@
       "public": true,
       "params": []
     },
+    "CREDIT_NOTE_BILLING_ERROR_NOT_FULL": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CAUSE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_CONCURRENT": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_GOODS_STAY_WITH_CUSTOMER": {
+      "public": true,
+      "params": []
+    },
     "CREDIT_NOTE_NOT_REVERSIBLE": {
       "public": true,
       "params": []
@@ -1170,6 +1194,18 @@
       "params": []
     },
     "CREDIT_NOTE_REQUIRES_ISSUED_INVOICE": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_BILLING_ERROR_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_REBILLED": {
+      "public": true,
+      "params": []
+    },
+    "CREDIT_NOTE_REVERSAL_DELIVERY_RETURNED": {
       "public": true,
       "params": []
     },

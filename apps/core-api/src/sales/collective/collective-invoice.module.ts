@@ -3,6 +3,7 @@ import { AuditModule } from '../../audit/audit.module.js';
 import { ScopeContextModule } from '../../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { CollectiveInvoiceOverviewService } from './collective-invoice-overview.service.js';
+import { CollectiveInvoiceRecipientService } from './collective-invoice-recipient.service.js';
 import { CollectiveInvoiceController } from './collective-invoice.controller.js';
 import { CollectiveInvoiceService } from './collective-invoice.service.js';
 
@@ -10,6 +11,10 @@ import { CollectiveInvoiceService } from './collective-invoice.service.js';
 @Module({
   imports: [PrismaModule, ScopeContextModule, AuditModule],
   controllers: [CollectiveInvoiceController],
-  providers: [CollectiveInvoiceService, CollectiveInvoiceOverviewService],
+  providers: [
+    CollectiveInvoiceService,
+    CollectiveInvoiceOverviewService,
+    CollectiveInvoiceRecipientService,
+  ],
 })
 export class CollectiveInvoiceModule {}
