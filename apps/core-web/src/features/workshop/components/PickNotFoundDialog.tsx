@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { PickNotFoundTarget, usePickNotFound } from '@/features/workshop/use-pick-not-found'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { partsDemandForOrderPath } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatQuantity } from '@/lib/format/display'
 import { parseGermanQuantity } from '@/lib/german-quantity'
@@ -111,7 +111,7 @@ function NotFoundNextSteps({ report, ...props }: PickNotFoundDialogProps & { rep
       ))}
       {can(access, 'parts.requisition.purchase') ? (
         <Button asChild variant='outline' className='w-full max-md:min-h-11'>
-          <Link to={APP_ROUTE_PATHS.purchaseOrderShortages}>
+          <Link to={partsDemandForOrderPath(orderId)}>
             {t('pick.notFound.order')}
           </Link>
         </Button>

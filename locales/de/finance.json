@@ -3048,6 +3048,7 @@
     "noPlate": "ohne Kennzeichen",
     "appointment": "Termin {{date}}",
     "selectLine": "{{item}} auswählen",
+    "selectGroup": "Alle Positionen von {{group}} auswählen",
     "missing": "Fehlt: {{quantity}}",
     "stockFree": "Frei {{quantity}}",
     "stockOrdered": "Bestellt {{quantity}}",
@@ -3070,7 +3071,8 @@
     "reason": {
       "vendor": "Lieferant wählen",
       "cost": "Stückpreis eingeben",
-      "lines": "Position wählen"
+      "lines": "Position wählen",
+      "sending": "Bestellung wird gesendet"
     },
     "groupBy": "Gruppierung",
     "byVendor": "Nach Lieferant",
@@ -3080,6 +3082,7 @@
     "draftNew": "Neue Bestellung",
     "draftAppend": "{{orderNumber}} ergänzen",
     "appendDraft": "Entwurf ergänzen",
+    "withCount": "{{label}} ({{lines}})",
     "appended": "Bestellung {{orderNumber}} ergänzt",
     "ordered": "Bestellung {{orderNumber}} angelegt",
     "alreadyOrdered": "{{item}} für {{order}} ist schon bestellt",
@@ -3109,7 +3112,16 @@
       "quantityLine": "Menge {{item}}",
       "quantityReason": "Menge eingeben"
     },
-    "notFound": "Nicht gefunden in {{bin}}"
+    "notFound": "Nicht gefunden in {{bin}}",
+    "filter": {
+      "search": "Teilebedarf durchsuchen",
+      "searchPlaceholder": "Auftrag, Kunde, Kennzeichen, Teil",
+      "onlyOrder": "Nur Auftrag {{number}}",
+      "onlyThisOrder": "Nur dieser Auftrag",
+      "allOrders": "Alle Aufträge",
+      "noMatch": "Keine Treffer.",
+      "orderEmpty": "Für diesen Auftrag fehlt kein Teil."
+    }
   },
   "vendorCredit": {
     "title": "Gutschriften",

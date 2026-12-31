@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { customerNameWithContact } from '../common/format/customer-name.js';
 import type { PartsRequisitionResponseDto } from './dto/parts-requisition-response.dto.js';
 import type { PartsReservationResponseDto } from './dto/parts-reservation-response.dto.js';
 import type { PartsShortageResponseDto } from './dto/parts-shortage-response.dto.js';
@@ -156,6 +157,11 @@ export function hasShortage(line: ShortageLine): boolean {
   return lineQuantities(line).shortageQuantity.gt(ZERO);
 }
 
+function shortageCustomerName(line: ShortageLine): string | null {
+  const customer = line.workshop_task.workshop_order.customer;
+  return customer ? customerNameWithContact(customer) || null : null;
+}
+
 export function toShortageResponse(
   line: ShortageLine,
   coverage: ItemCoverage = emptyCoverage(),
@@ -188,6 +194,7 @@ export function toShortageResponse(
     vehicleMake: line.workshop_task.workshop_order.vehicle.make,
     vehicleMakeBrandId: line.workshop_task.workshop_order.vehicle.make_brand_id,
     plate: line.workshop_task.workshop_order.vehicle.plate,
+    customerName: shortageCustomerName(line),
     scheduledStartAt: line.workshop_task.workshop_order.scheduled_start_at,
     catalogItemId: line.catalog_item_id,
     suggestedUnitCost: line.catalog_item?.cost_price?.toString() ?? null,

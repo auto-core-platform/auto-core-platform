@@ -18,6 +18,7 @@ const shortage = (overrides: Partial<PartsShortage>): PartsShortage => ({
   vehicleMake: 'VW',
   vehicleMakeBrandId: 7,
   plate: 'W-7741UA',
+  customerName: 'Erika Musterfrau',
   scheduledStartAt: null,
   catalogItemId: 'cat-1',
   suggestedUnitCost: null,

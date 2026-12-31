@@ -3048,6 +3048,7 @@
     "noPlate": "no plate",
     "appointment": "Appt. {{date}}",
     "selectLine": "Select {{item}}",
+    "selectGroup": "Select all lines of {{group}}",
     "missing": "Missing: {{quantity}}",
     "stockFree": "Free {{quantity}}",
     "stockOrdered": "Ordered {{quantity}}",
@@ -3070,7 +3071,8 @@
     "reason": {
       "vendor": "Select a vendor",
       "cost": "Enter unit cost",
-      "lines": "Select a line"
+      "lines": "Select a line",
+      "sending": "Order is being sent"
     },
     "groupBy": "Grouping",
     "byVendor": "By vendor",
@@ -3080,6 +3082,7 @@
     "draftNew": "New order",
     "draftAppend": "Add to {{orderNumber}}",
     "appendDraft": "Add to draft",
+    "withCount": "{{label}} ({{lines}})",
     "appended": "Purchase order {{orderNumber}} updated",
     "ordered": "Purchase order {{orderNumber}} created",
     "alreadyOrdered": "{{item}} for {{order}} is already ordered",
@@ -3109,7 +3112,16 @@
       "quantityLine": "Quantity {{item}}",
       "quantityReason": "Enter a quantity"
     },
-    "notFound": "Not found in {{bin}}"
+    "notFound": "Not found in {{bin}}",
+    "filter": {
+      "search": "Search parts demand",
+      "searchPlaceholder": "Order, customer, plate, part",
+      "onlyOrder": "Only order {{number}}",
+      "onlyThisOrder": "This order only",
+      "allOrders": "All orders",
+      "noMatch": "No matches.",
+      "orderEmpty": "No part is missing for this order."
+    }
   },
   "vendorCredit": {
     "title": "Credit notes",
