@@ -33,24 +33,52 @@ interface JobScope {
   workshopOrderId: string;
 }
 
-/** Billing the job locks its tasks, then the site: call this before the site lock. */
-export async function lockJobTasks(
+/**
+ * Every task this receipt touches: those of its job, and those behind the reserved lines of the open orders it books
+ * on, which may belong to other jobs. Billing locks tasks, then the site: call this before the site lock.
+ */
+export async function lockReceiptTasks(
   tx: Prisma.TransactionClient,
-  scope: JobScope,
+  {
+    tenantId,
+    siteId,
+    workshopOrderId,
+    purchaseOrderItemIds,
+  }: Omit<JobScope, 'workshopOrderId'> & {
+    workshopOrderId: string | undefined;
+    purchaseOrderItemIds: string[];
+  },
 ): Promise<void> {
-  const tasks = await tx.workshopTask.findMany({
-    where: {
-      tenant_id: scope.tenantId,
-      workshop_order_id: scope.workshopOrderId,
-      workshop_order: { site_id: scope.siteId },
-    },
-    select: { id: true },
-  });
-  await lockWorkshopTasks(
-    tx,
-    scope.tenantId,
-    tasks.map((task) => task.id),
-  );
+  const jobTasks = workshopOrderId
+    ? await tx.workshopTask.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_order_id: workshopOrderId,
+          workshop_order: { site_id: siteId },
+        },
+        select: { id: true },
+      })
+    : [];
+  const reserved = purchaseOrderItemIds.length
+    ? await tx.partsReservation.findMany({
+        where: {
+          tenant_id: tenantId,
+          purchase_order_item: {
+            purchase_order: {
+              site_id: siteId,
+              items: { some: { id: { in: purchaseOrderItemIds } } },
+            },
+          },
+        },
+        select: {
+          workshop_task_line_item: { select: { workshop_task_id: true } },
+        },
+      })
+    : [];
+  await lockWorkshopTasks(tx, tenantId, [
+    ...jobTasks.map((task) => task.id),
+    ...reserved.map((row) => row.workshop_task_line_item.workshop_task_id),
+  ]);
 }
 
 async function loadJobTasks(tx: Prisma.TransactionClient, scope: JobScope) {

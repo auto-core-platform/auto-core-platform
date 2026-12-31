@@ -346,6 +346,82 @@ describe('Goods receipt without a purchase order (e2e, AUT-4595)', () => {
     expect(created.status).toBe(201);
   });
 
+  it('WHEN the receipt books on an open order with a line reserved for another job THEN it waits for work on that job without holding the site', async () => {
+    const chosen = await createPart();
+    const reserved = await createPart();
+    const otherJobId = await createJob();
+    const order = await api()
+      .post('/api/purchase-orders')
+      .set('Authorization', authorization)
+      .send({
+        vendorId,
+        items: [
+          { catalogItemId: chosen.id, quantity: 1, unitCost: 7 },
+          { catalogItemId: reserved.id, quantity: 1, unitCost: 7 },
+        ],
+      })
+      .expect(201);
+    const itemFor = (catalogItemId: string) =>
+      prisma.purchaseOrderItem.findFirstOrThrow({
+        where: {
+          tenant_id: tenantId,
+          purchase_order_id: order.body.id,
+          catalog_item_id: catalogItemId,
+        },
+      });
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { tenant_id: tenantId, workshop_order_id: otherJobId },
+    });
+    const line = await prisma.workshopTaskLineItem.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_id: task.id,
+        type: 'PART',
+        part_execution_status: 'PENDING_PICK',
+        item_no: reserved.sku,
+        description: reserved.name,
+        quantity: 1,
+        unit_price: 20,
+        catalog_item_id: reserved.id,
+      },
+    });
+    await prisma.partsReservation.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: line.id,
+        quantity: 1,
+        kind: 'REQUISITION',
+        status: 'ORDERED',
+        purchase_order_item_id: (await itemFor(reserved.id)).id,
+      },
+    });
+    const chosenItemId = (await itemFor(chosen.id)).id;
+
+    const booked = await sendWhileWorkHoldsTask(
+      {
+        prisma: basePrisma,
+        tenantPrisma: prisma,
+        tenantId,
+        workshopOrderId: otherJobId,
+      },
+      () =>
+        receipt({
+          deliveryNoteNumber: 'LS-LOCK-2',
+          lines: [
+            {
+              catalogItemId: chosen.id,
+              quantity: 1,
+              purchaseOrderItemId: chosenItemId,
+            },
+          ],
+        }),
+    );
+
+    expect(booked.status).toBe(201);
+    expect(Number((await itemFor(chosen.id)).quantity_received)).toBe(1);
+    expect(Number((await itemFor(reserved.id)).quantity_received)).toBe(0);
+  });
+
   it('WHEN an open order line is chosen for a job THEN its part is reserved for the job, a part delivery is not', async () => {
     const whole = await createPart();
     const partly = await createPart();
