@@ -1,5 +1,6 @@
 import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -25,8 +26,14 @@ import {
 import {
   addRoundingLine,
   checkDocumentTotal,
+  checkEInvoiceTotal,
+  eInvoiceTotalDifference,
+  type TotalSettlement,
 } from './purchase-invoice-rounding.js';
-import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
+import {
+  lockPurchaseOrderItems,
+  lockSingleTenantTableRow,
+} from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
@@ -111,6 +118,35 @@ async function releaseOrderQuantities(
   );
 }
 
+/** AUT-4302: a bill with an e-invoice is posted only with all lines assigned and its total settled against the file. */
+async function settleEInvoiceBill(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  bill: { id: string; total_amount: Prisma.Decimal },
+  receiptId: string,
+  roundToDocumentTotal: boolean,
+  differenceReason: string | undefined,
+): Promise<TotalSettlement> {
+  const lines = await tx.purchaseInvoiceLine.findMany({
+    where: { purchase_invoice_id: bill.id, tenant_id: tenantId },
+  });
+  if (lines.some((line) => line.assignment_open)) {
+    throw new ConflictException({
+      code: 'PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN',
+      message: 'Choose an order line, or none, for every open line first.',
+    });
+  }
+  const receipt = await tx.supplierEInvoiceReceipt.findFirstOrThrow({
+    where: { id: receiptId, tenant_id: tenantId },
+    select: { grand_total: true, content: true },
+  });
+  return checkEInvoiceTotal(
+    eInvoiceTotalDifference(bill, lines, receipt),
+    roundToDocumentTotal,
+    differenceReason,
+  );
+}
+
 /** AUT-3270: who posted the bill and when. */
 function postedStamp(userId: string | undefined, now: Date) {
   return { posted_at: now, posted_by_user_id: userId ?? null };
@@ -162,8 +198,11 @@ export class PurchaseInvoiceLifecycleService {
     roundToDocumentTotal = false,
     userId?: string,
     now: Date = new Date(),
+    totalDifferenceReason?: string,
   ): Promise<{ success: boolean }> {
     return billTransaction(this.prisma, async (tx) => {
+      // Before the first read: an e-invoice attached in parallel is then visible, or waits (AUT-4302).
+      await lockSingleTenantTableRow(tx, 'purchase_invoices', tenantId, id);
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
         where: { id, tenant_id: tenantId },
@@ -174,11 +213,24 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Only DRAFT invoices can be posted');
       }
 
-      const rounding = checkDocumentTotal(
-        invoice,
-        acknowledgeTotalDifference,
-        roundToDocumentTotal,
-      );
+      const { rounding, reason }: TotalSettlement =
+        invoice.supplier_e_invoice_receipt_id
+          ? await settleEInvoiceBill(
+              tx,
+              tenantId,
+              invoice,
+              invoice.supplier_e_invoice_receipt_id,
+              roundToDocumentTotal,
+              totalDifferenceReason,
+            )
+          : {
+              rounding: checkDocumentTotal(
+                invoice,
+                acknowledgeTotalDifference,
+                roundToDocumentTotal,
+              ),
+              reason: null,
+            };
 
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
@@ -218,6 +270,7 @@ export class PurchaseInvoiceLifecycleService {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
           posting_date: postingDate,
+          ...(reason ? { total_difference_reason: reason } : {}),
           ...postedStamp(userId, now),
         },
       });

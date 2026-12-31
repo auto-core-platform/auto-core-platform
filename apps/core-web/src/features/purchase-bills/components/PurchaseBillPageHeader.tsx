@@ -14,6 +14,7 @@ import { formatCurrency } from '@/lib/utils'
 import { PurchaseBillDraftMenu } from './PurchaseBillDraftMenu'
 import { PurchaseBillDifferenceTile, PurchaseBillPostDialog } from './PurchaseBillPostControls'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { openAssignmentCount } from '../e-invoice/line-assignment'
 import type { PurchaseBillFormModel } from '../form-model'
 
 /** Posting locks the document, so photos still waiting on the card would be lost (AUT-3268). */
@@ -22,12 +23,18 @@ function documentReason(form: PurchaseBillFormModel, t: TFunction<'finance'>) {
   return form.isEdit && form.documentFiles.length ? t('purchaseBills.form.documentWaiting') : null
 }
 
+/** Lines of an e-invoice without an order decision (AUT-4302). */
+function openLinesReason(form: PurchaseBillFormModel, t: TFunction<'finance'>) {
+  const count = openAssignmentCount(form.lines)
+  return count ? t('purchaseBills.eInvoice.post.openLines', { count }) : null
+}
+
 /** Why posting or creating is not possible right now; an invalid date blocks both (AUT-3256). */
 function blockedReasons(form: PurchaseBillFormModel, t: TFunction<'finance'>) {
   const dateReason = form.invalidDates.hasInvalid ? t('purchaseBills.form.dateBlocked') : null
   const createDraft = dateReason ?? (form.documentBusy ? t('purchaseBills.form.documentBusy') : null)
   const emptyTotal = form.totals && form.totals.grandTotal <= 0 ? t('purchaseBills.form.postDisabledTotal') : null
-  return { createDraft, post: dateReason ?? documentReason(form, t) ?? emptyTotal }
+  return { createDraft, post: dateReason ?? documentReason(form, t) ?? openLinesReason(form, t) ?? emptyTotal }
 }
 
 export function PurchaseBillPageHeader({ form }: { form: PurchaseBillFormModel }) {

@@ -1205,6 +1205,34 @@
       "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
     },
     {
+      "operationId": "supplier-e-invoice.upload",
+      "owningHook": "useUploadSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server archives and checks the file, finds files it already has and may create the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.recheck",
+      "owningHook": "useRecheckSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the archived file again and decides on its status."
+    },
+    {
+      "operationId": "supplier-e-invoice.create-draft",
+      "owningHook": "useCreateSupplierEInvoiceDraft",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server matches the lines with our orders, checks for an existing bill and assigns the identity of the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.attach",
+      "owningHook": "useAttachSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Attaching cannot be undone. The server checks supplier, number and company of the bill first."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",

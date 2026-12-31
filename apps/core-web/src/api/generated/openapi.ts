@@ -11622,7 +11622,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Received e-invoices without an active purchase bill */
+        get: operations["SupplierEInvoiceController_findAll"];
         put?: never;
         /** Receive and check supplier e-invoices */
         post: operations["SupplierEInvoiceController_upload"];
@@ -11648,6 +11649,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/supplier-e-invoices/{id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare the file with the orders of its bill */
+        get: operations["SupplierEInvoiceController_getComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a draft purchase bill from the e-invoice */
+        post: operations["SupplierEInvoiceController_createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link the e-invoice to an existing purchase bill */
+        post: operations["SupplierEInvoiceController_attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/supplier-e-invoices/{id}/validate": {
         parameters: {
             query?: never;
@@ -11657,7 +11709,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Repeat a check that is still pending */
+        /** Repeat a check that has no usable result yet */
         post: operations["SupplierEInvoiceController_validate"];
         delete?: never;
         options?: never;
@@ -20327,6 +20379,10 @@ export interface components {
             exportTaxRate?: 19 | 7 | null;
             /** @description Omitted: the supplier default. A line with a purchase order item is always PARTS. */
             costType?: components["schemas"]["PurchaseCostType"] | null;
+            /** @description AUT-4302: `e_invoice_line_no` of the saved line this one replaces. Ignored on create and when the bill has no such line. */
+            eInvoiceLineNo?: number;
+            /** @description AUT-4302: the order line of an e-invoice line must still be chosen. Omit to keep; ignored on create. */
+            assignmentOpen?: boolean;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -20349,6 +20405,33 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+        PurchaseInvoiceBankMismatchDto: {
+            /** @description Stored IBAN of the supplier, masked; null = none stored. */
+            vendor_iban: string | null;
+            /** @description IBANs in the file that are not the stored one, masked. */
+            unknown_ibans: string[];
+        };
+        PurchaseInvoiceEInvoiceDto: {
+            receipt_id: string;
+            /** @example 119.00 */
+            file_total: string | null;
+            /**
+             * @description File total minus bill total.
+             * @example 0.01
+             */
+            difference: string | null;
+            /**
+             * @description What posting needs: nothing, `roundToDocumentTotal` or `totalDifferenceReason`.
+             * @enum {string}
+             */
+            difference_kind: "NONE" | "ROUNDING" | "REASON_REQUIRED";
+            /** @example 0.00 */
+            prepaid_amount: string | null;
+            /** @example 119.00 */
+            payable_amount: string | null;
+            /** @description Set when the file names an account the supplier record lacks. */
+            bank_mismatch: components["schemas"]["PurchaseInvoiceBankMismatchDto"] | null;
+        };
         PurchaseInvoiceLinePurchaseOrderDto: {
             id: string;
             order_number: string;
@@ -20380,6 +20463,10 @@ export interface components {
             line_total: string;
             /** @description Rounding to the total on the document; no VAT. */
             is_rounding?: boolean;
+            /** @description Number of the line in the linked e-invoice; null = not from the file (AUT-4302). */
+            e_invoice_line_no?: number | null;
+            /** @description The order line, or none, must still be chosen before posting (AUT-4302). */
+            assignment_open?: boolean;
             /**
              * @description Billed goods of this line that are not delivered yet.
              * @example 4
@@ -20478,6 +20565,12 @@ export interface components {
              * @example 100.00
              */
             document_total?: string | null;
+            /** @description Why the bill was posted although its total differs from its e-invoice (AUT-4302). */
+            total_difference_reason?: string | null;
+            /** @description Received e-invoice of this bill (AUT-4302). */
+            supplier_e_invoice_receipt_id?: string | null;
+            /** @description Totals and warnings of the linked e-invoice (detail only). */
+            e_invoice?: components["schemas"]["PurchaseInvoiceEInvoiceDto"] | null;
             /** @example 0.00 */
             paid_amount: string;
             /** @example 100.00 */
@@ -20605,6 +20698,8 @@ export interface components {
             acknowledgeTotalDifference?: boolean;
             /** @description Adds a rounding line so the total equals the document total (difference up to 0.05). */
             roundToDocumentTotal?: boolean;
+            /** @description AUT-4302: why a bill is posted although its total differs from its e-invoice. */
+            totalDifferenceReason?: string;
             differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
@@ -34728,10 +34823,10 @@ export interface components {
         };
         SupplierEInvoiceFindingDto: {
             /** @enum {string} */
-            code: "AMBIGUOUS_PAYLOAD" | "INVOICE_NUMBER_MISSING" | "PDF_UNREADABLE" | "RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "RULE_FAILED" | "UNSUPPORTED_PROFILE" | "XML_DECLARATION_FORBIDDEN" | "XML_ENCODING_UNSUPPORTED" | "XML_MALFORMED" | "XML_TOO_LARGE";
+            code: "AMBIGUOUS_PAYLOAD" | "CONTENT_UNSUPPORTED" | "CREDIT_NOTE" | "DOCUMENT_TYPE_UNSUPPORTED" | "FOREIGN_CURRENCY" | "INVOICE_NUMBER_MISSING" | "PDF_UNREADABLE" | "PREPAID_AMOUNT" | "RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "RULE_FAILED" | "TAX_UNSUPPORTED" | "UNSUPPORTED_PROFILE" | "XML_DECLARATION_FORBIDDEN" | "XML_ENCODING_UNSUPPORTED" | "XML_MALFORMED" | "XML_TOO_LARGE";
             /** @enum {string} */
             severity: "error" | "warning";
-            /** @description Rule of the validator, for RULE_FAILED. */
+            /** @description Rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED. */
             ruleId?: string;
             /** @description The earlier receipt, for REFERENCE_CONFLICT. */
             receiptId?: string;
@@ -34749,6 +34844,30 @@ export interface components {
             reportSha256: string;
             ruleIds: string[];
             checkedAt: string;
+        };
+        SupplierEInvoiceSellerMismatchDto: {
+            fileVatId: string;
+            vendorVatId: string;
+        };
+        SupplierEInvoiceBankMismatchDto: {
+            /** @description Stored IBAN of the vendor, masked; null = none stored. */
+            vendorIban: string | null;
+            /** @description IBANs in the file that are not the stored one, masked. */
+            unknownIbans: string[];
+        };
+        SupplierEInvoiceExistingBillDto: {
+            id: string;
+            vendorId: string;
+            vendorName: string;
+            vendorInvoiceNumber: string;
+            /** @enum {string} */
+            status: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+            /** @example 2027-01-15 */
+            invoiceDate: string;
+            /** @example 119.00 */
+            totalAmount: string;
+            /** @description False when the file does not fit this bill. */
+            attachable: boolean;
         };
         SupplierEInvoiceReceiptDto: {
             id: string;
@@ -34773,6 +34892,24 @@ export interface components {
             facts: components["schemas"]["SupplierEInvoiceFactsDto"];
             findings: components["schemas"]["SupplierEInvoiceFindingDto"][];
             validations: components["schemas"]["SupplierEInvoiceValidationDto"][];
+            /** @description The active purchase bill of this file. */
+            purchaseInvoiceId: string | null;
+            /** @description False when the lines were not read yet. */
+            hasContent: boolean;
+            /** @enum {string} */
+            vendorSuggestion: "ONE" | "NONE" | "SEVERAL";
+            suggestedVendorId: string | null;
+            sellerMismatch: components["schemas"]["SupplierEInvoiceSellerMismatchDto"] | null;
+            bankMismatch: components["schemas"]["SupplierEInvoiceBankMismatchDto"] | null;
+            /** @example 0.00 */
+            prepaidAmount: string | null;
+            /** @example 119.00 */
+            payableAmount: string | null;
+            existingBill: components["schemas"]["SupplierEInvoiceExistingBillDto"] | null;
+            /** @description What a new draft needs confirmed. */
+            draftConfirmations: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+            /** @description What attaching to the existing bill needs confirmed. */
+            attachConfirmations: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
         };
         SupplierEInvoiceUploadResultDto: {
             filename: string;
@@ -34784,6 +34921,72 @@ export interface components {
         };
         SupplierEInvoiceUploadResponseDto: {
             results: components["schemas"]["SupplierEInvoiceUploadResultDto"][];
+        };
+        SupplierEInvoiceListItemDto: {
+            id: string;
+            /** @enum {string} */
+            status: "VALIDATION_PENDING" | "VALID" | "NEEDS_REVIEW" | "NO_E_INVOICE";
+            filename: string;
+            receivedAt: string;
+            sellerName: string | null;
+            invoiceNumber: string | null;
+            /** @example 2027-01-15 */
+            issueDate: string | null;
+            /** @example 119.00 */
+            grandTotal: string | null;
+            /** @example EUR */
+            currency: string | null;
+            legalEntityId: string;
+            findingCodes: string[];
+        };
+        SupplierEInvoiceListDto: {
+            items: components["schemas"]["SupplierEInvoiceListItemDto"][];
+            nextCursor: string | null;
+        };
+        SupplierEInvoiceTaxDifferenceDto: {
+            /** @enum {string} */
+            fileCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @example 19 */
+            fileRate: string;
+            /** @enum {string} */
+            expectedCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @example 20 */
+            expectedRate: string;
+        };
+        SupplierEInvoiceComparisonLineDto: {
+            /** @description The `e_invoice_line_no` of the bill line. */
+            lineNo: number;
+            /**
+             * @description Why no order line was chosen.
+             * @enum {string|null}
+             */
+            reason: "REFERENCE_NOT_FOUND" | "PART_NOT_FOUND" | "SEVERAL" | "CONTRADICTION" | "UNIT" | "NO_PART_NUMBER" | null;
+            /** @description Order lines to choose from, for an open line. */
+            candidateItemIds: string[];
+            fileQuantity: string | null;
+            /** @example H87 */
+            fileUnitCode: string | null;
+            /** @example 100.00 */
+            fileNetAmount: string;
+            /** @description Null when the file has the usual tax of this vendor. */
+            tax: components["schemas"]["SupplierEInvoiceTaxDifferenceDto"] | null;
+        };
+        SupplierEInvoiceComparisonDto: {
+            lines: components["schemas"]["SupplierEInvoiceComparisonLineDto"][];
+        };
+        CreateSupplierEInvoiceDraftDto: {
+            vendorId: string;
+            /** @description Warnings that the person has confirmed. */
+            confirm?: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+        };
+        SupplierEInvoiceBillRefDto: {
+            purchaseInvoiceId: string;
+        };
+        AttachSupplierEInvoiceDto: {
+            vendorId: string;
+            /** @description Warnings that the person has confirmed. */
+            confirm?: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+            purchaseInvoiceId: string;
         };
         LaborOperationSearchItemDto: {
             /** Format: uuid */
@@ -64548,6 +64751,29 @@ export interface operations {
             };
         };
     };
+    SupplierEInvoiceController_findAll: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Default 50, at most 100. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceListDto"];
+                };
+            };
+        };
+    };
     SupplierEInvoiceController_upload: {
         parameters: {
             query?: never;
@@ -64578,7 +64804,10 @@ export interface operations {
     };
     SupplierEInvoiceController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Vendor for the warnings and confirmations, instead of the suggested one. */
+                vendorId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -64593,6 +64822,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplierEInvoiceReceiptDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceComparisonDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_createDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierEInvoiceDraftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceBillRefDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_attach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachSupplierEInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceBillRefDto"];
                 };
             };
         };

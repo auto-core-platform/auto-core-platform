@@ -3,9 +3,17 @@
  * or clock. The values are claims of the file; nothing here checks or corrects them.
  */
 import {
+  readCiiContent,
+  readUblContent,
+  type SupplierEInvoiceContent,
+} from './supplier-e-invoice-content.js';
+import {
+  amountOf,
   attributeOf,
+  calendarDate,
   child,
   children,
+  ciiDateOf,
   type EInvoiceSyntax,
   parseSupplierXml,
   textOf,
@@ -37,7 +45,11 @@ export type SupplierEInvoiceFacts = {
 
 export type ParsedSupplierEInvoice = {
   syntax: EInvoiceSyntax;
+  /** The UBL root CreditNote; in CII only the type code says it. */
+  isCreditNoteRoot: boolean;
   facts: SupplierEInvoiceFacts;
+  /** What a purchase bill needs (AUT-4302). */
+  content: SupplierEInvoiceContent;
 };
 
 type Party = {
@@ -50,8 +62,16 @@ export function parseSupplierEInvoice(
   bytes: Uint8Array,
 ): ParsedSupplierEInvoice {
   const { syntax, rootName, root } = parseSupplierXml(bytes);
-  const facts = syntax === 'CII' ? ciiFacts(root) : ublFacts(root, rootName);
-  return { syntax, facts };
+  const isCii = syntax === 'CII';
+  const facts = isCii ? ciiFacts(root) : ublFacts(root, rootName);
+  return {
+    syntax,
+    isCreditNoteRoot: rootName === 'CreditNote',
+    facts,
+    content: isCii
+      ? readCiiContent(root, facts.currency)
+      : readUblContent(root, facts.currency),
+  };
 }
 
 function ciiFacts(root: unknown): SupplierEInvoiceFacts {
@@ -63,7 +83,7 @@ function ciiFacts(root: unknown): SupplierEInvoiceFacts {
   const buyer = ciiParty(child(agreement, 'BuyerTradeParty'));
   return {
     number: textOf(child(document, 'ID'), MAX_NUMBER_LENGTH),
-    issueDate: ciiDate(child(document, 'IssueDateTime', 'DateTimeString')),
+    issueDate: ciiDateOf(child(document, 'IssueDateTime', 'DateTimeString')),
     typeCode: textOf(child(document, 'TypeCode'), MAX_CODE_LENGTH),
     currency: textOf(child(settlement, 'InvoiceCurrencyCode'), MAX_CODE_LENGTH),
     guidelineId: textOf(
@@ -75,7 +95,7 @@ function ciiFacts(root: unknown): SupplierEInvoiceFacts {
       ),
     ),
     ...partyFacts(seller, buyer),
-    grandTotal: amount(
+    grandTotal: amountOf(
       child(
         settlement,
         'SpecifiedTradeSettlementHeaderMonetarySummation',
@@ -95,7 +115,9 @@ function ublFacts(root: unknown, rootName: string): SupplierEInvoiceFacts {
     currency: textOf(child(root, 'DocumentCurrencyCode'), MAX_CODE_LENGTH),
     guidelineId: textOf(child(root, 'CustomizationID')),
     ...partyFacts(seller, buyer),
-    grandTotal: amount(child(root, 'LegalMonetaryTotal', 'TaxInclusiveAmount')),
+    grandTotal: amountOf(
+      child(root, 'LegalMonetaryTotal', 'TaxInclusiveAmount'),
+    ),
   };
 }
 
@@ -140,25 +162,4 @@ function ublParty(party: unknown): Party {
       ),
     ),
   };
-}
-
-/** Format 102 is YYYYMMDD, the only one EN 16931 allows. */
-function ciiDate(node: unknown): string | null {
-  if (attributeOf(node, 'format') !== '102') return null;
-  const match = /^(\d{4})(\d{2})(\d{2})$/.exec(textOf(node) ?? '');
-  return calendarDate(match ? match.slice(1).join('-') : null);
-}
-
-/** YYYY-MM-DD, or null for anything that is no day of the calendar. The database has no year 0. */
-function calendarDate(value: string | null): string | null {
-  if (!value || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const day = new Date(`${value}T00:00:00.000Z`);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value)
-    ? value
-    : null;
-}
-
-function amount(node: unknown): string | null {
-  const value = textOf(node);
-  return value && /^-?\d{1,13}(?:\.\d{1,2})?$/.test(value) ? value : null;
 }

@@ -35558,6 +35558,44 @@
         "tags": [
           "e-invoicing"
         ]
+      },
+      "get": {
+        "operationId": "SupplierEInvoiceController_findAll",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Default 50, at most 100.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceListDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Received e-invoices without an active purchase bill",
+        "tags": [
+          "e-invoicing"
+        ]
       }
     },
     "/api/supplier-e-invoices/{id}": {
@@ -35568,6 +35606,15 @@
             "name": "id",
             "required": true,
             "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "description": "Vendor for the warnings and confirmations, instead of the suggested one.",
             "schema": {
               "type": "string"
             }
@@ -35585,6 +35632,119 @@
             }
           }
         },
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/comparison": {
+      "get": {
+        "operationId": "SupplierEInvoiceController_getComparison",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceComparisonDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare the file with the orders of its bill",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/draft": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_createDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupplierEInvoiceDraftDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceBillRefDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a draft purchase bill from the e-invoice",
+        "tags": [
+          "e-invoicing"
+        ]
+      }
+    },
+    "/api/supplier-e-invoices/{id}/attach": {
+      "post": {
+        "operationId": "SupplierEInvoiceController_attach",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachSupplierEInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierEInvoiceBillRefDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Link the e-invoice to an existing purchase bill",
         "tags": [
           "e-invoicing"
         ]
@@ -35615,7 +35775,7 @@
             }
           }
         },
-        "summary": "Repeat a check that is still pending",
+        "summary": "Repeat a check that has no usable result yet",
         "tags": [
           "e-invoicing"
         ]
@@ -61719,6 +61879,14 @@
                 "$ref": "#/components/schemas/PurchaseCostType"
               }
             ]
+          },
+          "eInvoiceLineNo": {
+            "type": "integer",
+            "description": "AUT-4302: `e_invoice_line_no` of the saved line this one replaces. Ignored on create and when the bill has no such line."
+          },
+          "assignmentOpen": {
+            "type": "boolean",
+            "description": "AUT-4302: the order line of an e-invoice line must still be chosen. Omit to keep; ignored on create."
           }
         },
         "required": [
@@ -61788,6 +61956,84 @@
           "POSTED",
           "PAID",
           "CANCELLED"
+        ]
+      },
+      "PurchaseInvoiceBankMismatchDto": {
+        "type": "object",
+        "properties": {
+          "vendor_iban": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stored IBAN of the supplier, masked; null = none stored."
+          },
+          "unknown_ibans": {
+            "description": "IBANs in the file that are not the stored one, masked.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendor_iban",
+          "unknown_ibans"
+        ]
+      },
+      "PurchaseInvoiceEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "receipt_id": {
+            "type": "string"
+          },
+          "file_total": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.01",
+            "description": "File total minus bill total."
+          },
+          "difference_kind": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "ROUNDING",
+              "REASON_REQUIRED"
+            ],
+            "description": "What posting needs: nothing, `roundToDocumentTotal` or `totalDifferenceReason`."
+          },
+          "prepaid_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.00"
+          },
+          "payable_amount": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "bank_mismatch": {
+            "nullable": true,
+            "description": "Set when the file names an account the supplier record lacks.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceBankMismatchDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "receipt_id",
+          "file_total",
+          "difference",
+          "difference_kind",
+          "prepaid_amount",
+          "payable_amount",
+          "bank_mismatch"
         ]
       },
       "PurchaseInvoiceLinePurchaseOrderDto": {
@@ -61899,6 +62145,15 @@
           "is_rounding": {
             "type": "boolean",
             "description": "Rounding to the total on the document; no VAT."
+          },
+          "e_invoice_line_no": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Number of the line in the linked e-invoice; null = not from the file (AUT-4302)."
+          },
+          "assignment_open": {
+            "type": "boolean",
+            "description": "The order line, or none, must still be chosen before posting (AUT-4302)."
           },
           "missing_quantity": {
             "type": "string",
@@ -62196,6 +62451,26 @@
             "example": "100.00",
             "nullable": true,
             "description": "Gross total printed on the paper bill (null = not entered)."
+          },
+          "total_difference_reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the bill was posted although its total differs from its e-invoice (AUT-4302)."
+          },
+          "supplier_e_invoice_receipt_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Received e-invoice of this bill (AUT-4302)."
+          },
+          "e_invoice": {
+            "nullable": true,
+            "description": "Totals and warnings of the linked e-invoice (detail only).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceEInvoiceDto"
+              }
+            ]
           },
           "paid_amount": {
             "type": "string",
@@ -62584,6 +62859,11 @@
           "roundToDocumentTotal": {
             "type": "boolean",
             "description": "Adds a rounding line so the total equals the document total (difference up to 0.05)."
+          },
+          "totalDifferenceReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4302: why a bill is posted although its total differs from its e-invoice."
           },
           "differences": {
             "type": "array",
@@ -109807,11 +110087,17 @@
             "type": "string",
             "enum": [
               "AMBIGUOUS_PAYLOAD",
+              "CONTENT_UNSUPPORTED",
+              "CREDIT_NOTE",
+              "DOCUMENT_TYPE_UNSUPPORTED",
+              "FOREIGN_CURRENCY",
               "INVOICE_NUMBER_MISSING",
               "PDF_UNREADABLE",
+              "PREPAID_AMOUNT",
               "RECIPIENT_MISMATCH",
               "REFERENCE_CONFLICT",
               "RULE_FAILED",
+              "TAX_UNSUPPORTED",
               "UNSUPPORTED_PROFILE",
               "XML_DECLARATION_FORBIDDEN",
               "XML_ENCODING_UNSUPPORTED",
@@ -109828,7 +110114,7 @@
           },
           "ruleId": {
             "type": "string",
-            "description": "Rule of the validator, for RULE_FAILED."
+            "description": "Rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED."
           },
           "receiptId": {
             "type": "string",
@@ -109896,6 +110182,90 @@
           "reportSha256",
           "ruleIds",
           "checkedAt"
+        ]
+      },
+      "SupplierEInvoiceSellerMismatchDto": {
+        "type": "object",
+        "properties": {
+          "fileVatId": {
+            "type": "string"
+          },
+          "vendorVatId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fileVatId",
+          "vendorVatId"
+        ]
+      },
+      "SupplierEInvoiceBankMismatchDto": {
+        "type": "object",
+        "properties": {
+          "vendorIban": {
+            "type": "string",
+            "nullable": true,
+            "description": "Stored IBAN of the vendor, masked; null = none stored."
+          },
+          "unknownIbans": {
+            "description": "IBANs in the file that are not the stored one, masked.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "vendorIban",
+          "unknownIbans"
+        ]
+      },
+      "SupplierEInvoiceExistingBillDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "vendorInvoiceNumber": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "POSTED",
+              "PAID",
+              "CANCELLED"
+            ]
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2027-01-15"
+          },
+          "totalAmount": {
+            "type": "string",
+            "example": "119.00"
+          },
+          "attachable": {
+            "type": "boolean",
+            "description": "False when the file does not fit this bill."
+          }
+        },
+        "required": [
+          "id",
+          "vendorId",
+          "vendorName",
+          "vendorInvoiceNumber",
+          "status",
+          "invoiceDate",
+          "totalAmount",
+          "attachable"
         ]
       },
       "SupplierEInvoiceReceiptDto": {
@@ -109978,6 +110348,92 @@
             "items": {
               "$ref": "#/components/schemas/SupplierEInvoiceValidationDto"
             }
+          },
+          "purchaseInvoiceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The active purchase bill of this file."
+          },
+          "hasContent": {
+            "type": "boolean",
+            "description": "False when the lines were not read yet."
+          },
+          "vendorSuggestion": {
+            "type": "string",
+            "enum": [
+              "ONE",
+              "NONE",
+              "SEVERAL"
+            ]
+          },
+          "suggestedVendorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "sellerMismatch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceSellerMismatchDto"
+              }
+            ]
+          },
+          "bankMismatch": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceBankMismatchDto"
+              }
+            ]
+          },
+          "prepaidAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "0.00"
+          },
+          "payableAmount": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "existingBill": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceExistingBillDto"
+              }
+            ]
+          },
+          "draftConfirmations": {
+            "type": "array",
+            "description": "What a new draft needs confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          },
+          "attachConfirmations": {
+            "type": "array",
+            "description": "What attaching to the existing bill needs confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
           }
         },
         "required": [
@@ -109997,7 +110453,18 @@
           "profileVersion",
           "facts",
           "findings",
-          "validations"
+          "validations",
+          "purchaseInvoiceId",
+          "hasContent",
+          "vendorSuggestion",
+          "suggestedVendorId",
+          "sellerMismatch",
+          "bankMismatch",
+          "prepaidAmount",
+          "payableAmount",
+          "existingBill",
+          "draftConfirmations",
+          "attachConfirmations"
         ]
       },
       "SupplierEInvoiceUploadResultDto": {
@@ -110039,6 +110506,270 @@
         },
         "required": [
           "results"
+        ]
+      },
+      "SupplierEInvoiceListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_PENDING",
+              "VALID",
+              "NEEDS_REVIEW",
+              "NO_E_INVOICE"
+            ]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "receivedAt": {
+            "type": "string"
+          },
+          "sellerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "issueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2027-01-15"
+          },
+          "grandTotal": {
+            "type": "string",
+            "nullable": true,
+            "example": "119.00"
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "example": "EUR"
+          },
+          "legalEntityId": {
+            "type": "string"
+          },
+          "findingCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "filename",
+          "receivedAt",
+          "sellerName",
+          "invoiceNumber",
+          "issueDate",
+          "grandTotal",
+          "currency",
+          "legalEntityId",
+          "findingCodes"
+        ]
+      },
+      "SupplierEInvoiceListDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceListItemDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "SupplierEInvoiceTaxDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "fileCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "fileRate": {
+            "type": "string",
+            "example": "19"
+          },
+          "expectedCode": {
+            "type": "string",
+            "enum": [
+              "DOMESTIC",
+              "INTRA_COMMUNITY",
+              "REVERSE_CHARGE",
+              "THIRD_COUNTRY"
+            ]
+          },
+          "expectedRate": {
+            "type": "string",
+            "example": "20"
+          }
+        },
+        "required": [
+          "fileCode",
+          "fileRate",
+          "expectedCode",
+          "expectedRate"
+        ]
+      },
+      "SupplierEInvoiceComparisonLineDto": {
+        "type": "object",
+        "properties": {
+          "lineNo": {
+            "type": "number",
+            "description": "The `e_invoice_line_no` of the bill line."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "REFERENCE_NOT_FOUND",
+              "PART_NOT_FOUND",
+              "SEVERAL",
+              "CONTRADICTION",
+              "UNIT",
+              "NO_PART_NUMBER"
+            ],
+            "nullable": true,
+            "description": "Why no order line was chosen."
+          },
+          "candidateItemIds": {
+            "description": "Order lines to choose from, for an open line.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fileQuantity": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileUnitCode": {
+            "type": "string",
+            "nullable": true,
+            "example": "H87"
+          },
+          "fileNetAmount": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "tax": {
+            "nullable": true,
+            "description": "Null when the file has the usual tax of this vendor.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SupplierEInvoiceTaxDifferenceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lineNo",
+          "reason",
+          "candidateItemIds",
+          "fileQuantity",
+          "fileUnitCode",
+          "fileNetAmount",
+          "tax"
+        ]
+      },
+      "SupplierEInvoiceComparisonDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierEInvoiceComparisonLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "CreateSupplierEInvoiceDraftDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "array",
+            "description": "Warnings that the person has confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          }
+        },
+        "required": [
+          "vendorId"
+        ]
+      },
+      "SupplierEInvoiceBillRefDto": {
+        "type": "object",
+        "properties": {
+          "purchaseInvoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchaseInvoiceId"
+        ]
+      },
+      "AttachSupplierEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "array",
+            "description": "Warnings that the person has confirmed.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "RECIPIENT_MISMATCH",
+                "REFERENCE_CONFLICT",
+                "PREPAID_AMOUNT",
+                "SELLER_MISMATCH",
+                "SELLER_UNPROVEN"
+              ]
+            }
+          },
+          "purchaseInvoiceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendorId",
+          "purchaseInvoiceId"
         ]
       },
       "LaborOperationSearchItemDto": {

@@ -6,7 +6,7 @@ const billDifferenceKeys = {
 }
 
 /**
- * AUT-4594: what the saved draft still has to decide, read when the post dialog opens. Waiting saves go first, so the
+ * AUT-4594: the saved draft with what it still has to decide, read when the post dialog opens. Waiting saves go first, so the
  * server judges what is on screen. Its own key: the save it waits for must not restart it.
  */
 export function useBillDifferences(invoiceId: string | undefined, open: boolean, flush: () => Promise<boolean>) {
@@ -18,7 +18,7 @@ export function useBillDifferences(invoiceId: string | undefined, open: boolean,
     retry: false,
     queryFn: async () => {
       await flush()
-      return (await purchaseInvoiceDetailQueryOptions(invoiceId ?? '').queryFn()).differences ?? []
+      return purchaseInvoiceDetailQueryOptions(invoiceId ?? '').queryFn()
     },
   })
 }

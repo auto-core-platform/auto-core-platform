@@ -7203,6 +7203,8 @@ model PurchaseInvoice {
   posted_by_user                   User?                 @relation("PurchaseInvoicePostedBy", fields: [posted_by_user_id], references: [id], onDelete: SetNull)
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+  /// AUT-4302 why the bill was posted although its total differs from the linked e-invoice.
+  total_difference_reason          String?               @db.VarChar(500)
   /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.
   legal_entity_id                  String?
   legal_entity                     LegalEntity?          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
@@ -7215,6 +7217,10 @@ model PurchaseInvoice {
   document_content_type   String?
   document_size_bytes     Int?
   document_uploaded_at    DateTime?
+
+  /// AUT-4302 received e-invoice of this bill. Cancelled and reversed bills keep it; only one active bill has it.
+  supplier_e_invoice_receipt_id String?
+  supplier_e_invoice_receipt    SupplierEInvoiceReceipt? @relation(fields: [tenant_id, supplier_e_invoice_receipt_id], references: [tenant_id, id], onDelete: Restrict)
 
   /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
   reverses_invoice_id String?
@@ -7236,6 +7242,7 @@ model PurchaseInvoice {
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([tenant_id, reverses_invoice_id])
   @@index([tenant_id, legal_entity_id])
+  @@index([tenant_id, supplier_e_invoice_receipt_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@index([number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_number_search_trgm_idx")
@@ -7375,6 +7382,10 @@ model PurchaseInvoiceLine {
   booked_unit_difference Decimal?        @db.Decimal(12, 4)
   /// AUT-3265: rounds the bill to the total on the paper document; no VAT, books on the rounding account.
   is_rounding     Boolean           @default(false)
+  /// AUT-4302: number of the line in the content of the linked e-invoice (1..n). Null = not from the file.
+  e_invoice_line_no Int?
+  /// AUT-4302: a person must still choose the order line, or none, before the bill can be posted.
+  assignment_open Boolean           @default(false)
 
   /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
   shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)
@@ -12554,6 +12565,10 @@ model SupplierEInvoiceReceipt {
   grand_total               Decimal?                  @db.Decimal(15, 2)
   /// List of code, severity and, where one applies, ruleId or receiptId.
   findings                  Json                      @default("[]")
+  /// AUT-4302: lines, tax groups, references and bank accounts as read from the file. Null = not read.
+  content                   Json?
+  /// AUT-4302: start of the last repeated check.
+  last_check_at             DateTime?
   /// The earlier receipt with the same supplier reference and other bytes.
   conflicting_receipt_id    String?
   conflicting_receipt       SupplierEInvoiceReceipt?  @relation("SupplierEInvoiceConflict", fields: [tenant_id, conflicting_receipt_id], references: [tenant_id, id], onDelete: Restrict)
@@ -12561,8 +12576,9 @@ model SupplierEInvoiceReceipt {
   uploaded_by_user          User                      @relation(fields: [uploaded_by_user_id], references: [id])
   createdAt                 DateTime                  @default(now())
 
-  later_conflicts SupplierEInvoiceReceipt[]    @relation("SupplierEInvoiceConflict")
-  validations     SupplierEInvoiceValidation[]
+  later_conflicts   SupplierEInvoiceReceipt[]    @relation("SupplierEInvoiceConflict")
+  validations       SupplierEInvoiceValidation[]
+  purchase_invoices PurchaseInvoice[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, legal_entity_id, sha256])

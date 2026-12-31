@@ -205,8 +205,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'event',
     'note_changed',
   ],
-  /** AUT-4301: repeated upload of the same file; nothing out of the file. */
-  SupplierEInvoiceReceipt: ['event'],
+  /** AUT-4301: what happened to the file and what a person confirmed; nothing out of the file. */
+  SupplierEInvoiceReceipt: ['event', 'confirmations'],
 };
 
 /** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */

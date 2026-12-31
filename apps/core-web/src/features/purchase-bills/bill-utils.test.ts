@@ -29,6 +29,7 @@ import {
   taxRateOptions,
   toLocalDateIsoString,
   hasUnreadableAmount,
+  isUnitCostRequired,
   isUnreadableAmount,
   unitCostInputValue,
   unitCostUpdates,
@@ -373,6 +374,31 @@ describe('mapInvoiceLinesToBillLines', () => {
 
     expect(mapped[0]?.source).toBe('manual')
     expect(mapped[0]?.purchaseOrderItemId).toBeUndefined()
+  })
+})
+
+describe('lines of an e-invoice (AUT-4302)', () => {
+  const line = {
+    id: 'line-1',
+    description: 'Ölfilter',
+    quantity: '1',
+    unit_price: '0',
+    tax_rate: '20',
+    tax_code: 'DOMESTIC',
+    e_invoice_line_no: 3,
+    assignment_open: true,
+  } as unknown as Parameters<typeof mapInvoiceLinesToBillLines>[0][number]
+
+  it('keep their number and their open decision through a save', () => {
+    const [mapped] = mapInvoiceLinesToBillLines([line])
+    expect(mapped).toMatchObject({ eInvoiceLineNo: 3, assignmentOpen: true })
+    expect(buildInvoiceItems([mapped])[0]).toMatchObject({ eInvoiceLineNo: 3, assignmentOpen: true })
+    expect(buildInvoiceItems([{ ...mapped, assignmentOpen: false }])[0]).toMatchObject({ assignmentOpen: false })
+  })
+
+  it('need no typed price: the file may say 0', () => {
+    expect(isUnitCostRequired({ source: 'manual', eInvoiceLineNo: 3 })).toBe(false)
+    expect(isUnitCostRequired({ source: 'manual' })).toBe(true)
   })
 })
 

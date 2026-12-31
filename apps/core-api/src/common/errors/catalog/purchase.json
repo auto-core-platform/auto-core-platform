@@ -207,6 +207,12 @@
     "public": true,
     "note": "Duplicate vendor bill number on a purchase invoice (AUT-1524). The bill form shows it at the number field."
   },
+  "PURCHASE_INVOICE_E_INVOICE_FIELD_LOCKED": {
+    "en": "Supplier, bill number and company come from the e-invoice and cannot be changed.",
+    "de": "Lieferant, Rechnungsnummer und Firma stammen aus der E-Rechnung und sind nicht änderbar.",
+    "public": true,
+    "note": "AUT-4302: edit of a bill that is linked to a received e-invoice."
+  },
   "PURCHASE_INVOICE_EXPORT_TAX_RATE_INVALID": {
     "en": "The export tax rate must be 19% or 7%.",
     "de": "Der Export-Steuersatz muss 19 % oder 7 % sein.",
@@ -223,6 +229,12 @@
     "de": "Die Rechnung hat Zahlungen. Bitte zuerst die Zahlungen stornieren.",
     "public": true,
     "note": "Cancel a posted bill and copy it as a draft (AUT-1539). The detail page shows them in the cancel dialog."
+  },
+  "PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN": {
+    "en": "Choose an order line, or none, for every open line first.",
+    "de": "Bitte zuerst für jede offene Zeile eine Bestellposition oder „Ohne Bestellung“ wählen.",
+    "public": true,
+    "note": "AUT-4302: posting a bill made from an e-invoice with unassigned lines."
   },
   "PURCHASE_INVOICE_LINE_DESCRIPTION_REQUIRED": {
     "en": "Every line needs a description.",
@@ -307,6 +319,12 @@
     "en": "The bill total must be greater than 0. A supplier credit note will be a separate document later.",
     "de": "Die Rechnungssumme muss größer als 0 sein. Eine Lieferantengutschrift wird später als eigener Beleg erfasst.",
     "public": true
+  },
+  "PURCHASE_INVOICE_TOTAL_REASON_REQUIRED": {
+    "en": "The total differs from the e-invoice. Correct the lines or give a reason.",
+    "de": "Die Summe weicht von der E-Rechnung ab. Bitte Zeilen korrigieren oder einen Grund angeben.",
+    "public": true,
+    "note": "AUT-4302: posting a bill whose total really differs from its e-invoice."
   },
   "PURCHASE_INVOICE_TOTAL_TOO_LARGE": {
     "en": "Total too high (max. {{max}}).",
@@ -770,6 +788,41 @@
     "de": "Diese E-Rechnung wurde bereits geprüft.",
     "public": true
   },
+  "SUPPLIER_E_INVOICE_ALREADY_USED": {
+    "en": "This e-invoice was changed or linked to a bill in the meantime. Please reload.",
+    "de": "Diese E-Rechnung wurde inzwischen geändert oder einer Rechnung zugeordnet. Bitte neu laden.",
+    "public": true,
+    "note": "AUT-4302: a received e-invoice has at most one active bill."
+  },
+  "SUPPLIER_E_INVOICE_BILL_EXISTS": {
+    "en": "There is already a bill with this number from this supplier.",
+    "de": "Von diesem Lieferanten gibt es bereits eine Rechnung mit dieser Nummer.",
+    "public": true,
+    "params": [
+      "purchaseInvoiceId"
+    ],
+    "note": "AUT-4302: no second bill for one e-invoice; the page links to the bill."
+  },
+  "SUPPLIER_E_INVOICE_BILL_MISMATCH": {
+    "en": "The e-invoice does not match this bill.",
+    "de": "Die E-Rechnung passt nicht zu dieser Rechnung.",
+    "public": true,
+    "note": "AUT-4302: attach to a bill of another supplier, number or company, or to a bill that is not active."
+  },
+  "SUPPLIER_E_INVOICE_CHECK_TOO_SOON": {
+    "en": "This e-invoice was checked a moment ago. Please wait a minute.",
+    "de": "Diese E-Rechnung wurde gerade erst geprüft. Bitte eine Minute warten.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_CONFIRMATION_REQUIRED": {
+    "en": "Please confirm the warnings about this e-invoice first.",
+    "de": "Bitte zuerst die Hinweise zu dieser E-Rechnung bestätigen.",
+    "public": true,
+    "params": [
+      "confirmations"
+    ],
+    "note": "AUT-4302: `confirmations` lists the missing confirm codes as one text, separated by commas."
+  },
   "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
     "en": "Choose at least one PDF or XML file.",
     "de": "Wählen Sie mindestens eine PDF- oder XML-Datei.",
@@ -790,9 +843,19 @@
     "de": "Nur PDF- und XML-Dateien sind erlaubt.",
     "public": true
   },
+  "SUPPLIER_E_INVOICE_NOT_DRAFTABLE": {
+    "en": "No draft bill can be made from this e-invoice.",
+    "de": "Aus dieser E-Rechnung kann kein Entwurf angelegt werden.",
+    "public": true
+  },
   "SUPPLIER_E_INVOICE_NOT_STORED": {
     "en": "The file could not be saved. Please upload it again.",
     "de": "Die Datei wurde nicht gespeichert. Bitte erneut hochladen.",
+    "public": true
+  },
+  "SUPPLIER_E_INVOICE_SITE_COUNTRY": {
+    "en": "Switch to a site in the country of the receiving company.",
+    "de": "Bitte zu einem Standort im Land der empfangenden Firma wechseln.",
     "public": true
   },
   "SUPPLIER_E_INVOICE_XML_MISSING": {

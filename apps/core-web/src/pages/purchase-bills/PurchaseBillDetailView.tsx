@@ -10,6 +10,8 @@ import { PurchaseBillCreditControls } from '@/features/vendor-credit-notes/Purch
 import { PurchaseBillCancelControls } from './PurchaseBillCancelSection'
 import { PurchaseBillLegalEntityAssign } from '@/features/purchase-bills/components/PurchaseBillLegalEntityField'
 import { PurchaseBillDocumentPanel } from '@/features/purchase-bills/components/PurchaseBillDocumentPanel'
+import { PurchaseBillEInvoiceCard } from '@/features/purchase-bills/e-invoice/PurchaseBillEInvoiceCard'
+import { EInvoicePaymentNotice } from '@/features/purchase-bills/e-invoice/EInvoiceWarnings'
 import { PurchaseBillPostDraftButton } from './PurchaseBillPostDraftButton'
 import { PurchaseBillPayee } from './PurchaseBillPayee'
 import { PurchaseBillPaymentDialog } from './PurchaseBillPaymentDialog'
@@ -60,8 +62,16 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
 
             <PurchaseBillSummaryCard invoice={invoice} />
             {invoice.status !== 'CANCELLED' && (
-                <PurchaseBillLegalEntityAssign invoiceId={invoice.id} legalEntityId={invoice.legal_entity_id ?? null} />
+                <PurchaseBillLegalEntityAssign
+                    invoiceId={invoice.id}
+                    legalEntityId={invoice.legal_entity_id ?? null}
+                    locked={Boolean(invoice.supplier_e_invoice_receipt_id)}
+                />
             )}
+            <PurchaseBillEInvoiceCard
+                invoice={invoice}
+                openLines={(invoice.lines ?? []).filter((line) => line.assignment_open).length}
+            />
             <PurchaseBillDocumentPanel invoice={invoice} />
             <PurchaseBillPaymentsSection invoice={invoice} />
             <PurchaseBillHistorySection invoice={invoice} />
@@ -70,6 +80,7 @@ export function PurchaseBillDetailView({ invoice }: { invoice: PurchaseInvoice }
                 onOpenChange={setPaymentOpen}
                 invoiceId={invoice.id}
                 openAmount={parseFloat(invoice.open_amount)}
+                notice={<EInvoicePaymentNotice invoice={invoice} />}
                 payee={<PurchaseBillPayee vendorId={invoice.vendor_id} reference={invoice.vendor_invoice_number} />}
                 terms={{
                     invoiceDate: invoice.invoice_date.slice(0, 10),

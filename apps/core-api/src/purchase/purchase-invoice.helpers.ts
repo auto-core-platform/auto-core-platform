@@ -37,6 +37,8 @@ export type LineInput = {
   taxCode?: PurchaseTaxCode;
   exportTaxRate?: number | null;
   costType?: PurchaseCostType | null;
+  eInvoiceLineNo?: number | null;
+  assignmentOpen?: boolean;
 };
 
 /** VAT rates an incoming bill may carry; `defaultRate` is the standard rate preselected for domestic lines. */
@@ -81,6 +83,8 @@ export type CalculatedLineData = {
   export_tax_rate: number | null;
   line_total: Prisma.Decimal;
   cost_type?: PurchaseCostType;
+  e_invoice_line_no?: number;
+  assignment_open?: boolean;
 };
 
 type PurchaseInvoiceInput = {
@@ -255,6 +259,18 @@ export function sumLineTotals(
 const roundMoney = (value: Prisma.Decimal): Prisma.Decimal =>
   value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
+/** AUT-4302: a line with an order item is never open. */
+function eInvoiceLineData(
+  line: LineInput,
+): Pick<CalculatedLineData, 'e_invoice_line_no' | 'assignment_open'> {
+  return {
+    ...(line.eInvoiceLineNo ? { e_invoice_line_no: line.eInvoiceLineNo } : {}),
+    ...(line.assignmentOpen && !line.purchaseOrderItemId
+      ? { assignment_open: true }
+      : {}),
+  };
+}
+
 /** Per line: net = round(qty x price), tax = round(net x rate), total = net + tax; the header is the sum of the lines. */
 export function calculateLineAmounts(
   items: LineInput[],
@@ -300,6 +316,7 @@ export function calculateLineAmounts(
       ),
       line_total: lineTotal,
       ...(line.costType ? { cost_type: line.costType } : {}),
+      ...eInvoiceLineData(line),
     };
   });
   if (linesData.length > 0) assertPurchaseInvoiceTotalPositive(totalAmount);
@@ -411,7 +428,7 @@ export function resolveExportTaxRate(
   return 19;
 }
 
-function poItemNotFound(): NotFoundException {
+export function poItemNotFound(): NotFoundException {
   return new NotFoundException({
     code: 'PURCHASE_ORDER_ITEM_NOT_FOUND',
     message: 'Purchase order item not found.',

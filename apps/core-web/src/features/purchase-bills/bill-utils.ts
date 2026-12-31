@@ -328,6 +328,8 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     taxCode: line.tax_code ?? DEFAULT_TAX_CODE,
     ...exportTaxRateOf(line.export_tax_rate),
     ...(line.cost_type === undefined ? {} : { costType: line.cost_type }),
+    ...(line.e_invoice_line_no == null ? {} : { eInvoiceLineNo: line.e_invoice_line_no }),
+    ...(line.assignment_open ? { assignmentOpen: true } : {}),
   }))
 }
 
@@ -352,6 +354,9 @@ export function buildInvoiceItems(
     ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
     // Still unknown (supplier not loaded) is left out: the API then presets its default.
     ...(costType === undefined ? {} : { costType }),
+    ...(line.eInvoiceLineNo == null
+      ? {}
+      : { eInvoiceLineNo: line.eInvoiceLineNo, assignmentOpen: Boolean(line.assignmentOpen) }),
   }))
 }
 
@@ -389,8 +394,12 @@ export function isDueBeforeInvoiceDate(invoiceDate: string, dueDate: string): bo
   return Boolean(invoiceDate && dueDate && dueDate < invoiceDate)
 }
 
-/** A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt). */
-export function isUnitCostRequired(line: Pick<BillLine, 'source' | 'orderUnitCost'>): boolean {
+/**
+ * A price must be typed in for manual lines and for receipt lines whose order line has no price (EK fehlt).
+ * A line of an e-invoice has the price of the file, which may be 0.
+ */
+export function isUnitCostRequired(line: Pick<BillLine, 'source' | 'orderUnitCost' | 'eInvoiceLineNo'>): boolean {
+  if (line.eInvoiceLineNo != null) return false
   return line.source === 'manual' || line.orderUnitCost === undefined
 }
 

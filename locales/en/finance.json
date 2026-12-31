@@ -1310,7 +1310,7 @@
       "receiptsFound_other": "Delivered, not yet billed: {{count}} orders",
       "receiptsNone": "No delivered, unbilled goods found",
       "checkingReceipts": "Checking delivered goods…",
-      "filterReceipts": "Filter by order #",
+      "filterReceipts": "Filter by order or delivery note no.",
       "receiptOrder": "Order {{number}}",
       "receiptNoSite": "No site",
       "otherCompanyLines": "Not from this company: {{lines}}",
@@ -1413,7 +1413,7 @@
       "receiptDateUnknown": "Delivery date unknown",
       "receiptSum": "Gross total: {{amount}}",
       "receiptDocumentTotal": "Per document: {{amount}}",
-      "receiptDifference": "Deviation: {{amount}}",
+      "receiptDifference": "Difference: {{amount}}",
       "createAndPost": "Create and post",
       "postAndNext": "Post and next"
     },
@@ -1611,6 +1611,159 @@
       "ENERGY": "Energy",
       "EXTERNAL_SERVICE": "External service",
       "OTHER": "Other"
+    },
+    "eInvoice": {
+      "title": "E-invoice",
+      "deleteKeepsFile": "The original file is kept.",
+      "upload": {
+        "action": "Upload e-invoice",
+        "drop": "Drop XML or PDF with an e-invoice here",
+        "choose": "Choose files",
+        "companyFirst": "Choose the legal entity first",
+        "noCompany": "No legal entity available",
+        "results": "Uploaded files",
+        "waiting": "Waiting",
+        "checking": "Checking …",
+        "failed": "Upload failed",
+        "outcome": {
+          "draft": "Draft created",
+          "review": "Please check",
+          "existing": "Already there",
+          "none": "No e-invoice in the file"
+        },
+        "openBill": "Open bill",
+        "openReview": "Check"
+      },
+      "actions": {
+        "createDraft": "Create draft",
+        "attach": "Attach to bill",
+        "recheck": "Check again",
+        "original": "Download original",
+        "xml": "Download XML",
+        "downloadFailed": "The file could not be loaded",
+        "draftCreated": "Draft created",
+        "draftFailed": "The draft could not be created",
+        "attached": "E-invoice attached",
+        "attachFailed": "The e-invoice could not be attached",
+        "rechecked": "File checked again",
+        "recheckFailed": "The file could not be checked"
+      },
+      "status": {
+        "VALID": "Checked",
+        "NEEDS_REVIEW": "Please check",
+        "VALIDATION_PENDING": "Not checked yet",
+        "NO_E_INVOICE": "No e-invoice"
+      },
+      "review": {
+        "title": "Check e-invoice",
+        "empty": "No e-invoice to check",
+        "loading": "Loading e-invoices …",
+        "loadFailed": "The e-invoice could not be loaded",
+        "loadMore": "Load more",
+        "seller": "Issuer",
+        "sellerVatId": "VAT ID in the file",
+        "number": "Invoice number",
+        "date": "Invoice date",
+        "total": "Total in the file",
+        "file": "File",
+        "unknownSeller": "Issuer unknown",
+        "noNumber": "no number",
+        "findings": "Result of the check",
+        "vendorNone": "No supplier found with this VAT ID",
+        "vendorSeveral": "Several suppliers match",
+        "sellerMismatch": "VAT ID in the file: {{file}}. VAT ID of the supplier: {{vendor}}.",
+        "existing": "Bill {{number}} of {{vendor}} is already recorded.",
+        "openBill": "Open bill"
+      },
+      "attach": {
+        "compare": "File and bill side by side",
+        "fileColumn": "File",
+        "billColumn": "Recorded bill",
+        "total": "Total",
+        "difference": "Difference: {{amount}}",
+        "amountsStay": "Amounts stay unchanged.",
+        "final": "Attaching cannot be undone."
+      },
+      "confirm": {
+        "RECIPIENT_MISMATCH": "The bill is for us despite another recipient",
+        "REFERENCE_CONFLICT": "The bill is a different one despite the same number",
+        "PREPAID_AMOUNT": "I have checked the amount already paid",
+        "SELLER_MISMATCH": "The supplier is right despite another VAT ID",
+        "SELLER_UNPROVEN": "The supplier is right although the VAT ID is missing"
+      },
+      "blocked": {
+        "vendor": "Choose the supplier first",
+        "confirm": "Confirm the open points first",
+        "checking": "Checking the details …"
+      },
+      "finding": {
+        "AMBIGUOUS_PAYLOAD": "The PDF contains several invoices",
+        "CONTENT_UNSUPPORTED": "No draft can be made from the content",
+        "CREDIT_NOTE": "Credit note: please record it as a supplier credit note",
+        "DOCUMENT_TYPE_UNSUPPORTED": "This document type is not taken over, please enter it by hand",
+        "FOREIGN_CURRENCY": "Foreign currency: only invoices in euros are taken over",
+        "INVOICE_NUMBER_MISSING": "The invoice number is missing",
+        "PDF_UNREADABLE": "The PDF cannot be read",
+        "PREPAID_AMOUNT": "A part is already paid according to the file",
+        "RECIPIENT_MISMATCH": "The recipient is not our company",
+        "REFERENCE_CONFLICT": "This number already exists with other content",
+        "RULE_FAILED": "A rule for e-invoices is broken",
+        "TAX_UNSUPPORTED": "The tax details do not fit our country",
+        "UNSUPPORTED_PROFILE": "This format is not supported",
+        "XML_DECLARATION_FORBIDDEN": "The XML file contains details that are not allowed",
+        "XML_ENCODING_UNSUPPORTED": "The character encoding of the XML file is not supported",
+        "XML_MALFORMED": "The XML file is damaged",
+        "XML_TOO_LARGE": "The XML file is too large"
+      },
+      "contentReason": {
+        "ISSUE_DATE_MISSING": "invoice date is missing",
+        "NUMBER_TOO_LONG": "invoice number is too long",
+        "LINES_MISSING": "no lines",
+        "TOO_MANY_LINES": "too many lines",
+        "LINE_AMOUNT": "the amount of a line is missing or too large"
+      },
+      "bank": {
+        "other": "Other bank account in the file: {{file}}. Stored for the supplier: {{vendor}}.",
+        "noneStored": "Bank account in the file: {{file}}. None is stored for the supplier.",
+        "notChecked": "The bank account of the e-invoice could not be checked."
+      },
+      "prepaid": "Already paid according to the file: {{amount}}",
+      "payable": "Amount to pay according to the file: {{amount}}",
+      "card": {
+        "check": "Check",
+        "ourTotal": "Our total",
+        "openLines": "Lines not assigned",
+        "reason": "Reason for the difference"
+      },
+      "line": {
+        "label": "Order line",
+        "choose": "Choose order line",
+        "without": "Without order",
+        "candidates": "Matching the file",
+        "others": "Other open lines",
+        "option": "{{order}} · {{name}} · {{quantity}}",
+        "unitFile": "In the file: {{quantity}} {{unit}}",
+        "unitQuantity": "Quantity in the order unit",
+        "tax": "File says {{file}}, expected {{expected}}",
+        "reason": {
+          "CONTRADICTION": "Order and delivery note do not match",
+          "NO_PART_NUMBER": "The file names no part number",
+          "PART_NOT_FOUND": "Part number not found",
+          "REFERENCE_NOT_FOUND": "Order or delivery note not found",
+          "SEVERAL": "Several order lines match",
+          "UNIT": "The unit does not fit, enter the quantity first"
+        }
+      },
+      "post": {
+        "openLines_one": "{{count}} line is not assigned yet",
+        "openLines_other": "{{count}} lines are not assigned yet",
+        "notLoaded": "Could not load, please open the dialog again",
+        "rounding": "Rounding {{difference}}: ACP adds a rounding line.",
+        "different": "Difference to the file: {{difference}}",
+        "clarify": "Posting is only possible once this is clarified",
+        "reasonLabel": "Reason for the difference",
+        "reasonFirst": "Enter the reason for the difference"
+      }
     }
   },
   "vendors": {

@@ -13,19 +13,12 @@ import { cn, formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { parseDocumentTotal, receiptQuantityUnit, summarizeReceiptInBill } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
+import { UNIT_KEYS } from '../unit-keys'
 import { awaitedOnly, undatedOnly } from '../hooks/usePurchaseBillForm'
 import { usePurchaseBillTakeAllAction } from '../hooks/usePurchaseBillFormActions'
 import type { ReceiptSummary } from '../types'
 
 const TAKE_ALL_REASON_ID = 'take-all-deliveries-reason'
-
-const UNIT_KEYS: Record<string, string> = {
-  pcs: 'shared.unitShort.pcs',
-  l: 'shared.unitShort.l',
-  m: 'shared.unitShort.m',
-  kg: 'shared.unitShort.kg',
-  set: 'shared.unitShort.set',
-}
 
 /** A checkbox reached with Tab scrolls clear of the sticky sum. */
 const ABOVE_SUM_BAR = 'scroll-mb-[calc(var(--phone-nav-h)+6rem)]'
