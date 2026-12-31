@@ -1350,6 +1350,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendors/{vendorId}/vehicle-purchases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["VendorUnbilledController_getVehiclePurchases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vendor-credit-notes": {
         parameters: {
             query?: never;
@@ -20508,6 +20524,11 @@ export interface components {
         CreatePurchaseInvoiceLineDto: {
             /** Format: uuid */
             purchaseOrderItemId?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4881: the received car purchase of the same supplier this line bills. The line then has no cost type.
+             */
+            vehiclePurchaseId?: string | null;
             description: string;
             quantity: number;
             unitPrice: number;
@@ -20583,11 +20604,22 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseShortageChoice: "GOODS_FOLLOW" | "COMPLAINT";
+        PurchaseInvoiceLineVehicleDto: {
+            id: string;
+            purchase_number: string;
+            make: string;
+            model: string;
+        };
         PurchaseInvoiceLineResponseDto: {
             id: string;
             purchase_invoice_id: string;
             purchase_order_item_id?: string | null;
             purchase_order_item?: components["schemas"]["PurchaseInvoiceLinePurchaseOrderItemDto"] | null;
+            vehicle_purchase_id?: string | null;
+            /** @description The received car this line bills (AUT-4881). */
+            vehicle_purchase?: components["schemas"]["PurchaseInvoiceLineVehicleDto"] | null;
+            /** @description A higher price was accepted after the car was sold under the margin scheme: check the tax (AUT-4881). */
+            tax_check_required?: boolean;
             description: string;
             /** @example 1.00 */
             quantity: string;
@@ -20659,7 +20691,10 @@ export interface components {
             invoice_date?: string;
         };
         PurchaseInvoiceDifferenceDto: {
-            purchaseOrderItemId: string;
+            /** @description The order line; null when the line names a car. */
+            purchaseOrderItemId: string | null;
+            /** @description AUT-4881: the car purchase whose price the line exceeds; null for goods. */
+            vehiclePurchaseId: string | null;
             description: string;
             /** @example 4 */
             shortageQuantity: string;
@@ -20825,7 +20860,12 @@ export interface components {
         PurchasePriceChoice: "ACCEPTED" | "COMPLAINT";
         PurchaseInvoiceDifferenceChoiceDto: {
             /** Format: uuid */
-            purchaseOrderItemId: string;
+            purchaseOrderItemId?: string;
+            /**
+             * Format: uuid
+             * @description AUT-4881: instead of the order line, for a car billed above its purchase price.
+             */
+            vehiclePurchaseId?: string;
             /** @description Billed but not delivered: the goods follow, or a complaint. */
             shortageChoice?: components["schemas"]["PurchaseShortageChoice"];
             /** @description Billed above the order price: accept it, or a complaint. */
@@ -20917,6 +20957,20 @@ export interface components {
             deliveries: components["schemas"]["UnbilledReceiptDeliveryDto"][];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
+        };
+        LinkableVehiclePurchaseDto: {
+            id: string;
+            purchase_number: string;
+            /** @example VW Golf */
+            vehicle: string;
+            seller_invoice_number: string | null;
+            /**
+             * @description Only for callers who may see vehicle costs.
+             * @example 29750.00
+             */
+            purchase_price?: string;
+            /** @enum {string|null} */
+            tax_basis: "PRIVATE_SELLER" | "VAT_SHOWN" | "DEALER_MARGIN" | "EXEMPT_NO_VAT" | "EU_TAX_FREE" | null;
         };
         VendorCreditNoteResponseDto: {
             id: string;
@@ -25607,7 +25661,7 @@ export interface components {
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -25636,7 +25690,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -32390,7 +32444,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL" | "FISCAL_PERIOD_LOCKED" | null;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
             /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
@@ -46857,6 +46911,30 @@ export interface operations {
             };
         };
     };
+    VendorUnbilledController_getVehiclePurchases: {
+        parameters: {
+            query?: {
+                invoiceId?: string;
+                legalEntityId?: string;
+            };
+            header?: never;
+            path: {
+                vendorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkableVehiclePurchaseDto"][];
+                };
+            };
+        };
+    };
     VendorCreditNoteController_list: {
         parameters: {
             query?: {
@@ -52589,7 +52667,7 @@ export interface operations {
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";

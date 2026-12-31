@@ -354,6 +354,11 @@
     "de": "Der Preis darf höchstens 4 Nachkommastellen haben.",
     "public": true
   },
+  "PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE": {
+    "en": "The linked vehicle does not fit this bill: other supplier, other company, not received, already settled or linked twice.",
+    "de": "Das verknüpfte Fahrzeug passt nicht zur Rechnung: anderer Lieferant, andere Firma, nicht im Bestand eingegangen, schon abgerechnet oder doppelt verknüpft.",
+    "public": true
+  },
   "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
     "en": "This invoice is vehicle purchase {{purchaseNumber}}, already paid or exported. Do not post it again.",
     "de": "Diese Rechnung ist der Fahrzeugankauf {{purchaseNumber}} und bereits bezahlt oder exportiert. Nicht erneut buchen.",

@@ -659,6 +659,8 @@ function findExportBillDifferences(
       tenant_id: tenantId,
       entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
       posting_date: buildExportInstantFilter(dateFrom, dateTo),
+      // AUT-4881: a supplier bill is exported with its difference.
+      purchase_invoice_id: null,
       vehicle_purchase: {
         is: entityPurchaseWhere(tenantId, legalEntityId),
       },

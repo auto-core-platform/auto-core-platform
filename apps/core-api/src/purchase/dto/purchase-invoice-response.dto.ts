@@ -627,7 +627,6 @@ export class LinkableVehiclePurchaseDto {
 
   @ApiProperty({
     enum: VehiclePurchaseTaxBasis,
-    enumName: 'VehiclePurchaseTaxBasis',
     nullable: true,
   })
   tax_basis!: VehiclePurchaseTaxBasis | null;

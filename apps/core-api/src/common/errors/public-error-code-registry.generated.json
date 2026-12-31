@@ -5594,6 +5594,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
       "public": true,
       "params": [
@@ -8249,6 +8253,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_NOT_LINKED": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_PURCHASE_PRICE_BELOW_REDUCTIONS": {
       "public": true,
       "params": []
@@ -8278,6 +8286,10 @@
       "params": []
     },
     "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL": {
       "public": true,
       "params": []
     },
