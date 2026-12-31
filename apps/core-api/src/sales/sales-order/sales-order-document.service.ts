@@ -28,6 +28,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { DOCUMENT_LINE_ORDER } from '../helpers/document-line-order.js';
 import {
+  orderAlreadyDelivered,
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
 } from '../helpers/sales-order-cancel.helpers.js';
@@ -44,6 +45,7 @@ import {
 } from './sales-order-document.content.js';
 import {
   buildSalesOrderDocument,
+  type NumberedDelivery,
   type SalesOrderDocumentLine,
 } from './sales-order-document.document.js';
 import { openPickQuantity, type PickCandidate } from './sales-pick.helpers.js';
@@ -77,6 +79,23 @@ const ORDER_SELECT = {
     },
     orderBy: [...DOCUMENT_LINE_ORDER],
   },
+  // The frozen lines without their prices: a delivery note prints none.
+  delivery: {
+    select: {
+      delivery_number: true,
+      delivery_date: true,
+      picked_up_by: true,
+      lines: {
+        select: {
+          part_number: true,
+          description: true,
+          quantity: true,
+          unit: true,
+        },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      },
+    },
+  },
 } satisfies Prisma.SalesOrderSelect;
 
 type Order = Prisma.SalesOrderGetPayload<{ select: typeof ORDER_SELECT }>;
@@ -85,6 +104,11 @@ type OrderItem = Order['items'][number];
 export type SalesOrderPdf = { filename: string; pdf: Buffer };
 
 function assertPrintable(order: Order, kind: SalesOrderDocumentKind): void {
+  // The delivery decides, not the status: its note stays printable whatever happens to the order later.
+  if (order.delivery) {
+    if (kind !== 'delivery-note') throw orderAlreadyDelivered();
+    return;
+  }
   // A quote has its own PDF; it is no order to pick, deliver or confirm.
   assertNotSalesQuote(order.status);
   if (order.status === SalesOrderStatus.CANCELLED) {
@@ -158,7 +182,10 @@ function vehicleLine({ vehicle }: Order): string | null {
 }
 
 /** The stored unit codes read as English already. */
-function unitLabel(unit: string | undefined, locale: DisplayLanguage): string {
+function unitLabel(
+  unit: string | null | undefined,
+  locale: DisplayLanguage,
+): string {
   if (!unit) return '';
   return locale === 'de' ? germanUnitLabel(unit) : unit;
 }
@@ -195,6 +222,25 @@ function documentLine(
     ...printedPrice(item, showPartsDiscount),
     taxRate: item.tax_rate,
     net: item.total,
+  };
+}
+
+/** Every line as it was handed over, labor and fees included. */
+function numberedDelivery(
+  { delivery }: Order,
+  locale: DisplayLanguage,
+): NumberedDelivery | null {
+  if (!delivery) return null;
+  return {
+    number: delivery.delivery_number,
+    day: delivery.delivery_date,
+    pickedUpBy: delivery.picked_up_by,
+    lines: delivery.lines.map((line) => ({
+      sku: line.part_number ?? '',
+      description: line.description,
+      quantity: line.quantity.toString(),
+      unit: unitLabel(line.unit, locale),
+    })),
   };
 }
 
@@ -261,6 +307,7 @@ export class SalesOrderDocumentService {
           kind === 'pick-list'
             ? await this.pickRows(tenantId, order, goods)
             : [],
+        delivery: numberedDelivery(order, locale),
         lines: printed.map((item) =>
           documentLine(item, order.show_parts_discount !== false, locale),
         ),
@@ -274,7 +321,7 @@ export class SalesOrderDocumentService {
       locale,
     );
     return {
-      filename: `${kind}-${order.order_number}.pdf`,
+      filename: `${kind}-${order.delivery?.delivery_number ?? order.order_number}.pdf`,
       pdf: await this.typst.render({ tenantId, ...document }),
     };
   }

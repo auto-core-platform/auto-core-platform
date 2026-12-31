@@ -93,6 +93,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'tyre_storage_media',
     clean: (p) => p.tyreStorageMedia.deleteMany(),
   },
+  // AUT-4530: they point at stock bookings, order lines and customers.
+  {
+    table: 'sales_delivery_stock_bookings',
+    clean: (p) => p.salesDeliveryStockBooking.deleteMany(),
+  },
+  {
+    table: 'sales_delivery_lines',
+    clean: (p) => p.salesDeliveryLine.deleteMany(),
+  },
+  { table: 'sales_deliveries', clean: (p) => p.salesDelivery.deleteMany() },
   {
     table: 'inventory_transactions',
     clean: async (p) => {
@@ -375,6 +385,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'credit_note_sequences',
     clean: (p) => p.creditNoteSequence.deleteMany(),
+  },
+  {
+    table: 'sales_delivery_sequences',
+    clean: (p) => p.salesDeliverySequence.deleteMany(),
   },
   {
     table: 'decision_shadow_logs',

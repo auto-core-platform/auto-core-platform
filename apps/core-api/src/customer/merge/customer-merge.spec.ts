@@ -112,6 +112,46 @@ describe('customer merge (AUT-2821)', () => {
     ]);
   });
 
+  it('moves customer and invoice recipient of every delivery (AUT-4530)', async () => {
+    const updates: unknown[] = [];
+    const tx = new Proxy(
+      {},
+      {
+        get: (_target, model: string) => ({
+          findFirst: () => Promise.resolve(null),
+          findMany: () => Promise.resolve([]),
+          deleteMany: () => Promise.resolve({ count: 0 }),
+          updateMany: (args: unknown) => {
+            if (model === 'salesDelivery') updates.push(args);
+            return Promise.resolve({ count: 0 });
+          },
+        }),
+      },
+    );
+
+    await moveCustomerRecords(
+      tx as never,
+      {
+        tenantId: 'tenant-1',
+        sourceId: 'source',
+        targetId: 'target',
+        fieldSources: {},
+        now: new Date(),
+      } as never,
+    );
+
+    expect(updates).toEqual([
+      {
+        where: { tenant_id: 'tenant-1', customer_id: 'source' },
+        data: { customer_id: 'target' },
+      },
+      {
+        where: { tenant_id: 'tenant-1', recipient_customer_id: 'source' },
+        data: { recipient_customer_id: 'target' },
+      },
+    ]);
+  });
+
   it('moves the consenting customer of a disposal along (AUT-4168)', async () => {
     const disposalUpdates: unknown[] = [];
     const tx = new Proxy(

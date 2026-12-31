@@ -40,6 +40,7 @@ describe('LedgerService', () => {
       inventoryCount: { findMany: jest.fn().mockResolvedValue([]) },
       invoice: { findMany: jest.fn().mockResolvedValue([]) },
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
+      salesDelivery: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItem: {
         findMany: jest
           .fn()
@@ -915,6 +916,34 @@ describe('LedgerService', () => {
         kind: 'PURCHASE_ORDER',
         number: 'PO-2026-0003',
         document_id: 'po-1',
+      });
+    });
+
+    it('links the stock booking of a handover to its sales order (AUT-4530)', async () => {
+      mockPrisma.inventoryTransaction.findMany.mockResolvedValue([
+        { ...makeRow(0), type: 'SALE_ISSUE', reference_id: 'LS-2026-000001' },
+      ]);
+      mockPrisma.salesDelivery.findMany.mockResolvedValue([
+        { sales_order_id: 'so-1', delivery_number: 'LS-2026-000001' },
+      ]);
+
+      const result = await service.getTransactionHistoryPage(ITEM_ID, {
+        limit: 20,
+      });
+
+      expect(mockPrisma.salesDelivery.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: HISTORY_TENANT_ID,
+            site_id: SITE_ID,
+            delivery_number: { in: ['LS-2026-000001'] },
+          },
+        }),
+      );
+      expect(result.data[0].reference).toEqual({
+        kind: 'SALES_DELIVERY',
+        number: 'LS-2026-000001',
+        document_id: 'so-1',
       });
     });
 

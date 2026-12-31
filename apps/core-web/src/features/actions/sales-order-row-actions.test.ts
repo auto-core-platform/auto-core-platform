@@ -56,6 +56,17 @@ describe('sales order row actions', () => {
     expect(partialPrompt?.description).toContain('• Filter: orders.priceWarning.belowMinimum')
   })
 
+  it('offers no step on a delivered order (AUT-4530)', () => {
+    const delivered = {
+      ...confirmedOrder,
+      status: 'DELIVERED',
+      items: [{ id: 'line-1', catalog_item_id: 'part-1', quantity: '2', picked_quantity: '1' }],
+    } as unknown as SalesOrder
+    expect(createSalesOrderRowActions(t).filter((action) => action.isEnabled(delivered))).toEqual([])
+    const palette = mapRegistryActionsToPalette(createSalesOrderRowActions(t), accessForRole('OWNER'), delivered, {} as never, () => '')
+    expect(palette).toEqual([])
+  })
+
   it('disables invoice creation for an order without items (AUT-1630)', () => {
     const empty = { ...draftOrder, items: [] } as unknown as SalesOrder
     const action = createSalesOrderRowActions(t).find(({ id }) => id === 'salesOrder.createInvoice')!

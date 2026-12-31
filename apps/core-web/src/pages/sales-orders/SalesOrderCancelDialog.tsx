@@ -45,8 +45,8 @@ function SalesOrderCancelContent({ order, onClose }: { order: SalesOrder; onClos
       const code = getErrorCode(error)
       const invoiced = code === 'SALES_ORDER_HAS_INVOICE'
       toast.error(invoiced ? t('orders.detail.cancel.hasInvoice') : translateSalesApiError(t, error))
-      // The order moved on: the reloaded page shows its invoice or cancellation.
-      if (invoiced || code === 'SALES_ORDER_CANCELLED') onClose()
+      // The order moved on: the reloaded page shows its invoice, handover or cancellation.
+      if (invoiced || code === 'SALES_ORDER_CANCELLED' || code === 'SALES_ORDER_ALREADY_DELIVERED') onClose()
       if (code === DOWN_PAYMENT_STALE_CODE) await downPayment.reload()
     }
   }

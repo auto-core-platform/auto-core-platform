@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { LedgerService } from '../src/inventory/ledger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { waitForBlockedLock } from './helpers/pg-lock-wait.js';
+import { runInTestSession } from './helpers/role-session.js';
 import {
   seedAcceptingWorld,
   seedArticle,
@@ -995,6 +999,143 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
       where: { purchase_order_id: order.id, catalog_item_id: b.id },
     });
     expect(bLine.sales_order_item_id).toBe(salesItem.id);
+  });
+
+  describe('while the customer order is handed over (AUT-4530)', () => {
+    /** The customer order with its lines. */
+    const counterState = async (salesOrderId: string) => {
+      const tp = world.tp();
+      const order = await tp.salesOrder.findFirstOrThrow({
+        where: { id: salesOrderId },
+        include: { items: { orderBy: { id: 'asc' } } },
+      });
+      return {
+        status: order.status,
+        total: order.total_amount.toFixed(2),
+        items: order.items.map((item) => [
+          item.id,
+          item.catalog_item_id,
+          Number(item.quantity),
+          item.total.toFixed(2),
+          item.replaces_item_no,
+        ]),
+      };
+    };
+
+    /** Holds the order row like a handover, sends the request behind it and ends as delivered. */
+    const sendDuringHandover = async (
+      salesOrderId: string,
+      send: () => request.Test,
+    ) => {
+      const pending: Array<Promise<request.Response>> = [];
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM sales_orders WHERE id = ${salesOrderId} FOR UPDATE`;
+          pending.push(send().then((res) => res));
+          await waitForBlockedLock(prisma);
+          await tx.$executeRaw`UPDATE sales_orders SET status = 'DELIVERED' WHERE id = ${salesOrderId}`;
+        },
+        { timeout: 20_000 },
+      );
+      return pending[0];
+    };
+
+    it('orders the new part but leaves the delivered order as it is', async () => {
+      const { b, sales, order } = await orderForCounter();
+      const before = await counterState(sales.id);
+
+      const res = await sendDuringHandover(sales.id, () =>
+        replace(order.id, {
+          oldLines: [oldLine(order.itemIds[0], 2)],
+          newParts: [{ catalogItemId: b.id, quantity: 2 }],
+        }),
+      );
+
+      expect(res.status).toBe(201);
+      expect(await counterState(sales.id)).toEqual({
+        ...before,
+        status: 'DELIVERED',
+      });
+      const bLine = await world.tp().purchaseOrderItem.findFirstOrThrow({
+        where: { purchase_order_id: order.id, catalog_item_id: b.id },
+      });
+      expect(Number(bLine.quantity)).toBe(2);
+      expect(bLine.sales_order_item_id).toBeNull();
+    });
+
+    it('refuses the undo that waited for the handover', async () => {
+      const { b, sales, order } = await orderForCounter();
+      await replace(order.id, {
+        oldLines: [oldLine(order.itemIds[0], 2)],
+        newParts: [{ catalogItemId: b.id, quantity: 2 }],
+      }).expect(201);
+      const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+      const before = await counterState(sales.id);
+
+      const res = await sendDuringHandover(sales.id, () =>
+        undo(order.id, replacementId),
+      );
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('PURCHASE_REPLACEMENT_UNDO_BLOCKED');
+      expect(await counterState(sales.id)).toEqual({
+        ...before,
+        status: 'DELIVERED',
+      });
+    });
+
+    it('refuses the undo after a handover, also for the line the replacement created', async () => {
+      const { a, b, sales, order } = await orderForCounter();
+      const tp = world.tp();
+      await prisma.tenant.update({
+        where: { id: world.tenant.tenantId },
+        data: { counter_collective_billing_enabled: true },
+        select: { id: true },
+      });
+      await tp.customer.update({
+        where: { id: sales.customer_id },
+        data: { counter_collective_billing: true },
+        select: { id: true },
+      });
+      // Only one of two units is replaced, so B gets its own line on the order.
+      await replace(order.id, {
+        oldLines: [oldLine(order.itemIds[0], 1)],
+        newParts: [{ catalogItemId: b.id, quantity: 1 }],
+      }).expect(201);
+      const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+      // Both parts come from the shelf; the supplier has delivered nothing.
+      await runInTestSession(world.tenant, world.siteId, () =>
+        app.get(LedgerService).recordTransactions(
+          [a.id, b.id].map((itemId) => ({
+            itemId,
+            locationId: world.bins['R-12'],
+            quantity: 1,
+            type: 'PURCHASE_RECEIPT' as const,
+            referenceId: `AUT4530-${randomUUID()}`,
+            costBasis: 5,
+          })),
+        ),
+      );
+      await api()
+        .post(`/api/sales-orders/${sales.id}/hand-over`)
+        .set({ ...auth(), 'Idempotency-Key': randomUUID() })
+        .send({})
+        .expect(201);
+      const before = await counterState(sales.id);
+      expect(before.items).toHaveLength(2);
+
+      const res = await undo(order.id, replacementId).expect(409);
+
+      expect(res.body.code).toBe('PURCHASE_REPLACEMENT_UNDO_BLOCKED');
+      expect(await counterState(sales.id)).toEqual(before);
+      const delivered = await tp.salesDeliveryLine.findMany({
+        where: { delivery: { sales_order_id: sales.id } },
+      });
+      expect(delivered.map((line) => line.catalog_item_id).sort()).toEqual(
+        [a.id, b.id].sort(),
+      );
+      expect([await stockOf(a.id), await stockOf(b.id)]).toEqual([0, 0]);
+    });
   });
 
   it('answers 403 for a role without the receiving permission', async () => {

@@ -331,6 +331,13 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['business_state'],
   ),
+  // AUT-4530: handover with a delivery note, billed later with the collective invoice.
+  'SalesDeliveryController.handOver': op(
+    'sales.order.invoice',
+    BACK_OFFICE,
+    'site',
+    ['fiscal_lock', 'business_state'],
+  ),
   // AUT-4731: only who may invoice the order asks what "Kassieren" would take.
   'SalesOrderCheckoutController.checkout': op(
     'sales.order.invoice',

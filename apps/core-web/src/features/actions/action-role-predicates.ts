@@ -110,11 +110,11 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
-/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360). */
+/** An order without an invoice can be cancelled, from the draft until the invoice (AUT-3360) or the handover. */
 export function isSalesOrderCancellable(
   order: Pick<SalesOrder, 'status' | 'invoice'>,
 ): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && !order.invoice
+  return !isSalesOrderIssued(order) && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && !order.invoice
 }
 
 /** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
@@ -124,12 +124,12 @@ export function canUpdateSalesOrder(access: Access | null | undefined): boolean 
 
 /** True while at least one line still holds picked stock on the pick location. */
 export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
-  return order.status !== 'INVOICED' && order.status !== 'CANCELLED' && !isSalesQuoteStatus(order.status) && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+  return !['INVOICED', 'DELIVERED', 'CANCELLED'].includes(order.status) && !isSalesQuoteStatus(order.status) && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
 }
 
-/** The invoice is issued (a draft does not count): picking is over and the picked column says nothing. */
+/** The invoice is issued (a draft does not count) or the goods are handed over: picking is over and the picked column says nothing. */
 export function isSalesOrderIssued(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  return order.status === 'INVOICED' || Boolean(order.invoice && order.invoice.status !== 'DRAFT')
+  return order.status === 'INVOICED' || order.status === 'DELIVERED' || Boolean(order.invoice && order.invoice.status !== 'DRAFT')
 }
 
 /** Quotes and cancelled orders have nothing to set aside, issued ones have handed it over: no picked column. */

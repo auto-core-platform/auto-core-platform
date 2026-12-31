@@ -53,6 +53,7 @@ const e2eAuthSession: AuthSession = {
   customFieldsEnabled: false,
   onlineBookingEnabled: false,
   publicApiWriteEnabled: false,
+  counterCollectiveBillingEnabled: false,
 }
 
 function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
@@ -81,6 +82,8 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     window.localStorage.getItem('e2e-online-booking-enabled') === 'true'
   const publicApiWriteEnabled =
     window.localStorage.getItem('e2e-public-api-write-enabled') === 'true'
+  const counterCollectiveBillingEnabled =
+    window.localStorage.getItem('e2e-counter-collective-billing-enabled') === 'true'
   const bankReconciliationEnabled =
     window.localStorage.getItem('e2e-bank-reconciliation-enabled') === 'true'
   const dunningEnabled = window.localStorage.getItem('e2e-dunning-enabled') === 'true'
@@ -134,6 +137,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     customFieldsEnabled,
     onlineBookingEnabled,
     publicApiWriteEnabled,
+    counterCollectiveBillingEnabled,
   }
 }
 

@@ -113,4 +113,13 @@ describe('SalesOrderCancelDialog', () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(toastError).toHaveBeenCalledWith('orders.detail.cancel.hasInvoice')
   })
+
+  it('closes when the order was handed over meanwhile (AUT-4530)', async () => {
+    mutateAsync.mockRejectedValue(Object.assign(new Error('delivered'), { status: 409, data: { code: 'SALES_ORDER_ALREADY_DELIVERED' } }))
+
+    submitWithReason()
+
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(toastError).toHaveBeenCalled()
+  })
 })

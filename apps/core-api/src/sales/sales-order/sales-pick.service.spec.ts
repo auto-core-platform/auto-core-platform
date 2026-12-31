@@ -63,6 +63,60 @@ describe('SalesPickService.pick (AUT-1204 invoice race)', () => {
   });
 });
 
+describe('SalesPickService on a delivered order (AUT-4530)', () => {
+  const build = () => {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      salesOrder: {
+        // The release reads the order first without, then with its status under the lock.
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'order-1',
+          site_id: 'site-1',
+          status: SalesOrderStatus.DELIVERED,
+          invoice: null,
+        }),
+      },
+      salesOrderItem: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItemPick: { findMany: jest.fn().mockResolvedValue([]) },
+      salesOrderItemReservation: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const prisma = {
+      $transaction: jest.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
+    };
+    const stockMove = { moveWithinSite: jest.fn() };
+    const service = new SalesPickService(
+      prisma as never,
+      stockMove as never,
+      { resolvePrincipalUserId: jest.fn() } as never,
+      { reserveOnHand: jest.fn() } as never,
+      {} as never,
+      { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
+      {
+        getSiteId: jest.fn().mockResolvedValue('site-1'),
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      } as never,
+      {} as never,
+    );
+    return { service, stockMove };
+  };
+
+  it.each([
+    [
+      'pick',
+      (service: SalesPickService) =>
+        service.pick({ orderId: 'order-1', itemId: 'item-1', quantity: 1 }),
+    ],
+    ['release', (service: SalesPickService) => service.releasePicks('order-1')],
+  ])('refuses a %s and moves nothing', async (_name, run) => {
+    const { service, stockMove } = build();
+
+    await expect(run(service)).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+    });
+    expect(stockMove.moveWithinSite).not.toHaveBeenCalled();
+  });
+});
+
 describe('SalesPickService.setPickedTotals (AUT-1205)', () => {
   const build = (item: {
     quantity: number;

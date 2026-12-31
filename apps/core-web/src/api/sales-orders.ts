@@ -392,6 +392,36 @@ export function useCancelSalesOrder() {
     })
 }
 
+export type HandOverRequest = { orderId: string; idempotencyKey: string } & components['schemas']['HandOverSalesOrderDto']
+
+/** AUT-4530: delivery note and stock booking of a counter order; the invoice follows monthly. */
+export function useHandOverSalesOrder() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'hand-over'],
+        mutationFn: async ({ orderId, idempotencyKey, ...input }: HandOverRequest) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/hand-over`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+                body: JSON.stringify(input),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to hand over sales order')
+            return response.json() as Promise<components['schemas']['SalesDeliveryResponseDto']>
+        },
+        // Also after a refusal: the order may have been changed, invoiced or handed over meanwhile.
+        onSettled: (delivery, _error, { orderId, only_in_stock: split }) => {
+            void syncSalesOrderListStatus(queryClient, orderId).then(() => {
+                // A split changes the total and adds an order. After the sync, because writing the row clears the outdated mark.
+                if (delivery && split) void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
+            })
+            // billableOrdersKey, built here: its file reads invoiceKeys on load, which breaks partial mocks of ./sales.
+            void queryClient.invalidateQueries({ queryKey: [...invoiceKeys.all, 'billable-orders'] })
+            refreshCounterParts(queryClient)
+        },
+    })
+}
+
 export function useDeleteSalesOrder() {
     const queryClient = useQueryClient()
 

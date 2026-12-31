@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) and slice 2 (handover with delivery note, list of unbilled deliveries) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]

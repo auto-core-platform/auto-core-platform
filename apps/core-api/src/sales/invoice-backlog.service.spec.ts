@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import {
   billableCustomerName,
   InvoiceBacklogService,
@@ -20,6 +21,7 @@ function build(overrides?: {
   salesTotal?: number;
   workshopTotal?: number;
   authorizedSites?: string[];
+  deliveries?: object[];
 }) {
   const prisma = {
     salesOrder: {
@@ -44,6 +46,9 @@ function build(overrides?: {
           customer: person,
         },
       ]),
+    },
+    salesDelivery: {
+      findMany: jest.fn().mockResolvedValue(overrides?.deliveries ?? []),
     },
   };
   const tenantContext = { getTenantId: jest.fn().mockResolvedValue('t-1') };
@@ -84,6 +89,8 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
           completed_at: '2026-03-02T10:00:00.000Z',
         },
       ],
+      unbilled_deliveries: [],
+      unbilled_delivery_total: 0,
     });
   });
 
@@ -108,6 +115,91 @@ describe('InvoiceBacklogService (AUT-1594)', () => {
     expect(prisma.salesOrder.count.mock.calls[0][0].where).toEqual(
       prisma.salesOrder.findMany.mock.calls[0][0].where,
     );
+  });
+
+  describe('unbilled deliveries (AUT-4530)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    const delivery = (
+      day: string,
+      nets: string[],
+      extra: Record<string, unknown> = {},
+    ) => ({
+      recipient_customer_id: 'c-1',
+      recipient_customer: company,
+      site_id: 'site-1',
+      site: { name: 'Wien', timezone: 'Europe/Vienna' },
+      delivery_date: new Date(`${day}T00:00:00.000Z`),
+      lines: nets.map((net) => ({
+        net_amount: new Prisma.Decimal(net),
+        tax_rate: new Prisma.Decimal(20),
+      })),
+      ...extra,
+    });
+
+    it('groups by recipient, site and month with the VAT once per rate', async () => {
+      // 1 March, 00:30 in Vienna: February is over there, although UTC still has the 28th.
+      jest.useFakeTimers({ now: new Date('2026-02-28T23:30:00.000Z') });
+      const { service } = build({
+        deliveries: [
+          delivery('2026-02-10', ['0.33', '0.33']),
+          delivery('2026-02-20', ['0.33']),
+          delivery('2026-02-11', ['10.00'], {
+            site_id: 'site-2',
+            site: { name: 'Graz', timezone: 'Europe/Vienna' },
+          }),
+          delivery('2026-03-01', ['5.00']),
+          delivery('2026-02-12', ['1.00'], {
+            recipient_customer_id: 'c-2',
+            recipient_customer: person,
+          }),
+        ],
+      });
+
+      const result = await service.findBillableOrders();
+
+      expect(result.unbilled_delivery_total).toBe(5);
+      expect(result.unbilled_deliveries[0]).toEqual({
+        recipient_customer_id: 'c-1',
+        customer_name: 'Muster GmbH',
+        site_id: 'site-1',
+        site_name: 'Wien',
+        month: '2026-02',
+        delivery_count: 2,
+        net: '0.99',
+        gross: '1.19',
+        oldest_delivery_date: '2026-02-10',
+        age_days: 19,
+        month_finished: true,
+      });
+      expect(
+        result.unbilled_deliveries.map((row) => [
+          row.customer_name,
+          row.site_name,
+          row.month,
+          row.month_finished,
+        ]),
+      ).toEqual([
+        ['Muster GmbH', 'Wien', '2026-02', true],
+        ['Muster GmbH', 'Graz', '2026-02', true],
+        ['Eva Test', 'Wien', '2026-02', true],
+        ['Muster GmbH', 'Wien', '2026-03', false],
+      ]);
+      // They are not part of the orders the active site can invoice.
+      expect(result.total).toBe(2);
+    });
+
+    it('reads every authorized site and only orders that are still delivered', async () => {
+      const { service, prisma } = build({
+        authorizedSites: ['site-1', 'site-2'],
+      });
+      await service.findBillableOrders();
+      expect(prisma.salesDelivery.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: 't-1',
+        site_id: { in: ['site-1', 'site-2'] },
+        sales_order: { status: 'DELIVERED' },
+      });
+    });
   });
 
   it('returns zero totals when nothing is open', async () => {

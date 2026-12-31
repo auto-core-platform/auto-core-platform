@@ -617,6 +617,8 @@ describe('collectCustomerErasureBlockers (AUT-2819)', () => {
     expect(JSON.stringify(salesCalls)).toContain(
       '"status":"COMPLETED","invoice":null',
     );
+    // AUT-4530: handed over, still to be invoiced.
+    expect(JSON.stringify(salesCalls)).toContain('"DELIVERED"');
   });
 });
 

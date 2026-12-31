@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
+import { runWithTransactionRetry } from '../common/prisma/run-with-transaction-retry.js';
 
 /**
  * Re-runs a transaction when Postgres aborts it with a retryable error
@@ -11,14 +11,8 @@ export async function runSerializableWithRetry<T>(
   maxAttempts = 3,
   exhaustedMessage = 'Attendance was changed concurrently, please retry',
 ): Promise<T> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await run();
-    } catch (error) {
-      if (!isRetryableTransactionError(error)) {
-        throw error;
-      }
-    }
-  }
-  throw new ConflictException(exhaustedMessage);
+  return runWithTransactionRetry(run, {
+    maxAttempts,
+    onExhausted: () => new ConflictException(exhaustedMessage),
+  });
 }

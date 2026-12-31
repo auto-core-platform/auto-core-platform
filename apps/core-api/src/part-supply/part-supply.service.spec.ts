@@ -272,7 +272,7 @@ describe('PartSupplyService', () => {
     });
   });
 
-  it.each(['CANCELLED', 'INVOICED'])(
+  it.each(['CANCELLED', 'INVOICED', 'DELIVERED'])(
     'lists nothing for a %s sales order',
     async (status) => {
       const { service } = setup({

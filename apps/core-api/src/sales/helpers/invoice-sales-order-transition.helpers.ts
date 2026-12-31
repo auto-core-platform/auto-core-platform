@@ -5,6 +5,7 @@ import {
   guardedStatusUpdate,
 } from '../../common/utils/status-transition.js';
 import {
+  assertNotDelivered,
   SALES_ORDER_CANCELLED_CODE,
   SALES_ORDER_CANCELLED_MESSAGE,
 } from './sales-order-cancel.helpers.js';
@@ -39,6 +40,7 @@ export async function ensureSalesOrderInvoiceable(
   }
 
   assertNotSalesQuote(salesOrder.status);
+  assertNotDelivered(salesOrder.status);
 
   if (salesOrder.status === SalesOrderStatus.DRAFT) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.salesOrder), {

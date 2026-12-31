@@ -18,9 +18,9 @@ import { SalesOrderSaveState } from './SalesOrderSaveState'
 import { SalesOrderPickAllButton } from './SalesOrderPickAllButton'
 import { useSalesOrderLinePickHandlers } from './use-sales-order-line-pick-handlers'
 
-/** Order lines stay editable until the order is cancelled or an invoice exists for it. */
+/** Order lines stay editable until the order is cancelled or handed over, or an invoice exists for it. */
 export function isSalesOrderEditable(order: Pick<SalesOrder, 'status' | 'invoice'>): boolean {
-  const closed = order.status === 'INVOICED' || order.status === 'CANCELLED' || order.status === 'QUOTE_REJECTED'
+  const closed = ['INVOICED', 'DELIVERED', 'CANCELLED', 'QUOTE_REJECTED'].includes(order.status)
   return !closed && !order.invoice
 }
 
@@ -117,15 +117,20 @@ export function SalesOrderLinesEditor({
   )
 }
 
-/** Beside the title of read-only lines: an invoice or its draft exists. The status says it once the order is invoiced. */
+function lockedHintKey({ status, invoice }: Pick<SalesOrder, 'status' | 'invoice'>) {
+  if (status === 'DELIVERED') return 'orders.detail.lockedDeliveredHint'
+  return invoice?.status === 'DRAFT' ? 'orders.detail.lockedDraftHint' : 'orders.detail.lockedHint'
+}
+
+/** Beside the title of read-only lines: an invoice or its draft exists. The status says it once the order is invoiced or delivered. */
 export function SalesOrderLockedNotice({ order }: { order: Pick<SalesOrder, 'status' | 'invoice'> }) {
   const { t } = useTranslation('sales')
   const isDraft = order.invoice?.status === 'DRAFT'
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="sales-order-locked-notice">
-      {order.status === 'INVOICED' ? null : <span>{t(isDraft ? 'orders.detail.lockedDraftTitle' : 'orders.detail.lockedTitle')}</span>}
+      {order.status === 'INVOICED' || order.status === 'DELIVERED' ? null : <span>{t(isDraft ? 'orders.detail.lockedDraftTitle' : 'orders.detail.lockedTitle')}</span>}
       <InfoHint label={t('orders.detail.lockedAria')}>
-        {t(isDraft ? 'orders.detail.lockedDraftHint' : 'orders.detail.lockedHint')}
+        {t(lockedHintKey(order))}
       </InfoHint>
     </div>
   )

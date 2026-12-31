@@ -66,6 +66,8 @@ export const ART15_CUSTOMER_LINKS: Record<string, Art15CustomerLink> = {
   'RegistrationDocumentIntake.applied_customer_id': {
     section: 'registration_documents',
   },
+  'SalesDelivery.customer_id': { section: 'sales_deliveries' },
+  'SalesDelivery.recipient_customer_id': { section: 'sales_deliveries' },
   'SalesOrder.customer_id': { section: 'sales_orders' },
   'SalesOrder.bill_to_customer_id': { section: 'sales_orders_billed_to' },
   'SignatureRequest.customer_id': { section: 'signature_requests' },

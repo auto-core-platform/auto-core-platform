@@ -12,6 +12,7 @@ export type SalesOrderMainActionKind =
   | 'openInvoiceDraft'
   | 'recordPayment'
   | 'checkout'
+  | 'handOver'
 
 /**
  * Open amount of the issued invoice. `none`: there is no such invoice; `unknown`: it is loading or the member may not see
@@ -30,6 +31,7 @@ export type SalesOrderMainActionReason =
   | 'amountUnknown'
   | 'paymentOpen'
   | 'settled'
+  | 'delivered'
 
 export interface SalesOrderMainAction {
   /** The only filled button of the page; none when there is nothing to do here. */
@@ -50,6 +52,8 @@ export interface SalesOrderSituation {
   /** A down payment was asked for and is not fully paid: the draft is possible, but the server refuses to issue it until then. */
   downPaymentOpen: boolean
   supply: OrderSupply['kind']
+  /** The server offers the handover with a delivery note; the invoice then follows monthly (AUT-4530). */
+  handoverOffered: boolean
   /** At least one part of the order is in stock: that much can be billed already. */
   anyInStock: boolean
   /** The site has a demand for this order that a supplier order can take up. */
@@ -79,12 +83,12 @@ function missingAction({ status, orderable, may }: SalesOrderSituation, beside: 
   return orderable && may.purchase ? action('orderParts', null, beside) : action(null, 'partsMissing', beside)
 }
 
-/** Everything is there or in stock: bill it; who may not bill moves the order on. */
-function availableAction({ status, downPaymentOpen, may }: SalesOrderSituation): SalesOrderMainAction {
+/** Everything is there or in stock: hand it over or bill it; who may not bill moves the order on. */
+function availableAction({ status, downPaymentOpen, handoverOffered, may }: SalesOrderSituation): SalesOrderMainAction {
   if (!may.invoice) return action(may.update ? 'advance' : null)
   const beside = status === 'DRAFT' && may.update ? 'advance' : null
   if (downPaymentOpen) return action('openDownPayment', 'downPaymentOpen', beside)
-  return action('createInvoice', null, beside)
+  return action(handoverOffered ? 'handOver' : 'createInvoice', null, beside)
 }
 
 type OpenOrderStep = (situation: SalesOrderSituation, beside: SalesOrderMainAction['beside']) => SalesOrderMainAction
@@ -113,11 +117,15 @@ export function salesOrderMainAction(situation: SalesOrderSituation): SalesOrder
   if (status === 'QUOTE_REJECTED' || status === 'CANCELLED') return action(null)
   if (invoiceStatus === 'DRAFT') return may.invoice ? action('openInvoiceDraft') : action(null, 'draftElsewhere')
   if (invoiceStatus !== null || status === 'INVOICED') return invoicedAction(situation)
+  if (status === 'DELIVERED') return action(null, 'delivered')
   return openOrderAction(situation)
 }
 
-/** Steps that "Kassieren" does as well, together with the payment. */
-const BEFORE_PAYMENT: ReadonlyArray<SalesOrderMainActionKind | null> = ['createInvoice', 'openInvoiceDraft', 'recordPayment']
+/**
+ * Steps that "Kassieren" does as well, together with the payment. For `handOver` it is the other way, the invoice at once,
+ * so it stays beside it.
+ */
+const BEFORE_PAYMENT: ReadonlyArray<SalesOrderMainActionKind | null> = ['createInvoice', 'openInvoiceDraft', 'recordPayment', 'handOver']
 
 /**
  * "Kassieren" (AUT-4731) is the main action for a walk-in customer and the quiet button for everyone else. While it

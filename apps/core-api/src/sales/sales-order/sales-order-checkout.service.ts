@@ -14,6 +14,7 @@ import {
 import { orderPayerRecordOf } from '../../invoices/payer/order-payer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { assertNotDelivered } from '../helpers/sales-order-cancel.helpers.js';
 import { salesOrderTotals } from '../helpers/sales-order-invoice.helpers.js';
 import type {
   CheckoutBlocker,
@@ -29,6 +30,7 @@ type Money = {
 
 function orderSelect(tenantId: string) {
   return {
+    status: true,
     site_id: true,
     items: true,
     loaner_fee_booking: { select: { fee_unit_price_cents: true } },
@@ -62,6 +64,7 @@ export class SalesOrderCheckoutService {
       select: orderSelect(tenantId),
     });
     if (!order?.site_id) throw new NotFoundException('Sales order not found');
+    assertNotDelivered(order.status);
 
     const { invoice } = order;
     const payer = invoice?.customer ?? orderPayerRecordOf(order);

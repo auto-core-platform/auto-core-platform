@@ -2,7 +2,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 
 /** AUT-4526: platform flag of the counter collective invoice, off by default. */
 export async function isCollectiveBillingEnabled(
-  prisma: PrismaService,
+  prisma: Pick<PrismaService, 'tenant'>,
   tenantId: string,
 ): Promise<boolean> {
   const tenant = await prisma.tenant.findFirst({

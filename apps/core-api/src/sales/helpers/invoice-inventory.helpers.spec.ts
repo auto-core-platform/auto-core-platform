@@ -59,11 +59,12 @@ describe('invoice-inventory.helpers', () => {
       },
     ]);
 
-    await processSaleInventoryDeduction({
+    const bookings = await processSaleInventoryDeduction({
       ...baseParams,
       createdByUserId: 'user-1',
       invoiceItems: [
         {
+          id: 'line-1',
           catalog_item_id: 'catalog-1',
           description: 'Filter',
           quantity: new Prisma.Decimal(2),
@@ -83,6 +84,7 @@ describe('invoice-inventory.helpers', () => {
     expect(tx.inventoryTransaction.createMany).toHaveBeenCalledWith({
       data: [
         {
+          id: bookings[0].transactionId,
           tenant_id: 'tenant-1',
           site_id: 'site-1',
           item_id: 'catalog-1',
@@ -94,6 +96,9 @@ describe('invoice-inventory.helpers', () => {
         },
       ],
     });
+    expect(bookings).toEqual([
+      { itemId: 'line-1', transactionId: expect.any(String) },
+    ]);
   });
 
   it('does not sell reserved quantity when free ATP is insufficient', async () => {
@@ -338,6 +343,78 @@ describe('invoice-inventory.helpers', () => {
       },
       tx,
     );
+  });
+
+  it('returns one booking per bin for a line that uses a pick and two bins (AUT-4530)', async () => {
+    const pick = {
+      id: 'pick-1',
+      site_id: 'site-1',
+      catalog_item_id: 'catalog-1',
+      source_location_id: 'loc-1',
+      pick_location_id: 'loc-kom',
+      quantity: new Prisma.Decimal(1),
+      released_quantity: new Prisma.Decimal(0),
+      consumed_quantity: new Prisma.Decimal(0),
+    };
+    const pickTx = {
+      ...tx,
+      salesOrderItem: { updateMany: jest.fn() },
+      salesOrderItemPick: {
+        findMany: jest.fn().mockResolvedValue([pick]),
+        updateMany: jest.fn(),
+      },
+      inventoryStock: {
+        ...tx.inventoryStock,
+        findFirst: jest.fn().mockResolvedValue({ id: 'stock-kom' }),
+      },
+    };
+    tx.inventoryStock.findMany.mockResolvedValue(
+      ['1', '2'].map((bin) => ({
+        id: `stock-${bin}`,
+        catalog_item_id: 'catalog-1',
+        location_id: `loc-${bin}`,
+        quantity_on_hand: new Prisma.Decimal(2),
+        quantity_reserved: new Prisma.Decimal(0),
+      })),
+    );
+    const line = (id: string, quantity: number) =>
+      ({
+        id,
+        catalog_item_id: 'catalog-1',
+        description: 'Filter',
+        quantity: new Prisma.Decimal(quantity),
+      }) as never;
+
+    const bookings = await processSaleInventoryDeduction({
+      ...baseParams,
+      tx: pickTx as never,
+      atpService: {
+        ...atpService,
+        releaseOnHand: jest.fn(),
+        reconcileStock: jest.fn(),
+      } as unknown as AtpService,
+      salesOrderId: 'so-1',
+      stockMoveService: { moveWithinSite: jest.fn() } as never,
+      invoiceItems: [line('line-1', 4), line('line-2', 1)],
+    });
+
+    const rows = tx.inventoryTransaction.createMany.mock.calls[0][0]
+      .data as Array<{
+      id: string;
+      location_id: string;
+      quantity: Prisma.Decimal;
+    }>;
+    const booked = bookings.map(({ itemId, transactionId }) => {
+      const row = rows.find((entry) => entry.id === transactionId);
+      return [itemId, row?.location_id, row?.quantity.toNumber()];
+    });
+    expect(booked).toEqual([
+      ['line-1', 'loc-kom', -1],
+      ['line-1', 'loc-1', -2],
+      ['line-1', 'loc-2', -1],
+      ['line-2', 'loc-2', -1],
+    ]);
+    expect(rows).toHaveLength(4);
   });
 
   it('locks all sale stock rows canonically before applying deductions', async () => {

@@ -380,6 +380,8 @@ const openSalesOrderWhere = (
           SalesOrderStatus.DRAFT,
           SalesOrderStatus.CONFIRMED,
           SalesOrderStatus.IN_PROGRESS,
+          // Handed over, still to be invoiced (AUT-4530).
+          SalesOrderStatus.DELIVERED,
         ],
       },
     },

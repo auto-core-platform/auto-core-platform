@@ -111,6 +111,8 @@ export type AuthSession = {
   customFieldsEnabled: boolean;
   onlineBookingEnabled: boolean;
   publicApiWriteEnabled: boolean;
+  /** AUT-4530: platform flag of the counter collective invoice. */
+  counterCollectiveBillingEnabled: boolean;
 };
 
 const USER_ACCESS_SELECT = {
@@ -332,6 +334,7 @@ export class AuthSessionService {
           custom_fields_enabled: true,
           online_booking_enabled: true,
           public_api_write_enabled: true,
+          counter_collective_billing_enabled: true,
           tyreStorageSettings: {
             select: {
               tyre_qr_scan_enabled: true,
@@ -355,6 +358,8 @@ export class AuthSessionService {
       tyreStorageReceiptEnabled:
         tenantFlags?.tyreStorageSettings?.tyre_storage_receipt_enabled ?? false,
       publicApiWriteEnabled: tenantFlags?.public_api_write_enabled ?? false,
+      counterCollectiveBillingEnabled:
+        tenantFlags?.counter_collective_billing_enabled ?? false,
     };
   }
 
@@ -599,6 +604,7 @@ export class AuthSessionService {
       customFieldsEnabled: false,
       onlineBookingEnabled: false,
       publicApiWriteEnabled: false,
+      counterCollectiveBillingEnabled: false,
       effectiveLocale: resolveUserLanguage(user.locale, defaultLocale),
     };
 

@@ -11,6 +11,21 @@
     ],
     "note": "Warning, not a block: repeat the step with creditLimitReason."
   },
+  "SALES_ORDER_ALREADY_DELIVERED": {
+    "en": "The order is already handed over. Only its notes can still be changed.",
+    "de": "Der Auftrag ist bereits übergeben. Nur die Notizen lassen sich noch ändern.",
+    "public": true
+  },
+  "SALES_ORDER_HANDOVER_CONCURRENT": {
+    "en": "Someone else is working on this order right now. Please try again.",
+    "de": "Der Auftrag wird gerade von jemand anderem bearbeitet. Bitte noch einmal versuchen.",
+    "public": true
+  },
+  "SALES_ORDER_HANDOVER_NOT_POSSIBLE": {
+    "en": "This order cannot be handed over for a collective invoice. Please use the normal invoice.",
+    "de": "Dieser Auftrag kann nicht mit Sammelrechnung übergeben werden. Bitte die normale Rechnung verwenden.",
+    "public": true
+  },
   "SALES_ORDER_CANCELLED": {
     "en": "The sales order is cancelled.",
     "de": "Der Auftrag ist storniert.",

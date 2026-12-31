@@ -171,6 +171,35 @@ describe('SalesOrderDetail create invoice', () => {
     expect(screen.queryByRole('button', { name: deSales.orders.detail.createInvoice })).not.toBeInTheDocument()
   })
 
+  it('WHEN the order is delivered THEN its note shows, the notes stay open and no step is left (AUT-4530)', () => {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
+      data: {
+        ...baseOrder,
+        status: 'DELIVERED',
+        delivery: { id: 'd-1', sales_order_id: 'so-1', delivery_number: 'LS-2026-000001', delivery_date: '2026-11-02', picked_up_by: 'Max Muster' },
+      },
+      isLoading: false,
+    })
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    const card = screen.getByTestId('sales-order-delivery')
+    for (const text of ['LS-2026-000001', '02.11.2026', 'Max Muster']) expect(card).toHaveTextContent(text)
+    expect(screen.getByText(deSales.orders.detail.next.reason.delivered)).toBeInTheDocument()
+    expect(screen.getByText(deSales.orders.detail.notesEmpty).closest('button')).not.toBeNull()
+    for (const name of [deSales.orders.detail.createInvoice, deSales.orders.detail.handOver.action, deSales.orders.detail.checkout.action, deSales.downPayments.request]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+  })
+
   it.each([
     ['open order', { status: 'CONFIRMED', invoice: null }],
     ['locked order', { status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' } }],

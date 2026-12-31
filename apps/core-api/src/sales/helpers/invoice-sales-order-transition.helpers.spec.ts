@@ -88,6 +88,17 @@ describe('invoice-sales-order-transition.helpers', () => {
     });
   });
 
+  it('makes no invoice from a delivered order (AUT-4530)', async () => {
+    const tx = createTx(SalesOrderStatus.DELIVERED);
+
+    await expect(
+      ensureSalesOrderInvoiceable(tx as never, tenantId, siteId, salesOrderId),
+    ).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+    });
+    expect(tx.salesOrder.updateMany).not.toHaveBeenCalled();
+  });
+
   describe('transitionLinkedSalesOrderToInvoiced', () => {
     it('auto-confirms DRAFT then marks the sales order INVOICED', async () => {
       const tx = createTx(SalesOrderStatus.DRAFT);

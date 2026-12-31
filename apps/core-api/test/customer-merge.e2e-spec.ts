@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { viennaToday } from '../src/finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
@@ -450,6 +452,58 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     await merge(target.id, final.id).expect(200);
     const chained = await getCustomer(source.id).expect(200);
     expect(chained.body.id).toBe(final.id);
+  });
+
+  it('moves customer and invoice recipient of a delivery (AUT-4530)', async () => {
+    const source = await createCustomer();
+    const target = await createCustomer();
+    const other = await createCustomer();
+    const user = await basePrisma.user.findFirstOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+    });
+    // One bought by the source, one only invoiced to it.
+    const deliver = async (customerId: string, recipientId: string) => {
+      const number = randomUUID();
+      const order = await prisma.salesOrder.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          order_number: `SO-${number}`,
+          customer_id: customerId,
+          bill_to_customer_id: recipientId,
+          total_amount: 10,
+          site_id: siteId,
+          status: 'DELIVERED',
+        },
+      });
+      return prisma.salesDelivery.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: controllerId,
+          site_id: siteId,
+          sales_order_id: order.id,
+          customer_id: customerId,
+          recipient_customer_id: recipientId,
+          delivery_number: `LS-${number}`,
+          delivery_date: new Date(`${viennaToday()}T00:00:00.000Z`),
+          delivered_at: new Date(),
+          delivered_by_user_id: user.id,
+          idempotency_key: number,
+        },
+      });
+    };
+    const bought = await deliver(source.id, source.id);
+    const billed = await deliver(other.id, source.id);
+
+    await merge(source.id, target.id).expect(200);
+
+    const parties = async (id: string) => {
+      const row = await prisma.salesDelivery.findFirstOrThrow({
+        where: { id, tenant_id: tenant.tenantId },
+      });
+      return [row.customer_id, row.recipient_customer_id];
+    };
+    expect(await parties(bought.id)).toEqual([target.id, target.id]);
+    expect(await parties(billed.id)).toEqual([other.id, target.id]);
   });
 
   it('folds consent bookkeeping, dunning blocks, receipts and import ids into the target', async () => {

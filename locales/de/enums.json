@@ -46,6 +46,7 @@
     "PAUSED": "Pausiert",
     "PARTIAL": "Teilweise",
     "COMPLETED": "Abgeschlossen",
+    "DELIVERED": "Geliefert",
     "DONE": "Erledigt",
     "INVOICED": "Verrechnet",
     "FINALIZED": "Abgeschlossen",

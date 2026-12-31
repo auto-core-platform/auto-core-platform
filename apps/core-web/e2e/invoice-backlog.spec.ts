@@ -70,6 +70,29 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     });
   }
 
+  test('WHEN deliveries wait for the collective invoice THEN their tab lists them per customer and month (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const problems = watchForErrors(page);
+    const row = {
+      recipient_customer_id: 'cust-1', customer_name: 'Muster GmbH', site_id: 'site-1', site_name: 'Wien', month: '2026-02', delivery_count: 3,
+      net: '150.00', gross: '180.00', oldest_delivery_date: '2026-02-05', age_days: 28, month_finished: true,
+    };
+    await openList(page, {
+      ...backlog,
+      unbilled_delivery_total: 4,
+      unbilled_deliveries: [row, { ...row, month: '2026-03', delivery_count: 1, age_days: 1, month_finished: false }],
+    });
+    await page.getByTestId('invoice-tab-delivered').click();
+
+    const panel = page.getByTestId('unbilled-deliveries');
+    await expect(panel.getByRole('listitem')).toHaveCount(2);
+    await expect(panel.getByRole('listitem').first()).toContainText(DE_SALES.invoices.list.delivered.monthFinished);
+    await expect(panel.getByRole('listitem').first()).toContainText('180,00');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(problems).toEqual([]);
+    await testInfo.attach('invoice-unbilled-deliveries-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const problems = watchForErrors(page);

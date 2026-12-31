@@ -25,7 +25,7 @@ function CollectiveBillingReadOnly({ enabled }: Pick<Props, 'enabled'>) {
     <div className='space-y-1 border-t pt-2' data-testid='customer-collective-billing-readonly'>
       <div className='flex items-center gap-2'>
         <span className='text-sm font-medium'>{t('collectiveBilling.label')}</span>
-        <InfoHint label={t('dialog.paymentTerms.readOnlyHintLabel')}>{t('dialog.paymentTerms.readOnlyHint')}</InfoHint>
+        <InfoHint label={t('collectiveBilling.readOnlyHintLabel')}>{t('dialog.paymentTerms.readOnlyHint')}</InfoHint>
       </div>
       <p className='text-sm'>{t(enabled ? 'conflict.yes' : 'conflict.no')}</p>
     </div>

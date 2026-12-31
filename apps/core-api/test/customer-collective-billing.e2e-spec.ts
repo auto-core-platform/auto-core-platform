@@ -160,6 +160,20 @@ describe('Customer collective billing setting (e2e)', () => {
       expect(await stored()).toBe(false);
     });
 
+    it('refuses a save when someone else changed the setting meanwhile (AUT-4530)', async () => {
+      await store(true);
+
+      const res = await call(
+        'ACCOUNTING',
+        'patch',
+        `/customers/${suite.buyerId}/collective-billing`,
+        { [FIELD]: false, expected_values: { [FIELD]: false } },
+      ).expect(409);
+
+      expect(res.body.code).toBe('CUSTOMER_FIELD_CONFLICT');
+      expect(await stored()).toBe(true);
+    });
+
     it('answers 404 for a customer of another tenant and leaves it alone', async () => {
       const other = createTenantAwarePrisma(
         suite.basePrisma,

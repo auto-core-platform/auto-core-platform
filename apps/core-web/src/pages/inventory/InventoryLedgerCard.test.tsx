@@ -185,3 +185,17 @@ describe('InventoryLedgerCard purchase prices (AUT-3137)', () => {
     expect(screen.getAllByText(/25,00/).length).toBeGreaterThan(0)
   })
 })
+
+describe('InventoryLedgerCard counter handover (AUT-4530)', () => {
+  it('links the delivery note of a handover to its sales order', () => {
+    const handover: InventoryTransaction = {
+      ...makeTransaction(1),
+      type: 'SALE_ISSUE',
+      quantity: '-1',
+      reference: { kind: 'SALES_DELIVERY', number: 'LS-2026-000001', document_id: 'so-1' },
+    }
+    renderCard({ transactions: [handover] })
+    const links = screen.getAllByRole('link', { name: 'Lieferschein LS-2026-000001' })
+    for (const link of links) expect(link).toHaveAttribute('href', '/sales-orders/so-1')
+  })
+})

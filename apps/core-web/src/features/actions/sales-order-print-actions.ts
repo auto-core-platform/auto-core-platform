@@ -23,10 +23,14 @@ const PRINTABLE: Record<SalesOrderDocumentKind, (order: SalesOrder) => boolean> 
   'order-confirmation': (order) => order.status !== 'CANCELLED' && order.items.length > 0,
 }
 
+/** After the handover only its numbered delivery note is printed, whatever happens to the order later (AUT-4530). */
+const isPrintable = (order: SalesOrder, kind: SalesOrderDocumentKind) =>
+  order.delivery ? kind === 'delivery-note' : !isSalesQuoteStatus(order.status) && PRINTABLE[kind](order)
+
 async function printDocument(order: SalesOrder, kind: SalesOrderDocumentKind, errorFallback: string) {
   try {
     const blob = await downloadSalesOrderDocument(order.id, kind)
-    triggerBlobDownload(blob, `${kind}-${order.order_number}.pdf`)
+    triggerBlobDownload(blob, `${kind}-${order.delivery?.delivery_number ?? order.order_number}.pdf`)
   } catch (error) {
     toast.error(getErrorMessage(error, errorFallback))
   }
@@ -40,7 +44,7 @@ export function createSalesOrderPrintActions(t: TFunction<'sales'>): SalesOrderP
     label,
     icon: Printer,
     isAllowed: (access) => can(access, 'sales.order.read'),
-    isEnabled: (order) => !isSalesQuoteStatus(order.status) && PRINTABLE[kind](order),
+    isEnabled: (order) => isPrintable(order, kind),
     whenUnavailable: () => 'hide',
     run: (order) => printDocument(order, kind, t('orders.detail.print.failed')),
   })

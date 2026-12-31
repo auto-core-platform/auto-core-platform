@@ -35,8 +35,14 @@ const MAX_SUMMARIES = 200;
 function salesStateRefusal(order: {
   status: SalesOrderStatus;
   invoice: { status: InvoiceStatus } | null;
-}): 'SALES_CANCELLED' | 'SALES_DRAFT' | 'SALES_INVOICED' | undefined {
+}):
+  | 'SALES_CANCELLED'
+  | 'SALES_DELIVERED'
+  | 'SALES_DRAFT'
+  | 'SALES_INVOICED'
+  | undefined {
   if (order.status === SalesOrderStatus.CANCELLED) return 'SALES_CANCELLED';
+  if (order.status === SalesOrderStatus.DELIVERED) return 'SALES_DELIVERED';
   if (
     order.status === SalesOrderStatus.INVOICED ||
     (order.invoice && order.invoice.status !== InvoiceStatus.DRAFT)
@@ -305,7 +311,7 @@ export class ScannerOrderReadService {
     return { kind: 'sales', id: row.id };
   }
 
-  /** A cancelled, draft or invoiced sales order of the site is named as such, not as unknown. */
+  /** A cancelled, draft, handed over or invoiced sales order of the site is named as such, not as unknown. */
   private async refuseSalesByState(
     where: { id: string } | { order_number: string },
     target: ScannerSiteTarget,

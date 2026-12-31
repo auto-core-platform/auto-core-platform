@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { TenantMemberRole } from '@prisma/client';
@@ -175,6 +176,70 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
     const { pages } = await inspectPdf(res.body as Buffer);
 
     expect(pages.map((page) => page.text).join(' ')).toContain('B-07');
+  });
+
+  it('prints the numbered delivery note after the handover, and no other document (AUT-4530)', async () => {
+    const db = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const post = (path: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    await prisma.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { counter_collective_billing_enabled: true },
+      select: { id: true },
+    });
+    const buyer = await db.customer.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        type: 'COMPANY',
+        company_name: 'Werkstatt Nebenan',
+        counter_collective_billing: true,
+      },
+      select: { id: true },
+    });
+    const created = await post('/sales-orders', {
+      customer_id: buyer.id,
+      items: [
+        {
+          description: 'Handed over part',
+          quantity: 2,
+          unit_price: 77,
+          tax_rate: 20,
+        },
+      ],
+    }).expect(201);
+    const id = created.body.id as string;
+    await request(app.getHttpServer())
+      .patch(`/api/sales-orders/${id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ status: 'CONFIRMED' })
+      .expect(200);
+    const { body: delivery } = await post(`/sales-orders/${id}/hand-over`, {
+      picked_up_by: 'Eva Abholer',
+    })
+      .set('Idempotency-Key', randomUUID())
+      .expect(201);
+
+    const res = await document('delivery-note', token, id).expect(200);
+    const { pages } = await inspectPdf(res.body as Buffer);
+    const text = pages.map((page) => page.text).join(' ');
+
+    expect(res.headers['content-disposition']).toContain(
+      `delivery-note-${delivery.delivery_number}.pdf`,
+    );
+    expect(text).toContain(delivery.delivery_number);
+    expect(text).toContain(created.body.order_number);
+    expect(text).toContain('Eva Abholer');
+    expect(text).toContain('Handed over part');
+    expect(text).not.toMatch(/(77|154)[.,]00/);
+    for (const kind of ['pick-list', 'order-confirmation']) {
+      const refused = await get(`/sales-orders/${id}/document/${kind}`).expect(
+        409,
+      );
+      expect(refused.body.code).toBe('SALES_ORDER_ALREADY_DELIVERED');
+    }
   });
 
   it('answers 403 for a mechanic and 401 without a session', async () => {

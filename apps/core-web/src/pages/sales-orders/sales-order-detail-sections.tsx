@@ -28,7 +28,7 @@ import {
 import { LinePartFacts, LineStateCell, useReleaseEntry } from './sales-order-line-cells'
 import { SalesOrderMoreMenu } from './SalesOrderMoreMenu'
 import type { SalesOrderTotals } from './SalesOrderTotalsBar'
-import { formatQuantityLocalized } from '@/lib/format/display'
+import { formatIsoDateOnlyLocalized, formatQuantityLocalized } from '@/lib/format/display'
 import { formatLineDecimal } from '@/lib/line-decimal'
 import { useUnitLabel } from '@/lib/inventory-unit'
 import { useOpenSalesOrderStock, type PartStock } from './sales-order-stock'
@@ -53,6 +53,23 @@ export function SalesOrderLinkedOrdersCard({ order }: { order: SalesOrder }) {
             <Link to={`/sales-orders/${link.id}`}>{t(link.labelKey, { number: link.order_number })}</Link>
           </Button>
         ))}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** AUT-4530: the delivery note of a handed over order. */
+export function SalesOrderDeliveryCard({ delivery }: { delivery: NonNullable<SalesOrder['delivery']> }) {
+  const { t, i18n } = useTranslation('sales')
+  return (
+    <Card data-testid="sales-order-delivery">
+      <CardHeader className="px-4 pb-1 pt-3">
+        <CardTitle className="text-sm font-semibold">{t('orders.detail.deliveryCard.title')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-1 break-words px-4 pb-3 text-sm">
+        <p className="font-medium">{delivery.delivery_number}</p>
+        <p>{t('orders.detail.deliveryCard.date', { date: formatIsoDateOnlyLocalized(delivery.delivery_date, i18n.language) })}</p>
+        {delivery.picked_up_by ? <p>{t('orders.detail.deliveryCard.pickedUpBy', { name: delivery.picked_up_by })}</p> : null}
       </CardContent>
     </Card>
   )
@@ -205,7 +222,7 @@ function LockedLineMenu({ item, onReleaseLine }: { item: SalesOrder['items'][num
 }
 
 /** Totals of the stored lines, with what the discounts take off. */
-function storedTotals(items: SalesOrder['items']): SalesOrderTotals {
+export function storedTotals(items: SalesOrder['items']): SalesOrderTotals {
   const subtotal = items.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0)
   return {
     summary: summarizeTax(

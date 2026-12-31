@@ -412,6 +412,10 @@ model Tenant {
   supplier_return_sequences   SupplierReturnSequence[]
   testDrives VehicleTestDrive[]
   vehicleDocuments                 VehicleDocument[]
+  sales_deliveries              SalesDelivery[]
+  sales_delivery_lines          SalesDeliveryLine[]
+  sales_delivery_stock_bookings SalesDeliveryStockBooking[]
+  sales_delivery_sequences      SalesDeliverySequence[]
 
   @@map("tenants")
 }
@@ -601,6 +605,7 @@ model User {
   uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
   deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
   supplierEInvoicesUploaded         SupplierEInvoiceReceipt[]
+  sales_deliveries                  SalesDelivery[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -1047,6 +1052,7 @@ model LegalEntity {
   cost_bearer_payers CostBearerPayer[]
   customer_advances CustomerAdvance[]
   bank_ignore_rules BankIgnoreRule[]
+  sales_deliveries SalesDelivery[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -2271,6 +2277,7 @@ model Site {
   cash_safe_entries              CashSafeEntry[]
   customer_advances CustomerAdvance[]
   testDrives VehicleTestDrive[]
+  sales_deliveries SalesDelivery[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, code])
@@ -2323,6 +2330,7 @@ model RevenueGroup {
   standardFees StandardFee[]
 
   parts_price_rules PartsPriceRule[]
+  sales_delivery_lines SalesDeliveryLine[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, id])
@@ -2783,6 +2791,7 @@ model CatalogItem {
   parts_group_id      String?              @db.Uuid
   parts_group         PartsGroup?          @relation(fields: [tenant_id, parts_group_id], references: [tenant_id, id], onDelete: Restrict)
   parts_price_entries PartsPriceListItem[]
+  sales_delivery_lines SalesDeliveryLine[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -2995,7 +3004,9 @@ model InventoryTransaction {
   stock_transfer_id          String?
   stock_transfer             StockTransfer?              @relation(fields: [tenant_id, stock_transfer_id], references: [tenant_id, id])
   createdAt                  DateTime                    @default(now())
+  sales_delivery_booking     SalesDeliveryStockBooking?
 
+  @@unique([tenant_id, id])
   @@unique([tenant_id, seq])
   @@unique([tenant_id, reversal_of_transaction_id])
   @@index([tenant_id])
@@ -4353,6 +4364,8 @@ model Customer {
   /// At most one per tenant (partial unique index in the migration).
   is_walk_in Boolean @default(false)
   testDrives VehicleTestDrive[]
+  sales_deliveries          SalesDelivery[] @relation("SalesDeliveryCustomer")
+  received_sales_deliveries SalesDelivery[] @relation("SalesDeliveryRecipient")
 
   @@unique([tenant_id, id])
   @@index([tenant_id, email]) // tenant-scoped
@@ -6511,6 +6524,8 @@ enum SalesOrderStatus {
   CONFIRMED
   IN_PROGRESS
   COMPLETED
+  /// AUT-4530: handed over with a delivery note, not invoiced yet.
+  DELIVERED
   INVOICED
   CANCELLED
   QUOTE_REJECTED
@@ -6570,6 +6585,9 @@ model SalesOrder {
   follow_up_of    SalesOrder?  @relation("SalesOrderFollowUp", fields: [tenant_id, follow_up_of_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
   follow_ups      SalesOrder[] @relation("SalesOrderFollowUp")
 
+  /// AUT-4530: the one handover of this order.
+  delivery SalesDelivery?
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
@@ -6626,10 +6644,121 @@ model SalesOrderItem {
   price_rule_name  String?
   priced_at        DateTime?
 
+  delivery_line SalesDeliveryLine?
+
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([sales_order_id, tenant_id])
   @@map("sales_order_items")
+}
+
+/// AUT-4530: goods of one sales order handed over with a numbered delivery note, billed later. Never changed or deleted.
+model SalesDelivery {
+  id                    String      @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant      @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  legal_entity_id       String
+  legal_entity          LegalEntity @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id], onDelete: Restrict)
+  site_id               String
+  site                  Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict)
+  sales_order_id        String
+  sales_order           SalesOrder  @relation(fields: [tenant_id, sales_order_id], references: [tenant_id, id], onDelete: Restrict)
+  customer_id           String
+  customer              Customer    @relation("SalesDeliveryCustomer", fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  /// Invoice recipient, frozen at handover.
+  recipient_customer_id String
+  recipient_customer    Customer    @relation("SalesDeliveryRecipient", fields: [tenant_id, recipient_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  delivery_number       String
+  /// Calendar day of the site (ADR-0045).
+  delivery_date         DateTime    @db.Date
+  delivered_at          DateTime
+  delivered_by_user_id  String
+  delivered_by          User        @relation(fields: [delivered_by_user_id], references: [id], onDelete: Restrict)
+  /// Personal data; cleared by an erasure, never written to the audit log.
+  picked_up_by          String?     @db.VarChar(200)
+  idempotency_key       String      @db.VarChar(128)
+  createdAt             DateTime    @default(now())
+
+  lines SalesDeliveryLine[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, sales_order_id])
+  @@unique([tenant_id, delivery_number])
+  @@unique([tenant_id, idempotency_key])
+  @@index([tenant_id, legal_entity_id, delivery_date])
+  @@index([tenant_id, site_id, delivery_date])
+  @@index([tenant_id, customer_id])
+  @@index([tenant_id, recipient_customer_id])
+  @@index([delivered_by_user_id])
+  @@map("sales_deliveries")
+}
+
+/// AUT-4530: a delivered line with the price, discount and tax rate of the handover.
+model SalesDeliveryLine {
+  id                  String         @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant         @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  delivery_id         String
+  delivery            SalesDelivery  @relation(fields: [tenant_id, delivery_id], references: [tenant_id, id], onDelete: Restrict)
+  sales_order_item_id String
+  sales_order_item    SalesOrderItem @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: Restrict)
+  catalog_item_id     String?
+  catalog_item        CatalogItem?   @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Restrict)
+  position            Int
+  is_labor            Boolean        @default(false)
+  part_number         String?
+  description         String
+  quantity            Decimal        @db.Decimal(10, 3)
+  unit                String?
+  unit_price          Decimal        @db.Decimal(10, 2)
+  line_discount_type  DiscountType?
+  line_discount_value Decimal?       @db.Decimal(10, 2)
+  net_amount          Decimal        @db.Decimal(10, 2)
+  tax_rate            Decimal        @db.Decimal(5, 2)
+  revenue_group_id    Int?
+  revenue_group       RevenueGroup?  @relation(fields: [tenant_id, revenue_group_id], references: [tenant_id, id], onDelete: Restrict)
+  revenue_group_name  String?
+  createdAt           DateTime       @default(now())
+
+  stock_bookings SalesDeliveryStockBooking[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, sales_order_item_id])
+  @@index([tenant_id, delivery_id])
+  @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, revenue_group_id])
+  @@map("sales_delivery_lines")
+}
+
+/// AUT-4530: links a delivery line to its stock bookings; one line can come from several bins.
+model SalesDeliveryStockBooking {
+  id                       String               @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  delivery_line_id         String
+  delivery_line            SalesDeliveryLine    @relation(fields: [tenant_id, delivery_line_id], references: [tenant_id, id], onDelete: Restrict)
+  inventory_transaction_id String
+  inventory_transaction    InventoryTransaction @relation(fields: [tenant_id, inventory_transaction_id], references: [tenant_id, id], onDelete: Restrict)
+  createdAt                DateTime             @default(now())
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, inventory_transaction_id])
+  @@index([tenant_id, delivery_line_id])
+  @@map("sales_delivery_stock_bookings")
+}
+
+/// AUT-4530: one delivery number series per legal entity.
+model SalesDeliverySequence {
+  id              String @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant @relation(fields: [tenant_id], references: [id])
+  legal_entity_id String
+  year            Int
+  current         Int    @default(0)
+
+  @@unique([tenant_id, legal_entity_id, year]) // tenant-scoped
+  @@index([tenant_id])
+  @@map("sales_delivery_sequences")
 }
 
 /// Stock picked for a sales order line (ADR-0044 section 10). The part sits on the site's `KOM` pick location,
@@ -6931,12 +7060,15 @@ model LegalEntityFinanceSettings {
   next_invoice_number Int         @default(1)
   /// AUT-2948: credit note number series of the legal entity.
   credit_note_prefix  String      @default("GS-{YYYY}-")
+  /// AUT-4530: number series of the counter delivery notes.
+  delivery_note_prefix String     @default("LS-{YYYY}-")
   lock_date           DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped
   @@unique([tenant_id, invoice_prefix]) // invoice numbers are unique per tenant, so prefixes must differ between entities
   @@unique([tenant_id, credit_note_prefix]) // credit numbers are unique per tenant, too
+  @@unique([tenant_id, delivery_note_prefix]) // delivery numbers are unique per tenant, too
   @@index([tenant_id])
   @@map("legal_entity_finance_settings")
 }

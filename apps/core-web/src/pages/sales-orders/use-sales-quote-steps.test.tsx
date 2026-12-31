@@ -8,7 +8,7 @@ import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
 import { RecordPage } from '@/components/page/RecordPage'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
-import { createSalesOrderCheckoutAction } from '@/features/actions/sales-order-row-actions'
+import { createSalesOrderCheckoutAction, createSalesOrderHandOverAction } from '@/features/actions/sales-order-row-actions'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { i18n } from '@/lib/i18n'
 import { viennaToday } from '@/lib/remaining-days'
@@ -63,7 +63,7 @@ function Page({ order, pending }: { order: SalesOrder; pending: boolean }) {
   const access = accessForRole(auth.role)
   const may = { update: auth.role === 'SALES', invoice: false, purchase: false, openSupplierOrder: false, takePayment: false }
   const next = salesOrderMainAction({
-    status: order.status, invoiceStatus: null, outstanding: 'none', loading: false, hasItems: true, downPaymentOpen: false,
+    status: order.status, invoiceStatus: null, outstanding: 'none', loading: false, hasItems: true, downPaymentOpen: false, handoverOffered: false,
     supply: 'available', anyInStock: true, orderable: false, may,
   })
   const none = vi.fn()
@@ -71,12 +71,15 @@ function Page({ order, pending }: { order: SalesOrder; pending: boolean }) {
     loading: false, offered: false, walkIn: false, reason: null, opened: null, close: none, access, record: order, context: { run: none },
     action: createSalesOrderCheckoutAction(i18n.getFixedT('de', 'sales')),
   }
+  const handOver = {
+    action: createSalesOrderHandOverAction(i18n.getFixedT('de', 'sales')), record: order, context: { run: none }, access, opening: false, opened: null, close: none,
+  }
   const mainAction = useSalesOrderMainAction(order, {
-    next, checkout, supply: { kind: 'available' }, confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
+    next, checkout, handOver, supply: { kind: 'available' }, confirming: false, preparedOrderId: null, openDownPaymentId: null, pending,
     linesBlock: pending ? 'saving' : null, onCreateInvoice: none, onOrderParts: none, onConfirmAndOrder: none,
   })
   const { actions } = useSalesOrderSteps(order, {
-    next, checkout, pending, busy: false, advancing: false, editorBlocked: pending, onCreateInvoice: none, onCreatePartialInvoice: none,
+    next, checkout, handOver, pending, busy: false, advancing: false, editorBlocked: pending, onCreateInvoice: none, onCreatePartialInvoice: none,
   })
   return (
     <RecordPage back={{ to: '/sales-orders', label: 'back' }} title={order.order_number} status={order.status} actions={actions} mainAction={mainAction} totals="live">

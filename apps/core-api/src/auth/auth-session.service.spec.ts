@@ -57,6 +57,7 @@ describe('AuthSessionService effective capabilities', () => {
     customFieldsEnabled = false,
     tyreSettings: Record<string, boolean> | null = null,
     dunningEnabled?: boolean,
+    collectiveBillingEnabled = false,
   ) {
     const user = {
       id: 'user-1',
@@ -104,6 +105,7 @@ describe('AuthSessionService effective capabilities', () => {
             custom_fields_enabled: customFieldsEnabled,
             tyreStorageSettings: tyreSettings,
             public_api_write_enabled: false,
+            counter_collective_billing_enabled: collectiveBillingEnabled,
           }),
         },
       } as unknown as SystemPrismaService,
@@ -207,6 +209,29 @@ describe('AuthSessionService effective capabilities', () => {
     ).service.getSessionForClaims(claims);
     expect(on).toHaveProperty('dunningEnabled', true);
   });
+
+  it.each([true, false])(
+    'exposes counterCollectiveBillingEnabled %s from the tenant (AUT-4530)',
+    async (enabled) => {
+      const { service } = createSessionService(
+        'AT',
+        ACTIVE_SITE_ID,
+        false,
+        false,
+        null,
+        false,
+        enabled,
+      );
+      const session = await service.getSessionForClaims({
+        sub: 'firebase-user-1',
+        email: 'user@example.com',
+      });
+      expect(session).toHaveProperty(
+        'counterCollectiveBillingEnabled',
+        enabled,
+      );
+    },
+  );
 
   it('exposes only the enabled tyre flag from tyre storage settings', async () => {
     const { service } = createSessionService('AT', null, false, false, {

@@ -104,6 +104,7 @@ function foundSalesOrder(
     },
     vehicle: null,
     invoice: null,
+    delivery: null,
     items: [],
     ...overrides,
   };
@@ -606,6 +607,51 @@ describe('SalesOrderService', () => {
     const result = await service.update('so-1', { notes: 'Hinweis' });
     expect(result).toEqual({ id: 'so-1' });
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['items', { items: [] }],
+    ['customer_id', { customer_id: 'cust-2' }],
+    ['siteId', { siteId: 'site-2' }],
+    ['status', { status: SalesOrderStatus.INVOICED }],
+  ])(
+    'rejects %s changes on a delivered order (AUT-4530)',
+    async (_name, dto) => {
+      jest
+        .spyOn(service, 'findOne')
+        .mockResolvedValue(
+          foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
+        );
+      await expect(service.update('so-1', dto)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still allows notes on a delivered order (AUT-4530)', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
+      );
+    mockPrisma.$transaction.mockResolvedValue({ id: 'so-1' });
+    await expect(service.update('so-1', { notes: 'Hinweis' })).resolves.toEqual(
+      { id: 'so-1' },
+    );
+  });
+
+  it('creates no invoice for a delivered order (AUT-4530)', async () => {
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue(
+        foundSalesOrder({ status: SalesOrderStatus.DELIVERED }),
+      );
+    await expect(service.createInvoiceFromOrder('so-1')).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_ALREADY_DELIVERED' },
+    });
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('releases picks of lowered lines inside the update transaction', async () => {
@@ -1517,6 +1563,11 @@ describe('SalesOrderService', () => {
     [
       'was invoiced meanwhile',
       { site_id: 'site-1', status: SalesOrderStatus.INVOICED },
+      ConflictException,
+    ],
+    [
+      'was handed over meanwhile',
+      { site_id: 'site-1', status: SalesOrderStatus.DELIVERED },
       ConflictException,
     ],
   ])(

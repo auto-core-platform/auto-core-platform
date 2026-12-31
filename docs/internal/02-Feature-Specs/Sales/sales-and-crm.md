@@ -49,6 +49,7 @@ tags:
 - `Invoice`: **Forbidden**. Under no circumstances can a finalized invoice be deleted. Must use cancellation workflow.
 - `InvoiceItem`: **No direct delete**. Managed by parent `Invoice` lifecycle.
 - `SalesOrderItem`: **No direct delete**. Managed by parent `SalesOrder` lifecycle.
+- `SalesDelivery` with its lines and stock links: **Forbidden**. The delivery note is a business record.
 
 ---
 
@@ -59,7 +60,8 @@ tags:
 2. **`CONFIRMED`**: Customer agreed to the quote.
 3. **`IN_PROGRESS`**: Goods are being picked.
 4. **`COMPLETED`**: Goods handed over. `SALE`-type `InventoryTransaction` entries hit the ledger (ADR-0002).
-5. **`INVOICED`**: An `Invoice` has been generated from this order. Closed.
+5. **`DELIVERED`**: Handed over with a numbered delivery note, not invoiced yet (AUT-4530). Reached only through `POST /api/sales-orders/:id/hand-over`, from `CONFIRMED`, `IN_PROGRESS` or `COMPLETED`, for customers with a monthly collective invoice. Stock is booked out and prices are frozen, so only the notes can change; everything else answers `409 SALES_ORDER_ALREADY_DELIVERED`. Still an open obligation. See the [collective invoice spec](../Finance/counter-sales-collective-invoice.md).
+6. **`INVOICED`**: An `Invoice` has been generated from this order. Closed.
 
 ### Invoice Status (`InvoiceStatus`)
 1. **`DRAFT`**: Being built (often automatically created from a SalesOrder or WorkshopOrder during the `COMPLETED → INVOICED` transition).

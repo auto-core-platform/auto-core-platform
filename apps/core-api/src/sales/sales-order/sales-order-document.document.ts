@@ -18,11 +18,24 @@ import type {
   SalesOrderDocumentKind,
 } from './sales-order-document.content.js';
 
-export interface SalesOrderDocumentLine {
+/** What a delivery note prints of a line: no prices. */
+export interface DeliveryNoteLine {
   sku: string;
   description: string;
   quantity: string;
   unit: string;
+}
+
+/** AUT-4530: the handover a numbered delivery note stands for, with its frozen lines. */
+export interface NumberedDelivery {
+  number: string;
+  /** Calendar day, stored as midnight UTC. */
+  day: Date;
+  pickedUpBy: string | null;
+  lines: DeliveryNoteLine[];
+}
+
+export interface SalesOrderDocumentLine extends DeliveryNoteLine {
   /** Printed unit price and discount text; only the order confirmation reads them. */
   unitPrice: Prisma.Decimal;
   discount: {
@@ -47,6 +60,8 @@ export interface SalesOrderDocumentData {
   branding: TypstBranding;
   logoPng?: Buffer;
   pickRows: PickListRow[];
+  /** Set once the order is handed over: only then does the delivery note have its own number. */
+  delivery: NumberedDelivery | null;
   /** Lines of the delivery note (goods only) or of the confirmation (all). */
   lines: SalesOrderDocumentLine[];
   totals: {
@@ -71,6 +86,10 @@ function formats(locale: DisplayLanguage) {
     dateStyle: 'medium',
     timeZone: 'Europe/Vienna',
   });
+  const day = new Intl.DateTimeFormat(formatLocale, {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+  });
   return {
     money: (value: Prisma.Decimal) =>
       numbers.formatAmount(
@@ -81,6 +100,8 @@ function formats(locale: DisplayLanguage) {
     number: (value: Prisma.Decimal | string) =>
       numbers.formatQuantity(value.toString()),
     date: (value: Date) => date.format(value),
+    /** A stored calendar day; a local time zone could print another one. */
+    day: (value: Date) => day.format(value),
   };
 }
 
@@ -90,9 +111,28 @@ type Context = {
   format: ReturnType<typeof formats>;
 };
 
-function headerBlocks({ data, t, format }: Context): TypstBlock[] {
+/** The numbered title of a handover's delivery note; other documents are named after the order. */
+function documentTitle({ data, t }: Pick<Context, 'data' | 't'>): string {
+  return `${t(TITLE_KEY[data.kind])} ${data.delivery?.number ?? data.orderNumber}`;
+}
+
+function deliveryFields({ data, t, format }: Context) {
+  const { delivery } = data;
+  if (!delivery) return [];
+  return [
+    { label: t('salesOrder.deliveryNumber'), value: delivery.number },
+    { label: t('salesOrder.deliveredAt'), value: format.day(delivery.day) },
+    ...(delivery.pickedUpBy
+      ? [{ label: t('salesOrder.pickedUpBy'), value: delivery.pickedUpBy }]
+      : []),
+  ];
+}
+
+function headerBlocks(context: Context): TypstBlock[] {
+  const { data, t, format } = context;
   const [company, ...contact] = data.seller;
   const fields = [
+    ...deliveryFields(context),
     { label: t('salesOrder.number'), value: data.orderNumber },
     { label: t('salesOrder.orderedAt'), value: format.date(data.orderedAt) },
     { label: t('salesOrder.printedAt'), value: format.date(data.printedAt) },
@@ -104,7 +144,10 @@ function headerBlocks({ data, t, format }: Context): TypstBlock[] {
     { type: 'text', text: company ?? '', style: 'strong' },
     { type: 'text', text: contact.join('\n') },
     { type: 'gap', mm: 3 },
-    { type: 'title', text: t(TITLE_KEY[data.kind]) },
+    {
+      type: 'title',
+      text: data.delivery ? documentTitle(context) : t(TITLE_KEY[data.kind]),
+    },
     {
       type: 'columns',
       widths: [1, 1],
@@ -174,13 +217,13 @@ function pickListBlocks(context: Context): TypstBlock[] {
 }
 
 /** Position, part number and description open both customer tables. */
-const lineCells = (line: SalesOrderDocumentLine, index: number) => [
+const lineCells = (line: DeliveryNoteLine, index: number) => [
   String(index + 1),
   line.sku,
   line.description,
 ];
 
-function quantityCell(line: SalesOrderDocumentLine, { format }: Context) {
+function quantityCell(line: DeliveryNoteLine, { format }: Context) {
   return `${format.number(line.quantity)} ${line.unit}`.trim();
 }
 
@@ -195,7 +238,7 @@ function deliveryNoteBlocks(context: Context): TypstBlock[] {
         ['description', null, 'left'],
         ['qty', 24, 'right'],
       ],
-      data.lines.map((line, index) => [
+      (data.delivery?.lines ?? data.lines).map((line, index) => [
         ...lineCells(line, index),
         quantityCell(line, context),
       ]),
@@ -274,7 +317,7 @@ export function buildSalesOrderDocument(
 ): TypstDocument {
   const t = createPdfTranslator(locale);
   const context = { data, t, format: formats(locale) };
-  const title = `${t(TITLE_KEY[data.kind])} ${data.orderNumber}`;
+  const title = documentTitle(context);
   return {
     logoPng: data.logoPng,
     substituteUnsupported: true,

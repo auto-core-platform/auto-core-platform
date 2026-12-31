@@ -32,6 +32,18 @@
         "retry": "Reload",
         "more": "+ {{count}} more"
       },
+      "delivered": {
+        "title": "Delivered, not invoiced ({{count}})",
+        "regionLabel": "Deliveries without an invoice",
+        "month": "Month {{month}}",
+        "monthFinished": "Month finished",
+        "deliveries_one": "{{count}} delivery",
+        "deliveries_other": "{{count}} deliveries",
+        "age_one": "for {{count}} day",
+        "age_other": "for {{count}} days",
+        "net": "Net {{amount}}",
+        "gross": "Gross {{amount}}"
+      },
       "quickFilters": {
         "label": "Status filter",
         "draft": "Drafts",
@@ -407,6 +419,30 @@
         "linesUnsaved": "Lines not saved – correct them first.",
         "cardTitle": "Cancellation reason"
       },
+      "handOver": {
+        "action": "Hand over",
+        "title": "Hand over order {{orderNumber}}",
+        "hintLabel": "What handing over does",
+        "effect": "A delivery note is created and the stock is booked out. After that only the notes can be changed. The invoice follows as a collective invoice.",
+        "lines": "Lines",
+        "date": "Delivery date: {{date}}",
+        "pickedUpBy": "Picked up by",
+        "onlyInStock": "Only hand over what is in stock",
+        "onlyInStockHintLabel": "What happens to the rest?",
+        "onlyInStockHint": "The rest moves to a follow-up order.",
+        "changed": "The order was changed. Please check the lines.",
+        "blockedOwnerOnly": "Customer blocked: only the owner can hand over",
+        "hasInvoice": "The order already has an invoice and cannot be handed over.",
+        "back": "Back",
+        "submit": "Hand over",
+        "done": "Handed over with delivery note {{number}}",
+        "printFailed": "The handover is booked, but the delivery note could not be loaded. Please print it from \"Documents\"."
+      },
+      "deliveryCard": {
+        "title": "Delivery note",
+        "date": "Delivered on {{date}}",
+        "pickedUpBy": "Picked up by {{name}}"
+      },
       "releasePicks": "Reset picking",
       "releasePicksTitle": "Reset picking?",
       "releasePicksConfirm": "The parts go back to their bins.",
@@ -505,11 +541,13 @@
           "draftElsewhere": "Accounting has the invoice draft",
           "paymentOpen": "Payment is open",
           "settled": "Nothing left to pay",
+          "delivered": "Handed over, collective invoice follows",
           "ordered": "Parts are ordered"
         }
       },
       "lockedDraftTitle": "Invoice draft exists",
       "lockedDraftHint": "The lines are locked here while the invoice draft exists.",
+      "lockedDeliveredHint": "The order is handed over. Its lines can no longer be changed, its notes can.",
       "checkout": {
         "action": "Take payment",
         "reason": {
