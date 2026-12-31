@@ -319,7 +319,6 @@ describe('toMcpNumberRanges', () => {
   it('reports the next number of each per-year sequence for the current year', () => {
     const ranges = toMcpNumberRanges({
       calendarYear: 2026,
-      estimateYear: 2026,
       invoice: { current: 41 },
       creditNote: { current: 2 },
       creditNotePrefix: 'CN-{YYYY}-',
@@ -352,7 +351,6 @@ describe('toMcpNumberRanges', () => {
   it('reports no year for a credit note prefix without {YYYY} (AUT-2948)', () => {
     const creditNote = toMcpNumberRanges({
       calendarYear: 2026,
-      estimateYear: 2026,
       invoice: null,
       creditNote: null,
       creditNotePrefix: 'GS/',
@@ -371,7 +369,6 @@ describe('toMcpNumberRanges', () => {
   it('starts a sequence that has no row at 1', () => {
     const invoice = toMcpNumberRanges({
       calendarYear: 2026,
-      estimateYear: 2026,
       invoice: null,
       creditNote: null,
       workshopEstimate: null,
@@ -384,7 +381,6 @@ describe('toMcpNumberRanges', () => {
   it('resolves the {YYYY} placeholder of finance prefixes with the calendar year (AUT-1631)', () => {
     const ranges = toMcpNumberRanges({
       calendarYear: 2027,
-      estimateYear: 2027,
       invoice: null,
       creditNote: null,
       workshopEstimate: null,
@@ -406,7 +402,6 @@ describe('toMcpNumberRanges', () => {
   it('reports the finance counters for orders, vehicle documents, and transfers', () => {
     const ranges = toMcpNumberRanges({
       calendarYear: 2026,
-      estimateYear: 2026,
       invoice: null,
       creditNote: null,
       workshopEstimate: null,
@@ -432,7 +427,6 @@ describe('toMcpNumberRanges', () => {
   it('reports null for finance counters when the tenant has no settings row', () => {
     const salesOrder = toMcpNumberRanges({
       calendarYear: 2026,
-      estimateYear: 2026,
       invoice: null,
       creditNote: null,
       workshopEstimate: null,

@@ -8,6 +8,7 @@ import type { SiteContextService } from '../common/services/site-context.service
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { DEFAULT_DOCUMENT_BRAND_THEME } from '../document-branding/theme-v1.js';
+import { calendarYearInVienna } from '../workshop/workshop-estimate-number.helpers.js';
 import { McpSettingsReadService } from './mcp-settings-read.service.js';
 import { encodeMcpCursor } from './mcp-output.util.js';
 
@@ -41,7 +42,7 @@ const SECRET_BLOB_B = 'TENANT-B-ENCRYPTED-SERVICE-ACCOUNT';
 const SECRET_REF_B = 'projects/tenant-b/secrets/catalog-key';
 const REPRESENTATIVE_A = 'Erika Beispiel';
 
-const CURRENT_YEAR = new Date().getFullYear();
+const CURRENT_YEAR = calendarYearInVienna(new Date());
 
 function decimal(value: string) {
   return {
@@ -610,6 +611,38 @@ describe('McpSettingsReadService (AUT-457)', () => {
           },
         }),
       );
+    });
+
+    it('reads the counters of the new year from midnight in Vienna, while UTC is still in the old one', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-31T23:30:00.000Z') });
+      try {
+        const { service, prisma } = createService({});
+
+        const result = await service.getLegalEntity({});
+
+        for (const sequence of [
+          prisma.invoiceSequence,
+          prisma.creditNoteSequence,
+          prisma.workshopEstimateSequence,
+        ]) {
+          expect(sequence.findFirst).toHaveBeenCalledWith(
+            expect.objectContaining({
+              where: expect.objectContaining({ year: 2027 }),
+            }),
+          );
+        }
+        expect(result.number_ranges).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              document: 'invoice',
+              year: 2027,
+              prefix: 'RE-2027-',
+            }),
+          ]),
+        );
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('reads only the number ranges, tax rates, and seller of its own tenant', async () => {

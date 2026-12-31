@@ -331,10 +331,9 @@ describe('German register export (e2e)', () => {
   });
 
   it('WHEN the month is over THEN both files are archived; a failed run is visible and repeated', async () => {
-    const now = new Date();
-    const nextMonth = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 15),
-    );
+    // From the register's day: just after midnight UTC may still be in the month before.
+    const nextMonth = new Date(`${today.slice(0, 7)}-15T00:00:00.000Z`);
+    nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
     const month = today.slice(0, 7);
     const monthly = async () =>
       (await overview()).files.filter((file) => file.month === month);

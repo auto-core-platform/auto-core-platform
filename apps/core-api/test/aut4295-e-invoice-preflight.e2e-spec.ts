@@ -26,7 +26,10 @@ import {
   validateEInvoiceCandidate,
 } from '../src/finance/einvoice/einvoice-validator.client.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
-import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
+import {
+  calendarDateInTimeZone,
+  calendarYearInTimeZone,
+} from '../src/sales/helpers/invoice-number.helpers.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -677,7 +680,7 @@ describe('E-invoice preflight and atomic numbering (AUT-4295)', () => {
 
   async function assertNewYearRechecked() {
     const draft = await salesDraft();
-    const year = new Date().getUTCFullYear();
+    const year = calendarYearInTimeZone(new Date());
     // 23:59:30 and 00:00:30 in Europe/Vienna.
     jest.useFakeTimers({
       now: new Date(`${year}-12-31T22:59:30.000Z`),

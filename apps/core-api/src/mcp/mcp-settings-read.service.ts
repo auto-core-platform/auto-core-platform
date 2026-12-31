@@ -278,9 +278,8 @@ export class McpSettingsReadService {
       );
     }
 
-    const now = new Date();
-    const calendarYear = now.getFullYear();
-    const estimateYear = calendarYearInVienna(now);
+    // The Vienna year, like the numbers themselves: in the first hour of a year UTC is a year behind.
+    const calendarYear = calendarYearInVienna(new Date());
     // The prefix decides which counter the credit note series uses, so it is read first.
     const entitySettings =
       await this.prisma.legalEntityFinanceSettings.findFirst({
@@ -324,7 +323,7 @@ export class McpSettingsReadService {
         select: { current: true },
       }),
       this.prisma.workshopEstimateSequence.findFirst({
-        where: { tenant_id: tenantId, year: estimateYear },
+        where: { tenant_id: tenantId, year: calendarYear },
         select: { current: true },
       }),
       this.prisma.financeSettings.findFirst({
@@ -342,7 +341,6 @@ export class McpSettingsReadService {
       taxRates: toMcpTaxRates(revenueGroups),
       numberRanges: toMcpNumberRanges({
         calendarYear,
-        estimateYear,
         invoice,
         creditNote,
         creditNotePrefix,

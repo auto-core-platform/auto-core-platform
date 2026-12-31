@@ -26,7 +26,10 @@ import {
 } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { seedTenantLockDate } from './fiscal-lock-test-utils.js';
-import { calendarDateInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
+import {
+  calendarDateInTimeZone,
+  calendarYearInTimeZone,
+} from '../src/sales/helpers/invoice-number.helpers.js';
 
 function vin(tag: string) {
   return `WVW${tag
@@ -469,7 +472,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
       .sort((left, right) => left - right);
     expect(sequences[1]).toBe(sequences[0] + 1);
     const sequenceRow = await tenantPrisma.invoiceSequence.findFirstOrThrow({
-      where: { year: new Date().getFullYear() },
+      where: { year: calendarYearInTimeZone(new Date()) },
     });
     expect(sequenceRow.current).toBe(sequences[1]);
   });
@@ -498,7 +501,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     });
     const draft = await createSalesOrderInvoice(1, 5, scarceItem.id);
     const sequenceBefore = await tenantPrisma.invoiceSequence.findFirstOrThrow({
-      where: { year: new Date().getFullYear() },
+      where: { year: calendarYearInTimeZone(new Date()) },
     });
     const ledgerBefore = await tenantPrisma.inventoryTransaction.count();
 
@@ -514,7 +517,7 @@ describe('Legal invoicing snapshot v2 (e2e)', () => {
     expect(
       (
         await tenantPrisma.invoiceSequence.findFirstOrThrow({
-          where: { year: new Date().getFullYear() },
+          where: { year: calendarYearInTimeZone(new Date()) },
         })
       ).current,
     ).toBe(sequenceBefore.current);
