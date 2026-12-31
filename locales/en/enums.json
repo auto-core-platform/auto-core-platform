@@ -747,6 +747,7 @@
     "payment_terms_days": "Payment terms (days)",
     "payment_terms_text": "Payment terms",
     "payment_mode": "Payment",
+    "counter_collective_billing": "Monthly collective invoice",
     "credit_limit": "Credit limit",
     "default_bill_to_customer_id": "Default bill-to",
     "labor_price_group_id": "Labour price group",

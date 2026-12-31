@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/common.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { LoanerChargeSettingsController } from './loaner-charge-settings.controller.js';
+import { LoanerChargeSettingsService } from './loaner-charge-settings.service.js';
+import { LoanerChargesService } from './loaner-charges.service.js';
 import { LoanerDamageRepairService } from './loaner-damage-repair.service.js';
 import { LoanerBookingsController } from './loaner-bookings.controller.js';
 import { LoanerDriverRecordsController } from './loaner-driver-records.controller.js';
@@ -21,6 +24,7 @@ import { LoanerVehiclesService } from './loaner-vehicles.service.js';
     LoanerVehiclesController,
     LoanerBookingsController,
     LoanerDriverRecordsController,
+    LoanerChargeSettingsController,
     LoanerProtocolController,
     LoanerTermsController,
   ],
@@ -28,6 +32,8 @@ import { LoanerVehiclesService } from './loaner-vehicles.service.js';
     LoanerVehiclesService,
     LoanerVehiclesAuthorization,
     LoanerDriverRecordsService,
+    LoanerChargesService,
+    LoanerChargeSettingsService,
     LoanerDamageRepairService,
     LoanerProtocolService,
     LoanerTermsService,

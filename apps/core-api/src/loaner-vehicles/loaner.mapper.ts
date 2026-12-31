@@ -72,6 +72,7 @@ export type LoanerVehicleResponse = {
   status: LoanerVehicleStatus;
   dailyRateCents?: number | null;
   insuranceNote?: string | null;
+  tankLiters: number | null;
   insuranceValidUntil: string | null;
   pickerl: LoanerPickerl | null;
   active: boolean;
@@ -178,6 +179,7 @@ export function mapLoanerVehicle(
           insuranceNote: row.insurance_note,
         }
       : {}),
+    tankLiters: row.tank_liters ?? null,
     insuranceValidUntil:
       row.insurance_valid_until?.toISOString().slice(0, 10) ?? null,
     pickerl: row.vehicle

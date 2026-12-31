@@ -18,6 +18,7 @@ type TenantAuditFields = Pick<
   | 'is_active'
   | 'custom_fields_enabled'
   | 'public_api_write_enabled'
+  | 'counter_collective_billing_enabled'
 >;
 
 /** Business columns a platform operator can change. Timestamps and ids are not history. */
@@ -28,6 +29,7 @@ export function tenantAuditSnapshot(row: TenantAuditFields) {
     isActive: row.is_active,
     customFieldsEnabled: row.custom_fields_enabled,
     publicApiWriteEnabled: row.public_api_write_enabled,
+    counterCollectiveBillingEnabled: row.counter_collective_billing_enabled,
   };
 }
 

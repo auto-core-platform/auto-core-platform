@@ -2,6 +2,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { countDbStatements } from './helpers/db-statement-counter.js';
 import { countStockTransferActionStatements } from './helpers/stock-transfer-statement-counter.js';
 import { INestApplication } from '@nestjs/common';
+import { sendWhileIntakeHoldsSettings } from './helpers/lock-order.js';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -304,6 +305,28 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
         sourceLocationId: null,
       });
     });
+
+    it('creates a request while another document takes its number', async () => {
+      const body = {
+        fromSiteId: mainSiteId,
+        toSiteId: grzSiteId,
+        lines: [{ catalogItemId, requestedQty: 1 }],
+      };
+      // The first number creates the settings row that the other document holds.
+      await postTransfer(body).expect(201);
+
+      const res = await sendWhileIntakeHoldsSettings(
+        {
+          prisma,
+          tenantPrisma: createTenantAwarePrisma(prisma, tenant.tenantId),
+          tenantId: tenant.tenantId,
+          siteId: mainSiteId,
+        },
+        () => postTransfer(body),
+      );
+
+      expect(res.status).toBe(201);
+    }, 30_000);
 
     it('creates a MAIN -> GRZ request with a source bin on MAIN (201)', async () => {
       const res = await postTransfer({

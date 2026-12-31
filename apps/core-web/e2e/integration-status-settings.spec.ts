@@ -303,6 +303,25 @@ test.describe("Settings pages show no subtitle under the title (AUT-2617)", () =
         await page.route(AutoCorePage.apiRouteMatcher("/api/reports/workshop-kpi-person-report"), (route) =>
           route.fulfill(json({ enabled: false, basis: null, enabled_at: null, enabled_by_name: null, countries: ["AT"] })),
         );
+        // AUT-3993: the finance tab reads the loaner cost settings; the catch-all shape above does not fit them.
+        await page.route(AutoCorePage.apiRouteMatcher("/api/workshop/loaner-charge-settings"), (route) =>
+          route.fulfill(
+            json({
+              fuelPriceCentsPerLiter: null,
+              fuelFlatFeeCents: null,
+              nonTaxableRevenueGroupId: null,
+              taxTypes: {
+                FUEL: "STANDARD",
+                EXTRA_KM: "STANDARD",
+                CLEANING: "STANDARD",
+                TOLL: "STANDARD",
+                FINE: "NON_TAXABLE",
+                FINE_HANDLING: "STANDARD",
+                DAMAGE: "NON_TAXABLE",
+              },
+            }),
+          ),
+        );
         await openAs(page, "OWNER", `/settings/${path}`);
 
         await expect(page.getByRole("heading", { level: 1, name: DE_SETTINGS.tabs[path] })).toBeVisible();

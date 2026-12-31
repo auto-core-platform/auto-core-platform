@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); not implemented"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -121,6 +121,8 @@ Rule 3 differs from the workshop collective invoice, which adds amounts already 
 
 In the payment section of the customer: switch "Sammelrechnung monatlich". It cannot be on for a customer with payment "sofort". Switching it off affects new handovers only. Deliveries that already exist stay in the list and are billed.
 
+While the platform flag is off, customer answers of the API do not contain the setting. If the flag is switched off after use, the customer history and the audit log still show the changes made while it was on, because they record what really happened.
+
 ### 2. Handover
 
 1. The seller opens a confirmed, started or completed order and chooses "Übergeben". The dialog shows the lines and the total. The delivery date is always today.
@@ -179,7 +181,7 @@ One invoice can hold at most 500 deliveries and 5,000 lines, the limits of the f
 | See unbilled deliveries | yes | yes | yes | no |
 | Preview and issue | yes | yes | no | no |
 
-Two new operations are needed: one for this customer field and one for issuing a collective invoice. The first follows the pattern of `customer.payment_terms.update`, which has the same roles. It stays a separate operation, because it decides how a customer is billed and not when the customer pays. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
+Two new operations are needed: one for this customer field (`customer.collective_billing.update`) and one for issuing a collective invoice (`invoice.collective.issue`). The platform flag is `Tenant.counter_collective_billing_enabled`; only super admins switch it. The first follows the pattern of `customer.payment_terms.update`, which has the same roles. It stays a separate operation, because it decides how a customer is billed and not when the customer pays. Accounting does not get the general right to edit customers or issue other invoices. Site access applies everywhere. Credit notes keep their roles (ADR-0047).
 
 ## Edge Cases
 

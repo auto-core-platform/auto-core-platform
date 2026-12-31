@@ -633,6 +633,12 @@
       "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
     },
     {
+      "operationId": "customer.collective-billing",
+      "owningHook": "useUpdateCustomerCollectiveBilling",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The setting needs its own permission and decides how the customer is billed; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -1488,6 +1494,20 @@
       "sourceFile": "api/loaner-fees.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A waiver is only accepted while the cost is still open and removes it from billing for good."
+    },
+    {
+      "operationId": "loaner.add-charges",
+      "owningHook": "useAddLoanerCharges",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks tax type, account and attachment and decides whether a charge becomes an order line or stays open."
+    },
+    {
+      "operationId": "loaner.charge-settings",
+      "owningHook": "useUpdateLoanerChargeSettings",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects an account for non-taxable lines that is not an own active 0 % revenue group."
     },
     {
       "operationId": "loaner.extend-booking",

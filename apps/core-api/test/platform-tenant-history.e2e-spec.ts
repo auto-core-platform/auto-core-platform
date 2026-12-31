@@ -107,6 +107,26 @@ describe('platform tenant history (AUT-1511)', () => {
     ]);
   });
 
+  it('records the switch of the counter collective invoice (AUT-4526)', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(`/api/platform/tenants/${target.tenantId}`)
+      .set('Authorization', `Bearer ${platformToken}`)
+      .send({ counterCollectiveBillingEnabled: true })
+      .expect(200);
+    expect(res.body.counterCollectiveBillingEnabled).toBe(true);
+
+    const body = await history();
+    expect(body.data.map((entry) => entry.changes)).toEqual([
+      [
+        {
+          field: 'counterCollectiveBillingEnabled',
+          before: 'false',
+          after: 'true',
+        },
+      ],
+    ]);
+  });
+
   it('returns 403 for a tenant ADMIN without a platform admin row', async () => {
     const adminToken = createTestAuthToken(authService, target);
 

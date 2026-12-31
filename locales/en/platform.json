@@ -121,7 +121,8 @@
         "slug": "Slug",
         "isActive": "Status",
         "customFieldsEnabled": "Custom fields",
-        "publicApiWriteEnabled": "Public API (write)"
+        "publicApiWriteEnabled": "Public API (write)",
+        "counterCollectiveBillingEnabled": "Counter collective invoice"
       }
     },
     "features": {
@@ -134,6 +135,10 @@
       "publicApiWriteEnabled": {
         "label": "API write access",
         "description": "Public API may change data."
+      },
+      "counterCollectiveBillingEnabled": {
+        "label": "Counter collective invoice",
+        "description": "Monthly collective invoice for parts sales. Do not switch on yet."
       },
       "enableTitle": "Enable {{feature}}?",
       "disableTitle": "Disable {{feature}}?",

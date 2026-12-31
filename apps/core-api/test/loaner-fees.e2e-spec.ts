@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
+import type { TenantMemberRole } from '@prisma/client';
 import {
   LOANER_FEE_NOT_CUSTOMER_BORNE,
   LOANER_FEE_NOT_OPEN,
@@ -403,6 +404,20 @@ describe('Open loaner cost (e2e)', () => {
     ).resolves.toMatchObject({ fee_waived_reason: 'Kulanz' });
   });
 
+  /** A returned loan and a token of a new member with the role. */
+  async function returnedLoanAndToken(role: TenantMemberRole) {
+    const id = await handOver();
+    await returnLoan(id).expect(201);
+    const bearer = await createRoleBearer(
+      app,
+      basePrisma,
+      tenant,
+      siteId,
+      role,
+    );
+    return { id, token: bearer.replace('Bearer ', '') };
+  }
+
   it('keeps the list to its tenant', async () => {
     const id = await handOver();
     await returnLoan(id).expect(201);
@@ -423,20 +438,261 @@ describe('Open loaner cost (e2e)', () => {
   ] as const)(
     'answers %s with %i on the list and %i on the waiver',
     async (role, listStatus, writeStatus) => {
-      const id = await handOver();
-      await returnLoan(id).expect(201);
-      const bearer = await createRoleBearer(
-        app,
-        basePrisma,
-        tenant,
-        siteId,
-        role,
-      );
-      const token = bearer.replace('Bearer ', '');
+      const { id, token } = await returnedLoanAndToken(role);
 
       await api('get', '/api/workshop/loaner-fees', token).expect(listStatus);
       if (writeStatus === 403) await invoiceFee(id, token).expect(403);
       await waiveFee(id, 'Kulanz', token).expect(writeStatus);
+    },
+  );
+
+  /** AUT-3993: fuel setup, tank size and the own 0 % account. */
+  async function setUpCharges() {
+    const group = await prisma.revenueGroup.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: 'Schadenersatz nicht steuerbar',
+        tax_rate: 0,
+        account_number: '4880',
+      },
+    });
+    const settings = await api('get', '/api/workshop/loaner-charge-settings')
+      .expect(200)
+      .then((res) => res.body);
+    await api('put', '/api/workshop/loaner-charge-settings')
+      .send({
+        ...settings,
+        fuelPriceCentsPerLiter: 180,
+        fuelFlatFeeCents: 1000,
+        nonTaxableRevenueGroupId: group.id,
+      })
+      .expect(200);
+    await api('patch', `/api/workshop/loaner-vehicles/${loanerVehicleId}`)
+      .send({ tankLiters: 45 })
+      .expect(200);
+  }
+
+  const fine = {
+    kind: 'FINE',
+    amountCents: 5000,
+    attachmentDataUrl: 'data:application/pdf;base64,JVBERi0=',
+    attachmentName: 'Bescheid.pdf',
+  };
+
+  const addCharges = (
+    id: string,
+    charges: Array<Record<string, unknown>>,
+    token?: string,
+  ) =>
+    api('post', `/api/workshop/loaner-bookings/${id}/charges`, token).send({
+      charges,
+    });
+
+  it('books fuel and a fine as own lines on the order, each with its tax case', async () => {
+    await setUpCharges();
+    const order = await createOrder();
+    const id = await handOver({ workshopOrderId: order.id });
+    const preview = await api(
+      'get',
+      `/api/workshop/loaner-bookings/${id}/return-cost-preview`,
+    ).expect(200);
+    expect(preview.body).toMatchObject({
+      tankLiters: 45,
+      fuelPriceCentsPerLiter: 180,
+      nonTaxableAccountSet: true,
+    });
+
+    await returnLoan(id, {
+      fuelIn: 30,
+      charges: [{ kind: 'FUEL' }],
+    }).expect(201);
+    await addCharges(id, [fine]).expect(201);
+
+    const lines = await prisma.workshopTaskLineItem.findMany({
+      where: { tenant_id: tenant.tenantId, item_no: 'LEIH' },
+    });
+    const fuel = lines.find((line) => line.description.startsWith('Kraftstoff'));
+    expect(fuel?.description).toContain('50 % von 45 l');
+    expect(Number(fuel?.tax_rate)).toBe(20);
+    const fineLine = lines.find((line) => line.description.includes('Strafe'));
+    expect(Number(fineLine?.tax_rate)).toBe(0);
+    expect(fineLine).toMatchObject({
+      tax_reason: 'Schadenersatz',
+      revenue_group_name: 'Schadenersatz nicht steuerbar',
+    });
+
+    await prisma.workshopOrder.update({
+      where: { id: order.id },
+      data: { status: 'COMPLETED' },
+    });
+    await api('post', '/api/invoices/drafts')
+      .send({ workshopOrderId: order.id })
+      .expect(201);
+    const invoiced = await draftInvoice();
+    const item = invoiced.items.find((row) =>
+      row.description.includes('Strafe'),
+    );
+    expect(item?.revenue_group_id).not.toBeNull();
+    expect(item).toMatchObject({
+      tax_reason: 'Schadenersatz',
+      revenue_group_name: 'Schadenersatz nicht steuerbar',
+    });
+    expect(Number(item?.tax_rate)).toBe(0);
+  });
+
+  /** Saves the 0 % row the accounting profile offers for the own account. */
+  async function mapNonTaxableAccount(
+    entityId: string,
+    item: { revenue_group_id: number | null },
+  ) {
+    const path = `/api/legal-entities/${entityId}/accounting-profile`;
+    const loaded = await api('get', path).expect(200);
+    const offered = [
+      ...(loaded.body.required_source_categories ?? []),
+      ...(loaded.body.optional_source_categories ?? []),
+    ].find(
+      (category: { key: string; taxRate: string }) =>
+        category.key === `revenue_group:${item.revenue_group_id}` &&
+        category.taxRate === '0.00',
+    );
+    expect(offered).toBeDefined();
+    await api('patch', path)
+      .send({
+        expectedVersion: loaded.body.version,
+        mappingRules: [
+          ...loaded.body.mapping_rules,
+          {
+            sourceCategoryKey: offered.key,
+            sourceCategoryLabel: offered.label,
+            taxMode: offered.taxMode,
+            taxRate: offered.taxRate,
+            revenueAccount: '4880',
+            taxTreatment: 'automatic',
+          },
+        ],
+      })
+      .expect(200);
+  }
+
+  it('invoices a later fine at 0 % on its own account', async () => {
+    await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId);
+    await setUpCharges();
+    const id = await handOver();
+    await returnLoan(id).expect(201);
+    await addCharges(id, [fine]).expect(201);
+
+    await invoiceFee(id).expect(201);
+
+    const draft = await draftInvoice();
+    const fineItem = draft.items.find((item) =>
+      item.description.includes('Strafe'),
+    );
+    expect(fineItem).toMatchObject({ tax_reason: 'Schadenersatz' });
+    expect(Number(fineItem?.tax_rate)).toBe(0);
+    expect(fineItem?.revenue_group_id).not.toBeNull();
+    expect(Number(draft.total_gross)).toBe(89);
+    await expect(openFees()).resolves.toEqual([]);
+
+    const finalize = () =>
+      api('put', `/api/sales/invoices/${draft.id}/finalize`);
+    // Like every account, the new one is mapped in the accounting profile once.
+    await finalize()
+      .expect(422)
+      .expect((res) =>
+        expect(res.body.code).toBe('ACCOUNTING_MAPPING_INCOMPLETE'),
+      );
+    await mapNonTaxableAccount(draft.legal_entity_id!, fineItem!);
+    await finalize().expect(200);
+    const issued = await draftInvoice();
+    expect(issued.status).toBe('FINALIZED');
+    expect(
+      issued.items.find((item) => item.description.includes('Strafe')),
+    ).toMatchObject({
+      tax_reason: 'Schadenersatz',
+      revenue_group_id: fineItem?.revenue_group_id,
+    });
+    expect(Number(issued.total_gross)).toBe(89);
+  });
+
+  it.each(['GOODWILL', 'WARRANTY'])(
+    'invoices the customer charges of a loan whose days are %s, and keeps the days',
+    async (bearer) => {
+      await prisma.financeSettings.upsert({
+        where: { tenant_id: tenant.tenantId },
+        update: { split_invoicing_enabled: true },
+        create: {
+          tenant_id: tenant.tenantId,
+          fiscal_year_start_month: 1,
+          next_invoice_number: 1,
+          invoice_prefix: 'RE-{YYYY}-',
+          workshop_order_prefix: 'WO-{YYYY}-',
+          split_invoicing_enabled: true,
+        },
+      });
+      await setUpCharges();
+      const id = await handOver();
+      await returnLoan(id, {
+        costBearer: bearer,
+        feeReason: 'Vom Haus getragen',
+      }).expect(201);
+      await addCharges(id, [{ kind: 'TOLL', amountCents: 900 }]).expect(201);
+      await expect(openFees()).resolves.toMatchObject([
+        {
+          costBearer: bearer,
+          customerBillable: true,
+          amountCents: DAILY_RATE_CENTS + 900,
+          houseAmountCents: DAILY_RATE_CENTS,
+        },
+      ]);
+
+      await invoiceFee(id).expect(201);
+
+      await expect(openFees()).resolves.toMatchObject([
+        {
+          costBearer: bearer,
+          customerBillable: false,
+          amountCents: DAILY_RATE_CENTS,
+        },
+      ]);
+    },
+  );
+
+  it('refuses a fine without the notice and a cost of another tenant', async () => {
+    await setUpCharges();
+    const id = await handOver();
+    await returnLoan(id).expect(201);
+    await addCharges(id, [{ kind: 'FINE', amountCents: 5000 }]).expect(400);
+    const other = await createTestTenant(basePrisma, 'loaner-charges-other');
+    const otherToken = createTestAuthToken(suite.context.authService, other);
+    await addCharges(id, [fine], otherToken).expect(404);
+    await expect(
+      prisma.loanerCharge.count({ where: { tenant_id: tenant.tenantId } }),
+    ).resolves.toBe(0);
+    await cleanupTestTenantGraph(basePrisma, other.tenantId).catch(
+      () => undefined,
+    );
+  });
+
+  it.each([
+    ['SALES', 201, 403],
+    ['ACCOUNTING', 403, 403],
+    ['TECH', 403, 403],
+  ] as const)(
+    'answers %s with %i on adding a cost and %i on the charge settings',
+    async (role, addStatus, settingsStatus) => {
+      await setUpCharges();
+      const { id, token } = await returnedLoanAndToken(role);
+
+      await addCharges(id, [{ kind: 'TOLL', amountCents: 900 }], token).expect(
+        addStatus,
+      );
+      const settings = await api(
+        'get',
+        '/api/workshop/loaner-charge-settings',
+      ).expect(200);
+      await api('put', '/api/workshop/loaner-charge-settings', token)
+        .send(settings.body)
+        .expect(settingsStatus);
     },
   );
 });

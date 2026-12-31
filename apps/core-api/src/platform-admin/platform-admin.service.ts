@@ -293,6 +293,10 @@ export class PlatformAdminService {
             ...(dto.publicApiWriteEnabled !== undefined && {
               public_api_write_enabled: dto.publicApiWriteEnabled,
             }),
+            ...(dto.counterCollectiveBillingEnabled !== undefined && {
+              counter_collective_billing_enabled:
+                dto.counterCollectiveBillingEnabled,
+            }),
           },
           include: {
             _count: {
@@ -476,6 +480,8 @@ export class PlatformAdminService {
       isActive: tenant.is_active,
       customFieldsEnabled: tenant.custom_fields_enabled,
       publicApiWriteEnabled: tenant.public_api_write_enabled,
+      counterCollectiveBillingEnabled:
+        tenant.counter_collective_billing_enabled,
       memberCount: tenant._count.memberships,
       onboarding: setup?.onboarding,
       hasOwner: setup?.hasOwner,

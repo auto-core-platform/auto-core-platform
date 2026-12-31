@@ -215,6 +215,7 @@ export const ENTITY_ACTION_IDS = {
   loanerVehicleRetire: 'loanerVehicle.retire',
   loanerVehicleRemove: 'loanerVehicle.remove',
   loanerVehicleCorrectReturn: 'loanerVehicle.correctReturn',
+  loanerVehicleAddCharges: 'loanerVehicle.addCharges',
   loanerBookingHandOver: 'loanerBooking.handOver',
   loanerBookingReturn: 'loanerBooking.return',
   loanerBookingExtend: 'loanerBooking.extend',

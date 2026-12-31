@@ -764,7 +764,10 @@ describe('erasure blockers with stored tyre sets and loaners (AUT-2819, AUT-4169
     // Billed and waived costs are no blocker; no site narrows the rule.
     expect(buildOpenLoanerFeeWhere('tenant-1', null)).toMatchObject({
       status: 'RETURNED',
-      fee_waived_at: null,
+      OR: [
+        { fee_waived_at: null },
+        { charges: { some: { tenant_id: 'tenant-1', waived_at: null } } },
+      ],
     });
     expect(buildOpenLoanerFeeWhere('tenant-1', null)).not.toHaveProperty(
       'loaner_vehicle',

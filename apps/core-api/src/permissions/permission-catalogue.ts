@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 15;
+export const PERMISSION_CATALOGUE_VERSION = 16;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -150,6 +150,11 @@ const DEFINITIONS = [
   ['credit_note.request', 'Gutschrift anfordern', 'Request credit note'],
   ['credit_note.read', 'Gutschriften ansehen', 'View credit notes'],
   ['credit_note.void', 'Gutschrift stornieren', 'Void credit note'],
+  [
+    'customer.collective_billing.update',
+    'Sammelrechnung beim Kunden einstellen',
+    'Change collective invoice setting',
+  ],
   ['customer.consent.read', 'Einwilligungen ansehen', 'View consents'],
   ['customer.consent.record', 'Einwilligung erfassen', 'Record consent'],
   [
@@ -413,6 +418,11 @@ const DEFINITIONS = [
     'inspector_evidence.review',
     'Prüfernachweis beurteilen',
     'Review inspector evidence',
+  ],
+  [
+    'invoice.collective.issue',
+    'Sammelrechnung ausstellen',
+    'Issue collective invoice',
   ],
   ['invoice.draft.create', 'Rechnungsentwurf anlegen', 'Create invoice draft'],
   ['invoice.draft.edit', 'Rechnungsentwurf bearbeiten', 'Edit invoice draft'],

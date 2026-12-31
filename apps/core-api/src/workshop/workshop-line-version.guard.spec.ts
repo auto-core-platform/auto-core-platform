@@ -21,6 +21,7 @@ const RAISES_VERSION =
  */
 const KNOWN: Record<string, [places: number, raisedIn: string]> = {
   'import/open-workshop-order-import.apply-order-lines.ts': [1, 'self'],
+  'loaner-vehicles/loaner-charge.helpers.ts': [1, 'self'],
   'loaner-vehicles/loaner-vehicles.service.ts': [1, 'self'],
   'mechanic/mechanic-execution.service.ts': [1, 'self'],
   'pending-action-executor/pending-action-executor.line-item.ts': [1, 'self'],

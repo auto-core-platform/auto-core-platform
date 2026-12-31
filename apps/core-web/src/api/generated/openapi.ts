@@ -3510,6 +3510,23 @@ export interface paths {
         patch: operations["CustomerController_updatePaymentTerms"];
         trace?: never;
     };
+    "/api/customers/{id}/collective-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch the monthly collective invoice of a customer (accounting, admin, owner) */
+        patch: operations["CustomerController_updateCollectiveBilling"];
+        trace?: never;
+    };
     "/api/customers/{id}/lift-legacy-restriction": {
         parameters: {
             query?: never;
@@ -8655,6 +8672,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_charges"];
+        put?: never;
+        post: operations["LoanerBookingsController_addCharges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}/return-correction": {
         parameters: {
             query?: never;
@@ -8696,6 +8729,22 @@ export interface paths {
         };
         get?: never;
         put: operations["LoanerDriverRecordsController_setHold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-charge-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerChargeSettingsController_get"];
+        put: operations["LoanerChargeSettingsController_update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -22426,6 +22475,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -23871,6 +23922,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -23947,6 +24000,14 @@ export interface components {
             credit_limit?: number | null;
             /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
             parts_discount_percent?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateCustomerCollectiveBillingDto: {
+            /** @description Monthly collective invoice for counter sales. */
+            counter_collective_billing: boolean;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -27980,6 +28041,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -31335,6 +31398,7 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            tankLiters: number | null;
             /** Format: date */
             insuranceValidUntil: string | null;
             pickerl: components["schemas"]["LoanerPickerlDto"] | null;
@@ -31553,6 +31617,8 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /** @description Tank size in litres. */
+            tankLiters?: number | null;
             /**
              * Format: date
              * @description Last day of the insurance cover, YYYY-MM-DD.
@@ -31667,6 +31733,15 @@ export interface components {
             plannedDays: number;
             actualDays: number;
             lateDays: number;
+            tankLiters: number | null;
+            /** @description Incl. VAT. */
+            fuelPriceCentsPerLiter: number | null;
+            /** @description Incl. VAT. */
+            fuelFlatFeeCents: number | null;
+            /** @description An account for non-taxable lines is configured. */
+            nonTaxableAccountSet: boolean;
+            /** @description Charge kinds billed as not taxable. */
+            nonTaxableKinds: string[];
             /** @description Incl. VAT. */
             suggestedCents: number;
             fuelOut: number | null;
@@ -31676,6 +31751,15 @@ export interface components {
             orderInvoiced: boolean;
             /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
             splitInvoicingEnabled: boolean;
+        };
+        LoanerChargeInputDto: {
+            /** @enum {string} */
+            kind: "FUEL" | "EXTRA_KM" | "CLEANING" | "TOLL" | "FINE" | "FINE_HANDLING" | "DAMAGE";
+            /** @description Incl. VAT. Omit for FUEL to calculate it from the tank. */
+            amountCents?: number;
+            /** @description Image or PDF data URL; required for FINE. */
+            attachmentDataUrl?: string;
+            attachmentName?: string;
         };
         ReturnLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -31705,6 +31789,31 @@ export interface components {
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
+            /** @description Further costs, each its own line (fuel, fine, toll, ...). */
+            charges?: components["schemas"]["LoanerChargeInputDto"][];
+        };
+        LoanerChargeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "FUEL" | "EXTRA_KM" | "CLEANING" | "TOLL" | "FINE" | "FINE_HANDLING" | "DAMAGE";
+            description: string;
+            /** @description Incl. VAT. */
+            amountCents: number;
+            taxRate: number;
+            /** @enum {string} */
+            state: "ORDER" | "INVOICE" | "WAIVED" | "OPEN";
+            attachmentDataUrl?: string;
+            attachmentName?: string;
+        };
+        LoanerChargeListDto: {
+            data: components["schemas"]["LoanerChargeDto"][];
+        };
+        LoanerChargeListInputDto: {
+            charges: components["schemas"]["LoanerChargeInputDto"][];
+        };
+        LoanerChargeAddedDto: {
+            onOrder: number;
+            open: number;
         };
         CorrectLoanerReturnDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -31755,6 +31864,30 @@ export interface components {
              * @enum {string|null}
              */
             reason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
+        };
+        LoanerChargeTaxTypesDto: {
+            /** @enum {string} */
+            FUEL: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            EXTRA_KM: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            CLEANING: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            TOLL: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            FINE: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            FINE_HANDLING: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            DAMAGE: "STANDARD" | "NON_TAXABLE";
+        };
+        LoanerChargeSettingsDto: {
+            /** @description Incl. VAT. */
+            fuelPriceCentsPerLiter: number | null;
+            /** @description Incl. VAT. */
+            fuelFlatFeeCents: number | null;
+            nonTaxableRevenueGroupId: number | null;
+            taxTypes: components["schemas"]["LoanerChargeTaxTypesDto"];
         };
         LoanerProtocolTermsDto: {
             version: number;
@@ -33449,8 +33582,15 @@ export interface components {
             booking: components["schemas"]["LoanerBookingResponseDto"];
             /** @description Amount incl. VAT; omitted without customer.read. */
             amountCents?: number;
-            /** @enum {string} */
+            /**
+             * @description Bearer of the open days; CUSTOMER once only charges are open.
+             * @enum {string}
+             */
             costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** @description Something can be invoiced to the customer: open charges, or open days the customer bears. */
+            customerBillable: boolean;
+            /** @description Days not borne by the customer, part of amountCents; omitted without customer.read. */
+            houseAmountCents?: number;
         };
         OpenLoanerFeeListDto: {
             data: components["schemas"]["OpenLoanerFeeDto"][];
@@ -38805,6 +38945,7 @@ export interface components {
             isActive: boolean;
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
+            counterCollectiveBillingEnabled: boolean;
             memberCount: number;
             onboarding: components["schemas"]["TenantSetupProgressDto"];
             /** @description An active member holds the OWNER role */
@@ -38858,6 +38999,7 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+            counterCollectiveBillingEnabled?: boolean;
         };
         PlatformTenantHistoryChangeDto: {
             /** @description Changed tenant field (name, slug, isActive, ...) */
@@ -49974,6 +50116,31 @@ export interface operations {
             };
         };
     };
+    CustomerController_updateCollectiveBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerCollectiveBillingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
     CustomerController_liftLegacyRestriction: {
         parameters: {
             query?: never;
@@ -59424,6 +59591,52 @@ export interface operations {
             };
         };
     };
+    LoanerBookingsController_charges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeListDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_addCharges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerChargeListInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeAddedDto"];
+                };
+            };
+        };
+    };
     LoanerBookingsController_correctReturn: {
         parameters: {
             query?: never;
@@ -59493,6 +59706,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerDriverRecordDto"];
+                };
+            };
+        };
+    };
+    LoanerChargeSettingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeSettingsDto"];
+                };
+            };
+        };
+    };
+    LoanerChargeSettingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerChargeSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeSettingsDto"];
                 };
             };
         };

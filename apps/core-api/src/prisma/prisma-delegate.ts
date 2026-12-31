@@ -2,6 +2,7 @@ type PrismaDelegate = {
   findFirst?: (findArgs: {
     where: Record<string, unknown>;
     select?: { id: boolean } | Record<string, unknown>;
+    omit?: Record<string, false>;
   }) => Promise<unknown>;
   findMany?: (
     findArgs:

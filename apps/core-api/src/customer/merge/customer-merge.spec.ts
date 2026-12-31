@@ -184,6 +184,19 @@ describe('customer merge (AUT-2821)', () => {
     ]);
   });
 
+  it('leaves the collective invoice setting of the target alone (AUT-4526)', () => {
+    const source = customer({ id: 's', counter_collective_billing: true });
+    const target = customer({ id: 't', counter_collective_billing: false });
+
+    expect(
+      buildMergedCustomerData(
+        source,
+        target,
+        resolveFieldSources(source, target),
+      ),
+    ).not.toHaveProperty('counter_collective_billing');
+  });
+
   it('keeps the § 24 flag of either record (AUT-644)', () => {
     const flagged = customer({ id: 's', vat_flat_rate_farmer: true });
     const plain = customer({ id: 't', vat_flat_rate_farmer: false });

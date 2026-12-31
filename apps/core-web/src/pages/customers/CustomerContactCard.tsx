@@ -25,6 +25,7 @@ import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSect
 import { CustomerSalutationSection } from './CustomerSalutationSection'
 import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
+import { CustomerCollectiveBillingSection } from '@/components/customers/CustomerCollectiveBillingSection'
 import { AddressIncompleteBadge, NeededForOrdersHint } from './CustomerAddressNeeded'
 import { CustomerBillToField } from './CustomerBillToField'
 import { CustomerContactPerson } from './CustomerContactPerson'
@@ -356,6 +357,14 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             creditLimit={customer.credit_limit}
             partsDiscount={customer.parts_discount_percent}
           />
+          {/* The API sends this value only while the platform flag is on (AUT-4526). */}
+          {customer.counter_collective_billing !== undefined && (
+            <CustomerCollectiveBillingSection
+              key={`collective-billing-${customer.id}`}
+              customerId={customer.id}
+              enabled={customer.counter_collective_billing}
+            />
+          )}
           {customer.type === 'COMPANY' && !readOnly && (
             <CustomerPayerRequirements
               key={customer.id}

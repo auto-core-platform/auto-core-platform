@@ -25,6 +25,8 @@ import {
   LoanerVehicleStatus,
 } from '@prisma/client';
 import { LoanerDamageListInputDto } from './loaner-damage.dto.js';
+import { LoanerChargeInputDto } from './loaner-charge.dto.js';
+import { LOANER_CHARGE_MAX_PER_REQUEST } from '../loaner-charge.rules.js';
 import {
   LoanerDriverResponseDto,
   LoanerHandOverDriverDto,
@@ -321,6 +323,17 @@ export class ReturnLoanerBookingDto extends LoanerDamageListInputDto {
   @Transform(({ value }) => trimIfString(value as unknown))
   @IsString()
   feeReason?: string;
+
+  @ApiPropertyOptional({
+    type: [LoanerChargeInputDto],
+    description: 'Further costs, each its own line (fuel, fine, toll, ...).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(LOANER_CHARGE_MAX_PER_REQUEST)
+  @ValidateNested({ each: true })
+  @Type(() => LoanerChargeInputDto)
+  charges?: LoanerChargeInputDto[];
 }
 
 export class CorrectLoanerReturnDto extends LoanerDamageListInputDto {
@@ -416,6 +429,26 @@ export class LoanerReturnCostPreviewDto {
 
   @ApiProperty()
   lateDays!: number;
+
+  @ApiProperty({ type: Number, nullable: true })
+  tankLiters!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Incl. VAT.' })
+  fuelPriceCentsPerLiter!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Incl. VAT.' })
+  fuelFlatFeeCents!: number | null;
+
+  @ApiProperty({
+    description: 'An account for non-taxable lines is configured.',
+  })
+  nonTaxableAccountSet!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Charge kinds billed as not taxable.',
+  })
+  nonTaxableKinds!: string[];
 
   @ApiProperty({ description: 'Incl. VAT.' })
   suggestedCents!: number;

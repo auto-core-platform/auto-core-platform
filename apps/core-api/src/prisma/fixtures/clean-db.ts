@@ -339,6 +339,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'loaner_vehicle_damages',
     clean: (p) => p.loanerVehicleDamage.deleteMany(),
   },
+  { table: 'loaner_charges', clean: (p) => p.loanerCharge.deleteMany() },
+  {
+    table: 'loaner_charge_settings',
+    clean: (p) => p.loanerChargeSettings.deleteMany(),
+  },
   {
     table: 'loaner_protocol_signatures',
     clean: (p) => p.loanerProtocolSignature.deleteMany(),
