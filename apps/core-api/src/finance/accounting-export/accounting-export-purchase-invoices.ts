@@ -654,9 +654,7 @@ export function buildPurchaseInvoiceCandidate(
         // Only when set, so bills without one keep the hash they were exported with.
         ...(line.cost_type ? { costType: line.cost_type } : {}),
         ...(line.is_rounding ? { rounding: true } : {}),
-        ...(line.vehicle_purchase
-          ? { vehicle: line.vehicle_purchase.id }
-          : {}),
+        ...(line.vehicle_purchase ? { vehicle: line.vehicle_purchase.id } : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),

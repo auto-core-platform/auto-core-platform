@@ -80,16 +80,14 @@ function draftDifferences(invoice: DetailInput) {
         : [],
     ),
   );
-  const goods = findBillDifferences(invoice.lines, items).map(
-    (difference) => ({
-      purchaseOrderItemId: difference.purchaseOrderItemId,
-      vehiclePurchaseId: null,
-      description: difference.description,
-      shortageQuantity: difference.shortageQuantity.toString(),
-      priceExcess: difference.priceExcess.toFixed(2),
-      goodsCanFollow: difference.goodsCanFollow,
-    }),
-  );
+  const goods = findBillDifferences(invoice.lines, items).map((difference) => ({
+    purchaseOrderItemId: difference.purchaseOrderItemId,
+    vehiclePurchaseId: null,
+    description: difference.description,
+    shortageQuantity: difference.shortageQuantity.toString(),
+    priceExcess: difference.priceExcess.toFixed(2),
+    goodsCanFollow: difference.goodsCanFollow,
+  }));
   return [...goods, ...vehicleDifferences(invoice.lines)];
 }
 
