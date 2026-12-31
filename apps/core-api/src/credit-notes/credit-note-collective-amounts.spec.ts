@@ -102,11 +102,11 @@ describe('credit notes of a collective invoice add up to it (AUT-4541)', () => {
       steps: [{ battery: 1 }, 'REST'],
       gross: ['144.00', '232.80'],
     },
-  ])('$name', async ({ lines, steps, gross, country = 'AT' }) => {
+  ])('$name', async ({ lines, steps, gross, country }) => {
     const { snapshot, buckets, grossPerStep } = await creditStepByStep(
       lines,
       steps,
-      country,
+      country ?? 'AT',
     );
 
     for (const { rate, net, tax, gross: total } of snapshot.tax_breakdown) {

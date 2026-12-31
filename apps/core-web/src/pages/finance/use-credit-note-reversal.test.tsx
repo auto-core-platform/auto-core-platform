@@ -136,6 +136,9 @@ describe('useCreditNoteReversal (AUT-2954)', () => {
     fireEvent.click(await openStep())
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog.textContent?.includes(reversal.deliveriesWarning)).toBe(billingError)
+    // The open question outlives the page and would cover the next one.
+    fireEvent.click(within(dialog).getByRole('button', { name: deCommon.actions.cancel }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
   })
 
   it('tells sales who can reverse and offers no button', () => {

@@ -5,8 +5,8 @@ import {
   generateAndDownloadPdfBlob,
 } from '@/lib/async-pdf'
 import { fetchWithAuth } from './client'
-import { refreshAfterCollectiveInvoice } from './collective-invoice'
 import { refreshReceivables } from '@/api/receivables-refresh'
+import { SALES_ORDERS_ROOT } from '@/features/realtime/realtime-query-roots'
 import { invoiceKeys } from './sales'
 import { workshopKeys } from './workshop'
 import { throwHttpError } from '@/lib/error-utils'
@@ -226,7 +226,8 @@ function refreshAfterCreditNoteChange(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: creditNoteKeys.all })
   void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
   refreshReceivables(queryClient)
-  void refreshAfterCollectiveInvoice(queryClient)
+  void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
+  void queryClient.invalidateQueries({ queryKey: SALES_ORDERS_ROOT })
 }
 
 export function useFinalizeCreditNote() {
