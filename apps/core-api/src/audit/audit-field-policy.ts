@@ -86,6 +86,7 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'legacy_restricted_at',
     'payment_terms_days',
     'payment_mode',
+    'counter_collective_billing',
     'credit_limit',
     'parts_discount_percent',
     'erasure_requested_at',
@@ -204,6 +205,8 @@ export const AUDIT_FIELD_ALLOWLIST: Readonly<
     'event',
     'note_changed',
   ],
+  /** AUT-4301: what happened to the file and what a person confirmed; nothing out of the file. */
+  SupplierEInvoiceReceipt: ['event', 'confirmations'],
 };
 
 /** Masks a string value; anything else (an object or array hiding the value) becomes the marker. */

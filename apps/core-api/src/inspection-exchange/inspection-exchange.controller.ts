@@ -8,8 +8,10 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import {
   ApplyInspectionImportResponseDto,
@@ -22,6 +24,7 @@ import { PreviewInspectionImportDto } from './dto/preview-inspection-import.dto.
 import { ApplyInspectionImportDto } from './dto/apply-inspection-import.dto.js';
 
 @ApiTags('vehicles')
+@UseGuards(PermissionGuard)
 @Controller()
 export class InspectionExchangeController {
   constructor(

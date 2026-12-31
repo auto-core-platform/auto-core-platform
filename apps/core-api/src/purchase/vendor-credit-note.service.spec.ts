@@ -9,13 +9,11 @@ function setup(
 ) {
   const withSites = {
     site: {
-      findMany: jest
-        .fn()
-        .mockResolvedValue(
-          authorizedLegalEntityIds.map((legal_entity_id) => ({
-            legal_entity_id,
-          })),
-        ),
+      findMany: jest.fn().mockResolvedValue(
+        authorizedLegalEntityIds.map((legal_entity_id) => ({
+          legal_entity_id,
+        })),
+      ),
     },
     ...prisma,
   };
@@ -28,7 +26,9 @@ function setup(
     {
       listAuthorizedSiteIds: jest
         .fn()
-        .mockResolvedValue(authorizedLegalEntityIds.map((_, i) => `s-${i + 1}`)),
+        .mockResolvedValue(
+          authorizedLegalEntityIds.map((_, i) => `s-${i + 1}`),
+        ),
     } as never,
     {} as never,
   );

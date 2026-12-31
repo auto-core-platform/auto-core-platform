@@ -8,6 +8,7 @@ import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
+import { normalizeApiError } from '@/api/api-error'
 import { useAccess } from '@/access/use-access'
 import { useMySites, type MeSite } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -41,12 +42,18 @@ import { tyreOutboundWarning } from '@/features/tyre-storage/tyre-outbound-warni
 import { TyreSetEventLine } from '@/features/tyre-storage/TyreSetEventLine'
 import { TyreSetEinlagernFlow } from '@/features/tyre-storage/TyreSetEinlagernFlow'
 import { TyreSetFeeAction } from '@/features/tyre-storage/TyreSetFeeAction'
+import { TyreSetDetailLoadError } from '@/features/tyre-storage/TyreSetDetailLoadError'
+import { TyreSetNotFound } from '@/features/tyre-storage/TyreSetNotFound'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetRecordedData } from '@/features/tyre-storage/TyreSetRecordedData'
+import { TyreSetSpecNotices } from '@/features/tyre-storage/TyreSetSpecNotices'
+import { TyreSetStagingNote } from '@/features/tyre-storage/TyreSetStagingNote'
 import { TyreReceiptActions } from '@/features/tyre-storage/receipt/TyreReceiptActions'
 import { TyreReceiptCard } from '@/features/tyre-storage/receipt/TyreReceiptCard'
 import { showsTimelineReceiptActions } from '@/features/tyre-storage/receipt/tyre-receipt-events'
 import { useTyreReceiptPage, type TyreReceiptPage } from '@/features/tyre-storage/receipt/use-tyre-receipt-page'
+import { TyreReplacementCard } from '@/features/tyre-storage/TyreReplacementCard'
+import { useCustomerInformedContext } from '@/features/tyre-storage/use-customer-informed'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
@@ -128,13 +135,17 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
   const [editAction, printTagAction, checkInAction, checkOutAction, moveAction, disposeAction] =
     detailActions
 
+  const { markInformed } = useCustomerInformedContext()
+  const navigate = useNavigate()
   const detailContext: TyreSetDetailActionContext = useMemo(
     () => ({
+      markInformed,
+      navigate,
       openEdit: () => setEditOpen(true),
       printTag: () => window.print(),
       openAction: (kind) => setAction(kind),
     }),
-    [setAction, setEditOpen],
+    [markInformed, navigate, setAction, setEditOpen],
   )
 
   usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, access, tyreSet.label)
@@ -153,6 +164,7 @@ function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: 
             {tyreSet.number}
           </p>
           <TyreSetLinkedRecords tyreSet={tyreSet} />
+          <TyreSetSpecNotices tyreSet={tyreSet} />
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge status={tyreSet.status} label={formatTyreSetStatusLabel(tyreSet.status)} />
             <StatusBadge status={tyreSet.season} />
@@ -276,6 +288,7 @@ function TyreSetStorageDetails({ tyreSet, receipt }: { tyreSet: TyreSet; receipt
           <CardTitle>{t('tyreStorage.detail.storageTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
+          <TyreSetStagingNote tyreSet={tyreSet} />
           {showsStorage ? (
             <>
               <p>{field('tyreStorage.detail.bin', tyreSet.binLabel)}</p>
@@ -433,24 +446,10 @@ function TyreSetDetailLoading() {
   return <DetailSkeleton label={t('tyreStorage.detail.loading')} />
 }
 
-function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation(['errors', 'common'])
-  return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        onRetry()
-      }}
-    >
-      <p role="alert" className="text-sm text-destructive">
-        {t('errors:generic.unexpected')}
-      </p>
-      <Button type="submit" variant="outline">
-        {t('common:actions.retry')}
-      </Button>
-    </form>
-  )
+/** A missing set is final (AUT-4189); every other failure can be tried again. */
+function TyreSetDetailFailure({ id, error, onRetry }: { id: string | undefined; error: unknown; onRetry: () => void }) {
+  if (id && normalizeApiError(error)?.status === 404) return <TyreSetNotFound id={id} />
+  return <TyreSetDetailLoadError onRetry={onRetry} />
 }
 
 type TyreSetDetailViewProps = {
@@ -495,6 +494,7 @@ function TyreSetDetailView({
       />
 
       <div className="flex flex-col gap-6">
+        <TyreReplacementCard tyreSet={tyreSet} />
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <LatestTyreReport tyreSet={tyreSet} />
         </LazyNamespaceContentGate>
@@ -528,7 +528,7 @@ export default function TyreSetDetailPage() {
   const { status: inventoryLocaleStatus, retry: retryInventoryLocale } =
     useLazyNamespaceBundleReady(['inventory'])
   const { id } = useParams<{ id: string }>()
-  const { data: tyreSet, isLoading, isError, refetch } = useTyreSet(id)
+  const { data: tyreSet, isLoading, isError, error, refetch } = useTyreSet(id)
   const [action, setAction] = useState<ActionKind | null>(null)
   const [editOpen, setEditOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
@@ -558,7 +558,7 @@ export default function TyreSetDetailPage() {
     return <LocaleBundleLoadFailed onRetry={retryInventoryLocale} />
   }
   if (isLoading) return <TyreSetDetailLoading />
-  if (isError || !tyreSet) return <TyreSetDetailLoadError onRetry={() => void refetch()} />
+  if (isError || !tyreSet) return <TyreSetDetailFailure id={id} error={error} onRetry={() => void refetch()} />
 
   return (
     <TyreSetDetailView

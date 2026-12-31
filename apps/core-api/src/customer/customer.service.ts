@@ -1,3 +1,4 @@
+import { isCollectiveBillingEnabled } from './collective-billing.flag.js';
 import { assertNotWalkInCustomer } from './walk-in-customer.js';
 import { lookupCustomerDuplicates } from './customer-duplicate-lookup.js';
 import type { CustomerDuplicateCheckQueryDto } from './dto/customer-duplicate-check.dto.js';
@@ -5,6 +6,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import {
@@ -65,6 +67,7 @@ import {
   withoutUnpermittedPaymentTerms,
 } from './customer-payment-terms.access.js';
 import type { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
+import type { UpdateCustomerCollectiveBillingDto } from './dto/update-customer-collective-billing.dto.js';
 import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
@@ -631,6 +634,10 @@ export class CustomerService {
       page: options?.historyPage,
       limit: options?.historyLimit,
     });
+    const collectiveBilling = await isCollectiveBillingEnabled(
+      this.prisma,
+      tenantId,
+    );
 
     const [
       customer,
@@ -646,6 +653,8 @@ export class CustomerService {
           authorizedSiteIds,
           tenantId,
         ),
+        // AUT-4526: while the flag is off, the answer does not have the key.
+        omit: { counter_collective_billing: !collectiveBilling },
       }),
       this.prisma.workshopOrder.count({
         where: {
@@ -789,6 +798,32 @@ export class CustomerService {
     return this.maskCustomerCustomFields(updated);
   }
 
+  /** AUT-4526: writes only this setting. While the platform flag is off the route does not exist. */
+  async updateCollectiveBilling(
+    id: string,
+    dto: UpdateCustomerCollectiveBillingDto,
+  ) {
+    const tenantId = await this.tenantContext.getTenantId();
+    if (!(await isCollectiveBillingEnabled(this.prisma, tenantId))) {
+      throw new NotFoundException();
+    }
+    const existing = await this.prisma.customer.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { is_walk_in: true },
+    });
+    if (!existing) {
+      throw customerNotFound();
+    }
+    assertNotWalkInCustomer(existing);
+    const updated = await this.writeLocked(id, tenantId, {
+      expected: dto.expected_values,
+      buildData: () => ({
+        counter_collective_billing: dto.counter_collective_billing,
+      }),
+    });
+    return this.maskCustomerCustomFields(updated);
+  }
+
   /**
    * Lock, check and write in one transaction: merged custom_fields lose no parallel write, a field somebody else
    * changed since the editor saw it refuses the save (AUT-4447), and the old values go to the history.
@@ -819,7 +854,7 @@ export class CustomerService {
       }
       const stored = await tx.customer.findFirst({
         where: { id, tenant_id: tenantId },
-        omit: { field_history: false },
+        omit: { field_history: false, counter_collective_billing: false },
       });
       if (!stored) {
         throw customerNotFound();
@@ -835,6 +870,10 @@ export class CustomerService {
       return tx.customer.update({
         where: { id },
         data: { ...data, ...customerHistoryWrite(stored, data) },
+        // AUT-4526: only the write of this setting returns it.
+        ...('counter_collective_billing' in data && {
+          omit: { counter_collective_billing: false },
+        }),
       });
     });
   }

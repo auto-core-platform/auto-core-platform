@@ -37,18 +37,21 @@ export class DunningProposalService {
     private readonly tenantContext: TenantContextService,
   ) {}
 
-  /** Read-only: computes the proposal for one legal entity on the Vienna reference day. Writes nothing. */
+  /**
+   * Read-only: computes the proposal for one legal entity on the Vienna reference day, limited to the caller's sites
+   * like the open items. Writes nothing.
+   */
   async propose(
     query: DunningProposalQueryDto,
     now: Date = new Date(),
   ): Promise<DunningProposalDto> {
     const tenantId = await this.tenantContext.getTenantId();
-    const scope = await loadMemberSiteScope(
+    const { siteIds, legalEntityIds } = await loadMemberSiteScope(
       this.prisma,
       this.tenantContext,
       tenantId,
     );
-    if (!scope.legalEntityIds.includes(query.legalEntityId)) {
+    if (!legalEntityIds.includes(query.legalEntityId)) {
       throw new NotFoundException();
     }
     const legalEntity = await this.prisma.legalEntity.findFirst({
@@ -67,7 +70,7 @@ export class DunningProposalService {
       tenantId,
       legalEntityId: legalEntity.id,
       today,
-      siteIds: scope.siteIds,
+      siteIds,
     });
     const { positions, missing } = evaluateInvoices(rows, ctx);
     const excludedInvoices = new Set(query.excludeInvoiceIds ?? []);
@@ -84,12 +87,7 @@ export class DunningProposalService {
     const customerIds = notices.map((notice) => notice.customerId);
     const [labels, credit] = await Promise.all([
       loadCustomerLabels(this.prisma, tenantId, customerIds),
-      this.customersWithCredit(
-        tenantId,
-        customerIds,
-        legalEntity.id,
-        scope.siteIds,
-      ),
+      this.customersWithCredit(tenantId, siteIds, customerIds, legalEntity.id),
     ]);
     return {
       ...base,
@@ -176,9 +174,9 @@ export class DunningProposalService {
   /** Hint only: customers with an overpayment (negative signed balance); never offset. */
   private async customersWithCredit(
     tenantId: string,
+    siteIds: readonly string[],
     customerIds: readonly string[],
     legalEntityId: string,
-    siteIds: readonly string[],
   ): Promise<Set<string>> {
     if (customerIds.length === 0) return new Set();
     const invoices = await this.prisma.invoice.findMany({

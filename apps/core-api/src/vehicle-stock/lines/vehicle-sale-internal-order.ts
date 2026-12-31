@@ -9,6 +9,7 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { executeReleaseReservation } from '../../parts-requisition/parts-requisition-lifecycle.helpers.js';
+import { lockWorkshopTasks } from '../../purchase/purchase-lock.helpers.js';
 import type { AtpService } from '../../inventory/atp.service.js';
 import type { LedgerService } from '../../inventory/ledger.service.js';
 import {
@@ -20,6 +21,8 @@ import {
   lockWorkshopRows,
   type LockWorkshopRowsParams,
 } from '../../workshop/workshop-task.helpers.js';
+
+import { SALE_STATE_CHANGED_MESSAGE } from '../vehicle-sale.guards.js';
 
 export const VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED =
   'VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED';
@@ -105,10 +108,36 @@ export function lineInInternalOrder(): UnprocessableEntityException {
   });
 }
 
+/**
+ * Locks the tasks of the sale's positions on an open internal order and returns their ids. Billing and goods receipts
+ * lock tasks before the site: a change that takes positions off the order calls this before its site lock.
+ */
+export async function lockInternalOrderTasks(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  saleId: string,
+): Promise<string[]> {
+  const lines = await tx.vehicleSaleLine.findMany({
+    where: {
+      tenant_id: tenantId,
+      vehicle_sale_id: saleId,
+      workshop_task_line_item_id: { not: null },
+    },
+    include: INTERNAL_ORDER_LINK_INCLUDE,
+  });
+  const taskIds = lines.flatMap(({ workshop_task_line_item: link }) =>
+    link && internalOrderOf(link)?.open ? [link.workshop_task_id] : [],
+  );
+  await lockWorkshopTasks(tx, tenantId, taskIds);
+  return taskIds;
+}
+
 export type InternalOrderRemoval = {
   tx: Prisma.TransactionClient;
   tenantId: string;
   siteId: string;
+  /** From `lockInternalOrderTasks`. */
+  lockedTaskIds: readonly string[];
   atp: AtpService;
   ledger: LedgerService;
 };
@@ -125,6 +154,13 @@ export async function removeFromInternalOrder(
   for (const link of links) {
     if (!link || !internalOrderOf(link)?.open) continue;
     const taskId = link.workshop_task_id;
+    // Put on the order while this waited. Locking its task now would be the wrong order.
+    if (!ctx.lockedTaskIds.includes(taskId)) {
+      throw new ConflictException({
+        code: 'VEHICLE_SALE_STATE_CHANGED',
+        message: SALE_STATE_CHANGED_MESSAGE,
+      });
+    }
     const lock = (
       tableName: LockWorkshopRowsParams['tableName'],
       ids: string[],

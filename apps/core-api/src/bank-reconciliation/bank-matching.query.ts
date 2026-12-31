@@ -85,7 +85,9 @@ export async function loadBankTransaction(
     where: {
       tenant_id: tenantId,
       id,
-      ...(legalEntityIds ? { legal_entity_id: { in: [...legalEntityIds] } } : {}),
+      ...(legalEntityIds
+        ? { legal_entity_id: { in: [...legalEntityIds] } }
+        : {}),
     },
   });
   if (!transfer) throw new NotFoundException();

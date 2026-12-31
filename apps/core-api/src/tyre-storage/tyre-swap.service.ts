@@ -11,6 +11,7 @@ import {
   type TyreSetCreateIdempotency,
 } from './tyre-set-idempotency.js';
 import { assertTyreStorageWrite } from './tyre-storage-access.js';
+import { lockStorageFeeTasks } from './tyre-storage-fee.helpers.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 type SwapScope = { tenantId: string; siteId: string; userId: string | null };
@@ -57,6 +58,8 @@ export class TyreSwapService {
   ): Promise<string> {
     const { workshopOrderId, odometer, locationId, binLabel, rimType } = dto;
     const { note, wheels, weightClass, billStorageFee } = dto;
+    const { confirmOccupiedBin } = dto;
+    const { confirmSeasonMismatch } = dto;
     const checkOut = await this.tyreStorage.planLocationEvent(
       dto.outgoingId,
       'CHECK_OUT',
@@ -79,11 +82,19 @@ export class TyreSwapService {
         wheels,
         weightClass,
         billStorageFee,
+        confirmOccupiedBin,
+        confirmSeasonMismatch,
       },
       scope,
       idempotency,
     );
     return this.prisma.$transaction(async (tx) => {
+      // The check-out already takes a lock on the order row, the fee follows with the second step.
+      await lockStorageFeeTasks(
+        tx,
+        scope.tenantId,
+        billStorageFee ? { orderId: workshopOrderId } : undefined,
+      );
       await checkOut(tx);
       return storeRemoved(tx);
     });
@@ -101,6 +112,8 @@ export class TyreSwapService {
       | 'wheels'
       | 'weightClass'
       | 'billStorageFee'
+      | 'confirmOccupiedBin'
+      | 'confirmSeasonMismatch'
     >,
     scope: SwapScope,
     idempotency: TyreSetCreateIdempotency | null,
@@ -243,6 +256,8 @@ function swapIdempotency(
     ...dto,
     confirmOtherSet: undefined,
     confirmOtherOwner: undefined,
+    confirmOccupiedBin: undefined,
+    confirmSeasonMismatch: undefined,
   };
   return key && userId
     ? { key, hash: hashTyreSetCreateRequest(request, userId, siteId) }

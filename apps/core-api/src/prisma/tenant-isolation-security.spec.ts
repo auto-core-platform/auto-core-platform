@@ -23,7 +23,14 @@ function call(
   args: unknown,
   query = jest.fn(async (a: Record<string, unknown>) => a),
 ) {
-  return applyTenantIsolation.call(undefined, undefined, model, operation, args, query);
+  return applyTenantIsolation.call(
+    undefined,
+    undefined,
+    model,
+    operation,
+    args,
+    query,
+  );
 }
 
 describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', () => {
@@ -58,7 +65,10 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
           'Customer',
           'delete',
           {
-            where: { id: 'foreign-cust', tenant: { tenant_id: OTHER_TENANT_ID } },
+            where: {
+              id: 'foreign-cust',
+              tenant: { tenant_id: OTHER_TENANT_ID },
+            },
           },
           query,
         ),
@@ -247,7 +257,12 @@ describe('tenant-isolation.extension security regressions (S1, S2, S19, S20)', (
 
     it('allows GLOBAL_MODEL scalar reads outside tenant context (prisma-warmup)', async () => {
       const query = jest.fn(async () => ({ id: TENANT_ID }));
-      const result = await call('Tenant', 'findFirst', { select: { id: true } }, query);
+      const result = await call(
+        'Tenant',
+        'findFirst',
+        { select: { id: true } },
+        query,
+      );
       expect(result).toEqual({ id: TENANT_ID });
     });
   });

@@ -426,3 +426,43 @@ describe('TyreMeasurementForm retry after a server error', () => {
     expect(onSave.mock.calls[1][0].wheels[0].dot).toBe('1220')
   })
 })
+
+describe('TyreMeasurementForm season mismatch (AUT-4181)', () => {
+  const record = {
+    ...measurement,
+    wheels: measurement.wheels.map((wheel) => ({ ...wheel, season: wheel.position === 'RL' ? 'SUMMER' as const : 'WINTER' as const })),
+  }
+  const seasons = (onSave: ReturnType<typeof vi.fn>) =>
+    onSave.mock.calls[0][0].wheels.map((wheel: { season: string }) => wheel.season)
+
+  async function saveAndWaitForQuestion() {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm season="WINTER" seasonRecord={record} onSave={onSave} />)
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Hinten links: Sommerreifen')
+    expect(onSave).not.toHaveBeenCalled()
+    return onSave
+  }
+
+  it('keeps the wheel season on request', async () => {
+    const onSave = await saveAndWaitForQuestion()
+    fireEvent.click(screen.getByRole('button', { name: 'Rad-Saison behalten' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(seasons(onSave)).toEqual(['WINTER', 'WINTER', 'SUMMER', 'WINTER'])
+  })
+
+  it('stores the set season on request', async () => {
+    const onSave = await saveAndWaitForQuestion()
+    fireEvent.click(screen.getByRole('button', { name: 'Als Winterreifen speichern' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(seasons(onSave)).toEqual(['WINTER', 'WINTER', 'WINTER', 'WINTER'])
+  })
+
+  it('saves nothing on cancel', async () => {
+    const onSave = await saveAndWaitForQuestion()
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(onSave).not.toHaveBeenCalled()
+  })
+})

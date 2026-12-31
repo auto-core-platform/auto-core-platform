@@ -26,6 +26,7 @@ import {
     AlertDialogTitle
 } from "@/components/ui/alert-dialog"
 import { AccountingExportSettingsPanel } from "@/components/settings/accounting-export-settings-panel"
+import { LoanerChargeSettingsCard } from '@/components/settings/loaner-charge-settings-card'
 import { DefaultRevenueGroupsSettings } from '@/components/settings/default-revenue-groups-settings'
 import { CustomerPaymentDefaultSettings } from '@/components/settings/customer-payment-default-settings'
 import { DunningSettingsCard } from '@/components/settings/dunning-settings'
@@ -401,10 +402,15 @@ export function FinanceSettingsTab({
                 {canEdit ? <SplitInvoicingSettings /> : null}
                 <WarrantyBrandSettings canEdit={canEdit} />
                 {canEdit ? <EstimateOverrunSettings /> : null}
-                {canEdit ? <FinanceThresholdSettings /> : null}
-                {canEdit ? <DefaultRevenueGroupsSettings /> : null}
-                {canEdit ? <InventoryCountFourEyesSettings /> : null}
-                {canEdit ? <CustomerPaymentDefaultSettings /> : null}
+                {canEdit ? (
+                    <>
+                        <FinanceThresholdSettings />
+                        <DefaultRevenueGroupsSettings />
+                        <LoanerChargeSettingsCard />
+                        <InventoryCountFourEyesSettings />
+                        <CustomerPaymentDefaultSettings />
+                    </>
+                ) : null}
                 <DunningSettingsCard canEdit={canEdit} />
             </TabsContent>
             {canManageExports ? (

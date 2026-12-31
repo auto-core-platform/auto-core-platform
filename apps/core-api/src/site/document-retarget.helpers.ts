@@ -120,8 +120,13 @@ export async function lockLegalEntityAndAssertActive(
 }
 
 /**
- * `FOR NO KEY UPDATE` still queues behind every other site lock, but lets foreign key checks through. A holder
- * that goes on to lock stock needs that: a booking holding the stock re-checks its site key (AUT-3363).
+ * `FOR NO KEY UPDATE` still queues behind every other site lock and the deactivation of the site, but lets foreign key
+ * checks through. Two kinds of holder need that:
+ * - One that goes on to lock stock: a booking holding the stock re-checks its site key (AUT-3363).
+ * - One that goes on to take a document number or the period lock: both lock `finance_settings`, and whoever holds that
+ *   row then inserts a document whose site key is checked.
+ *
+ * `FOR UPDATE` stays the default: it also waits for uncommitted rows of the site that were written without a site lock.
  */
 export type SiteLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
 
@@ -168,4 +173,19 @@ export async function lockSitesAndAssertActive(
   if (inactive) {
     throw new UnprocessableEntityException('Target site is inactive');
   }
+}
+
+/**
+ * The site step of the ADR-0023 lock order: legal entity, site, finance settings, source, invoice. Everything that
+ * issues, credits or settles takes it before `lockFinanceSettings`.
+ *
+ * `FOR NO KEY UPDATE`: number allocation holds the finance settings while its insert checks the site key. With
+ * `FOR UPDATE` that check would wait for a holder that itself waits for the finance settings.
+ */
+export async function lockSitesBeforeFinanceSettings(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteIds: string[],
+): Promise<void> {
+  await lockSitesAndAssertActive(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
 }

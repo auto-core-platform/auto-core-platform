@@ -9,8 +9,10 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { ActivateInspectionCatalogueDto } from './dto/activate-inspection-catalogue.dto.js';
 import { PreviewInspectionCatalogueDto } from './dto/preview-inspection-catalogue.dto.js';
@@ -25,6 +27,7 @@ import {
 import { InspectionCatalogService } from './inspection-catalog.service.js';
 
 @ApiTags('workshop')
+@UseGuards(PermissionGuard)
 @Controller()
 export class InspectionCatalogController {
   constructor(

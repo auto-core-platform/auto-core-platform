@@ -69,7 +69,13 @@ describe('Public API keys (e2e, AUT-411)', () => {
 
     adminA = `Bearer ${createTestAuthToken(authService, tenantA, { role: 'ADMIN' })}`;
     const siteA = await resolveTestMainSiteId(prisma, tenantA.tenantId);
-    ownerA = await createSiteMemberBearer(prisma, authService, tenantA, 'OWNER', siteA);
+    ownerA = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantA,
+      'OWNER',
+      siteA,
+    );
     techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
     salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
 
@@ -90,8 +96,14 @@ describe('Public API keys (e2e, AUT-411)', () => {
     });
   });
 
-  async function createCustomer(tenantId: string, firstName: string): Promise<string> {
-    const customer = await createTenantAwarePrisma(prisma, tenantId).customer.create({
+  async function createCustomer(
+    tenantId: string,
+    firstName: string,
+  ): Promise<string> {
+    const customer = await createTenantAwarePrisma(
+      prisma,
+      tenantId,
+    ).customer.create({
       data: {
         tenant_id: tenantId,
         type: 'PRIVATE',
@@ -123,7 +135,10 @@ describe('Public API keys (e2e, AUT-411)', () => {
 
   /** The list entry of one key, as the owner sees it. */
   async function listedKey(id: string): Promise<unknown> {
-    const res = await request(app.getHttpServer()).get('/tenant-api-keys').set('Authorization', ownerA).expect(200);
+    const res = await request(app.getHttpServer())
+      .get('/tenant-api-keys')
+      .set('Authorization', ownerA)
+      .expect(200);
     return res.body.data.find((row: { id: string }) => row.id === id);
   }
 
@@ -149,7 +164,10 @@ describe('Public API keys (e2e, AUT-411)', () => {
         where: { id: created.body.id },
       });
       await tenantAPrisma.tenantMember.updateMany({
-        where: { tenant_id: tenantA.tenantId, user_id: stored.created_by_user_id! },
+        where: {
+          tenant_id: tenantA.tenantId,
+          user_id: stored.created_by_user_id!,
+        },
         data: { is_active: false },
       });
 
@@ -174,7 +192,9 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .set('Authorization', ownerA)
         .expect(200);
 
-      const listed = res.body.data.find((row: { id: string }) => row.id === key.id);
+      const listed = res.body.data.find(
+        (row: { id: string }) => row.id === key.id,
+      );
       expect(listed).toEqual(
         expect.objectContaining({
           name: 'Listed key',
@@ -196,7 +216,9 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .get(`/tenant-api-keys`)
         .set('Authorization', adminA)
         .expect(200);
-      const listed = res.body.data.find((row: { id: string }) => row.id === key.id);
+      const listed = res.body.data.find(
+        (row: { id: string }) => row.id === key.id,
+      );
       expect(listed).toBeDefined();
       expect(listed.token).toBeUndefined();
     });
@@ -204,13 +226,17 @@ describe('Public API keys (e2e, AUT-411)', () => {
     it('stores only the keyed digest and display prefix, never the secret', async () => {
       const key = await createKey();
 
-      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
 
       expect(JSON.stringify(row)).not.toContain(key.secret);
       expect(row.key_prefix).toBe(`acp_live_${key.id.slice(0, 8)}`);
       const pepper = resolveApiKeyPepper();
       expect(pepper).toBeDefined();
-      expect(row.secret_hash).toBe(await hashApiKeySecret(key.id, key.secret, pepper as Buffer));
+      expect(row.secret_hash).toBe(
+        await hashApiKeySecret(key.id, key.secret, pepper as Buffer),
+      );
       expect(row.tenant_id).toBe(tenantA.tenantId);
     });
 
@@ -218,7 +244,11 @@ describe('Public API keys (e2e, AUT-411)', () => {
       const key = await createKey();
 
       const entries = await tenantAPrisma.auditLog.findMany({
-        where: { tenant_id: tenantA.tenantId, entity_type: 'TenantApiKey', entity_id: key.id },
+        where: {
+          tenant_id: tenantA.tenantId,
+          entity_type: 'TenantApiKey',
+          entity_id: key.id,
+        },
       });
 
       expect(entries).toHaveLength(1);
@@ -232,32 +262,41 @@ describe('Public API keys (e2e, AUT-411)', () => {
     it.each([
       ['TECH', () => techA],
       ['SALES', () => salesA],
-    ])('answers %s with 403 on list, create and revoke', async (_role, bearer) => {
-      const key = await createKey(['stock:read'], 'Guarded key');
+    ])(
+      'answers %s with 403 on list, create and revoke',
+      async (_role, bearer) => {
+        const key = await createKey(['stock:read'], 'Guarded key');
 
-      await request(app.getHttpServer())
-        .get('/tenant-api-keys')
-        .set('Authorization', bearer())
-        .expect(403);
-      await request(app.getHttpServer())
-        .post('/tenant-api-keys')
-        .set('Authorization', bearer())
-        .send({ name: 'Nope', scopes: ['stock:read'] })
-        .expect(403);
-      await request(app.getHttpServer())
-        .post(`/tenant-api-keys/${key.id}/revoke`)
-        .set('Authorization', bearer())
-        .expect(403);
+        await request(app.getHttpServer())
+          .get('/tenant-api-keys')
+          .set('Authorization', bearer())
+          .expect(403);
+        await request(app.getHttpServer())
+          .post('/tenant-api-keys')
+          .set('Authorization', bearer())
+          .send({ name: 'Nope', scopes: ['stock:read'] })
+          .expect(403);
+        await request(app.getHttpServer())
+          .post(`/tenant-api-keys/${key.id}/revoke`)
+          .set('Authorization', bearer())
+          .expect(403);
 
-      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
-      expect(row.revoked_at).toBeNull();
-    });
+        const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+          where: { id: key.id },
+        });
+        expect(row.revoked_at).toBeNull();
+      },
+    );
 
     it('rejects an expiry date that is not in the future', async () => {
       await request(app.getHttpServer())
         .post('/tenant-api-keys')
         .set('Authorization', adminA)
-        .send({ name: 'Past', scopes: ['stock:read'], expiresAt: '2020-01-01T00:00:00.000Z' })
+        .send({
+          name: 'Past',
+          scopes: ['stock:read'],
+          expiresAt: '2020-01-01T00:00:00.000Z',
+        })
         .expect(400);
     });
 
@@ -273,10 +312,15 @@ describe('Public API keys (e2e, AUT-411)', () => {
       expect(res.body.token).toMatch(/^acp_live_[0-9a-f-]{36}_[0-9a-f]{64}$/);
       expect(res.body.id).not.toBe(key.id);
       expect(res.body).toEqual(
-        expect.objectContaining({ name: 'Renewable', scopes: ['customers:read'] }),
+        expect.objectContaining({
+          name: 'Renewable',
+          scopes: ['customers:read'],
+        }),
       );
 
-      const old = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const old = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
       const graceMs = (old.expires_at?.getTime() ?? 0) - Date.now();
       expect(graceMs).toBeGreaterThan(6 * 24 * 60 * 60 * 1000);
       expect(graceMs).toBeLessThanOrEqual(7 * 24 * 60 * 60 * 1000);
@@ -290,15 +334,24 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .expect(200);
 
       const entries = await tenantAPrisma.auditLog.findMany({
-        where: { tenant_id: tenantA.tenantId, entity_type: 'TenantApiKey', entity_id: key.id },
+        where: {
+          tenant_id: tenantA.tenantId,
+          entity_type: 'TenantApiKey',
+          entity_id: key.id,
+        },
       });
-      expect(entries.map((entry) => entry.action).sort()).toEqual(['CREATE', 'UPDATE']);
+      expect(entries.map((entry) => entry.action).sort()).toEqual([
+        'CREATE',
+        'UPDATE',
+      ]);
 
       const list = await request(app.getHttpServer())
         .get('/tenant-api-keys')
         .set('Authorization', adminA)
         .expect(200);
-      const replaced = list.body.data.find((row: { id: string }) => row.id === key.id);
+      const replaced = list.body.data.find(
+        (row: { id: string }) => row.id === key.id,
+      );
       expect(replaced.replacedByKeyId).toBe(res.body.id);
 
       await request(app.getHttpServer())
@@ -313,7 +366,9 @@ describe('Public API keys (e2e, AUT-411)', () => {
       ['SALES', () => salesA],
     ])('answers %s with 403 on renew', async (_role, bearer) => {
       const key = await createKey(['stock:read'], 'Renew guarded');
-      const before = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const before = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
 
       await request(app.getHttpServer())
         .post(`/tenant-api-keys/${key.id}/renew`)
@@ -321,7 +376,9 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .send({ gracePeriodDays: 7 })
         .expect(403);
 
-      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
       expect(row.expires_at).toEqual(before.expires_at);
     });
 
@@ -349,7 +406,9 @@ describe('Public API keys (e2e, AUT-411)', () => {
         .set('Authorization', adminA)
         .expect(404);
 
-      const row = await tenantBPrisma.tenantApiKey.findFirstOrThrow({ where: { id: bKey.id } });
+      const row = await tenantBPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: bKey.id },
+      });
       expect(row.revoked_at).toBeNull();
     });
   });
@@ -543,10 +602,16 @@ describe('Public API keys (e2e, AUT-411)', () => {
       '/public/v1/stock',
       '/PUBLIC/V1/invoices',
       '/Public/v1/customers',
-    ])('refuses an ADMIN session on GET %s with PUBLIC_API_KEY_REQUIRED', async (path) => {
-      const res = await request(app.getHttpServer()).get(path).set('Authorization', adminA).expect(403);
-      expect(res.body.code).toBe('PUBLIC_API_KEY_REQUIRED');
-    });
+    ])(
+      'refuses an ADMIN session on GET %s with PUBLIC_API_KEY_REQUIRED',
+      async (path) => {
+        const res = await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', adminA)
+          .expect(403);
+        expect(res.body.code).toBe('PUBLIC_API_KEY_REQUIRED');
+      },
+    );
 
     it('refuses an ADMIN session on POST /public/v1/appointments', async () => {
       const res = await request(app.getHttpServer())
@@ -558,7 +623,10 @@ describe('Public API keys (e2e, AUT-411)', () => {
     });
 
     it('keeps a session working on an internal route', async () => {
-      await request(app.getHttpServer()).get('/tenant-api-keys').set('Authorization', adminA).expect(200);
+      await request(app.getHttpServer())
+        .get('/tenant-api-keys')
+        .set('Authorization', adminA)
+        .expect(200);
     });
   });
 
@@ -568,15 +636,28 @@ describe('Public API keys (e2e, AUT-411)', () => {
       ['/public/v1/invoices', 'invoices:read'],
       ['/public/v1/workshop-orders', 'workshop-orders:read'],
       ['/public/v1/stock', 'stock:read'],
-    ])('serves %s with its scope and answers 403 without it', async (path, scope) => {
-      const withScope = await createKey([scope]);
-      const res = await request(app.getHttpServer()).get(path).set('Authorization', apiKey(withScope)).expect(200);
-      expect(res.body.meta).toEqual(expect.objectContaining({ page: 1, pageSize: 25 }));
+    ])(
+      'serves %s with its scope and answers 403 without it',
+      async (path, scope) => {
+        const withScope = await createKey([scope]);
+        const res = await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', apiKey(withScope))
+          .expect(200);
+        expect(res.body.meta).toEqual(
+          expect.objectContaining({ page: 1, pageSize: 25 }),
+        );
 
-      const otherScopes = ALL_SCOPES.filter((candidate) => candidate !== scope);
-      const withoutScope = await createKey(otherScopes);
-      await request(app.getHttpServer()).get(path).set('Authorization', apiKey(withoutScope)).expect(403);
-    });
+        const otherScopes = ALL_SCOPES.filter(
+          (candidate) => candidate !== scope,
+        );
+        const withoutScope = await createKey(otherScopes);
+        await request(app.getHttpServer())
+          .get(path)
+          .set('Authorization', apiKey(withoutScope))
+          .expect(403);
+      },
+    );
   });
 
   describe('per-key rate limit', () => {
@@ -587,8 +668,14 @@ describe('Public API keys (e2e, AUT-411)', () => {
       });
       const key = await createKey(['customers:read'], 'Budget key');
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
       const limited = await request(app.getHttpServer())
         .get(CUSTOMERS_PATH)
         .set('Authorization', apiKey(key))
@@ -608,9 +695,18 @@ describe('Public API keys (e2e, AUT-411)', () => {
       const first = await createKey(['customers:read'], 'First');
       const second = await createKey(['customers:read'], 'Second');
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(first)).expect(200);
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(first)).expect(429);
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(second)).expect(200);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(first))
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(first))
+        .expect(429);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(second))
+        .expect(200);
     });
   });
 
@@ -618,8 +714,14 @@ describe('Public API keys (e2e, AUT-411)', () => {
     it('writes one agent-action row per request, carrying the key id and the route', async () => {
       const key = await createKey(['customers:read']);
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
-      await request(app.getHttpServer()).get(`${CUSTOMERS_PATH}/${customerB}`).set('Authorization', apiKey(key)).expect(404);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+      await request(app.getHttpServer())
+        .get(`${CUSTOMERS_PATH}/${customerB}`)
+        .set('Authorization', apiKey(key))
+        .expect(404);
 
       const rows = await tenantAPrisma.agentActionLog.findMany({
         where: { tenant_id: tenantA.tenantId, api_key_id: key.id },
@@ -639,7 +741,10 @@ describe('Public API keys (e2e, AUT-411)', () => {
         expect.objectContaining({ method: 'GET', route: CUSTOMERS_PATH }),
       );
       expect(rows[1]?.input_summary_json).toEqual(
-        expect.objectContaining({ method: 'GET', route: `${CUSTOMERS_PATH}/:id` }),
+        expect.objectContaining({
+          method: 'GET',
+          route: `${CUSTOMERS_PATH}/:id`,
+        }),
       );
       expect(JSON.stringify(rows)).not.toContain(key.secret);
     });
@@ -647,8 +752,14 @@ describe('Public API keys (e2e, AUT-411)', () => {
     it('records refusals (revoked, missing scope, unmapped) with the key id', async () => {
       const key = await createKey(['stock:read']);
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(403);
-      await request(app.getHttpServer()).get('/customers').set('Authorization', apiKey(key)).expect(403);
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(403);
+      await request(app.getHttpServer())
+        .get('/customers')
+        .set('Authorization', apiKey(key))
+        .expect(403);
 
       const rows = await tenantAPrisma.agentActionLog.findMany({
         where: { tenant_id: tenantA.tenantId, api_key_id: key.id },
@@ -664,16 +775,30 @@ describe('Public API keys (e2e, AUT-411)', () => {
 
     it('sets last_used_at on first use and does not rewrite it inside the throttle window', async () => {
       const key = await createKey(['customers:read']);
-      const before = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      const before = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
       expect(before.last_used_at).toBeNull();
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
-      const first = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+      const first = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
       expect(first.last_used_at).toBeInstanceOf(Date);
 
-      await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
-      const second = await tenantAPrisma.tenantApiKey.findFirstOrThrow({ where: { id: key.id } });
-      expect(second.last_used_at?.getTime()).toBe(first.last_used_at?.getTime());
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+      const second = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: key.id },
+      });
+      expect(second.last_used_at?.getTime()).toBe(
+        first.last_used_at?.getTime(),
+      );
     });
   });
 
@@ -683,28 +808,40 @@ describe('Public API keys (e2e, AUT-411)', () => {
 
       const captured: string[] = [];
       const spies = [
-        jest.spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
-          captured.push(String(chunk));
-          return true;
-        }),
-        jest.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
-          captured.push(String(chunk));
-          return true;
-        }),
+        jest
+          .spyOn(process.stdout, 'write')
+          .mockImplementation((chunk: unknown) => {
+            captured.push(String(chunk));
+            return true;
+          }),
+        jest
+          .spyOn(process.stderr, 'write')
+          .mockImplementation((chunk: unknown) => {
+            captured.push(String(chunk));
+            return true;
+          }),
         jest.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
           captured.push(args.map(String).join(' '));
         }),
         jest.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
           captured.push(args.map(String).join(' '));
         }),
-        jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-          captured.push(args.map(String).join(' '));
-        }),
+        jest
+          .spyOn(console, 'error')
+          .mockImplementation((...args: unknown[]) => {
+            captured.push(args.map(String).join(' '));
+          }),
       ];
 
       try {
-        await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', apiKey(key)).expect(200);
-        await request(app.getHttpServer()).get(CUSTOMERS_PATH).set('Authorization', `Bearer acp_live_${key.id}_${'1'.repeat(64)}`).expect(401);
+        await request(app.getHttpServer())
+          .get(CUSTOMERS_PATH)
+          .set('Authorization', apiKey(key))
+          .expect(200);
+        await request(app.getHttpServer())
+          .get(CUSTOMERS_PATH)
+          .set('Authorization', `Bearer acp_live_${key.id}_${'1'.repeat(64)}`)
+          .expect(401);
       } finally {
         spies.forEach((spy) => spy.mockRestore());
       }
@@ -713,25 +850,33 @@ describe('Public API keys (e2e, AUT-411)', () => {
       expect(output).not.toContain(key.secret);
       expect(output).not.toContain(key.token);
 
-      const rows = await tenantAPrisma.agentActionLog.findMany({ where: { api_key_id: key.id } });
-      const audits = await tenantAPrisma.auditLog.findMany({ where: { entity_id: key.id } });
+      const rows = await tenantAPrisma.agentActionLog.findMany({
+        where: { api_key_id: key.id },
+      });
+      const audits = await tenantAPrisma.auditLog.findMany({
+        where: { entity_id: key.id },
+      });
       expect(JSON.stringify(rows)).not.toContain(key.secret);
       expect(JSON.stringify(audits)).not.toContain(key.secret);
     });
   });
 
   /** Inserts a key row directly for another tenant. Only the id matters for the cross-tenant revoke check. */
-  async function createKeyForTenant(tenant: TestTenantResult): Promise<{ id: string }> {
-    return createTenantAwarePrisma(prisma, tenant.tenantId).tenantApiKey.create({
-      data: {
-        id: randomUUID(),
-        tenant_id: tenant.tenantId,
-        name: 'Other tenant key',
-        key_prefix: 'acp_live_00000000',
-        secret_hash: 'a'.repeat(64),
-        scopes: ['stock:read'],
+  async function createKeyForTenant(
+    tenant: TestTenantResult,
+  ): Promise<{ id: string }> {
+    return createTenantAwarePrisma(prisma, tenant.tenantId).tenantApiKey.create(
+      {
+        data: {
+          id: randomUUID(),
+          tenant_id: tenant.tenantId,
+          name: 'Other tenant key',
+          key_prefix: 'acp_live_00000000',
+          secret_hash: 'a'.repeat(64),
+          scopes: ['stock:read'],
+        },
+        select: { id: true },
       },
-      select: { id: true },
-    });
+    );
   }
 });

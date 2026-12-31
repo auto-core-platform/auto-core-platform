@@ -256,6 +256,7 @@ export function resetWorkshopMocks() {
   mockPrisma.workshopSafetyDefect.findMany.mockResolvedValue([]);
   mockPrisma.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
   mockPrisma.workshopTaskLineItem.findMany.mockResolvedValue([]);
+  mockPrisma.workshopTask.findMany.mockResolvedValue([]);
   mockPrisma.brand.findFirst.mockResolvedValue(null);
   mockPrisma.laborEntry.findMany.mockResolvedValue([]);
   mockPrisma.workshopEstimate.findMany.mockResolvedValue([]);

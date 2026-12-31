@@ -367,6 +367,62 @@ test('buildSuiteSpecs prepares both build:e2e and build:pwa and runs all Playwri
   assert.equal(calls[2].env.PLAYWRIGHT_JSON_OUTPUT_NAME, '/tmp/reports/frontend-e2e.json')
 })
 
+test('buildSuiteSpecs splits backend E2E files into processes of at most four and migrates once', () => {
+  const calls = []
+  const fakeExec = (_cmd, args) => {
+    calls.push(args)
+    return 0
+  }
+  const files = Array.from({ length: 11 }, (_, i) => `test/case-${i + 1}.e2e-spec.ts`)
+  const classified = classifyChangedFiles(
+    parseGitNameStatus(files.map((file) => `A\tapps/core-api/${file}`).join('\n')),
+  )
+
+  const specs = buildSuiteSpecs('/repo', classified, '/tmp/reports', fakeExec)
+  for (const spec of specs) {
+    assert.equal(spec.prepare?.() ?? 0, 0)
+    assert.equal(spec.run(spec.reportPath), 0)
+  }
+
+  assert.equal(calls.filter((args) => args.includes('migrate')).length, 1)
+  assert.equal(calls[0].includes('migrate'), true)
+  const batches = calls.slice(1).map((args) => args.filter((arg) => arg.endsWith('.e2e-spec.ts')))
+  assert.deepEqual(
+    batches.map((batch) => batch.length),
+    [4, 4, 3],
+  )
+  assert.deepEqual(batches.flat(), files)
+  assert.equal(new Set(specs.map((spec) => spec.reportPath)).size, 3)
+})
+
+test('WHEN one E2E process crashes without a report THEN the failures of the other processes still count', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bug-reg-batch-'))
+  try {
+    const reportPath = path.join(dir, 'backend-e2e-1.json')
+    writeFileSync(
+      reportPath,
+      JSON.stringify({
+        testResults: [
+          {
+            name: 'test/case-1.e2e-spec.ts',
+            status: 'failed',
+            assertionResults: [{ status: 'failed', fullName: 'waits for the task' }],
+          },
+        ],
+      }),
+    )
+    const result = evaluateBaseRunResults([
+      { suite: 'backend-e2e', exitCode: 1, reportPath },
+      { suite: 'backend-e2e', exitCode: 134, reportPath: path.join(dir, 'backend-e2e-2.json') },
+    ])
+    assert.equal(result.ok, true)
+    assert.equal(result.failedTests.length, 1)
+    assert.equal(result.runnerErrors.length, 1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('evaluateBaseRunResults rejects suite-level load errors without assertion failures', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'bug-reg-suite-err-'))
   try {

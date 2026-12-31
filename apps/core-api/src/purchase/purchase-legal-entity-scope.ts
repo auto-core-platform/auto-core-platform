@@ -46,10 +46,7 @@ export async function resolveAuthorizedPurchaseScope(
 export function purchaseLegalEntityWhere(
   authorizedLegalEntityIds: readonly string[],
 ): {
-  OR: [
-    { legal_entity_id: { in: string[] } },
-    { legal_entity_id: null },
-  ];
+  OR: [{ legal_entity_id: { in: string[] } }, { legal_entity_id: null }];
 } {
   return {
     OR: [

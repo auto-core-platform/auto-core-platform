@@ -140,8 +140,17 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
     otherTenant = await createTestTenant(prisma, 'webhook-fanout-other');
     tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
-    const otherSiteId = await resolveTestMainSiteId(prisma, otherTenant.tenantId);
-    owner = await createSiteMemberBearer(prisma, authService, tenant, 'OWNER', siteId);
+    const otherSiteId = await resolveTestMainSiteId(
+      prisma,
+      otherTenant.tenantId,
+    );
+    owner = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenant,
+      'OWNER',
+      siteId,
+    );
     tech = await createMemberBearer(prisma, authService, tenant, 'TECH');
     sales = await createMemberBearer(prisma, authService, tenant, 'SALES');
     otherOwner = await createSiteMemberBearer(

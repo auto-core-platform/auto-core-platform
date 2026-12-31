@@ -1081,6 +1081,16 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'LoanerFeesController.waive': op('sales.order.invoice', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'LoanerChargeSettingsController.get': op(
+    'loaner.booking.read',
+    EVERY_ROLE_EXCEPT_TECH,
+    'tenant',
+  ),
+  'LoanerChargeSettingsController.update': op(
+    'finance.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'LoanerDriverRecordsController.list': op(
     'loaner.driver_record.read',
     ADMINS,
@@ -1174,6 +1184,17 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['business_state'],
   ),
   'LoanerBookingsController.returnBooking': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'LoanerBookingsController.charges': op(
+    'loaner.booking.return',
+    BACK_OFFICE,
+    'site',
+  ),
+  'LoanerBookingsController.addCharges': op(
     'loaner.booking.return',
     BACK_OFFICE,
     'site',
@@ -1369,6 +1390,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'TyreStorageController.markCustomerInformed': op(
+    'tyre.set.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'TyreStorageController.previewSwapReminders': op(
     'tyre.set.update',
     BACK_OFFICE,
@@ -1430,6 +1457,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
   ),
   'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.elsewhere': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.binOccupancy': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

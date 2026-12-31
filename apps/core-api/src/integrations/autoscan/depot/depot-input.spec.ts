@@ -1,9 +1,6 @@
 import { BadRequestError } from '../../../common/errors/application-errors.js';
 import { ScannerBusinessError } from '../scanner-errors.js';
-import {
-  parseConditions,
-  parseSpecification,
-} from './depot-input.js';
+import { parseConditions, parseSpecification } from './depot-input.js';
 
 const NOW = new Date('2026-12-05T12:00:00Z');
 const condition = (depth?: string, damages: string[] = []) => ({
@@ -93,20 +90,44 @@ describe('depot request parsing (ADR-0044 section 9)', () => {
       );
 
       expect(parsed).toEqual({
-        brand: 'Michelin',
-        model: 'Alpin 6',
-        dimension: '205/55 R16 91V',
+        brand: { front: 'Michelin', rear: undefined },
+        model: { front: 'Alpin 6', rear: undefined },
+        dimension: { front: '205/55 R16 91V', rear: undefined },
         rimType: 'ALLOY',
         dots: ['DOT XXXX 2319', '2319', '2419', '2420'],
+      });
+    });
+
+    it('reads the back axle on its own', () => {
+      const parsed = parseSpecification(
+        {
+          Front: { TireSpecifications: tires },
+          Back: {
+            TireSpecifications: {
+              ...tires,
+              Width: '225',
+              WidthHeightRatio: '50',
+              Diameter: '17',
+              Manufacturer: 'Continental',
+            },
+          },
+        },
+        NOW,
+      );
+
+      expect(parsed.brand).toEqual({ front: 'Michelin', rear: 'Continental' });
+      expect(parsed.dimension).toEqual({
+        front: '205/55 R16 91V',
+        rear: '225/50 R17 91V',
       });
     });
 
     it('leaves fields that are not sent undefined', () => {
       expect(parseSpecification({ Front: { Left: { DOT: '' } } }, NOW)).toEqual(
         {
-          brand: undefined,
-          model: undefined,
-          dimension: undefined,
+          brand: {},
+          model: {},
+          dimension: {},
           rimType: undefined,
           dots: [undefined, undefined, undefined, undefined],
         },

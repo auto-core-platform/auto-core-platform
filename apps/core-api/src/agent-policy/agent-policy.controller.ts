@@ -6,8 +6,10 @@ import {
   Param,
   Post,
   Put,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AgentPolicyService } from './agent-policy.service.js';
 import {
   AgentPolicyEvaluateRequestDto,
@@ -18,6 +20,7 @@ import {
 } from './dto/agent-policy.dto.js';
 
 @ApiTags('agent-policy')
+@UseGuards(PermissionGuard)
 @Controller('agent-policy')
 export class AgentPolicyController {
   constructor(private readonly agentPolicyService: AgentPolicyService) {}

@@ -125,7 +125,8 @@ function references(movement: PayloadMovement, input: ClosingPayloadInput) {
     ...external(line.old_document_number, line.old_document_date),
   ]);
   const original = movement.corrects_movement;
-  if (!original) return documents;
+  // The provider refuses an empty list, so change money and the like leave the field out.
+  if (!original) return documents.length ? documents : undefined;
   return [
     ...documents,
     {

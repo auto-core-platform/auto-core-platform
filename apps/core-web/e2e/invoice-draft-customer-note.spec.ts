@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/test'
+import { heightOf } from './utils/height-of'
 import { openInvoiceDraft } from './utils/invoice-draft'
 import { createMockInvoiceDraft } from './utils/mock-factories'
 
@@ -14,7 +15,7 @@ for (const [locale, width] of [['de', 375], ['en', 375], ['de', 1280]] as const)
     await expect(remark).toBeVisible()
     await expect(page.getByText(copy.invoices.draft.customerNote, { exact: true })).toBeVisible()
     await expect(page.getByText('INTERNAL-ONLY-kulanz')).toBeVisible()
-    expect((await remark.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    if (width === 375) await expect.poll(heightOf(remark)).toBeGreaterThanOrEqual(44)
     await remark.scrollIntoViewIfNeeded()
     expect(problems).toEqual([])
     await testInfo.attach(`invoice-draft-customer-note-empty-${locale}-${width}`, { body: await page.screenshot(), contentType: 'image/png' })

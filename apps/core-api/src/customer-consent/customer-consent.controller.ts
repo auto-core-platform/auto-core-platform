@@ -6,8 +6,10 @@ import {
   ParseEnumPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CustomerConsentService } from './customer-consent.service.js';
 import { assertConsentLedgerAccess } from './customer-consent.controller-context.js';
 import { CustomerConsentTemplateGrantService } from './customer-consent-template-grant.service.js';
@@ -32,6 +34,7 @@ import {
   RecordCommunicationEventDto,
 } from './dto/customer-consent.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('customers')
 export class CustomerConsentController {
   constructor(

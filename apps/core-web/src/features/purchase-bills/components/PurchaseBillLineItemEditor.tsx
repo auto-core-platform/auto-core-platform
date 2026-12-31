@@ -26,9 +26,11 @@ import { getBillLineLimitError, lineNetAmount } from '../bill-utils'
 import { isTotalNotPositive } from '../bill-line-signs'
 import { PurchaseBillQuantityInput } from './PurchaseBillQuantityInput'
 import { PurchaseBillUnitCostInput } from './PurchaseBillUnitCostInput'
+import { EInvoiceLineAssignment, EInvoiceTaxNote } from '../e-invoice/EInvoiceLineAssignment'
+import { useEInvoiceLineComparison } from '../e-invoice/useEInvoiceLineComparison'
 import type { PurchaseBillFormModel } from '../form-model'
 import { usePurchaseBillLineActions } from '../hooks/usePurchaseBillFormActions'
-import { RegistryActionButton, RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { lineRemoveChildId } from '@/features/actions/page-control-actions'
 
@@ -58,6 +60,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
   }
   const lineActions = usePurchaseBillLineActions(form, addStaged)
   const missing = missingByLine(form.lines, form.unbilledItems)
+  const { comparisonOf, isLoading: isComparing } = useEInvoiceLineComparison(
+    form.initialData?.supplier_e_invoice_receipt_id,
+    form.lines,
+  )
 
   return (
     <div className="space-y-3">
@@ -157,6 +163,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               const lineNet = lineNetAmount(line)
               const limitError = getBillLineLimitError(line)
               const notDelivered = missing.get(line.tempId)
+              const comparison = comparisonOf(line)
+              const removeAction = lineActions.removeActions.get(
+                lineRemoveChildId(ENTITY_ACTION_IDS.purchaseBillRemoveLine, line.tempId),
+              )
               return (
                 <TableRow
                   key={line.tempId}
@@ -183,6 +193,15 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                           {t('purchaseBills.form.importedFrom', { number: line.receiptNumber })}
                         </Badge>
                       )}
+                      {line.eInvoiceLineNo != null && (
+                        <EInvoiceLineAssignment
+                          line={line}
+                          comparison={comparison}
+                          isLoading={isComparing}
+                          items={form.unbilledItems}
+                          onChange={(updates) => form.updateLine(line.tempId, updates, true)}
+                        />
+                      )}
                     </div>
                   </TableCell>
                   <TableCell data-label={t('columns.qty')} className="@max-3xl:p-0 @max-3xl:before:mb-1 @max-3xl:before:block @max-3xl:before:text-xs @max-3xl:before:font-normal @max-3xl:before:text-muted-foreground @max-3xl:before:content-[attr(data-label)]">
@@ -202,6 +221,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <PurchaseBillTaxCells
                     line={line}
                     allowedRates={form.taxPolicy.allowedRates}
+                    note={<EInvoiceTaxNote tax={comparison?.tax} />}
                     onChange={(updates) => form.updateLine(line.tempId, updates)}
                   />
                   <TableCell
@@ -218,20 +238,21 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                     )}
                   </TableCell>
                   <TableCell className="@max-3xl:col-start-3 @max-3xl:row-start-1 @max-3xl:justify-self-end @max-3xl:p-0">
-                    <RegistryActionByIdButton
-                      definitions={lineActions.removeDefinitions}
-                      actionId={lineRemoveChildId(ENTITY_ACTION_IDS.purchaseBillRemoveLine, line.tempId)}
-                      record={lineActions.lineRecord}
-                      runContext={lineActions.removeContext}
-                      access={lineActions.access}
-                      variant="ghost"
-                      size="icon"
-                      label=""
-                      icon={Trash2}
-                      iconClassName="mr-0 text-destructive opacity-60 hover:opacity-100"
-                      className="@max-3xl:size-11"
-                      aria-label={t('purchaseInvoices.create.removeLineAria', { index: index + 1 })}
-                    />
+                    {removeAction && (
+                      <RegistryActionButton
+                        action={removeAction}
+                        record={lineActions.lineRecord}
+                        runContext={lineActions.removeContext}
+                        access={lineActions.access}
+                        variant="ghost"
+                        size="icon"
+                        label=""
+                        icon={Trash2}
+                        iconClassName="mr-0 text-destructive opacity-60 hover:opacity-100"
+                        className="@max-3xl:size-11"
+                        aria-label={t('purchaseInvoices.create.removeLineAria', { index: index + 1 })}
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
               )

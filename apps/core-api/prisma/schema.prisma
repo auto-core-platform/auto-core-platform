@@ -61,6 +61,8 @@ model Tenant {
   online_booking_enabled    Boolean                      @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean                      @default(false)
+  /// AUT-4526 platform flag for the counter collective invoice (default OFF).
+  counter_collective_billing_enabled Boolean             @default(false)
   /// AUT-1425 self-booked leave needs OWNER/ADMIN approval (default OFF = booked immediately).
   leave_requires_approval   Boolean                      @default(false)
   /// AUT-4498: a test tenant may take payments on a TEST cash register in a production environment.
@@ -118,6 +120,7 @@ model Tenant {
   vehicleInspectionRecords         VehicleInspectionRecord[]
   vehicle_mileage_entries          VehicleMileageEntry[]
   pickerlContactLogs               PickerlContactLog[]
+  collection_contacts CustomerCollectionContact[]
   followUpEntries                  FollowUpEntry[]
   pickerlHiddenVehicles            PickerlHiddenVehicle[]
   inspectionSourceConnections      InspectionSourceConnection[]
@@ -195,6 +198,8 @@ model Tenant {
   loanerBookings                   LoanerBooking[]
   loaner_booking_drivers          LoanerBookingDriver[]
   loanerVehicleDamages             LoanerVehicleDamage[]
+  loanerCharges                    LoanerCharge[]
+  loanerChargeSettings             LoanerChargeSettings[]
   warrantyClaims                   WarrantyClaim[]
   warrantyApprovalRequests         WarrantyApprovalRequest[]
   warrantyClaimLines               WarrantyClaimLine[]
@@ -361,6 +366,8 @@ model Tenant {
   eInvoiceDispatches EInvoiceDispatch[]
   invoiceDeliveries  InvoiceDelivery[]
   eInvoiceArtifacts EInvoiceArtifact[]
+  supplierEInvoiceReceipts SupplierEInvoiceReceipt[]
+  supplierEInvoiceValidations SupplierEInvoiceValidation[]
   vehicleOrders                    VehicleOrder[]
   vehicleOrderOptions              VehicleOrderOption[]
   vehicleOrderDateChanges          VehicleOrderDateChange[]
@@ -593,6 +600,7 @@ model User {
   purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
   uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
   deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
+  supplierEInvoicesUploaded         SupplierEInvoiceReceipt[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -631,6 +639,7 @@ model TenantMember {
   roleAssignments       TenantMemberRoleAssignment[]
   siteMemberships       SiteMembership[]
   pickerlContactLogs    PickerlContactLog[]
+  collection_contacts CustomerCollectionContact[]
   followUpEntries       FollowUpEntry[]
   staffTasksAssigned    StaffTask[]            @relation("StaffTaskAssignee")
   pickerlHiddenVehicles PickerlHiddenVehicle[]
@@ -1031,6 +1040,7 @@ model LegalEntity {
   eInvoiceChannelApprovals         EInvoiceChannelApproval[]
   standard_fees StandardFee[]
   eInvoiceDocuments EInvoiceDocument[]
+  supplierEInvoiceReceipts SupplierEInvoiceReceipt[]
   fiscal_provider_accounts FiscalProviderAccount[]
   dunningNotices DunningNotice[]
 
@@ -1202,6 +1212,7 @@ model VehicleDeposit {
   @@index([tenant_id, status])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, customer_id])
+  @@index([tenant_id, invoice_id])
   @@map("vehicle_deposits")
 }
 
@@ -2044,6 +2055,8 @@ model DocumentBrandExtraction {
   @@index([tenant_id, legal_entity_id, state, createdAt])
   @@index([tenant_id, state, lease_until])
   @@index([expires_at])
+  @@index([tenant_id, source_asset_id])
+  @@index([tenant_id, proposal_logo_asset_id])
   @@map("document_brand_extractions")
 }
 
@@ -2389,6 +2402,8 @@ model InvoiceDunningState {
   blocked       Boolean             @default(false)
   block_reason  DunningBlockReason?
   block_until   DateTime?           @db.Date
+  /// AUT-4209: note of the "disputed" / "instalments" mark on an open item (reason COMPLAINT / INSTALMENT_AGREEMENT).
+  block_note    String?             @db.VarChar(500)
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
@@ -2846,6 +2861,7 @@ model StorageLocation {
   @@index([tenant_id, site_id, code])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, parent_id])
   @@map("storage_locations")
 }
 
@@ -2866,6 +2882,7 @@ model InventoryStock {
   @@unique([tenant_id, catalog_item_id, site_id, location_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, location_id])
   @@map("inventory_stocks")
 }
 
@@ -2989,6 +3006,7 @@ model InventoryTransaction {
   @@index([seq])
   @@index([movement_group_id])
   @@index([created_by_user_id])
+  @@index([tenant_id, location_id])
   @@map("inventory_transactions")
 }
 
@@ -4260,6 +4278,8 @@ model Customer {
   /// AUT-4588: as payer, this customer wants an order number / an approval on the invoice.
   requires_order_number          Boolean             @default(false)
   requires_approval              Boolean             @default(false)
+  /// AUT-4526: "Sammelrechnung monatlich" for counter sales.
+  counter_collective_billing     Boolean             @default(false)
   /// AUT-4520: optional credit limit, gross; NULL = no limit.
   credit_limit                   Decimal?            @db.Decimal(12, 2)
   default_bill_to_customer_id    String?
@@ -4296,6 +4316,7 @@ model Customer {
   vehicle_parties            VehicleParty[]
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
+  collection_contacts        CustomerCollectionContact[]
   dunning_block              CustomerDunningBlock?
   merged_sources             CustomerMerge[]
   erasure_requested_at          DateTime?
@@ -4647,6 +4668,7 @@ model Vehicle {
   @@index([plate_search_key(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_search_key_trgm_idx")
   @@index([plate(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_plate_trgm_idx")
   @@index([vin(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicles_vin_trgm_idx")
+  @@index([tenant_id, location_id])
   @@map("vehicles")
 }
 
@@ -4743,6 +4765,7 @@ model VehicleEquipmentFreeTextItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id, stock_purchase_id, sort_order])
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_equipment_free_text_items")
 }
 
@@ -4833,6 +4856,7 @@ model VehicleListing {
   @@unique([tenant_id, listing_ref])
   @@unique([tenant_id, id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, stock_purchase_id])
   @@map("vehicle_listings")
 }
 
@@ -5123,6 +5147,7 @@ model VehiclePurchase {
   @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_purchases")
 }
 
@@ -5168,6 +5193,7 @@ model VehicleNovaEntry {
 
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id, createdAt])
+  @@index([tenant_id, vehicle_purchase_id])
   @@map("vehicle_nova_entries")
 }
 
@@ -5555,6 +5581,7 @@ model VehicleSale {
   @@index([tenant_id, trade_in_purchase_id])
   @@index([tenant_id, seller_employee_id])
   @@index([sale_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vehicle_sales_sale_number_trgm_idx")
+  @@index([tenant_id, vehicle_id])
   @@map("vehicle_sales")
 }
 
@@ -5587,6 +5614,8 @@ model VehicleLedgerEntry {
   @@unique([tenant_id, reversal_of_id])
   @@index([tenant_id])
   @@index([tenant_id, vehicle_id])
+  @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_purchase_id])
   @@map("vehicle_ledger_entries")
 }
 
@@ -5668,6 +5697,7 @@ model VehicleInspectionRecord {
   @@index([tenant_id, vehicle_purchase_id], map: "idx_vehicle_inspection_records_purchase")
   @@index([tenant_id, vehicle_id, inspected_on], map: "idx_vehicle_inspection_records_vehicle_inspected")
   @@index([tenant_id, plaketten_valid_until_year, plaketten_valid_until_month], map: "idx_vehicle_inspection_records_tenant_valid_until")
+  @@index([vehicle_id, tenant_id])
   @@map("vehicle_inspection_records")
 }
 
@@ -5870,6 +5900,7 @@ model VehicleNotice {
   @@unique([tenant_id, id])
   @@index([tenant_id, vehicle_id, status])
   @@index([tenant_id, status, due_date])
+  @@index([tenant_id, resolved_workshop_order_id])
   @@map("vehicle_notices")
 }
 
@@ -5916,6 +5947,7 @@ model InspectionReportIdentity {
 
   @@unique([tenant_id, zbd_report_id])
   @@unique([tenant_id, id, vehicle_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_report_identities")
 }
 
@@ -6356,6 +6388,7 @@ model InspectionMeasurementIdentity {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, source_system, source_instance_id, measurement_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurement_identities")
 }
 
@@ -6394,6 +6427,7 @@ model InspectionMeasurementImport {
   @@unique([tenant_id, id])
   @@index([tenant_id, workshop_order_id, createdAt])
   @@index([tenant_id, site_id, createdAt])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurement_imports")
 }
 
@@ -6435,6 +6469,7 @@ model InspectionMeasurement {
   @@unique([tenant_id, id])
   @@unique([tenant_id, import_id])
   @@index([tenant_id, workshop_order_id])
+  @@index([tenant_id, vehicle_id])
   @@map("inspection_measurements")
 }
 
@@ -6466,6 +6501,7 @@ model VehicleValuationSnapshot {
 
   @@unique([tenant_id, idempotency_key])
   @@index([tenant_id, vehicle_id, createdAt])
+  @@index([vehicle_id, tenant_id])
   @@map("vehicle_valuation_snapshots")
 }
 
@@ -6516,6 +6552,7 @@ model SalesOrder {
   items   SalesOrderItem[]
   invoice Invoice?
   loaner_fee_booking LoanerBooking? @relation("LoanerFeeSalesOrder")
+  loaner_charges     LoanerCharge[] @relation("LoanerChargeSalesOrder")
 
   purchase_order_items PurchaseOrderItem[]
 
@@ -6542,6 +6579,7 @@ model SalesOrder {
   @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
+  @@index([vehicle_id, tenant_id])
   @@map("sales_orders")
 }
 
@@ -6590,6 +6628,7 @@ model SalesOrderItem {
 
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([sales_order_id, tenant_id])
   @@map("sales_order_items")
 }
 
@@ -6641,6 +6680,7 @@ model SalesOrderItemReservation {
   @@index([tenant_id])
   @@index([tenant_id, sales_order_item_id])
   @@index([tenant_id, site_id, catalog_item_id])
+  @@index([tenant_id, location_id])
   @@map("sales_order_item_reservations")
 }
 
@@ -6814,6 +6854,7 @@ model Invoice {
   @@index([tenant_id, date, invoice_number, id])
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
+  @@index([vehicle_id, tenant_id])
   @@map("invoices")
 }
 
@@ -6973,6 +7014,7 @@ model InvoiceItem {
   @@index([workshop_task_line_item_id])
   @@index([tenant_id, revenue_group_id])
   @@index([tenant_id, warranty_claim_id])
+  @@index([invoice_id, tenant_id])
   @@map("invoice_items")
 }
 
@@ -7025,6 +7067,7 @@ model CreditNote {
   @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, legal_entity_id, date])
   @@index([credit_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "credit_notes_credit_number_trgm_idx")
+  @@index([tenant_id, original_invoice_id])
   @@map("credit_notes")
 }
 
@@ -7083,6 +7126,8 @@ model CreditNoteItem {
   @@unique([tenant_id, credit_note_id, original_invoice_item_id])
   @@unique([tenant_id, id])
   @@index([tenant_id])
+  @@index([credit_note_id, tenant_id])
+  @@index([tenant_id, original_invoice_item_id])
   @@map("credit_note_items")
 }
 
@@ -7158,6 +7203,8 @@ model PurchaseInvoice {
   posted_by_user                   User?                 @relation("PurchaseInvoicePostedBy", fields: [posted_by_user_id], references: [id], onDelete: SetNull)
   /// Gross amount printed on the paper bill (AUT-1534). Null = not entered; posting compares it with total_amount.
   document_total                   Decimal?              @db.Decimal(10, 2)
+  /// AUT-4302 why the bill was posted although its total differs from the linked e-invoice.
+  total_difference_reason          String?               @db.VarChar(500)
   /// AUT-2882 legal entity the bill belongs to (accounting export). Null = not assigned.
   legal_entity_id                  String?
   legal_entity                     LegalEntity?          @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
@@ -7170,6 +7217,10 @@ model PurchaseInvoice {
   document_content_type   String?
   document_size_bytes     Int?
   document_uploaded_at    DateTime?
+
+  /// AUT-4302 received e-invoice of this bill. Cancelled and reversed bills keep it; only one active bill has it.
+  supplier_e_invoice_receipt_id String?
+  supplier_e_invoice_receipt    SupplierEInvoiceReceipt? @relation(fields: [tenant_id, supplier_e_invoice_receipt_id], references: [tenant_id, id], onDelete: Restrict)
 
   /// AUT-2878 counter-entry in an open fiscal period reversing a posted bill in a locked period.
   reverses_invoice_id String?
@@ -7191,6 +7242,7 @@ model PurchaseInvoice {
   @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([tenant_id, reverses_invoice_id])
   @@index([tenant_id, legal_entity_id])
+  @@index([tenant_id, supplier_e_invoice_receipt_id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@index([number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_number_search_trgm_idx")
@@ -7285,6 +7337,7 @@ model VendorCreditNote {
   @@unique([tenant_id, vendor_id, credit_number_normalized])
   @@index([tenant_id])
   @@index([tenant_id, credit_date])
+  @@index([tenant_id, purchase_invoice_id])
   @@map("vendor_credit_notes")
 }
 
@@ -7329,6 +7382,10 @@ model PurchaseInvoiceLine {
   booked_unit_difference Decimal?        @db.Decimal(12, 4)
   /// AUT-3265: rounds the bill to the total on the paper document; no VAT, books on the rounding account.
   is_rounding     Boolean           @default(false)
+  /// AUT-4302: number of the line in the content of the linked e-invoice (1..n). Null = not from the file.
+  e_invoice_line_no Int?
+  /// AUT-4302: a person must still choose the order line, or none, before the bill can be posted.
+  assignment_open Boolean           @default(false)
 
   /// AUT-4594: billed above the delivered quantity when the bill was posted, and what the poster chose for it.
   shortage_quantity Decimal                 @default(0) @db.Decimal(10, 3)
@@ -7349,6 +7406,7 @@ model PurchaseInvoiceLine {
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
+  @@index([purchase_invoice_id, tenant_id])
   @@map("purchase_invoice_lines")
 }
 
@@ -7407,6 +7465,7 @@ model RegistrationDocumentIntake {
   @@unique([tenant_id, captured_by_user_id, site_id, idempotency_key])
   @@index([tenant_id, site_id, createdAt])
   @@index([expires_at])
+  @@index([applied_vehicle_id, tenant_id])
   @@map("registration_document_intakes")
 }
 
@@ -8652,6 +8711,8 @@ model LoanerVehicle {
   insurance_valid_until DateTime?            @db.Date
   active               Boolean               @default(true)
   prepare_after_return Boolean               @default(false)
+  /// AUT-3993: tank size in litres; needed to price missing fuel at return.
+  tank_liters          Int?
   bookings             LoanerBooking[]
   damages              LoanerVehicleDamage[]
   createdAt            DateTime              @default(now())
@@ -8703,6 +8764,7 @@ model LoanerBooking {
   contact_note           String?               @db.VarChar(200)
   created_by_user_id     String?
   damages                LoanerVehicleDamage[]
+  charges                LoanerCharge[]
   /// AUT-3994: daily rate incl. VAT agreed for this loan (0 = free, null = no rate); fixed from handover.
   agreed_daily_rate_cents Int?
   daily_rate_reason      String?
@@ -8739,6 +8801,74 @@ model LoanerBooking {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, fee_line_item_id])
   @@map("loaner_bookings")
+}
+
+/// AUT-3993: a cost type of a loan beside the days; each is its own line on the order or invoice.
+enum LoanerChargeKind {
+  FUEL
+  EXTRA_KM
+  CLEANING
+  TOLL
+  FINE
+  FINE_HANDLING
+  DAMAGE
+}
+
+enum LoanerChargeTaxType {
+  STANDARD
+  NON_TAXABLE
+}
+
+model LoanerCharge {
+  id                  String                @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                @relation(fields: [tenant_id], references: [id])
+  booking_id          String
+  booking             LoanerBooking         @relation(fields: [tenant_id, booking_id], references: [tenant_id, id], onDelete: Cascade)
+  kind                LoanerChargeKind
+  /// Text of the line as it is printed.
+  description         String
+  /// Incl. VAT.
+  amount_cents        Int
+  tax_type            LoanerChargeTaxType
+  tax_rate            Decimal               @db.Decimal(5, 2)
+  /// NON_TAXABLE only: the revenue group (own account) the line is booked to.
+  revenue_group_name  String?
+  /// FINE only: the notice of the authority as an image or PDF data URL.
+  attachment_data_url String?
+  attachment_name     String?
+  fee_line_item_id    String?
+  fee_line_item       WorkshopTaskLineItem? @relation("LoanerChargeLineItem", fields: [tenant_id, fee_line_item_id], references: [tenant_id, id], onDelete: SetNull)
+  fee_sales_order_id  String?
+  fee_sales_order     SalesOrder?           @relation("LoanerChargeSalesOrder", fields: [tenant_id, fee_sales_order_id], references: [tenant_id, id], onDelete: SetNull)
+  waived_at           DateTime?
+  waived_reason       String?
+  createdAt           DateTime              @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id])
+  @@index([tenant_id, booking_id])
+  @@index([tenant_id, fee_line_item_id])
+  @@index([tenant_id, fee_sales_order_id])
+  @@map("loaner_charges")
+}
+
+/// AUT-3993: what a loan charges beside the days.
+model LoanerChargeSettings {
+  id                           String   @id @default(uuid())
+  tenant_id                    String
+  tenant                       Tenant   @relation(fields: [tenant_id], references: [id])
+  fuel_price_cents_per_liter   Int?
+  fuel_flat_fee_cents          Int?
+  /// 0 % revenue group for "not taxable", its own account apart from tax-free lines.
+  non_taxable_revenue_group_id Int?
+  /// Tax type per charge kind; a missing kind takes the default.
+  tax_types                    Json?
+  updatedAt                    DateTime @updatedAt
+
+  @@unique([tenant_id])
+  @@index([tenant_id])
+  @@map("loaner_charge_settings")
 }
 
 enum LoanerClaimRule {
@@ -9164,6 +9294,8 @@ model TyreSet {
   planned_swap_on      DateTime?                   @db.Date
   /// AUT-2100: when the customer was last sent the season-swap reminder for this set.
   swap_reminded_at     DateTime?
+  /// AUT-4196: when the desk last told the customer that the tyres need replacing.
+  customer_informed_at DateTime?
   bin_label            String?
   created_by_user_id   String?
   idempotency_key      String?                     @db.VarChar(128)
@@ -9192,6 +9324,8 @@ model TyreSet {
   @@index([tenant_id, planned_swap_on])
   @@index([tenant_id, site_id, updatedAt, id])
   @@index([tenant_id, storage_fee_line_item_id])
+  @@index([vehicle_id, tenant_id])
+  @@index([tenant_id, location_id])
   @@map("tyre_sets")
 }
 
@@ -9309,10 +9443,11 @@ model TyreSetEvent {
   @@index([tenant_id])
   @@index([tenant_id, tyre_set_id])
   @@index([tenant_id, occurred_at])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_events")
 }
 
-/// AUT-1137 "Morgen vorbereiten": tick follows the order, not a day; kept out of the TyreSetEvent ledger.
+/// AUT-1137 "Morgen vorbereiten": tick follows the order (a later day reopens it, AUT-4198); kept out of the TyreSetEvent ledger.
 model TyreSetPreparation {
   id                    String        @id @default(uuid())
   tenant_id             String
@@ -9325,13 +9460,18 @@ model TyreSetPreparation {
   workshop_order        WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   prepared_by_user_id   String
   prepared_at           DateTime
+  /// AUT-4198: the order's start when the wheels were fetched; a later start means they go back.
+  prepared_for_start_at DateTime?
   unprepared_at         DateTime?
   unprepared_by_user_id String?
+  /// AUT-4198: set when the wheels were confirmed back on the shelf.
+  returned_at           DateTime?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
   @@unique([tenant_id, tyre_set_id, workshop_order_id])
   @@index([tenant_id, site_id, workshop_order_id])
+  @@index([tenant_id, workshop_order_id])
   @@map("tyre_set_preparations")
 }
 
@@ -9550,6 +9690,7 @@ model WorkshopTask {
   @@index([tenant_id, mechanic_id], map: "idx_workshop_tasks_tenant_id_mechanic_id")
   @@index([tenant_id, bay_id], map: "idx_workshop_tasks_tenant_id_bay_id")
   @@index([scheduled_date], map: "idx_workshop_tasks_scheduled_date")
+  @@index([tenant_id, workshop_order_id])
   @@map("workshop_tasks")
 }
 
@@ -9647,6 +9788,7 @@ model WorkshopTaskLineItem {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   loaner_fee_bookings LoanerBooking[] @relation("LoanerFeeLineItem")
+  loaner_charges      LoanerCharge[]  @relation("LoanerChargeLineItem")
 
   line_discount_type  DiscountType?
   line_discount_value Decimal?      @db.Decimal(10, 2)
@@ -9667,6 +9809,7 @@ model WorkshopTaskLineItem {
   @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
   @@index([tenant_id, standard_fee_id])
+  @@index([tenant_id, workshop_task_id])
   @@map("workshop_task_line_items")
 }
 
@@ -10537,6 +10680,7 @@ model LegacyDocument {
   @@index([tenant_id, migration_run_id, external_id])
   @@index([tenant_id, source_system, doc_no])
   @@index([tenant_id, source_system, corrected_doc_no])
+  @@index([tenant_id, vehicle_id])
   @@map("legacy_documents")
 }
 
@@ -11764,6 +11908,7 @@ model SignatureRequest {
   @@index([tenant_id, customer_id, kind, created_at], map: "signature_requests_customer_idx")
   @@index([tenant_id, connection_id, status, last_observed_at], map: "signature_requests_sync_idx")
   @@index([status, next_dispatch_at], map: "signature_requests_dispatch_idx")
+  @@index([tenant_id, workshop_order_id])
   @@map("signature_requests")
 }
 
@@ -12369,6 +12514,102 @@ model EInvoiceArtifact {
   @@map("e_invoice_artifacts")
 }
 
+/// AUT-4301: result of checking a received supplier e-invoice.
+enum SupplierEInvoiceStatus {
+  VALIDATION_PENDING
+  VALID
+  NEEDS_REVIEW
+  NO_E_INVOICE
+}
+
+/// AUT-4301 (ADR-0054 §8): one received supplier file. The original is archived before it is read. Never deleted.
+model SupplierEInvoiceReceipt {
+  id                        String                    @id @default(uuid())
+  tenant_id                 String
+  tenant                    Tenant                    @relation(fields: [tenant_id], references: [id])
+  /// The receiving company that the person chose; the file never changes it.
+  legal_entity_id           String
+  legal_entity              LegalEntity               @relation(fields: [tenant_id, legal_entity_id], references: [tenant_id, id])
+  /// How the file came in; UPLOAD is the only way today.
+  source                    String                    @default("UPLOAD")
+  status                    SupplierEInvoiceStatus    @default(VALIDATION_PENDING)
+  filename                  String
+  media_type                String
+  size_bytes                Int
+  sha256                    String
+  storage_bucket            String
+  storage_key               String
+  storage_generation        String
+  /// The invoice XML taken out of a PDF, archived as its own object.
+  xml_storage_bucket        String?
+  xml_storage_key           String?
+  xml_storage_generation    String?
+  xml_sha256                String?
+  xml_size_bytes            Int?
+  /// CII or UBL.
+  syntax                    String?
+  profile_code              String?
+  profile_version           String?
+  /// What the file claims; not checked against master data.
+  invoice_number            String?
+  invoice_number_normalized String?
+  issue_date                DateTime?                 @db.Date
+  type_code                 String?
+  currency                  String?
+  guideline_id              String?
+  seller_name               String?
+  seller_vat_id             String?
+  seller_tax_number         String?
+  buyer_name                String?
+  buyer_vat_id              String?
+  grand_total               Decimal?                  @db.Decimal(15, 2)
+  /// List of code, severity and, where one applies, ruleId or receiptId.
+  findings                  Json                      @default("[]")
+  /// AUT-4302: lines, tax groups, references and bank accounts as read from the file. Null = not read.
+  content                   Json?
+  /// AUT-4302: start of the last repeated check.
+  last_check_at             DateTime?
+  /// The earlier receipt with the same supplier reference and other bytes.
+  conflicting_receipt_id    String?
+  conflicting_receipt       SupplierEInvoiceReceipt?  @relation("SupplierEInvoiceConflict", fields: [tenant_id, conflicting_receipt_id], references: [tenant_id, id], onDelete: Restrict)
+  uploaded_by_user_id       String
+  uploaded_by_user          User                      @relation(fields: [uploaded_by_user_id], references: [id])
+  createdAt                 DateTime                  @default(now())
+
+  later_conflicts   SupplierEInvoiceReceipt[]    @relation("SupplierEInvoiceConflict")
+  validations       SupplierEInvoiceValidation[]
+  purchase_invoices PurchaseInvoice[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, legal_entity_id, sha256])
+  @@index([tenant_id, legal_entity_id, invoice_number_normalized])
+  @@index([tenant_id, conflicting_receipt_id])
+  @@index([uploaded_by_user_id])
+  @@map("supplier_e_invoice_receipts")
+}
+
+/// AUT-4301: one finished validator run over the XML of a receipt. Append-only.
+model SupplierEInvoiceValidation {
+  id              String                  @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                  @relation(fields: [tenant_id], references: [id])
+  receipt_id      String
+  receipt         SupplierEInvoiceReceipt @relation(fields: [tenant_id, receipt_id], references: [tenant_id, id])
+  content_sha256  String
+  profile_code    String
+  profile_version String
+  tool_version    String
+  bundle_version  String
+  bundle_sha256   String
+  outcome         String
+  rule_ids        String[]                @default([])
+  report_sha256   String
+  checked_at      DateTime
+
+  @@index([tenant_id, receipt_id])
+  @@map("supplier_e_invoice_validations")
+}
+
 enum VehicleTradeInRevaluationKind {
   NEW_VALUE
   TAKEN_OUT
@@ -12706,6 +12947,7 @@ model VehicleArrivalCheck {
   @@unique([tenant_id, client_request_id])
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, site_id, createdAt])
+  @@index([tenant_id, repair_workshop_order_id])
   @@map("vehicle_arrival_checks")
 }
 
@@ -12999,4 +13241,32 @@ model VehicleDocument {
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, vehicle_id])
   @@map("vehicle_documents")
+}
+
+enum CollectionContactOutcome {
+  REACHED
+  NO_ANSWER
+  PAYMENT_PROMISED
+  INVOICE_NOT_RECEIVED
+}
+
+/// AUT-4207: append-only collection calls about the open items of a customer. The latest entry of a customer is
+/// the current one and carries the open resubmission day. Read only with `finance.receivables.read`.
+model CustomerCollectionContact {
+  id              String                   @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                   @relation(fields: [tenant_id], references: [id])
+  customer_id     String
+  customer        Customer                 @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Cascade)
+  outcome         CollectionContactOutcome
+  note            String?                  @db.VarChar(500)
+  follow_up_on    DateTime?                @db.Date
+  actor_member_id String?
+  actor_member    TenantMember?            @relation(fields: [tenant_id, actor_member_id], references: [tenant_id, id], onDelete: SetNull)
+  created_at      DateTime                 @default(now())
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, customer_id, created_at])
+  @@index([tenant_id, actor_member_id])
+  @@map("customer_collection_contacts")
 }

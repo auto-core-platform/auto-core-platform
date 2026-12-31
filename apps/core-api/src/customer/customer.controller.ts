@@ -39,6 +39,7 @@ import { CustomFieldsGdprService } from '../custom-fields/custom-fields-gdpr.ser
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { UpdateCustomerPaymentTermsDto } from './dto/update-customer-payment-terms.dto.js';
+import { UpdateCustomerCollectiveBillingDto } from './dto/update-customer-collective-billing.dto.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   CustomersCappedCountQueryDto,
@@ -140,6 +141,7 @@ export function buildArt20ExportFilename(customerId: string, now: Date) {
   return `art20-export-${safeId}-${now.toISOString().slice(0, 10)}.json`;
 }
 
+@UseGuards(PermissionGuard)
 @Controller('customers')
 export class CustomerController {
   constructor(
@@ -320,7 +322,6 @@ export class CustomerController {
   }
 
   @Patch(':id/payment-terms')
-  @UseGuards(PermissionGuard)
   @ApiOperation({
     operationId: 'CustomerController_updatePaymentTerms',
     summary:
@@ -332,6 +333,20 @@ export class CustomerController {
     @Body() dto: UpdateCustomerPaymentTermsDto,
   ) {
     return this.customerService.updatePaymentTerms(id, dto);
+  }
+
+  @Patch(':id/collective-billing')
+  @ApiOperation({
+    operationId: 'CustomerController_updateCollectiveBilling',
+    summary:
+      'Switch the monthly collective invoice of a customer (accounting, admin, owner)',
+  })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  updateCollectiveBilling(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerCollectiveBillingDto,
+  ) {
+    return this.customerService.updateCollectiveBilling(id, dto);
   }
 
   @Post(':id/lift-legacy-restriction')

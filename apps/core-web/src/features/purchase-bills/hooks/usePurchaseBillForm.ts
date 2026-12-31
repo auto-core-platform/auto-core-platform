@@ -42,7 +42,7 @@ import {
 } from '../bill-utils'
 import { invoiceDateIssue } from '../date-plausibility'
 import { parseLineQuantity, signedLineErrorKey, type SignedLineErrorKey } from '../bill-line-signs'
-import { billPostFlags } from '../post-rounding'
+import { billPostFlags, type BillPostFlags } from '../post-rounding'
 import { useSimilarBillConfirm } from './useSimilarBillConfirm'
 import { autoUploadPages } from '../document-file'
 import { useBillDocumentDraft } from './useBillDocumentDraft'
@@ -50,7 +50,8 @@ import type { BillLine, PurchaseBillSnapshot, StagedBillItem } from '../types'
 import { billFormSkonto, computeDueDate, type SavedBillSkonto, type VendorPaymentTerms } from '../payment-terms'
 import { usePurchaseBillAutosave } from './usePurchaseBillAutosave'
 import { uploadNewPurchaseInvoiceDocument } from '@/api/purchase-invoice-document'
-import { useBillReceipts } from './useBillReceipts'
+import { deliveryOffer, type DeliveredGoods } from '../delivered-until'
+import { useBillReceipts, useReceiptPicker } from './useBillReceipts'
 import { useBillVersion } from './useBillVersion'
 import { billConflictOf } from '../bill-conflict'
 import { usePresetReceipt } from './usePresetReceipt'
@@ -179,13 +180,12 @@ function isRequiredFieldError(key: PurchaseBillFormErrorKey) {
   )
 }
 
-type ReceiptItem = {
+type ReceiptItem = DeliveredGoods & {
   purchaseOrderId: string
   purchaseOrderNumber: string
   catalogItemId: string
   purchaseOrderItemId: string
   catalogItemName: string
-  quantityPending: number
   quantityAwaited?: number
   lastUnitCost: number | null
   priceEstimated?: boolean
@@ -227,21 +227,44 @@ export function awaitedOnly(items: ReceiptItem[], receiptId: string): ReceiptIte
   )
 }
 
-/** The delivered, unbilled lines of an order; before its first delivery the ordered ones (AUT-4594). */
+/** The unbilled lines of an order delivered up to `until`; before its first delivery the ordered ones (AUT-4594). */
 export function addReceiptLines(
   currentLines: BillLine[],
   receiptId: string,
   unbilledItems: ReceiptItem[],
   taxDefaults: LineTaxDefaults,
+  until = '',
 ): BillLine[] {
   const own = unbilledItems.filter((item) => item.purchaseOrderId === receiptId)
   const delivered = own.some((item) => item.quantityPending > 0)
   return appendReceiptItems(
     currentLines,
     own,
-    (item) => (delivered ? item.quantityPending : (item.quantityAwaited ?? 0)),
+    (item) => (delivered ? deliveryOffer(item, until).quantity : (item.quantityAwaited ?? 0)),
     taxDefaults,
   )
+}
+
+/** Lines of an order whose offer has no delivery day: "take all" leaves them out (AUT-4880). */
+export function undatedOnly(items: ReceiptItem[], receiptId: string, until: string): ReceiptItem[] {
+  return items.filter((item) => {
+    if (item.purchaseOrderId !== receiptId) return false
+    const offer = deliveryOffer(item, until)
+    return offer.hasUndated && offer.dated === 0
+  })
+}
+
+/** Adds the items that have no line yet, or removes the lines of all of them. */
+function toggleItemLines(
+  currentLines: BillLine[],
+  items: ReceiptItem[],
+  quantityOf: (item: ReceiptItem) => number,
+  taxDefaults: LineTaxDefaults,
+  checked: boolean,
+): BillLine[] {
+  if (checked) return appendReceiptItems(currentLines, items, quantityOf, taxDefaults)
+  const ids = new Set(items.map((item) => item.purchaseOrderItemId))
+  return currentLines.filter((line) => !line.purchaseOrderItemId || !ids.has(line.purchaseOrderItemId))
 }
 
 /** Adds or removes the not yet delivered lines of an order that also has delivered ones. */
@@ -253,9 +276,7 @@ export function toggleAwaitedReceiptLines(
   checked: boolean,
 ): BillLine[] {
   const awaited = awaitedOnly(unbilledItems, receiptId)
-  if (checked) return appendReceiptItems(currentLines, awaited, (item) => item.quantityAwaited ?? 0, taxDefaults)
-  const ids = new Set(awaited.map((item) => item.purchaseOrderItemId))
-  return currentLines.filter((line) => !line.purchaseOrderItemId || !ids.has(line.purchaseOrderItemId))
+  return toggleItemLines(currentLines, awaited, (item) => item.quantityAwaited ?? 0, taxDefaults, checked)
 }
 
 export function removeReceiptLines(
@@ -499,6 +520,8 @@ export async function executePostPurchaseBill(params: {
   documentTotal: string
   acknowledgeTotalDifference: boolean
   roundToDocumentTotal?: boolean
+  /** AUT-4302: why a bill is posted although it does not match its e-invoice. */
+  totalDifferenceReason?: string
   /** AUT-4594: the choice per difference of the post dialog. */
   differences?: DifferenceChoice[]
   lines: BillLine[]
@@ -510,6 +533,7 @@ export async function executePostPurchaseBill(params: {
       id: string
       acknowledgeTotalDifference: boolean
       roundToDocumentTotal?: boolean
+      totalDifferenceReason?: string
       differences?: DifferenceChoice[]
     }) => Promise<PurchaseInvoice>
   }
@@ -546,6 +570,7 @@ export async function executePostPurchaseBill(params: {
       id: params.initialId,
       acknowledgeTotalDifference: params.acknowledgeTotalDifference,
       ...(params.roundToDocumentTotal ? { roundToDocumentTotal: true } : {}),
+      ...(params.totalDifferenceReason ? { totalDifferenceReason: params.totalDifferenceReason } : {}),
       ...(params.differences?.length ? { differences: params.differences } : {}),
     })
     toast.success(i18n.t('purchaseBills.form.toast.billPosted', { ns: 'finance' }))
@@ -607,8 +632,9 @@ export function usePurchaseBillVendorData(
   debouncedSearchQuery: string,
   receiptFilter: string,
   savedVendorId = '',
+  deliveredUntil = '',
 ) {
-  const receipts = useBillReceipts(vendorId, initialDataId, receiptFilter)
+  const receipts = useBillReceipts(vendorId, initialDataId, receiptFilter, deliveredUntil)
   const { data: selectedVendor } = useVendor(vendorId || '')
   const loadVendorTerms = useVendorTermsLoader(selectedVendor)
   // The supplier the bill was saved with tells whether its due date was typed (AUT-3260).
@@ -659,12 +685,15 @@ export function usePurchaseBillLines(params: {
   onQueueSave: (next: { lines?: BillLine[] }, immediate?: boolean) => void
   onClearPendingSave: () => void
   deleteLineMutation: ReturnType<typeof useDeletePurchaseInvoiceLine>
+  /** Only deliveries up to this ISO day are offered; empty = all. */
+  deliveredUntil?: string
 }) {
   const {
     initialLines,
     initialDataId,
     isEdit,
     unbilledItems,
+    deliveredUntil = '',
     stagedItem,
     taxDefaults,
     newQty,
@@ -694,7 +723,7 @@ export function usePurchaseBillLines(params: {
   const toggleReceiptSelection = (receiptId: string, checked: boolean) => {
     if (checked) {
       setLines((previous) => {
-        const nextLines = addReceiptLines(previous, receiptId, unbilledItems, taxDefaults)
+        const nextLines = addReceiptLines(previous, receiptId, unbilledItems, taxDefaults, deliveredUntil)
         onQueueSave({ lines: nextLines }, true)
         return nextLines
       })
@@ -708,9 +737,27 @@ export function usePurchaseBillLines(params: {
     })
   }
 
+  /** AUT-4880: the dated deliveries of many orders in one change and one save; a line already on the bill stays as it is. */
+  const addDeliveries = (items: ReceiptItem[]) => {
+    setLines((previous) => {
+      const nextLines = appendReceiptItems(previous, items, (item) => deliveryOffer(item, deliveredUntil).dated, taxDefaults)
+      onQueueSave({ lines: nextLines }, true)
+      return nextLines
+    })
+  }
+
   const toggleAwaitedLines = (receiptId: string, checked: boolean) => {
     setLines((previous) => {
       const nextLines = toggleAwaitedReceiptLines(previous, receiptId, unbilledItems, taxDefaults, checked)
+      onQueueSave({ lines: nextLines }, true)
+      return nextLines
+    })
+  }
+
+  const toggleUndatedLines = (receiptId: string, checked: boolean) => {
+    const undated = undatedOnly(unbilledItems, receiptId, deliveredUntil)
+    setLines((previous) => {
+      const nextLines = toggleItemLines(previous, undated, (item) => deliveryOffer(item, deliveredUntil).quantity, taxDefaults, checked)
       onQueueSave({ lines: nextLines }, true)
       return nextLines
     })
@@ -785,7 +832,9 @@ export function usePurchaseBillLines(params: {
     setLines,
     selectedReceiptIds,
     toggleReceiptSelection,
+    addDeliveries,
     toggleAwaitedLines,
+    toggleUndatedLines,
     confirmAddItem,
     addFreeTextLine,
     updateLine,
@@ -1006,12 +1055,16 @@ function usePurchaseBillSubmit(params: SubmitParams) {
     })
   }
 
-  const handlePost = (differences?: DifferenceChoice[], after?: 'next') => {
+  const handlePost = (
+    differences?: DifferenceChoice[],
+    after?: 'next',
+    flags: BillPostFlags = billPostFlags(params.totalDifference),
+  ) => {
     if (!params.isEdit || !params.initialId || isPosting) return
     return executePostPurchaseBill({
       ...params.fields,
       initialId: params.initialId,
-      ...billPostFlags(params.totalDifference),
+      ...flags,
       differences,
       lines: params.lines,
       loadVendorTerms: params.loadVendorTerms,
@@ -1039,6 +1092,12 @@ function usePurchaseBillSubmit(params: SubmitParams) {
   return { isPosting, isCreating, isPending, isPostLocked, handleCreateDraft, handleAutoCreate, handlePost, handleReturn, similarBill }
 }
 
+/** The total to compare with: the one of the received e-invoice (AUT-4302), else the one typed from the paper. */
+function comparedTotal(initialData: PurchaseInvoice | undefined, documentTotal: string): string {
+  const fileTotal = initialData?.e_invoice?.file_total
+  return fileTotal ? formatDocumentTotalInput(fileTotal) : documentTotal
+}
+
 /** The bill's totals and their difference to the paper total. */
 function useBillTotals(serverInvoice: PurchaseInvoice | undefined, lines: BillLine[], documentTotal: string) {
   const totals = useMemo(() => billTotals(serverInvoice, lines), [serverInvoice, lines])
@@ -1056,6 +1115,9 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
   // The saved bill, refreshed after every autosave: its amounts replace the browser's own (AUT-2570, AUT-3273).
   const [serverInvoice, setServerInvoice] = useState<PurchaseInvoice | undefined>(initialData)
   const [receiptFilter, setReceiptFilter] = useState('')
+  const [deliveredUntil, setDeliveredUntil] = useState('')
+  // An unreadable text keeps the previous day, so nothing may be taken with it. It never blocks saving the bill.
+  const [isDeliveredUntilInvalid, setDeliveredUntilInvalid] = useState(false)
   const documentDraft = useBillDocumentDraft()
 
   const quickEntry = usePurchaseBillQuickEntry()
@@ -1065,6 +1127,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     quickEntry.debouncedSearchQuery,
     receiptFilter,
     initial.savedVendorId,
+    deliveredUntil,
   )
 
   const { taxPolicy, taxDefaults } = usePurchaseTaxDefaults(vendorData.selectedVendor)
@@ -1097,6 +1160,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     initialDataId: initialData?.id,
     isEdit,
     unbilledItems: vendorData.unbilledItems,
+    deliveredUntil,
     stagedItem: quickEntry.stagedItem,
     taxDefaults,
     newQty: quickEntry.newQty,
@@ -1105,6 +1169,8 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     onClearPendingSave: clearPendingSave,
     deleteLineMutation,
   })
+
+  const { shownReceipts, openDeliveries } = useReceiptPicker({ ...vendorData, deliveredUntil, lines: linesManager.lines })
 
   usePresetReceipt({
     receiptId: initialReceiptId,
@@ -1122,7 +1188,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     hasStagedItem: Boolean(quickEntry.stagedItem),
   })
 
-  const { totals, totalDifference } = useBillTotals(serverInvoice, linesManager.lines, documentTotal)
+  const { totals, totalDifference } = useBillTotals(
+    serverInvoice,
+    linesManager.lines,
+    comparedTotal(initialData, documentTotal),
+  )
   const { dueDate, setDueDate, dueSuggestion, queuedDueDate, isDueDateTyped, skonto } = useBillPaymentTerms({
     savedDueDate: initial.savedDueDate,
     savedInvoiceDate: initial.invoiceDate,
@@ -1134,7 +1204,11 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     grossTotal: totals?.grandTotal ?? 0,
   })
 
+  // Supplier, number, company and total come from the received e-invoice and stay as they are (AUT-4302).
+  const isEInvoice = Boolean(initialData?.supplier_e_invoice_receipt_id)
+
   const applyVendorChange = (nextVendorId: string) => {
+    if (isEInvoice) return
     setVendorId(nextVendorId)
     linesManager.setLines([])
     quickEntry.clearQuickEntry()
@@ -1171,6 +1245,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
 
   return {
     isEdit,
+    isEInvoice,
     initialData,
     conflict,
     taxPolicy,
@@ -1195,6 +1270,10 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     totalDifference,
     receiptFilter,
     setReceiptFilter,
+    deliveredUntil,
+    setDeliveredUntil,
+    isDeliveredUntilInvalid,
+    setDeliveredUntilInvalid,
     lines: linesManager.lines,
     searchQuery: quickEntry.searchQuery,
     setSearchQuery: quickEntry.setSearchQuery,
@@ -1211,7 +1290,9 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     isInventoryFetching: vendorData.isInventoryFetching,
     filteredInventory: vendorData.filteredInventory,
     otherInventory: vendorData.otherInventory,
-    filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
+    filteredReceiptSummaries: shownReceipts,
+    hasOpenDeliveries: openDeliveries.length > 0,
+    takeAllDeliveries: () => linesManager.addDeliveries(openDeliveries),
     receiptSummaries: vendorData.receiptSummaries,
     unbilledItems: vendorData.unbilledItems,
     selectedReceiptIds: linesManager.selectedReceiptIds,
@@ -1229,6 +1310,7 @@ export function usePurchaseBillForm({ initialData, initialVendorId, initialRecei
     abortInFlightSave,
     toggleReceiptSelection: linesManager.toggleReceiptSelection,
     toggleAwaitedLines: linesManager.toggleAwaitedLines,
+    toggleUndatedLines: linesManager.toggleUndatedLines,
     stagePart: quickEntry.stagePart,
     confirmAddItem: linesManager.confirmAddItem,
     addFreeTextLine: linesManager.addFreeTextLine,

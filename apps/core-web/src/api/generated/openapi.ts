@@ -3510,6 +3510,23 @@ export interface paths {
         patch: operations["CustomerController_updatePaymentTerms"];
         trace?: never;
     };
+    "/api/customers/{id}/collective-billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Switch the monthly collective invoice of a customer (accounting, admin, owner) */
+        patch: operations["CustomerController_updateCollectiveBilling"];
+        trace?: never;
+    };
     "/api/customers/{id}/lift-legacy-restriction": {
         parameters: {
             query?: never;
@@ -4221,6 +4238,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/receivables/customers/{customerId}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReceivablesController_recordContact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/receivables/summary": {
         parameters: {
             query?: never;
@@ -4309,6 +4342,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ReceivablesController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/{invoiceId}/flag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ReceivableFlagController_set"];
+        post?: never;
+        delete: operations["ReceivableFlagController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/customers/{customerId}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerStatementController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/receivables/customers/{customerId}/statement.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CustomerStatementController_download"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8591,6 +8672,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/loaner-bookings/{id}/charges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerBookingsController_charges"];
+        put?: never;
+        post: operations["LoanerBookingsController_addCharges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/loaner-bookings/{id}/return-correction": {
         parameters: {
             query?: never;
@@ -8632,6 +8729,22 @@ export interface paths {
         };
         get?: never;
         put: operations["LoanerDriverRecordsController_setHold"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/loaner-charge-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LoanerChargeSettingsController_get"];
+        put: operations["LoanerChargeSettingsController_update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11496,6 +11609,140 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CreditNoteEInvoiceController_createDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Received e-invoices without an active purchase bill */
+        get: operations["SupplierEInvoiceController_findAll"];
+        put?: never;
+        /** Receive and check supplier e-invoices */
+        post: operations["SupplierEInvoiceController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare the file with the orders of its bill */
+        get: operations["SupplierEInvoiceController_getComparison"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a draft purchase bill from the e-invoice */
+        post: operations["SupplierEInvoiceController_createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/attach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link the e-invoice to an existing purchase bill */
+        post: operations["SupplierEInvoiceController_attach"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repeat a check that has no usable result yet */
+        post: operations["SupplierEInvoiceController_validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_getOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/supplier-e-invoices/{id}/xml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SupplierEInvoiceController_getXml"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15411,6 +15658,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/elsewhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where matching sets lie at the other sites of the caller */
+        get: operations["TyreStorageController_elsewhere"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/search": {
         parameters: {
             query?: never;
@@ -15555,6 +15819,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TyreStorageController_checkIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/customer-informed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the customer was told the tyres need replacing (AUT-4196) */
+        post: operations["TyreStorageController_markCustomerInformed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16230,6 +16511,40 @@ export interface paths {
         put?: never;
         /** Sign fiscal cancellation receipt (OWNER/ADMIN) */
         post: operations["FiscalReceiptsController_cancelFiscalReceipt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customerId}/transfer-payments/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open invoices of a customer that a bank transfer can be split over (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["CustomerTransferPaymentsController_candidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/customers/{customerId}/transfer-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record one bank transfer of a customer on several open invoices (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["CustomerTransferPaymentsController_record"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20064,6 +20379,10 @@ export interface components {
             exportTaxRate?: 19 | 7 | null;
             /** @description Omitted: the supplier default. A line with a purchase order item is always PARTS. */
             costType?: components["schemas"]["PurchaseCostType"] | null;
+            /** @description AUT-4302: `e_invoice_line_no` of the saved line this one replaces. Ignored on create and when the bill has no such line. */
+            eInvoiceLineNo?: number;
+            /** @description AUT-4302: the order line of an e-invoice line must still be chosen. Omit to keep; ignored on create. */
+            assignmentOpen?: boolean;
         };
         CreatePurchaseInvoiceDto: {
             /** Format: uuid */
@@ -20086,6 +20405,33 @@ export interface components {
         };
         /** @enum {string} */
         PurchaseInvoiceStatus: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+        PurchaseInvoiceBankMismatchDto: {
+            /** @description Stored IBAN of the supplier, masked; null = none stored. */
+            vendor_iban: string | null;
+            /** @description IBANs in the file that are not the stored one, masked. */
+            unknown_ibans: string[];
+        };
+        PurchaseInvoiceEInvoiceDto: {
+            receipt_id: string;
+            /** @example 119.00 */
+            file_total: string | null;
+            /**
+             * @description File total minus bill total.
+             * @example 0.01
+             */
+            difference: string | null;
+            /**
+             * @description What posting needs: nothing, `roundToDocumentTotal` or `totalDifferenceReason`.
+             * @enum {string}
+             */
+            difference_kind: "NONE" | "ROUNDING" | "REASON_REQUIRED";
+            /** @example 0.00 */
+            prepaid_amount: string | null;
+            /** @example 119.00 */
+            payable_amount: string | null;
+            /** @description Set when the file names an account the supplier record lacks. */
+            bank_mismatch: components["schemas"]["PurchaseInvoiceBankMismatchDto"] | null;
+        };
         PurchaseInvoiceLinePurchaseOrderDto: {
             id: string;
             order_number: string;
@@ -20117,6 +20463,10 @@ export interface components {
             line_total: string;
             /** @description Rounding to the total on the document; no VAT. */
             is_rounding?: boolean;
+            /** @description Number of the line in the linked e-invoice; null = not from the file (AUT-4302). */
+            e_invoice_line_no?: number | null;
+            /** @description The order line, or none, must still be chosen before posting (AUT-4302). */
+            assignment_open?: boolean;
             /**
              * @description Billed goods of this line that are not delivered yet.
              * @example 4
@@ -20215,6 +20565,12 @@ export interface components {
              * @example 100.00
              */
             document_total?: string | null;
+            /** @description Why the bill was posted although its total differs from its e-invoice (AUT-4302). */
+            total_difference_reason?: string | null;
+            /** @description Received e-invoice of this bill (AUT-4302). */
+            supplier_e_invoice_receipt_id?: string | null;
+            /** @description Totals and warnings of the linked e-invoice (detail only). */
+            e_invoice?: components["schemas"]["PurchaseInvoiceEInvoiceDto"] | null;
             /** @example 0.00 */
             paid_amount: string;
             /** @example 100.00 */
@@ -20342,6 +20698,8 @@ export interface components {
             acknowledgeTotalDifference?: boolean;
             /** @description Adds a rounding line so the total equals the document total (difference up to 0.05). */
             roundToDocumentTotal?: boolean;
+            /** @description AUT-4302: why a bill is posted although its total differs from its e-invoice. */
+            totalDifferenceReason?: string;
             differences?: components["schemas"]["PurchaseInvoiceDifferenceChoiceDto"][];
         };
         CancelPurchaseInvoiceDto: {
@@ -20390,6 +20748,12 @@ export interface components {
              */
             cancelledOn?: string;
         };
+        UnbilledReceiptDeliveryDto: {
+            /** @example 2026-11-28 */
+            receivedOn: string;
+            deliveryNoteNumber: string | null;
+            quantity: number;
+        };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
             purchaseOrderId: string;
@@ -20400,6 +20764,8 @@ export interface components {
             catalogItemName: string;
             quantityReceived: number;
             quantityInvoiced: number;
+            /** @description Billed without the lines of the bill being edited. */
+            quantityBilledElsewhere: number;
             quantityPending: number;
             /** @description Ordered, not yet delivered and not billed (bill before goods). */
             quantityAwaited: number;
@@ -20409,6 +20775,8 @@ export interface components {
             priceEstimated: boolean;
             /** @description Delivery note numbers of the receipts of this line. */
             deliveryNoteNumbers: string[];
+            /** @description Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here. */
+            deliveries: components["schemas"]["UnbilledReceiptDeliveryDto"][];
             /** @description Catalog unit of the item (pcs, l, m, kg, set) */
             unit: string;
         };
@@ -22107,6 +22475,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -22426,6 +22796,14 @@ export interface components {
          * @enum {string}
          */
         CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /** @enum {string} */
+        WarrantyClaimType: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
+        InvoiceWarrantyClaimDto: {
+            id: string;
+            type: components["schemas"]["WarrantyClaimType"];
+            /** @description The manufacturer's reference, once entered. */
+            external_reference?: string;
+        };
         /**
          * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
          * @enum {string}
@@ -22549,6 +22927,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -22755,6 +23135,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -22967,6 +23349,8 @@ export interface components {
             cost_bearer?: components["schemas"]["CostBearer"];
             /** @description The warranty claim all linked lines of the invoice share; null with several claims (see the items). */
             warranty_claim_id?: string | null;
+            /** @description AUT-4228: claims of the invoice and its lines, oldest first. Only on the detail read. */
+            warranty_claims?: components["schemas"]["InvoiceWarrantyClaimDto"][];
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -23538,6 +23922,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -23614,6 +24000,14 @@ export interface components {
             credit_limit?: number | null;
             /** @description Fixed parts discount in percent, put on new stock lines; null removes it. Needs the payment-terms permission. */
             parts_discount_percent?: number | null;
+            /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
+            expected_values?: {
+                [key: string]: unknown;
+            };
+        };
+        UpdateCustomerCollectiveBillingDto: {
+            /** @description Monthly collective invoice for counter sales. */
+            counter_collective_billing: boolean;
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -24444,6 +24838,14 @@ export interface components {
         };
         /** @enum {string} */
         ReceivableBucket: "NOT_DUE" | "DAYS_1_30" | "DAYS_31_60" | "DAYS_61_90" | "DAYS_91_PLUS";
+        /** @enum {string} */
+        ReceivableFlagKind: "COMPLAINT" | "INSTALMENT_AGREEMENT";
+        ReceivableFlagDto: {
+            kind: components["schemas"]["ReceivableFlagKind"];
+            note: string | null;
+            /** @example 2026-12-31 */
+            until: string | null;
+        };
         ReceivableRowDto: {
             /** Format: uuid */
             id: string;
@@ -24488,6 +24890,8 @@ export interface components {
             customerCredit: string;
             /** @description A cancelled order: this customer credit still has to be paid back. */
             payoutOpen: boolean;
+            /** @description Active mark of the item; absent without one. */
+            flag?: components["schemas"]["ReceivableFlagDto"];
             /** @description Level of the last sent notice (0 = none); only while dunning is on. */
             dunningLevel?: number;
             /** @description Invoice or customer block is active; only while dunning is on. */
@@ -24518,6 +24922,16 @@ export interface components {
             /** @example 0.00 */
             days91Plus: string;
         };
+        /** @enum {string} */
+        CollectionContactOutcome: "REACHED" | "NO_ANSWER" | "PAYMENT_PROMISED" | "INVOICE_NOT_RECEIVED";
+        ReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note: string | null;
+            /** Format: date */
+            followUpOn: string | null;
+            createdAt: string;
+            actorName: string | null;
+        };
         ReceivableCustomerRowDto: {
             /** Format: uuid */
             customerId: string;
@@ -24534,10 +24948,23 @@ export interface components {
             /** @description Invoices in other currencies, not summed. */
             nonEurInvoiceCount: number;
             buckets: components["schemas"]["ReceivableBucketAmountsDto"];
+            phone: string | null;
+            email: string | null;
+            lastContact: components["schemas"]["ReceivableContactDto"] | null;
         };
         ListReceivableCustomersResponseDto: {
             data: components["schemas"]["ReceivableCustomerRowDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        RecordReceivableContactDto: {
+            outcome: components["schemas"]["CollectionContactOutcome"];
+            note?: string;
+            /**
+             * Format: date
+             * @description Resubmission day (Vienna). Not in the past, at most one year ahead.
+             * @example 2026-12-28
+             */
+            followUpOn?: string;
         };
         ReceivableSummaryBucketDto: {
             bucket: components["schemas"]["ReceivableBucket"];
@@ -24555,6 +24982,11 @@ export interface components {
             totalOutstanding: string;
             /** @example 0.00 */
             totalOverdue: string;
+            /**
+             * @description Disputed share of the total outstanding amount.
+             * @example 0.00
+             */
+            totalDisputed: string;
             /** @description Open invoices only; credit rows are not counted. */
             invoiceCount: number;
             /** @description Invoices in other currencies, not summed. */
@@ -24617,6 +25049,24 @@ export interface components {
         PayBackVehicleDepositDto: {
             /** @enum {string} */
             method: "BANK_TRANSFER" | "CASH";
+        };
+        SetReceivableFlagDto: {
+            kind: components["schemas"]["ReceivableFlagKind"];
+            note?: string | null;
+            /** @description Last day the mark holds (YYYY-MM-DD). */
+            until?: string | null;
+            /** @description Confirms that an active dunning block for another reason is replaced. */
+            replaceBlock?: boolean;
+        };
+        CustomerStatementEntryDto: {
+            /** Format: uuid */
+            legalEntityId: string;
+            legalEntityName: string;
+            /** @example Kontoauszug-2026-12-30-Muster-GmbH.pdf */
+            filename: string;
+        };
+        CustomerStatementListDto: {
+            statements: components["schemas"]["CustomerStatementEntryDto"][];
         };
         DashboardRevenuePeriodDto: {
             from: string;
@@ -27591,6 +28041,8 @@ export interface components {
             vat_flat_rate_farmer?: boolean;
             requires_order_number?: boolean;
             requires_approval?: boolean;
+            /** @description Monthly collective invoice for counter sales. Only present while the platform flag is on. */
+            counter_collective_billing?: boolean;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -30946,6 +31398,7 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            tankLiters: number | null;
             /** Format: date */
             insuranceValidUntil: string | null;
             pickerl: components["schemas"]["LoanerPickerlDto"] | null;
@@ -31164,6 +31617,8 @@ export interface components {
             /** @description Incl. VAT. */
             dailyRateCents?: number | null;
             insuranceNote?: string | null;
+            /** @description Tank size in litres. */
+            tankLiters?: number | null;
             /**
              * Format: date
              * @description Last day of the insurance cover, YYYY-MM-DD.
@@ -31278,6 +31733,15 @@ export interface components {
             plannedDays: number;
             actualDays: number;
             lateDays: number;
+            tankLiters: number | null;
+            /** @description Incl. VAT. */
+            fuelPriceCentsPerLiter: number | null;
+            /** @description Incl. VAT. */
+            fuelFlatFeeCents: number | null;
+            /** @description An account for non-taxable lines is configured. */
+            nonTaxableAccountSet: boolean;
+            /** @description Charge kinds billed as not taxable. */
+            nonTaxableKinds: string[];
             /** @description Incl. VAT. */
             suggestedCents: number;
             fuelOut: number | null;
@@ -31287,6 +31751,15 @@ export interface components {
             orderInvoiced: boolean;
             /** @description Only with split invoicing can goodwill/warranty be booked as cost bearer. */
             splitInvoicingEnabled: boolean;
+        };
+        LoanerChargeInputDto: {
+            /** @enum {string} */
+            kind: "FUEL" | "EXTRA_KM" | "CLEANING" | "TOLL" | "FINE" | "FINE_HANDLING" | "DAMAGE";
+            /** @description Incl. VAT. Omit for FUEL to calculate it from the tank. */
+            amountCents?: number;
+            /** @description Image or PDF data URL; required for FINE. */
+            attachmentDataUrl?: string;
+            attachmentName?: string;
         };
         ReturnLoanerBookingDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -31316,6 +31789,31 @@ export interface components {
             feeCents?: number;
             /** @description Reason; required when the cost differs from the proposal or is not charged to the customer. */
             feeReason?: string;
+            /** @description Further costs, each its own line (fuel, fine, toll, ...). */
+            charges?: components["schemas"]["LoanerChargeInputDto"][];
+        };
+        LoanerChargeDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "FUEL" | "EXTRA_KM" | "CLEANING" | "TOLL" | "FINE" | "FINE_HANDLING" | "DAMAGE";
+            description: string;
+            /** @description Incl. VAT. */
+            amountCents: number;
+            taxRate: number;
+            /** @enum {string} */
+            state: "ORDER" | "INVOICE" | "WAIVED" | "OPEN";
+            attachmentDataUrl?: string;
+            attachmentName?: string;
+        };
+        LoanerChargeListDto: {
+            data: components["schemas"]["LoanerChargeDto"][];
+        };
+        LoanerChargeListInputDto: {
+            charges: components["schemas"]["LoanerChargeInputDto"][];
+        };
+        LoanerChargeAddedDto: {
+            onOrder: number;
+            open: number;
         };
         CorrectLoanerReturnDto: {
             newDamages?: components["schemas"]["LoanerDamageInputDto"][];
@@ -31366,6 +31864,30 @@ export interface components {
              * @enum {string|null}
              */
             reason: "OPEN_DAMAGE" | "OPEN_INQUIRY" | "LEGAL_DISPUTE" | null;
+        };
+        LoanerChargeTaxTypesDto: {
+            /** @enum {string} */
+            FUEL: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            EXTRA_KM: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            CLEANING: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            TOLL: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            FINE: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            FINE_HANDLING: "STANDARD" | "NON_TAXABLE";
+            /** @enum {string} */
+            DAMAGE: "STANDARD" | "NON_TAXABLE";
+        };
+        LoanerChargeSettingsDto: {
+            /** @description Incl. VAT. */
+            fuelPriceCentsPerLiter: number | null;
+            /** @description Incl. VAT. */
+            fuelFlatFeeCents: number | null;
+            nonTaxableRevenueGroupId: number | null;
+            taxTypes: components["schemas"]["LoanerChargeTaxTypesDto"];
         };
         LoanerProtocolTermsDto: {
             version: number;
@@ -33060,8 +33582,15 @@ export interface components {
             booking: components["schemas"]["LoanerBookingResponseDto"];
             /** @description Amount incl. VAT; omitted without customer.read. */
             amountCents?: number;
-            /** @enum {string} */
+            /**
+             * @description Bearer of the open days; CUSTOMER once only charges are open.
+             * @enum {string}
+             */
             costBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /** @description Something can be invoiced to the customer: open charges, or open days the customer bears. */
+            customerBillable: boolean;
+            /** @description Days not borne by the customer, part of amountCents; omitted without customer.read. */
+            houseAmountCents?: number;
         };
         OpenLoanerFeeListDto: {
             data: components["schemas"]["OpenLoanerFeeDto"][];
@@ -33095,6 +33624,12 @@ export interface components {
              * @example 89.90
              */
             netAmount: string;
+        };
+        WarrantyClaimInvoiceResponseDto: {
+            id: string;
+            /** @description Invoice number, or the draft number until it is issued */
+            number: string;
+            status: components["schemas"]["InvoiceStatus"];
         };
         WarrantyClaimResponseDto: {
             id: string;
@@ -33142,6 +33677,8 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             lines: components["schemas"]["WarrantyClaimLineResponseDto"][];
+            /** @description AUT-4228: invoices whose lines carry this claim */
+            invoices?: components["schemas"]["WarrantyClaimInvoiceResponseDto"][];
         };
         WarrantyClaimListResponseDto: {
             data: components["schemas"]["WarrantyClaimResponseDto"][];
@@ -34262,6 +34799,194 @@ export interface components {
         EInvoiceDeliveryAcceptedDto: {
             id: string;
             state: string;
+        };
+        SupplierEInvoiceUploaderDto: {
+            id: string;
+            name: string;
+        };
+        SupplierEInvoiceFactsDto: {
+            invoiceNumber: string | null;
+            /** @example 2027-01-15 */
+            issueDate: string | null;
+            /** @example 380 */
+            typeCode: string | null;
+            /** @example EUR */
+            currency: string | null;
+            guidelineId: string | null;
+            sellerName: string | null;
+            sellerVatId: string | null;
+            sellerTaxNumber: string | null;
+            buyerName: string | null;
+            buyerVatId: string | null;
+            /** @example 119.00 */
+            grandTotal: string | null;
+        };
+        SupplierEInvoiceFindingDto: {
+            /** @enum {string} */
+            code: "AMBIGUOUS_PAYLOAD" | "CONTENT_UNSUPPORTED" | "CREDIT_NOTE" | "DOCUMENT_TYPE_UNSUPPORTED" | "FOREIGN_CURRENCY" | "INVOICE_NUMBER_MISSING" | "PDF_UNREADABLE" | "PREPAID_AMOUNT" | "RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "RULE_FAILED" | "TAX_UNSUPPORTED" | "UNSUPPORTED_PROFILE" | "XML_DECLARATION_FORBIDDEN" | "XML_ENCODING_UNSUPPORTED" | "XML_MALFORMED" | "XML_TOO_LARGE";
+            /** @enum {string} */
+            severity: "error" | "warning";
+            /** @description Rule of the validator for RULE_FAILED, the reason for CONTENT_UNSUPPORTED. */
+            ruleId?: string;
+            /** @description The earlier receipt, for REFERENCE_CONFLICT. */
+            receiptId?: string;
+        };
+        SupplierEInvoiceValidationDto: {
+            id: string;
+            /** @enum {string} */
+            outcome: "ACCEPT" | "REJECT";
+            profileCode: string;
+            profileVersion: string;
+            toolVersion: string;
+            bundleVersion: string;
+            bundleSha256: string;
+            contentSha256: string;
+            reportSha256: string;
+            ruleIds: string[];
+            checkedAt: string;
+        };
+        SupplierEInvoiceSellerMismatchDto: {
+            fileVatId: string;
+            vendorVatId: string;
+        };
+        SupplierEInvoiceBankMismatchDto: {
+            /** @description Stored IBAN of the vendor, masked; null = none stored. */
+            vendorIban: string | null;
+            /** @description IBANs in the file that are not the stored one, masked. */
+            unknownIbans: string[];
+        };
+        SupplierEInvoiceExistingBillDto: {
+            id: string;
+            vendorId: string;
+            vendorName: string;
+            vendorInvoiceNumber: string;
+            /** @enum {string} */
+            status: "DRAFT" | "POSTED" | "PAID" | "CANCELLED";
+            /** @example 2027-01-15 */
+            invoiceDate: string;
+            /** @example 119.00 */
+            totalAmount: string;
+            /** @description False when the file does not fit this bill. */
+            attachable: boolean;
+        };
+        SupplierEInvoiceReceiptDto: {
+            id: string;
+            legalEntityId: string;
+            /** @enum {string} */
+            status: "VALIDATION_PENDING" | "VALID" | "NEEDS_REVIEW" | "NO_E_INVOICE";
+            /** @enum {string} */
+            source: "UPLOAD";
+            filename: string;
+            /** @enum {string} */
+            mediaType: "application/pdf" | "application/xml";
+            sizeBytes: number;
+            sha256: string;
+            uploadedAt: string;
+            uploadedBy: components["schemas"]["SupplierEInvoiceUploaderDto"];
+            /** @description False for a PDF without an invoice inside. */
+            hasXml: boolean;
+            /** @enum {string|null} */
+            syntax: "CII" | "UBL" | null;
+            profileCode: string | null;
+            profileVersion: string | null;
+            facts: components["schemas"]["SupplierEInvoiceFactsDto"];
+            findings: components["schemas"]["SupplierEInvoiceFindingDto"][];
+            validations: components["schemas"]["SupplierEInvoiceValidationDto"][];
+            /** @description The active purchase bill of this file. */
+            purchaseInvoiceId: string | null;
+            /** @description False when the lines were not read yet. */
+            hasContent: boolean;
+            /** @enum {string} */
+            vendorSuggestion: "ONE" | "NONE" | "SEVERAL";
+            suggestedVendorId: string | null;
+            sellerMismatch: components["schemas"]["SupplierEInvoiceSellerMismatchDto"] | null;
+            bankMismatch: components["schemas"]["SupplierEInvoiceBankMismatchDto"] | null;
+            /** @example 0.00 */
+            prepaidAmount: string | null;
+            /** @example 119.00 */
+            payableAmount: string | null;
+            existingBill: components["schemas"]["SupplierEInvoiceExistingBillDto"] | null;
+            /** @description What a new draft needs confirmed. */
+            draftConfirmations: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+            /** @description What attaching to the existing bill needs confirmed. */
+            attachConfirmations: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+        };
+        SupplierEInvoiceUploadResultDto: {
+            filename: string;
+            /** @enum {string} */
+            outcome: "RECEIVED" | "DUPLICATE" | "REJECTED";
+            /** @description Why the file was not received. */
+            errorCode?: string;
+            receipt?: components["schemas"]["SupplierEInvoiceReceiptDto"];
+        };
+        SupplierEInvoiceUploadResponseDto: {
+            results: components["schemas"]["SupplierEInvoiceUploadResultDto"][];
+        };
+        SupplierEInvoiceListItemDto: {
+            id: string;
+            /** @enum {string} */
+            status: "VALIDATION_PENDING" | "VALID" | "NEEDS_REVIEW" | "NO_E_INVOICE";
+            filename: string;
+            receivedAt: string;
+            sellerName: string | null;
+            invoiceNumber: string | null;
+            /** @example 2027-01-15 */
+            issueDate: string | null;
+            /** @example 119.00 */
+            grandTotal: string | null;
+            /** @example EUR */
+            currency: string | null;
+            legalEntityId: string;
+            findingCodes: string[];
+        };
+        SupplierEInvoiceListDto: {
+            items: components["schemas"]["SupplierEInvoiceListItemDto"][];
+            nextCursor: string | null;
+        };
+        SupplierEInvoiceTaxDifferenceDto: {
+            /** @enum {string} */
+            fileCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @example 19 */
+            fileRate: string;
+            /** @enum {string} */
+            expectedCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @example 20 */
+            expectedRate: string;
+        };
+        SupplierEInvoiceComparisonLineDto: {
+            /** @description The `e_invoice_line_no` of the bill line. */
+            lineNo: number;
+            /**
+             * @description Why no order line was chosen.
+             * @enum {string|null}
+             */
+            reason: "REFERENCE_NOT_FOUND" | "PART_NOT_FOUND" | "SEVERAL" | "CONTRADICTION" | "UNIT" | "NO_PART_NUMBER" | null;
+            /** @description Order lines to choose from, for an open line. */
+            candidateItemIds: string[];
+            fileQuantity: string | null;
+            /** @example H87 */
+            fileUnitCode: string | null;
+            /** @example 100.00 */
+            fileNetAmount: string;
+            /** @description Null when the file has the usual tax of this vendor. */
+            tax: components["schemas"]["SupplierEInvoiceTaxDifferenceDto"] | null;
+        };
+        SupplierEInvoiceComparisonDto: {
+            lines: components["schemas"]["SupplierEInvoiceComparisonLineDto"][];
+        };
+        CreateSupplierEInvoiceDraftDto: {
+            vendorId: string;
+            /** @description Warnings that the person has confirmed. */
+            confirm?: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+        };
+        SupplierEInvoiceBillRefDto: {
+            purchaseInvoiceId: string;
+        };
+        AttachSupplierEInvoiceDto: {
+            vendorId: string;
+            /** @description Warnings that the person has confirmed. */
+            confirm?: ("RECIPIENT_MISMATCH" | "REFERENCE_CONFLICT" | "PREPAID_AMOUNT" | "SELLER_MISMATCH" | "SELLER_UNPROVEN")[];
+            purchaseInvoiceId: string;
         };
         LaborOperationSearchItemDto: {
             /** Format: uuid */
@@ -37003,6 +37728,11 @@ export interface components {
             bookable: boolean;
             /** @description One entry per calendar year with chargeable days (ranges over New Year are split like the booking) */
             parts: components["schemas"]["LeavePreviewPartDto"][];
+            /**
+             * @description First year of the range without any holiday at the charged site: holidays then count as leave.
+             * @example null
+             */
+            missingHolidayYear: number | null;
         };
         LeavePlannedOrderDto: {
             /** Format: uuid */
@@ -38215,6 +38945,7 @@ export interface components {
             isActive: boolean;
             customFieldsEnabled: boolean;
             publicApiWriteEnabled: boolean;
+            counterCollectiveBillingEnabled: boolean;
             memberCount: number;
             onboarding: components["schemas"]["TenantSetupProgressDto"];
             /** @description An active member holds the OWNER role */
@@ -38268,6 +38999,7 @@ export interface components {
             isActive?: boolean;
             customFieldsEnabled?: boolean;
             publicApiWriteEnabled?: boolean;
+            counterCollectiveBillingEnabled?: boolean;
         };
         PlatformTenantHistoryChangeDto: {
             /** @description Changed tenant field (name, slug, isActive, ...) */
@@ -39578,6 +40310,11 @@ export interface components {
              * @description When the season-swap reminder was last mailed (AUT-2100).
              */
             swapRemindedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When the customer was last told that the tyres need replacing (AUT-4196).
+             */
+            customerInformedAt?: string | null;
             binLabel?: string | null;
             /**
              * @description Storage season the fee was put on an order for.
@@ -39586,6 +40323,16 @@ export interface components {
             storageFeePeriod?: string | null;
             /** @description A fee billed now is due: for the current stay of a stored set, else for a check-in today. */
             storageFeeOpen?: boolean;
+            /**
+             * Format: date-time
+             * @description The wheels of this stored set have stood at the staging place since then (AUT-4198).
+             */
+            preparedSince?: string;
+            /**
+             * Format: date-time
+             * @description Set detail only: when the wheels were last put back on the shelf.
+             */
+            returnedToShelfAt?: string | null;
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Set detail only: a disposal consent record exists (GET :id/disposal). */
             hasDisposalRecord?: boolean;
@@ -39657,6 +40404,10 @@ export interface components {
             otherOwner?: components["schemas"]["TyrePrepareOtherOwnerDto"];
             tyreSetId: string;
             setLabel: string;
+            /** @example TS-000036 */
+            setNumber: string;
+            /** @description Tyre sizes of the set; two for mixed fitment (front first), empty when unknown. */
+            sizes: string[];
             season: components["schemas"]["TyreSeason"];
             locationCode?: string | null;
             binLabel?: string | null;
@@ -39680,6 +40431,19 @@ export interface components {
             /** @description Wheels are in storage, but neither a tyre change nor an assigned or linked set calls for them. */
             maybe: boolean;
         };
+        TyreShelfReturnDto: {
+            tyreSetId: string;
+            workshopOrderId: string;
+            orderNumber: string;
+            plate: string | null;
+            setLabel: string;
+            locationCode: string | null;
+            binLabel: string | null;
+            /** @description Send back as expectedPreparedAt when done. */
+            preparedAt: string;
+            /** @enum {string} */
+            reason: "CANCELLED" | "MOVED" | "FINISHED";
+        };
         TyrePrepareListResponseDto: {
             /** @example 2026-12-07 */
             targetDate: string;
@@ -39687,6 +40451,22 @@ export interface components {
             /** @enum {string} */
             state: "OK" | "TYRE_PREPARE_TOO_MANY";
             items: components["schemas"]["TyrePrepareItemDto"][];
+            /** @description Prepared wheels to put back, independent of the target day. */
+            returns: components["schemas"]["TyreShelfReturnDto"][];
+        };
+        TyreSetElsewhereRowDto: {
+            id: string;
+            label: string;
+            siteName: string;
+            status: components["schemas"]["TyreSetStatus"];
+            locationCode: string | null;
+            binLabel: string | null;
+        };
+        TyreSetElsewhereResponseDto: {
+            activeSiteName: string;
+            /** @description All matches; `data` holds the first few. */
+            total: number;
+            data: components["schemas"]["TyreSetElsewhereRowDto"][];
         };
         TyreSetSearchHitDto: {
             id: string;
@@ -39697,6 +40477,11 @@ export interface components {
             vehiclePlate: string | null;
             locationCode: string | null;
             binLabel: string | null;
+            /**
+             * Format: date-time
+             * @description Prepared, so not in its bin at the moment (AUT-4198).
+             */
+            preparedSince: string | null;
         };
         TyreSetSearchResponseDto: {
             data: components["schemas"]["TyreSetSearchHitDto"][];
@@ -39779,7 +40564,10 @@ export interface components {
             locationId?: string;
             label: string;
             season: components["schemas"]["TyreSeason"];
-            /** @default 4 */
+            /**
+             * @description With `wheels`: must equal their number, which is also the default.
+             * @default 4
+             */
             tyreCount: number;
             rimType?: components["schemas"]["TyreRimType"];
             brand?: string;
@@ -39794,6 +40582,8 @@ export interface components {
             plannedSwapOn?: string;
             /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the readings; defaults to UP_TO_3500_KG.
              * @enum {string}
@@ -39803,6 +40593,8 @@ export interface components {
             odometer?: number;
             /** @description Puts the storage fee of the current season on workshopOrderId as a FEE line (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         TyreSwapNewSetDto: {
             customerId: string;
@@ -39831,6 +40623,8 @@ export interface components {
             weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
             /** @description Puts the storage fee for the removed set on workshopOrderId (needs a configured fee). */
             billStorageFee?: boolean;
+            /** @description Stores the removed set’s `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             incomingId?: string;
             newSet?: components["schemas"]["TyreSwapNewSetDto"];
             /** @description Of the removed set; omitted keeps a known set’s value. */
@@ -39839,6 +40633,8 @@ export interface components {
             confirmOtherSet?: boolean;
             /** @description Hands out outgoingId although it belongs to another customer than the order. */
             confirmOtherOwner?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         UpdateTyreSetDto: {
             /** @description Reassigns the set to another customer; the history names both. A linked vehicle must not have another holder. */
@@ -39859,6 +40655,8 @@ export interface components {
             plannedSwapOn?: string;
         };
         TyreSetLocationActionDto: {
+            /** @description CHECK_IN only: new number of wheels of the set; must equal the number of measured wheels. */
+            tyreCount?: number;
             locationId?: string;
             binLabel?: string | null;
             odometer?: number;
@@ -39867,6 +40665,8 @@ export interface components {
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
             wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /** @description Stores `wheels` although one of them has another season than the set. */
+            confirmSeasonMismatch?: boolean;
             /**
              * @description Weight class for the recorded readings; defaults to UP_TO_3500_KG.
              * @enum {string}
@@ -39883,6 +40683,8 @@ export interface components {
             billStorageFee?: boolean;
             /** @description Check-out only: hand the set out although it belongs to another customer (TYRE_SET_OTHER_OWNER). */
             confirmOtherOwner?: boolean;
+            /** @description Stores the set although its bin is already occupied (TYRE_BIN_OCCUPIED). */
+            confirmOccupiedBin?: boolean;
         };
         BillTyreStorageFeeDto: {
             /** @description Open work order that gets the FEE line. */
@@ -40552,6 +41354,50 @@ export interface components {
         CancelFiscalReceiptDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        CustomerTransferCandidateDto: {
+            invoiceId: string;
+            invoiceNumber: string | null;
+            /** Format: date */
+            dueDate: string;
+            outstanding: string;
+        };
+        CustomerTransferCandidatesDto: {
+            /** @description Oldest due date first. */
+            items: components["schemas"]["CustomerTransferCandidateDto"][];
+        };
+        TransferAllocationDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+        };
+        RecordCustomerTransferDto: {
+            /** Format: uuid */
+            idempotencyKey: string;
+            /**
+             * Format: date
+             * @example 2026-12-14
+             */
+            bookingDate: string;
+            /**
+             * @description EUR, up to the open amount.
+             * @example 60.00
+             */
+            amount: string;
+            /** @description Short reference. No personal data. */
+            reference: string;
+            /** @description Share per invoice; the shares add up to `amount`. */
+            allocations: components["schemas"]["TransferAllocationDto"][];
+            /** @description Book although the date raised PAYMENT_CONFIRMATION_REQUIRED. */
+            confirmWarnings?: boolean;
+        };
+        CustomerTransferResultDto: {
+            /** @description Invoices that got a payment. */
+            invoiceIds: string[];
         };
         RegisterOutageReportDto: {
             /** @description When it was reported by hand in FinanzOnline. Without it ACP reports through the provider. */
@@ -49270,6 +50116,31 @@ export interface operations {
             };
         };
     };
+    CustomerController_updateCollectiveBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerCollectiveBillingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
     CustomerController_liftLegacyRestriction: {
         parameters: {
             query?: never;
@@ -50478,6 +51349,10 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50487,7 +51362,7 @@ export interface operations {
                 search?: string;
                 siteId?: string;
                 sortDirection?: "asc" | "desc";
-                sortField?: "dueDate" | "daysOverdue" | "outstanding";
+                sortField?: "dueDate" | "daysOverdue" | "outstanding" | "invoiceNumber" | "customer";
             };
             header?: never;
             path?: never;
@@ -50520,6 +51395,10 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 limit?: number;
                 /** @description Outstanding amount at least. */
@@ -50546,6 +51425,31 @@ export interface operations {
             };
         };
     };
+    ReceivablesController_recordContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReceivableContactDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableContactDto"];
+                };
+            };
+        };
+    };
     ReceivablesController_summary: {
         parameters: {
             query?: {
@@ -50560,6 +51464,10 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50682,6 +51590,10 @@ export interface operations {
                 dunningBlocked?: boolean;
                 /** @description Dunning level; ignored while dunning is off. */
                 dunningLevel?: number;
+                /** @description Only items marked as disputed or as instalments. */
+                flag?: components["schemas"]["ReceivableFlagKind"];
+                /** @description Only customers whose latest contact has a resubmission day of today or earlier. */
+                followUpDue?: boolean;
                 legalEntityId?: string;
                 /** @description Outstanding amount at least. */
                 minOutstanding?: string;
@@ -50702,6 +51614,94 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    ReceivableFlagController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReceivableFlagDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceivableFlagDto"];
+                };
+            };
+        };
+    };
+    ReceivableFlagController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CustomerStatementController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerStatementListDto"];
+                };
+            };
+        };
+    };
+    CustomerStatementController_download: {
+        parameters: {
+            query?: {
+                legalEntityId?: string;
+            };
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
                 };
             };
         };
@@ -58591,6 +59591,52 @@ export interface operations {
             };
         };
     };
+    LoanerBookingsController_charges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeListDto"];
+                };
+            };
+        };
+    };
+    LoanerBookingsController_addCharges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerChargeListInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeAddedDto"];
+                };
+            };
+        };
+    };
     LoanerBookingsController_correctReturn: {
         parameters: {
             query?: never;
@@ -58660,6 +59706,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LoanerDriverRecordDto"];
+                };
+            };
+        };
+    };
+    LoanerChargeSettingsController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeSettingsDto"];
+                };
+            };
+        };
+    };
+    LoanerChargeSettingsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanerChargeSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoanerChargeSettingsDto"];
                 };
             };
         };
@@ -63659,6 +64747,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EInvoiceDeliveryAcceptedDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_findAll: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description Default 50, at most 100. */
+                limit?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceListDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @description Receiving company. */
+                    legalEntityId: string;
+                    /** @description PDF or XML files, 10 MB each. */
+                    files: string[];
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceUploadResponseDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_findOne: {
+        parameters: {
+            query?: {
+                /** @description Vendor for the warnings and confirmations, instead of the suggested one. */
+                vendorId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceReceiptDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getComparison: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceComparisonDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_createDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSupplierEInvoiceDraftDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceBillRefDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_attach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachSupplierEInvoiceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceBillRefDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierEInvoiceReceiptDto"];
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "application/xml": string;
+                };
+            };
+        };
+    };
+    SupplierEInvoiceController_getXml: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
                 };
             };
         };
@@ -70865,6 +72163,33 @@ export interface operations {
             };
         };
     };
+    TyreStorageController_elsewhere: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description One set, for a link that was not found. */
+                id?: string;
+                /** @description Same free text as the tyre storage list. */
+                search?: string;
+                season?: components["schemas"]["TyreSeason"];
+                status?: components["schemas"]["TyreSetStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetElsewhereResponseDto"];
+                };
+            };
+        };
+    };
     TyreStorageController_search: {
         parameters: {
             query?: {
@@ -70914,6 +72239,8 @@ export interface operations {
                 excludeSetId?: string;
                 /** @description Rack (storage location) */
                 locationId: string;
+                /** @description Set that is being moved (Umlagern): no occupant, and its own bin is never suggested */
+                movingSetId?: string;
             };
             header?: never;
             path?: never;
@@ -70934,6 +72261,8 @@ export interface operations {
     TyreStorageController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match. */
+                condition?: "LOW_TREAD" | "TOO_OLD";
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 customerId?: string;
@@ -70976,6 +72305,8 @@ export interface operations {
     TyreStorageController_list: {
         parameters: {
             query?: {
+                /** @description Sets whose tread is too low or whose tyres are too old (AUT-4196); disposed sets never match. */
+                condition?: "LOW_TREAD" | "TOO_OLD";
                 /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
                 cursor?: string;
                 customerId?: string;
@@ -71178,6 +72509,27 @@ export interface operations {
                 "application/json": components["schemas"]["TyreSetLocationActionDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_markCustomerInformed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -71453,6 +72805,8 @@ export interface operations {
             query: {
                 /** @description preparedAt as returned by the list. */
                 expectedPreparedAt: string;
+                /** @description The wheels are back on the shelf; recorded on the set. */
+                returned?: "true";
                 workshopOrderId: string;
             };
             header?: never;
@@ -72423,6 +73777,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerTransferPaymentsController_candidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerTransferCandidatesDto"];
+                };
+            };
+        };
+    };
+    CustomerTransferPaymentsController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCustomerTransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerTransferResultDto"];
                 };
             };
         };

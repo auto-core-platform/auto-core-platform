@@ -324,6 +324,21 @@
       "title": "Guthaben ohne Rechnung",
       "label": "Aufgabe nach Tagen",
       "info": "Ist Kundengeld ohne Rechnung älter, steht es in den offenen Posten als „Zuordnen oder zurückzahlen“."
+    },
+    "loanerCharges": {
+      "title": "Leihwagen-Kosten",
+      "info": "Fehlender Kraftstoff = Tankgröße je Wagen × fehlender Anteil × Literpreis, plus Pauschale je Betankung. Nicht steuerbare Zeilen (Schadenersatz) brauchen eine eigene 0-%-Erlösgruppe mit eigenem Konto, getrennt von steuerfrei.",
+      "loadFailed": "Einstellungen konnten nicht geladen werden",
+      "fuelPrice": "Literpreis (€, inkl. USt)",
+      "flatFee": "Tank-Pauschale (€, inkl. USt)",
+      "nonTaxableGroup": "Erlösgruppe „nicht steuerbar“ (0 %)",
+      "noGroup": "Keine",
+      "standard": "Normalsteuersatz",
+      "nonTaxable": "Nicht steuerbar",
+      "amountInvalid": "Bitte gültige Beträge eingeben",
+      "save": "Leihwagen-Kosten speichern",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
     }
   },
   "revenueGroups": {
@@ -1346,6 +1361,7 @@
       "SUPPLIER_PRICE_LIST": "Lieferanten-Preisliste",
       "SalesOrder": "Kundenauftrag",
       "SalesOrderItem": "Kundenauftragsposition",
+      "SupplierEInvoiceReceipt": "Eingegangene E-Rechnung",
       "ScannerIntegration": "Scanner-Anbindung",
       "Site": "Standort",
       "SiteMembership": "Standortzuordnung",

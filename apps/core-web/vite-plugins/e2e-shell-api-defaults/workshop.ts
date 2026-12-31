@@ -22,6 +22,15 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
   // AUT-3999: the dashboard card for overdue loaners.
   '/api/workshop/loaner-bookings/overdue': { data: [] },
 
+  // AUT-3993: the finance settings ask for the loaner cost settings; nothing is maintained.
+  '/api/workshop/loaner-charge-settings': {
+    fuelPriceCentsPerLiter: null, fuelFlatFeeCents: null, nonTaxableRevenueGroupId: null,
+    taxTypes: {
+      FUEL: 'STANDARD', EXTRA_KM: 'STANDARD', CLEANING: 'STANDARD', TOLL: 'STANDARD',
+      FINE: 'NON_TAXABLE', FINE_HANDLING: 'STANDARD', DAMAGE: 'NON_TAXABLE',
+    },
+  },
+
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 

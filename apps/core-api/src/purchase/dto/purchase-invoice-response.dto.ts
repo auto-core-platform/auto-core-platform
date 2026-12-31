@@ -101,6 +101,22 @@ export class PurchaseInvoiceLineResponseDto {
   is_rounding?: boolean;
 
   @ApiProperty({
+    type: 'integer',
+    required: false,
+    nullable: true,
+    description:
+      'Number of the line in the linked e-invoice; null = not from the file (AUT-4302).',
+  })
+  e_invoice_line_no?: number | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'The order line, or none, must still be chosen before posting (AUT-4302).',
+  })
+  assignment_open?: boolean;
+
+  @ApiProperty({
     type: String,
     required: false,
     example: '4',
@@ -226,6 +242,58 @@ export class PurchaseInvoiceRefDto {
   invoice_date?: Date;
 }
 
+export class PurchaseInvoiceBankMismatchDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Stored IBAN of the supplier, masked; null = none stored.',
+  })
+  vendor_iban!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'IBANs in the file that are not the stored one, masked.',
+  })
+  unknown_ibans!: string[];
+}
+
+export class PurchaseInvoiceEInvoiceDto {
+  @ApiProperty()
+  receipt_id!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: '119.00' })
+  file_total!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: '0.01',
+    description: 'File total minus bill total.',
+  })
+  difference!: string | null;
+
+  @ApiProperty({
+    enum: ['NONE', 'ROUNDING', 'REASON_REQUIRED'],
+    description:
+      'What posting needs: nothing, `roundToDocumentTotal` or `totalDifferenceReason`.',
+  })
+  difference_kind!: 'NONE' | 'ROUNDING' | 'REASON_REQUIRED';
+
+  @ApiProperty({ type: String, nullable: true, example: '0.00' })
+  prepaid_amount!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '119.00' })
+  payable_amount!: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceBankMismatchDto,
+    nullable: true,
+    description:
+      'Set when the file names an account the supplier record lacks.',
+  })
+  bank_mismatch!: PurchaseInvoiceBankMismatchDto | null;
+}
+
 export class PurchaseInvoiceResponseDto {
   @ApiProperty()
   id!: string;
@@ -316,6 +384,31 @@ export class PurchaseInvoiceResponseDto {
     description: 'Gross total printed on the paper bill (null = not entered).',
   })
   document_total?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Why the bill was posted although its total differs from its e-invoice (AUT-4302).',
+  })
+  total_difference_reason?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Received e-invoice of this bill (AUT-4302).',
+  })
+  supplier_e_invoice_receipt_id?: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceEInvoiceDto,
+    required: false,
+    nullable: true,
+    description: 'Totals and warnings of the linked e-invoice (detail only).',
+  })
+  e_invoice?: PurchaseInvoiceEInvoiceDto | null;
 
   @ApiProperty({ type: String, example: '0.00' })
   paid_amount!: string;
@@ -466,6 +559,17 @@ export class PurchaseInvoiceCursorPageResponseDto {
   meta!: ListCursorPageMetaDto;
 }
 
+export class UnbilledReceiptDeliveryDto {
+  @ApiProperty({ example: '2026-11-28' })
+  receivedOn!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  deliveryNoteNumber!: string | null;
+
+  @ApiProperty()
+  quantity!: number;
+}
+
 export class UnbilledReceiptItemDto {
   @ApiProperty()
   purchaseOrderItemId!: string;
@@ -495,6 +599,11 @@ export class UnbilledReceiptItemDto {
   @ApiProperty()
   quantityInvoiced!: number;
 
+  @ApiProperty({
+    description: 'Billed without the lines of the bill being edited.',
+  })
+  quantityBilledElsewhere!: number;
+
   @ApiProperty()
   quantityPending!: number;
 
@@ -522,6 +631,13 @@ export class UnbilledReceiptItemDto {
     description: 'Delivery note numbers of the receipts of this line.',
   })
   deliveryNoteNumbers!: string[];
+
+  @ApiProperty({
+    type: [UnbilledReceiptDeliveryDto],
+    description:
+      'Receipts of this line that are not reversed, oldest first. Goods received without a receipt document are missing here.',
+  })
+  deliveries!: UnbilledReceiptDeliveryDto[];
 
   @ApiProperty({ description: 'Catalog unit of the item (pcs, l, m, kg, set)' })
   unit!: string;

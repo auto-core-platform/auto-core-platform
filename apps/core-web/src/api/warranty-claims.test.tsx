@@ -4,6 +4,13 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fetchWithAuth } from "./client";
 import {
+  useCreateDraftInvoice,
+  useDiscardDraftInvoice,
+  useIssueInvoice,
+  useRegenerateDraftInvoice,
+} from "./invoices";
+import { invoiceKeys } from "./sales";
+import {
   WARRANTY_CLAIM_PDF_TIMEOUT_MS,
   WARRANTY_CLAIM_SAVE_TIMEOUT_MS,
   createWarrantyClaim,
@@ -443,5 +450,54 @@ describe("warranty claim API", () => {
       queryKey: warrantyClaimKeys.detail("order-1", "claim-1"),
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: warrantyClaimKeys.lists("order-1") });
+  });
+});
+
+describe("claim and invoice caches (AUT-4228)", () => {
+  const claimQueries = [
+    warrantyClaimKeys.list("order-1"),
+    warrantyClaimKeys.detail("order-1", "claim-1"),
+  ];
+
+  function cachedClient(keys: ReadonlyArray<readonly unknown[]>) {
+    const queryClient = createQueryClient();
+    keys.forEach((key) => queryClient.setQueryData(key, {}));
+    return queryClient;
+  }
+  const staleOf = (queryClient: QueryClient, keys: ReadonlyArray<readonly unknown[]>) =>
+    keys.map((key) => queryClient.getQueryState(key)?.isInvalidated);
+
+  it.each([
+    ["creating", useCreateDraftInvoice, "order-1"],
+    ["issuing", useIssueInvoice, "inv-1"],
+    ["regenerating", useRegenerateDraftInvoice, "inv-1"],
+    ["discarding", useDiscardDraftInvoice, { invoiceId: "inv-1", orderId: "order-1" }],
+  ])("reads the claims of the order again after %s its invoice", async (_case, useHook, input) => {
+    fetchMock.mockImplementation(async () => jsonResponse({ id: "inv-1", workshop_order_id: "order-1" }));
+    const other = warrantyClaimKeys.list("order-2");
+    const queryClient = cachedClient([...claimQueries, other]);
+    const { result } = renderHook(() => (useHook as () => { mutateAsync: (value: unknown) => Promise<unknown> })(), {
+      wrapper: createWrapper(queryClient),
+    });
+
+    await result.current.mutateAsync(input);
+
+    await waitFor(() => expect(staleOf(queryClient, claimQueries)).toEqual([true, true]));
+    expect(staleOf(queryClient, [other])).toEqual([false]);
+  });
+
+  it.each([
+    ["saved", 200],
+    ["answered with an error", 500],
+  ])("reads the invoices again after a claim was %s", async (_case, status) => {
+    fetchMock.mockImplementation(async () => jsonResponse(claimFixture({ externalReference: "HER-1" }), status));
+    const queryClient = cachedClient([invoiceKeys.detail("inv-1")]);
+    const { result } = renderHook(() => useUpdateWarrantyClaim(), { wrapper: createWrapper(queryClient) });
+
+    await result.current
+      .mutateAsync({ orderId: "order-1", claimId: "claim-1", payload: { externalReference: "HER-1" } })
+      .catch(() => undefined);
+
+    await waitFor(() => expect(staleOf(queryClient, [invoiceKeys.detail("inv-1")])).toEqual([true]));
   });
 });

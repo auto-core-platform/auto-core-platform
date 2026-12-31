@@ -26,6 +26,7 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { bankFixture } from './support/bank-reconciliation-fixture.js';
 import {
   createMemberBearer,
+  createSiteMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -58,6 +59,7 @@ describe('Dunning proposal (e2e)', () => {
   let prisma: PrismaService;
   let fixture: Awaited<ReturnType<typeof bankFixture>>;
   let tenantId: string;
+  let testTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let admin: string;
   let accounting: string;
   let sales: string;
@@ -139,6 +141,7 @@ describe('Dunning proposal (e2e)', () => {
     app = await createE2eApp();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'dunning-proposal');
+    testTenant = tenant;
     tenantId = tenant.tenantId;
     prisma = createTenantAwarePrisma(base, tenantId);
     fixture = await bankFixture(prisma, tenantId);
@@ -503,6 +506,67 @@ describe('Dunning proposal (e2e)', () => {
         [privateId, companyId].includes(entry.customerId),
       ),
     ).toEqual([]);
+  });
+
+  it('limits the proposal to the caller sites, like the open items', async () => {
+    const otherSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: fixture.ownership.legal_entity_id,
+        code: 'GRAZ',
+        name: 'Graz',
+      },
+    });
+    const viennaAdmin = await createSiteMemberBearer(
+      base,
+      app.get(AuthService),
+      testTenant,
+      'ADMIN',
+      fixture.site.id,
+    );
+    const customer = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Zwei', last_name: 'Orte' },
+    });
+    const here = await invoice({ overdue: 40, customerId: customer.id });
+    const there = await invoice({ overdue: 40, customerId: customer.id });
+    // Overpaid at the other site: the credit hint must not reveal it either.
+    const overpaidThere = await invoice({
+      overdue: 0,
+      customerId: customer.id,
+    });
+    await pay(overpaidThere.id, PaymentStatus.SETTLED, 150);
+    await prisma.invoice.updateMany({
+      where: { tenant_id: tenantId, id: { in: [there.id, overpaidThere.id] } },
+      data: { site_id: otherSite.id },
+    });
+
+    const proposal = (await propose({}, viennaAdmin).expect(200))
+      .body as Proposal;
+    const openItems = (
+      await request(app.getHttpServer())
+        .get('/api/finance/receivables')
+        .query({ customerId: customer.id })
+        .set('Authorization', viennaAdmin)
+        .expect(200)
+    ).body as { data: Array<{ id: string }> };
+
+    const notice = proposal.notices.find(
+      (entry) => entry.customerId === customer.id,
+    )!;
+    expect(notice.positions.map((p) => p.invoiceId)).toEqual([here.id]);
+    expect(openItems.data.map((item) => item.id)).toEqual([here.id]);
+    expect(notice.hasCredit).toBe(false);
+
+    await prisma.siteMembership.updateMany({
+      where: { tenant_id: tenantId, site_id: fixture.site.id },
+      data: { is_active: false },
+    });
+    const none = (await propose({}, viennaAdmin).expect(200)).body as Proposal;
+    expect(none.notices).toEqual([]);
+    await prisma.siteMembership.updateMany({
+      where: { tenant_id: tenantId, site_id: fixture.site.id },
+      data: { is_active: true },
+    });
   });
 
   describe('due summary for the accounting dashboard', () => {

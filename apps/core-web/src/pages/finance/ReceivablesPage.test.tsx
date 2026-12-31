@@ -4,6 +4,7 @@ import { useLayoutEffect } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RequirePermission } from '@/access/RequirePermission'
+import { formatDateShort } from '@/lib/format'
 import type { FixtureRole } from '@/access/role-permissions'
 import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
@@ -18,13 +19,24 @@ const session = vi.hoisted(() => ({
   role: 'ACCOUNTING' as FixtureRole,
   bankReconciliationEnabled: false,
   digest: 'tenant-a' as string | undefined,
+  sites: [] as { id: string; code: string; name: string; legalEntityId: string; legalEntityName: string }[],
+}))
+
+vi.mock('@/api/sites', () => ({
+  useMySites: () => ({ data: session.sites }),
+  useSiteDirectory: () => ({ data: session.sites }),
 }))
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/cursor-list-fetch', () => ({ fetchCursorListPage: vi.fn(), fetchCursorListCount: vi.fn() }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
+// One object per role, as the real hook memoizes it: the customer columns are rebuilt when it changes.
+const accessByRole = vi.hoisted(() => new Map<string, unknown>())
 vi.mock('@/access/use-access', () => ({
-  useAccess: () => accessForRole(session.role),
+  useAccess: () => {
+    if (!accessByRole.has(session.role)) accessByRole.set(session.role, accessForRole(session.role))
+    return accessByRole.get(session.role)
+  },
   useRetryAccess: vi.fn(),
 }))
 vi.mock('@/api/auth-session', () => ({
@@ -160,6 +172,7 @@ beforeEach(() => {
   session.role = 'ACCOUNTING'
   session.bankReconciliationEnabled = false
   session.digest = 'tenant-a'
+  session.sites = []
   vi.mocked(fetchWithAuth).mockReset()
   vi.mocked(fetchCursorListPage).mockReset()
   vi.mocked(triggerBlobDownload).mockReset()
@@ -177,6 +190,64 @@ afterEach(() => {
   cleanup()
 })
 
+const VIENNA = { id: '33333333-3333-4333-8333-333333333333', code: 'W', name: 'Wien', legalEntityId: '44444444-4444-4444-8444-444444444444', legalEntityName: 'Auto Wien GmbH' }
+const GRAZ = { id: '55555555-5555-4555-8555-555555555555', code: 'G', name: 'Graz', legalEntityId: '66666666-6666-4666-8666-666666666666', legalEntityName: 'Auto Graz GmbH' }
+
+async function choose(filterName: string, option: string) {
+  fireEvent.keyDown(screen.getByRole('combobox', { name: filterName }), { key: 'ArrowDown' })
+  fireEvent.click(await screen.findByRole('option', { name: option }))
+}
+
+describe('ReceivablesPage site and company (AUT-4213)', () => {
+  it('offers no filter and no column with one site', async () => {
+    session.sites = [VIENNA]
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByRole('combobox', { name: t.filters.site })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: t.filters.company })).not.toBeInTheDocument()
+    expect(screen.queryByText(t.columns.site)).not.toBeInTheDocument()
+    expect(screen.queryByText(t.columns.company)).not.toBeInTheDocument()
+  })
+
+  it('offers only the site when both sites belong to one company', async () => {
+    session.sites = [VIENNA, { ...GRAZ, legalEntityId: VIENNA.legalEntityId, legalEntityName: VIENNA.legalEntityName }]
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.getByRole('combobox', { name: t.filters.site })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: t.filters.company })).not.toBeInTheDocument()
+  })
+
+  it('names site and company per row and says the sums cover all sites', async () => {
+    session.sites = [VIENNA, GRAZ]
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([invoice('a', { siteName: GRAZ.name, legalEntityName: GRAZ.legalEntityName })]) as never,
+    )
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(await screen.findByText(GRAZ.name)).toBeInTheDocument()
+    expect(screen.getByText(GRAZ.legalEntityName)).toBeInTheDocument()
+    expect(screen.getByTestId('site-scope-note')).toHaveTextContent(deCommon.siteScope.all)
+  })
+
+  it.each([
+    { filterName: t.filters.site, option: GRAZ.name, param: `siteId=${GRAZ.id}` },
+    { filterName: t.filters.company, option: GRAZ.legalEntityName, param: `legalEntityId=${GRAZ.legalEntityId}` },
+  ])('writes $filterName into the URL, list, sums, customers and CSV', async ({ filterName, option, param }) => {
+    session.sites = [VIENNA, GRAZ]
+    renderPage()
+    await screen.findByText('RE-a')
+    await choose(filterName, option)
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(param))
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(param))
+    await waitFor(() => expect(calls(fetchWithAuth).some((url) => url.includes(`/summary?${param}`))).toBe(true))
+    expect(screen.queryByTestId('site-scope-note')).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: t.export }))
+    await waitFor(() => expect(calls(fetchWithAuth).at(-1)).toContain(`/export.csv?${param}`))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: t.tabs.customers }), { button: 0 })
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(`/customers?${param}`))
+  })
+})
+
 describe('ReceivablesPage', () => {
   it('marks a credit that still has to be paid back (AUT-4689)', async () => {
     vi.mocked(fetchCursorListPage).mockResolvedValue(
@@ -190,6 +261,49 @@ describe('ReceivablesPage', () => {
     const credits = await screen.findAllByTestId('receivable-credit-amount')
     expect(credits[0]).toHaveTextContent('Auszahlung offen')
     expect(credits[1]).not.toHaveTextContent('Auszahlung offen')
+  })
+
+  it('AUT-4212 shows the invoice amount under a partly paid or credited open amount only', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        invoice('paid', { gross: '1200.00', paid: '500.00' }),
+        invoice('credited', { gross: '900.00', credited: '200.00' }),
+        invoice('unpaid', { gross: '700.00' }),
+      ]) as never,
+    )
+    renderPage()
+
+    const lines = await screen.findAllByTestId('receivable-of-gross')
+    expect(lines.map((line) => line.textContent?.replace(/\s/g, ' '))).toEqual(['von € 1.200,00', 'von € 900,00'])
+  })
+
+  it('AUT-4212 turns on invoice date, invoice amount, paid and last payment from the columns menu', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([invoice('a', { gross: '1200.00', paid: '500.00', lastPaymentDate: '2026-11-25' })]) as never,
+    )
+    renderPage()
+    await screen.findByText('RE-a')
+    const names = [t.columns.invoiceDate, t.columns.gross, t.columns.paid, t.columns.lastPaymentDate]
+    for (const name of names) expect(screen.queryByRole('columnheader', { name })).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: deCommon.dataTable.columns }), { button: 0 })
+    for (const name of names) fireEvent.click(await screen.findByRole('menuitemcheckbox', { name }))
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' })
+
+    for (const name of names) expect(await screen.findByRole('columnheader', { name })).toBeInTheDocument()
+    expect(screen.getByText(formatDateShort('2026-11-02'))).toBeInTheDocument()
+    expect(screen.getByText(formatDateShort('2026-11-25'))).toBeInTheDocument()
+    expect(screen.getByText(/^€\s500,00$/)).toBeInTheDocument()
+  })
+
+  it.each([
+    { column: 'invoiceNumber' as const, sortField: 'invoiceNumber' },
+    { column: 'customer' as const, sortField: 'customer' },
+  ])('AUT-4212 asks the server to sort by $sortField when its header is clicked', async ({ column, sortField }) => {
+    renderPage()
+    await screen.findByText('RE-a')
+    fireEvent.click(screen.getByRole('button', { name: t.columns[column] }))
+    await waitFor(() => expect(calls(fetchCursorListPage).at(-1)).toContain(`sortField=${sortField}&sortDirection=asc`))
   })
 
   it('shows the header figures from /summary, not the sum of the loaded rows', async () => {
@@ -277,6 +391,20 @@ describe('ReceivablesPage', () => {
     expect(client.getQueryCache().findAll({ queryKey: ['receivables', 'invoices'] }).map((q) => q.queryKey.at(-1))).toContain('tenant-b')
   })
 
+  it('AUT-4210 offers the statement per row of the customer tab and says it holds all open invoices', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([
+        { customerId: CUSTOMER_ID, customerName: 'Muster GmbH', openTotal: '700.00', overdueTotal: '700.00', oldestDueDate: null, invoiceCount: 1 },
+      ]) as never,
+    )
+    renderPage('/finance/receivables?tab=customers')
+    expect(await screen.findByRole('button', { name: t.statement.action })).toBeInTheDocument()
+    expect(screen.queryByText(t.statement.allOpenNote)).not.toBeInTheDocument()
+    cleanup()
+    renderPage('/finance/receivables?tab=customers&overdueOnly=true')
+    expect(await screen.findByText(t.statement.allOpenNote)).toBeInTheDocument()
+  })
+
   it('AUT-2932 writes the typed search into the URL, list, summary and CSV', async () => {
     renderPage()
     await screen.findByText('RE-a')
@@ -334,5 +462,33 @@ describe('ReceivablesPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(screen.getByTestId('location')).not.toHaveTextContent('search=')
     expect(screen.getByRole('searchbox', { name: t.filters.search })).toHaveValue('')
+  })
+})
+
+// AUT-4208: the payment is recorded at the customer, from the customer list or the list filtered to one.
+describe('ReceivablesPage customer payment', () => {
+  const action = deFinance.receivables.customerPayment.action
+
+  it('offers it per customer row without opening the row', async () => {
+    vi.mocked(fetchCursorListPage).mockResolvedValue(
+      listPage([{ customerId: CUSTOMER_ID, customerName: 'Muster GmbH', openTotal: '700.00', overdueTotal: '0.00', invoiceCount: 1 }]) as never,
+    )
+    renderPage('/finance/receivables?tab=customers')
+
+    fireEvent.click((await screen.findAllByRole('button', { name: action }))[0])
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Muster GmbH')).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent('tab=customers')
+  })
+
+  it('offers it above the invoices of one customer, and not for the unfiltered list', async () => {
+    renderPage(`/finance/receivables?customerId=${CUSTOMER_ID}`)
+    expect(await screen.findByRole('button', { name: action })).toBeInTheDocument()
+    cleanup()
+
+    renderPage()
+    await screen.findByText('RE-a')
+    expect(screen.queryByRole('button', { name: action })).not.toBeInTheDocument()
   })
 })

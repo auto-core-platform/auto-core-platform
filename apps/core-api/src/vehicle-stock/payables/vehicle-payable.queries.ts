@@ -117,7 +117,12 @@ export async function lockPurchaseRow(
   found: { id: string; site_id: string | null },
   now: Date,
 ): Promise<void> {
-  await lockSitesAndAssertActive(tx, tenantId, [found.site_id!]);
+  await lockSitesAndAssertActive(
+    tx,
+    tenantId,
+    [found.site_id!],
+    'FOR NO KEY UPDATE',
+  );
   const locked = await tx.vehiclePurchase.updateMany({
     where: { id: found.id, tenant_id: tenantId },
     data: { updatedAt: now },

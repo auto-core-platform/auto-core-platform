@@ -1117,7 +1117,10 @@
         "onVehicle": "On Vehicle",
         "disposed": "Disposed",
         "fee": "Fee",
-        "feeOpen": "Fee open"
+        "feeOpen": "Fee open",
+        "condition": "Condition",
+        "lowTread": "Tread too low",
+        "tooOld": "Tyres too old"
       },
       "columns": {
         "number": "Number",
@@ -1193,6 +1196,8 @@
       "bin": "Bin: {{value}}",
       "location": "Location: {{value}}",
       "storedSince": "Stored since: {{value}}",
+      "preparedSince": "Prepared since: {{value}}",
+      "returnedToShelf": "Put back: {{value}}",
       "checkedOutAt": "Checked out on: {{value}}",
       "disposedAt": "Disposed on: {{value}}",
       "plannedSwap": "Planned swap: {{value}}",
@@ -1226,7 +1231,8 @@
         "STEEL": "Steel rim",
         "ALLOY": "Alloy rim",
         "UNKNOWN": "not stated"
-      }
+      },
+      "seasonMismatch": "Season differs – {{wheels}}"
     },
     "printTag": {
       "number": "No.: {{value}}",
@@ -1243,7 +1249,8 @@
         "FL": "FL",
         "FR": "FR",
         "RL": "RL",
-        "RR": "RR"
+        "RR": "RR",
+        "SPARE": "Spare"
       },
       "wheel": "Wheel {{index}}/{{total}}",
       "qrAlt": "QR code for tyre set"
@@ -1291,7 +1298,6 @@
         "tooOld": "Tyre age over the limit",
         "values": "Lowest tread {{tread}} mm",
         "age": "Tyre age {{count}} months",
-        "customer": "Inform the customer?",
         "noteMark": "Released despite warning ({{details}})"
       }
     },
@@ -1339,6 +1345,13 @@
       "urgentCount": "{{count}} urgent",
       "cmdMark": "Mark as prepared",
       "cmdUnmark": "Undo preparation",
+      "returnTitle": "Back to the rack ({{count}})",
+      "returnDone": "Done",
+      "returnCancelled": "Cancelled",
+      "returnMoved": "Moved",
+      "returnFinished": "Finished",
+      "returnSaved": "Put back",
+      "cmdReturned": "Back to the rack done",
       "columns": {
         "time": "Time",
         "bay": "Bay",
@@ -1480,6 +1493,7 @@
     "binOccupancy": {
       "occupied": "Occupied by {{occupants}}",
       "confirm": "Use anyway",
+      "takenTitle": "Bin taken",
       "suggest": "Next free bin: {{bin}}",
       "loadFailed": "Could not load bin occupancy."
     },
@@ -1603,6 +1617,31 @@
       "keep": "Do not transfer",
       "transferred": "Wheels transferred",
       "transferFailed": "Transfer failed"
+    },
+    "replacement": {
+      "title": "Replace tyres recommended",
+      "call": "Call: {{phone}}",
+      "quote": "Quote new tyres",
+      "markInformed": "Customer informed",
+      "informedOn": "Customer informed on {{date}}",
+      "informFailed": "Saving failed"
+    },
+    "elsewhere": {
+      "noneHere": "No match in {{site}}.",
+      "single": "1 set in {{site}}: {{set}}",
+      "many_one": "{{count}} set at other sites:",
+      "many_other": "{{count}} sets at other sites:",
+      "more_one": "+{{count}} more",
+      "more_other": "+{{count}} more"
+    },
+    "notFound": {
+      "title": "This tyre set does not exist (any more)",
+      "otherSite": "This set is in {{site}}",
+      "back": "To tyre storage"
+    },
+    "axle": {
+      "front": "FA {{value}}",
+      "rear": "RA {{value}}"
     }
   },
   "unit": {

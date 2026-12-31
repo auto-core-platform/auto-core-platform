@@ -12,7 +12,8 @@ function setup() {
     findOne: jest.fn((id: string) => Promise.resolve({ id })),
   };
   const prisma = {
-    $transaction: (run: (tx: object) => unknown) => run({}),
+    $transaction: (run: (tx: object) => unknown) =>
+      run({ workshopTask: { findMany: () => Promise.resolve([]) } }),
     tyreSet: { findFirst: () => Promise.resolve(null) },
     tyreSetEvent: { findFirst: () => Promise.resolve(null) },
   };

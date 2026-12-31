@@ -1,8 +1,13 @@
+import type { Server as HttpServer } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
 import { LogLevelService } from './common/logging/index.js';
 import { RedactingLogger } from './common/logging/redacting-logger.js';
+import {
+  attachRuntimeMetrics,
+  logRuntimeStart,
+} from './common/observability/runtime-metrics.js';
 import { validateEnv } from './config/env.js';
 import { PdfWorkerModule } from './pdf-worker/pdf-worker.module.js';
 import {
@@ -13,6 +18,7 @@ import {
 
 async function bootstrap() {
   assertNoEmulatorHostsInProduction();
+  const modulesLoadedMs = performance.now();
   const env = validateEnv();
   const runtimeDatabaseUrlStatus = inspectRuntimeDatabaseUrls();
   logRuntimeDatabaseUrlStatus(runtimeDatabaseUrlStatus);
@@ -23,6 +29,7 @@ async function bootstrap() {
       logLevels: LogLevelService.getInitialNestLogLevels(),
     }),
   });
+  const appCreatedMs = performance.now();
 
   configureCoreHttpApp(app, {
     frontendUrl: env.FRONTEND_URL,
@@ -32,8 +39,10 @@ async function bootstrap() {
   });
 
   const port = env.PORT || 3000;
+  attachRuntimeMetrics(app.getHttpServer() as HttpServer);
   await app.listen(port, '0.0.0.0');
   console.log(`PDF worker is running on: http://0.0.0.0:${port}`);
+  logRuntimeStart({ modulesLoadedMs, appCreatedMs });
 
   // Lazy Sentry init after listen() so the readiness probe succeeds immediately.
   void import('./instrument.js').catch((error: unknown) => {

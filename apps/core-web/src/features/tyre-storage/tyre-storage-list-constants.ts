@@ -4,3 +4,4 @@ export const TYRE_STORAGE_FILTER_ALL = '__all__' as const
 export const TYRE_STORAGE_FEE_OPEN = 'OPEN' as const
 
 export type TyreStorageListViewMode = 'all' | 'due'
+export const TYRE_STORAGE_CONDITIONS = ['LOW_TREAD', 'TOO_OLD']

@@ -72,7 +72,18 @@ function customerCsv(): Buffer {
         'UID',
         'Land',
       ],
-      [['DIR-1', 'PRIVATE', 'Erika', 'Muster', 'direct@example.com', '', '', 'AT']],
+      [
+        [
+          'DIR-1',
+          'PRIVATE',
+          'Erika',
+          'Muster',
+          'direct@example.com',
+          '',
+          '',
+          'AT',
+        ],
+      ],
       ';',
     ),
     'utf8',
@@ -119,7 +130,10 @@ describe('Direct GCS import upload (e2e)', () => {
     tenantA = await createTestTenant(basePrisma, 'import-direct-a');
     tenantB = await createTestTenant(basePrisma, 'import-direct-b');
     for (const tenant of [tenantA, tenantB]) {
-      await createTenantAwarePrisma(basePrisma, tenant.tenantId).importSource.create({
+      await createTenantAwarePrisma(
+        basePrisma,
+        tenant.tenantId,
+      ).importSource.create({
         data: {
           tenant_id: tenant.tenantId,
           key: 'legacy-direct',
@@ -163,10 +177,18 @@ describe('Direct GCS import upload (e2e)', () => {
     await cleanupTestTenantGraph(basePrisma, tenantB.tenantId);
     await teardownTestApp(app, basePrisma);
     for (const tenantId of [tenantA.tenantId, tenantB.tenantId]) {
-      await rm(join(IMPORT_DIRECT_UPLOAD_LOCAL_ROOT, 'import-uploads', 'tenants', tenantId), {
-        recursive: true,
-        force: true,
-      });
+      await rm(
+        join(
+          IMPORT_DIRECT_UPLOAD_LOCAL_ROOT,
+          'import-uploads',
+          'tenants',
+          tenantId,
+        ),
+        {
+          recursive: true,
+          force: true,
+        },
+      );
       await rm(join(IMPORT_LOCAL_UPLOAD_ROOT, 'tenants', tenantId), {
         recursive: true,
         force: true,
@@ -233,8 +255,13 @@ describe('Direct GCS import upload (e2e)', () => {
 
   async function waitForDryRun(jobId: string, timeoutMs = 30_000) {
     const deadline = Date.now() + timeoutMs;
-    let job = await tenantPrisma().importJob.findFirst({ where: { id: jobId } });
-    while (Date.now() < deadline && job?.status !== ImportJobStatus.DRY_RUN_DONE) {
+    let job = await tenantPrisma().importJob.findFirst({
+      where: { id: jobId },
+    });
+    while (
+      Date.now() < deadline &&
+      job?.status !== ImportJobStatus.DRY_RUN_DONE
+    ) {
       await new Promise((resolve) => setTimeout(resolve, 50));
       job = await tenantPrisma().importJob.findFirst({ where: { id: jobId } });
     }
@@ -326,7 +353,9 @@ describe('Direct GCS import upload (e2e)', () => {
       access(join(IMPORT_LOCAL_UPLOAD_ROOT, uploadKey!)),
     ).resolves.toBeUndefined();
 
-    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(false);
+    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(
+      false,
+    );
   });
 
   it('rejects finalize for another tenant or a missing staging object', async () => {
@@ -381,7 +410,9 @@ describe('Direct GCS import upload (e2e)', () => {
       finalizePayload('report.csv', 100),
     ).expect(413);
     expect(response.body.code).toBe('IMPORT_DIRECT_UPLOAD_TOO_LARGE');
-    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(false);
+    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(
+      false,
+    );
   });
 
   it('rejects and deletes a direct upload that violates the migration manifest', async () => {
@@ -454,6 +485,8 @@ describe('Direct GCS import upload (e2e)', () => {
       finalizePayload('report.csv', 100),
     ).expect(400);
     expect(response.body.code).toBe('IMPORT_DIRECT_UPLOAD_INVALID');
-    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(false);
+    await expect(stagingExists(tenantA.tenantId, uploadId)).resolves.toBe(
+      false,
+    );
   });
 });

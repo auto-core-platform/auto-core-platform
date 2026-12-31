@@ -149,9 +149,6 @@
     "apps/core-web/src/components/revenue-group-tax-rate.ts": {
       "mathRound": 1
     },
-    "apps/core-web/src/components/sales/RecipientUidHint.tsx": {
-      "mathRound": 2
-    },
     "apps/core-web/src/components/settings/data-import/use-import-dry-run.ts": {
       "mathRound": 1
     },

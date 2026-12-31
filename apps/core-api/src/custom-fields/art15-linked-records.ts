@@ -694,7 +694,7 @@ async function fetchVehicleContactRecords({
   customerId,
 }: Scope) {
   const where = { tenant_id: tenantId, customer_id: customerId };
-  const [contacts, hidden, registrationDocuments] = await Promise.all([
+  const [contacts, hidden, registrationDocuments, calls] = await Promise.all([
     prisma.pickerlContactLog.findMany({
       where,
       select: {
@@ -731,8 +731,19 @@ async function fetchVehicleContactRecords({
       },
       orderBy: { createdAt: 'asc' },
     }),
+    prisma.customerCollectionContact.findMany({
+      where,
+      select: {
+        outcome: true,
+        note: true,
+        follow_up_on: true,
+        created_at: true,
+      },
+      orderBy: { created_at: 'asc' },
+    }),
   ]);
   return {
+    collection_contacts: calls,
     pickerl_contacts: contacts,
     pickerl_hidden_vehicles: hidden,
     registration_documents: registrationDocuments,

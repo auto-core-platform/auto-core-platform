@@ -9,6 +9,7 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -16,6 +17,7 @@ import {
   ApiOkResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   InviteTenantMemberDto,
   ListTenantMembersQueryDto,
@@ -28,6 +30,7 @@ import {
 import { TenantMemberService } from './tenant-member.service.js';
 
 @ApiTags('tenant-members')
+@UseGuards(PermissionGuard)
 @Controller('tenant-members')
 export class TenantMemberController {
   constructor(private readonly tenantMemberService: TenantMemberService) {}

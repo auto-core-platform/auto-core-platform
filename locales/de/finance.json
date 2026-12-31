@@ -1227,7 +1227,7 @@
       "paid": "Bezahlt {{amount}} am {{date}} von {{user}}",
       "offset": "Gutschrift {{amount}} verrechnet am {{date}} von {{user}}",
       "paymentCancelled": "Zahlung {{amount}} storniert am {{date}} von {{user}}",
-      "difference": "Abweichung zum Beleg ({{document}}) bestätigt: {{amount}}"
+      "difference": "Differenz zum Beleg ({{document}}) bestätigt: {{amount}}"
     },
     "list": {
       "title": "Eingangsrechnungen",
@@ -1310,7 +1310,7 @@
       "receiptsFound_other": "Gelieferte, noch nicht berechnete Ware: {{count}} Bestellungen",
       "receiptsNone": "Keine gelieferte, noch nicht berechnete Ware gefunden",
       "checkingReceipts": "Gelieferte Ware wird geprüft…",
-      "filterReceipts": "Nach Bestell-Nr. filtern",
+      "filterReceipts": "Nach Bestell- oder Lieferschein-Nr. filtern",
       "receiptOrder": "Bestellung {{number}}",
       "receiptNoSite": "Ohne Standort",
       "otherCompanyLines": "Passt nicht zur Firma: {{lines}}",
@@ -1402,6 +1402,18 @@
       },
       "receiptDeliveryNotes": "Lieferschein {{numbers}}",
       "receiptPriceEstimated": "Preis geschätzt – laut Rechnung eingeben",
+      "deliveredUntil": "Lieferungen bis",
+      "deliveredUntilInvalid": "Datum im Feld Lieferungen bis prüfen.",
+      "takeAllDeliveries": "Alle übernehmen",
+      "addUndated_one": "{{count}} Position ohne Lieferdatum mit übernehmen",
+      "addUndated_other": "{{count}} Positionen ohne Lieferdatum mit übernehmen",
+      "takeAllDeliveriesAction": "Alle gezeigten Lieferungen übernehmen",
+      "takeAllDisabled": "Keine weitere Lieferung mit Datum zu übernehmen.",
+      "receiptDeliveryDates": "Geliefert am {{dates}}",
+      "receiptDateUnknown": "Lieferdatum unbekannt",
+      "receiptSum": "Summe brutto: {{amount}}",
+      "receiptDocumentTotal": "Laut Beleg: {{amount}}",
+      "receiptDifference": "Differenz: {{amount}}",
       "createAndPost": "Anlegen und buchen",
       "postAndNext": "Buchen und nächste"
     },
@@ -1599,6 +1611,159 @@
       "ENERGY": "Energie",
       "EXTERNAL_SERVICE": "Fremdleistung",
       "OTHER": "Sonstiges"
+    },
+    "eInvoice": {
+      "title": "E-Rechnung",
+      "deleteKeepsFile": "Die Original-Datei bleibt erhalten.",
+      "upload": {
+        "action": "E-Rechnung hochladen",
+        "drop": "XML oder PDF mit E-Rechnung hier ablegen",
+        "choose": "Dateien wählen",
+        "companyFirst": "Zuerst den Rechtsträger wählen",
+        "noCompany": "Kein Rechtsträger verfügbar",
+        "results": "Hochgeladene Dateien",
+        "waiting": "Wartet",
+        "checking": "Wird geprüft …",
+        "failed": "Hochladen fehlgeschlagen",
+        "outcome": {
+          "draft": "Entwurf angelegt",
+          "review": "Bitte prüfen",
+          "existing": "Schon vorhanden",
+          "none": "Keine E-Rechnung in der Datei"
+        },
+        "openBill": "Rechnung öffnen",
+        "openReview": "Prüfen"
+      },
+      "actions": {
+        "createDraft": "Entwurf anlegen",
+        "attach": "An Rechnung anhängen",
+        "recheck": "Erneut prüfen",
+        "original": "Original herunterladen",
+        "xml": "XML herunterladen",
+        "downloadFailed": "Datei konnte nicht geladen werden",
+        "draftCreated": "Entwurf angelegt",
+        "draftFailed": "Entwurf konnte nicht angelegt werden",
+        "attached": "E-Rechnung angehängt",
+        "attachFailed": "E-Rechnung konnte nicht angehängt werden",
+        "rechecked": "Datei erneut geprüft",
+        "recheckFailed": "Datei konnte nicht geprüft werden"
+      },
+      "status": {
+        "VALID": "Geprüft",
+        "NEEDS_REVIEW": "Bitte prüfen",
+        "VALIDATION_PENDING": "Noch nicht geprüft",
+        "NO_E_INVOICE": "Keine E-Rechnung"
+      },
+      "review": {
+        "title": "E-Rechnung prüfen",
+        "empty": "Keine E-Rechnung zu prüfen",
+        "loading": "E-Rechnungen werden geladen …",
+        "loadFailed": "E-Rechnung konnte nicht geladen werden",
+        "loadMore": "Mehr laden",
+        "seller": "Aussteller",
+        "sellerVatId": "UID laut Datei",
+        "number": "Rechnungsnummer",
+        "date": "Rechnungsdatum",
+        "total": "Summe laut Datei",
+        "file": "Datei",
+        "unknownSeller": "Aussteller unbekannt",
+        "noNumber": "ohne Nummer",
+        "findings": "Ergebnis der Prüfung",
+        "vendorNone": "Kein Lieferant mit dieser UID gefunden",
+        "vendorSeveral": "Mehrere Lieferanten passen",
+        "sellerMismatch": "UID laut Datei: {{file}}. UID des Lieferanten: {{vendor}}.",
+        "existing": "Rechnung {{number}} von {{vendor}} ist schon erfasst.",
+        "openBill": "Rechnung öffnen"
+      },
+      "attach": {
+        "compare": "Datei und Rechnung im Vergleich",
+        "fileColumn": "Datei",
+        "billColumn": "Erfasste Rechnung",
+        "total": "Summe",
+        "difference": "Differenz: {{amount}}",
+        "amountsStay": "Beträge bleiben unverändert.",
+        "final": "Das Anhängen kann nicht rückgängig gemacht werden."
+      },
+      "confirm": {
+        "RECIPIENT_MISMATCH": "Rechnung ist trotz anderem Empfänger für uns",
+        "REFERENCE_CONFLICT": "Rechnung ist trotz gleicher Nummer eine andere",
+        "PREPAID_AMOUNT": "Bereits bezahlten Betrag habe ich geprüft",
+        "SELLER_MISMATCH": "Lieferant stimmt trotz anderer UID",
+        "SELLER_UNPROVEN": "Lieferant stimmt, obwohl die UID fehlt"
+      },
+      "blocked": {
+        "vendor": "Zuerst den Lieferanten wählen",
+        "confirm": "Zuerst die offenen Punkte bestätigen",
+        "checking": "Angaben werden geprüft …"
+      },
+      "finding": {
+        "AMBIGUOUS_PAYLOAD": "Die PDF enthält mehrere Rechnungen",
+        "CONTENT_UNSUPPORTED": "Aus dem Inhalt kann kein Entwurf entstehen",
+        "CREDIT_NOTE": "Gutschrift: bitte als Lieferantengutschrift erfassen",
+        "DOCUMENT_TYPE_UNSUPPORTED": "Diese Belegart wird nicht übernommen, bitte von Hand erfassen",
+        "FOREIGN_CURRENCY": "Fremdwährung: nur Rechnungen in Euro werden übernommen",
+        "INVOICE_NUMBER_MISSING": "Rechnungsnummer fehlt",
+        "PDF_UNREADABLE": "Die PDF ist nicht lesbar",
+        "PREPAID_AMOUNT": "Ein Teil ist laut Datei schon bezahlt",
+        "RECIPIENT_MISMATCH": "Der Empfänger ist nicht unsere Firma",
+        "REFERENCE_CONFLICT": "Diese Nummer gibt es schon mit anderem Inhalt",
+        "RULE_FAILED": "Eine Regel für E-Rechnungen ist verletzt",
+        "TAX_UNSUPPORTED": "Die Steuerangaben passen nicht zu unserem Land",
+        "UNSUPPORTED_PROFILE": "Dieses Format wird nicht unterstützt",
+        "XML_DECLARATION_FORBIDDEN": "Die XML-Datei enthält unerlaubte Angaben",
+        "XML_ENCODING_UNSUPPORTED": "Die Zeichenkodierung der XML-Datei wird nicht unterstützt",
+        "XML_MALFORMED": "Die XML-Datei ist fehlerhaft",
+        "XML_TOO_LARGE": "Die XML-Datei ist zu groß"
+      },
+      "contentReason": {
+        "ISSUE_DATE_MISSING": "Rechnungsdatum fehlt",
+        "NUMBER_TOO_LONG": "Rechnungsnummer ist zu lang",
+        "LINES_MISSING": "keine Positionen",
+        "TOO_MANY_LINES": "zu viele Positionen",
+        "LINE_AMOUNT": "Betrag einer Position fehlt oder ist zu groß"
+      },
+      "bank": {
+        "other": "Andere Bankverbindung in der Datei: {{file}}. Beim Lieferanten: {{vendor}}.",
+        "noneStored": "Bankverbindung in der Datei: {{file}}. Beim Lieferanten ist keine hinterlegt.",
+        "notChecked": "Bankverbindung der E-Rechnung konnte nicht geprüft werden."
+      },
+      "prepaid": "Laut Datei bereits bezahlt: {{amount}}",
+      "payable": "Zahlbetrag laut Datei: {{amount}}",
+      "card": {
+        "check": "Prüfung",
+        "ourTotal": "Unsere Summe",
+        "openLines": "Offene Zuordnungen",
+        "reason": "Grund der Differenz"
+      },
+      "line": {
+        "label": "Bestellposition",
+        "choose": "Bestellposition wählen",
+        "without": "Ohne Bestellung",
+        "candidates": "Passend zur Datei",
+        "others": "Weitere offene Positionen",
+        "option": "{{order}} · {{name}} · {{quantity}}",
+        "unitFile": "Laut Datei: {{quantity}} {{unit}}",
+        "unitQuantity": "Menge in Bestelleinheit",
+        "tax": "Laut Datei {{file}}, erwartet {{expected}}",
+        "reason": {
+          "CONTRADICTION": "Bestellung und Lieferschein passen nicht zusammen",
+          "NO_PART_NUMBER": "Datei nennt keine Artikelnummer",
+          "PART_NOT_FOUND": "Artikelnummer nicht gefunden",
+          "REFERENCE_NOT_FOUND": "Bestellung oder Lieferschein nicht gefunden",
+          "SEVERAL": "Mehrere Bestellpositionen passen",
+          "UNIT": "Einheit passt nicht, zuerst die Menge angeben"
+        }
+      },
+      "post": {
+        "openLines_one": "Noch {{count}} Position ohne Zuordnung",
+        "openLines_other": "Noch {{count}} Positionen ohne Zuordnung",
+        "notLoaded": "Stand nicht geladen, Dialog bitte neu öffnen",
+        "rounding": "Rundung {{difference}}: ACP ergänzt eine Rundungszeile.",
+        "different": "Differenz zur Datei: {{difference}}",
+        "clarify": "Buchen erst nach Klärung möglich",
+        "reasonLabel": "Grund der Differenz",
+        "reasonFirst": "Grund der Differenz angeben"
+      }
     }
   },
   "vendors": {
@@ -2626,6 +2791,12 @@
       "customers": "Kunden"
     },
     "export": "CSV exportieren",
+    "statement": {
+      "action": "Kontoauszug",
+      "failed": "Der Kontoauszug konnte nicht erstellt werden.",
+      "none": "Für diesen Kunden gibt es keinen Kontoauszug.",
+      "allOpenNote": "Kontoauszug enthält alle offenen Rechnungen."
+    },
     "exportFailed": "Export fehlgeschlagen.",
     "summaryFailed": "Summen konnten nicht geladen werden.",
     "bankLink": "Im Bankabgleich zuordnen",
@@ -2637,7 +2808,8 @@
       "overdue": "Davon überfällig",
       "nonEur": "{{count}} in Fremdwährung, nicht summiert",
       "credit": "Guthaben Kunden",
-      "region": "Altersstruktur"
+      "region": "Altersstruktur",
+      "disputed": "Davon strittig"
     },
     "buckets": {
       "NOT_DUE": "Nicht fällig",
@@ -2664,7 +2836,14 @@
       "searchPlaceholder": "Nummer, Kunde oder Betrag",
       "dunningLevel": "Mahnstufe",
       "allLevels": "Alle Mahnstufen",
-      "dunningBlocked": "Mahnsperre"
+      "dunningBlocked": "Mahnsperre",
+      "flag": "Kennzeichen",
+      "allFlags": "Alle Kennzeichen",
+      "followUpDue": "Wiedervorlage fällig",
+      "site": "Standort",
+      "company": "Firma",
+      "allSites": "Alle Standorte",
+      "allCompanies": "Alle Firmen"
     },
     "columns": {
       "invoiceNumber": "Rechnung",
@@ -2677,7 +2856,16 @@
       "oldestDue": "Älteste Fälligkeit",
       "invoiceCount": "Rechnungen",
       "bucket": "Alter",
-      "dunning": "Mahnung"
+      "dunning": "Mahnung",
+      "flag": "Kennzeichen",
+      "reach": "Kontakt",
+      "lastContact": "Letzter Kontakt",
+      "site": "Standort",
+      "company": "Firma",
+      "invoiceDate": "Rechnungsdatum",
+      "gross": "Rechnungsbetrag",
+      "paid": "Bezahlt",
+      "lastPaymentDate": "Letzte Zahlung"
     },
     "flags": {
       "underReview": "Zahlung in Prüfung",
@@ -2687,6 +2875,29 @@
     "creditAmount": "Guthaben {{amount}}",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
+    "customerPayment": {
+      "action": "Zahlung erfassen",
+      "title": "Zahlung erfassen",
+      "loading": "Offene Rechnungen werden geladen …",
+      "loadFailed": "Offene Rechnungen konnten nicht geladen werden.",
+      "retry": "Erneut laden",
+      "empty": "Keine offenen Rechnungen an diesem Standort.",
+      "hintLabel": "Hinweis zur Verteilung",
+      "info": "Vorgeschlagen wird die älteste Fälligkeit zuerst. Es zählen nur Rechnungen des aktiven Standorts.",
+      "shares": "Verteilung auf Rechnungen",
+      "invoiceMeta": "Fällig {{date}} · Offen {{amount}}",
+      "distributed": "Verteilt: {{sum}} von {{total}}",
+      "disabled": {
+        "date": "Datum wählen (nicht in der Zukunft)",
+        "amount": "Betrag eingeben",
+        "amountFormat": "Format nicht erkannt, z. B. 1.200,00",
+        "amountAboveOpen": "Betrag ist höher als alle offenen Rechnungen",
+        "shareFormat": "Anteil nicht erkannt, z. B. 1.200,00",
+        "shareTooHigh": "Anteil ist höher als der offene Rest",
+        "sum": "Anteile müssen dem Betrag entsprechen",
+        "reference": "Referenz eintragen"
+      }
+    },
     "draftNumber": "Ohne Nummer",
     "deposits": {
       "title": "Anzahlungen ohne Verkauf",
@@ -2742,7 +2953,50 @@
       "offsetDescription": "{{amount}} Guthaben mit dieser Rechnung verrechnen.",
       "offsetDone": "Guthaben verrechnet.",
       "offsetFailed": "Verrechnen fehlgeschlagen."
-    }
+    },
+    "flag": {
+      "title": "Posten kennzeichnen",
+      "kind": "Kennzeichen",
+      "note": "Notiz (optional)",
+      "until": "Gültig bis (optional)",
+      "untilDate": "bis {{date}}",
+      "add": "Kennzeichnen",
+      "edit": "Ändern",
+      "addFor": "{{number}} kennzeichnen",
+      "editFor": "Kennzeichen von {{number}} ändern",
+      "set": "Posten kennzeichnen",
+      "clear": "Kennzeichen entfernen",
+      "save": "Speichern",
+      "saved": "Kennzeichen gespeichert",
+      "cleared": "Kennzeichen entfernt",
+      "saveFailed": "Kennzeichen nicht gespeichert",
+      "kinds": {
+        "COMPLAINT": "Strittig",
+        "INSTALMENT_AGREEMENT": "Ratenzahlung"
+      },
+      "blockExists": "Andere Mahnsperre aktiv. Ersetzen? Sie endet dann mit dem Kennzeichen.",
+      "replaceBlock": "Sperre ersetzen"
+    },
+    "contact": {
+      "record": "Kontakt erfassen",
+      "none": "Noch kein Kontakt",
+      "outcome": "Ergebnis",
+      "outcomePlaceholder": "Ergebnis wählen",
+      "outcomeRequired": "Bitte Ergebnis wählen.",
+      "note": "Notiz",
+      "followUpOn": "Wiedervorlage",
+      "followUpOnLine": "Wiedervorlage {{date}}",
+      "followUpPast": "Tag ab heute wählen.",
+      "saved": "Kontakt gespeichert",
+      "saveFailed": "Kontakt nicht gespeichert",
+      "outcomes": {
+        "REACHED": "Erreicht",
+        "NO_ANSWER": "Nicht erreicht",
+        "PAYMENT_PROMISED": "Zahlung zugesagt",
+        "INVOICE_NOT_RECEIVED": "Rechnung nicht erhalten"
+      }
+    },
+    "ofGross": "von {{amount}}"
   },
   "customerCredit": {
     "label": "Guthaben Kunde",

@@ -13,14 +13,12 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
       workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: {
         updateMany,
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'wo-1',
-              scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'wo-1',
+            scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+          },
+        ]),
         findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }),
       },
     };
@@ -46,7 +44,10 @@ describe('open reschedule notice is cleared when the order leaves SCHEDULED (AUT
         updateMany,
         findFirstOrThrow: jest.fn().mockResolvedValue({ id: 'wo-1' }),
       },
-      workshopTask: { findFirst: jest.fn().mockResolvedValue(null) },
+      workshopTask: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       laborEntry: { findFirst: jest.fn().mockResolvedValue(null) },
       invoice: { findFirst: jest.fn().mockResolvedValue(null) },
       partsReservation: {

@@ -269,3 +269,88 @@ describe('TyreStorageListPage due view (AUT-1123)', () => {
     expect(screen.getByText(deInventory.tyreStorage.list.due.empty)).toBeInTheDocument()
   })
 })
+
+describe('TyreStorageListPage: empty search and other sites (AUT-4189)', () => {
+  const HIT = { id: 'set-9', label: 'Winterreifen Octavia', siteName: 'Wien', status: 'IN_STORAGE', locationCode: 'RL-A', binLabel: '02' }
+  const answer = (body: object) => vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }))
+  const list = (tableProps: object) =>
+    vi.mocked(tyreStorageListApi.useTyreSetListState).mockReturnValue({ rows: [], tableProps: { pageCount: 1, isLoading: false, ...tableProps } } as never)
+  const elsewhereCalls = () => vi.mocked(fetchWithAuth).mock.calls.filter(([url]) => String(url).startsWith('/api/tyre-sets/elsewhere'))
+  const search = (value: string) =>
+    fireEvent.change(screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin), { target: { value } })
+
+  beforeEach(() => {
+    list({})
+    vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({ data: { data: [] }, isLoading: false } as never)
+    vi.mocked(locationsApi.useLocations).mockReturnValue({ data: [] } as never)
+    vi.mocked(fetchWithAuth).mockReset()
+  })
+
+  it('names the match at the other site under the empty search', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage()
+    search('Gruber')
+    const hint = await screen.findByTestId('tyre-sets-elsewhere')
+    expect(hint).toHaveTextContent('Kein Treffer in Graz.')
+    expect(hint).toHaveTextContent('1 Satz in Wien: Winterreifen Octavia, RL-A · 02')
+    expect(String(elsewhereCalls().at(-1)![0])).toBe('/api/tyre-sets/elsewhere?search=Gruber')
+  })
+
+  it('lists several matches and counts the ones not shown', async () => {
+    answer({ activeSiteName: 'Graz', total: 3, data: [HIT, { ...HIT, id: 'set-10', label: 'Sommer', status: 'ON_VEHICLE' }] })
+    renderPage()
+    search('Gruber')
+    const hint = await screen.findByTestId('tyre-sets-elsewhere')
+    expect(hint).toHaveTextContent('3 Sätze an anderen Standorten:')
+    expect(hint).toHaveTextContent('Wien: Sommer, Am Fahrzeug')
+    expect(hint).toHaveTextContent('+1 weiterer')
+  })
+
+  it('shows nothing when no other site has a match', async () => {
+    answer({ activeSiteName: 'Graz', total: 0, data: [] })
+    renderPage()
+    search('Gruber')
+    await waitFor(() => expect(elsewhereCalls()).toHaveLength(1))
+    expect(screen.queryByTestId('tyre-sets-elsewhere')).not.toBeInTheDocument()
+  })
+
+  it('asks nothing without a search term or when the list failed', async () => {
+    renderPage()
+    expect(elsewhereCalls()).toHaveLength(0)
+    list({ isError: true })
+    search('Gruber')
+    await waitFor(() => {
+      expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber' })
+    })
+    expect(elsewhereCalls()).toHaveLength(0)
+  })
+
+  it('asks nothing while the condition filter is set, which the lookup cannot apply (AUT-4196)', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?condition=LOW_TREAD')
+    search('Gruber')
+    await waitFor(() => {
+      expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', condition: 'LOW_TREAD' })
+    })
+    expect(elsewhereCalls()).toHaveLength(0)
+    expect(screen.queryByTestId('tyre-sets-elsewhere')).not.toBeInTheDocument()
+  })
+
+  it('claims nothing about this site on an empty later page of a sorted list', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?plate=Gruber&sortField=vehiclePlate&page=2')
+    await waitFor(() => {
+      expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', page: 2 })
+    })
+    expect(elsewhereCalls()).toHaveLength(0)
+    expect(screen.queryByTestId('tyre-sets-elsewhere')).not.toBeInTheDocument()
+  })
+
+  it('starts on page 1 again for a new search, then names the match elsewhere', async () => {
+    answer({ activeSiteName: 'Graz', total: 1, data: [HIT] })
+    renderPage('/workshop/tyre-storage?sortField=vehiclePlate&page=2')
+    search('Gruber')
+    expect(await screen.findByTestId('tyre-sets-elsewhere')).toHaveTextContent('1 Satz in Wien')
+    expect(vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]).toMatchObject({ search: 'Gruber', page: 1 })
+  })
+})

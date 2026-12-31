@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { formatNumber } from '@/lib/format'
 import type { TyreOutboundWarning } from './tyre-outbound-warning'
+import { TyreReplacementFollowUp } from './TyreReplacementFollowUp'
 
 function findings(warning: TyreOutboundWarning, t: TFunction<['inventory']>): string[] {
   const lines: string[] = []
@@ -22,18 +23,18 @@ export function outboundWarningNote(warning: TyreOutboundWarning | null | undefi
   return note ? `${note} · ${mark}` : mark
 }
 
-export function TyreOutboundWarningNotice({ warning }: { warning?: TyreOutboundWarning | null }) {
+export function TyreOutboundWarningNotice({ warning, title }: { warning?: TyreOutboundWarning | null; title?: string }) {
   const { t } = useTranslation(['inventory'])
   if (!warning) return null
   return (
     <Alert variant="destructive" data-testid="tyre-outbound-warning">
       <TriangleAlert className="h-4 w-4" aria-hidden />
-      <AlertTitle as="h3">{t('inventory:tyreStorage.actionDialog.outboundWarning.title')}</AlertTitle>
+      <AlertTitle as="h3">{title ?? t('inventory:tyreStorage.actionDialog.outboundWarning.title')}</AlertTitle>
       <AlertDescription className="space-y-1">
         <ul className="list-disc pl-4">
           {findings(warning, t).map((line) => <li key={line}>{line}</li>)}
         </ul>
-        <p>{t('inventory:tyreStorage.actionDialog.outboundWarning.customer')}</p>
+        {warning.tyreSet ? <TyreReplacementFollowUp tyreSet={warning.tyreSet} /> : null}
       </AlertDescription>
     </Alert>
   )

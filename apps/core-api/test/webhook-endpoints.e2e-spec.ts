@@ -79,11 +79,29 @@ describe('Webhook endpoints (e2e, AUT-1156)', () => {
     tenantB = await createTestTenant(prisma, 'webhooks-b');
     const siteA = await resolveTestMainSiteId(prisma, tenantA.tenantId);
     const siteB = await resolveTestMainSiteId(prisma, tenantB.tenantId);
-    ownerA = await createSiteMemberBearer(prisma, authService, tenantA, 'OWNER', siteA);
-    adminA = await createSiteMemberBearer(prisma, authService, tenantA, 'ADMIN', siteA);
+    ownerA = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantA,
+      'OWNER',
+      siteA,
+    );
+    adminA = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantA,
+      'ADMIN',
+      siteA,
+    );
     techA = await createMemberBearer(prisma, authService, tenantA, 'TECH');
     salesA = await createMemberBearer(prisma, authService, tenantA, 'SALES');
-    ownerB = await createSiteMemberBearer(prisma, authService, tenantB, 'OWNER', siteB);
+    ownerB = await createSiteMemberBearer(
+      prisma,
+      authService,
+      tenantB,
+      'OWNER',
+      siteB,
+    );
     await setFlag(tenantA, true);
     await setFlag(tenantB, true);
   });

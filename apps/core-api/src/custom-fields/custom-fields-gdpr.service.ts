@@ -687,6 +687,11 @@ export class CustomFieldsGdprService {
           where: { tenant_id: tenantId, customer_id: customerId },
         });
 
+        // AUT-4207: notes of collection calls are working notes without a retention duty.
+        await tx.customerCollectionContact.deleteMany({
+          where: { tenant_id: tenantId, customer_id: customerId },
+        });
+
         await tx.customerNote.deleteMany({
           where: {
             tenant_id: tenantId,

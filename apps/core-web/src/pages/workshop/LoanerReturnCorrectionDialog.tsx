@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { getLoanerBookingCustomerLabel, useLoanerLastReturn, type LoanerBooking } from '@/api/loaner-vehicles'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DialogClose, DialogFooter } from '@/components/ui/dialog'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,6 +10,7 @@ import { LoanerDamageSection } from './LoanerDamageSection'
 import { LoanerFeeCorrectionNotice } from './LoanerFeeCorrectionNotice'
 import { LoanerFuelField } from './LoanerFuelField'
 import { LoanerTimeField } from './LoanerTimeField'
+import { LoanerDialogShell } from './LoanerDialogShell'
 import { LoanerDamageField, LoanerNumberField } from './LoanerProtocolFields'
 import { LoanerReturnJumpConfirm } from './LoanerReturnJumpConfirm'
 import { useLoanerReturnCorrection } from './use-loaner-return-correction'
@@ -18,14 +19,9 @@ import { useLoanerReturnCorrection } from './use-loaner-return-correction'
 export function LoanerReturnCorrectionDialog({ vehicleId, onClose }: { vehicleId: string; onClose: () => void }) {
   const { t } = useTranslation('workshop')
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className='max-w-lg'>
-        <DialogHeader>
-          <DialogTitle>{t('loaner.correction.title')}</DialogTitle>
-        </DialogHeader>
-        <CorrectionBody vehicleId={vehicleId} onClose={onClose} />
-      </DialogContent>
-    </Dialog>
+    <LoanerDialogShell title={t('loaner.correction.title')} onClose={onClose}>
+      <CorrectionBody vehicleId={vehicleId} onClose={onClose} />
+    </LoanerDialogShell>
   )
 }
 

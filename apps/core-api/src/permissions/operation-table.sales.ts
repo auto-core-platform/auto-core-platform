@@ -458,6 +458,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'CustomerTransferPaymentsController.candidates': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site'],
+  ),
+  'CustomerTransferPaymentsController.record': op(
+    'invoice.transfer.record',
+    ADMINS_ACCOUNTING,
+    'site',
+    ['document_site', 'fiscal_lock', 'business_state'],
+  ),
   'SettlementController.getSettlement': op(
     'invoice.settlement.read',
     ADMINS_ACCOUNTING,
@@ -684,6 +696,18 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['site_membership'],
   ),
+  'ReceivableFlagController.set': op(
+    'finance.dunning.block.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership', 'business_state'],
+  ),
+  'ReceivableFlagController.clear': op(
+    'finance.dunning.block.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership', 'business_state'],
+  ),
   'ReceivablesController.list': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
@@ -692,6 +716,12 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'ReceivablesController.customers': op(
     'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'ReceivablesController.recordContact': op(
+    'finance.receivables.contact.create',
     ADMINS_ACCOUNTING,
     'tenant',
     ['site_membership'],
@@ -727,6 +757,18 @@ export const SALES_OPERATIONS: OperationTable = {
     ['fiscal_lock', 'business_state'],
   ),
   'ReceivablesController.exportCsv': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'CustomerStatementController.list': op(
+    'finance.receivables.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+    ['site_membership'],
+  ),
+  'CustomerStatementController.download': op(
     'finance.receivables.read',
     ADMINS_ACCOUNTING,
     'tenant',
@@ -1014,6 +1056,12 @@ export const SALES_OPERATIONS: OperationTable = {
   // AUT-2827: the due date of the next invoice follows these terms, so SALES only reads them.
   'CustomerController.updatePaymentTerms': op(
     'customer.payment_terms.update',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  // AUT-4526: decides how the customer is billed, so SALES only reads it.
+  'CustomerController.updateCollectiveBilling': op(
+    'customer.collective_billing.update',
     ADMINS_ACCOUNTING,
     'tenant',
   ),

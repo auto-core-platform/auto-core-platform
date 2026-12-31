@@ -1,4 +1,5 @@
 import sharp, { type Sharp } from 'sharp';
+import { withImageDecodeSlot } from './image-decode-slot.js';
 import type {
   ProcessUploadImageOptions,
   ProcessUploadImageResult,
@@ -36,8 +37,16 @@ async function toJpegVariant(
 /**
  * Normalises a user-uploaded photo: auto-rotate from EXIF, resize, re-encode as
  * JPEG without metadata. Opt-in helper for future check-in and listing uploads.
+ * A large photo may answer 503 (see image-decode-slot.ts); callers must not turn that into a 4xx.
  */
-export async function processUploadImage(
+export function processUploadImage(
+  input: Buffer,
+  options: ProcessUploadImageOptions,
+): Promise<ProcessUploadImageResult> {
+  return withImageDecodeSlot(input, () => decodeVariants(input, options));
+}
+
+async function decodeVariants(
   input: Buffer,
   options: ProcessUploadImageOptions,
 ): Promise<ProcessUploadImageResult> {

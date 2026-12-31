@@ -69,7 +69,16 @@ export function PurchaseBillLegalEntityField() {
 }
 
 /** Legal entity of a saved bill, also after posting: saves at once (AUT-2882). */
-export function PurchaseBillLegalEntityAssign({ invoiceId, legalEntityId }: { invoiceId: string; legalEntityId: string | null }) {
+export function PurchaseBillLegalEntityAssign({
+  invoiceId,
+  legalEntityId,
+  locked = false,
+}: {
+  invoiceId: string
+  legalEntityId: string | null
+  /** The e-invoice names the company; only a bill without one may still get it (AUT-4302). */
+  locked?: boolean
+}) {
   const { t } = useTranslation('finance')
   const assign = useAssignPurchaseInvoiceLegalEntity()
   const siteEntityId = useActiveSiteEntityId()
@@ -78,7 +87,7 @@ export function PurchaseBillLegalEntityAssign({ invoiceId, legalEntityId }: { in
       value={legalEntityId ?? ''}
       minEntities={legalEntityId ? 2 : 1}
       referenceEntityId={legalEntityId ?? siteEntityId}
-      disabled={assign.isPending}
+      disabled={assign.isPending || (locked && legalEntityId !== null)}
       onChange={(next) =>
         assign.mutate(
           { id: invoiceId, legalEntityId: next },

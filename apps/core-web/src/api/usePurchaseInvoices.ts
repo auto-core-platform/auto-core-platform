@@ -241,7 +241,7 @@ export function usePostPurchaseInvoice() {
     return useMutation({
         mutationKey: [...purchaseInvoiceKeys.all, 'post'],
         ...invoiceMutationOptions(queryClient,
-        ({ id, ...body }: { id: string; acknowledgeTotalDifference: boolean; roundToDocumentTotal?: boolean; differences?: DifferenceChoice[] }) =>
+        ({ id, ...body }: { id: string; acknowledgeTotalDifference: boolean; roundToDocumentTotal?: boolean; totalDifferenceReason?: string; differences?: DifferenceChoice[] }) =>
             patchInvoiceJson(
                 `/api/purchase-invoices/${id}/post`,
                 body,

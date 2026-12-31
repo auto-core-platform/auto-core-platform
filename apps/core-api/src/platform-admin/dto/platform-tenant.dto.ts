@@ -154,6 +154,11 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @IsBoolean()
   publicApiWriteEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  counterCollectiveBillingEnabled?: boolean;
 }
 
 export class PlatformTenantResponseDto {
@@ -174,6 +179,9 @@ export class PlatformTenantResponseDto {
 
   @ApiProperty()
   publicApiWriteEnabled!: boolean;
+
+  @ApiProperty()
+  counterCollectiveBillingEnabled!: boolean;
 
   @ApiProperty()
   memberCount!: number;

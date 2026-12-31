@@ -62,6 +62,7 @@ export async function loadAbortTimeFacts(
 /** Lines owed apart from the work: they stay billable. */
 const NOT_OWED_APART: Prisma.WorkshopTaskLineItemWhereInput = {
   loaner_fee_bookings: { none: {} },
+  loaner_charges: { none: {} },
   storage_fee_tyre_sets: { none: {} },
   warranty_claim_lines: { none: {} },
   vehicle_sale_lines: { none: {} },

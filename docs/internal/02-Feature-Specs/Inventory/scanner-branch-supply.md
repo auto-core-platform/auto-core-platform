@@ -328,7 +328,7 @@ Applies **only to `PurchaseOrder` containers** (`EnableAddingOfNewArticles = tru
 
 - Page-level actions (`Approve`, `Reject`, `Cancel`, `Ship`, `Receive`, `Return`, `"Kommissionierung zurücksetzen"`, `"Begleitschein drucken"`) remain **top-right aligned** in `StockTransferDetailHeader` via the action registry (`createStockTransferDetailActions`).
 - No ad-hoc lucide `Info` icon imports: any scanner/redaction guidance uses `InfoHint` (`apps/core-web/src/components/ui/info-hint.tsx`) placed next to headings, never inside them.
-- Real-time sync: `emitStockTransferUpdated` already notifies both endpoint site rooms and active members; `StockTransferDetail` queries invalidate automatically when `release-picks` or scanner `BranchOrder`/`Accepting` writes commit.
+- Real-time sync: `emitStockTransferUpdated` already notifies the active members of both sites; `StockTransferDetail` queries invalidate automatically when `release-picks` or scanner `BranchOrder`/`Accepting` writes commit.
 - Mobile (375 px) and desktop (1280 px): `StockTransferScannerCard` and line picked-quantity readouts render cleanly without horizontal overflow (`>= 44 px` touch targets on action buttons).
 
 ### Component Design

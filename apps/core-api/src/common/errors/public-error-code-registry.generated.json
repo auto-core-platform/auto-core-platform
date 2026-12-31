@@ -3988,6 +3988,10 @@
       "public": true,
       "params": []
     },
+    "LEAVE_CANCEL_OFFICE_ONLY": {
+      "public": true,
+      "params": []
+    },
     "LEAVE_CARRYOVER_YEAR_INVALID": {
       "public": true,
       "params": []
@@ -4299,6 +4303,18 @@
         "bookedBy"
       ]
     },
+    "LOANER_CHARGE_AMOUNT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CHARGE_ATTACHMENT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_CHARGE_NOT_RETURNED": {
+      "public": true,
+      "params": []
+    },
     "LOANER_CORRECTION_ABOVE_NEXT_HANDOVER": {
       "public": true,
       "params": [
@@ -4359,6 +4375,10 @@
       "public": true,
       "params": []
     },
+    "LOANER_FUEL_SETUP_MISSING": {
+      "public": true,
+      "params": []
+    },
     "LOANER_HANDOVER_END_REQUIRED": {
       "public": true,
       "params": [
@@ -4384,6 +4404,14 @@
       "params": [
         "maxDays"
       ]
+    },
+    "LOANER_NON_TAXABLE_ACCOUNT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "LOANER_NON_TAXABLE_GROUP_INVALID": {
+      "public": true,
+      "params": []
     },
     "LOANER_NOT_PERMITTED": {
       "public": true,
@@ -5404,11 +5432,19 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_E_INVOICE_FIELD_LOCKED": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_GOODS_WILL_NOT_FOLLOW": {
       "public": true,
       "params": []
     },
     "PURCHASE_INVOICE_HAS_PAYMENTS": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN": {
       "public": true,
       "params": []
     },
@@ -5477,6 +5513,10 @@
       "params": []
     },
     "PURCHASE_INVOICE_TOTAL_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_TOTAL_REASON_REQUIRED": {
       "public": true,
       "params": []
     },
@@ -5826,6 +5866,30 @@
       "params": []
     },
     "RECEIVABLES_EXPORT_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLES_STATEMENT_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_FLAG_BLOCK_EXISTS": {
+      "public": true,
+      "params": []
+    },
+    "RECEIVABLE_FLAG_UNTIL_PAST": {
       "public": true,
       "params": []
     },
@@ -6862,6 +6926,66 @@
         "requested"
       ]
     },
+    "SUPPLIER_E_INVOICE_ALREADY_CHECKED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_ALREADY_USED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_BILL_EXISTS": {
+      "public": true,
+      "params": [
+        "purchaseInvoiceId"
+      ]
+    },
+    "SUPPLIER_E_INVOICE_BILL_MISMATCH": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CHECK_TOO_SOON": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_CONFIRMATION_REQUIRED": {
+      "public": true,
+      "params": [
+        "confirmations"
+      ]
+    },
+    "SUPPLIER_E_INVOICE_FILES_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_EMPTY": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_TOO_LARGE": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_FILE_TYPE_UNSUPPORTED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_NOT_DRAFTABLE": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_SITE_COUNTRY": {
+      "public": true,
+      "params": []
+    },
+    "SUPPLIER_E_INVOICE_XML_MISSING": {
+      "public": true,
+      "params": []
+    },
     "SUPPLIER_RETURN_CREDIT_INVALID": {
       "public": true,
       "params": []
@@ -6990,6 +7114,14 @@
       "public": true,
       "params": []
     },
+    "TRANSFER_ALLOCATION_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "TRANSFER_ALLOCATION_SUM_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING": {
       "public": true,
       "params": []
@@ -7016,6 +7148,14 @@
     "TRANSITION_2027_TOLERANCE": {
       "public": false,
       "params": []
+    },
+    "TYRE_BIN_OCCUPIED": {
+      "public": true,
+      "params": [
+        "bin",
+        "occupant",
+        "freeBin"
+      ]
     },
     "TYRE_DISPOSAL_ALREADY_PENDING": {
       "public": true,
@@ -7197,6 +7337,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_COUNT_MISMATCH": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []
@@ -7244,6 +7388,10 @@
       "params": [
         "position"
       ]
+    },
+    "TYRE_WHEEL_SEASON_MISMATCH": {
+      "public": true,
+      "params": []
     },
     "UNEXPECTED_ERROR": {
       "public": false,

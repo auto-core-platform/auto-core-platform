@@ -233,6 +233,20 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.creditNoteRequest.deleteMany(),
   },
   {
+    table: 'supplier_e_invoice_validations',
+    clean: (p) => p.supplierEInvoiceValidation.deleteMany(),
+  },
+  {
+    table: 'supplier_e_invoice_receipts',
+    clean: async (p) => {
+      // A receipt can point at an earlier one.
+      await p.supplierEInvoiceReceipt.updateMany({
+        data: { conflicting_receipt_id: null },
+      });
+      await p.supplierEInvoiceReceipt.deleteMany();
+    },
+  },
+  {
     table: 'e_invoice_dispatches',
     clean: (p) => p.eInvoiceDispatch.deleteMany(),
   },
@@ -324,6 +338,11 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'loaner_vehicle_damages',
     clean: (p) => p.loanerVehicleDamage.deleteMany(),
+  },
+  { table: 'loaner_charges', clean: (p) => p.loanerCharge.deleteMany() },
+  {
+    table: 'loaner_charge_settings',
+    clean: (p) => p.loanerChargeSettings.deleteMany(),
   },
   {
     table: 'loaner_protocol_signatures',
@@ -778,6 +797,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'vehicle_mileage_entries',
     clean: (p) => p.vehicleMileageEntry.deleteMany(),
+  },
+  {
+    table: 'customer_collection_contacts',
+    clean: (p) => p.customerCollectionContact.deleteMany(),
   },
   {
     table: 'pickerl_contact_logs',

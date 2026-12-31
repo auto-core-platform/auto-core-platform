@@ -298,6 +298,131 @@ describe('PurchaseInvoiceLifecycleService', () => {
     });
   });
 
+  describe('post: bill with an e-invoice (AUT-4302)', () => {
+    const line = (assignmentOpen: boolean) => ({
+      quantity: new Prisma.Decimal('1'),
+      unit_price: new Prisma.Decimal('100'),
+      tax_code: 'DOMESTIC',
+      tax_rate: new Prisma.Decimal('20'),
+      is_rounding: false,
+      assignment_open: assignmentOpen,
+    });
+    const link = (fileTotal: string, assignmentOpen = false) => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        id: 'inv-1',
+        status: PurchaseInvoiceStatus.DRAFT,
+        invoice_date: new Date('2026-11-10T00:00:00.000Z'),
+        total_amount: new Prisma.Decimal('120.00'),
+        // Typed by hand before the file was attached; the file counts.
+        document_total: new Prisma.Decimal('120.00'),
+        supplier_e_invoice_receipt_id: 'receipt-1',
+      });
+      mockPrisma.purchaseInvoiceLine.findMany.mockResolvedValue([
+        line(assignmentOpen),
+      ]);
+      mockPrisma.supplierEInvoiceReceipt = {
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          grand_total: new Prisma.Decimal(fileTotal),
+          content: null,
+        }),
+      };
+    };
+    const post = (round: boolean, reason?: string) =>
+      service.post(
+        't-1',
+        'inv-1',
+        true,
+        [],
+        round,
+        'user-1',
+        new Date(),
+        reason,
+      );
+
+    beforeEach(() => {
+      mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+      mockPrisma.purchaseInvoiceLine.create = jest.fn();
+      mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.purchaseOrderItem.findMany = jest.fn().mockResolvedValue([]);
+    });
+
+    it('locks the bill before it reads it, also without an e-invoice', async () => {
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue(null);
+
+      await expect(post(false)).rejects.toThrow(NotFoundException);
+
+      const [, table, ...values] = mockPrisma.$queryRaw.mock.calls[0];
+      expect(table.strings).toEqual(['purchase_invoices']);
+      expect(values[0]).toBe('t-1');
+      expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPrisma.purchaseInvoice.findFirst.mock.invocationCallOrder[0],
+      );
+    });
+
+    it.each([
+      [
+        'a line without a decision',
+        '120.00',
+        true,
+        false,
+        undefined,
+        'PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN',
+      ],
+      [
+        'rounding that was not asked for',
+        '120.01',
+        false,
+        false,
+        undefined,
+        'PURCHASE_INVOICE_TOTAL_MISMATCH',
+      ],
+      [
+        'a real difference without a reason',
+        '125.00',
+        false,
+        true,
+        '  ',
+        'PURCHASE_INVOICE_TOTAL_REASON_REQUIRED',
+      ],
+    ])('rejects %s', async (_name, fileTotal, open, round, reason, code) => {
+      link(fileTotal, open);
+
+      await expect(post(round, reason)).rejects.toMatchObject({
+        response: { code },
+      });
+      expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('stores the reason for a real difference and adds no rounding line', async () => {
+      link('125.00');
+
+      await post(true, ' Rabatt fehlt ');
+
+      expect(mockPrisma.purchaseInvoiceLine.create).not.toHaveBeenCalled();
+      expect(mockPrisma.purchaseInvoice.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: PurchaseInvoiceStatus.POSTED,
+            total_difference_reason: 'Rabatt fehlt',
+          }),
+        }),
+      );
+    });
+
+    it('rounds to the total of the file', async () => {
+      link('120.01');
+
+      await post(true);
+
+      expect(mockPrisma.purchaseInvoiceLine.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          line_total: new Prisma.Decimal('0.01'),
+          is_rounding: true,
+        }),
+      });
+    });
+  });
+
   describe('remove', () => {
     it('should throw BadRequestException if invoice is not locked in DRAFT status', async () => {
       mockPrisma.purchaseInvoice.updateMany.mockResolvedValue({ count: 0 });
@@ -320,6 +445,8 @@ describe('PurchaseInvoiceLifecycleService', () => {
 
       const result = await service.remove('t-1', 'inv-1');
       expect(result).toEqual({ success: true });
+      // The order lines are locked before they change (AUT-4880).
+      expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
       expect(mockPrisma.purchaseOrderItem.updateMany).toHaveBeenCalledWith({
         where: { id: 'poi-1', tenant_id: 't-1' },
         data: { quantity_invoiced: { decrement: 5 } },

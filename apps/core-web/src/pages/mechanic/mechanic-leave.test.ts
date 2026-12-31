@@ -4,17 +4,17 @@ import type { LeaveRequest } from '@/api/hr'
 
 describe('canCancelOwnLeave', () => {
   it('allows booked or requested leave starting today or later', () => {
-    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-02' }, '2030-05-02')).toBe(true)
-    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-06-01' }, '2030-05-02')).toBe(true)
-    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-05-02' }, '2030-05-02')).toBe(true)
-    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-06-01' }, '2030-05-02')).toBe(true)
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-02', leaveType: 'VACATION' }, '2030-05-02')).toBe(true)
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-06-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(true)
+    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-05-02', leaveType: 'VACATION' }, '2030-05-02')).toBe(true)
+    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-06-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(true)
   })
 
   it('rejects past, cancelled, or rejected leave', () => {
-    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-01' }, '2030-05-02')).toBe(false)
-    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-05-01' }, '2030-05-02')).toBe(false)
-    expect(canCancelOwnLeave({ status: 'CANCELLED', startOn: '2030-06-01' }, '2030-05-02')).toBe(false)
-    expect(canCancelOwnLeave({ status: 'REJECTED', startOn: '2030-06-01' }, '2030-05-02')).toBe(false)
+    expect(canCancelOwnLeave({ status: 'BOOKED', startOn: '2030-05-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(false)
+    expect(canCancelOwnLeave({ status: 'REQUESTED', startOn: '2030-05-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(false)
+    expect(canCancelOwnLeave({ status: 'CANCELLED', startOn: '2030-06-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(false)
+    expect(canCancelOwnLeave({ status: 'REJECTED', startOn: '2030-06-01', leaveType: 'VACATION' }, '2030-05-02')).toBe(false)
   })
 })
 

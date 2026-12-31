@@ -283,7 +283,12 @@ export class SalesOrderService {
 
     // Get and increment sales order number atomically under site lock
     const createdOrder = await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      await lockSitesAndAssertActive(
+        tx,
+        tenantId,
+        [siteId],
+        'FOR NO KEY UPDATE',
+      );
 
       const orderNumber = await allocateSalesOrderNumber(tx, tenantId);
 

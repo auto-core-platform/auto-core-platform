@@ -10,6 +10,7 @@ import { throwHttpError } from '@/lib/error-utils'
 
 export type TyrePrepareList = components['schemas']['TyrePrepareListResponseDto']
 export type TyrePrepareItem = components['schemas']['TyrePrepareItemDto']
+export type TyreShelfReturn = components['schemas']['TyreShelfReturnDto']
 type TyrePreparation = components['schemas']['TyrePreparationResponseDto']
 
 export const tyrePrepareKeys = {
@@ -53,8 +54,11 @@ export async function tickPreparation(item: Pick<TyrePrepareItem, 'tyreSetId' | 
 export async function untickPreparation(
   item: Pick<TyrePrepareItem, 'tyreSetId' | 'workshopOrderId'>,
   expectedPreparedAt: string,
+  /** AUT-4198: the wheels are back on the shelf, which is recorded on the set. */
+  returned = false,
 ) {
   const query = new URLSearchParams({ workshopOrderId: item.workshopOrderId, expectedPreparedAt })
+  if (returned) query.set('returned', 'true')
   const response = await fetchWithAuth(`/api/tyre-sets/${item.tyreSetId}/preparations?${query}`, {
     method: 'DELETE',
   })

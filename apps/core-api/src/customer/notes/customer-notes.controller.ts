@@ -6,8 +6,10 @@ import {
   Param,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { CustomerNotesService } from './customer-notes.service.js';
 import {
   CreateCustomerNoteDto,
@@ -17,6 +19,7 @@ import {
   UpdateCustomerNoteDto,
 } from './dto/customer-note.dto.js';
 
+@UseGuards(PermissionGuard)
 @Controller('customers/:customerId/notes')
 export class CustomerNotesController {
   constructor(private readonly customerNotesService: CustomerNotesService) {}

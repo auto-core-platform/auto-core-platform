@@ -1,6 +1,7 @@
 import { TenantMemberRole } from '@prisma/client';
 import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
 import { saleRequests } from './helpers/vehicle-sale-requests.js';
+import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { createRoleBearer } from './helpers/role-session.js';
 
 /** AUT-4551: accessories from the parts store on a vehicle sale, fitted through one internal order. */
@@ -355,12 +356,14 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
     expect(asked.body.code).toBe(
       'VEHICLE_SALE_INTERNAL_ORDER_DECISION_REQUIRED',
     );
-    await call('delete', `${url(added.lines[1].id)}?internal_order=remove`).expect(
-      200,
-    );
-    await call('delete', `${url(added.lines[2].id)}?internal_order=keep`).expect(
-      200,
-    );
+    await call(
+      'delete',
+      `${url(added.lines[1].id)}?internal_order=remove`,
+    ).expect(200);
+    await call(
+      'delete',
+      `${url(added.lines[2].id)}?internal_order=keep`,
+    ).expect(200);
 
     expect(await reserved(removed.id)).toEqual({ reserved: 0, free: 1 });
     expect(await reserved(kept.id)).toEqual({ reserved: 1, free: 0 });
@@ -390,6 +393,40 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
     }).expect(201);
     expect(await reserved(item.id)).toEqual({ reserved: 0, free: 1 });
   });
+
+  it.each(['removing the position', 'cancelling the sale'])(
+    '%s waits for work on the internal order without holding the site',
+    async (change) => {
+      const { saleId } = await draftSale();
+      const item = await stockedPart(1);
+      const added = await addAccessory(saleId, item.id);
+      const order = (await createOrder(saleId)).open_internal_order!;
+      const url = `/api/vehicle-sales/${saleId}`;
+
+      const response = await sendWhileWorkHoldsTask(
+        {
+          prisma: suite.basePrisma,
+          tenantPrisma: suite.prisma,
+          tenantId: suite.tenantId,
+          workshopOrderId: order.id,
+        },
+        () =>
+          change === 'cancelling the sale'
+            ? call('post', `${url}/cancel`, {
+                reason: 'Buyer withdrew',
+                internal_order_resolution: 'remove',
+              })
+            : call(
+                'delete',
+                `${url}/lines/${added.lines[1].id}?internal_order=remove`,
+              ),
+      );
+
+      expect([200, 201]).toContain(response.status);
+      expect(await reserved(item.id)).toEqual({ reserved: 0, free: 1 });
+    },
+    30_000,
+  );
 
   it('lets sales create the order and nobody without the sale right', async () => {
     const { saleId } = await draftSale();

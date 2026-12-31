@@ -41,6 +41,7 @@ describe('CustomFieldsGdprService', () => {
         'customerPrivacyNoticeReceipt',
         'signatureRequest',
         'pickerlContactLog',
+        'customerCollectionContact',
         'pickerlHiddenVehicle',
         'registrationDocumentIntake',
         'notificationOutbox',
@@ -387,6 +388,7 @@ describe('CustomFieldsGdprService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         deleteMany: jest.fn(),
       },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: {
         deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -398,6 +400,9 @@ describe('CustomFieldsGdprService', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       loanerVehicleDamage: {
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
+      loanerCharge: {
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
       loanerProtocolSignature: {
@@ -466,6 +471,9 @@ describe('CustomFieldsGdprService', () => {
       where: { tenant_id: tenantId, customer_id: customerId },
       data: { custom_fields: {} },
     });
+    expect(prisma.customerCollectionContact.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: tenantId, customer_id: customerId },
+    });
     expect(prisma.customerNote.deleteMany).toHaveBeenCalledWith({
       where: {
         tenant_id: tenantId,
@@ -505,6 +513,7 @@ describe('CustomFieldsGdprService', () => {
       invoiceDelivery: { updateMany: jest.fn() },
       customerContactPoint: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue({ id: 'erasure-1' }) },
       $transaction: jest.fn(),
@@ -577,6 +586,7 @@ describe('CustomFieldsGdprService', () => {
       customerContactPoint: { updateMany: jest.fn() },
       customerCommunicationState: { updateMany: jest.fn() },
       staffTask: { deleteMany: jest.fn() },
+      customerCollectionContact: { deleteMany: jest.fn() },
       customerNote: { deleteMany: jest.fn(), updateMany: jest.fn() },
       auditLog: {
         findFirst: jest

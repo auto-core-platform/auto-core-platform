@@ -152,9 +152,9 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
 
 type SiteChoice = { id: string; name: string; legal_entity?: { country_iso?: string | null } | null }
 
-/** Every site for those who may list them all; accounting picks among the sites it belongs to. */
+/** Every site for those who manage the sites; accounting picks among the sites it belongs to. */
 function useRegisterSites(): { sites: SiteChoice[] | undefined; isLoading: boolean } {
-  const listsAll = can(useAccess(), 'site.read')
+  const listsAll = can(useAccess(), 'site.update')
   const all = useAdminSites(false, { enabled: listsAll })
   const own = useMySites(!listsAll)
   return listsAll ? { sites: all.data, isLoading: all.isLoading } : { sites: own.data, isLoading: own.isPending }

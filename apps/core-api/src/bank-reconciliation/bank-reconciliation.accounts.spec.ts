@@ -19,7 +19,9 @@ function build(
   accounts: { legal_entity_id: string; iban: string }[],
 ) {
   const prisma = {
-    tenantMember: { findFirst: jest.fn().mockResolvedValue({ user_id: 'user-1' }) },
+    tenantMember: {
+      findFirst: jest.fn().mockResolvedValue({ user_id: 'user-1' }),
+    },
     siteMembership: {
       findMany: jest
         .fn()
@@ -27,7 +29,9 @@ function build(
           { site_id: 'site-1', site: { legal_entity_id: 'le-1' } },
         ]),
     },
-    site: { findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]) },
+    site: {
+      findMany: jest.fn().mockResolvedValue([{ legal_entity_id: 'le-1' }]),
+    },
     legalEntity: { findMany: jest.fn().mockResolvedValue(entities) },
     legalEntityBankAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
     user: { findUnique: jest.fn().mockResolvedValue(null) },

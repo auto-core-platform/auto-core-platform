@@ -1146,8 +1146,8 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
         await cardOf(page, title).getByRole('link', { name: link }).click()
         await expect(page).toHaveURL(url)
         if (title === TEMPLATES.dunningDue) {
-          await expect(page.getByRole('cell', { name: 'RE-1' })).toBeVisible()
-          await expect(page.getByRole('cell', { name: 'RE-3' })).toHaveCount(0)
+          await expect(page.getByRole('cell', { name: 'RE-1', exact: true })).toBeVisible()
+          await expect(page.getByRole('cell', { name: 'RE-3', exact: true })).toHaveCount(0)
           await attach(page, testInfo, 'dashboard-finance-card-filtered-list-de-desktop')
         }
         await page.goBack()

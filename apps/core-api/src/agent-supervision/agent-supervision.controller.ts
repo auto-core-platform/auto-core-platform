@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiNoContentResponse,
@@ -13,6 +14,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AgentProposalAuthorization } from '../agent-proposal/agent-proposal.authorization.js';
 import { AgentSupervisionTriageService } from './agent-supervision-triage.service.js';
 import {
@@ -23,6 +25,7 @@ import {
 } from './dto/agent-supervision-triage.dto.js';
 
 @ApiTags('Agent Supervision')
+@UseGuards(PermissionGuard)
 @Controller('agent-supervision')
 export class AgentSupervisionController {
   constructor(

@@ -87,10 +87,7 @@ export function verifyDomainEventConsumerTaskPayload(
   const claims: DomainEventConsumerTaskClaims = { tenantId, consumerKey };
   if (
     !signaturesMatch(
-      hmacHex(
-        { ...claims, iat: iat as number, exp: exp as number },
-        secret,
-      ),
+      hmacHex({ ...claims, iat: iat as number, exp: exp as number }, secret),
       signature,
     )
   ) {

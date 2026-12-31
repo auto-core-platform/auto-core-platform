@@ -62,7 +62,10 @@ export class PurchaseInvoiceListService {
           authorizedLegalEntityIds,
         );
         const baseWhere = {
-          AND: [buildPurchaseInvoiceListWhere(tenantId, query), legalEntityScope],
+          AND: [
+            buildPurchaseInvoiceListWhere(tenantId, query),
+            legalEntityScope,
+          ],
         };
         return fetchKeysetListPage(
           {
@@ -81,7 +84,9 @@ export class PurchaseInvoiceListService {
           {
             findMany: (where, orderBy, take) =>
               tx.purchaseInvoice.findMany({
-                where: { AND: [where, { tenant_id: tenantId }, legalEntityScope] },
+                where: {
+                  AND: [where, { tenant_id: tenantId }, legalEntityScope],
+                },
                 include: {
                   vendor: true,
                   payments: { where: { cancelled_at: null } },

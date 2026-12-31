@@ -382,6 +382,53 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  // AUT-4301: received supplier e-invoices; the service checks the company of each receipt.
+  'SupplierEInvoiceController.upload': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.findAll': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.findOne': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.getComparison': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.createDraft': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.attach': op(
+    'purchase.invoice.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
+  'SupplierEInvoiceController.validate': op(
+    'purchase.invoice.create',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.getOriginal': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'SupplierEInvoiceController.getXml': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'PurchaseInvoiceController.create': op(
     'purchase.invoice.create',
     BACK_OFFICE_ACCOUNTING,

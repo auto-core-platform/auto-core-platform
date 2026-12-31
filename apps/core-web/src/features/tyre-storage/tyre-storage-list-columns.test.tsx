@@ -58,6 +58,12 @@ describe('createTyreStorageListColumns', () => {
     expect(screen.getByText(/TS-000042/)).toHaveClass('2xl:hidden')
   })
 
+  it('WHEN a set is prepared THEN the status cell adds the prepared badge (AUT-4198)', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    renderCell(columns, 'status', { status: 'IN_STORAGE', preparedSince: '2026-01-02T10:00:00Z' })
+    expect(screen.getByText('tyreStorage.prepare.prepared')).toBeInTheDocument()
+  })
+
   // AUT-1122 scenario 1
   it('shows locationCode · binLabel when a stored set has both', () => {
     const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })

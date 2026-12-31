@@ -177,6 +177,7 @@ test.describe('Sales order detail editor (AUT-1620)', () => {
     await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${next.id}`), (route) => route.fulfill({ json: next }))
 
     await page.goto(`/sales-orders/${ORDER_ID}`)
+    await new RecordPagePOM(page).showAllFacts()
     const change = page.getByRole('button', { name: deSales.orders.detail.partiesChange })
     await expect.poll(heightOf(change)).toBeGreaterThanOrEqual(44)
     await change.click()
@@ -666,7 +667,7 @@ async function openOrderFromList(page: Page, options: { patches: Patch[]; failPa
 }
 
 const clickMenuCustomers = async (page: Page) => {
-  await page.getByRole('button', { name: deNav.phoneNav.more }).click()
+  await page.getByRole('navigation', { name: deNav.phoneNav.aria }).getByRole('button', { name: deNav.phoneNav.more }).click()
   await page.getByRole('link', { name: deNav.modules.customers }).first().click()
 }
 

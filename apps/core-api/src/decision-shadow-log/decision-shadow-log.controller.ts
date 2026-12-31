@@ -1,5 +1,6 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { DecisionShadowLogAuthorization } from './decision-shadow-log.authorization.js';
 import { DecisionShadowLogService } from './decision-shadow-log.service.js';
 import {
@@ -8,6 +9,7 @@ import {
 } from './dto/index.js';
 
 @ApiTags('Decision Shadow Logs')
+@UseGuards(PermissionGuard)
 @Controller('decision-shadow-logs')
 export class DecisionShadowLogController {
   constructor(

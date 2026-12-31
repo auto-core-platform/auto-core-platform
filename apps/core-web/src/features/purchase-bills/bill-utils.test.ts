@@ -29,6 +29,7 @@ import {
   taxRateOptions,
   toLocalDateIsoString,
   hasUnreadableAmount,
+  isUnitCostRequired,
   isUnreadableAmount,
   unitCostInputValue,
   unitCostUpdates,
@@ -203,6 +204,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'pcs',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
       {
         purchaseOrderItemId: 'poi-1',
@@ -219,6 +222,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'l',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
       {
         purchaseOrderItemId: 'poi-3',
@@ -235,6 +240,8 @@ describe('groupReceiptSummaries', () => {
         unit: 'pcs',
         priceEstimated: false,
         deliveryNoteNumbers: [],
+        quantityBilledElsewhere: 0,
+        deliveries: [],
       },
     ]
 
@@ -248,6 +255,9 @@ describe('groupReceiptSummaries', () => {
         pendingAmount: 13,
         units: ['l', 'pcs'],
         deliveryNoteNumbers: [],
+        deliveryDates: [],
+        hasUndatedGoods: true,
+        hasOffer: true,
         priceEstimated: false,
       },
       {
@@ -259,6 +269,9 @@ describe('groupReceiptSummaries', () => {
         pendingAmount: 20,
         units: ['pcs'],
         deliveryNoteNumbers: [],
+        deliveryDates: [],
+        hasUndatedGoods: true,
+        hasOffer: true,
         priceEstimated: false,
       },
     ])
@@ -361,6 +374,31 @@ describe('mapInvoiceLinesToBillLines', () => {
 
     expect(mapped[0]?.source).toBe('manual')
     expect(mapped[0]?.purchaseOrderItemId).toBeUndefined()
+  })
+})
+
+describe('lines of an e-invoice (AUT-4302)', () => {
+  const line = {
+    id: 'line-1',
+    description: 'Ölfilter',
+    quantity: '1',
+    unit_price: '0',
+    tax_rate: '20',
+    tax_code: 'DOMESTIC',
+    e_invoice_line_no: 3,
+    assignment_open: true,
+  } as unknown as Parameters<typeof mapInvoiceLinesToBillLines>[0][number]
+
+  it('keep their number and their open decision through a save', () => {
+    const [mapped] = mapInvoiceLinesToBillLines([line])
+    expect(mapped).toMatchObject({ eInvoiceLineNo: 3, assignmentOpen: true })
+    expect(buildInvoiceItems([mapped])[0]).toMatchObject({ eInvoiceLineNo: 3, assignmentOpen: true })
+    expect(buildInvoiceItems([{ ...mapped, assignmentOpen: false }])[0]).toMatchObject({ assignmentOpen: false })
+  })
+
+  it('need no typed price: the file may say 0', () => {
+    expect(isUnitCostRequired({ source: 'manual', eInvoiceLineNo: 3 })).toBe(false)
+    expect(isUnitCostRequired({ source: 'manual' })).toBe(true)
   })
 })
 
@@ -653,10 +691,28 @@ describe('groupReceiptSummaries delivery notes (AUT-4595)', () => {
     unit: 'pcs',
     priceEstimated: false,
     deliveryNoteNumbers,
+    quantityBilledElsewhere: 0,
+    deliveries: deliveryNoteNumbers.map((deliveryNoteNumber, index) => ({
+      receivedOn: `2026-12-0${index + 1}`,
+      deliveryNoteNumber,
+      quantity: 1 / deliveryNoteNumbers.length,
+    })),
   })
 
   it('collects the delivery notes of all lines of an order once', () => {
     const [summary] = groupReceiptSummaries([line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])])
     expect(summary.deliveryNoteNumbers).toEqual(['LS-A', 'LS-B'])
+  })
+
+  it('WHEN a day is chosen THEN notes and days are those of the deliveries up to it (AUT-4880)', () => {
+    const items = [line('1', ['LS-A']), line('2', ['LS-B', 'LS-A'])]
+
+    expect(groupReceiptSummaries(items, '2026-12-01')[0]).toMatchObject({
+      lineCount: 2,
+      pendingQuantity: 1.5,
+      deliveryNoteNumbers: ['LS-A', 'LS-B'],
+      deliveryDates: ['2026-12-01'],
+    })
+    expect(groupReceiptSummaries(items, '2026-11-30')[0]).toMatchObject({ lineCount: 0, hasOffer: false, deliveryNoteNumbers: [] })
   })
 })

@@ -21,13 +21,36 @@ In der Liste erscheint eine gebuchte, unbezahlte Rechnung als **Offen** (Status 
   </Step>
 </Steps>
 
+## E-Rechnung hochladen
+
+**E-Rechnung hochladen** in der Liste nimmt XRechnung (XML) und ZUGFeRD (PDF) an, auch mehrere Dateien auf einmal. Jede Datei bekommt ihr eigenes Ergebnis:
+
+- **Entwurf angelegt**: Lieferant und Inhalt sind eindeutig. Der Entwurf hat die Positionen, Preise und Steuern der Datei.
+- **Bitte prüfen**: Die Datei steht unter **E-Rechnung prüfen**. Dort wählen Sie den Lieferanten, bestätigen offene Punkte und klicken **Entwurf anlegen**.
+- **Schon vorhanden**: Die Datei wurde bereits hochgeladen.
+- **Keine E-Rechnung in der Datei**: Erfassen Sie die Rechnung von Hand.
+
+Ist die Rechnung schon von Hand erfasst, zeigt **E-Rechnung prüfen** Datei und Rechnung nebeneinander. **An Rechnung anhängen** ändert keine Beträge und kann nicht rückgängig gemacht werden. Gutschriften und Rechnungen in Fremdwährung werden nicht übernommen.
+
+Im Entwurf sind Lieferant, Rechnungsnummer, Firma und Summe laut Datei fest. ACP ordnet eine Position nur zu, wenn genau eine Bestellposition passt. Sonst wählen Sie **Bestellposition wählen** oder **Ohne Bestellung**. Passt die Einheit nicht, geben Sie zuerst die Menge in der Bestelleinheit an. Gebucht wird erst, wenn jede Position zugeordnet ist.
+
+Weicht die Summe von der Datei ab, zeigt ACP die Differenz. Eine Rundung bucht ACP als eigene Zeile. Jede andere Differenz klären Sie in den Positionen oder geben einen **Grund der Differenz** an. Nennt die Datei eine andere Bankverbindung als der Lieferant oder einen schon bezahlten Betrag, warnen Rechnung und **Zahlung erfassen**. Prüfen Sie eine neue Bankverbindung direkt beim Lieferanten, bevor Sie zahlen.
+
+Original und XML laden Sie an der Rechnung herunter. Wird der Entwurf gelöscht, bleibt die Original-Datei erhalten.
+
 ## Preisdifferenz, Fracht und Verpackung im Lagerwert
 
 Beim Buchen ändert ein Rechnungspreis, der vom Preis beim Wareneingang abweicht, den Lagerwert. Ins Lager kommt die Differenz für die noch lagernde Menge (höchstens die berechnete), der Rest wird als Preisdifferenz (Aufwand) festgehalten. Beispiel: 12 Stück statt € 5,00 zu € 9,00, davon noch 5 auf Lager: € 20,00 ins Lager, € 28,00 Preisdifferenz. Ein reklamierter Preis zählt nicht. Fracht und Verpackung (**Kostenart Fracht** oder **Verpackung**) werden nach Warenwert auf die Bestellpositionen verteilt, solange der Rechtsträger **Fracht und Verpackung in den Einstandspreis** eingeschaltet hat. Kommt die Ware erst nach der Rechnung, steht der Betrag zunächst als Preisdifferenz und geht mit jedem Wareneingang anteilig ins Lager. Stornieren oder eine Gegenbuchung nimmt die Beträge zurück. Schon gebuchte Verkäufe und die Buchhaltungsexporte ändern sich nicht.
 
 ## Verlauf
 
-Das Detail einer gebuchten oder stornierten Rechnung zeigt unter **Verlauf**, wer die Rechnung angelegt, gebucht, bezahlt und storniert hat, jeweils mit Zeit. Wurde trotz Abweichung zum Beleg gebucht, stehen Belegbetrag und Differenz dabei. Bei Rechnungen, die vor Einführung dieser Angaben gebucht wurden, fehlt der Schritt **Gebucht**.
+Das Detail einer gebuchten oder stornierten Rechnung zeigt unter **Verlauf**, wer die Rechnung angelegt, gebucht, bezahlt und storniert hat, jeweils mit Zeit. Wurde trotz Differenz zum Beleg gebucht, stehen Belegbetrag und Differenz dabei. Bei Rechnungen, die vor Einführung dieser Angaben gebucht wurden, fehlt der Schritt **Gebucht**.
+
+## Sammelrechnung über mehrere Bestellungen
+
+Rechnet ein Lieferant alle Lieferungen eines Zeitraums in einer Rechnung ab, geben Sie bei der gelieferten Ware unter **Lieferungen bis** den letzten Liefertag ein. Die Liste zeigt dann nur, was bis zu diesem Tag geliefert und noch nicht berechnet ist. Beispiel: Von 10 Stück kamen 6 am 28. November und 4 am 3. Dezember. Bis 30. November werden 6 angeboten, ohne Datum 10.
+
+**Alle übernehmen** übernimmt alle gezeigten Lieferungen auf einmal. Ein Filter nach Bestellnummer oder Lieferschein gilt auch dafür. Positionen, die schon auf der Rechnung stehen, bleiben unverändert. Nur bestellte Ware und Ware mit **Lieferdatum unbekannt** (ohne Wareneingangsbeleg gebucht) wählen Sie einzeln. Steht die Bestellung schon auf der Rechnung, gibt es dafür ein eigenes Kästchen unter der Bestellung. Eine Position, die teils mit und teils ohne Lieferdatum geliefert ist, hat kein eigenes Kästchen. Summe, Betrag laut Beleg und Differenz bleiben unter der Liste sichtbar.
 
 ## Mehr berechnet als geliefert
 

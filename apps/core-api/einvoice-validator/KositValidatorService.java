@@ -49,7 +49,7 @@ public final class KositValidatorService {
   private static final int MAX_BODY_BYTES = 5 * 1024 * 1024;
   private static final int EXIT_STUCK = 70;
   private static final List<String> REQUIRED_PROFILES =
-      List.of("XRECHNUNG_CII_3_0@3.0.2", "ZUGFERD_EN16931@2.6");
+      List.of("XRECHNUNG_CII_3_0@3.0.2", "XRECHNUNG_UBL_3_0@3.0.2", "ZUGFERD_EN16931@2.6");
 
   private record Bundle(
       String profileCode, String profileVersion, String bundleVersion, String sha256,

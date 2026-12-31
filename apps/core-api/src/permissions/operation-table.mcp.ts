@@ -103,7 +103,10 @@ export const MCP_TOOL_TABLE: McpToolTable = {
     BACK_OFFICE_ACCOUNTING,
     'tenant',
   ),
-  list_sites: mcpTool('site.read', BACK_OFFICE, 'tenant', ['site_membership']),
+  // ACCOUNTING is listed because a permission has one role set; `isMcpToolAllowed` refuses it every tool.
+  list_sites: mcpTool('site.read', BACK_OFFICE_ACCOUNTING, 'tenant', [
+    'site_membership',
+  ]),
   get_legal_entity: mcpTool('legal_entity.summary.read', BACK_OFFICE, 'tenant'),
   list_purchase_orders: mcpTool('purchase.order.read', BACK_OFFICE, 'site'),
   get_purchase_order: mcpTool('purchase.order.read', BACK_OFFICE, 'site', [

@@ -23,6 +23,7 @@ import type {
   CancelSnapshot,
   CancelSnapshotLine,
 } from './workshop-order-cancel-snapshot.js';
+import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import type { WorkshopOrderWithRelations } from './workshop-order.helpers.js';
 
 type Target = { tenantId: string; siteId: string; orderId: string };
@@ -195,8 +196,9 @@ async function auditReopen(
 }
 
 /**
- * AUT-4028 "Storno aufheben": the order returns to the status it was cancelled from. The guarded status update
- * runs first and holds the row lock. A taken bay or missing stock does not block; both are reported.
+ * AUT-4028 "Storno aufheben": the order returns to the status it was cancelled from. It locks the
+ * tasks first, as billing and goods receipts do. The guarded status update comes next and holds the row lock. A taken
+ * bay or missing stock does not block; both are reported.
  */
 export async function executeReopenCancelledOrder(
   services: WorkshopIntakeServices,
@@ -225,6 +227,7 @@ export async function executeReopenCancelledOrder(
   const where = { id, tenant_id: tenantId, site_id: persistedSiteId };
 
   return services.prisma.$transaction(async (tx) => {
+    await lockAllTasksOfOrder(tx, { tenantId, orderId: id });
     const updated = await tx.workshopOrder.updateMany({
       where: { ...where, status: WorkshopOrderStatus.CANCELLED },
       data: {

@@ -266,10 +266,42 @@
     "de": "Das „Aufwandskonto Drittland“ fehlt. Im DATEV-Profil der Rechtseinheit ausfüllen.",
     "public": false
   },
+  "RECEIVABLE_FLAG_BLOCK_EXISTS": {
+    "en": "The invoice already has a dunning block for another reason.",
+    "de": "Die Rechnung hat schon eine Mahnsperre aus anderem Grund.",
+    "public": true
+  },
+  "RECEIVABLE_FLAG_UNTIL_PAST": {
+    "en": "The end date must not be in the past.",
+    "de": "Das Enddatum darf nicht in der Vergangenheit liegen.",
+    "public": true
+  },
+  "RECEIVABLE_CONTACT_CUSTOMER_NOT_FOUND": {
+    "en": "Customer not found.",
+    "de": "Kunde nicht gefunden.",
+    "public": true
+  },
+  "RECEIVABLE_CONTACT_FOLLOW_UP_INVALID": {
+    "en": "Choose a follow-up day from today up to one year ahead.",
+    "de": "Bitte einen Tag von heute bis in einem Jahr wählen.",
+    "public": true
+  },
   "RECEIVABLES_EXPORT_TOO_LARGE": {
     "en": "The export has more than 50000 open items. Narrow the filters.",
     "de": "Der Export umfasst mehr als 50.000 offene Posten. Bitte die Filter einschränken.",
     "public": true
+  },
+  "RECEIVABLES_STATEMENT_BANK_DETAILS_MISSING": {
+    "en": "Add the legal entity's bank details (IBAN) before creating a statement.",
+    "de": "Vor dem Kontoauszug die Bankverbindung (IBAN) der Gesellschaft hinterlegen.",
+    "public": true,
+    "note": "AUT-4210."
+  },
+  "RECEIVABLES_STATEMENT_EMPTY": {
+    "en": "There is no statement for this customer.",
+    "de": "Für diesen Kunden gibt es keinen Kontoauszug.",
+    "public": true,
+    "note": "AUT-4210."
   },
   "REVENUE_GROUP_FIELD_BLANK": {
     "en": "The field must not be blank.",

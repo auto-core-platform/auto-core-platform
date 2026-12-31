@@ -17,6 +17,22 @@ import { LoanerFeeWaiveDialog } from '../LoanerFeeWaiveDialog'
 import { useCreateLoanerFeeInvoiceDraft } from '../use-create-loaner-fee-invoice'
 import { getLoanerVehicleLabel } from './loaner-overdue'
 
+/** Who bears the open cost, when it is not all the customer's; a mixed loan shows both amounts. */
+function FeeBearers({ fee }: { fee: OpenLoanerFee }) {
+  const { t } = useTranslation('workshop')
+  if (fee.costBearer === 'CUSTOMER') return null
+  const house = t(`loaner.cost.bearers.${fee.costBearer as 'GOODWILL' | 'WARRANTY'}`)
+  const { amountCents, houseAmountCents } = fee
+  const mixed = fee.customerBillable && amountCents !== undefined && houseAmountCents !== undefined
+  return (
+    <p className='text-muted-foreground'>
+      {mixed
+        ? `${t('loaner.cost.bearers.CUSTOMER')}: ${formatCurrency((amountCents - houseAmountCents) / 100)} · ${house}: ${formatCurrency(houseAmountCents / 100)}`
+        : house}
+    </p>
+  )
+}
+
 function FeeSummary({ fee }: { fee: OpenLoanerFee }) {
   const { t } = useTranslation('workshop')
   const { booking } = fee
@@ -30,9 +46,7 @@ function FeeSummary({ fee }: { fee: OpenLoanerFee }) {
         {getLoanerVehicleLabel(booking)}
         {booking.returnedAt ? ` · ${t('loaner.fees.returnedAt', { date: formatDateTime(booking.returnedAt) })}` : null}
       </p>
-      {fee.costBearer === 'CUSTOMER' ? null : (
-        <p className='text-muted-foreground'>{t(`loaner.cost.bearers.${fee.costBearer as 'GOODWILL' | 'WARRANTY'}`)}</p>
-      )}
+      <FeeBearers fee={fee} />
     </div>
   )
 }

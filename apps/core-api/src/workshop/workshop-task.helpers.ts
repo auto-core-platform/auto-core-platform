@@ -488,6 +488,7 @@ export interface LockWorkshopRowsParams {
     | 'inventory_stocks';
   tenantId: string;
   ids: readonly string[];
+  /** For `workshop_tasks`: locks only tasks of an order at this site, and that order's row after all of them. */
   siteId?: string;
 }
 
@@ -501,17 +502,28 @@ export async function lockWorkshopRows(
   }
 
   if (tableName === 'workshop_tasks' && siteId) {
+    // The callers read the order status and the sibling tasks under the order lock. All tasks come first: a mechanic
+    // action or billing that holds a later task goes on to lock the order row. `ARRAY(...)` is evaluated completely
+    // before the first order row is read; a join or `IN (SELECT ...)` could lock the order between two tasks.
     // eslint-disable-next-line no-restricted-syntax -- line mutations share the global task/line/reservation lock order.
     await tx.$queryRaw`
-      SELECT task.id
-      FROM workshop_tasks AS task
-      INNER JOIN workshop_orders AS order_row
-        ON order_row.tenant_id = task.tenant_id
-        AND order_row.id = task.workshop_order_id
-      WHERE task.tenant_id = ${tenantId}
-        AND order_row.site_id = ${siteId}
-        AND task.id IN (${Prisma.join(sortedIds)})
-      ORDER BY task.id
+      WITH locked_tasks AS MATERIALIZED (
+        SELECT task.workshop_order_id
+        FROM workshop_tasks AS task
+        INNER JOIN workshop_orders AS task_order
+          ON task_order.tenant_id = task.tenant_id
+          AND task_order.id = task.workshop_order_id
+        WHERE task.tenant_id = ${tenantId}
+          AND task_order.site_id = ${siteId}
+          AND task.id IN (${Prisma.join(sortedIds)})
+        ORDER BY task.id
+        FOR UPDATE OF task
+      )
+      SELECT order_row.id
+      FROM workshop_orders AS order_row
+      WHERE order_row.tenant_id = ${tenantId}
+        AND order_row.id = ANY (ARRAY(SELECT workshop_order_id FROM locked_tasks))
+      ORDER BY order_row.id
       FOR UPDATE
     `;
     return;

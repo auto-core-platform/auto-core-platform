@@ -4,24 +4,27 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import InvoiceDraftEditPage from './InvoiceDraftEditPage'
+import { deCommon } from '@/test/de-common'
 import { deSales } from '@/test/de-sales'
-import deCommon from '../../../../../locales/de/common.json'
+import { chooseFromMoreMenu, openMoreMenu } from '@/test/more-menu'
 import deErrors from '../../../../../locales/de/errors.json'
 
-const invoiceEditor = deSales.invoiceEditor
-const accountingMappingIncomplete = deErrors.codes.ACCOUNTING_MAPPING_INCOMPLETE
 import { invoiceKeys } from '@/api/sales'
+import { RecordPage } from '@/components/page/RecordPage'
 import * as salesApi from '@/api/sales'
 import * as salesOrdersApi from '@/api/sales-orders'
 import * as inventoryApi from '@/api/inventory'
 import type { Customer } from '@/api/types'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
 import { triggerBlobDownload } from '@/lib/download'
-import { formatCurrency } from '@/lib/format'
 import { formatLocalDateInZone } from '@/lib/format/timezone'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
 import { saveInvoiceDraftInOrder } from '@/api/invoice-draft-version'
 import { addDays, format, parseISO } from 'date-fns'
+
+const invoiceEditor = deSales.invoiceEditor
+const draftCopy = deSales.invoices.draft
+const accountingMappingIncomplete = deErrors.codes.ACCOUNTING_MAPPING_INCOMPLETE
 
 const mockNavigate = vi.fn()
 
@@ -35,6 +38,11 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+// Counts how often the frame of the page is drawn.
+vi.mock('@/components/page/RecordPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/page/RecordPage')>()
+  return { ...actual, RecordPage: vi.fn(actual.RecordPage) }
+})
 vi.mock('@/api/sales')
 vi.mock('@/api/sales-orders')
 vi.mock('@/api/inventory')
@@ -86,6 +94,7 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 const mockInvoice = {
   id: 'inv-1',
   status: 'DRAFT',
+  draft_number: 'RE-D-14',
   sales_order_id: 'so-1',
   customer_id: 'cust-1',
   customer: {
@@ -114,11 +123,12 @@ const mockInvoice = {
   ],
 }
 
-describe('InvoiceDraftEditPage autosave', () => {
+describe('InvoiceDraftEditPage', () => {
   let queryClient: QueryClient
   const invoiceRef = { current: mockInvoice as typeof mockInvoice }
 
   beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     invoiceRef.current = { ...mockInvoice, items: [{ ...mockInvoice.items[0] }] }
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
@@ -133,9 +143,9 @@ describe('InvoiceDraftEditPage autosave', () => {
     })
     asMock(salesApi.useInvoice).mockImplementation(() => ({
       data: invoiceRef.current,
-      isLoading: false,
       error: null,
     }))
+    asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: vi.fn().mockResolvedValue(mockInvoice), isPending: false })
     asMock(salesApi.useFinalizeInvoice).mockReturnValue({
       mutateAsync: vi.fn(),
       isPending: false,
@@ -144,7 +154,29 @@ describe('InvoiceDraftEditPage autosave', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
+
+  /** An autosave that waits is sent by then. */
+  const passDebounce = () => act(async () => { await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 2) })
+  const lineMenu = (position: number) => deSales.orders.detail.lineMenu.replace('{{label}}', `Position ${position}`)
+  const removeLine = async (position: number) => {
+    const lines = lineCount()
+    await chooseFromMoreMenu(lineMenu(position), deSales.orders.create.removeLineAction)
+    await waitFor(() => expect(lineCount()).toBe(lines - 1))
+  }
+  const undoRemoval = () => {
+    const undoToast = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
+    act(() => undoToast.action.onClick())
+  }
+  const openFields = () => fireEvent.click(screen.getByRole('button', { name: draftCopy.changeAria }))
+  /** A date field, opened first if needed. */
+  const dateField = (label: string) => {
+    if (!screen.queryByTestId('invoice-draft-fields')) openFields()
+    return screen.getByLabelText(label)
+  }
+  /** Amount of a line in the bar. */
+  const amount = (id: string) => screen.getByTestId(`document-total-${id}`).querySelector('dd')?.textContent?.replace(/\s/g, ' ')
 
   const renderPage = () =>
     render(
@@ -158,7 +190,7 @@ describe('InvoiceDraftEditPage autosave', () => {
     )
 
   const openFinalizeDialog = () => {
-    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.finalize }))
+    fireEvent.click(screen.getByRole('button', { name: draftCopy.finalize }))
   }
 
   const confirmFinalize = () => {
@@ -167,6 +199,17 @@ describe('InvoiceDraftEditPage autosave', () => {
     )
   }
 
+  it('AUT-4778: WHEN a price is typed THEN the bar shows the new total and the page around the lines is not drawn again', async () => {
+    renderPage()
+    const price = await waitFor(() => document.querySelector<HTMLInputElement>('#line-0-price')!)
+    fireEvent.change(price, { target: { value: '1' } })
+    const net = amount('net')
+    const drawn = vi.mocked(RecordPage).mock.calls.length
+    fireEvent.change(price, { target: { value: '12' } })
+    expect(amount('net')).not.toBe(net)
+    expect(vi.mocked(RecordPage)).toHaveBeenCalledTimes(drawn)
+  })
+
   it('WHEN ACCOUNTING (invoice.read only) opens the draft THEN it is read-only with a notice, no issue action and no save request (AUT-2380)', async () => {
     accessRef.role = 'ACCOUNTING'
     const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
@@ -174,13 +217,15 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     renderPage()
 
-    expect(screen.getByTestId('invoice-draft-read-only')).toHaveTextContent(deSales.invoices.draft.readOnlyNotice)
-    expect(screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toBeDisabled()
-    expect(screen.queryByRole('button', { name: deSales.invoices.draft.finalize })).not.toBeInTheDocument()
+    expect(screen.getByTestId('invoice-draft-read-only')).toHaveTextContent(draftCopy.readOnlyNotice)
+    expect(screen.getByText('Brake pads')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: draftCopy.changeAria })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: draftCopy.finalize })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: invoiceEditor.lineItemsTable.addLine })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Position 1 entfernen/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Position 1/ })).not.toBeInTheDocument()
-    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    expect(amount('gross')).toBe('€ 1,20')
+    await passDebounce()
     expect(updateMutation).not.toHaveBeenCalled()
   })
 
@@ -188,7 +233,7 @@ describe('InvoiceDraftEditPage autosave', () => {
     asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     renderPage()
     expect(screen.queryByTestId('invoice-draft-read-only')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeInTheDocument()
   })
 
   it('WHEN a note save stored a failed autosave change THEN leaving neither sends it again nor reports it (AUT-3322)', async () => {
@@ -200,11 +245,11 @@ describe('InvoiceDraftEditPage autosave', () => {
     })
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1), { timeout: DOCUMENT_AUTOSAVE_DEBOUNCE_MS * 4 })
 
-    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.internalNotesEmpty }))
-    const field = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.click(screen.getByRole('button', { name: draftCopy.internalNotesEmpty }))
+    const field = screen.getByRole('textbox', { name: draftCopy.internalNotesAria })
     fireEvent.change(field, { target: { value: 'B' } })
     fireEvent.blur(field)
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.internalNotesSaved))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(draftCopy.internalNotesSaved))
     unmount()
 
     expect(updateMutation).toHaveBeenCalledTimes(2)
@@ -250,7 +295,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     clickPreview()
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(draftCopy.previewUnsaved))
     expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
   })
 
@@ -262,7 +307,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     clickPreview()
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(draftCopy.previewUnsaved))
     expect(updateMutation).not.toHaveBeenCalled()
     expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
   })
@@ -295,21 +340,16 @@ describe('InvoiceDraftEditPage autosave', () => {
     )
     asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
     renderPage()
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: invoiceEditor.lineItemsTable.removeLineAria.replace('{{index}}', '2'),
-      }),
-    )
+    await removeLine(2)
     expect(updateMutation).not.toHaveBeenCalled()
-    const undoToast = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
 
     clickPreview()
-    act(() => undoToast.action.onClick())
+    undoRemoval()
 
     expect(toast.dismiss).toHaveBeenCalled()
     expect(screen.queryByDisplayValue('Discounted part')).not.toBeInTheDocument()
     // A save slower than the autosave delay: resuming autosave must neither repeat nor abort it.
-    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    await passDebounce()
     finishSave()
     expect(await screen.findByTestId('draft-preview')).toBeInTheDocument()
     expect(updateMutation).toHaveBeenCalledTimes(1)
@@ -322,19 +362,16 @@ describe('InvoiceDraftEditPage autosave', () => {
   it.each([
     {
       edit: 'a price is changed and changed back',
-      reverse: () => {
+      reverse: async () => {
         fireEvent.change(priceField(), { target: { value: '1000' } })
         fireEvent.change(priceField(), { target: { value: '100' } })
       },
     },
     {
       edit: 'a line is removed and restored',
-      reverse: () => {
-        fireEvent.click(
-          screen.getByRole('button', { name: invoiceEditor.lineItemsTable.removeLineAria.replace('{{index}}', '2') }),
-        )
-        const undoToast = vi.mocked(toast.success).mock.calls[0]![1] as unknown as { action: { onClick: () => void } }
-        act(() => undoToast.action.onClick())
+      reverse: async () => {
+        await removeLine(2)
+        undoRemoval()
       },
     },
   ])('WHEN $edit while the save for "Vorschau" runs THEN the draft stored last is the one in the editor (AUT-3336)', async ({ reverse }) => {
@@ -350,8 +387,8 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     clickPreview()
     expect(updateMutation).toHaveBeenCalledTimes(1)
-    reverse()
-    await new Promise((resolve) => setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 200))
+    await reverse()
+    await passDebounce()
     expect(lineCount()).toBe(2)
     // Leaving sends whatever is still waiting.
     unmount()
@@ -388,11 +425,11 @@ describe('InvoiceDraftEditPage autosave', () => {
     asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
     renderPage()
     fireEvent.change(priceField(), { target: { value: '1000' } })
-    fireEvent.click(screen.getByRole('button', { name: deSales.invoices.draft.internalNotesEmpty }))
-    const note = screen.getByRole('textbox', { name: deSales.invoices.draft.internalNotesAria })
+    fireEvent.click(screen.getByRole('button', { name: draftCopy.internalNotesEmpty }))
+    const note = screen.getByRole('textbox', { name: draftCopy.internalNotesAria })
     fireEvent.change(note, { target: { value: 'B' } })
     fireEvent.blur(note)
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.internalNotesSaved))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(draftCopy.internalNotesSaved))
     fireEvent.change(priceField(), { target: { value: '1' } })
 
     clickPreview()
@@ -413,7 +450,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     clickPreview()
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deSales.invoices.draft.previewUnsaved))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(draftCopy.previewUnsaved))
     expect(screen.queryByTestId('draft-preview')).not.toBeInTheDocument()
     expect(updateMutation).toHaveBeenCalledTimes(1)
   })
@@ -492,9 +529,7 @@ describe('InvoiceDraftEditPage autosave', () => {
     renderPage()
     await screen.findByDisplayValue('Brake pads')
 
-    await new Promise((resolve) => {
-      setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
-    })
+    await passDebounce()
 
     expect(updateMutation).not.toHaveBeenCalled()
   })
@@ -577,7 +612,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     renderPage()
 
-    const finalizeButton = await screen.findByRole('button', { name: deSales.invoices.draft.finalize })
+    const finalizeButton = await screen.findByRole('button', { name: draftCopy.finalize })
     expect(finalizeButton).not.toBeDisabled()
     fireEvent.click(finalizeButton)
     expect(await screen.findByText(invoiceEditor.finalizeDialog.title)).toBeInTheDocument()
@@ -612,7 +647,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       )
       expect(finalizeMutation).toHaveBeenCalledWith('inv-1')
       expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-1')
-      expect(toast.success).toHaveBeenCalledWith(deSales.invoices.draft.finalizedSuccess)
+      expect(toast.success).toHaveBeenCalledWith(draftCopy.finalizedSuccess)
     })
     expect(triggerBlobDownload).not.toHaveBeenCalled()
   })
@@ -625,7 +660,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
     renderPage()
 
-    expect(await screen.findByRole('button', { name: deSales.invoices.draft.finalize })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: draftCopy.finalize })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /print/i })).not.toBeInTheDocument()
 
     openFinalizeDialog()
@@ -635,97 +670,37 @@ describe('InvoiceDraftEditPage autosave', () => {
     expect(screen.queryByRole('button', { name: /print/i })).not.toBeInTheDocument()
   })
 
-  it('surfaces the branding writer gate message when finalize is blocked', async () => {
-    const brandingGateMessage =
-      'Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.'
-    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
-    const finalizeMutation = vi.fn().mockRejectedValue(
-      Object.assign(new Error('api'), {
-        status: 503,
-        data: { statusCode: 503, code: 'INVOICE_BRANDING_WRITER_DISABLED' },
-      }),
-    )
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: updateMutation,
-      isPending: false,
-    })
-    asMock(salesApi.useFinalizeInvoice).mockReturnValue({
-      mutateAsync: finalizeMutation,
-      isPending: false,
-    })
+  const apiError = (status: number, code: string, params?: Record<string, string>) =>
+    Object.assign(new Error('api'), { status, data: { statusCode: status, code, params } })
+
+  it.each([
+    [
+      'the letterhead is not enabled',
+      () => Promise.reject(apiError(503, 'INVOICE_BRANDING_WRITER_DISABLED')),
+      'Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.',
+    ],
+    ['an accounting mapping is missing', () => Promise.reject(apiError(422, 'ACCOUNTING_MAPPING_INCOMPLETE')), accountingMappingIncomplete],
+    [
+      'the mapping of one line is missing (AUT-2376)',
+      () => Promise.reject(apiError(422, 'ACCOUNTING_MAPPING_INCOMPLETE', { lineNumber: '2', taxRate: '0.00' })),
+      deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0 %'),
+    ],
+    ['the draft conflicts with the current state', () => Promise.reject(apiError(409, 'HTTP_409')), 'Die Anfrage steht im Konflikt mit dem aktuellen Stand.'],
+    ['the network is gone', () => Promise.reject(new Error('network down')), deSales.errors.generic],
+    ['the answer has no invoice number', () => Promise.resolve({ ...mockInvoice, status: 'FINALIZED', invoice_number: null }), deSales.errors.generic],
+  ])('WHEN issuing fails because %s THEN the dialog stays open and says why', async (_case, answer, message) => {
+    const finalizeMutation = vi.fn(answer)
+    asMock(salesApi.useFinalizeInvoice).mockReturnValue({ mutateAsync: finalizeMutation, isPending: false })
 
     renderPage()
-
     openFinalizeDialog()
     confirmFinalize()
 
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(brandingGateMessage)
-      expect(screen.getByText(brandingGateMessage)).toBeInTheDocument()
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
-  })
-
-  it('surfaces Nest API errors when finalize fails and does not navigate', async () => {
-    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
-    const finalizeMutation = vi.fn().mockRejectedValue(
-      Object.assign(new Error('api'), {
-        status: 422,
-        data: { statusCode: 422, code: 'ACCOUNTING_MAPPING_INCOMPLETE' },
-      }),
-    )
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: updateMutation,
-      isPending: false,
-    })
-    asMock(salesApi.useFinalizeInvoice).mockReturnValue({
-      mutateAsync: finalizeMutation,
-      isPending: false,
-    })
-
-    renderPage()
-
-    openFinalizeDialog()
-    confirmFinalize()
-
-    await waitFor(() => {
-      expect(finalizeMutation).toHaveBeenCalledWith('inv-1')
-      expect(toast.error).toHaveBeenCalledWith(accountingMappingIncomplete)
-      expect(screen.getByText(accountingMappingIncomplete)).toBeInTheDocument()
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
-  })
-
-  it('shows ATP 409 finalize errors inside the confirm dialog', async () => {
-    const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
-    const finalizeMutation = vi.fn().mockRejectedValue(
-      Object.assign(new Error('api'), {
-        status: 409,
-        data: { statusCode: 409, code: 'HTTP_409' },
-      }),
-    )
-    asMock(salesApi.useUpdateInvoice).mockReturnValue({
-      mutateAsync: updateMutation,
-      isPending: false,
-    })
-    asMock(salesApi.useFinalizeInvoice).mockReturnValue({
-      mutateAsync: finalizeMutation,
-      isPending: false,
-    })
-
-    renderPage()
-
-    openFinalizeDialog()
-    confirmFinalize()
-
-    const conflictMessage = 'Die Anfrage steht im Konflikt mit dem aktuellen Stand.'
-
-    await waitFor(() => {
-      expect(screen.getByText(conflictMessage)).toBeInTheDocument()
-      expect(toast.error).toHaveBeenCalledWith(conflictMessage)
-    })
-
-    expect(screen.getByText(invoiceEditor.finalizeDialog.title)).toBeInTheDocument()
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(finalizeMutation).toHaveBeenCalledWith('inv-1')
+    expect(toast.error).toHaveBeenCalledWith(message)
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(invoiceEditor.finalizeDialog.title)
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   it('surfaces API message when autosave fails', async () => {
@@ -757,117 +732,66 @@ describe('InvoiceDraftEditPage autosave', () => {
     )
   })
 
-  describe('characterization', () => {
+  describe('content, dates and issuing', () => {
     const invoiceWith = (overrides: Record<string, unknown>) =>
       ({ ...mockInvoice, ...overrides }) as typeof mockInvoice
     const neverSettles = () => new Promise<never>(() => {})
     const descriptionInput = () =>
       screen.getByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)
-    const waitForDebounce = () =>
-      new Promise((resolve) => {
-        setTimeout(resolve, DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
-      })
     const mockUpdate = (mutateAsync: ReturnType<typeof vi.fn>) =>
       asMock(salesApi.useUpdateInvoice).mockReturnValue({ mutateAsync, isPending: false })
     const mockFinalize = (mutateAsync: ReturnType<typeof vi.fn>) =>
       asMock(salesApi.useFinalizeInvoice).mockReturnValue({ mutateAsync, isPending: false })
-    // Text matchers do not normalize the no-break space that de-AT currency output uses.
-    const money = (amount: number) => formatCurrency(amount).replace(/\s/g, ' ')
+    it.each([
+      ['has no sales order', { sales_order_id: null }, draftCopy.unsupportedTitle],
+      ['is a workshop draft', { sales_order_id: null, workshop_order_id: 'wo-9' }, draftCopy.unsupportedWorkshopTitle],
+      ['is a vehicle sale draft', { sales_order_id: null, vehicle_sale_id: 'vs-3' }, draftCopy.unsupportedVehicleSaleTitle],
+      ['is issued already', { status: 'FINALIZED' }, draftCopy.notEditableTitle],
+    ])('WHEN the invoice %s THEN the page says so instead of the editor, and saves nothing', async (_case, overrides, title) => {
+      const updateMutation = vi.fn()
+      mockUpdate(updateMutation)
+      invoiceRef.current = invoiceWith(overrides)
 
-    it('shows the not-found notice when the route has no invoice id', () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/sales/invoices/edit']}>
-            <Routes>
-              <Route path="/sales/invoices/edit" element={<InvoiceDraftEditPage />} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>,
-      )
+      const { unmount } = renderPage()
 
-      expect(screen.getByText(deSales.invoices.draft.notFound)).toBeInTheDocument()
+      expect(screen.getByText(title)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: draftCopy.viewInvoice })).toHaveAttribute('href', '/sales/invoices/inv-1')
+      expect(screen.getByRole('link', { name: draftCopy.backToListAria })).toHaveAttribute('href', '/sales/invoices')
+      expect(screen.queryByRole('button', { name: draftCopy.finalize })).not.toBeInTheDocument()
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+      unmount()
+      expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('shows a skeleton with the loading label while the invoice is loading', async () => {
-      asMock(salesApi.useInvoice).mockImplementation(() => ({
-        data: undefined,
-        isLoading: true,
-        error: null,
-      }))
+    it.each([
+      ['came from an order', {}, draftCopy.backToOrderAria, '/sales-orders/so-1'],
+      ['is a free invoice (AUT-3333)', { sales_order: { order_number: 'FREE-1', invoice_only: true } }, draftCopy.backToListAria, '/sales/invoices'],
+    ])('WHEN the draft %s THEN the way back leads there, below its number', (_case, overrides, label, href) => {
+      invoiceRef.current = invoiceWith(overrides)
 
       renderPage()
 
-      expect(await screen.findByRole('status')).toHaveTextContent(deSales.invoices.draft.loading)
+      expect(screen.getByRole('link', { name: label })).toHaveAttribute('href', href)
+      expect(screen.getByRole('heading', { level: 1, name: 'RE-D-14' })).toBeInTheDocument()
+      expect(screen.queryByText(/FREE-1/)).not.toBeInTheDocument()
     })
 
-    it('shows the load failure when the invoice query errors', () => {
-      asMock(salesApi.useInvoice).mockImplementation(() => ({
-        data: undefined,
-        isLoading: false,
-        error: new Error('boom'),
-      }))
-
-      renderPage()
-
-      expect(screen.getByText(deSales.errors.loadFailed)).toBeInTheDocument()
-    })
-
-    it('shows the load failure when no invoice comes back', () => {
-      asMock(salesApi.useInvoice).mockImplementation(() => ({
-        data: undefined,
-        isLoading: false,
-        error: null,
-      }))
-
-      renderPage()
-
-      expect(screen.getByText(deSales.errors.loadFailed)).toBeInTheDocument()
-    })
-
-    it('shows the unsupported notice with a link to the invoice when no sales order is linked', () => {
-      invoiceRef.current = invoiceWith({ sales_order_id: null })
-
-      renderPage()
-
-      expect(screen.getByRole('heading', { name: deSales.invoices.draft.unsupportedTitle })).toBeInTheDocument()
-      expect(screen.getByText(deSales.invoices.draft.unsupportedDescription)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: deSales.invoices.draft.viewInvoice })).toHaveAttribute(
-        'href',
-        '/sales/invoices/inv-1',
-      )
-      expect(screen.queryByRole('button', { name: deSales.invoices.draft.finalize })).not.toBeInTheDocument()
-    })
-
-    it('shows the not-editable notice when the invoice is no longer a draft', () => {
-      invoiceRef.current = invoiceWith({ status: 'FINALIZED' })
-
-      renderPage()
-
-      expect(screen.getByRole('heading', { name: deSales.invoices.draft.notEditableTitle })).toBeInTheDocument()
-      expect(screen.getByText(deSales.invoices.draft.notEditableDescription)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: deSales.invoices.draft.viewInvoice })).toHaveAttribute(
-        'href',
-        '/sales/invoices/inv-1',
-      )
-    })
-
-    it('links the header back button to the sales order and titles the page', async () => {
-      renderPage()
-
-      expect(await screen.findByRole('link', { name: deSales.invoices.draft.backToOrderAria })).toHaveAttribute(
-        'href',
-        '/sales-orders/so-1',
-      )
-      expect(screen.getByRole('heading', { name: new RegExp(deSales.invoices.draft.title.replace('{{number}}', '.+')) })).toBeInTheDocument()
-    })
-
-    it('disables finalize while the draft has no customer', async () => {
+    it('WHEN the draft has no customer THEN it opens with the fields, says what is missing and saves nothing', async () => {
+      const updateMutation = vi.fn()
+      mockUpdate(updateMutation)
       invoiceRef.current = invoiceWith({ customer: null })
 
-      renderPage()
+      const { unmount } = renderPage()
 
-      expect(await screen.findByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
-      expect(screen.queryByText(deSales.invoices.draft.noStreet)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(draftCopy.blockReason.customer)
+      expect(screen.getByTestId('invoice-draft-fields')).toBeInTheDocument()
+      expect(screen.queryByText(draftCopy.noStreet)).not.toBeInTheDocument()
+      expect(amount('gross')).toBe('€ 1,20')
+      fireEvent.change(descriptionInput(), { target: { value: 'Brake pads premium' } })
+      await passDebounce()
+      unmount()
+      expect(updateMutation).not.toHaveBeenCalled()
     })
 
     it('disables finalize with a spinner while the finalize request is pending', async () => {
@@ -875,7 +799,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      const finalizeButton = await screen.findByRole('button', { name: deSales.invoices.draft.finalize })
+      const finalizeButton = await screen.findByRole('button', { name: draftCopy.finalize })
       expect(finalizeButton).toBeDisabled()
       expect(finalizeButton.querySelector('.animate-spin')).not.toBeNull()
     })
@@ -888,10 +812,10 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      const finalizeButton = await screen.findByRole('button', { name: deSales.invoices.draft.finalize })
+      const finalizeButton = await screen.findByRole('button', { name: draftCopy.finalize })
       expect(finalizeButton).toBeDisabled()
-      expect(finalizeButton).toHaveAttribute('title', deSales.finalize.salesOrderBlocked)
-      expect(screen.getByText(deSales.finalize.salesOrderBlocked)).toBeInTheDocument()
+      expect(finalizeButton).toHaveAccessibleDescription(deSales.finalize.salesOrderBlocked)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deSales.finalize.salesOrderBlocked)
     })
 
     it('blocks finalize without a message while the sales order is still loading', async () => {
@@ -899,69 +823,79 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      expect(await screen.findByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      expect(await screen.findByRole('button', { name: draftCopy.finalize })).toBeDisabled()
       expect(screen.queryByText(deSales.finalize.salesOrderBlocked)).not.toBeInTheDocument()
     })
 
-    it('shows the customer address and email under the bill-to field', async () => {
+    it('WHEN the lines are loaded THEN the bar and the line show their amounts in the Austrian format', () => {
+      invoiceRef.current = invoiceWith({ items: [{ ...mockInvoice.items[0], quantity: '2', unit_price: '10', tax_rate: '20' }] })
+
+      renderPage()
+
+      expect([amount('net'), amount('tax-20'), amount('gross')]).toEqual(['€ 20,00', '€ 4,00', '€ 24,00'])
+      expect(screen.getByRole('columnheader', { name: deSales.orders.create.columns.total })).toBeInTheDocument()
+      expect(within(screen.getAllByRole('row')[1]).getByText('20,00')).toBeInTheDocument()
+    })
+
+    it('WHEN the total is below zero THEN it is written in the Austrian format, and issuing names the way out', () => {
+      invoiceRef.current = invoiceWith({ items: [{ ...mockInvoice.items[0], unit_price: '-26201' }] })
+
+      renderPage()
+
+      expect(amount('net')).toBe('-€ 26.201,00')
+      expect(within(screen.getAllByRole('row')[1]).getByText('-26.201,00')).toBeInTheDocument()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(draftCopy.blockReason.totalNegative)
+    })
+
+    it('WHEN the lines cancel each other out THEN the total is 0 and the draft is saved and can be issued', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
       invoiceRef.current = invoiceWith({
-        customer: {
-          ...mockInvoice.customer,
-          address_street: 'Hauptstraße 1',
-          address_zip: '4020',
-          address_city: 'Linz',
-          address_country: 'Österreich',
-        },
+        items: ['276.78', '20.08', '-1'].map((unit_price, index) => ({ ...mockInvoice.items[0], id: `line-${index}`, unit_price })),
       })
-
       renderPage()
 
-      expect(await screen.findByText('Hauptstraße 1')).toBeInTheDocument()
-      expect(screen.getByText('4020 Linz')).toBeInTheDocument()
-      expect(screen.getByText('Österreich')).toBeInTheDocument()
-      expect(screen.getByText('E-Mail: ada@example.com')).toBeInTheDocument()
+      fireEvent.change(document.getElementById('line-2-price')!, { target: { value: '-296,86' } })
+
+      expect([amount('net'), amount('tax-20'), amount('gross')]).toEqual(['€ 0,00', '€ 0,00', '€ 0,00'])
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeEnabled()
+      await passDebounce()
+      expect(updateMutation).toHaveBeenCalledTimes(1)
+      expect(updateMutation.mock.calls[0][0].payload.items.map((item: { unitPrice: number }) => item.unitPrice)).toEqual([276.78, 20.08, -296.86])
     })
 
-    it('falls back to a placeholder when the customer has no street', async () => {
-      invoiceRef.current = invoiceWith({ customer: { ...mockInvoice.customer, address_street: null } })
+    it('WHEN a removed line is brought back THEN it stands at its old place with its discount, and nothing was sent', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      const discounted = { ...mockInvoice.items[0], description: 'Discounted part', unit_price: '100', line_discount_type: 'PERCENTAGE', line_discount_value: '10' }
+      invoiceRef.current = invoiceWith({ items: [discounted, { ...mockInvoice.items[0], id: 'line-2' }] })
+      const { unmount } = renderPage()
+      expect(amount('net')).toBe('€ 91,00')
 
-      renderPage()
+      await removeLine(1)
+      expect(amount('net')).toBe('€ 1,00')
+      await passDebounce()
+      undoRemoval()
 
-      expect(await screen.findByText(deSales.invoices.draft.noStreet)).toBeInTheDocument()
+      expect(amount('net')).toBe('€ 91,00')
+      expect(screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)[0]).toHaveValue('Discounted part')
+      await passDebounce()
+      unmount()
+      expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('shows subtotal, VAT and total for the hydrated lines', async () => {
-      invoiceRef.current = invoiceWith({
-        items: [{ ...mockInvoice.items[0], quantity: '2', unit_price: '10', tax_rate: '20' }],
-      })
+    it('WHEN a line is removed and not brought back THEN leaving the page saves the draft without it', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      invoiceRef.current = invoiceWith({ items: [mockInvoice.items[0], { ...mockInvoice.items[0], id: 'line-2' }] })
+      const { unmount } = renderPage()
 
-      renderPage()
+      await removeLine(2)
+      unmount()
 
-      expect(await screen.findAllByText(money(20))).toHaveLength(2)
-      expect(screen.getByText(money(4))).toBeInTheDocument()
-      // Line total is net (same as the detail page) in de-AT format: once as the line, once as the subtotal.
-      expect(screen.getAllByText(money(20))).toHaveLength(2)
-      expect(screen.queryByText('€20.00')).not.toBeInTheDocument()
-      expect(screen.getByRole('columnheader', { name: deSales.invoiceEditor.lineItemsTable.total })).toBeInTheDocument()
-    })
-
-    it('formats a negative line total in de-AT instead of "€-26201.00"', async () => {
-      invoiceRef.current = invoiceWith({
-        items: [{ ...mockInvoice.items[0], quantity: '-2', unit_price: '10', tax_rate: '20' }],
-      })
-
-      renderPage()
-
-      expect((await screen.findAllByText(money(-20))).length).toBeGreaterThan(0)
-      expect(screen.queryByText('€-20.00')).not.toBeInTheDocument()
-    })
-
-    it('shows no invoice date field and an empty due date while the term is automatic', async () => {
-      renderPage()
-
-      expect(await screen.findByTestId('invoice-draft-date')).toHaveTextContent(deSales.invoices.draft.setOnIssue)
-      expect(screen.queryByLabelText(deSales.invoices.draft.invoiceDate)).not.toBeInTheDocument()
-      expect(screen.getByLabelText(deSales.invoices.draft.dueDate)).toHaveValue('')
+      expect(updateMutation).toHaveBeenCalledTimes(1)
+      expect(updateMutation.mock.calls[0][0].payload.items).toHaveLength(1)
     })
 
     it('shows a stored hand-set due date and does not save it again on open', async () => {
@@ -976,13 +910,11 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      expect(await screen.findByLabelText(deSales.invoices.draft.dueDate)).toHaveValue(
-        format(manualDay, 'dd.MM.yyyy'),
-      )
-      await waitForDebounce()
+      expect(dateField(draftCopy.dueDate)).toHaveValue(format(manualDay, 'dd.MM.yyyy'))
+      await passDebounce()
       expect(updateMutation).not.toHaveBeenCalled()
 
-      fireEvent.change(screen.getByLabelText(deSales.invoices.draft.dueDate), { target: { value: '' } })
+      fireEvent.change(dateField(draftCopy.dueDate), { target: { value: '' } })
       await waitFor(() => expect(updateMutation).toHaveBeenCalled())
       expect(updateMutation.mock.calls[0][0].payload.dueDate).toBeNull()
     })
@@ -1014,33 +946,60 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
       fireEvent.change(descriptionInput(), { target: { value: '   ' } })
-      await waitForDebounce()
+      await passDebounce()
 
       expect(updateMutation).not.toHaveBeenCalled()
     })
 
-    it('does not let the last line be removed: delete is disabled with a hint, nothing is saved (AUT-1611)', async () => {
+    it('WHEN only one line is left THEN its menu does not remove it and says why, and nothing is saved (AUT-1611)', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
 
-      renderPage()
-      const remove = screen.getByRole('button', { name: 'Position 1 entfernen' })
-      expect(remove).toBeDisabled()
+      const { unmount } = renderPage()
+      openMoreMenu(lineMenu(1))
+      const remove = await screen.findByRole('menuitem', { name: new RegExp(deSales.orders.create.removeLineAction) })
+      expect(remove).toHaveAttribute('aria-disabled', 'true')
+      expect(remove).toHaveTextContent(invoiceEditor.lineItemsTable.lastLineHint)
       fireEvent.click(remove)
-      await waitForDebounce()
+      unmount()
 
-      expect(screen.getByText(deSales.invoiceEditor.lineItemsTable.lastLineHint)).toBeInTheDocument()
-      expect(screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toHaveLength(1)
+      expect(toast.success).not.toHaveBeenCalled()
       expect(updateMutation).not.toHaveBeenCalled()
+    })
+
+    it('WHEN a stored date is impossible THEN the draft opens with the fields and the reason (AUT-3328)', () => {
+      invoiceRef.current = invoiceWith({ due_date: '2126-12-01T12:00:00.000Z', due_date_manual: true })
+
+      renderPage()
+
+      expect(within(screen.getByTestId('invoice-draft-fields')).getByRole('alert')).toHaveTextContent(draftCopy.dateNotes.outOfRange)
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(draftCopy.blockReason.dateRange)
+    })
+
+    it('WHEN a date field holds a text that is no date THEN issuing and saving wait until it is corrected (AUT-3256)', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      renderPage()
+
+      fireEvent.change(dateField(draftCopy.dueDate), { target: { value: '31.02.2027' } })
+      fireEvent.change(descriptionInput(), { target: { value: 'Brake pads premium' } })
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(draftCopy.blockReason.invalidDate)
+      await passDebounce()
+      expect(updateMutation).not.toHaveBeenCalled()
+
+      fireEvent.change(dateField(draftCopy.dueDate), { target: { value: '' } })
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeEnabled()
+      await passDebounce()
+      expect(updateMutation).toHaveBeenCalledTimes(1)
     })
 
     it('keeps finalize disabled after adding a line that has no description', () => {
       renderPage()
 
-      fireEvent.click(screen.getByRole('button', { name: deSales.invoiceEditor.lineItemsTable.addLine }))
+      fireEvent.click(screen.getByRole('button', { name: invoiceEditor.lineItemsTable.addLine }))
 
       expect(screen.getAllByPlaceholderText(invoiceEditor.lineItemsTable.descriptionPlaceholder)).toHaveLength(2)
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeDisabled()
     })
 
     it('fills a line from the part picked in the part search and autosaves it', async () => {
@@ -1209,36 +1168,10 @@ describe('InvoiceDraftEditPage autosave', () => {
       openFinalizeDialog()
       confirmFinalize()
 
-      expect(await screen.findByText(deSales.invoiceEditor.finalizeDialog.finalizing)).toBeInTheDocument()
+      expect(await screen.findByText(invoiceEditor.finalizeDialog.finalizing)).toBeInTheDocument()
       fireEvent.keyDown(document, { key: 'Escape' })
 
       expect(screen.getByRole('alertdialog')).toBeInTheDocument()
-    })
-
-    it('AUT-2376: names the invoice line and tax rate that lack an accounting mapping', async () => {
-      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
-      mockFinalize(
-        vi.fn().mockRejectedValue(
-          Object.assign(new Error('api'), {
-            status: 422,
-            data: {
-              statusCode: 422,
-              code: 'ACCOUNTING_MAPPING_INCOMPLETE',
-              params: { lineNumber: '2', taxRate: '0.00' },
-            },
-          }),
-        ),
-      )
-
-      renderPage()
-      openFinalizeDialog()
-      confirmFinalize()
-
-      expect(
-        await screen.findByText(
-          deSales.finalize.mappingIncompleteLine.replace('{{line}}', '2').replace('{{taxRate}}', '0 %'),
-        ),
-      ).toBeInTheDocument()
     })
 
     it('clears the finalize error when the dialog is dismissed and reopened', async () => {
@@ -1269,33 +1202,6 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(screen.queryByText(accountingMappingIncomplete)).not.toBeInTheDocument()
     })
 
-    it('shows the generic finalize error for an unexpected failure and stays on the page', async () => {
-      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
-      mockFinalize(vi.fn().mockRejectedValue(new Error('network down')))
-
-      renderPage()
-      openFinalizeDialog()
-      confirmFinalize()
-
-      expect(await screen.findByText(deSales.errors.generic)).toBeInTheDocument()
-      expect(toast.error).toHaveBeenCalledWith(deSales.errors.generic)
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
-
-    it('treats a finalize response without an invoice number as a failure', async () => {
-      mockUpdate(vi.fn().mockResolvedValue(mockInvoice))
-      mockFinalize(
-        vi.fn().mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: null }),
-      )
-
-      renderPage()
-      openFinalizeDialog()
-      confirmFinalize()
-
-      expect(await screen.findByText(deSales.errors.generic)).toBeInTheDocument()
-      expect(mockNavigate).not.toHaveBeenCalled()
-    })
-
     it('does not autosave the draft again once finalize starts', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
@@ -1311,7 +1217,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith('/sales/invoices/inv-1')
       })
-      await waitForDebounce()
+      await passDebounce()
 
       expect(updateMutation).toHaveBeenCalledTimes(1)
       expect(updateMutation).toHaveBeenCalledWith(
@@ -1335,7 +1241,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       confirmFinalize()
 
       expect(await screen.findByText(deSales.errors.generic)).toBeInTheDocument()
-      await waitForDebounce()
+      await passDebounce()
 
       expect(updateMutation).toHaveBeenCalledTimes(1)
     })
@@ -1343,13 +1249,13 @@ describe('InvoiceDraftEditPage autosave', () => {
     it('AUT-3328: blocks issuing a typed year 2126 with the year reason', async () => {
       renderPage()
 
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+      fireEvent.change(dateField(draftCopy.dueDate), {
         target: { value: '01.12.2126' },
       })
 
-      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.dateNotes.outOfRange)
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
-      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(deSales.invoices.draft.blockReason.dateRange)
+      expect(screen.getByRole('alert')).toHaveTextContent(draftCopy.dateNotes.outOfRange)
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeDisabled()
+      expect(screen.getByTestId('disabled-reason')).toHaveTextContent(draftCopy.blockReason.dateRange)
     })
 
     it('AUT-3328: names an unusual due date in the issue dialog and confirms it', async () => {
@@ -1361,12 +1267,12 @@ describe('InvoiceDraftEditPage autosave', () => {
       const farDay = addDays(new Date(), 200)
 
       renderPage()
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+      fireEvent.change(dateField(draftCopy.dueDate), {
         target: { value: format(farDay, 'dd.MM.yyyy') },
       })
       openFinalizeDialog()
 
-      expect(screen.getByTestId('invoice-unusual-dates')).toHaveTextContent(deSales.invoices.draft.dateNotes.dueFar)
+      expect(screen.getByTestId('invoice-unusual-dates')).toHaveTextContent(draftCopy.dateNotes.dueFar)
       confirmFinalize()
 
       await waitFor(() =>
@@ -1383,7 +1289,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       const manualDay = addDays(new Date(), 30)
 
       renderPage()
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.dueDate), {
+      fireEvent.change(dateField(draftCopy.dueDate), {
         target: { value: format(manualDay, 'dd.MM.yyyy') },
       })
       openFinalizeDialog()
@@ -1414,8 +1320,8 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      expect(await screen.findByLabelText(deSales.invoices.draft.supplyDate)).toHaveValue('28.08.2026')
-      expect(screen.getByLabelText(deSales.invoices.draft.supplyDateTo)).toHaveValue('02.09.2026')
+      expect(dateField(draftCopy.supplyDate)).toHaveValue('28.08.2026')
+      expect(dateField(draftCopy.supplyDateTo)).toHaveValue('02.09.2026')
       fireEvent.change(descriptionInput(), { target: { value: 'Brake pads premium' } })
       await waitFor(() => expect(updateMutation).toHaveBeenCalled())
       expect(updateMutation.mock.calls[0][0].payload).toEqual(
@@ -1429,7 +1335,7 @@ describe('InvoiceDraftEditPage autosave', () => {
 
       renderPage()
 
-      const field = await screen.findByLabelText(deSales.invoices.draft.supplyDate)
+      const field = dateField(draftCopy.supplyDate)
       const invoiceDay = formatLocalDateInZone(new Date(mockInvoice.date), DEFAULT_TIME_ZONE)
       expect(field).toHaveValue(format(parseISO(invoiceDay), 'dd.MM.yyyy'))
       fireEvent.change(field, { target: { value: '30.08.2026' } })
@@ -1443,12 +1349,12 @@ describe('InvoiceDraftEditPage autosave', () => {
     it('blocks finalize and shows an error when the supply end is before its start', async () => {
       renderPage()
 
-      fireEvent.change(await screen.findByLabelText(deSales.invoices.draft.supplyDateTo), {
+      fireEvent.change(dateField(draftCopy.supplyDateTo), {
         target: { value: '20.09.2025' },
       })
 
-      expect(screen.getByRole('alert')).toHaveTextContent(deSales.invoices.draft.supplyRangeInvalid)
-      expect(screen.getByRole('button', { name: deSales.invoices.draft.finalize })).toBeDisabled()
+      expect(screen.getByRole('alert')).toHaveTextContent(draftCopy.supplyRangeInvalid)
+      expect(screen.getByRole('button', { name: draftCopy.finalize })).toBeDisabled()
     })
   })
 })

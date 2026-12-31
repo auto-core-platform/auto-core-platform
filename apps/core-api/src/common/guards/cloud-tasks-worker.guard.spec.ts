@@ -80,7 +80,8 @@ describe('CloudTasksWorkerGuard', () => {
 
   it('should reject missing OIDC bearer token when CLOUD_TASKS_OIDC_ENFORCED=true (S17)', async () => {
     process.env.CLOUD_TASKS_OIDC_ENFORCED = 'true';
-    process.env.CLOUD_TASKS_INVOKER_SA = 'invoker@example.iam.gserviceaccount.com';
+    process.env.CLOUD_TASKS_INVOKER_SA =
+      'invoker@example.iam.gserviceaccount.com';
     process.env.CLOUD_TASKS_TARGET_BASE_URL = 'https://worker.example.com/api';
     try {
       await expect(

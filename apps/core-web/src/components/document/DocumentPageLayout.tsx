@@ -60,7 +60,7 @@ export function DocumentPageLayout({
       <div
         className={cn(
           'grid grid-cols-1 items-start',
-          wideMain ? 'gap-4' : 'gap-6',
+          wideMain ? 'gap-x-4 gap-y-3' : 'gap-6',
           aside && COLUMNS[wideMain ? 'wideMain' : 'standard'],
         )}
       >

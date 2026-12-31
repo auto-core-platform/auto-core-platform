@@ -2,8 +2,10 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_FINANCE } from './helpers/de-finance'
 import { trackFlowErrors } from './helpers/flow-errors'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 import { expectNoPageScroll, pageOverflow } from './utils/phone-layout'
+import { mockPurchaseInvoiceSummary } from './utils/purchase-invoice-summary-mock'
 
 /** AUT-1538: original supplier document on an incoming bill (synthetic data). */
 const BILL_ID = 'bill-document-1538'
@@ -314,5 +316,198 @@ test.describe('Paper invoice photographed with a phone (AUT-3268)', () => {
 
     await expect(panel(page).getByRole('list')).toHaveCount(0)
     expect(uploads).toEqual([['seite-1.jpg', 'seite-3.heic', 'seite-2.jpg']])
+  })
+})
+
+test.describe('Supplier e-invoice becomes a bill draft (AUT-4302)', () => {
+  const TEXTS = DE_FINANCE.purchaseBills.eInvoice
+  const RECEIPT_ID = 'receipt-4302'
+  const OTHER_VENDOR = createMockVendor({ id: 'vendor-4302', name: 'Teile Beispiel Filiale' })
+  const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
+
+  const receipt = {
+    id: RECEIPT_ID,
+    status: 'NEEDS_REVIEW',
+    filename: 'rechnung-4302.xml',
+    mediaType: 'application/xml',
+    sizeBytes: 2048,
+    receivedAt: '2026-12-01T08:00:00.000Z',
+    legalEntityId: 'company-1',
+    hasXml: true,
+    hasContent: true,
+    facts: { sellerName: 'Teile Beispiel GmbH', sellerVatId: 'ATU12345678', invoiceNumber: 'RE-4302', issueDate: '2026-12-01', grandTotal: '120.00', currency: 'EUR' },
+    findings: [{ code: 'RECIPIENT_MISMATCH', severity: 'error' }],
+    validations: [],
+    purchaseInvoiceId: null as string | null,
+    vendorSuggestion: 'SEVERAL',
+    suggestedVendorId: null,
+    sellerMismatch: null,
+    bankMismatch: null,
+    prepaidAmount: null,
+    payableAmount: '120.00',
+    existingBill: null,
+    draftConfirmations: ['RECIPIENT_MISMATCH'],
+    attachConfirmations: [],
+  }
+
+  const orderLine = (number: number) => ({
+    purchaseOrderItemId: `poi-${number}`,
+    purchaseOrderId: `po-${number}`,
+    purchaseOrderNumber: `BO-430${number}`,
+    siteName: null,
+    catalogItemId: 'part-1',
+    catalogItemName: 'Ölfilter',
+    quantityReceived: 4,
+    quantityInvoiced: 0,
+    quantityPending: 4,
+    quantityAwaited: 0,
+    lastUnitCost: 25,
+    priceEstimated: false,
+    deliveryNoteNumbers: [],
+    quantityBilledElsewhere: 0,
+    deliveries: [],
+    unit: 'pcs',
+  })
+
+  type SavedItem = { purchaseOrderItemId?: string; eInvoiceLineNo?: number; assignmentOpen?: boolean }
+
+  /** Stateful server: the reviewed file becomes a draft whose only line fits two order lines. */
+  async function mockEInvoice(page: Page) {
+    const state = { draftBody: null as unknown, items: [] as SavedItem[] }
+    const billView = () => {
+      const [item] = state.items
+      const order = item?.purchaseOrderItemId ? orderLine(Number(item.purchaseOrderItemId.slice(-1))) : null
+      return {
+        ...createMockPurchaseBill({
+          id: BILL_ID,
+          vendor_invoice_number: 'RE-4302',
+          vendor,
+          invoice_date: '2026-12-01',
+          due_date: '2026-12-31',
+          total_amount: '120.00',
+          lines: [
+            {
+              id: 'line-4302',
+              purchase_invoice_id: BILL_ID,
+              purchase_order_item_id: order?.purchaseOrderItemId ?? null,
+              purchase_order_item: order && {
+                id: order.purchaseOrderItemId,
+                unit_cost: '25.00',
+                purchase_order: { id: order.purchaseOrderId, order_number: order.purchaseOrderNumber },
+              },
+              description: 'Ölfilter',
+              quantity: '4',
+              unit_price: '25.00',
+              tax_rate: '20',
+              tax_code: 'DOMESTIC',
+              line_total: '120.00',
+              e_invoice_line_no: 1,
+              assignment_open: item?.assignmentOpen ?? true,
+            },
+          ],
+        }),
+        paid_amount: '0.00',
+        open_amount: '120.00',
+        payments: [],
+        differences: [],
+        document: null,
+        legal_entity_id: 'company-1',
+        supplier_e_invoice_receipt_id: RECEIPT_ID,
+        e_invoice: { receipt_id: RECEIPT_ID, file_total: '120.00', difference: '0.00', difference_kind: 'NONE', prepaid_amount: null, payable_amount: '120.00', bank_mismatch: null },
+      }
+    }
+    const get = (path: string, body: unknown) =>
+      page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: body }))
+
+    await get('/api/me/sites', [{ id: 'e2e-site-id', code: 'MAIN', name: 'Wien', legalEntityId: 'company-1', legalEntityName: 'Werkstatt Beispiel GmbH' }])
+    await get('/api/saved-views', [])
+    await get('/api/inventory', createMockListResponse([]))
+    await get('/api/vendors', createMockListResponse([vendor, OTHER_VENDOR]))
+    await get(`/api/vendors/${VENDOR_ID}`, vendor)
+    await get(`/api/vendors/${VENDOR_ID}/unbilled-receipts`, [orderLine(1), orderLine(2)])
+    await mockPurchaseInvoiceSummary(page)
+    await mockCursorList(page, { path: '/api/purchase-invoices', rows: [] })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) => {
+      if (route.request().method() === 'PATCH') state.items = (route.request().postDataJSON() as { items: SavedItem[] }).items
+      return route.fulfill({ json: billView() })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/supplier-e-invoices'), (route) => {
+      if (route.request().method() !== 'POST') return route.fulfill({ json: { items: [], nextCursor: null } })
+      const isPdf = (route.request().postDataBuffer()?.toString('latin1') ?? '').includes('scan.pdf')
+      const uploaded = isPdf ? { ...receipt, id: 'receipt-scan', status: 'NO_E_INVOICE' } : receipt
+      return route.fulfill({ status: 201, json: { results: [{ filename: uploaded.filename, outcome: 'RECEIVED', receipt: uploaded }] } })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/supplier-e-invoices/${RECEIPT_ID}`), (route) =>
+      route.fulfill({ json: { ...receipt, purchaseInvoiceId: state.draftBody ? BILL_ID : null } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/supplier-e-invoices/${RECEIPT_ID}/draft`), (route) => {
+      state.draftBody = route.request().postDataJSON()
+      return route.fulfill({ status: 201, json: { purchaseInvoiceId: BILL_ID } })
+    })
+    await get(`/api/supplier-e-invoices/${RECEIPT_ID}/comparison`, {
+      lines: [
+        { lineNo: 1, reason: 'SEVERAL', candidateItemIds: ['poi-1', 'poi-2'], fileQuantity: '4', fileUnitCode: 'H87', fileNetAmount: '100.00', tax: null },
+      ],
+    })
+    return state
+  }
+
+  test('375px DE: an uploaded e-invoice is checked, becomes a draft and its line gets an order', async ({ page }, testInfo) => {
+    const errors = trackFlowErrors(page)
+    const state = await mockEInvoice(page)
+    await page.setViewportSize({ width: 375, height: 900 })
+    await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills')
+    const dialog = page.getByRole('dialog')
+
+    await test.step('every file gets its own result', async () => {
+      await page.getByRole('button', { name: TEXTS.upload.action }).click()
+      await dialog.getByTestId('e-invoice-upload-input').setInputFiles([
+        { name: 'rechnung-4302.xml', mimeType: 'application/xml', buffer: Buffer.from('<Invoice/>') },
+        { name: 'scan.pdf', mimeType: 'application/pdf', buffer: PDF_BYTES },
+      ])
+      const rows = dialog.getByTestId('e-invoice-upload-row')
+      await expect(rows).toHaveCount(2)
+      await expect(rows.nth(0)).toContainText(TEXTS.upload.outcome.review)
+      await expect(rows.nth(1)).toContainText(TEXTS.upload.outcome.none)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, 'e-invoice-upload-de-375')
+    })
+
+    await test.step('the check asks for the supplier and the confirmation', async () => {
+      await dialog.getByRole('link', { name: TEXTS.upload.openReview }).click()
+      await expect(dialog.getByRole('heading', { name: TEXTS.review.title })).toBeVisible()
+      const create = dialog.getByRole('button', { name: TEXTS.actions.createDraft })
+      await expect(create).toBeDisabled()
+      await expect(dialog.getByText(TEXTS.blocked.vendor)).toBeVisible()
+
+      await dialog.getByRole('combobox', { name: DE_FINANCE.columns.vendor }).click()
+      await page.getByRole('option', { name: 'Teile Beispiel GmbH' }).click()
+      await expect(dialog.getByText(TEXTS.blocked.confirm)).toBeVisible()
+      await shot(page, testInfo, 'e-invoice-review-de-375')
+
+      await dialog.getByRole('checkbox', { name: TEXTS.confirm.RECIPIENT_MISMATCH }).click()
+      await create.click()
+      await expect(page).toHaveURL(new RegExp(`/purchase-bills/${BILL_ID}$`))
+      expect(state.draftBody).toEqual({ vendorId: VENDOR_ID, confirm: ['RECIPIENT_MISMATCH'] })
+    })
+
+    await test.step('the open line blocks posting until an order line is chosen', async () => {
+      const assignment = page.getByTestId('e-invoice-line-assignment')
+      const select = assignment.getByRole('combobox')
+      await expect(select).toHaveValue('')
+      await expect(assignment.getByText(TEXTS.line.reason.SEVERAL)).toBeVisible()
+      await expect(page.getByRole('button', { name: DE_FINANCE.actions.postBill })).toBeDisabled()
+      await expect(page.getByTestId('purchase-bill-e-invoice')).toContainText('120,00')
+      await toastsGone(page)
+      await expectNoPageScroll(page)
+      await assignment.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, 'e-invoice-draft-de-375')
+
+      await select.selectOption('poi-2')
+      await expect.poll(() => state.items[0]).toMatchObject({ purchaseOrderItemId: 'poi-2', eInvoiceLineNo: 1, assignmentOpen: false })
+      await expect(page.getByRole('button', { name: DE_FINANCE.actions.postBill })).toBeEnabled()
+    })
+    expect(errors.consoleErrors).toEqual([])
+    expect(errors.failedResponses).toEqual([])
   })
 })

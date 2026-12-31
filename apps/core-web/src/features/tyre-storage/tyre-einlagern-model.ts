@@ -1,3 +1,4 @@
+import { confirmsSeasonMismatch } from '@/features/tyre-report/wheel-season'
 import { formatLocalDateInZone } from '@/lib/format'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n'
 import { generateId } from '@/lib/id'
@@ -148,19 +149,22 @@ export function buildCreateBody(draft: EinlagernDraft, measurement: components['
     vehicleId: draft.vehicleId,
     label: draft.label.trim(),
     season: draft.season as Season,
-    tyreCount: 4,
+    tyreCount: measurement.wheels.length,
     plannedSwapOn: draft.plannedSwapOn || undefined,
     ...storageFields(draft, billFee),
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 
 export function buildCheckInBody(draft: EinlagernDraft, measurement: components['schemas']['CreateTyreMeasurementDto'], billFee = false): CheckInBody {
   return {
     ...storageFields(draft, billFee),
+    tyreCount: measurement.wheels.length,
     wheels: measurement.wheels,
     weightClass: measurement.weightClass,
+    confirmSeasonMismatch: confirmsSeasonMismatch(measurement.wheels, draft.season),
   }
 }
 

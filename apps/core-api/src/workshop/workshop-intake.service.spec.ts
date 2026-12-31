@@ -1469,6 +1469,7 @@ describe('WorkshopIntakeService', () => {
         { id: 'site-1', is_active: true },
         { id: 'site-2', is_active: true },
       ]);
+      mockPrisma.workshopTask.findMany.mockResolvedValue([]);
       mockPrisma.partsReservation.findMany.mockResolvedValue([]);
       mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.workshopOrder.findFirstOrThrow.mockResolvedValue({
@@ -1512,6 +1513,7 @@ describe('WorkshopIntakeService', () => {
         { id: 'site-1', is_active: true },
         { id: 'site-2', is_active: true },
       ]);
+      mockPrisma.workshopTask.findMany.mockResolvedValue([]);
       mockPrisma.partsReservation.findMany.mockResolvedValue([]);
       mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
       mockPrisma.workshopOrder.findFirstOrThrow.mockResolvedValue({

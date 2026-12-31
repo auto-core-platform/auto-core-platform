@@ -17,13 +17,14 @@ export function usePurchaseOrderFacts(po: PurchaseOrder): (PageFact | null)[] {
       value: po.vendor?.name ?? '–',
       to: `/vendors/${po.vendor_id}`,
       testId: 'po-vendor-link',
+      important: true,
     },
     { id: 'created', label: t('purchaseOrders.detail.created'), value: formatDate(po.createdAt) },
     po.sent_at
       ? { id: 'sent', label: t('purchaseOrders.delivery.sentAt'), value: formatDate(po.sent_at), testId: 'purchase-order-sent-at' }
       : null,
     deliveryDayOf(po) || canEditDeliveryDate(access, po)
-      ? { id: 'delivery', label: t('purchaseOrders.delivery.date'), value: <PurchaseOrderDeliveryDateField po={po} /> }
+      ? { id: 'delivery', label: t('purchaseOrders.delivery.date'), value: <PurchaseOrderDeliveryDateField po={po} />, important: true }
       : null,
   ]
 }

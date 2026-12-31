@@ -20,6 +20,7 @@ const ALL = Array.from({ length: 150 }, (_, index) => {
     isActive: true,
     customFieldsEnabled: false,
     publicApiWriteEnabled: false,
+    counterCollectiveBillingEnabled: false,
     memberCount: 1,
     hasOwner: true,
     onboarding: mockOnboarding(),

@@ -52,7 +52,10 @@ function createServices(options: {
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       findMany: jest.fn().mockResolvedValue([]),
     },
-    workshopTask: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     auditLog: { create: jest.fn() },
   };
   const tryReservePartLine = jest

@@ -2,21 +2,25 @@ import type { LoanerVehicle } from '@/api/loaner-vehicles'
 import { parseEuroToCents } from '@/lib/euro-input'
 import { centsToEuroInput } from './loaner-return-cost'
 
-export type LoanerVehicleEditFields = { name: string; rate: string; insurance: string; insuranceValidUntil: string; prepare: boolean }
+export type LoanerVehicleEditFields = { name: string; rate: string; insurance: string; insuranceValidUntil: string; prepare: boolean; tank: string }
 
 export type LoanerVehicleEditResult =
   | {
       ok: true
-      data: { displayName: string; dailyRateCents: number | null; insuranceNote: string | null; insuranceValidUntil: string | null; prepareAfterReturn: boolean }
+      data: { displayName: string; dailyRateCents: number | null; insuranceNote: string | null; insuranceValidUntil: string | null; prepareAfterReturn: boolean; tankLiters: number | null }
     }
-  | { ok: false; error: 'nameRequired' | 'rateInvalid' }
+  | { ok: false; error: 'nameRequired' | 'rateInvalid' | 'tankInvalid' }
 
 /** Validates the edit form and builds the PATCH body of the vehicle. */
-export function buildLoanerVehicleEdit({ name, rate, insurance, insuranceValidUntil, prepare }: LoanerVehicleEditFields): LoanerVehicleEditResult {
+export function buildLoanerVehicleEdit({ name, rate, insurance, insuranceValidUntil, prepare, tank }: LoanerVehicleEditFields): LoanerVehicleEditResult {
   const trimmedRate = rate.trim()
   const cents = trimmedRate ? parseEuroToCents(trimmedRate) : null
   if (!name.trim()) return { ok: false, error: 'nameRequired' }
   if (trimmedRate && cents == null) return { ok: false, error: 'rateInvalid' }
+  const liters = tank.trim() ? Number(tank.trim()) : null
+  if (liters !== null && !(Number.isInteger(liters) && liters >= 1 && liters <= 300)) {
+    return { ok: false, error: 'tankInvalid' }
+  }
   return {
     ok: true,
     data: {
@@ -25,6 +29,7 @@ export function buildLoanerVehicleEdit({ name, rate, insurance, insuranceValidUn
       insuranceNote: insurance.trim() || null,
       insuranceValidUntil: insuranceValidUntil || null,
       prepareAfterReturn: prepare,
+      tankLiters: liters,
     },
   }
 }
@@ -37,5 +42,6 @@ export function loanerVehicleEditFields(vehicle: LoanerVehicle): LoanerVehicleEd
     insurance: vehicle.insuranceNote ?? '',
     insuranceValidUntil: vehicle.insuranceValidUntil ?? '',
     prepare: vehicle.prepareAfterReturn,
+    tank: vehicle.tankLiters == null ? '' : String(vehicle.tankLiters),
   }
 }

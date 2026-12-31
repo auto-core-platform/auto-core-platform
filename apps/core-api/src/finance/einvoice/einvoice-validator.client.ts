@@ -5,9 +5,16 @@
 import { createHash } from 'node:crypto';
 import { GoogleAuth } from 'google-auth-library';
 import { z } from 'zod';
-import type { EInvoiceProfile } from './einvoice-profile.registry.js';
+import type {
+  EInvoiceProfile,
+  InboundEInvoiceProfile,
+} from './einvoice-profile.registry.js';
 
 export const EINVOICE_VALIDATOR_DEADLINE_MS = 3_000;
+
+/** The validator checks written and received documents with the same contract. */
+export type EInvoiceValidationProfile =
+  EInvoiceProfile | InboundEInvoiceProfile;
 
 const evidenceSchema = z.object({
   decision: z.enum(['ACCEPT', 'REJECT']),
@@ -58,7 +65,7 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
 
 async function requestEvidence(
   options: EInvoiceValidatorOptions,
-  profile: EInvoiceProfile,
+  profile: EInvoiceValidationProfile,
   xml: Buffer,
   xmlSha256: string,
 ): Promise<unknown> {
@@ -90,7 +97,7 @@ async function requestEvidence(
 
 function isBound(
   evidence: EInvoiceValidationEvidence,
-  profile: EInvoiceProfile,
+  profile: EInvoiceValidationProfile,
   xmlSha256: string,
 ): boolean {
   return (
@@ -105,7 +112,7 @@ function isBound(
 
 export async function validateEInvoiceCandidate(
   options: EInvoiceValidatorOptions,
-  profile: EInvoiceProfile,
+  profile: EInvoiceValidationProfile,
   xml: Buffer,
 ): Promise<EInvoiceValidationEvidence> {
   const xmlSha256 = createHash('sha256').update(xml).digest('hex');

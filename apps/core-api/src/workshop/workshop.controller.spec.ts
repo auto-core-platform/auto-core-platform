@@ -145,6 +145,7 @@ describe('WorkshopOrderPdfController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WorkshopOrderPdfController],
       providers: [
+        { provide: PermissionResolver, useValue: {} },
         { provide: WorkshopPdfService, useValue: mockPdfService },
         {
           provide: TenantContextService,

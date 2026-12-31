@@ -5,7 +5,9 @@ import {
   HttpStatus,
   Param,
   Post,
+  UseGuards,
 } from '@nestjs/common';
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { ResourceIdPipe } from '../../common/pipes/resource-id.pipe.js';
 import { ApiCreatedResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -15,6 +17,7 @@ import {
 import { Autoscout24DmsListingPushService } from './autoscout24-dms/autoscout24-dms-listing-push.service.js';
 
 @ApiTags('vehicle-stock')
+@UseGuards(PermissionGuard)
 @Controller('vehicle-stock/:vehicleId/listing/export/as24-dms')
 export class Autoscout24DmsPushController {
   constructor(private readonly pushService: Autoscout24DmsListingPushService) {}

@@ -68,8 +68,8 @@ export function createLoanerFeeActions(t: TFunction<'workshop'>): LoanerFeeActio
       label: t('registryActions.loanerFeeInvoice'),
       icon: ReceiptText,
       kind: 'run',
-      // Goodwill and warranty cost is not the customer's to pay.
-      isAvailable: (fee) => fee.costBearer === 'CUSTOMER',
+      // Goodwill and warranty days are not the customer's to pay; further charges are.
+      isAvailable: (fee) => fee.customerBillable,
       handler: (context) => context.invoiceLoanerFee,
     }),
     feeAction(t, {

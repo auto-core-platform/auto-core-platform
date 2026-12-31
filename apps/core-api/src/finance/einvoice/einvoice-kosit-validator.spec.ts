@@ -25,22 +25,31 @@ import {
   partialCredit,
 } from './einvoice-credit-note.spec.support.js';
 import {
-  type EInvoiceProfile,
   einvoiceProfiles,
+  type InboundEInvoiceProfile,
+  resolveInboundEInvoiceProfile,
 } from './einvoice-profile.registry.js';
 import {
   type FixtureOptions,
   invoiceInput,
 } from './einvoice-standard-invoice.spec.support.js';
-import { validateEInvoiceCandidate } from './einvoice-validator.client.js';
+import {
+  type EInvoiceValidationProfile,
+  validateEInvoiceCandidate,
+} from './einvoice-validator.client.js';
 
 const [zugferd, xrechnung] = einvoiceProfiles;
-const probes: Record<EInvoiceProfile['profileCode'], string> = {
+const xrechnungUbl = resolveInboundEInvoiceProfile(
+  'UBL',
+  xrechnung.guidelineId,
+)!;
+const probes: Record<InboundEInvoiceProfile['profileCode'], string> = {
   ZUGFERD_EN16931: 'facturx-en16931-1.10.0',
   XRECHNUNG_CII_3_0: 'xrechnung-cii-3.0.2',
+  XRECHNUNG_UBL_3_0: 'xrechnung-ubl-3.0.2',
 };
 
-function invoice(profile: EInvoiceProfile): string {
+function invoice(profile: EInvoiceValidationProfile): string {
   return readFileSync(
     join(
       validatorDirectory,
@@ -70,6 +79,30 @@ function creditNote(xml: string) {
     ),
     '</ram:SpecifiedTradeSettlementHeaderMonetarySummation>',
     '</ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:InvoiceReferencedDocument><ram:IssuerAssignedID>RE-PROBE-0000</ram:IssuerAssignedID><ram:FormattedIssueDateTime><qdt:DateTimeString format="102">20270105</qdt:DateTimeString></ram:FormattedIssueDateTime></ram:InvoiceReferencedDocument>',
+  );
+}
+
+/** The UBL probe as CreditNote 381 with the BG-3 reference to the corrected invoice. */
+function ublCreditNote(xml: string) {
+  return (
+    [
+      ['xsd:Invoice-2"', 'xsd:CreditNote-2"'],
+      ['<Invoice ', '<CreditNote '],
+      ['</Invoice>', '</CreditNote>'],
+      [
+        '<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>',
+        '<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>',
+      ],
+      [/cac:InvoiceLine>/g, 'cac:CreditNoteLine>'],
+      [/cbc:InvoicedQuantity/g, 'cbc:CreditedQuantity'],
+      [
+        '<cac:AccountingSupplierParty>',
+        '<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>RE-PROBE-0000</cbc:ID><cbc:IssueDate>2027-01-05</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference><cac:AccountingSupplierParty>',
+      ],
+    ] as [string | RegExp, string][]
+  ).reduce(
+    (changed, [search, replacement]) => change(changed, search, replacement),
+    xml,
   );
 }
 
@@ -141,16 +174,58 @@ const negatives: [string, (xml: string) => string, string][] = [
   ['a truncated document', (xml) => xml.slice(0, 500), 'XML'],
 ];
 
+const ublNegatives: [string, (xml: string) => string, string][] = [
+  [
+    'a grand total that does not add up',
+    (xml) =>
+      change(
+        xml,
+        '<cbc:TaxInclusiveAmount currencyID="EUR">119.00',
+        '<cbc:TaxInclusiveAmount currencyID="EUR">120.00',
+      ),
+    'BR-CO-15',
+  ],
+  [
+    'an element outside the schema',
+    (xml) =>
+      change(
+        xml,
+        '<cbc:BuyerReference>',
+        '<cbc:Invented/><cbc:BuyerReference>',
+      ),
+    'XSD',
+  ],
+  [
+    'a DOCTYPE with an external entity',
+    (xml) =>
+      change(
+        change(
+          xml,
+          '?>\n',
+          '?>\n<!DOCTYPE Invoice [<!ENTITY leak SYSTEM "file:///etc/hostname">]>\n',
+        ),
+        'Probe article',
+        '&leak;',
+      ),
+    'XML',
+  ],
+  [
+    'a missing buyer reference',
+    (xml) => change(xml, /<cbc:BuyerReference>[^<]*<\/cbc:BuyerReference>/, ''),
+    'BR-DE-15',
+  ],
+];
+
 describe('pinned KoSIT rule bundles (AUT-4290)', () => {
   let validator: ValidatorProcess;
   const fetchIdToken = async () => 'test-token';
-  const validate = (profile: EInvoiceProfile, xml: string) =>
+  const validate = (profile: EInvoiceValidationProfile, xml: string) =>
     validateEInvoiceCandidate(
       { serviceUrl: validator.url, fetchIdToken, deadlineMs: 60_000 },
       profile,
       Buffer.from(xml),
     );
-  const ruleIds = async (profile: EInvoiceProfile, xml: string) => {
+  const ruleIds = async (profile: EInvoiceValidationProfile, xml: string) => {
     const evidence = await validate(profile, xml);
     return {
       decision: evidence.decision,
@@ -185,6 +260,38 @@ describe('pinned KoSIT rule bundles (AUT-4290)', () => {
       'rejects %s',
       async (_label, mutate, rule) => {
         const result = await ruleIds(profile, mutate(invoice(profile)));
+        expect(result.decision).toBe('REJECT');
+        expect(result.rules).toContain(rule);
+      },
+      60_000,
+    );
+  });
+
+  describe('received XRechnung UBL (AUT-4301)', () => {
+    it.each<[string, (xml: string) => string]>([
+      ['Invoice 380', (xml) => xml],
+      ['CreditNote 381', ublCreditNote],
+    ])(
+      'accepts a valid %s and binds the loaded bundle',
+      async (_label, build) => {
+        await expect(
+          validate(xrechnungUbl, build(invoice(xrechnungUbl))),
+        ).resolves.toMatchObject({
+          decision: 'ACCEPT',
+          bundleSha256: xrechnungUbl.bundleSha256,
+          findings: [],
+        });
+      },
+      60_000,
+    );
+
+    it.each(ublNegatives)(
+      'rejects %s',
+      async (_label, mutate, rule) => {
+        const result = await ruleIds(
+          xrechnungUbl,
+          mutate(invoice(xrechnungUbl)),
+        );
         expect(result.decision).toBe('REJECT');
         expect(result.rules).toContain(rule);
       },

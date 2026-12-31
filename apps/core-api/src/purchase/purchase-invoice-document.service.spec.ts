@@ -54,10 +54,12 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
   });
 
   it('stores a PDF under the tenant scope and records it on the draft', async () => {
-    const info = await service.upload('inv-1', [{
-      originalname: 'Rechnung.pdf',
-      buffer: PDF,
-    }]);
+    const info = await service.upload('inv-1', [
+      {
+        originalname: 'Rechnung.pdf',
+        buffer: PDF,
+      },
+    ]);
 
     expect(info).toMatchObject({
       filename: 'Rechnung.pdf',
@@ -101,7 +103,9 @@ describe('PurchaseInvoiceDocumentService (AUT-1538)', () => {
         status,
         document_storage_key,
       });
-      const rejected = service.upload('inv-1', [{ originalname: 'a.pdf', buffer: PDF }]);
+      const rejected = service.upload('inv-1', [
+        { originalname: 'a.pdf', buffer: PDF },
+      ]);
       await expect(rejected).rejects.toBeInstanceOf(ConflictException);
       await expect(rejected).rejects.toMatchObject({
         response: { code: 'PURCHASE_DOCUMENT_LOCKED' },

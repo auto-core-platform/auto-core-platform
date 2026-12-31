@@ -9,7 +9,6 @@ import { RequirePublicApiScope } from '../public-api/decorators/require-public-a
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { findCoverageProblems } from './permission-coverage.js';
-import { UNGUARDED_PROTECTED_CONTROLLERS } from './guard-exemptions.js';
 import { PermissionGuard } from './permission.guard.js';
 import {
   listRegisteredMcpTools,
@@ -182,7 +181,7 @@ describe('permission coverage', () => {
     ).toEqual([expect.stringContaining('FixtureController.publicRoute')]);
   });
 
-  it('lists TECH for the mechanic-accessible tyre report route of a guard-exempt controller (AUT-2493)', () => {
+  it('lists TECH for the mechanic-accessible tyre report route (AUT-2493)', () => {
     const route = realRoutes.find(
       (candidate) => candidate.id === 'TyreStorageController.byVehicle',
     );
@@ -249,23 +248,8 @@ describe('permission guard coverage (AUT-1389)', () => {
     ),
   ].sort();
 
-  it('guards every protected route except the baselined controllers', () => {
-    expect(
-      unguarded.filter(
-        (controller) => !UNGUARDED_PROTECTED_CONTROLLERS.includes(controller),
-      ),
-    ).toEqual([]);
-  });
-
-  it('shrinks the exemption list once a controller is guarded', () => {
-    expect(
-      UNGUARDED_PROTECTED_CONTROLLERS.filter(
-        (controller) => !unguarded.includes(controller),
-      ),
-    ).toEqual([]);
-  });
-
-  it('keeps EmployeeController guarded and off the exemption list', () => {
-    expect(UNGUARDED_PROTECTED_CONTROLLERS).not.toContain('EmployeeController');
+  // No exemptions: guards run before interceptors, so an upload is refused before Multer reads it.
+  it('guards every protected route before interceptors execute', () => {
+    expect(unguarded).toEqual([]);
   });
 });

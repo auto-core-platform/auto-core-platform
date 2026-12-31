@@ -4,8 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { VehiclePickerlSection } from './VehiclePickerlSection'
 
+const { session, useInspectionSourceConnections } = vi.hoisted(() => ({
+  session: { role: 'ADMIN' as 'ADMIN' | 'ACCOUNTING' },
+  useInspectionSourceConnections: vi.fn((_enabled?: boolean) => ({
+    data: { data: [] },
+    isLoading: false,
+    isError: false,
+  })),
+}))
+
 vi.mock('@/access/use-access', () => ({
-  useAccess: () => accessForRole('ADMIN'),
+  useAccess: () => accessForRole(session.role),
 }))
 
 vi.mock('@/api/vehicles', () => ({
@@ -26,11 +35,7 @@ vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
 }))
 
 vi.mock('@/api/vehicle-inspection-imports', () => ({
-  useInspectionSourceConnections: () => ({
-    data: { data: [] },
-    isLoading: false,
-    isError: false,
-  }),
+  useInspectionSourceConnections,
 }))
 
 const { mockRecords, mockQuery } = vi.hoisted(() => ({
@@ -333,5 +338,21 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText(/Fälligkeit aus Erstzulassung/)).not.toBeInTheDocument()
     expect(screen.queryByText('OK')).not.toBeInTheDocument()
   })
-})
 
+  it.each([
+    ['ADMIN', true],
+    ['ACCOUNTING', false],
+  ] as const)('%s loads the inspection sources: %s (AUT-4822)', (role, loads) => {
+    session.role = role
+    try {
+      render(
+        <MemoryRouter>
+          <VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={null} />
+        </MemoryRouter>,
+      )
+      expect(useInspectionSourceConnections).toHaveBeenLastCalledWith(loads)
+    } finally {
+      session.role = 'ADMIN'
+    }
+  })
+})

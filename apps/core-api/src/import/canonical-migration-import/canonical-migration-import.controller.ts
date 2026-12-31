@@ -25,8 +25,8 @@ const CANONICAL_MIGRATION_UPLOAD_LIMIT_BYTES = Math.min(
 );
 
 @ApiTags('imports')
-@Controller('imports')
 @UseGuards(PermissionGuard)
+@Controller('imports')
 export class CanonicalMigrationImportController {
   constructor(
     private readonly bundleService: CanonicalMigrationBundleService,

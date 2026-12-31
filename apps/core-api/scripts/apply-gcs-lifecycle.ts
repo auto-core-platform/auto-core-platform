@@ -30,15 +30,6 @@ export const LIFECYCLE_RULES = [
 export const EPHEMERAL_WEEKLY_REPORT_LIFECYCLE_RULE =
   WEEKLY_REPORT_EPHEMERAL_GCS_LIFECYCLE_RULE;
 
-/** Separate staging lifecycle rule for direct import uploads (never added to INVOICE_PDF_BUCKET). */
-export const IMPORT_UPLOAD_STAGING_LIFECYCLE_RULE = {
-  action: { type: 'Delete' as const },
-  condition: {
-    age: 1,
-    matchesPrefix: ['imports/staging/'],
-  },
-};
-
 export async function applyGcsLifecycle(): Promise<void> {
   const bucketName = process.env.INVOICE_PDF_BUCKET;
   if (!bucketName) {

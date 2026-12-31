@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
@@ -25,7 +26,8 @@ export async function normalizeTyrePhoto(buffer: Buffer): Promise<Buffer> {
       main: CHECK_IN_PHOTO_MAIN_LIMITS,
     });
     return processed.main.bytes;
-  } catch {
+  } catch (error) {
+    if (error instanceof ServiceUnavailableException) throw error;
     throw new UnprocessableEntityException({
       code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
       message: 'Tyre photo could not be processed.',

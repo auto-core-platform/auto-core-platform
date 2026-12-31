@@ -24,8 +24,24 @@ export class OpenLoanerFeeDto {
   })
   amountCents?: number;
 
-  @ApiProperty({ enum: CostBearer })
+  @ApiProperty({
+    enum: CostBearer,
+    description:
+      'Bearer of the open days; CUSTOMER once only charges are open.',
+  })
   costBearer!: CostBearer;
+
+  @ApiProperty({
+    description:
+      'Something can be invoiced to the customer: open charges, or open days the customer bears.',
+  })
+  customerBillable!: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Days not borne by the customer, part of amountCents; omitted without customer.read.',
+  })
+  houseAmountCents?: number;
 }
 
 export class OpenLoanerFeeListDto {

@@ -17,7 +17,7 @@ import { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import { lockFinanceSettings } from '../../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { readPurchaseDocument } from '../../purchase/purchase-invoice-document.helpers.js';
-import { lockSitesAndAssertActive } from '../../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../../site/document-retarget.helpers.js';
 import { CashActorService } from '../cash-actor.service.js';
 import { loadCashLimits } from '../cash-register-limits.js';
 import { CashRegisterSiteService } from '../cash-register-site.service.js';
@@ -371,8 +371,8 @@ export class CashMovementService {
     const userName = await this.actors.nameOf(tenantId, userId);
     await this.prisma.$transaction(async (tx) => {
       // The same locks as a till movement, so the safe balance cannot be spent twice.
+      await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
       await lockFinanceSettings(tx, tenantId);
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const known = await tx.cashSafeEntry.findFirst({
         where: { tenant_id: tenantId, idempotency_key: idempotencyKey },
         select: { id: true },

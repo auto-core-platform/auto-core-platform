@@ -25,6 +25,7 @@ const ALLOWED_ADDITIONS = [
   'purchase.invoice.skonto_override',
   'invoice.read.all_sites',
   'vendor.bank.manage',
+  'invoice.collective.issue',
   'stock.cost.read',
   'stock.count.value.read',
 ];

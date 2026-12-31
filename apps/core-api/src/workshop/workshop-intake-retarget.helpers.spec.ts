@@ -6,8 +6,14 @@ import {
 } from './workshop-intake-retarget.helpers.js';
 
 describe('releaseActiveOrderReservations', () => {
-  function buildTx(reservations: Array<{ id: string }>) {
+  function buildTx(ids: string[]) {
+    const reservations = ids.map((id) => ({
+      id,
+      workshop_task_line_item_id: `line-${id}`,
+      workshop_task_line_item: { workshop_task_id: 'task-1' },
+    }));
     return {
+      $queryRaw: jest.fn().mockResolvedValue([]),
       partsReservation: {
         findMany: jest.fn().mockResolvedValue(reservations),
       },
@@ -15,7 +21,7 @@ describe('releaseActiveOrderReservations', () => {
   }
 
   it('releases every open, ordered or staged reservation of the order to the return location', async () => {
-    const tx = buildTx([{ id: 'r-1' }, { id: 'r-2' }]);
+    const tx = buildTx(['r-2', 'r-1']);
     const partsRequisitionService = {
       releaseReservation: jest.fn().mockResolvedValue(undefined),
     };
@@ -46,25 +52,33 @@ describe('releaseActiveOrderReservations', () => {
         id: true,
         quantity_staged: true,
         location_id: true,
-        workshop_task_line_item: { select: { catalog_item_id: true } },
+        workshop_task_line_item_id: true,
+        workshop_task_line_item: {
+          select: { catalog_item_id: true, workshop_task_id: true },
+        },
       },
     });
+    // Tasks, lines and reservations of all releases are locked before the first one.
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(3);
+    expect(tx.$queryRaw.mock.invocationCallOrder[2]).toBeLessThan(
+      partsRequisitionService.releaseReservation.mock.invocationCallOrder[0],
+    );
     expect(partsRequisitionService.releaseReservation).toHaveBeenNthCalledWith(
       1,
-      'r-1',
+      'r-2',
       { returnLocationId: 'loc-1' },
       tx,
     );
     expect(partsRequisitionService.releaseReservation).toHaveBeenNthCalledWith(
       2,
-      'r-2',
+      'r-1',
       { returnLocationId: 'loc-1' },
       tx,
     );
   });
 
   it('releases without a return location when the order has none', async () => {
-    const tx = buildTx([{ id: 'r-1' }]);
+    const tx = buildTx(['r-1']);
     const partsRequisitionService = { releaseReservation: jest.fn() };
 
     await releaseActiveOrderReservations({
@@ -200,7 +214,10 @@ describe('assertOrderRetargetingPrerequisites window (AUT-2514)', () => {
   it.each([
     [
       'year 9999',
-      { scheduledStartAt: '9999-12-21T08:00:00Z', scheduledEndAt: '9999-12-21T10:00:00Z' },
+      {
+        scheduledStartAt: '9999-12-21T08:00:00Z',
+        scheduledEndAt: '9999-12-21T10:00:00Z',
+      },
       'WORKSHOP_DATE_OUT_OF_RANGE',
     ],
     [

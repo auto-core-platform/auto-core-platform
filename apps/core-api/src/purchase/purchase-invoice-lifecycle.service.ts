@@ -1,5 +1,6 @@
 import { claimDraftRevision } from './purchase-invoice-draft-conflict.js';
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
   BadRequestException,
@@ -13,6 +14,7 @@ import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   assertPurchaseInvoiceTotalPositive,
+  billTransaction,
   normalizeVendorInvoiceNumber,
   sumLineTotals,
 } from './purchase-invoice.helpers.js';
@@ -24,8 +26,14 @@ import {
 import {
   addRoundingLine,
   checkDocumentTotal,
+  checkEInvoiceTotal,
+  eInvoiceTotalDifference,
+  type TotalSettlement,
 } from './purchase-invoice-rounding.js';
-import { lockPurchaseOrderItems } from './purchase-lock.helpers.js';
+import {
+  lockPurchaseOrderItems,
+  lockSingleTenantTableRow,
+} from './purchase-lock.helpers.js';
 import { assertStoredLinesOfBillCompany } from './purchase-invoice-company.js';
 import { allocatePurchaseInvoiceNumber } from './purchase-invoice-number.util.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
@@ -95,6 +103,11 @@ async function releaseOrderQuantities(
     released_quantity?: Prisma.Decimal;
   }>,
 ): Promise<void> {
+  await lockPurchaseOrderItems(
+    tx,
+    tenantId,
+    lines.flatMap((line) => line.purchase_order_item_id ?? []),
+  );
   await chunkedPromiseAll(
     lines.filter((l) => l.purchase_order_item_id),
     async (line) =>
@@ -112,6 +125,35 @@ async function releaseOrderQuantities(
           },
         },
       }),
+  );
+}
+
+/** AUT-4302: a bill with an e-invoice is posted only with all lines assigned and its total settled against the file. */
+async function settleEInvoiceBill(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  bill: { id: string; total_amount: Prisma.Decimal },
+  receiptId: string,
+  roundToDocumentTotal: boolean,
+  differenceReason: string | undefined,
+): Promise<TotalSettlement> {
+  const lines = await tx.purchaseInvoiceLine.findMany({
+    where: { purchase_invoice_id: bill.id, tenant_id: tenantId },
+  });
+  if (lines.some((line) => line.assignment_open)) {
+    throw new ConflictException({
+      code: 'PURCHASE_INVOICE_LINE_ASSIGNMENT_OPEN',
+      message: 'Choose an order line, or none, for every open line first.',
+    });
+  }
+  const receipt = await tx.supplierEInvoiceReceipt.findFirstOrThrow({
+    where: { id: receiptId, tenant_id: tenantId },
+    select: { grand_total: true, content: true },
+  });
+  return checkEInvoiceTotal(
+    eInvoiceTotalDifference(bill, lines, receipt),
+    roundToDocumentTotal,
+    differenceReason,
   );
 }
 
@@ -166,12 +208,15 @@ export class PurchaseInvoiceLifecycleService {
     roundToDocumentTotal = false,
     userId?: string,
     now: Date = new Date(),
+    totalDifferenceReason?: string,
     authorizedLegalEntityIds?: readonly string[],
   ): Promise<{ success: boolean }> {
     const legalEntityScope = authorizedLegalEntityIds
       ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
       : {};
-    return this.prisma.$transaction(async (tx) => {
+    return billTransaction(this.prisma, async (tx) => {
+      // Before the first read: an e-invoice attached in parallel is then visible, or waits (AUT-4302).
+      await lockSingleTenantTableRow(tx, 'purchase_invoices', tenantId, id);
       // 1. Check if invoice exists and is DRAFT
       const invoice = await tx.purchaseInvoice.findFirst({
         where: { id, tenant_id: tenantId, ...legalEntityScope },
@@ -182,11 +227,24 @@ export class PurchaseInvoiceLifecycleService {
         throw new BadRequestException('Only DRAFT invoices can be posted');
       }
 
-      const rounding = checkDocumentTotal(
-        invoice,
-        acknowledgeTotalDifference,
-        roundToDocumentTotal,
-      );
+      const { rounding, reason }: TotalSettlement =
+        invoice.supplier_e_invoice_receipt_id
+          ? await settleEInvoiceBill(
+              tx,
+              tenantId,
+              invoice,
+              invoice.supplier_e_invoice_receipt_id,
+              roundToDocumentTotal,
+              totalDifferenceReason,
+            )
+          : {
+              rounding: checkDocumentTotal(
+                invoice,
+                acknowledgeTotalDifference,
+                roundToDocumentTotal,
+              ),
+              reason: null,
+            };
 
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
@@ -226,6 +284,7 @@ export class PurchaseInvoiceLifecycleService {
           status: PurchaseInvoiceStatus.POSTED,
           invoice_number: invoiceNumber,
           posting_date: postingDate,
+          ...(reason ? { total_difference_reason: reason } : {}),
           ...postedStamp(userId, now),
         },
       });
@@ -261,7 +320,7 @@ export class PurchaseInvoiceLifecycleService {
         'A reason is required to cancel a bill.',
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -370,7 +429,7 @@ export class PurchaseInvoiceLifecycleService {
         'A reason is required to return a bill.',
       );
     }
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -435,7 +494,7 @@ export class PurchaseInvoiceLifecycleService {
       );
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return billTransaction(this.prisma, async (tx) => {
       await lockBillOrFail(
         tx,
         tenantId,
@@ -547,7 +606,7 @@ export class PurchaseInvoiceLifecycleService {
     const legalEntityScope = authorizedLegalEntityIds
       ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
       : {};
-    await this.prisma.$transaction(async (tx) => {
+    await billTransaction(this.prisma, async (tx) => {
       // Atomic status enforcement: "touch" the invoice to ensure it's DRAFT and lock it
       const lockResult = await tx.purchaseInvoice.updateMany({
         where: {
@@ -571,22 +630,7 @@ export class PurchaseInvoiceLifecycleService {
       });
 
       if (!invoice) throw new NotFoundException('Invoice not found');
-      const linesToDecrement = invoice.lines.filter(
-        (l) => l.purchase_order_item_id,
-      );
-      await chunkedPromiseAll(linesToDecrement, async (line) => {
-        return tx.purchaseOrderItem.updateMany({
-          where: {
-            id: line.purchase_order_item_id as string,
-            tenant_id: tenantId,
-          },
-          data: {
-            quantity_invoiced: {
-              decrement: line.quantity,
-            },
-          },
-        });
-      });
+      await releaseOrderQuantities(tx, tenantId, invoice.lines);
 
       // Atomic delete check
       const result = await tx.purchaseInvoice.deleteMany({

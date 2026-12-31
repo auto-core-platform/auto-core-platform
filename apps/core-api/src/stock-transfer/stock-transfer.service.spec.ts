@@ -140,6 +140,9 @@ function buildTransactionClient() {
       findFirst: jest.fn(),
       findMany: jest.fn(),
     },
+    workshopTask: {
+      findMany: jest.fn().mockResolvedValue([]),
+    },
     storageLocation: {
       findMany: jest.fn(),
       findFirst: jest.fn(),

@@ -633,6 +633,12 @@
       "serverConfirmedReason": "Payment terms need their own permission and decide the due date of the next invoice; the change is written to the audit log."
     },
     {
+      "operationId": "customer.collective-billing",
+      "owningHook": "useUpdateCustomerCollectiveBilling",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The setting needs its own permission and decides how the customer is billed; the change is written to the audit log."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",
@@ -1199,6 +1205,34 @@
       "serverConfirmedReason": "Sending a legal invoice leaves the system. The server checks site, approvals and recipient and reports the delivery state."
     },
     {
+      "operationId": "supplier-e-invoice.upload",
+      "owningHook": "useUploadSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server archives and checks the file, finds files it already has and may create the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.recheck",
+      "owningHook": "useRecheckSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the archived file again and decides on its status."
+    },
+    {
+      "operationId": "supplier-e-invoice.create-draft",
+      "owningHook": "useCreateSupplierEInvoiceDraft",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server matches the lines with our orders, checks for an existing bill and assigns the identity of the draft."
+    },
+    {
+      "operationId": "supplier-e-invoice.attach",
+      "owningHook": "useAttachSupplierEInvoice",
+      "sourceFile": "api/supplier-e-invoices.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Attaching cannot be undone. The server checks supplier, number and company of the bill first."
+    },
+    {
       "operationId": "purchase-invoice.create",
       "owningHook": "useCreatePurchaseInvoice",
       "sourceFile": "api/usePurchaseInvoices.ts",
@@ -1462,6 +1496,20 @@
       "serverConfirmedReason": "A waiver is only accepted while the cost is still open and removes it from billing for good."
     },
     {
+      "operationId": "loaner.add-charges",
+      "owningHook": "useAddLoanerCharges",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks tax type, account and attachment and decides whether a charge becomes an order line or stays open."
+    },
+    {
+      "operationId": "loaner.charge-settings",
+      "owningHook": "useUpdateLoanerChargeSettings",
+      "sourceFile": "api/loaner-charges.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server rejects an account for non-taxable lines that is not an own active 0 % revenue group."
+    },
+    {
       "operationId": "loaner.extend-booking",
       "owningHook": "useExtendLoanerBooking",
       "sourceFile": "api/loaner-booking-extend.ts",
@@ -1581,6 +1629,13 @@
       "serverConfirmedReason": "Billing the fee books an order line; the server checks the permission, the open order and that the season is not billed yet."
     },
     {
+      "operationId": "tyreStorage.customerInformed",
+      "owningHook": "useMarkCustomerInformed",
+      "sourceFile": "api/tyre-storage-customer-informed.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the desk role, the site and that the set is not disposed, and stamps the date with its own clock."
+    },
+    {
       "operationId": "tyreStorage.updateSettings",
       "owningHook": "useUpdateTyreStorageSettings",
       "sourceFile": "api/tyre-storage.ts",
@@ -1600,6 +1655,13 @@
       "sourceFile": "api/tyre-outbound.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Choosing the set from the prepare list uses the same assignment endpoint: tenant, site, vehicle, storage state and booked order are validated on the server."
+    },
+    {
+      "operationId": "tyreStorage.returnToShelf",
+      "owningHook": "useTyreShelfReturn",
+      "sourceFile": "features/tyre-prepare/use-tyre-shelf-return.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Confirming the wheels are back is recorded on the set without undo; the server checks permission, tenant, site and that the preparation is unchanged."
     },
     {
       "operationId": "tyreStorage.swapSets",
@@ -2155,6 +2217,20 @@
       "serverConfirmedReason": "Paying back is money leaving the dealer. The server checks role, site and that the deposit is still kept as credit; the list changes only after the server confirmed it."
     },
     {
+      "operationId": "finance.receivables.flag.save",
+      "owningHook": "useSaveReceivableFlag",
+      "sourceFile": "api/receivable-flag.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The mark stops dunning. The server checks role, site and end date; the list changes only after it stored it."
+      },
+      {
+      "operationId": "receivables.contact.record",
+      "owningHook": "useRecordCollectionContact",
+      "sourceFile": "api/receivables.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks role, customer and resubmission day and stamps author and time; the row shows the call only after it is stored."
+    },
+    {
       "operationId": "register.payment.pay",
       "owningHook": "usePayRegisterPayment",
       "sourceFile": "api/register-payments.ts",
@@ -2188,6 +2264,13 @@
       "sourceFile": "api/useTransferPayments.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A transfer changes the open amount and the invoice status. The server checks role, amount, date and period lock; the card shows the payment only after the server confirmed it."
+    },
+    {
+      "operationId": "invoice.transfer.record-customer",
+      "owningHook": "useRecordCustomerTransfer",
+      "sourceFile": "api/useCustomerTransfer.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "One transfer changes the open amount and status of several invoices. The server checks role, shares, date and period lock and books all or none; the dialog closes only after it confirmed."
     },
     {
       "operationId": "invoice.transfer.reverse",

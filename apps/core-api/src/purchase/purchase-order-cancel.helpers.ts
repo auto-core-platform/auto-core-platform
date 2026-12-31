@@ -6,10 +6,7 @@ import {
 } from '../common/utils/status-transition.js';
 import { mapNestedCatalogItemsForHttp } from '../inventory/catalog-item-response.mapper.js';
 import { PURCHASE_ORDER_ITEMS_ORDERED } from './purchase-order-item-order.js';
-import {
-  lockPurchaseOrderHeader,
-  lockPurchaseOrderItems,
-} from './purchase-lock.helpers.js';
+import { lockPurchaseOrderForChange } from './purchase-order-locks.js';
 import { recomputeLinkedRequisitions } from './purchase-order-mutation.helpers.js';
 import { complainAboutCancelledGoods } from './purchase-billed-goods.cancel.js';
 import { releaseUndeliveredReservations } from './purchase-order-cancel-reservations.js';
@@ -50,7 +47,7 @@ export async function executeCancelPurchaseOrder(
   complaintForBilledGoods = false,
   { supplierAlreadyInformed = false } = {},
 ) {
-  await lockPurchaseOrderHeader(tx, tenantId, id);
+  await lockPurchaseOrderForChange(tx, tenantId, id);
   const order = await tx.purchaseOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
     include: {
@@ -76,11 +73,6 @@ export async function executeCancelPurchaseOrder(
   if (!order) throw new NotFoundException('Purchase Order not found');
   assertPurchaseOrderCanBeCancelled(order);
 
-  await lockPurchaseOrderItems(
-    tx,
-    tenantId,
-    order.items.map((item) => item.id),
-  );
   await complainAboutCancelledGoods(
     tx,
     tenantId,

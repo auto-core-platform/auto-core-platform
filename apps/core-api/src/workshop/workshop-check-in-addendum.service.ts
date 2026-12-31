@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma, WorkshopCheckInAddendum } from '@prisma/client';
+import { imageDecodeSlot } from '../common/media/image-decode-slot.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
@@ -113,11 +114,8 @@ export class WorkshopCheckInAddendumService {
     const stored: StoredObject[] = [];
     let row: WorkshopCheckInAddendum;
     try {
-      const photos = await this.storePhotos(
-        target,
-        dto.id,
-        files.photos ?? [],
-        stored,
+      const photos = await imageDecodeSlot.shareWait(() =>
+        this.storePhotos(target, dto.id, files.photos ?? [], stored),
       );
       const signature = signatureFile
         ? await this.storeSignature(target, dto.id, signatureFile, stored)
