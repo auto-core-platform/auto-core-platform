@@ -3,29 +3,26 @@ import type { Prisma } from '@prisma/client';
 import { assertStockQuantityValid } from '../inventory/stock-quantity-unit.js';
 import type { CallerAccess } from './stock-transfer-access.types.js';
 
-/** The workshop order of a request must belong to the transfer destination site the caller may access (S33). */
+/** The workshop order of a request must be of the tenant and on a site the caller may see. */
 export async function assertWorkshopOrderUsable(
   tx: Prisma.TransactionClient,
   access: CallerAccess,
   workshopOrderId: string,
-  toSiteId: string,
 ): Promise<void> {
-  if (!access.accessBySite.has(toSiteId)) {
-    throw new BadRequestException(
-      'The workshop order does not belong to the destination site.',
-    );
-  }
   const order = await tx.workshopOrder.findFirst({
     where: {
       tenant_id: access.tenantId,
       id: workshopOrderId,
-      site_id: toSiteId,
+      OR: [
+        { site_id: null },
+        { site_id: { in: [...access.accessBySite.keys()] } },
+      ],
     },
     select: { id: true },
   });
   if (!order) {
     throw new BadRequestException(
-      'The workshop order does not exist at the destination site.',
+      'The workshop order does not exist in this tenant.',
     );
   }
 }

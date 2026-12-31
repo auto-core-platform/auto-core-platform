@@ -138,12 +138,7 @@ export class StockTransferEditService {
       dto.workshopOrderId,
     );
     if (workshopOrderId && workshopOrderId !== transfer.workshop_order_id) {
-      await assertWorkshopOrderUsable(
-        tx,
-        access,
-        workshopOrderId,
-        transfer.to_site_id,
-      );
+      await assertWorkshopOrderUsable(tx, access, workshopOrderId);
     }
     return {
       note: pick(transfer.note, dto.note?.trim() ?? dto.note),

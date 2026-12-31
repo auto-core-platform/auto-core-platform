@@ -1559,6 +1559,14 @@ describe('HR Attendance Clock & Management (e2e)', () => {
             userId: user.id,
             role,
           });
+          // AUT-4924: the report covers the sites of the reader.
+          await basePrisma.siteMembership.create({
+            data: {
+              tenant_id: tenantId,
+              user_id: user.id,
+              site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+            },
+          });
           tokens[role] = authService.createTestToken({
             sub: uid,
             email: user.email,

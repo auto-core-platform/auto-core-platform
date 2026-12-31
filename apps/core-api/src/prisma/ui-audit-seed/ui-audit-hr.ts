@@ -2,7 +2,7 @@ import { AttendanceEventType, type LeaveType } from '@prisma/client';
 import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
-import { service, type UiAuditSeedContext } from './ui-audit-context.js';
+import { runAs, service, type UiAuditSeedContext } from './ui-audit-context.js';
 import {
   seedPunchInstant,
   viennaDate,
@@ -118,20 +118,32 @@ async function seedClockTimes(
       { type: AttendanceEventType.CLOCK_OUT, day: -1, hour: 16, minute },
       { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
     ];
-    for (const punch of punches) {
-      const occurredAt = seedPunchInstant(
-        punch.day,
-        punch.hour,
-        punch.minute ?? 0,
-      );
-      if (!occurredAt) continue;
-      await attendance.punchEmployee({
-        employeeId: employee.id,
-        type: punch.type,
-        occurredAt: occurredAt.toISOString(),
-        note: 'UIA-ZE · Demo-Stempelzeit',
-      });
-    }
+    // A manager only punches employees of their site (AUT-4924): the Graz mechanic at GRZ.
+    const schedule = await ctx.prisma.employeeWorkSchedule.findFirst({
+      where: {
+        tenant_id: ctx.tenantId,
+        employee_id: employee.id,
+        site_id: { not: null },
+      },
+      select: { site_id: true },
+      orderBy: { effective_from: 'desc' },
+    });
+    await runAs(ctx, schedule?.site_id ?? ctx.sites.main, async () => {
+      for (const punch of punches) {
+        const occurredAt = seedPunchInstant(
+          punch.day,
+          punch.hour,
+          punch.minute ?? 0,
+        );
+        if (!occurredAt) continue;
+        await attendance.punchEmployee({
+          employeeId: employee.id,
+          type: punch.type,
+          occurredAt: occurredAt.toISOString(),
+          note: 'UIA-ZE · Demo-Stempelzeit',
+        });
+      }
+    });
     punched += 1;
   }
   return punched;

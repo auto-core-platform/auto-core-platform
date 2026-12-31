@@ -289,11 +289,25 @@ describe('German cash register, slice 1 (AUT-4488, e2e)', () => {
         },
       });
 
+      // AUT-4924: an owner needs the site membership like everybody else.
+      await request(app.getHttpServer())
+        .get(registersUrl(other.id))
+        .set('Authorization', authHeader(tenantA))
+        .expect(404);
+      const { user_id } = await tenantPrisma.siteMembership.findFirstOrThrow({
+        where: { tenant_id: tenantA.tenantId, site_id: site.id },
+      });
+      const membership = await tenantPrisma.siteMembership.create({
+        data: { tenant_id: tenantA.tenantId, user_id, site_id: other.id },
+      });
       const list = await request(app.getHttpServer())
         .get(registersUrl(other.id))
         .set('Authorization', authHeader(tenantA))
         .expect(200);
       expect(list.body.registers).toEqual([]);
+      await tenantPrisma.siteMembership.delete({
+        where: { id: membership.id },
+      });
 
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantA.tenantId },
