@@ -161,7 +161,7 @@ export async function withBrandingWriter<T>(run: () => Promise<T>): Promise<T> {
 export const prepareCollective = (
   overrides: Partial<CollectiveInvoiceInput> = {},
   tx = collectiveTx(),
-) =>
+): ReturnType<typeof prepareCollectiveInvoice> =>
   withBrandingWriter(() =>
     prepareCollectiveInvoice(tx as never, collectiveInput(overrides)),
   );

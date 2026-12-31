@@ -41,7 +41,7 @@ describe('cost of a collective invoice (AUT-4537)', () => {
           vat: d('7.50'),
           gross: d('45.00'),
           lines: [{ invoice_item_id: 'item-1', net: d('37.50') }],
-        } as Parameters<typeof buildEntries>[0][number],
+        },
       ],
       {
         items: new Map([
