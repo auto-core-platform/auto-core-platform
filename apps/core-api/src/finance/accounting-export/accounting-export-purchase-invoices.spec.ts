@@ -316,8 +316,8 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
     expect(
       dataRows.map((fields) => [fields[7], fields[8], fields[13]]),
     ).toEqual([
-      ['3200', '19', '"ER LR-2026-001 IG"'],
-      ['3200', '94', '"ER LR-2026-001 RC"'],
+      ['3200', '"19"', '"ER LR-2026-001 IG"'],
+      ['3200', '"94"', '"ER LR-2026-001 RC"'],
       ['3551', '', '"ER LR-2026-001 DL"'],
       ['3200', '', '"ER LR-2026-001"'],
     ]);

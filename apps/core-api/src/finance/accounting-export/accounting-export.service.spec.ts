@@ -137,6 +137,8 @@ function buildService(createImpl: Fn = async () => existingRow) {
     legalEntityAccountingProfile: { findFirst: async () => profile },
     siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
     accountingExport,
+    site: { findMany: async () => [] },
+    auditLog: { create: jest.fn<Fn>(async () => ({})) },
     $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
   };
   const tenantContext = {
@@ -288,6 +290,33 @@ describe('AccountingExportService.generate (characterisation)', () => {
       expect(tx.accountingExport.create).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('AccountingExportService.download', () => {
+  it('AUT-4864: returns the stored bytes of a run written in the earlier DATEV form', async () => {
+    mockSerialize.mockClear();
+    const { service, accountingExport } = buildService();
+    // Header and row as ACP wrote them before AUT-4864, with a Windows-1252 umlaut (0xFC).
+    const storedBytes = Buffer.from(
+      '"EXTF";700;21;"Buchungsstapel";13;202612051000005;;"ACP";;;12345;1;20260101;4;20261001;20261031;"ACP Export 2026-10-01_2026-10-";;1;;0;"EUR";;;;;;;;;\r\n' +
+        '119,00;"S";;;;;1000;8400;3;0510;"RE-1";;;"RE RE-1 M\u00fcller";;;\r\n',
+      'latin1',
+    );
+    accountingExport.findFirst.mockResolvedValue({
+      ...existingRow,
+      site_ids: [],
+      file_bytes: new Uint8Array(storedBytes),
+      file_sha256: 'stored-sha',
+      byte_length: storedBytes.length,
+    });
+
+    const file = await service.download('run-1');
+
+    expect(file.bytes.equals(storedBytes)).toBe(true);
+    expect(file.sha256).toBe('stored-sha');
+    expect(file.byteLength).toBe(storedBytes.length);
+    expect(mockSerialize).not.toHaveBeenCalled();
+  });
 });
 
 describe('AccountingExportService.list (characterisation)', () => {
