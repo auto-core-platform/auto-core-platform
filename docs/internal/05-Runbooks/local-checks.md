@@ -38,6 +38,16 @@ npm run verify:changed -- --quick   # steps 1 to 3
 - The fast check keeps a cache. The type-aware one has none, here and in CI: a changed type in one file can cause an error in an unchanged one.
 - Formatting is no longer an ESLint rule. CI checks it with `npm run format:check` in the job "Backend Typecheck, Build and Guards". The files are the same as before: `apps/core-api/src` without specs.
 
+## Code health: Fallow
+
+| Command (root) | What it does |
+|---|---|
+| `npm run health:audit` | the audit of "Code Health (Fallow)" in CI: only new findings since `origin/main` fail, a new `eslint-disable` included |
+| `npm run health:guard -- <files>` | lists from which folders the files may import. Without files: the changed ones |
+
+- Fallow is a dev dependency with an exact version, so nothing is downloaded at the start. `tools/checks/health.test.mjs` compares it with the version in CI. An update changes `package.json`, the lockfile, `.fallowrc.json` and `build.yaml` together; Dependabot leaves it out.
+- A passed audit is not repeated for the same commit, base commit, arguments and installed packages. This needs a clean working tree and no `FALLOW_*` variable. Failures and CI always run. The state is in `.checks/passes.json`; delete it to run again.
+
 ## How memory is shared
 
 - Each check has an expected peak in `tools/checks/check-catalog.mjs` and reserves it in `<temp folder>/acp-heavy-checks` before it starts. The folder is the same for all worktrees and agents on the computer.
@@ -74,14 +84,20 @@ Compare only results of this workflow with each other. Times on a developer comp
 | One frontend test file | 1.7 | 1.3 | 626 |
 | Fallow audit | 12.3 | 3.5 | 2100 |
 
-### After the fast lint run, same runners
+### After the optimisations, same runners
 
 | Scenario | First run (s) | Later runs (s) | Peak memory (MB) |
 |---|---:|---:|---:|
-| Fast ESLint, five files | 1.0 | 0.6 | 228 |
-| Fast ESLint, all 7,400 backend files | 54.1 | 2.0 | 783 |
-| Formatting, all files | 34.5 | 4.3 | 423 |
-| Backend types with saved state | 52.6 | 2.8 | 3730 |
+| Fast ESLint, five files | 1.3 | 0.8 | 231 |
+| Fast ESLint, all backend files | 53.5 | 1.7 | 787 |
+| Type-aware ESLint, five files | 24.3 | 23.5 | 3924 |
+| Formatting, all files | 26.8 | 3.2 | 502 |
+| Backend types | 67.4 | 3.6 | 3695 |
+| Spec types | 51.6 | 2.9 | 5257 |
+| Three ESLint architecture specs | 6.4 | 3.3 | 1110 |
+| Fallow audit, pinned version | 10.6 | 3.1 | 1856 |
+
+First runs differ by up to 50 % between runners.
 
 What follows from it:
 

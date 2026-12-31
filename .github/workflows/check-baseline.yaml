@@ -43,6 +43,7 @@ jobs:
           - types-spec-four-checkers
           - types-web
           - test-api-guards
+          - test-api-eslint
           - test-web-one-file
           - fallow-audit
     steps:

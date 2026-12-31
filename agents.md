@@ -26,8 +26,8 @@ Work in this repository. Implement only the requested change.
 - Types: `npm run check -- api-types-spec` (specs), `api-types` and `web-types` (never `npx tsc`, it starts TypeScript 5.9)
 - Texts: `npm run i18n:check`
 - One UI e2e spec: `npm run build:e2e --workspace=core-web && npm run build:pwa --workspace=core-web`, then `npm exec --workspace=core-web -- playwright test e2e/<name>.spec.ts`
-- Code health: `npm run check -- fallow` runs the same check as "Code Health (Fallow)" in CI (`version` in `.github/workflows/build.yaml`), after committing
-- Before importing across folders: `npx -y fallow@4.0.1 guard <files>` lists the zones a file may import from. Before deleting an export: `npx -y fallow@4.0.1 dead-code --trace <file>:<export>` lists its users
+- Code health: `npm run health:audit` runs the installed Fallow with the gate of "Code Health (Fallow)" in CI. A pass is remembered for the same commit and base while the working tree is clean
+- Before importing across folders: `npm run health:guard -- <files>` lists the zones a file may import from. Before deleting an export: `npm exec --no -- fallow dead-code --trace <file>:<export>` lists its users
 
 ## Generated files
 

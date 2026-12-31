@@ -82,7 +82,7 @@ const TENANT_RESTORE_TESTS = [
  */
 export const RULES = [
   { when: /^apps\/core-api\/src\/(?!.*\.spec\.ts$).*\.ts$/, api: API_SOURCE_GUARDS, scripts: ['error-codes:check', 'lint:prisma-tenant@core-api', 'check:esm@core-api'], node: ['.github/scripts/locale-namespace-guard.test.mjs'] },
-  { when: /^apps\/core-api\/eslint(\.fast)?\.config\.mjs$/, api: ['scripts/backend-ci-eslint.spec.ts', 'scripts/eslint-fast-config.spec.ts'] },
+  { when: /^apps\/core-api\/eslint(\.fast)?\.config\.mjs$/, api: ['scripts/backend-ci-eslint.spec.ts', 'scripts/eslint-architecture.spec.ts', 'scripts/eslint-fast-config.spec.ts', 'scripts/eslint-production-files.spec.ts'] },
   { when: /^(apps\/core-api\/src\/common\/errors\/|tools\/(error-codes-unlisted-baseline\.json|generate-public-error-registry\.mjs)$)/, api: ['src/common/errors/client-safe-http-error-codes.spec.ts'], scripts: ['error-codes:check'] },
   { when: /^apps\/core-api\/src\/permissions\//, api: ['src/permissions/'], wholeApi: true },
   { when: /^apps\/core-api\/src\/auth\//, api: ['src/auth/'], wholeApi: true },

@@ -10,8 +10,10 @@ import { CHECKS, REPO_ROOT, buildCheckCommand } from './check-catalog.mjs'
 import { isMain } from './is-main.mjs'
 import { reserveMemory } from './memory-budget.mjs'
 import { watchPeakMemory } from './process-memory.mjs'
+import { isKnownPass, passKey, rememberPass } from './reuse-pass.mjs'
 
 const METRICS_FILE = path.join(REPO_ROOT, '.checks', 'metrics.jsonl')
+const PASSES_FILE = path.join(REPO_ROOT, '.checks', 'passes.json')
 
 function usage() {
   const rows = Object.entries(CHECKS).map(([name, check]) => `  ${name.padEnd(16)}${check.description}`)
@@ -78,7 +80,7 @@ async function measure(command, { env, buffered }) {
   return { exitCode, interrupted, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
 }
 
-export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false, signal } = {}) {
+async function runMeasured(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false, signal } = {}) {
   const queuedAt = Date.now()
   const release = await reserveUnlessCi(command, env, signal)
   try {
@@ -91,7 +93,22 @@ export async function runCommand(command, { env = process.env, metricsFile = MET
   }
 }
 
-export function formatMetrics({ name, exitCode, durationMs, waitedMs, peakMemoryMb }) {
+/**
+ * Runs the check, unless it is marked with `reusePass` and already passed for exactly this state. With arguments of the
+ * caller it always runs: they can name files or commits that the state does not contain.
+ */
+export async function runCommand(command, options = {}) {
+  const { passesFile = PASSES_FILE } = options
+  const reusable = command.reusePass && !command.extraArgs?.length
+  const key = reusable ? passKey(command, options) : null
+  if (isKnownPass(command, key, passesFile)) return { name: command.name, exitCode: 0, reused: true }
+  const metrics = await runMeasured(command, options)
+  if (metrics.exitCode === 0) rememberPass(command, key, passesFile, options)
+  return metrics
+}
+
+export function formatMetrics({ name, exitCode, durationMs, waitedMs, peakMemoryMb, reused }) {
+  if (reused) return `[check] ${name}: already passed for this commit and base`
   const parts = [`${(durationMs / 1000).toFixed(1)} s`, `peak ${peakMemoryMb ?? '?'} MB`]
   if (waitedMs > 1000) parts.push(`waited ${Math.round(waitedMs / 1000)} s`)
   return `[check] ${name}: ${exitCode === 0 ? 'passed' : `failed (exit ${exitCode})`}, ${parts.join(', ')}`

@@ -54,7 +54,7 @@ describe('fast backend ESLint config', () => {
         expect([rule, severity(fastConfig.rules?.[rule])]).toEqual([rule, 0]);
       }
     },
-    120_000,
+    30_000,
   );
 
   it('still reports raw SQL, and does not load the TypeScript project', async () => {
@@ -72,7 +72,7 @@ describe('fast backend ESLint config', () => {
     expect(result.messages.map((message) => message.ruleId)).toEqual([
       'no-restricted-syntax',
     ]);
-  }, 120_000);
+  }, 30_000);
 });
 
 describe('backend formatting check', () => {
