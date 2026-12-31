@@ -40,6 +40,12 @@ import {
   assertScheduleWindowPlausible,
   parseScheduleInstant,
 } from './workshop-schedule-instant.js';
+import {
+  currentScheduleSelect,
+  resolveSiteToday,
+  worksAtSite,
+} from './workshop-board-assign.helpers.js';
+import { WORKSHOP_BOARD_ERROR_CODES } from './workshop-board-handover.helpers.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 type OccupyingOrder = {
@@ -351,6 +357,7 @@ export class WorkshopScheduleService {
 
     const mechanicId: string | null = dto.mechanicId ?? null;
     if (mechanicId) {
+      const today = await resolveSiteToday(db, tenantId, siteId);
       const mechanic = await db.employee.findFirst({
         where: {
           id: mechanicId,
@@ -358,11 +365,21 @@ export class WorkshopScheduleService {
           is_active: true,
           ...PLANNABLE_WHERE,
         },
+        select: {
+          id: true,
+          workSchedules: currentScheduleSelect(today),
+        },
       });
       if (!mechanic) {
         throw new BadRequestException(
           'Mechanic must be an active plannable employee',
         );
+      }
+      if (!worksAtSite(mechanic.workSchedules, siteId)) {
+        throw new UnprocessableEntityException({
+          code: WORKSHOP_BOARD_ERROR_CODES.MECHANIC_NOT_AT_SITE,
+          message: `Employee ${mechanicId} does not work at this site`,
+        });
       }
     }
 

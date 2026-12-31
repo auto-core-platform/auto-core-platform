@@ -25,6 +25,8 @@ function createMockPrisma() {
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     pickerlContactLog: { findMany: jest.fn().mockResolvedValue([]) },
     followUpEntry: { findMany: jest.fn().mockResolvedValue([]) },
+    financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    dunningNotice: { findMany: jest.fn().mockResolvedValue([]) },
   };
 }
 
@@ -461,7 +463,10 @@ describe('CustomerActivityService', () => {
 
     function setup(role = 'SALES') {
       const prisma = createMockPrisma();
-      prisma.customer.findFirst.mockResolvedValue({ id: 'cust-1', email: null });
+      prisma.customer.findFirst.mockResolvedValue({
+        id: 'cust-1',
+        email: null,
+      });
       return { prisma, service: createService(prisma, role) };
     }
 
@@ -525,7 +530,10 @@ describe('CustomerActivityService', () => {
           where: {
             tenant_id: 'tenant-1',
             subject_type: 'GEWAEHRLEISTUNG_SALE',
-            vehicle_sale: { customer_id: 'cust-1', site_id: { in: ['site-1'] } },
+            vehicle_sale: {
+              customer_id: 'cust-1',
+              site_id: { in: ['site-1'] },
+            },
           },
         }),
       );
@@ -546,6 +554,71 @@ describe('CustomerActivityService', () => {
 
       expect(prisma.pickerlContactLog.findMany).not.toHaveBeenCalled();
       expect(prisma.followUpEntry.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('dunning_notice site scoping (S6 follow-up)', () => {
+    it('scopes dunning notices to positions whose invoices belong to authorized sites', async () => {
+      const prisma = createMockPrisma();
+      prisma.customer.findFirst.mockResolvedValue({
+        id: 'cust-1',
+        email: 'max@example.com',
+      });
+      prisma.financeSettings.findFirst.mockResolvedValue({
+        dunning_enabled: true,
+      });
+      const service = createService(prisma, 'ACCOUNTING');
+
+      await service.getActivity('cust-1', { types: 'dunning_notice' });
+
+      expect(prisma.dunningNotice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: 'tenant-1',
+            customer_id: 'cust-1',
+            sent_at: { not: null },
+            positions: {
+              some: {},
+              every: { invoice: { site_id: { in: ['site-1'] } } },
+            },
+          },
+        }),
+      );
+    });
+
+    it('returns empty list without querying dunning notices when authorizedSiteIds is empty', async () => {
+      const prisma = createMockPrisma();
+      prisma.customer.findFirst.mockResolvedValue({
+        id: 'cust-1',
+        email: 'max@example.com',
+      });
+      prisma.financeSettings.findFirst.mockResolvedValue({
+        dunning_enabled: true,
+      });
+      const tenantContext = {
+        getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser: jest.fn().mockReturnValue({
+          userId: 'user-1',
+          email: 'acc@example.com',
+          tenantId: 'tenant-1',
+          role: 'ACCOUNTING',
+        }),
+      } as unknown as TenantContextService;
+      const siteContext = {
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue([]),
+      } as unknown as SiteContextService;
+      const service = new CustomerActivityService(
+        prisma as unknown as PrismaService,
+        tenantContext,
+        siteContext,
+      );
+
+      const result = await service.getActivity('cust-1', {
+        types: 'dunning_notice',
+      });
+
+      expect(result.data).toEqual([]);
+      expect(prisma.dunningNotice.findMany).not.toHaveBeenCalled();
     });
   });
 });

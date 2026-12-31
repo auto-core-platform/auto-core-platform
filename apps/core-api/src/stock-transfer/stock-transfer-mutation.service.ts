@@ -132,7 +132,12 @@ export class StockTransferMutationService {
         assertNeededByNotPast(dto.neededBy, toSite.timezone);
 
         if (dto.workshopOrderId) {
-          await assertWorkshopOrderUsable(tx, access, dto.workshopOrderId);
+          await assertWorkshopOrderUsable(
+            tx,
+            access,
+            dto.workshopOrderId,
+            dto.toSiteId,
+          );
         }
         await assertRequestedParts(tx, access.tenantId, dto.lines);
 

@@ -766,8 +766,12 @@ export class CreditNotesService {
   }
 
   async finalize(id: string, dto: FinalizeCreditNoteDto) {
+    assertCreditNoteWriteRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const requestHash = hashCreditNoteFinalizeRequest(dto);
+
+    const creditNote = await this.loadCreditNote(tenantId, id);
+    await this.assertCreditWriteAccess(tenantId, creditNote.site_id);
 
     const existingByKey = await this.prisma.creditNote.findFirst({
       where: { tenant_id: tenantId, idempotency_key: dto.idempotencyKey },
@@ -775,6 +779,7 @@ export class CreditNotesService {
     });
     if (existingByKey) {
       if (existingByKey.id !== id) {
+        await this.assertCreditWriteAccess(tenantId, existingByKey.site_id);
         throw new ConflictException(
           'This idempotency key was already used with a different credit note.',
         );
@@ -798,9 +803,6 @@ export class CreditNotesService {
         );
       }
     }
-
-    const creditNote = await this.loadCreditNote(tenantId, id);
-    await this.assertCreditWriteAccess(tenantId, creditNote.site_id);
 
     if (creditNote.status !== CreditNoteStatus.DRAFT) {
       throw new ConflictException('Only draft credit notes can be finalized.');

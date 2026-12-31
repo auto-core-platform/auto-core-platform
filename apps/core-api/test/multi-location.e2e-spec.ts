@@ -586,7 +586,7 @@ describe('Multi-Location guards (e2e)', () => {
       expect(noGrantUser.id).toBeDefined();
     });
 
-    it('getSite requires membership or OWNER/ADMIN', async () => {
+    it('getSite requires an active site membership even for OWNER/ADMIN', async () => {
       const siteA = await mainSite(tenantA.tenantId);
       const tenantAPrisma = createTenantAwarePrisma(prisma, tenantA.tenantId);
       const salesUser = await tenantAPrisma.user.create({
@@ -605,6 +605,22 @@ describe('Multi-Location guards (e2e)', () => {
         },
         select: { id: true },
       });
+      const ownerWithoutSite = await tenantAPrisma.user.create({
+        data: {
+          firebaseUid: 'e2e-owner-no-site',
+          email: `owner-nosite-${tenantA.tenantId}@example.com`,
+          active_tenant_id: tenantA.tenantId,
+          active_site_id: null,
+          memberships: {
+            create: {
+              tenant_id: tenantA.tenantId,
+              role: 'OWNER',
+              is_active: true,
+            },
+          },
+        },
+        select: { id: true },
+      });
 
       // Sales role with no site membership → Forbidden on getSite.
       await expect(
@@ -614,7 +630,16 @@ describe('Multi-Location guards (e2e)', () => {
           { userId: 'e2e-sales-user', role: 'SALES' },
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
+      // OWNER role with no site membership → Forbidden on getSite (S23).
+      await expect(
+        runWithTenantContext(
+          tenantA.tenantId,
+          () => siteService.getSite(siteA.id),
+          { userId: 'e2e-owner-no-site', role: 'OWNER' },
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(salesUser.id).toBeDefined();
+      expect(ownerWithoutSite.id).toBeDefined();
     });
 
     it('getSite allows an active SiteMembership on that site', async () => {

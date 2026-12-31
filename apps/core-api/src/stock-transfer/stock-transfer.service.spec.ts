@@ -1085,6 +1085,7 @@ describe('StockTransferService', () => {
           where: expect.objectContaining({
             tenant_id: tenantId,
             id: 'order-1',
+            site_id: toSiteId,
           }),
         }),
       );

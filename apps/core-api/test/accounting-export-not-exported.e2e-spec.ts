@@ -290,6 +290,16 @@ describe('Accounting export: events that are not exported (e2e)', () => {
     await book(-1, null);
 
     await summary(owner).expect(403);
+    await request(app.getHttpServer())
+      .put(`${PATH}/mark`)
+      .set('Authorization', owner)
+      .send(target())
+      .expect(403);
+    await request(app.getHttpServer())
+      .delete(`${PATH}/mark`)
+      .set('Authorization', owner)
+      .query(target())
+      .expect(403);
   });
 
   it.each([

@@ -96,6 +96,7 @@ export class GermanArchiveService {
     siteId: string,
     period: { from: string; to: string },
     userId: string,
+    includeDsfinvk = true,
   ): Promise<void> {
     const registers = await this.prisma.cashRegister.findMany({
       where: {
@@ -115,12 +116,14 @@ export class GermanArchiveService {
     };
     for (const register of registers) {
       const { legal_entity_id, provider_unit_id, secret_ref } = register;
-      rows.set(`dsfinvk:${secret_ref}`, {
-        ...base,
-        legal_entity_id,
-        kind: GermanArchiveKind.DSFINVK,
-        scope: secret_ref!,
-      });
+      if (includeDsfinvk) {
+        rows.set(`dsfinvk:${secret_ref}`, {
+          ...base,
+          legal_entity_id,
+          kind: GermanArchiveKind.DSFINVK,
+          scope: secret_ref!,
+        });
+      }
       if (ended.has(provider_unit_id!)) continue;
       rows.set(`tse:${provider_unit_id}`, {
         ...base,

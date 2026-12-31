@@ -129,7 +129,12 @@ export class AccountingExportService {
     const requestHash = hashAccountingExportRequest(dto);
     const existing = await this.findByIdempotencyKey(tenantId, dto);
     if (existing) {
-      return this.replayIdempotent(existing, requestHash);
+      return this.replayIdempotent(
+        tenantId,
+        currentUser.id,
+        existing,
+        requestHash,
+      );
     }
 
     const context = await this.buildValidatedContext(dto);
@@ -181,7 +186,12 @@ export class AccountingExportService {
       ) {
         const raced = await this.findByIdempotencyKey(tenantId, dto);
         if (raced) {
-          return this.replayIdempotent(raced, requestHash);
+          return this.replayIdempotent(
+            tenantId,
+            currentUser.id,
+            raced,
+            requestHash,
+          );
         }
       }
       throw error;
@@ -310,12 +320,19 @@ export class AccountingExportService {
     });
   }
 
-  private replayIdempotent(
+  private async replayIdempotent(
+    tenantId: string,
+    userId: string,
     existing: NonNullable<
       Awaited<ReturnType<AccountingExportService['findByIdempotencyKey']>>
     >,
     requestHash: string,
   ) {
+    await this.assertAuthorizedExportSites(
+      tenantId,
+      userId,
+      readExportSiteIds(existing.site_ids),
+    );
     if (existing.request_hash !== requestHash) {
       throw new ConflictException({
         code: 'EXPORT_IDEMPOTENCY_CONFLICT',
@@ -341,7 +358,20 @@ export class AccountingExportService {
       throw new NotFoundException('Accounting export not found');
     }
 
-    const siteIds = readExportSiteIds(exportRun.site_ids);
+    await this.assertAuthorizedExportSites(
+      tenantId,
+      currentUser.id,
+      readExportSiteIds(exportRun.site_ids),
+    );
+
+    return exportRun;
+  }
+
+  private async assertAuthorizedExportSites(
+    tenantId: string,
+    userId: string,
+    siteIds: string[],
+  ): Promise<void> {
     const sites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId, id: { in: siteIds } },
       select: { id: true, code: true, name: true, is_active: true },
@@ -350,7 +380,7 @@ export class AccountingExportService {
     await assertCompleteAccountingExportScope(
       this.prisma,
       tenantId,
-      currentUser.id,
+      userId,
       sites.map((site) => ({
         id: site.id,
         code: site.code,
@@ -358,7 +388,5 @@ export class AccountingExportService {
         isActive: site.is_active,
       })),
     );
-
-    return exportRun;
   }
 }

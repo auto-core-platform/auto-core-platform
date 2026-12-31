@@ -109,6 +109,51 @@ describe('permission guard', () => {
     });
   });
 
+  it.each(['OWNER', 'ADMIN'] as const)(
+    'denies %s without active site membership in assertSiteReadAccess (S23)',
+    async (role) => {
+      const siteMembership = jest
+        .fn<(args: object) => Promise<object | null>>()
+        .mockResolvedValue(null);
+      const prisma = {
+        user: {
+          findUnique: jest
+            .fn<(args: object) => Promise<object | null>>()
+            .mockResolvedValue({ id: 'user-1' }),
+        },
+        tenantMember: {
+          findFirst: jest
+            .fn<(args: object) => Promise<object | null>>()
+            .mockResolvedValue({ id: 'm-1' }),
+        },
+        siteMembership: { findFirst: siteMembership },
+      };
+      const tenantContext = {
+        getAuthenticatedUser: () => ({
+          userId: 'firebase-uid-1',
+          tenantId: 'tenant-1',
+          role,
+        }),
+      };
+
+      await expect(
+        assertSiteReadAccess(
+          prisma as never,
+          tenantContext as never,
+          'tenant-1',
+          'foreign-site',
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      expect(siteMembership).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          site_id: 'foreign-site',
+        }) as object,
+        select: { id: true },
+      });
+    },
+  );
+
   it.each([
     ['SALES reads stock', sales, findOne, {}, true],
     ['SALES receives stock (ADMIN only)', sales, receiveStock, {}, false],

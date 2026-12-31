@@ -31,7 +31,12 @@ describe('WorkshopCheckInAddendumService', () => {
         },
         workshopCheckInAddendum: { findFirst: async () => null },
         employee: { findFirst: async () => ({ name: 'Test Person' }) },
-        user: { findFirst: async () => ({ name: 'Test Person' }) },
+        user: {
+          findFirst: async () => ({ name: 'Test Person' }),
+          findUnique: async () => ({ id: 'user-1' }),
+        },
+        tenantMember: { findFirst: async () => ({ id: 'tm-1' }) },
+        siteMembership: { findFirst: async () => ({ id: 'sm-1' }) },
         $transaction: insert,
       } as unknown as Deps[0],
       {

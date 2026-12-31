@@ -448,6 +448,7 @@ describe('WorkshopScheduleService', () => {
       id: 'mech-1',
       role: EmployeeRole.MECHANIC,
       is_active: true,
+      workSchedules: [],
     });
 
     const booked = await service.assertCanBook({
@@ -460,6 +461,28 @@ describe('WorkshopScheduleService', () => {
     });
 
     expect(booked.mechanicId).toBe('mech-1');
+  });
+
+  it('rejects a mechanic assigned to another site with 422 MECHANIC_NOT_AT_SITE (S33)', async () => {
+    mockPrisma.employee.findFirst.mockResolvedValue({
+      id: 'mech-other-site',
+      role: EmployeeRole.MECHANIC,
+      is_active: true,
+      workSchedules: [{ site_id: 'site-other' }],
+    });
+
+    await expect(
+      service.assertCanBook({
+        status: WorkshopOrderStatus.SCHEDULED,
+        vehicleId: 'v-1',
+        bayId: 'bay-1',
+        mechanicId: 'mech-other-site',
+        scheduledStartAt: '2026-08-21T08:00:00.000Z',
+        scheduledEndAt: '2026-08-21T09:00:00.000Z',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE' },
+    });
   });
 
   it('reschedules an existing booking to a free window', async () => {

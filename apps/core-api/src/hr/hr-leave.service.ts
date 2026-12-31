@@ -19,7 +19,9 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { callerHoldsPermission } from '../permissions/customer-read-access.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
+import { loadAuthorizedEmployeeIds } from './hr-site-scope.js';
 import type {
   CancelLeaveDto,
   CreateEmployeeLeaveDto,
@@ -133,6 +135,8 @@ export class HrLeaveService {
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
+    @Optional()
+    private readonly siteContext?: SiteContextService,
   ) {}
 
   async getMyLeave(queryYear?: number): Promise<MyLeaveResponseDto> {
@@ -522,11 +526,41 @@ export class HrLeaveService {
     }
 
     const tenantId = await this.tenantContext.getTenantId();
+    const canManageLeave = await callerHoldsPermission(
+      this.tenantContext,
+      this.permissionResolver,
+      'hr.leave.update',
+    );
+    const myEmployeeId = canManageLeave
+      ? null
+      : await this.resolveOptionalEmployeeId(tenantId);
     const where: Prisma.LeaveRequestWhereInput = {
       tenant_id: tenantId,
     };
 
-    if (query.employeeId) {
+    if (this.siteContext) {
+      const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+      const refDate = query.to ? toUtcDateOnly(query.to) : new Date();
+      const authorizedIds = await loadAuthorizedEmployeeIds(
+        this.prisma,
+        tenantId,
+        authorizedSiteIds,
+        refDate,
+        query.employeeId ? [query.employeeId] : undefined,
+      );
+      if (
+        myEmployeeId &&
+        (!query.employeeId || query.employeeId === myEmployeeId)
+      ) {
+        if (!authorizedIds.includes(myEmployeeId)) {
+          authorizedIds.push(myEmployeeId);
+        }
+      }
+      if (authorizedIds.length === 0) {
+        return [];
+      }
+      where.employee_id = { in: authorizedIds };
+    } else if (query.employeeId) {
       where.employee_id = query.employeeId;
     }
 
@@ -549,14 +583,6 @@ export class HrLeaveService {
       },
     });
 
-    const canManageLeave = await callerHoldsPermission(
-      this.tenantContext,
-      this.permissionResolver,
-      'hr.leave.update',
-    );
-    const myEmployeeId = canManageLeave
-      ? null
-      : await this.resolveOptionalEmployeeId(tenantId);
     // A colleague's open or rejected request is no absence, and its status would give away vacation.
     const isColleague = (row: (typeof rows)[number]) =>
       !canManageLeave && row.employee_id !== myEmployeeId;
@@ -750,8 +776,25 @@ export class HrLeaveService {
   async listPendingLeave(): Promise<LeaveRequestResponseDto[]> {
     this.identityService.assertOwnerAdmin();
     const tenantId = await this.tenantContext.getTenantId();
+    const where: Prisma.LeaveRequestWhereInput = {
+      tenant_id: tenantId,
+      status: LeaveRequestStatus.REQUESTED,
+    };
+    if (this.siteContext) {
+      const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+      const authorizedIds = await loadAuthorizedEmployeeIds(
+        this.prisma,
+        tenantId,
+        authorizedSiteIds,
+        new Date(),
+      );
+      if (authorizedIds.length === 0) {
+        return [];
+      }
+      where.employee_id = { in: authorizedIds };
+    }
     const rows = await this.prisma.leaveRequest.findMany({
-      where: { tenant_id: tenantId, status: LeaveRequestStatus.REQUESTED },
+      where,
       orderBy: [{ start_on: 'asc' }, { createdAt: 'asc' }],
       include: { employee: { select: { id: true, name: true, role: true } } },
     });

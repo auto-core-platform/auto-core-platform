@@ -11,6 +11,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service.js';
+import { SiteContextService } from '../../../site/site-context.service.js';
 import {
   AUSTRIAN_SETUP_ERROR_CODES,
   conflictStep,
@@ -67,6 +68,7 @@ export class GermanExportService {
     private readonly actors: CashActorService,
     private readonly transfers: ClosingTransferService,
     private readonly archives: GermanArchiveService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   /** `cursor` is the last file of the page before. */
@@ -75,7 +77,16 @@ export class GermanExportService {
     cursor?: string,
   ): Promise<GermanExportOverviewDto> {
     const { tenantId, site } = await this.sites.loadSite(siteId);
-    const where = this.filesOf(tenantId, siteId, site.legal_entity_id);
+    const includeDsfinvk = await this.coversLegalEntity(
+      tenantId,
+      site.legal_entity_id,
+    );
+    const where = this.filesOf(
+      tenantId,
+      siteId,
+      site.legal_entity_id,
+      includeDsfinvk,
+    );
     const after = cursor
       ? await this.prisma.germanRegisterArchive.findFirst({
           where: { ...where, id: cursor },
@@ -140,9 +151,19 @@ export class GermanExportService {
         'The provider keeps three months only; older data is in the monthly files.',
       );
     }
-    const { tenantId } = await this.sites.loadSite(siteId);
+    const { tenantId, site } = await this.sites.loadSite(siteId);
     const userId = await this.actors.currentUserId(tenantId);
-    await this.archives.requestPeriod(tenantId, siteId, period, userId);
+    const includeDsfinvk = await this.coversLegalEntity(
+      tenantId,
+      site.legal_entity_id,
+    );
+    await this.archives.requestPeriod(
+      tenantId,
+      siteId,
+      period,
+      userId,
+      includeDsfinvk,
+    );
     return this.overview(siteId);
   }
 
@@ -151,9 +172,13 @@ export class GermanExportService {
     archiveId: string,
   ): Promise<{ filename: string; content: Buffer }> {
     const { tenantId, site } = await this.sites.loadSite(siteId);
+    const includeDsfinvk = await this.coversLegalEntity(
+      tenantId,
+      site.legal_entity_id,
+    );
     const file = await this.prisma.germanRegisterArchive.findFirst({
       where: {
-        ...this.filesOf(tenantId, siteId, site.legal_entity_id),
+        ...this.filesOf(tenantId, siteId, site.legal_entity_id, includeDsfinvk),
         id: archiveId,
         state: GermanArchiveState.READY,
       },
@@ -188,8 +213,41 @@ export class GermanExportService {
     return this.overview(siteId);
   }
 
-  /** The TSS of the site, and the DSFinV-K files of its company (they cover all its sites). */
-  private filesOf(tenantId: string, siteId: string, legalEntityId: string) {
+  /** Company-wide DSFinV-K archives require active membership on every active site of the company (S25). */
+  private async coversLegalEntity(
+    tenantId: string,
+    legalEntityId: string,
+  ): Promise<boolean> {
+    const [authorizedSiteIds, activeSites] = await Promise.all([
+      this.siteContext.listAuthorizedSiteIds(),
+      this.prisma.site.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          is_active: true,
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (activeSites.length === 0) return false;
+    const authorized = new Set(authorizedSiteIds);
+    return activeSites.every((site) => authorized.has(site.id));
+  }
+
+  /** The TSS of the site, and the DSFinV-K files of its company only when the caller covers all active sites. */
+  private filesOf(
+    tenantId: string,
+    siteId: string,
+    legalEntityId: string,
+    includeDsfinvk: boolean,
+  ) {
+    if (!includeDsfinvk) {
+      return {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        site_id: siteId,
+      } satisfies Prisma.GermanRegisterArchiveWhereInput;
+    }
     return {
       tenant_id: tenantId,
       legal_entity_id: legalEntityId,

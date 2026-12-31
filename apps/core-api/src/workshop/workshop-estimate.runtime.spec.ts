@@ -24,11 +24,14 @@ function buildService(role: string | undefined) {
     workshopEstimate: tx.workshopEstimate,
     workshopEstimateSequence: { upsert: jest.fn() },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const tenantContext = {
     getAuthenticatedUser: jest
       .fn()
-      .mockReturnValue(role ? { role } : undefined),
+      .mockReturnValue(role ? { role, userId: 'u-1' } : undefined),
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
   };
   const siteContext = {

@@ -63,6 +63,12 @@ function setup(orderFacts: Record<string, unknown> = {}) {
   const transaction = db.prisma.$transaction;
   const prisma = {
     ...db.prisma,
+    user: {
+      findFirst: () => Promise.resolve({ id: 'user-1' }),
+      findUnique: () => Promise.resolve({ id: 'user-1' }),
+    },
+    tenantMember: { findFirst: () => Promise.resolve({ id: 'tm-1' }) },
+    siteMembership: { findFirst: () => Promise.resolve({ id: 'sm-1' }) },
     $transaction: <T>(fn: (tx: never) => Promise<T>) =>
       transaction((tx) =>
         fn({
@@ -100,7 +106,7 @@ function setup(orderFacts: Record<string, unknown> = {}) {
     prisma as never,
     {
       getTenantId: () => Promise.resolve(TENANT_ID),
-      getAuthenticatedUser: () => ({ role: 'OWNER' }),
+      getAuthenticatedUser: () => ({ role: 'OWNER', userId: 'u-1' }),
     } as never,
     { getSiteId: () => Promise.resolve(SITE_ID) } as never,
     {} as never,

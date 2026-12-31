@@ -51,8 +51,6 @@ export class CashRegisterSiteService {
   }
 
   private async worksAt(tenantId: string, siteId: string): Promise<boolean> {
-    const role = this.tenantContext.getAuthenticatedUser()?.role;
-    if (role === 'OWNER' || role === 'ADMIN') return true;
     const user = await resolveCurrentUser(
       this.prisma,
       this.tenantContext,

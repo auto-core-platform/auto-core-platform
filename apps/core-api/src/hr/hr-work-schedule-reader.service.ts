@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import type { EmployeeWorkScheduleResponseDto } from './dto/hr-work-schedule.dto.js';
@@ -22,6 +23,7 @@ export class HrWorkScheduleReader {
     private readonly prisma: PrismaService,
     private readonly settingsService: WorkshopSettingsService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async findForEmployee(
@@ -30,6 +32,7 @@ export class HrWorkScheduleReader {
     const tenantId = await this.tenantContext.getTenantId();
     assertCanReadSchedules(this.tenantContext.getAuthenticatedUser()?.role);
     await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
 
     const [settings, history] = await Promise.all([
       this.settingsService.readSettings(tenantId, {
@@ -37,7 +40,11 @@ export class HrWorkScheduleReader {
         useActiveSite: true,
       }),
       this.prisma.employeeWorkSchedule.findMany({
-        where: { tenant_id: tenantId, employee_id: employeeId },
+        where: {
+          tenant_id: tenantId,
+          employee_id: employeeId,
+          OR: [{ site_id: null }, { site_id: { in: authorizedSiteIds } }],
+        },
         orderBy: { effective_from: 'asc' },
         include: { days: { orderBy: { weekday: 'asc' } } },
       }),

@@ -115,6 +115,7 @@ describe('HrWorkScheduleService', () => {
           prisma as never,
           settingsService as never,
           tenantContext as never,
+          siteContext as never,
         ),
         new HrWorkScheduleWriter(
           prisma as never,

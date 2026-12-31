@@ -10,9 +10,15 @@ const AVAILABILITY_DATE = '2026-11-03';
 const EMPLOYEE_2_ID = '00000000-0000-4000-8000-0000000000c2';
 const EMPLOYEE_3_ID = '00000000-0000-4000-8000-0000000000c3';
 
-function scheduleRow(employeeId: string, effectiveFrom: string, start: string) {
+function scheduleRow(
+  employeeId: string,
+  effectiveFrom: string,
+  start: string,
+  siteId: string | null = SITE_ID,
+) {
   return {
     employee_id: employeeId,
+    site_id: siteId,
     effective_from: new Date(`${effectiveFrom}T00:00:00.000Z`),
     days: [
       {
@@ -154,7 +160,7 @@ describe('HrStaffAvailabilityService', () => {
       date: AVAILABILITY_DATE,
     });
 
-    expect(prisma.employeeWorkSchedule.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.employeeWorkSchedule.findMany).toHaveBeenCalledTimes(2);
     expect(result.employees.map((e) => e.scheduled_hours)).toEqual([
       '8.00',
       '6.00',
@@ -245,7 +251,7 @@ describe('HrStaffAvailabilityService', () => {
       date: AVAILABILITY_DATE,
     });
 
-    const args = prisma.employeeWorkSchedule.findMany.mock.calls[0][0];
+    const args = prisma.employeeWorkSchedule.findMany.mock.calls[1][0];
     expect(args.where).toEqual({
       tenant_id: TENANT_ID,
       employee_id: { in: [EMPLOYEE_ID] },
@@ -253,6 +259,24 @@ describe('HrStaffAvailabilityService', () => {
     });
     expect(args.orderBy).toEqual({ effective_from: 'desc' });
     expect(result.employees[0].scheduled_hours).toBe('6.00');
+  });
+
+  it('excludes an employee assigned to another site from getStaffAvailability (S22)', async () => {
+    const { service, prisma } = createService('ADMIN');
+    prisma.employee.findMany.mockResolvedValue([
+      { id: EMPLOYEE_ID, name: 'Site A', role: 'MECHANIC' },
+      { id: EMPLOYEE_2_ID, name: 'Site B', role: 'MECHANIC' },
+    ]);
+    prisma.employeeWorkSchedule.findMany.mockResolvedValue([
+      scheduleRow(EMPLOYEE_ID, '2026-01-01', '08:00', SITE_ID),
+      scheduleRow(EMPLOYEE_2_ID, '2026-01-01', '08:00', 'other-site-id'),
+    ]);
+
+    const result = await service.getStaffAvailability({
+      date: AVAILABILITY_DATE,
+    });
+
+    expect(result.employees.map((e) => e.employee_id)).toEqual([EMPLOYEE_ID]);
   });
 
   describe('holidays of the requested site', () => {

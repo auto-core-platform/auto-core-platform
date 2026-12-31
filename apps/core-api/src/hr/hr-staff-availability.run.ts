@@ -4,6 +4,7 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import type { SiteContextService } from '../site/site-context.service.js';
 import type { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { assertMcpStaffAvailabilityAccess } from './hr-staff-availability.access.js';
+import { loadAuthorizedEmployeeIds } from './hr-site-scope.js';
 import {
   isSiteClosedOnDate,
   loadLeaveDayParts,
@@ -43,7 +44,7 @@ export async function runGetStaffAvailability(
     query.date,
   );
 
-  const employees = await deps.prisma.employee.findMany({
+  const allEmployees = await deps.prisma.employee.findMany({
     where: {
       tenant_id: tenantId,
       is_active: true,
@@ -53,6 +54,20 @@ export async function runGetStaffAvailability(
     select: { id: true, name: true, role: true },
   });
 
+  if (allEmployees.length === 0) {
+    return { date, site_id: siteId, employees: [] };
+  }
+
+  const visibleIds = new Set(
+    await loadAuthorizedEmployeeIds(
+      deps.prisma,
+      tenantId,
+      [siteId],
+      new Date(`${date}T00:00:00.000Z`),
+      allEmployees.map((row) => row.id),
+    ),
+  );
+  const employees = allEmployees.filter((row) => visibleIds.has(row.id));
   if (employees.length === 0) {
     return { date, site_id: siteId, employees: [] };
   }

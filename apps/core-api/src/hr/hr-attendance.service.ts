@@ -85,8 +85,10 @@ import {
   type AttendanceDayWindow,
 } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { loadAuthorizedEmployeeIds } from './hr-site-scope.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
+import { SiteContextService } from '../site/site-context.service.js';
 
 const STOPS_LABOR_TIME: AttendanceEventType[] = [
   AttendanceEventType.CLOCK_OUT,
@@ -137,6 +139,7 @@ export class HrAttendanceService {
     private readonly tenantContext: TenantContextService,
     private readonly realtime: DashboardRealtimeService,
     private readonly audit: AuditService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   private async getClockForEmployee(
@@ -436,6 +439,19 @@ export class HrAttendanceService {
         `Employee ${employeeId} not found in this tenant`,
       );
     }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const allowed = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      authorizedSiteIds,
+      new Date(),
+      [employee.id],
+    );
+    if (allowed.length === 0) {
+      throw new NotFoundException(
+        `Employee ${employeeId} not found in this tenant`,
+      );
+    }
 
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -449,14 +465,24 @@ export class HrAttendanceService {
   async getAttendanceReportContext(): Promise<AttendanceReportContextDto> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const [timezone, employees] = await Promise.all([
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const [timezone, authorizedIds] = await Promise.all([
       loadAttendanceTimezone(this.prisma, tenantId),
-      this.prisma.employee.findMany({
-        where: { tenant_id: tenantId },
-        orderBy: { name: 'asc' },
-        select: { id: true, name: true, is_active: true },
-      }),
+      loadAuthorizedEmployeeIds(
+        this.prisma,
+        tenantId,
+        authorizedSiteIds,
+        new Date(),
+      ),
     ]);
+    if (authorizedIds.length === 0) {
+      return { timezone, employees: [] };
+    }
+    const employees = await this.prisma.employee.findMany({
+      where: { tenant_id: tenantId, id: { in: authorizedIds } },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true, is_active: true },
+    });
     return {
       timezone,
       employees: employees.map(({ id, name, is_active }) => ({
@@ -478,6 +504,17 @@ export class HrAttendanceService {
       select: { id: true },
     });
     if (!employee) {
+      throw employeeNotFound(query.employeeId);
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const allowed = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      authorizedSiteIds,
+      new Date(`${dayText}T00:00:00.000Z`),
+      [employee.id],
+    );
+    if (allowed.length === 0) {
       throw employeeNotFound(query.employeeId);
     }
     const timezone = await loadAttendanceTimezone(
@@ -606,10 +643,21 @@ export class HrAttendanceService {
     );
     const rangeStart = windows[0].start;
     const rangeEnd = windows[windows.length - 1].end;
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const authorizedIds = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      authorizedSiteIds,
+      new Date(`${query.to}T00:00:00.000Z`),
+      query.employeeId ? [query.employeeId] : undefined,
+    );
+    if (authorizedIds.length === 0) {
+      return [];
+    }
     const margin = 3 * 24 * 3_600_000;
     const base = {
       tenant_id: tenantId,
-      ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+      employee_id: { in: authorizedIds },
       ...EFFECTIVE_ATTENDANCE_WHERE,
     };
     const select = { employee_id: true, type: true, occurred_at: true };
@@ -708,6 +756,18 @@ export class HrAttendanceService {
       throw new BadRequestException('Date range cannot exceed 31 days');
     }
 
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const authorizedIds = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      authorizedSiteIds,
+      new Date(`${query.to}T00:00:00.000Z`),
+      query.employeeId ? [query.employeeId] : undefined,
+    );
+    if (authorizedIds.length === 0) {
+      return [];
+    }
+
     const rangeStart = zonedWallClockToUtc(timezone, fromY, fromM, fromD, 0, 0);
     const nextToStart = zonedWallClockToUtc(timezone, toY, toM, toD + 1, 0, 0);
     const rangeEnd = new Date(nextToStart.getTime() - 1);
@@ -715,7 +775,7 @@ export class HrAttendanceService {
     const events = await this.prisma.attendanceEvent.findMany({
       where: {
         tenant_id: tenantId,
-        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+        employee_id: { in: authorizedIds },
         occurred_at: {
           gte: rangeStart,
           lte: rangeEnd,
@@ -870,6 +930,19 @@ export class HrAttendanceService {
     });
 
     if (!employee) {
+      throw new NotFoundException(
+        `Employee ${dto.employeeId} not found in this tenant`,
+      );
+    }
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    const allowed = await loadAuthorizedEmployeeIds(
+      this.prisma,
+      tenantId,
+      authorizedSiteIds,
+      dto.occurredAt ? new Date(dto.occurredAt) : new Date(),
+      [employee.id],
+    );
+    if (allowed.length === 0) {
       throw new NotFoundException(
         `Employee ${dto.employeeId} not found in this tenant`,
       );

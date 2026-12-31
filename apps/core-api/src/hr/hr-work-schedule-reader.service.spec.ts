@@ -40,6 +40,9 @@ describe('HrWorkScheduleReader', () => {
       prisma as never,
       settingsService as never,
       tenantContext as never,
+      {
+        listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
+      } as never,
     );
   });
 
@@ -57,6 +60,15 @@ describe('HrWorkScheduleReader', () => {
         'early',
         'later',
       ]);
+      expect(prisma.employeeWorkSchedule.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            employee_id: 'employee-1',
+            OR: [{ site_id: null }, { site_id: { in: ['site-1'] } }],
+          }),
+        }),
+      );
     });
 
     it('returns no current version when every version starts in the future', async () => {

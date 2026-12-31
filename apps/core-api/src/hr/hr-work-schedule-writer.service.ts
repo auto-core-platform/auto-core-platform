@@ -92,14 +92,27 @@ export class HrWorkScheduleWriter {
     assertValidScheduleDays(dto.days);
     const tenantId = await this.tenantContext.getTenantId();
     await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    if (dto.siteId) {
+      await assertAuthorizedScheduleSite(this.siteContext, dto.siteId);
+    }
+    let editId: string | undefined;
+    if (scheduleId) {
+      const existing = await this.findScheduleOrThrow(
+        employeeId,
+        scheduleId,
+        tenantId,
+      );
+      if (existing.site_id && existing.site_id !== dto.siteId) {
+        await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
+      }
+      editId = await this.plannedEditId(tenantId, employeeId, scheduleId, dto);
+    }
     return this.leaveConversion.preview(
       tenantId,
       employeeId,
       toScheduleDateOnly(dto.effectiveFrom),
       dto.days.map(toScheduleDayRow),
-      scheduleId
-        ? await this.plannedEditId(tenantId, employeeId, scheduleId, dto)
-        : undefined,
+      editId,
     );
   }
 
@@ -139,10 +152,13 @@ export class HrWorkScheduleWriter {
       scheduleId,
       tenantId,
     );
-    const targetSiteId = dto.siteId ?? existing.site_id;
-    if (targetSiteId) {
-      await assertAuthorizedScheduleSite(this.siteContext, targetSiteId);
+    if (existing.site_id) {
+      await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
     }
+    if (dto.siteId && dto.siteId !== existing.site_id) {
+      await assertAuthorizedScheduleSite(this.siteContext, dto.siteId);
+    }
+    const targetSiteId = dto.siteId ?? existing.site_id;
     const move = await this.planMove(
       tenantId,
       employeeId,
@@ -270,6 +286,9 @@ export class HrWorkScheduleWriter {
       scheduleId,
       tenantId,
     );
+    if (existing.site_id) {
+      await assertAuthorizedScheduleSite(this.siteContext, existing.site_id);
+    }
     assertScheduleVersionNotStarted(
       existing.effective_from,
       await this.today(tenantId, employeeId),
