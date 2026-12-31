@@ -43,6 +43,8 @@ const plug: TaskLineItem = {
 }
 const issuedPlug: TaskLineItem = { ...plug, consumedQty: 6, stagedQty: 0, onOrderQty: 0, unit: 'pcs' }
 const lineRow = () => document.querySelector<HTMLElement>('[data-line-item-id="p-1"]')
+/** Read again after each step: the motion mock of the tests rebuilds the field with every render. */
+const quantityField = () => screen.getByRole('textbox', { name: quantityName })
 
 interface RenderOptions {
   /** The row on screen. */
@@ -80,7 +82,7 @@ function renderEditor({ row = issuedPlug, saved = issuedPlug, status = 'IN_PROGR
       <Page />
     </QueryClientProvider>,
   )
-  return { onReduceIssued, onLineItemsChange, field: screen.getByRole('textbox', { name: quantityName }) }
+  return { onReduceIssued, onLineItemsChange, field: quantityField() }
 }
 
 /** Types the quantity and ends the entry with Enter, as the user does. */
@@ -136,7 +138,7 @@ describe('TaskLineItemEditor: lower quantity of an issued part (AUT-4827)', () =
       [{ lineItemId: 'p-1', quantity: 4, issuedQuantity: 6, returnLocationId: 'bin-1' }],
     ])
     expect(onLineItemsChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('textbox', { name: quantityName })).toHaveValue('4')
+    expect(quantityField()).toHaveValue('4')
     await waitFor(() => expect(lineRow()).toHaveFocus())
   })
 
@@ -148,7 +150,7 @@ describe('TaskLineItemEditor: lower quantity of an issued part (AUT-4827)', () =
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderDetail.cancel }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(field).toHaveValue('6')
+    expect(quantityField()).toHaveValue('6')
     expect(onReduceIssued).not.toHaveBeenCalled()
     expect(onLineItemsChange).not.toHaveBeenCalled()
   })
@@ -160,7 +162,7 @@ describe('TaskLineItemEditor: lower quantity of an issued part (AUT-4827)', () =
 
     await waitFor(() => expect(lineRow()).toHaveFocus())
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(field).toHaveValue('6')
+    expect(quantityField()).toHaveValue('6')
   })
 
   it('closes after a refusal and shows the quantity of the server again', async () => {
@@ -170,7 +172,7 @@ describe('TaskLineItemEditor: lower quantity of an issued part (AUT-4827)', () =
     fireEvent.click(screen.getByRole('button', { name: texts.returnDialog.confirmReturn }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(field).toHaveValue('6')
+    expect(quantityField()).toHaveValue('6')
   })
 
   it('reads the issued quantity of the server while the row of a running save has none', () => {
