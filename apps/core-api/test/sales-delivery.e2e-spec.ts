@@ -120,7 +120,7 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
   const handOver = (
     orderId: string,
     {
-      key = randomUUID() as string,
+      key = randomUUID(),
       body = {},
       bearer = token,
     }: { key?: string; body?: object; bearer?: string } = {},

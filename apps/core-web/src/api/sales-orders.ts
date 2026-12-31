@@ -415,8 +415,7 @@ export function useHandOverSalesOrder() {
                 // A split changes the total and adds an order. After the sync, because writing the row clears the outdated mark.
                 if (delivery && split) void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             })
-            // billableOrdersKey, built here: its file reads invoiceKeys on load, which breaks partial mocks of ./sales.
-            void queryClient.invalidateQueries({ queryKey: [...invoiceKeys.all, 'billable-orders'] })
+            void queryClient.invalidateQueries({ queryKey: invoiceKeys.billableOrders() })
             refreshCounterParts(queryClient)
         },
     })

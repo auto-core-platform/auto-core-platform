@@ -68,7 +68,7 @@ describe('invoice-inventory.helpers', () => {
           catalog_item_id: 'catalog-1',
           description: 'Filter',
           quantity: new Prisma.Decimal(2),
-        } as never,
+        },
       ],
     });
 

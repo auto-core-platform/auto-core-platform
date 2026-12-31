@@ -20,6 +20,7 @@ export type InvoiceCursorParams = InvoiceCursorFilters & { sortField?: string; s
 export const invoiceKeys = {
     all: ['invoices'] as const,
     detail: (id: string) => [...invoiceKeys.all, id] as const,
+    billableOrders: () => [...invoiceKeys.all, 'billable-orders'] as const,
     cursorList: (params: InvoiceCursorParams) => [...invoiceKeys.all, 'cursor-list', params] as const,
     cappedCount: (filters: InvoiceCursorFilters) => [...invoiceKeys.all, 'capped-count', filters] as const,
     orderCostBearers: (orderId: string, signature: string) =>

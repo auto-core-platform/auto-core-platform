@@ -195,6 +195,8 @@ describe('Sales order documents (AUT-3371, e2e)', () => {
         tenant_id: tenant.tenantId,
         type: 'COMPANY',
         company_name: 'Werkstatt Nebenan',
+        first_name: '',
+        last_name: '',
         counter_collective_billing: true,
       },
       select: { id: true },
