@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -16,39 +15,23 @@ import {
   lockRequisitionTask,
 } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { reduceIssuedLineQuantity } from './workshop-part-issued-reduce.js';
 import { undoIssuedLineQuantity } from './workshop-part-issue-undo.js';
 import { returnStagedLineQuantity } from './workshop-part-return-staged.js';
+import type { ReduceIssuedPartLineDto } from './dto/reduce-issued-part-line.dto.js';
 import type { ReturnStagedPartLineDto } from './dto/return-staged-part-line.dto.js';
-import { assertLinesNotBilled } from './workshop-billed-line.guard.js';
-import { assertOrderEditable } from './workshop-order.helpers.js';
+import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { releaseEmptyOrderTote } from './workshop-order-tote.js';
 import {
   writePartLineAudit,
   writePartReturnOrderAudit,
 } from './workshop-part-line-audit.js';
+import { loadOpenPartLine, orderCompleted } from './workshop-part-line-open.js';
 import { cancelOpenPartRequest } from './workshop-part-request-cancel.js';
 import { isOrderPickableNow } from './workshop-pick-window.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 
 export const WORKSHOP_PART_NOT_STAGED = 'WORKSHOP_PART_NOT_STAGED';
-
-/** The line exists and its order still accepts part changes. */
-function assertOpenPartLine<
-  T extends {
-    workshop_task: {
-      workshop_order: Parameters<typeof assertOrderEditable>[0];
-    };
-  },
->(line: T | null, lineItemId: string): asserts line is T {
-  if (!line) {
-    throw new NotFoundException(`Part line ${lineItemId} was not found`);
-  }
-  const order = line.workshop_task.workshop_order;
-  assertOrderEditable(order);
-  if (order.status === WorkshopOrderStatus.COMPLETED) {
-    throw new BadRequestException('Workshop order is already completed');
-  }
-}
 
 /**
  * Back-office actions on a part line of a workshop order (AUT-2404, AUT-2506): issue (book the staged quantity out
@@ -125,32 +108,13 @@ export class WorkshopPartLineActionsService {
     const siteId = await this.siteContext.getSiteId();
 
     await this.prisma.$transaction(async (tx) => {
-      const line = await tx.workshopTaskLineItem.findFirst({
-        where: {
-          id: lineItemId,
-          tenant_id: tenantId,
-          type: WorkshopLineItemType.PART,
-          workshop_task_id: taskId,
-          workshop_task: {
-            workshop_order_id: orderId,
-            workshop_order: { site_id: siteId },
-          },
-        },
-        select: {
-          id: true,
-          part_execution_status: true,
-          workshop_task: {
-            select: {
-              workshop_order: { select: { status: true, purpose: true } },
-            },
-          },
-        },
-      });
-      if (line) {
-        await lockRequisitionTask(tx, tenantId, taskId);
-        await assertLinesNotBilled(tx, tenantId, [line.id]);
-      }
-      assertOpenPartLine(line, lineItemId);
+      // Lock before reading: the order must not be finished or invoiced in between.
+      await lockRequisitionTask(tx, tenantId, taskId);
+      const line = await loadOpenPartLine(
+        tx,
+        { tenantId, siteId, orderId, taskId, lineItemId },
+        orderCompleted('WORKSHOP_PART_UNDO_ORDER_COMPLETED'),
+      );
       const undone = await undoIssuedLineQuantity(tx, {
         tenantId,
         siteId,
@@ -192,39 +156,11 @@ export class WorkshopPartLineActionsService {
       // Lock before reading: a concurrent return must not see the old line quantity (task, then line).
       await lockRequisitionTask(tx, tenantId, taskId);
       await lockRequisitionLine(tx, tenantId, lineItemId);
-      const line = await tx.workshopTaskLineItem.findFirst({
-        where: {
-          id: lineItemId,
-          tenant_id: tenantId,
-          type: WorkshopLineItemType.PART,
-          workshop_task_id: taskId,
-          workshop_task: {
-            workshop_order_id: orderId,
-            workshop_order: { site_id: siteId },
-          },
-        },
-        select: {
-          id: true,
-          description: true,
-          quantity: true,
-          catalog_item_id: true,
-          part_execution_status: true,
-          workshop_task: {
-            select: {
-              workshop_order: {
-                select: {
-                  status: true,
-                  purpose: true,
-                  scheduled_start_at: true,
-                  staging_location_id: true,
-                },
-              },
-            },
-          },
-        },
-      });
-      if (line) await assertLinesNotBilled(tx, tenantId, [line.id]);
-      assertOpenPartLine(line, lineItemId);
+      const line = await loadOpenPartLine(
+        tx,
+        { tenantId, siteId, orderId, taskId, lineItemId },
+        orderCompleted('WORKSHOP_PART_RETURN_ORDER_COMPLETED'),
+      );
       const order = line.workshop_task.workshop_order;
       const isPlanned = order.status === WorkshopOrderStatus.SCHEDULED;
       const appointmentMoved =
@@ -269,6 +205,7 @@ export class WorkshopPartLineActionsService {
         tenantId,
         orderId,
         lineId: line.id,
+        source: 'workshop-part-return-staged',
         quantityBefore: line.quantity.toNumber(),
         quantityAfter: result.lineQuantity.toNumber(),
         returned: result.returned.toNumber(),
@@ -281,6 +218,38 @@ export class WorkshopPartLineActionsService {
         remainingStaged: result.remainingStaged.toNumber(),
       };
     });
+  }
+
+  /** Lowers a line below its issued quantity and returns the difference to a bin (AUT-4827). */
+  async reduceIssued(
+    orderId: string,
+    taskId: string,
+    lineItemId: string,
+    dto: ReduceIssuedPartLineDto,
+  ) {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Returning issued parts');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const result = await this.prisma.$transaction((tx) =>
+      reduceIssuedLineQuantity(tx, {
+        tenantId,
+        siteId,
+        orderId,
+        taskId,
+        lineItemId,
+        dto,
+        ledger: this.ledger,
+        valuation: this.valuation,
+        atp: this.atp,
+      }),
+    );
+    await syncWorkshopEstimateOverrunAfterWrite(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+      orderId,
+    );
+    return result;
   }
 
   async cancelRequest(lineItemId: string): Promise<void> {

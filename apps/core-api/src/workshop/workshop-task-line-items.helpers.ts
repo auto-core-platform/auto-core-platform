@@ -432,11 +432,40 @@ export function calculateLineActiveCommitment(
   }, new Prisma.Decimal(0));
 }
 
+const ACTIVE_RESERVATION_STATUSES = new Set<PartsReservationStatus>([
+  PartsReservationStatus.OPEN,
+  PartsReservationStatus.ORDERED,
+  PartsReservationStatus.STAGED,
+]);
+
+function lineHasStagedParts(): ConflictException {
+  return new ConflictException({
+    code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
+    message:
+      'Workshop line quantity cannot be reduced below allocated or consumed demand',
+  });
+}
+
+/** Staged or ordered quantity: what the line has to keep on top of the issued parts. */
+function calculateBlockingCommitment(
+  lineReservations: LineReservationSummary[],
+): Prisma.Decimal {
+  const activeCommitment = calculateLineActiveCommitment(
+    lineReservations,
+    ACTIVE_RESERVATION_STATUSES,
+  );
+  return activeCommitment.sub(
+    Prisma.Decimal.min(
+      calculateReleasableOpenQuantity(lineReservations),
+      activeCommitment,
+    ),
+  );
+}
+
 function assertSingleLineDemand(
   lineId: string,
   requestedQuantity: Prisma.Decimal,
   reservationHistory: LineReservationSummary[],
-  activeStatuses: Set<PartsReservationStatus>,
   options?: { isDeleted?: boolean; returnLocationId?: string },
 ): void {
   const lineReservations = reservationHistory.filter(
@@ -448,6 +477,13 @@ function assertSingleLineDemand(
     new Prisma.Decimal(0),
   );
   if (requestedQuantity.lessThan(consumedQuantity)) {
+    // Lowering the line cannot return issued parts while staged or ordered ones block it, so name those first.
+    if (
+      !options?.isDeleted &&
+      calculateBlockingCommitment(lineReservations).gt(0)
+    ) {
+      throw lineHasStagedParts();
+    }
     throw new ConflictException({
       code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
       message:
@@ -461,25 +497,22 @@ function assertSingleLineDemand(
   ) {
     return;
   }
-  const activeCommitment = calculateLineActiveCommitment(
-    lineReservations,
-    activeStatuses,
-  );
-  const releasable = Prisma.Decimal.min(
-    calculateReleasableOpenQuantity(lineReservations),
-    activeCommitment,
-  );
   const minimumQuantity = consumedQuantity.add(
-    activeCommitment.sub(releasable),
+    calculateBlockingCommitment(lineReservations),
   );
 
   if (requestedQuantity.lessThan(minimumQuantity)) {
-    throw new ConflictException({
-      code: 'WORKSHOP_LINE_HAS_STAGED_PARTS',
-      message:
-        'Workshop line quantity cannot be reduced below allocated or consumed demand',
-    });
+    throw lineHasStagedParts();
   }
+}
+
+/** The demand check of a list save for one kept line (AUT-4827). */
+export function assertLineDemand(
+  lineId: string,
+  quantity: Prisma.Decimal,
+  reservationHistory: LineReservationSummary[],
+): void {
+  assertSingleLineDemand(lineId, quantity, reservationHistory);
 }
 
 export function assertLineQuantityDemand(
@@ -492,25 +525,14 @@ export function assertLineQuantityDemand(
       .filter((item): item is typeof item & { id: string } => !!item.id)
       .map((item) => [item.id, new Prisma.Decimal(item.qty)]),
   );
-  const activeStatuses = new Set<PartsReservationStatus>([
-    PartsReservationStatus.OPEN,
-    PartsReservationStatus.ORDERED,
-    PartsReservationStatus.STAGED,
-  ]);
 
   for (const line of existingItems) {
     const requestedQuantity =
       submittedQuantities.get(line.id) ?? new Prisma.Decimal(0);
-    assertSingleLineDemand(
-      line.id,
-      requestedQuantity,
-      reservationHistory,
-      activeStatuses,
-      {
-        isDeleted: !submittedQuantities.has(line.id),
-        returnLocationId: dto.returnLocationId,
-      },
-    );
+    assertSingleLineDemand(line.id, requestedQuantity, reservationHistory, {
+      isDeleted: !submittedQuantities.has(line.id),
+      returnLocationId: dto.returnLocationId,
+    });
   }
 }
 

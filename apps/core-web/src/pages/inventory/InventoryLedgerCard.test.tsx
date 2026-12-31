@@ -213,3 +213,13 @@ describe('InventoryLedgerCard counter handover (AUT-4530)', () => {
     expect(screen.queryByRole('button', { name: deInventory.ledger.reverseAction })).toBeNull()
   })
 })
+
+describe('InventoryLedgerCard workshop return (AUT-4827)', () => {
+  it.each([
+    { quantity: '2', shown: 2 },
+    { quantity: '-6', shown: 0 },
+  ])('names a workshop booking of $quantity a return $shown times (table and phone list)', ({ quantity, shown }) => {
+    renderCard({ transactions: [{ ...makeTransaction(1), type: 'WORKSHOP_CONSUMPTION', quantity }] })
+    expect(screen.queryAllByText(deInventory.ledger.workshopReturn)).toHaveLength(shown)
+  })
+})

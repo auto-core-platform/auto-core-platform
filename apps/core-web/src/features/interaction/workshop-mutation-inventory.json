@@ -180,6 +180,12 @@
       "serverConfirmedReason": "Returning staged parts books a stock transfer and reduces the line; the server decides what is still staged."
     },
     {
+      "operationId": "workshop.order.line.reduce-issued-part",
+      "owningHook": "useReduceIssuedWorkshopPartLine",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Lowering an issued part posts a return on the ledger and changes the line; the server decides what is still issued."
+    },
+    {
       "operationId": "workshop.order.create-invoice",
       "owningHook": "useCreateInvoiceFromWorkshopOrder",
       "classification": "server-confirmed",

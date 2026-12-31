@@ -121,7 +121,8 @@ function isReturn(posting: LedgerPosting): boolean {
   return (
     posting.type === TransactionType.TRANSFER_IN ||
     posting.credit_note_return === true ||
-    (posting.type === TransactionType.SALE_ISSUE &&
+    ((posting.type === TransactionType.SALE_ISSUE ||
+      posting.type === TransactionType.WORKSHOP_CONSUMPTION) &&
       new Decimal(posting.quantity.toString()).gt(0)) ||
     (posting.reversal_of_transaction_id !== null &&
       posting.type !== TransactionType.ADJUSTMENT)

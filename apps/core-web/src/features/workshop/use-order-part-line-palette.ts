@@ -39,7 +39,9 @@ function blockerEntries(
   )
 }
 
-function consumedEntries(order: Pick<WorkshopOrder, 'tasks'>): StagedEntry[] {
+/** None on a finished order: there a lower quantity returns the parts (AUT-4827). */
+function consumedEntries(order: Pick<WorkshopOrder, 'status' | 'tasks'>): StagedEntry[] {
+  if (order.status === 'COMPLETED') return []
   return (order.tasks ?? []).flatMap((task) =>
     (task.lineItems ?? []).flatMap((item) => {
       if (item.type !== 'PART' || !item.id || (item.consumedQty ?? 0) <= 0) return []
@@ -50,7 +52,7 @@ function consumedEntries(order: Pick<WorkshopOrder, 'tasks'>): StagedEntry[] {
 }
 
 /** Cmd+K on the order page: "Entnehmen", "Zurück ins Lager", "Entnahme zurücknehmen" and "Anforderung stornieren" (AUT-2404, AUT-3125). */
-export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'tasks'>, isLocked: boolean) {
+export function useOrderPartLinePalette(order: Pick<WorkshopOrder, 'id' | 'status' | 'tasks'>, isLocked: boolean) {
   const { t } = useTranslation('workshop')
   const access = useAccess()
   const allowed = canManageWorkshopTasks(access) && !isLocked

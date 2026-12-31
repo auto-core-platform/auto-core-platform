@@ -56,3 +56,18 @@ describe('LineNumberInput refused save (AUT-3874)', () => {
     expect(onCommit).not.toHaveBeenCalled()
   })
 })
+
+describe('LineNumberInput open question (AUT-4827)', () => {
+  it('shows the saved quantity again in the same field when the typed one is dropped', () => {
+    const field = (typed?: number) => <LineNumberInput kind='qty' value={6} ariaLabel='Menge' onCommit={vi.fn()} refusedValue={typed} />
+    const { rerender } = render(field())
+    const input = screen.getByLabelText('Menge')
+    fireEvent.change(input, { target: { value: '4' } })
+    rerender(field(4))
+    expect(input).toHaveValue('4')
+
+    rerender(field())
+    expect(input).toHaveValue('6')
+    expect(input).toBeInTheDocument()
+  })
+})

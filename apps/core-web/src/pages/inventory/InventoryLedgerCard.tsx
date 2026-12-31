@@ -71,9 +71,12 @@ function formatReasonCell(transaction: InventoryTransaction): string | null {
   return transaction.note ? `${label} — ${transaction.note}` : label
 }
 
-/** AUT-4534: goods sold over the counter that came back before billing are a positive SALE_ISSUE. */
+/** AUT-4534: goods sold over the counter that came back before billing are a positive SALE_ISSUE; AUT-4827: the same for issued workshop parts. */
 function formatLedgerType(t: TFunction<'inventory'>, transaction: InventoryTransaction): string {
-  if (transaction.type === 'SALE_ISSUE' && Number(transaction.quantity) > 0) return t('ledger.saleReturn')
+  if (Number(transaction.quantity) > 0) {
+    if (transaction.type === 'SALE_ISSUE') return t('ledger.saleReturn')
+    if (transaction.type === 'WORKSHOP_CONSUMPTION') return t('ledger.workshopReturn')
+  }
   return formatInventoryTransactionType(transaction.type)
 }
 

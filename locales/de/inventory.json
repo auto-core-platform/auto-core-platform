@@ -117,6 +117,7 @@
     "retryLoadMore": "Erneut versuchen",
     "noLedgerActivity": "Noch keine Buchungen im Bestandsbuch.",
     "saleReturn": "Rückgabe (Verkauf)",
+    "workshopReturn": "Rückgabe (Werkstatt)",
     "reverseAction": "Gegenbuchung",
     "reverseInOrder": "In Bestellung stornieren",
     "reversedBadge": "Storniert",

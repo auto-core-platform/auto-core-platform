@@ -167,6 +167,14 @@ describe('findOtherOpeningDates', () => {
     );
   });
 
+  it('refuses after a part of a workshop issue came back (AUT-4827)', () => {
+    const workshop = (quantity: string) =>
+      posting(quantity, TransactionType.WORKSHOP_CONSUMPTION);
+    expect(openDate([opening('10'), workshop('-10'), workshop('4')])).toBe(
+      '2026-03-01',
+    );
+  });
+
   it('accepts a replay when the return is booked after the new opening', () => {
     expect(
       openDate([

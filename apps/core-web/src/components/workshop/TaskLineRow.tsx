@@ -1,9 +1,11 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
+import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
 import { ArrowDown, ArrowUp, Copy, Gift, Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PartLineStock } from '@/api/part-supply'
+import { workshopOrderDetailQueryOptions } from '@/api/workshop'
 import { useUndoIssueWorkshopPartLine } from '@/api/workshop-part-lines'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
 import { DocumentMoreMenu, type MenuEntry } from '@/components/document/DocumentMoreMenu'
@@ -29,6 +31,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { LineSupplyInfo } from '@/features/part-supply/LineSupplyInfo'
 import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { PartShortage } from '@/features/part-supply/PartShortage'
+import { FinishedOrderPartNote } from '@/features/workshop/components/FinishedOrderPartNote'
 import { PartBlockerList, PartStepButton } from '@/features/workshop/components/PartBlockerList'
 import { UndoIssueBinDialog } from '@/features/workshop/components/UndoIssueBinDialog'
 import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-blockers'
@@ -75,6 +78,8 @@ export interface TaskLineUpdates {
   onRemove: (id: string) => void
   onDescription: (id: string, description: string) => void
   onQuantity: (id: string, qty: number) => void
+  /** The typed quantity while a question about it is open. */
+  pendingQuantity: (id: string) => number | undefined
   onUnitPrice: (id: string, price: number) => void
   onDiscount: (id: string, patch: LineDiscountPatch) => void
   onVat: (id: string, vat: LineVat) => void
@@ -193,6 +198,12 @@ function LineNotes({ item }: { item: TaskLineItem }) {
   )
 }
 
+/** A part still to be picked, which a finished order does not allow. */
+function NotPickedNote({ item, readOnly, orderId, taskId }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId' | 'taskId'>) {
+  if (readOnly || item.type !== 'PART' || !item.blocksCompletion || partBlockerAction(item) !== 'PICK') return null
+  return <FinishedOrderPartNote orderId={orderId} taskId={taskId} />
+}
+
 /** AUT-4058: a superseded part says so, with the successor's stock. */
 function LineSuccessor({ item, readOnly, orderId }: Pick<TaskLineRowProps, 'item' | 'readOnly' | 'orderId'>) {
   const supply = usePartSupplyState()
@@ -244,7 +255,7 @@ function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps 
           ariaLabel={t('taskLineEditor.quantityAria', { name: lineName(item) })}
           onCommit={(qty) => qty !== null && updates.onQuantity(item.id, qty)}
           serverError={lineError.fieldError(item.id, 'qty')}
-          refusedValue={lineError.refusedValue(item.id, 'qty')}
+          refusedValue={updates.pendingQuantity(item.id) ?? lineError.refusedValue(item.id, 'qty')}
           onRevert={lineError.dismiss}
         />
       </div>
@@ -369,10 +380,13 @@ function PartState({ item, readOnly, orderId, taskId, taskDone, onShowDetails }:
   )
 }
 
+/** Not on a finished order: there a lower quantity returns the parts (AUT-4827). */
 function ConsumedPartUndoButton({ item, orderId, taskId }: { item: TaskLineItem; orderId: string; taskId: string }) {
   const { t } = useTranslation('workshop')
   const undoIssue = useUndoIssueWorkshopPartLine()
+  const { data: order } = useQuery(workshopOrderDetailQueryOptions(orderId))
   const [needsBin, setNeedsBin] = useState(false)
+  if (order?.status === 'COMPLETED') return null
   return (
     <div>
       <Button
@@ -573,6 +587,7 @@ export function TaskLineRow({ merged, mixedVat, arrangement, marks, ...line }: T
         </div>
         <LineMeta item={item} mixedVat={mixedVat} taskCostBearer={line.taskCostBearer} onEnterPrice={cell.readOnly ? undefined : enterPrice} />
         <LineNotes item={item} />
+        <NotPickedNote item={item} readOnly={readOnly} orderId={line.orderId} taskId={line.taskId} />
         <LineFitmentNote item={item} readOnly={readOnly} marks={marks} name={lineName(item)} />
         {line.readOnly ? null : <PartShortage item={item} orderId={line.orderId} />}
         <LineSuccessor item={item} readOnly={readOnly} orderId={line.orderId} />

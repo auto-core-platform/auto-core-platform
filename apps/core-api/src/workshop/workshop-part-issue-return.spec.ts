@@ -1,5 +1,9 @@
 import { PartsReservationStatus, Prisma } from '@prisma/client';
-import { returnIssuedPartsToBins } from './workshop-part-issue-return.js';
+import {
+  allocateIssuedReturn,
+  type IssuedReturn,
+  returnIssuedPartsToBins,
+} from './workshop-part-issue-return.js';
 
 const TWO = new Prisma.Decimal(2);
 
@@ -35,27 +39,39 @@ const issueRow = (
   cost_basis: costBasis,
 });
 
+/** 2 pieces of the issue row came back before; the booking is not linked to it. */
+const partialReturnRow = (reservationId: string) => ({
+  ...issueRow(reservationId, -2),
+  id: `return-${reservationId}`,
+  reference_id: `WO-RETURN-row-${reservationId}`,
+});
+
 function run(
   slices: ReturnType<typeof slice>[],
   rows: ReturnType<typeof issueRow>[],
   updated = 1,
+  returns: IssuedReturn[] = slices.map(({ id }) => ({
+    reservationId: id,
+    quantity: TWO,
+    locationId: 'bin-2',
+  })),
 ) {
   const updateMany = jest.fn().mockResolvedValue({ count: updated });
   const recordTransactions = jest.fn().mockResolvedValue([]);
+  // A slice without a booking counts as imported.
+  const findFirst = jest.fn(
+    ({ where }: { where: { workshop_task_line_item_id: string } }) =>
+      Promise.resolve(
+        slices.find(
+          (row) =>
+            row.workshop_task_line_item.id === where.workshop_task_line_item_id,
+        ) ?? null,
+      ),
+  );
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     partsReservation: {
-      // A slice without a booking counts as imported.
-      findFirst: jest.fn(
-        ({ where }: { where: { workshop_task_line_item_id: string } }) =>
-          Promise.resolve(
-            slices.find(
-              (row) =>
-                row.workshop_task_line_item.id ===
-                where.workshop_task_line_item_id,
-            ) ?? null,
-          ),
-      ),
+      findFirst,
       findMany: jest.fn().mockResolvedValue(slices),
       updateMany,
     },
@@ -74,14 +90,21 @@ function run(
     siteId: 'site-1',
     ledger: { recordTransactions } as never,
     valuation: { resolveLastEk: jest.fn() },
-    returns: slices.map(({ id }) => ({
-      reservationId: id,
-      quantity: TWO,
-      locationId: 'bin-2',
-    })),
+    returns,
   });
-  return { result, updateMany, recordTransactions };
+  return { result, updateMany, recordTransactions, findFirst };
 }
+
+/** What was booked back onto the issue rows, without the moves into the bin. */
+const returnedRows = (recordTransactions: jest.Mock) =>
+  (recordTransactions.mock.calls[0][0] as Array<Record<string, unknown>>)
+    .filter((booking) => booking.type === 'WORKSHOP_CONSUMPTION')
+    .map((booking) => ({
+      quantity: Number(booking.quantity),
+      cost: Number(booking.costBasis),
+      reference: booking.referenceId,
+      reverses: booking.reversalOfTransactionId,
+    }));
 
 describe('returnIssuedPartsToBins (AUT-4826)', () => {
   it('reverses the issue at its own cost and moves the stock on to the bin in one batch', async () => {
@@ -239,5 +262,192 @@ describe('returnIssuedPartsToBins (AUT-4826)', () => {
       [['ADJUSTMENT', '3']],
       [['ADJUSTMENT', '1']],
     ]);
+  });
+});
+
+describe('returnIssuedPartsToBins in part (AUT-4827)', () => {
+  const SIX = new Prisma.Decimal(6);
+  const FOUR = new Prisma.Decimal(4);
+  const twoOfSix = {
+    reservationId: 'a',
+    quantity: TWO,
+    issuedQuantity: SIX,
+    locationId: 'bin-2',
+  };
+
+  it('returns 2 of 6 at the issue cost without closing the issue row', async () => {
+    const { result, recordTransactions, updateMany } = run(
+      [slice('a', { quantity_consumed: SIX })],
+      [issueRow('a', 6)],
+      1,
+      [twoOfSix],
+    );
+
+    await expect(result).resolves.toMatchObject([{ returned: TWO }]);
+    expect(returnedRows(recordTransactions)).toEqual([
+      {
+        quantity: 2,
+        cost: 4.5,
+        reference: 'WO-RETURN-row-a',
+        reverses: undefined,
+      },
+    ]);
+    expect(updateMany.mock.calls[0][0]).toEqual({
+      where: {
+        id: 'a',
+        tenant_id: 'tenant-1',
+        status: PartsReservationStatus.FULFILLED,
+        quantity_consumed: SIX,
+      },
+      data: { quantity_consumed: FOUR, quantity_returned: { increment: TWO } },
+    });
+  });
+
+  it('closes the row with the open rest after a partial return', async () => {
+    const { result, recordTransactions } = run(
+      [slice('a', { quantity_consumed: FOUR })],
+      [partialReturnRow('a'), issueRow('a', 6)],
+      1,
+      [{ reservationId: 'a', quantity: FOUR, locationId: 'bin-2' }],
+    );
+
+    await result;
+
+    expect(returnedRows(recordTransactions)).toEqual([
+      {
+        quantity: 4,
+        cost: 4.5,
+        reference: 'WO-UNDO-line-a-row-a',
+        reverses: 'row-a',
+      },
+    ]);
+  });
+
+  it('takes the newest issue first, each piece at its own cost', async () => {
+    const newest = { ...issueRow('a', 2, new Prisma.Decimal(6)), id: 'new' };
+    const { result, recordTransactions } = run(
+      [slice('a', { quantity_consumed: SIX })],
+      [newest, issueRow('a', 4)],
+      1,
+      [{ ...twoOfSix, quantity: new Prisma.Decimal(3) }],
+    );
+
+    await result;
+
+    expect(returnedRows(recordTransactions)).toEqual([
+      {
+        quantity: 2,
+        cost: 6,
+        reference: 'WO-UNDO-line-a-new',
+        reverses: 'new',
+      },
+      {
+        quantity: 1,
+        cost: 4.5,
+        reference: 'WO-RETURN-row-a',
+        reverses: undefined,
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'a part of the slice without the issued quantity seen',
+      { reservationId: 'a', quantity: TWO, locationId: 'bin-2' },
+    ],
+    ['another issued quantity', { ...twoOfSix, issuedQuantity: FOUR }],
+    ['more than is issued', { ...twoOfSix, quantity: new Prisma.Decimal(7) }],
+  ])('refuses %s', async (_label, entry) => {
+    const { result, recordTransactions } = run(
+      [slice('a', { quantity_consumed: SIX })],
+      [issueRow('a', 6)],
+      1,
+      [entry],
+    );
+
+    await expect(result).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_PART_ISSUE_CHANGED' },
+    });
+    expect(recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('leaves the rest of an imported part issued, and finds it again after its own adjustment', async () => {
+    const { result, recordTransactions, updateMany, findFirst } = run(
+      [slice('a', { quantity_consumed: SIX })],
+      [],
+      1,
+      [twoOfSix],
+    );
+
+    await result;
+
+    expect(recordTransactions.mock.calls[0][0]).toMatchObject([
+      { type: 'ADJUSTMENT', quantity: TWO, locationId: 'bin-2' },
+    ]);
+    expect(updateMany.mock.calls[0][0]).toEqual({
+      where: { tenant_id: 'tenant-1', id: 'a', quantity_consumed: SIX },
+      data: { quantity_consumed: FOUR, quantity_returned: { increment: TWO } },
+    });
+    expect(findFirst.mock.calls[0][0]).toMatchObject({
+      where: {
+        inventory_transactions: { none: { type: { not: 'ADJUSTMENT' } } },
+      },
+    });
+  });
+});
+
+describe('allocateIssuedReturn (AUT-4827)', () => {
+  const issued = (id: string, day: number, quantity: number) => ({
+    ...slice(id, { quantity_consumed: new Prisma.Decimal(quantity) }),
+    issueSource: 'LEDGER',
+    openRows: [
+      {
+        row: {
+          ...issueRow(id, quantity),
+          createdAt: new Date(Date.UTC(2026, 0, day)),
+          seq: BigInt(day),
+        },
+        openQuantity: new Prisma.Decimal(quantity),
+      },
+    ],
+  });
+  const imported = {
+    ...slice('imported'),
+    issueSource: 'BEFORE_CUTOVER',
+    openRows: [],
+  };
+  const allocate = (slices: object[], quantity: number) =>
+    allocateIssuedReturn(
+      slices as Parameters<typeof allocateIssuedReturn>[0],
+      new Prisma.Decimal(quantity),
+      'bin-2',
+    ).map((entry) => [
+      entry.reservationId,
+      entry.quantity.toNumber(),
+      entry.issuedQuantity?.toNumber(),
+    ]);
+
+  it('takes the newest issue first and parts from before the cutover last', () => {
+    const slices = [imported, issued('old', 1, 3), issued('new', 2, 2)];
+
+    expect(allocate(slices, 1)).toEqual([['new', 1, 2]]);
+    expect(allocate(slices, 6)).toEqual([
+      ['new', 2, 2],
+      ['old', 3, 3],
+      ['imported', 1, 2],
+    ]);
+  });
+
+  it('refuses when the bookings do not cover the quantity', () => {
+    const missing = { ...issued('a', 1, 2), issueSource: 'MISSING' };
+
+    expect(() => allocate([missing], 1)).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'WORKSHOP_ISSUED_PART_NOT_RETURNABLE',
+        }),
+      }),
+    );
   });
 });

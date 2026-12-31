@@ -21662,6 +21662,63 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/tasks/{taskId}/line-items/{lineId}/reduce-issued": {
+      "post": {
+        "operationId": "WorkshopController_reduceIssuedPartLine",
+        "parameters": [
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReduceIssuedPartLineDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line is lowered and the difference is back in stock.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReduceIssuedPartLineResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lower a part line below its issued quantity and return the difference to a storage bin (AUT-4827)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/pick-staged": {
       "get": {
         "operationId": "WorkshopController_getStagedBoxes",
@@ -92660,6 +92717,55 @@
         "required": [
           "returnLocationId",
           "stillNeeded"
+        ]
+      },
+      "ReduceIssuedPartLineDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 9999999.999,
+            "description": "New quantity of the line, below the issued quantity."
+          },
+          "issuedQuantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 9999999.999,
+            "description": "Issued quantity the user saw (consumedQty of the line). The difference to the new quantity goes back to stock."
+          },
+          "returnLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the returned parts go into."
+          }
+        },
+        "required": [
+          "quantity",
+          "issuedQuantity",
+          "returnLocationId"
+        ]
+      },
+      "ReduceIssuedPartLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "New quantity of the line."
+          },
+          "returned": {
+            "type": "number",
+            "description": "Quantity that went back to stock."
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "returned"
         ]
       },
       "WorkshopStagedBoxDto": {

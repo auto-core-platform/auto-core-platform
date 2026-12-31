@@ -129,6 +129,22 @@ describe('useOrderPartLinePalette', () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  it('offers no undo on a finished order, where a lower quantity returns the parts (AUT-4827)', async () => {
+    const issued = (status: string) =>
+      ({
+        id: 'order-1',
+        status,
+        tasks: [{ id: 'task-1', lineItems: [{ id: 'issued', type: 'PART', qty: 1, consumedQty: 1, itemNo: 'OF-1' }] }],
+      }) as never
+    const { rerender } = renderHook(({ status }) => useOrderPartLinePalette(issued(status), false), {
+      initialProps: { status: 'IN_PROGRESS' },
+    })
+    await waitFor(() => expect(getSelectionPaletteSection()).not.toBeNull())
+
+    rerender({ status: 'COMPLETED' })
+    await waitFor(() => expect(getSelectionPaletteSection()).toBeNull())
+  })
+
   it('offers one Entnehmen entry per staged part and one cancel entry per open request', async () => {
     renderHook(() => useOrderPartLinePalette(order, false))
 

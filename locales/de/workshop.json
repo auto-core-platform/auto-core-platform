@@ -5409,7 +5409,11 @@
       "confirmRemove": "Zurückbuchen & entfernen",
       "returning": "Buche zurück …",
       "locationRequired": "Bitte zuerst einen Lagerplatz wählen.",
-      "quantityInvalid": "Menge zwischen 0,001 und {{max}} eingeben."
+      "quantityInvalid": "Menge zwischen 0,001 und {{max}} eingeben.",
+      "reduceTitle": "{{quantity}} zurück ins Lager?",
+      "reduceDescription": "{{part}}: Menge {{from}} → {{to}}",
+      "reduceDone": "{{quantity}} zurück im Lager.",
+      "reduceFailed": "Rückgabe fehlgeschlagen. Bitte erneut versuchen."
     },
     "cancelled": "Anforderung storniert.",
     "cancelFailed": "Stornieren fehlgeschlagen.",
@@ -5420,7 +5424,9 @@
     "partReady": "{{ready}} von {{open}} bereit",
     "partReadyTote": "{{ready}} von {{open}} bereit in {{code}}",
     "issueQty": "{{qty}} entnehmen",
-    "issueQtyAria": "{{qty}} entnehmen: {{label}}"
+    "issueQtyAria": "{{qty}} entnehmen: {{label}}",
+    "finishedOrderNote": "Auftrag ist fertig. Aufgabe auf „In Bearbeitung“ setzen, dann Teil kommissionieren und entnehmen.",
+    "finishedOrderLink": "Zur Aufgabe"
   },
   "intakeUndo": {
     "action": "Annahme zurücknehmen",

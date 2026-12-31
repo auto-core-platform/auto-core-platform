@@ -2134,6 +2134,27 @@ describe('workshop-intake.helpers', () => {
                   { quantity_staged: 0.5, quantity_consumed: 0 },
                 ],
               },
+              // 4 of 6 issued, the rest released (AUT-4827).
+              {
+                id: 'l-3',
+                type: 'PART',
+                quantity: 4,
+                unit_price: 1,
+                part_execution_status: 'CONSUMED',
+                parts_reservations: [
+                  {
+                    workshop_task_line_item_id: 'l-3',
+                    status: 'CANCELLED',
+                    quantity: 6,
+                    quantity_staged: 1,
+                    quantity_consumed: 4,
+                    quantity_returned: 0,
+                    quantity_received: 4,
+                    purchase_order_item_id: 'poi-1',
+                    detached_at: null,
+                  },
+                ],
+              },
               {
                 id: 'l-2',
                 type: 'PART',
@@ -2156,11 +2177,24 @@ describe('workshop-intake.helpers', () => {
 
       const lines = result.tasks[0].lineItems;
       expect(lines[0].pickedQty).toBe(2.5);
-      expect(lines[1].pickedQty).toBe(0);
+      expect(lines[1]).toMatchObject({
+        pickedQty: 4,
+        consumedQty: 4,
+        stagedQty: 0,
+        blocksCompletion: false,
+      });
+      expect(lines[1]).not.toHaveProperty('onOrderQty');
+      expect(lines[2].pickedQty).toBe(0);
       expect(
         findFirst.mock.calls[0][0].include.tasks.include.line_items.include
-          .parts_reservations.where.tenant_id,
-      ).toBe('tenant-1');
+          .parts_reservations.where,
+      ).toEqual({
+        tenant_id: 'tenant-1',
+        OR: [
+          { status: { not: 'CANCELLED' } },
+          { quantity_consumed: { gt: 0 } },
+        ],
+      });
     });
 
     it('findOne exposes the catalog EAN of a line for scanner matching', async () => {

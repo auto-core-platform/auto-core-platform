@@ -1019,6 +1019,53 @@ describe('workshop-task.helpers', () => {
       );
     });
 
+    it('names the staged parts first when a line is lowered below its issued quantity (AUT-4827)', () => {
+      const issued = {
+        workshop_task_line_item_id: 'line-1',
+        quantity: 4,
+        quantity_consumed: 4,
+        quantity_returned: 0,
+        status: PartsReservationStatus.FULFILLED,
+      };
+      const staged = {
+        ...issued,
+        quantity: 2,
+        quantity_consumed: 0,
+        quantity_staged: 2,
+        status: PartsReservationStatus.STAGED,
+      };
+      type History = Parameters<typeof assertLineQuantityDemand>[2];
+      const lower = (reservations: History) => () =>
+        assertLineQuantityDemand(
+          [{ id: 'line-1' }],
+          {
+            expectedLineItemsVersion: 1,
+            items: [
+              {
+                id: 'line-1',
+                type: WorkshopLineItemType.PART,
+                itemNo: 'P-1',
+                description: 'Spark plug',
+                qty: 3,
+                unitPrice: 10,
+              },
+            ],
+          },
+          reservations,
+        );
+      const refusal = (code: string) =>
+        expect.objectContaining({
+          response: expect.objectContaining({ code }),
+        });
+
+      expect(lower([issued, staged])).toThrow(
+        refusal('WORKSHOP_LINE_HAS_STAGED_PARTS'),
+      );
+      expect(lower([issued])).toThrow(
+        refusal('WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE'),
+      );
+    });
+
     it('throws WORKSHOP_LINE_HAS_STAGED_PARTS when deleting a staged line without returnLocationId', () => {
       const existingItems = [{ id: 'line-1' }];
       const dto = {

@@ -33,6 +33,7 @@ function createUpdatedOrder(lineItemsVersion: number): WorkshopOrder {
 }
 
 const mockInvalidateQueries = vi.fn()
+const mockReduceIssued = vi.hoisted(() => vi.fn())
 
 vi.mock('@/api/workshop', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop')>()
@@ -41,6 +42,9 @@ vi.mock('@/api/workshop', async (importOriginal) => {
     useReplaceWorkshopTaskLineItems: vi.fn(),
   }
 })
+vi.mock('@/api/workshop-part-lines', () => ({
+  useReduceIssuedWorkshopPartLine: () => ({ mutateAsync: mockReduceIssued, isPending: false }),
+}))
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-query')>()
   return {
@@ -680,7 +684,7 @@ describe('useWorkshopTaskLineItems', () => {
     })
 
     it('shows the domain error instead of conflictStale when 409 has a specific domain code (AUT-3125)', async () => {
-      const domainError = Object.assign(new Error('Entnahme zuerst zurücknehmen'), {
+      const domainError = Object.assign(new Error('Parts were issued'), {
         status: 409,
         data: { code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE' },
       })
@@ -700,9 +704,66 @@ describe('useWorkshopTaskLineItems', () => {
 
       expect(toast.error).not.toHaveBeenCalledWith(taskLineItemsToast.conflictStale)
       expect(toast.error).toHaveBeenCalledWith(
-        'Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.',
+        'Es sind Teile entnommen. Menge an der Position senken und zurückbuchen. Zum Entfernen die Aufgabe öffnen und die Entnahme zurücknehmen.',
       )
       expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems)
+    })
+
+    describe('reduceIssuedQuantity (AUT-4827)', () => {
+      const input = { lineItemId: 'item-1', quantity: 4, issuedQuantity: 6, returnLocationId: 'bin-1' }
+      const orderQuery = { queryKey: ['workshop', 'order', 'order-1'] }
+      const renderLines = () =>
+        renderHook(() =>
+          useWorkshopTaskLineItems({ orderId: 'order-1', isLocked: false, getTasks: () => mockTasks }),
+        )
+
+      it('waits for the edits that are still being saved', async () => {
+        let finishSave!: () => void
+        mockMutateAsync.mockImplementationOnce(
+          () => new Promise((resolve) => (finishSave = () => resolve(createUpdatedOrder(2)))),
+        )
+        mockReduceIssued.mockResolvedValueOnce({})
+        const { result } = renderLines()
+
+        await act(async () => {
+          const save = result.current.handleTaskLineItemsChange('task-1', [])
+          const reduce = result.current.reduceIssuedQuantity('task-1', input)
+          await new Promise((resolve) => setTimeout(resolve, 0))
+          expect(mockReduceIssued).not.toHaveBeenCalled()
+          finishSave()
+          await Promise.all([save, reduce])
+        })
+
+        expect(mockReduceIssued).toHaveBeenCalledExactlyOnceWith({ orderId: 'order-1', taskId: 'task-1', ...input })
+      })
+
+      it('drops the lines an earlier refused save has pinned and reloads the order', async () => {
+        mockMutateAsync.mockRejectedValueOnce(Object.assign(new Error('refused'), { status: 422 }))
+        mockReduceIssued.mockResolvedValueOnce({})
+        const { result } = renderLines()
+        await act(async () => {
+          await result.current.handleTaskLineItemsChange('task-1', [])
+        })
+        expect(result.current.taskLineItemOverrides['task-1']).toEqual(mockTasks[0].lineItems)
+
+        await act(async () => {
+          await result.current.reduceIssuedQuantity('task-1', input)
+        })
+
+        expect(result.current.taskLineItemOverrides['task-1']).toBeUndefined()
+        expect(mockInvalidateQueries).toHaveBeenCalledWith(orderQuery)
+      })
+
+      it('passes a refusal on after reloading the order', async () => {
+        mockReduceIssued.mockRejectedValueOnce(new Error('changed'))
+        const { result } = renderLines()
+
+        await act(async () => {
+          await expect(result.current.reduceIssuedQuantity('task-1', input)).rejects.toThrow('changed')
+        })
+
+        expect(mockInvalidateQueries).toHaveBeenCalledWith(orderQuery)
+      })
     })
 
     it('uses the refetched version when it moved past the one of the last save (AUT-3125)', async () => {
