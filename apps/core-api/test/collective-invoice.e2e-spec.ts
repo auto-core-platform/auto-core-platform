@@ -32,11 +32,25 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 
-/** A day of the month before today; the 25th exists in every month. */
-const lastMonth = (day: number) => {
+/** A day of an earlier month; the 25th exists in every month. */
+const monthsAgo = (months: number, day: number) => {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, day));
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months, day),
+  );
 };
+
+const lastMonth = (day: number) => monthsAgo(1, day);
+
+const monthOf = (date: Date) => date.toISOString().slice(0, 7);
+
+/** What the cases read of a row of the overview. */
+interface OverviewRow {
+  recipient: { id: string };
+  fingerprint: string;
+  month_finished: boolean;
+  problems: { code: string }[];
+}
 
 interface OrderLine {
   description: string;
@@ -103,8 +117,8 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
       skuPrefix: 'AUT4537',
     });
 
-  /** Hands one stocked part over and moves the delivery to that day of last month. */
-  const deliver = async (customerId: string, line: OrderLine, day: number) => {
+  /** Hands one stocked part over; with a day the delivery moves to that day of last month. */
+  const deliver = async (customerId: string, line: OrderLine, day?: number) => {
     const partId = await stockedPart();
     const created = await http('post', '/sales-orders')
       .send({
@@ -120,12 +134,19 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
       .set('Idempotency-Key', randomUUID())
       .send({})
       .expect(201);
-    await tenantPrisma().salesDelivery.update({
-      where: { id: body.id },
-      data: { delivery_date: lastMonth(day) },
-      select: { id: true },
-    });
-    return { orderId, partId, deliveryId: body.id as string };
+    if (day !== undefined) {
+      await tenantPrisma().salesDelivery.update({
+        where: { id: body.id },
+        data: { delivery_date: lastMonth(day) },
+        select: { id: true },
+      });
+    }
+    return {
+      orderId,
+      partId,
+      deliveryId: body.id as string,
+      handoverMonth: (body.delivery_date as string).slice(0, 7),
+    };
   };
 
   const giveBackOne = async (orderId: string) => {
@@ -147,8 +168,10 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
     site: string;
     deliveries: number;
     linesEach: number;
+    date?: Date;
   }) => {
     const { customerId, site, deliveries, linesEach } = params;
+    const { date = lastMonth(10) } = params;
     const db = tenantPrisma();
     const tenant_id = tenant.tenantId;
     const tag = randomUUID().slice(0, 8);
@@ -200,8 +223,8 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
         customer_id: customerId,
         recipient_customer_id: customerId,
         delivery_number: `LS-${row.number}`,
-        delivery_date: lastMonth(10),
-        delivered_at: lastMonth(10),
+        delivery_date: date,
+        delivered_at: date,
         delivered_by_user_id: userId,
         idempotency_key: row.deliveryId,
       })),
@@ -228,6 +251,26 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
       bearer,
     );
 
+  const overview = (inMonth: string, page = 1) =>
+    http(
+      'get',
+      `/sales/collective-invoices/overview?legalEntityId=${legalEntityId}&month=${inMonth}&page=${page}`,
+    );
+
+  /** The rows of these recipients, in their order, from all pages: other cases leave rows in the tenant. */
+  const overviewRowsOf = async (customerIds: string[], inMonth = month) => {
+    const rows: OverviewRow[] = [];
+    let pageCount = 1;
+    for (let page = 1; page <= pageCount; page += 1) {
+      const { body } = await overview(inMonth, page).expect(200);
+      rows.push(...(body.rows as OverviewRow[]));
+      pageCount = body.page_count as number;
+    }
+    return customerIds.flatMap((id) =>
+      rows.filter((row) => row.recipient.id === id),
+    );
+  };
+
   /** The only part of the preview. */
   const partOf = async (customerId: string, site = siteId) => {
     const { body } = await preview(customerId, site).expect(200);
@@ -242,15 +285,22 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
       key = randomUUID(),
       bearer = token,
       site = siteId,
+      inMonth = month,
       body = {},
-    }: { key?: string; bearer?: string; site?: string; body?: object } = {},
+    }: {
+      key?: string;
+      bearer?: string;
+      site?: string;
+      inMonth?: string;
+      body?: object;
+    } = {},
   ) =>
     http('post', '/sales/collective-invoices', bearer)
       .set('Idempotency-Key', key)
       .send({
         recipientCustomerId: customerId,
         siteId: site,
-        month,
+        month: inMonth,
         fingerprint,
         ...body,
       });
@@ -324,7 +374,7 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
   });
 
   beforeEach(() => {
-    month = lastMonth(10).toISOString().slice(0, 7);
+    month = monthOf(lastMonth(10));
   });
 
   afterAll(async () => {
@@ -591,6 +641,78 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
     expect(await invoicesOf(customerId)).toHaveLength(2);
   });
 
+  it('WHEN the month-end page bills the running month THEN only later goods are left (case 12, AUT-4540)', async () => {
+    const customerId = await collectiveCustomer();
+    const { handoverMonth } = await deliver(customerId, FILTERS);
+    await deliver(customerId, DISCS);
+    const [first, ...others] = await overviewRowsOf(
+      [customerId],
+      handoverMonth,
+    );
+    expect(others).toEqual([]);
+    expect(first).toMatchObject({
+      delivery_count: 2,
+      total_net: '194.00',
+      total_tax: '38.80',
+      total_gross: '232.80',
+      month_finished: false,
+      problems: [],
+    });
+    await issue(customerId, first.fingerprint, {
+      inMonth: handoverMonth,
+    }).expect(201);
+
+    await deliver(customerId, BATTERY);
+    expect(await overviewRowsOf([customerId], handoverMonth)).toEqual([
+      expect.objectContaining({
+        delivery_count: 1,
+        total_net: '120.00',
+        total_tax: '24.00',
+        total_gross: '144.00',
+      }),
+    ]);
+  });
+
+  it('WHEN one of three customers has no address THEN the other two are billed and it takes no number (case 23, AUT-4540)', async () => {
+    const customerIds = [
+      await collectiveCustomer(),
+      await collectiveCustomer(),
+      await collectiveCustomer(),
+    ];
+    const orderIds: string[] = [];
+    for (const customerId of customerIds) {
+      orderIds.push((await deliver(customerId, FILTERS, 3)).orderId);
+    }
+    await tenantPrisma().customer.update({
+      where: { id: customerIds[1] },
+      data: { address_street: null },
+      select: { id: true },
+    });
+
+    const rows = await overviewRowsOf(customerIds);
+    expect(rows.map((row) => row.problems.map(({ code }) => code))).toEqual([
+      [],
+      ['CUSTOMER_IDENTITY_INCOMPLETE'],
+      [],
+    ]);
+
+    const numbers = await countedNumbers();
+    const answers: { status: number; code?: string }[] = [];
+    for (const { recipient, fingerprint } of rows) {
+      const res = await issue(recipient.id, fingerprint);
+      answers.push({ status: res.status, code: res.body.code });
+    }
+
+    expect(answers).toEqual([
+      { status: 201, code: undefined },
+      { status: 422, code: 'CUSTOMER_IDENTITY_INCOMPLETE' },
+      { status: 201, code: undefined },
+    ]);
+    expect(await countedNumbers()).toBe(numbers + 2);
+    expect(await invoicesOf(customerIds[1])).toEqual([]);
+    expect(await statusesOf([orderIds[1]])).toEqual(['DELIVERED']);
+  });
+
   it('WHEN the goods were fetched at two sites THEN each site has its own invoice (case 15)', async () => {
     const customerId = await collectiveCustomer();
     const db = tenantPrisma();
@@ -750,5 +872,35 @@ describe('Collective invoice of counter sales (AUT-4537, e2e)', () => {
     expect(new Set(await statusesOf(rows.map((row) => row.orderId)))).toEqual(
       new Set(['INVOICED']),
     );
+  }, 180_000);
+
+  it('WHEN 100 customers have 2,000 deliveries with 20,000 lines THEN one page shows them in time (AUT-4540)', async () => {
+    // A month of its own, so the page holds only these rows.
+    const date = monthsAgo(2, 10);
+    for (let index = 0; index < 100; index += 1) {
+      await insertDeliveries({
+        customerId: await collectiveCustomer(),
+        site: siteId,
+        deliveries: 20,
+        linesEach: 10,
+        date,
+      });
+    }
+
+    // The browser stops waiting after 20 seconds.
+    const startedAt = Date.now();
+    const { body } = await overview(monthOf(date)).expect(200);
+    const elapsed = Date.now() - startedAt;
+
+    expect(body.rows).toHaveLength(100);
+    for (const row of body.rows as OverviewRow[]) {
+      expect(row).toMatchObject({
+        delivery_count: 20,
+        line_count: 200,
+        total_gross: '720.00',
+        problems: [],
+      });
+    }
+    expect(elapsed).toBeLessThan(10_000);
   }, 180_000);
 });

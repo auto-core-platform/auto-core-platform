@@ -6,6 +6,11 @@ import { CollectiveInvoiceController } from './collective-invoice.controller.js'
 
 const ROUTES = [
   {
+    handler: 'overview',
+    method: 'GET',
+    path: '/api/sales/collective-invoices/overview',
+  },
+  {
     handler: 'preview',
     method: 'GET',
     path: '/api/sales/collective-invoices/preview',

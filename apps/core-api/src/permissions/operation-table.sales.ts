@@ -105,6 +105,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'SalesController.unbilledDeliveries': op(
+    'invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'SalesController.cappedCount': op(
     'invoice.read',
     BACK_OFFICE_DEMO_ACCOUNTING,
@@ -352,6 +357,11 @@ export const SALES_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   // AUT-4537: monthly invoice over counter deliveries.
+  'CollectiveInvoiceController.overview': op(
+    'invoice.collective.issue',
+    ADMINS_ACCOUNTING,
+    'site',
+  ),
   'CollectiveInvoiceController.preview': op(
     'invoice.collective.issue',
     ADMINS_ACCOUNTING,

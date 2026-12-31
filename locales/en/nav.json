@@ -125,7 +125,8 @@
     "transportDamages": "Transport damages",
     "vehicleOrders": "Vehicle orders",
     "recapitulativeStatement": "EC sales list",
-    "dunning": "Dunning"
+    "dunning": "Dunning",
+    "collectiveInvoices": "Collective invoices"
   },
   "navReportActions": {
     "age": "Open stock age report",

@@ -3,7 +3,7 @@ title: "Monthly Collective Invoice for Counter Sales"
 date: "2026-12-25"
 module: Finance
 status: accepted
-status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing) and slice 4 (preview, issue and PDF for one customer and month) implemented, flag off"
+status-note: "accepted for the Product Owner by Claude, 2026-12-25; tax points open (AUT-4493); slice 1 (flag, customer setting, permissions), slice 2 (handover with delivery note, list of unbilled deliveries), slice 3 (return before billing), slice 4 (preview, issue and PDF for one customer and month) and slice 5 (month-end screen for all customers of a company) implemented, flag off"
 linear-project: ""
 linear-milestone: ""
 tags: [feature-spec, finance, sales, invoice, parts]
@@ -159,6 +159,12 @@ A tab in "Abzurechnen", with customer, site, month, number of deliveries, net, g
 
 For an early invoice accounting opens the same screen for the current month. It then contains the deliveries up to today.
 
+Rules of the screen (AUT-4540):
+
+- It covers only the sites the user can access, and it is paged. Every page can be reached.
+- The value for returns is the net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is `CANCELLED` and is not shown.
+- A customer who is blocked for invoicing cannot be part of a run of several rows. The owner opens the row and issues it alone, with a reason.
+
 ### Invoice layout
 
 Lines are grouped under "Lieferschein LS-2026-000123 vom 03.12.2026". Each line shows part number, text, quantity, price, discount, net and VAT rate. Returned pieces are not shown; only the open quantity counts.
@@ -267,7 +273,7 @@ Each slice can be merged alone. The platform flag for this feature stays off unt
 
 - The credit limit warning at the handover and the rule "only auf Rechnung" come with slice 8. Handover works without them until then. A delivered order already counts in the used amount since slice 2.
 - The stock bookings of a handover carry the delivery number, not the invoice number. The gross profit report therefore finds the cost of a collective invoice over its delivery lines (`gross-profit.delivery-cost.ts`).
-- Before the flag goes on for a company: the list of unbilled deliveries loads all lines of all unbilled deliveries. Sum them in the database, or load them only when the tab is open.
+- The list of unbilled deliveries loads only when the tab is open, in pages of at most 50 groups (AUT-4540).
 - The feature is not switched on for a German company before slices 7 and 9 are done.
 - Slice 9 gets its own issue. AUT-4297 covers the workshop collective invoice and requires AUT-652.
 

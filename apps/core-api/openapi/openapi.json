@@ -8441,6 +8441,40 @@
         ]
       }
     },
+    "/api/sales/invoices/unbilled-deliveries": {
+      "get": {
+        "operationId": "SalesController_unbilledDeliveries",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnbilledDeliveriesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Handed over orders that wait for the collective invoice, of all authorized sites, by recipient, site and month (AUT-4540)",
+        "tags": [
+          "Sales"
+        ]
+      }
+    },
     "/api/sales/invoices/capped-count": {
       "get": {
         "operationId": "SalesController_cappedCount",
@@ -53232,6 +53266,59 @@
         ]
       }
     },
+    "/api/sales/collective-invoices/overview": {
+      "get": {
+        "operationId": "CollectiveInvoiceController_overview",
+        "parameters": [
+          {
+            "name": "legalEntityId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "month",
+            "required": true,
+            "in": "query",
+            "description": "Calendar month of the deliveries at the site.",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectiveInvoiceOverviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every collective invoice one company could issue for a month, for the authorized sites of the user, with every reason that stops it (AUT-4540)",
+        "tags": [
+          "CollectiveInvoice"
+        ]
+      }
+    },
     "/api/sales/collective-invoices/preview": {
       "get": {
         "operationId": "CollectiveInvoiceController_preview",
@@ -71058,6 +71145,49 @@
           "completed_at"
         ]
       },
+      "BillableOrdersResponseDto": {
+        "type": "object",
+        "properties": {
+          "sales_order_total": {
+            "type": "number",
+            "description": "Completed sales orders without an invoice."
+          },
+          "workshop_order_total": {
+            "type": "number",
+            "description": "Completed workshop orders without an invoice."
+          },
+          "total": {
+            "type": "number",
+            "description": "Sum of both order types."
+          },
+          "sales_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          },
+          "workshop_orders": {
+            "description": "Capped preview.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillableOrderDto"
+            }
+          },
+          "unbilled_delivery_total": {
+            "type": "number",
+            "description": "Number of unbilled deliveries."
+          }
+        },
+        "required": [
+          "sales_order_total",
+          "workshop_order_total",
+          "total",
+          "sales_orders",
+          "workshop_orders",
+          "unbilled_delivery_total"
+        ]
+      },
       "UnbilledDeliveryGroupDto": {
         "type": "object",
         "properties": {
@@ -71118,55 +71248,34 @@
           "month_finished"
         ]
       },
-      "BillableOrdersResponseDto": {
+      "UnbilledDeliveriesResponseDto": {
         "type": "object",
         "properties": {
-          "sales_order_total": {
-            "type": "number",
-            "description": "Completed sales orders without an invoice."
-          },
-          "workshop_order_total": {
-            "type": "number",
-            "description": "Completed workshop orders without an invoice."
-          },
-          "total": {
-            "type": "number",
-            "description": "Sum of both order types."
-          },
-          "sales_orders": {
-            "description": "Capped preview.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillableOrderDto"
-            }
-          },
-          "workshop_orders": {
-            "description": "Capped preview.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillableOrderDto"
-            }
-          },
-          "unbilled_deliveries": {
-            "description": "Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first.",
+          "groups": {
+            "description": "Of all authorized sites, oldest month first.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UnbilledDeliveryGroupDto"
             }
           },
-          "unbilled_delivery_total": {
+          "page": {
             "type": "number",
-            "description": "Number of unbilled deliveries."
+            "description": "The last page when a later one was asked for."
+          },
+          "page_count": {
+            "type": "number",
+            "description": "At least 1."
+          },
+          "group_count": {
+            "type": "number",
+            "description": "Groups of all pages."
           }
         },
         "required": [
-          "sales_order_total",
-          "workshop_order_total",
-          "total",
-          "sales_orders",
-          "workshop_orders",
-          "unbilled_deliveries",
-          "unbilled_delivery_total"
+          "groups",
+          "page",
+          "page_count",
+          "group_count"
         ]
       },
       "InvoiceAggregateGroupDto": {
@@ -133975,21 +134084,6 @@
           "reason"
         ]
       },
-      "CollectivePreviewNamedDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
       "CollectivePreviewVatDto": {
         "type": "object",
         "properties": {
@@ -134070,6 +134164,150 @@
         },
         "required": [
           "code"
+        ]
+      },
+      "CollectivePreviewNamedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "CollectiveOverviewRowDto": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string",
+            "description": "Send it back to issue exactly this invoice."
+          },
+          "delivery_count": {
+            "type": "number"
+          },
+          "line_count": {
+            "type": "number"
+          },
+          "total_net": {
+            "type": "string",
+            "example": "314.00"
+          },
+          "total_tax": {
+            "type": "string",
+            "example": "62.80"
+          },
+          "total_gross": {
+            "type": "string",
+            "example": "376.80"
+          },
+          "vat": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewVatDto"
+            }
+          },
+          "blocked_customers": {
+            "description": "Only an owner with a reason can issue then.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
+            }
+          },
+          "problems": {
+            "description": "Empty when the invoice can be issued.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectivePreviewProblemDto"
+            }
+          },
+          "recipient": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "site": {
+            "$ref": "#/components/schemas/CollectivePreviewNamedDto"
+          },
+          "part_number": {
+            "type": "number",
+            "description": "Place among the invoices of this recipient and site.",
+            "example": 1
+          },
+          "part_count": {
+            "type": "number",
+            "description": "More than 1 only above 250 deliveries or 1,000 lines of one recipient and site.",
+            "example": 1
+          },
+          "returned_net": {
+            "type": "string",
+            "description": "Net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is not part of the invoice and is not counted.",
+            "example": "72.00"
+          },
+          "month_finished": {
+            "type": "boolean",
+            "description": "The month is over at the site."
+          },
+          "vat_may_belong_to_old_month": {
+            "type": "boolean",
+            "description": "With an invoice of today the VAT may have to be reported for an earlier month."
+          }
+        },
+        "required": [
+          "fingerprint",
+          "delivery_count",
+          "line_count",
+          "total_net",
+          "total_tax",
+          "total_gross",
+          "vat",
+          "blocked_customers",
+          "problems",
+          "recipient",
+          "site",
+          "part_number",
+          "part_count",
+          "returned_net",
+          "month_finished",
+          "vat_may_belong_to_old_month"
+        ]
+      },
+      "CollectiveInvoiceOverviewDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "page": {
+            "type": "number",
+            "description": "The last page when a later one was asked for."
+          },
+          "page_count": {
+            "type": "number",
+            "description": "At least 1."
+          },
+          "group_count": {
+            "type": "number",
+            "description": "Groups of recipient and site of all pages."
+          },
+          "rows": {
+            "description": "One row per invoice, by recipient, site and part.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectiveOverviewRowDto"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "page",
+          "page_count",
+          "group_count",
+          "rows"
         ]
       },
       "CollectivePreviewLineDto": {

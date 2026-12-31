@@ -69,6 +69,7 @@ export const APP_ROUTE_PATHS = {
   legacyOpenItems: '/finance/legacy-open-items',
   receivables: '/finance/receivables',
   dunning: '/finance/dunning',
+  collectiveInvoices: '/finance/collective-invoices',
   revenue: '/finance/revenue',
   grossProfit: '/finance/gross-profit',
   paymentJournal: '/finance/payment-journal',

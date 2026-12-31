@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
-import { SalesOrderStatus, type Customer, type Prisma } from '@prisma/client';
+import { SalesOrderStatus, type Customer, Prisma } from '@prisma/client';
+import { monthRange } from '../delivery/delivery-groups.js';
 import {
   OPEN_DELIVERY_LINE_SELECT,
   openNetOf,
@@ -24,7 +25,7 @@ export interface CollectiveScope {
   month: string;
 }
 
-const SITE_SELECT = {
+export const SITE_SELECT = {
   id: true,
   name: true,
   timezone: true,
@@ -32,8 +33,10 @@ const SITE_SELECT = {
   legal_entity: { select: { country_iso: true } },
 } satisfies Prisma.SiteSelect;
 
-const DELIVERY_SELECT = {
+export const DELIVERY_SELECT = {
   id: true,
+  recipient_customer_id: true,
+  site_id: true,
   sales_order_id: true,
   delivery_number: true,
   delivery_date: true,
@@ -68,7 +71,11 @@ const DELIVERY_SELECT = {
   },
 } satisfies Prisma.SalesDeliverySelect;
 
-type StoredDelivery = Prisma.SalesDeliveryGetPayload<{
+export type CollectiveSite = Prisma.SiteGetPayload<{
+  select: typeof SITE_SELECT;
+}>;
+
+export type StoredDelivery = Prisma.SalesDeliveryGetPayload<{
   select: typeof DELIVERY_SELECT;
 }>;
 
@@ -79,6 +86,8 @@ export type OpenDeliveryLine = StoredDelivery['lines'][number] & {
 
 export type OpenDelivery = Omit<StoredDelivery, 'lines'> & {
   lines: OpenDeliveryLine[];
+  /** Net of what came back, also of the lines that are left out. */
+  returnedNet: Prisma.Decimal;
 };
 
 /** The deliveries of one invoice. */
@@ -89,19 +98,17 @@ export interface CollectivePart {
 
 export interface CollectiveSource {
   scope: CollectiveScope;
-  site: Prisma.SiteGetPayload<{ select: typeof SITE_SELECT }>;
+  site: CollectiveSite;
   /** Read once; every check and the snapshot use this row. */
   recipient: Customer;
   parts: CollectivePart[];
 }
 
-/** First day of the month and of the next one, as a date column stores them. */
-function monthRange(month: string): { gte: Date; lt: Date } {
-  const gte = new Date(`${month}-01T00:00:00.000Z`);
-  const lt = new Date(gte);
-  lt.setUTCMonth(lt.getUTCMonth() + 1);
-  return { gte, lt };
-}
+const returnedNetOf = (lines: StoredDelivery['lines']): Prisma.Decimal =>
+  lines.reduce(
+    (sum, line) => sum.add(line.net_amount).sub(openNetOf(line)),
+    new Prisma.Decimal(0),
+  );
 
 /** Only what is still open; a line is always billed with its whole open quantity. */
 export function openDeliveriesOf(
@@ -110,6 +117,7 @@ export function openDeliveriesOf(
   return deliveries
     .map((delivery) => ({
       ...delivery,
+      returnedNet: returnedNetOf(delivery.lines),
       lines: delivery.lines
         .map((line) => ({
           ...line,
@@ -142,6 +150,24 @@ export function splitDeliveries<T extends { lines: readonly unknown[] }>(
     }
   }
   return parts;
+}
+
+/** The invoices of one scope. The deliveries must be ordered by date and number, or the fingerprint differs. */
+export function toCollectiveSource(
+  scope: CollectiveScope,
+  site: CollectiveSite,
+  recipient: Customer,
+  deliveries: readonly StoredDelivery[],
+): CollectiveSource {
+  return {
+    scope,
+    site,
+    recipient,
+    parts: splitDeliveries(openDeliveriesOf(deliveries)).map((part) => ({
+      fingerprint: collectiveFingerprint(scope, recipient, part),
+      deliveries: part,
+    })),
+  };
 }
 
 /**
@@ -182,15 +208,7 @@ export async function loadCollectiveSource(
     orderBy: [{ delivery_date: 'asc' }, { delivery_number: 'asc' }],
     select: DELIVERY_SELECT,
   });
-  return {
-    scope,
-    site,
-    recipient,
-    parts: splitDeliveries(openDeliveriesOf(deliveries)).map((part) => ({
-      fingerprint: collectiveFingerprint(scope, recipient, part),
-      deliveries: part,
-    })),
-  };
+  return toCollectiveSource(scope, site, recipient, deliveries);
 }
 
 /** The part the user saw, or 409 when it is not the same any more. */

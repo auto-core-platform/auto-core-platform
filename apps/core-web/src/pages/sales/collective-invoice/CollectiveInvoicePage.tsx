@@ -17,7 +17,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { InfoHint } from '@/components/ui/info-hint'
 import { invoiceCollectiveIssueAction } from '@/features/actions/invoice-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
@@ -28,6 +27,7 @@ import { formatIsoMonth } from '@/lib/format/display'
 import { issueReasonOf } from './collective-invoice-reason'
 import { CollectiveInvoiceConfirmDialog } from './CollectiveInvoiceConfirmDialog'
 import { CollectiveInvoicePart, usePartAmounts } from './CollectiveInvoicePart'
+import { OldMonthNotice } from './OldMonthNotice'
 import { useCollectiveInvoiceIssue, type CollectiveInvoiceIssue } from './use-collective-invoice-issue'
 
 const DELIVERED_LIST = `${APP_ROUTE_PATHS.salesInvoices}?view=delivered`
@@ -42,6 +42,16 @@ function useSelection(): CollectiveInvoiceSelection | null {
     () => (recipientCustomerId && siteId && month ? { recipientCustomerId, siteId, month } : null),
     [recipientCustomerId, siteId, month],
   )
+}
+
+/** Back to the list the user came from: the overview names its company in the link. */
+function useBack(): { to: string; label: string } {
+  const { t } = useTranslation('sales')
+  const [params] = useSearchParams()
+  const company = params.get('company')
+  if (!company) return { to: DELIVERED_LIST, label: t('invoices.collective.back') }
+  const overview = new URLSearchParams({ company, month: params.get('month') ?? '' })
+  return { to: `${APP_ROUTE_PATHS.collectiveInvoices}?${overview}`, label: t('invoices.collective.backToMonth') }
 }
 
 /** The button of one part, or of the request that waits for its answer. */
@@ -84,16 +94,6 @@ function useIssueInPalette(issue: CollectiveInvoiceIssue, openNext: (() => void)
   const record = useMemo(() => ({ issuable }), [issuable])
   const definitions = useMemo(() => [invoiceCollectiveIssueAction(t)], [t])
   usePublishPageActions(definitions, record, context, access)
-}
-
-function OldMonthNotice() {
-  const { t } = useTranslation('sales')
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2">
-      {t('invoices.collective.oldMonth.text')}
-      <InfoHint label={t('invoices.collective.oldMonth.hintLabel')}>{t('invoices.collective.oldMonth.effect')}</InfoHint>
-    </span>
-  )
 }
 
 function useNotices(preview: CollectiveInvoicePreview, issue: CollectiveInvoiceIssue): DocumentNotice[] {
@@ -207,7 +207,7 @@ export default function CollectiveInvoicePage() {
   const { t } = useTranslation('sales')
   const selection = useSelection()
   const query = useCollectiveInvoicePreview(selection)
-  const back = { to: DELIVERED_LIST, label: t('invoices.collective.back') }
+  const back = useBack()
   usePageBreadcrumbs({ listPath: APP_ROUTE_PATHS.salesInvoices, currentLabel: t('invoices.collective.title') })
 
   return (

@@ -170,10 +170,10 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
     });
 
   const unbilledOf = async (customerId: string) => {
-    const res = await http('get', '/sales/invoices/billable-orders').expect(
+    const res = await http('get', '/sales/invoices/unbilled-deliveries').expect(
       200,
     );
-    return (res.body.unbilled_deliveries as UnbilledRow[]).filter(
+    return (res.body.groups as UnbilledRow[]).filter(
       (row) => row.recipient_customer_id === customerId,
     );
   };

@@ -125,7 +125,8 @@
     "transportDamages": "Transportschäden",
     "vehicleOrders": "Fahrzeugbestellungen",
     "recapitulativeStatement": "Zusammenfassende Meldung",
-    "dunning": "Mahnwesen"
+    "dunning": "Mahnwesen",
+    "collectiveInvoices": "Sammelrechnungen"
   },
   "navReportActions": {
     "age": "Standzeit-Bericht öffnen",

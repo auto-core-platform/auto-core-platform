@@ -26,3 +26,7 @@ export function issueReasonOf(
   if (problem) return isKnownProblem(problem.code) ? PROBLEM_REASON[problem.code] : 'other'
   return blocked.length > 0 && !isOwner ? 'blockedOwnerOnly' : null
 }
+
+/** Whether a row can be issued together with others. A blocked customer never: the owner gives the reason on its own page. */
+export const isTickable = (row: Pick<CollectivePreviewPart, 'problems' | 'blocked_customers'>) =>
+  issueReasonOf(row, { isOwner: false, isUnclear: false }) === null

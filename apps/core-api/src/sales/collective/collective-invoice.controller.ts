@@ -14,7 +14,12 @@ import {
   ApiOperation,
 } from '@nestjs/swagger';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
+import { CollectiveInvoiceOverviewService } from './collective-invoice-overview.service.js';
 import { CollectiveInvoiceService } from './collective-invoice.service.js';
+import {
+  CollectiveInvoiceOverviewDto,
+  CollectiveInvoiceOverviewQueryDto,
+} from './dto/collective-invoice-overview.dto.js';
 import { CollectiveInvoicePreviewDto } from './dto/collective-invoice-preview.dto.js';
 import {
   CollectiveInvoicePreviewQueryDto,
@@ -25,7 +30,22 @@ import { IssuedCollectiveInvoiceDto } from './dto/issued-collective-invoice.dto.
 @Controller('sales/collective-invoices')
 @UseGuards(PermissionGuard)
 export class CollectiveInvoiceController {
-  constructor(private readonly invoices: CollectiveInvoiceService) {}
+  constructor(
+    private readonly invoices: CollectiveInvoiceService,
+    private readonly overviews: CollectiveInvoiceOverviewService,
+  ) {}
+
+  @Get('overview')
+  @ApiOperation({
+    summary:
+      'Every collective invoice one company could issue for a month, for the authorized sites of the user, with every reason that stops it (AUT-4540)',
+  })
+  @ApiOkResponse({ type: CollectiveInvoiceOverviewDto })
+  overview(
+    @Query() query: CollectiveInvoiceOverviewQueryDto,
+  ): Promise<CollectiveInvoiceOverviewDto> {
+    return this.overviews.overview(query);
+  }
 
   @Get('preview')
   @ApiOperation({

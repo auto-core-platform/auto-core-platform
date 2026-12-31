@@ -78,6 +78,7 @@ function useSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
       dunningEnabled: Boolean(session.dunningEnabled),
+      counterCollectiveBillingEnabled: Boolean(session.counterCollectiveBillingEnabled),
       onlineBookingEnabled: Boolean(session.onlineBookingEnabled),
     },
     activeSiteId,

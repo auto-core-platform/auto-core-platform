@@ -49,6 +49,8 @@ export const lineRow = (overrides: object = {}) => ({
 
 export const deliveryRow = (overrides: object = {}) => ({
   id: 'delivery-1',
+  recipient_customer_id: 'customer-1',
+  site_id: 'site-1',
   sales_order_id: 'order-1',
   delivery_number: 'LS-2026-000001',
   delivery_date: new Date('2026-11-03T00:00:00.000Z'),
@@ -58,6 +60,17 @@ export const deliveryRow = (overrides: object = {}) => ({
   lines: [lineRow()],
   ...overrides,
 });
+
+export const siteRow = (overrides: object = {}) => ({
+  id: 'site-1',
+  name: 'Wien',
+  timezone: 'Europe/Vienna',
+  legal_entity_id: 'entity-1',
+  legal_entity: { country_iso: 'AT' },
+  ...overrides,
+});
+
+const reads = <T>(value: T) => jest.fn(async (_args: unknown) => value);
 
 /** The three reads of the source. */
 export function sourceDb(
@@ -69,18 +82,50 @@ export function sourceDb(
 ) {
   const { recipient = recipientRow(), country = 'AT' } = options;
   const { deliveries = [deliveryRow()] } = options;
-  const reads = <T>(value: T) => jest.fn(async (_args: unknown) => value);
   return {
     site: {
-      findFirst: reads({
-        id: 'site-1',
-        name: 'Wien',
-        timezone: 'Europe/Vienna',
-        legal_entity_id: 'entity-1',
-        legal_entity: { country_iso: country },
-      }),
+      findFirst: reads(siteRow({ legal_entity: { country_iso: country } })),
     },
     customer: { findFirst: reads(recipient) },
     salesDelivery: { findMany: reads(deliveries) },
+  };
+}
+
+type GroupKey = { recipient_customer_id: string; site_id: string };
+
+const sameGroup = (left: GroupKey, right: GroupKey) =>
+  left.recipient_customer_id === right.recipient_customer_id &&
+  left.site_id === right.site_id;
+
+/** One row per recipient and site, as the database counts them. */
+function countedGroups(deliveries: readonly GroupKey[]) {
+  const groups: (GroupKey & { _count: { _all: number } })[] = [];
+  for (const { recipient_customer_id, site_id } of deliveries) {
+    const key = { recipient_customer_id, site_id };
+    const group = groups.find((row) => sameGroup(row, key));
+    if (group) group._count._all += 1;
+    else groups.push({ ...key, _count: { _all: 1 } });
+  }
+  return groups;
+}
+
+/** The reads of the overview; the deliveries are filtered by the groups of the page. */
+export function overviewDb(options: {
+  recipients: object[];
+  deliveries: ReturnType<typeof deliveryRow>[];
+  sites?: object[];
+}) {
+  const { recipients, deliveries, sites = [siteRow()] } = options;
+  return {
+    site: { findMany: reads(sites) },
+    customer: { findMany: reads(recipients) },
+    salesDelivery: {
+      groupBy: reads(countedGroups(deliveries)),
+      findMany: jest.fn(async ({ where }: { where: { OR: GroupKey[] } }) =>
+        deliveries.filter((row) =>
+          where.OR.some((group) => sameGroup(row, group)),
+        ),
+      ),
+    },
   };
 }

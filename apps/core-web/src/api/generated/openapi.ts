@@ -2852,6 +2852,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/invoices/unbilled-deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handed over orders that wait for the collective invoice, of all authorized sites, by recipient, site and month (AUT-4540) */
+        get: operations["SalesController_unbilledDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/invoices/capped-count": {
         parameters: {
             query?: never;
@@ -17524,6 +17541,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales/collective-invoices/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every collective invoice one company could issue for a month, for the authorized sites of the user, with every reason that stops it (AUT-4540) */
+        get: operations["CollectiveInvoiceController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sales/collective-invoices/preview": {
         parameters: {
             query?: never;
@@ -23170,6 +23204,20 @@ export interface components {
             /** Format: date-time */
             completed_at: string;
         };
+        BillableOrdersResponseDto: {
+            /** @description Completed sales orders without an invoice. */
+            sales_order_total: number;
+            /** @description Completed workshop orders without an invoice. */
+            workshop_order_total: number;
+            /** @description Sum of both order types. */
+            total: number;
+            /** @description Capped preview. */
+            sales_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Capped preview. */
+            workshop_orders: components["schemas"]["BillableOrderDto"][];
+            /** @description Number of unbilled deliveries. */
+            unbilled_delivery_total: number;
+        };
         UnbilledDeliveryGroupDto: {
             recipient_customer_id: string;
             customer_name: string;
@@ -23198,21 +23246,15 @@ export interface components {
             /** @description The month is over at the site. */
             month_finished: boolean;
         };
-        BillableOrdersResponseDto: {
-            /** @description Completed sales orders without an invoice. */
-            sales_order_total: number;
-            /** @description Completed workshop orders without an invoice. */
-            workshop_order_total: number;
-            /** @description Sum of both order types. */
-            total: number;
-            /** @description Capped preview. */
-            sales_orders: components["schemas"]["BillableOrderDto"][];
-            /** @description Capped preview. */
-            workshop_orders: components["schemas"]["BillableOrderDto"][];
-            /** @description Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first. */
-            unbilled_deliveries: components["schemas"]["UnbilledDeliveryGroupDto"][];
-            /** @description Number of unbilled deliveries. */
-            unbilled_delivery_total: number;
+        UnbilledDeliveriesResponseDto: {
+            /** @description Of all authorized sites, oldest month first. */
+            groups: components["schemas"]["UnbilledDeliveryGroupDto"][];
+            /** @description The last page when a later one was asked for. */
+            page: number;
+            /** @description At least 1. */
+            page_count: number;
+            /** @description Groups of all pages. */
+            group_count: number;
         };
         InvoiceAggregateGroupDto: {
             count: number;
@@ -42318,10 +42360,6 @@ export interface components {
              */
             location_id?: string;
         };
-        CollectivePreviewNamedDto: {
-            id: string;
-            name: string;
-        };
         CollectivePreviewVatDto: {
             /** @example 20.00 */
             rate: string;
@@ -42358,6 +42396,60 @@ export interface components {
             line_number?: string;
             /** @example 20.00 */
             tax_rate?: string;
+        };
+        CollectivePreviewNamedDto: {
+            id: string;
+            name: string;
+        };
+        CollectiveOverviewRowDto: {
+            /** @description Send it back to issue exactly this invoice. */
+            fingerprint: string;
+            delivery_count: number;
+            line_count: number;
+            /** @example 314.00 */
+            total_net: string;
+            /** @example 62.80 */
+            total_tax: string;
+            /** @example 376.80 */
+            total_gross: string;
+            vat: components["schemas"]["CollectivePreviewVatDto"][];
+            /** @description Only an owner with a reason can issue then. */
+            blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description Empty when the invoice can be issued. */
+            problems: components["schemas"]["CollectivePreviewProblemDto"][];
+            recipient: components["schemas"]["CollectivePreviewNamedDto"];
+            site: components["schemas"]["CollectivePreviewNamedDto"];
+            /**
+             * @description Place among the invoices of this recipient and site.
+             * @example 1
+             */
+            part_number: number;
+            /**
+             * @description More than 1 only above 250 deliveries or 1,000 lines of one recipient and site.
+             * @example 1
+             */
+            part_count: number;
+            /**
+             * @description Net of the goods that came back from the deliveries of this invoice. A delivery that came back completely is not part of the invoice and is not counted.
+             * @example 72.00
+             */
+            returned_net: string;
+            /** @description The month is over at the site. */
+            month_finished: boolean;
+            /** @description With an invoice of today the VAT may have to be reported for an earlier month. */
+            vat_may_belong_to_old_month: boolean;
+        };
+        CollectiveInvoiceOverviewDto: {
+            /** @example 2026-12 */
+            month: string;
+            /** @description The last page when a later one was asked for. */
+            page: number;
+            /** @description At least 1. */
+            page_count: number;
+            /** @description Groups of recipient and site of all pages. */
+            group_count: number;
+            /** @description One row per invoice, by recipient, site and part. */
+            rows: components["schemas"]["CollectiveOverviewRowDto"][];
         };
         CollectivePreviewLineDto: {
             /** @description Id of the delivery line. */
@@ -49352,6 +49444,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BillableOrdersResponseDto"];
+                };
+            };
+        };
+    };
+    SalesController_unbilledDeliveries: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnbilledDeliveriesResponseDto"];
                 };
             };
         };
@@ -75699,6 +75812,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LocationResponseDto"][];
+                };
+            };
+        };
+    };
+    CollectiveInvoiceController_overview: {
+        parameters: {
+            query: {
+                legalEntityId: string;
+                /** @description Calendar month of the deliveries at the site. */
+                month: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectiveInvoiceOverviewDto"];
                 };
             };
         };

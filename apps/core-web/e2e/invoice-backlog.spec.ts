@@ -5,7 +5,7 @@ import { draftTitlePattern } from './utils/invoice-draft';
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' };
 import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks';
 import { mockCursorList } from './utils/cursor-list-mock';
-import { COLLECTIVE_INVOICE, COLLECTIVE_INVOICE_PREVIEW } from './utils/collective-invoice-mock';
+import { COLLECTIVE_INVOICE, COLLECTIVE_INVOICE_OVERVIEW, COLLECTIVE_INVOICE_PREVIEW, COLLECTIVE_INVOICE_SITES } from './utils/collective-invoice-mock';
 
 /** AUT-1594: "Abzurechnen (n)" above the invoice list. Demo data only, every API response is mocked. */
 const copy = DE_SALES.invoices.list.backlog;
@@ -32,12 +32,22 @@ function watchForErrors(page: Page) {
   return problems;
 }
 
-async function openList(page: Page, body: object | null, status = 200) {
+const unbilledRow = {
+  recipient_customer_id: 'cust-1', customer_name: 'Muster GmbH', site_id: 'site-1', site_name: 'Wien', month: '2026-02', delivery_count: 3,
+  net: '150.00', gross: '180.00', oldest_delivery_date: '2026-02-05', age_days: 28, month_finished: true,
+};
+
+/** The rows of the tab "Geliefert, nicht abgerechnet" (AUT-4540). */
+async function mockUnbilledDeliveries(page: Page, groups: object[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/unbilled-deliveries'), (route) =>
+    route.fulfill({ json: { groups, page: 1, page_count: 1, group_count: groups.length } }),
+  );
+}
+
+async function openList(page: Page, body: object | null, status = 200, sites: object[] = []) {
   // Background shell calls have no backend in this spec.
-  for (const path of ['/api/me/sites', '/api/saved-views']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
+  for (const [path, rows] of [['/api/me/sites', sites], ['/api/saved-views', []]] as const) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill({ json: rows }));
   }
   await mockCursorList(page, { path: '/api/sales/invoices', rows: [], unpaged: 'array' });
   await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices/billable-orders'), async (route) => {
@@ -74,15 +84,8 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
   test('WHEN deliveries wait for the collective invoice THEN their tab leads to the preview and the invoice is issued there (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     const problems = watchForErrors(page);
-    const row = {
-      recipient_customer_id: 'cust-1', customer_name: 'Muster GmbH', site_id: 'site-1', site_name: 'Wien', month: '2026-02', delivery_count: 3,
-      net: '150.00', gross: '180.00', oldest_delivery_date: '2026-02-05', age_days: 28, month_finished: true,
-    };
-    await openList(page, {
-      ...backlog,
-      unbilled_delivery_total: 4,
-      unbilled_deliveries: [row, { ...row, month: '2026-03', delivery_count: 1, age_days: 1, month_finished: false }],
-    });
+    await mockUnbilledDeliveries(page, [unbilledRow, { ...unbilledRow, month: '2026-03', delivery_count: 1, age_days: 1, month_finished: false }]);
+    await openList(page, { ...backlog, unbilled_delivery_total: 4 });
     await page.getByTestId('invoice-tab-delivered').click();
 
     const panel = page.getByTestId('unbilled-deliveries');
@@ -127,6 +130,49 @@ test.describe('Invoice backlog "Abzurechnen" (AUT-1594)', () => {
     await expect(page.getByText('LS-2026-000002')).toBeVisible();
     await expect.poll(fitsTheScreen).toBe(true);
     await testInfo.attach('collective-invoice-issued-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('WHEN the month ends THEN the tab leads to all collective invoices, and the ticked one is issued there (375px)', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.clock.setFixedTime(new Date('2026-03-02T09:00:00.000Z'));
+    const problems = watchForErrors(page);
+    const requests: string[] = [];
+    let overview = COLLECTIVE_INVOICE_OVERVIEW;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/collective-invoices/overview'), async (route) => {
+      requests.push(new URL(route.request().url()).search);
+      await route.fulfill({ json: overview });
+    });
+    const issued: unknown[] = [];
+    await page.route(/\/api\/sales\/collective-invoices$/, async (route) => {
+      issued.push(route.request().postDataJSON());
+      overview = { ...COLLECTIVE_INVOICE_OVERVIEW, group_count: 1, rows: COLLECTIVE_INVOICE_OVERVIEW.rows.slice(1) };
+      await route.fulfill({ status: 201, json: { id: COLLECTIVE_INVOICE.id, invoice_number: COLLECTIVE_INVOICE.invoice_number } });
+    });
+    await mockUnbilledDeliveries(page, [unbilledRow]);
+    await openList(page, { ...backlog, unbilled_delivery_total: 3 }, 200, COLLECTIVE_INVOICE_SITES);
+
+    const collective = DE_SALES.invoices.collective;
+    await page.getByTestId('invoice-tab-delivered').click();
+    await page.getByRole('link', { name: collective.overview.openAll }).click();
+    await expect(page.getByRole('heading', { level: 1, name: collective.overview.title })).toBeVisible();
+    const rows = page.getByTestId('collective-overview-row');
+    await expect(rows).toHaveCount(2);
+    expect(requests[0]).toBe('?legalEntityId=le-1&month=2026-02&page=1');
+    await expect(rows.nth(1).getByRole('checkbox')).toBeDisabled();
+    await testInfo.attach('collective-invoices-page-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
+    await rows.first().getByRole('checkbox').click();
+    await page.getByRole('button', { name: collective.overview.issueSelected.replace('{{count}}', '1'), exact: true }).click();
+    const confirm = page.getByRole('alertdialog', { name: collective.overview.confirmTitle });
+    await expect(confirm).toContainText('180,00');
+    await testInfo.attach('collective-invoices-confirm-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    await confirm.getByRole('button', { name: collective.confirm.submit, exact: true }).click();
+
+    await expect(rows).toHaveCount(1);
+    await expect(page.getByRole('link', { name: COLLECTIVE_INVOICE.invoice_number })).toBeVisible();
+    expect(issued).toEqual([{ recipientCustomerId: 'cust-1', siteId: 'site-1', month: '2026-02', fingerprint: COLLECTIVE_INVOICE_OVERVIEW.rows[0]!.fingerprint }]);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(problems).toEqual([]);
+    await testInfo.attach('collective-invoices-month-de-375', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' });
   });
 
   test('WHEN Rechnung erstellen is clicked on a sales order THEN the invoice draft opens', async ({ page }, testInfo) => {

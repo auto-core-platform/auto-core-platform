@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
-import type { UnbilledDeliveries } from '@/api/invoice-backlog'
+import { useUnbilledDeliveries, type UnbilledDeliveries } from '@/api/invoice-backlog'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatIsoMonth } from '@/lib/format/display'
 import { formatCurrency } from '@/lib/utils'
+import { PageSwitch } from '@/pages/sales/PageSwitch'
 
 function CollectiveInvoiceLink({ row }: { row: UnbilledDeliveries }) {
   const { t } = useTranslation('sales')
@@ -45,16 +48,59 @@ function DeliveriesRow({ row }: { row: UnbilledDeliveries }) {
   )
 }
 
-/** "Geliefert, nicht abgerechnet (n)": deliveries that wait for the collective invoice (AUT-4530). */
-export function UnbilledDeliveriesPanel({ rows }: { rows: readonly UnbilledDeliveries[] }) {
+/** The page with the collective invoices of all customers of a month (AUT-4540). */
+function AllCollectiveInvoicesLink() {
+  const { t } = useTranslation('sales')
+  if (!can(useAccess(), 'invoice.collective.issue')) return null
+  return (
+    <Button variant="outline" size="sm" className="max-sm:min-h-11" asChild>
+      <Link to={APP_ROUTE_PATHS.collectiveInvoices}>{t('invoices.collective.overview.openAll')}</Link>
+    </Button>
+  )
+}
+
+function LoadFailed({ reloading, onReload }: { reloading: boolean; onReload: () => void }) {
   const { t } = useTranslation('sales')
   return (
-    <section aria-label={t('invoices.list.delivered.regionLabel')} className="rounded-lg border bg-card p-4" data-testid="unbilled-deliveries">
-      <ul className="divide-y">
-        {rows.map((row) => (
-          <DeliveriesRow key={`${row.recipient_customer_id}-${row.site_id}-${row.month}`} row={row} />
-        ))}
-      </ul>
+    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+      <span>{t('invoices.list.backlog.loadFailed')}</span>
+      <Button type="button" variant="outline" className="min-h-11" data-action-exempt="ui-state" disabled={reloading} onClick={onReload}>
+        {t('invoices.list.backlog.retry')}
+      </Button>
+    </div>
+  )
+}
+
+function LoadingRows() {
+  const { t } = useTranslation('common')
+  return (
+    <div role="status">
+      <span className="sr-only">{t('shell.loading')}</span>
+      <Skeleton className="h-24 w-full" />
+    </div>
+  )
+}
+
+/** "Geliefert, nicht abgerechnet (n)": deliveries that wait for the collective invoice (AUT-4530). Loads its rows itself, so mount it only while its tab is open. */
+export function UnbilledDeliveriesPanel() {
+  const { t } = useTranslation('sales')
+  const [page, setPage] = useState(1)
+  const { data, isError, isPending, isFetching, refetch } = useUnbilledDeliveries(page)
+  return (
+    <section aria-label={t('invoices.list.delivered.regionLabel')} className="space-y-2 rounded-lg border bg-card p-4" data-testid="unbilled-deliveries">
+      <AllCollectiveInvoicesLink />
+      {isError ? <LoadFailed reloading={isFetching} onReload={() => void refetch()} /> : null}
+      {isPending ? <LoadingRows /> : null}
+      {data ? (
+        <>
+          <ul className="divide-y">
+            {data.groups.map((row) => (
+              <DeliveriesRow key={`${row.recipient_customer_id}-${row.site_id}-${row.month}`} row={row} />
+            ))}
+          </ul>
+          <PageSwitch page={data.page} pageCount={data.page_count} onPage={setPage} />
+        </>
+      ) : null}
     </section>
   )
 }

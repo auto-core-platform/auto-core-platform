@@ -71,6 +71,7 @@ const NOT_A_RECORD_PAGE = [
   'pages/reports/WorkshopKpiReportsPage.tsx',
   'pages/sales-orders/SalesOrderList.tsx',
   'pages/sales/InvoiceListPage.tsx',
+  'pages/sales/collective-invoice/CollectiveInvoiceOverviewPage.tsx',
   'pages/settings-page-content.tsx',
   'pages/stock-transfers/StockTransferList.tsx',
   'pages/supplier-returns/SupplierReturnList.tsx',

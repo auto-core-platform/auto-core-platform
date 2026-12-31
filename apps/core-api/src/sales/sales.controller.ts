@@ -34,7 +34,11 @@ import { InvoiceListService } from './invoice-list.service.js';
 import { parseListPage } from '../common/list-cursor/index.js';
 import { resolveInvoiceCursorLimit } from './invoice-list-cursor.js';
 import { InvoiceBacklogService } from './invoice-backlog.service.js';
-import { BillableOrdersResponseDto } from './dto/billable-orders-response.dto.js';
+import {
+  BillableOrdersResponseDto,
+  UnbilledDeliveriesResponseDto,
+} from './dto/billable-orders-response.dto.js';
+import { UnbilledDeliveriesQueryDto } from './dto/unbilled-deliveries-query.dto.js';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
@@ -92,6 +96,16 @@ export class SalesController {
   @ApiOkResponse({ type: BillableOrdersResponseDto })
   billableOrders() {
     return this.invoiceBacklog.findBillableOrders();
+  }
+
+  @Get('invoices/unbilled-deliveries')
+  @ApiOperation({
+    summary:
+      'Handed over orders that wait for the collective invoice, of all authorized sites, by recipient, site and month (AUT-4540)',
+  })
+  @ApiOkResponse({ type: UnbilledDeliveriesResponseDto })
+  unbilledDeliveries(@Query() query: UnbilledDeliveriesQueryDto) {
+    return this.invoiceBacklog.findUnbilledDeliveries(query.page);
   }
 
   @Get('invoices/capped-count')
