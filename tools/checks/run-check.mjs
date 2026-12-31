@@ -53,9 +53,18 @@ function passSignals(child) {
   }
 }
 
-async function measure(command, env) {
+/** Keeps the output of a check that runs next to others and prints it in one piece at the end. */
+function collectOutput(child) {
+  const chunks = []
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => chunks.push(chunk))
+  return () => process.stdout.write(Buffer.concat(chunks))
+}
+
+async function measure(command, { env, buffered }) {
   const startedAt = Date.now()
-  const child = spawn(process.execPath, command.args, { cwd: command.cwd, env, stdio: 'inherit' })
+  const stdio = buffered ? ['ignore', 'pipe', 'pipe'] : 'inherit'
+  const child = spawn(process.execPath, command.args, { cwd: command.cwd, env, stdio })
+  const printOutput = buffered ? collectOutput(child) : () => {}
   const stopSignals = passSignals(child)
   const stopWatching = watchPeakMemory(child.pid)
   let interrupted = false
@@ -63,16 +72,17 @@ async function measure(command, env) {
   const exitCode = await waitForExit(child).finally(() => {
     interrupted = stopSignals()
     peakMemoryMb = stopWatching()
+    printOutput()
   })
   return { exitCode, interrupted, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
 }
 
-export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE } = {}) {
+export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false } = {}) {
   const queuedAt = Date.now()
   const release = await reserveUnlessCi(command, env)
   try {
     const waitedMs = Date.now() - queuedAt
-    const metrics = { name: command.name, waitedMs, ...(await measure(command, env)) }
+    const metrics = { name: command.name, waitedMs, ...(await measure(command, { env, buffered })) }
     recordMetrics(metrics, metricsFile)
     return metrics
   } finally {

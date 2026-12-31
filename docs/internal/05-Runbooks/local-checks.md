@@ -8,6 +8,18 @@ npm run check -- api-lint src/health.controller.ts           # paths are relativ
 npm run check -- api-test src/health.controller.spec.ts
 ```
 
+## Lint
+
+| Command (root) | Files | Checks |
+|---|---|---|
+| `npm run lint:fast` | changed against `origin/main`, also uncommitted | formatting, ESLint rules without type information (raw SQL, SystemPrisma, `$transaction`, unused code), frontend ESLint |
+| `npm run lint:changed` | the same | `lint:fast`, then the type-aware backend rules |
+| `npm run lint` | all | the full check that CI runs |
+
+- `apps/core-api/eslint.fast.config.mjs` is derived from `eslint.config.mjs`, so a new rule is in both. `scripts/eslint-fast-config.spec.ts` fails if a rule without type information is missing in the fast one.
+- The fast check keeps a cache. The type-aware one has none, here and in CI: a changed type in one file can cause an error in an unchanged one.
+- Formatting is no longer an ESLint rule. CI checks it with `npm run format:check` in the job "Backend Typecheck, Build and Guards". The files are the same as before: `apps/core-api/src` without specs.
+
 ## How memory is shared
 
 - Each check has an expected peak in `tools/checks/check-catalog.mjs` and reserves it in `<temp folder>/acp-heavy-checks` before it starts. The folder is the same for all worktrees and agents on the computer.
