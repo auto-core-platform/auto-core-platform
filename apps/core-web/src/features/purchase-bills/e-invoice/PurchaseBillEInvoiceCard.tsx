@@ -2,13 +2,18 @@ import { useTranslation } from 'react-i18next'
 import { useSupplierEInvoice } from '@/api/supplier-e-invoices'
 import type { PurchaseInvoice } from '@/api/types'
 import { formatCurrency } from '@/lib/format'
-import { EInvoiceDownloads } from './EInvoiceDownloads'
+import { BillEInvoiceDownloads } from './EInvoiceDownloads'
 import { EInvoicePaymentNotice } from './EInvoiceWarnings'
 
 type Props = {
   invoice: Pick<
     PurchaseInvoice,
-    'id' | 'total_amount' | 'supplier_e_invoice_receipt_id' | 'e_invoice' | 'total_difference_reason'
+    | 'id'
+    | 'vendor_invoice_number'
+    | 'total_amount'
+    | 'supplier_e_invoice_receipt_id'
+    | 'e_invoice'
+    | 'total_difference_reason'
   >
   /** Lines without an order decision; the form counts what is on screen. */
   openLines: number
@@ -55,7 +60,9 @@ export function PurchaseBillEInvoiceCard({ invoice, openLines, ourTotal }: Props
         ))}
       </dl>
       <EInvoicePaymentNotice invoice={invoice} />
-      {receipt && <EInvoiceDownloads receipt={receipt} />}
+      {receipt && (
+        <BillEInvoiceDownloads billId={invoice.id} billNumber={invoice.vendor_invoice_number} receipt={receipt} />
+      )}
     </section>
   )
 }

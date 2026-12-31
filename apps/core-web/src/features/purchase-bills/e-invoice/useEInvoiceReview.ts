@@ -44,13 +44,18 @@ export function useEInvoiceReview(id: string) {
     if (billVendorId && billVendorId !== vendorId) setChosenVendorId(billVendorId)
   }, [billVendorId, vendorId])
 
-  const blockedReason = (): string | null => {
+  const findBlockedReason = (): string | null => {
     if (step !== 'draft' && step !== 'attach') return null
     if (!vendorId) return t('purchaseBills.eInvoice.blocked.vendor')
     if (query.isPlaceholderData) return t('purchaseBills.eInvoice.blocked.checking')
     const isOpen = confirmations.some((code) => !confirmed.includes(code))
     return isOpen ? t('purchaseBills.eInvoice.blocked.confirm') : null
   }
+
+  const blockedReason = findBlockedReason()
+  const isPending = createDraft.isPending || attach.isPending || recheck.isPending
+  // The request carries every required confirmation, so it must never start before all are ticked.
+  const canSend = blockedReason === null && !isPending
 
   /** Opens the bill afterwards. A refused step reads the file again: someone else may have been faster. */
   const openBillAfter = async (
@@ -82,10 +87,10 @@ export function useEInvoiceReview(id: string) {
     confirmed,
     setConfirmation: (code: SupplierEInvoiceConfirmCode, checked: boolean) =>
       setConfirmed((current) => (checked ? [...current, code] : current.filter((entry) => entry !== code))),
-    blockedReason: blockedReason(),
-    isPending: createDraft.isPending || attach.isPending || recheck.isPending,
+    blockedReason,
+    isPending,
     createDraft: async () => {
-      if (!vendorId) return
+      if (!vendorId || !canSend) return
       await openBillAfter(createDraft.mutateAsync({ id, vendorId, confirm: confirmations }), {
         done: t('purchaseBills.eInvoice.actions.draftCreated'),
         failed: t('purchaseBills.eInvoice.actions.draftFailed'),
@@ -93,7 +98,7 @@ export function useEInvoiceReview(id: string) {
     },
     attach: async () => {
       const bill = receipt?.existingBill
-      if (!bill) return
+      if (!bill || !canSend) return
       const input = { id, vendorId: bill.vendorId, confirm: confirmations, purchaseInvoiceId: bill.id }
       await openBillAfter(attach.mutateAsync(input), {
         done: t('purchaseBills.eInvoice.actions.attached'),

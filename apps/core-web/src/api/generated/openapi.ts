@@ -34828,9 +34828,6 @@ export interface components {
             fileUnitCode: string | null;
             /** @example 100.00 */
             fileNetAmount: string;
-            /** @description Received and not on another bill, in the unit of the order. */
-            deliveredQuantity: string | null;
-            orderedUnitPrice: string | null;
             /** @description Null when the file has the usual tax of this vendor. */
             tax: components["schemas"]["SupplierEInvoiceTaxDifferenceDto"] | null;
         };

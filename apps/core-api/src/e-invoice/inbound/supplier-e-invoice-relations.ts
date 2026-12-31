@@ -199,11 +199,10 @@ export async function loadEInvoiceRelations(
   chosenVendorId?: string,
 ): Promise<EInvoiceRelations> {
   const { tenant_id: tenantId } = receipt;
-  const [sellers, activeBill, sameReferenceBill] = await Promise.all([
-    loadSellerVendors(db, receipt),
-    loadActiveBill(db, tenantId, receipt.id),
-    findBillOfSameReference(db, receipt),
-  ]);
+  const activeBill = await loadActiveBill(db, tenantId, receipt.id);
+  const { sellers, sameReferenceVendorId } = activeBill
+    ? sellersOfBill(activeBill.vendor_id)
+    : await searchSellers(db, receipt);
   const chosen = chosenVendorId
     ? await requireVendor(db, tenantId, chosenVendorId)
     : null;
@@ -212,11 +211,9 @@ export async function loadEInvoiceRelations(
   const vendor = vendorId ? await requireVendor(db, tenantId, vendorId) : null;
   const sameSellerVendorIds = [
     ...new Set(
-      [
-        ...sellers.sellerVendorIds,
-        vendorId,
-        sameReferenceBill?.vendor_id ?? null,
-      ].filter((id): id is string => id !== null),
+      [...sellers.sellerVendorIds, vendorId, sameReferenceVendorId].filter(
+        (id): id is string => id !== null,
+      ),
     ),
   ].sort();
   const bill = activeBill
@@ -237,6 +234,34 @@ export async function loadEInvoiceRelations(
     draftConfirmations: draftConfirmations(receipt, vendor),
     attachConfirmations: bill ? attachConfirmations(receipt, bill.vendor) : [],
   };
+}
+
+type SellerSearch = {
+  sellers: SellerVendors;
+  /** The vendor of the bill of an e-invoice with the same reference. */
+  sameReferenceVendorId: string | null;
+};
+
+/** The bill already names the vendor, so all vendors and bills need not be read. */
+const sellersOfBill = (vendorId: string): SellerSearch => ({
+  sellers: {
+    suggestion: 'ONE',
+    suggestedVendorId: vendorId,
+    isProvenByVatId: false,
+    sellerVendorIds: [vendorId],
+  },
+  sameReferenceVendorId: null,
+});
+
+async function searchSellers(
+  db: RelationReader,
+  receipt: SupplierEInvoiceReceipt,
+): Promise<SellerSearch> {
+  const [sellers, bill] = await Promise.all([
+    loadSellerVendors(db, receipt),
+    findBillOfSameReference(db, receipt),
+  ]);
+  return { sellers, sameReferenceVendorId: bill?.vendor_id ?? null };
 }
 
 async function loadActiveBill(

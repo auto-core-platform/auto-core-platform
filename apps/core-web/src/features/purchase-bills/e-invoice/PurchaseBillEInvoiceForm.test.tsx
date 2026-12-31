@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +8,8 @@ import type { PurchaseInvoice } from '@/api/types'
 import * as postingLockApi from '@/api/usePostingLock'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
+import { ENTITY_ACTION_IDS as ids } from '@/features/actions/entity-action'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import de from '../../../../../../locales/de/finance.json'
 import { PurchaseBillForm } from '../PurchaseBillForm'
@@ -122,6 +124,23 @@ describe('bill form of a draft with an e-invoice (AUT-4302)', () => {
     expect(card.getByRole('button', { name: eInvoice.actions.original })).toBeEnabled()
   })
 
+  it.each([
+    ['a PDF with XML', 'application/pdf', [ids.supplierEInvoiceDownloadOriginal, ids.supplierEInvoiceDownloadXml]],
+    ['XML itself', 'application/xml', [ids.supplierEInvoiceDownloadOriginal]],
+  ] as const)('WHEN the file is %s THEN Cmd+K offers its downloads for the open bill', async (_, mediaType, offered) => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
+      url === '/api/supplier-e-invoices/receipt-1'
+        ? new Response(JSON.stringify(receipt({ mediaType })))
+        : new Response('{}', { status: 404 }),
+    )
+    const palette = renderHook(() => useCurrentRecordActions({ entity: 'purchase_bill', id: 'bill-1' }))
+    mount(linkedDraft('NONE'))
+    const downloads = () => palette.result.current.filter((item) => item.id.startsWith('supplierEInvoice.'))
+
+    await waitFor(() => expect(downloads().map((item) => item.id)).toEqual(offered))
+    expect(downloads()[0]?.description).toBe('RE-4302')
+  })
+
   it('WHEN a line has no order decision THEN the post button names it', () => {
     mount(linkedDraft('NONE', { assignment_open: true }))
 
@@ -160,8 +179,6 @@ describe('bill form of a draft with an e-invoice (AUT-4302)', () => {
       fileQuantity: '5',
       fileUnitCode: 'H87',
       fileNetAmount: '500.00',
-      deliveredQuantity: '4',
-      orderedUnitPrice: '90',
       tax: { fileCode: 'DOMESTIC', fileRate: '20', expectedCode: 'INTRA_COMMUNITY', expectedRate: '0' },
     }
     vi.mocked(fetchWithAuth).mockImplementation(async (url) =>

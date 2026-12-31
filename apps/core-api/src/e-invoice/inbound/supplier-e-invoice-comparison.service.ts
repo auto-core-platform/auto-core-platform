@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   type LegalEntityCountry,
-  Prisma,
+  type Prisma,
   type PurchaseTaxCode,
 } from '@prisma/client';
 import { isEuCountry } from '../../invoices/tax-case/eu-vat-id.js';
@@ -15,10 +15,7 @@ import {
   type SupplierEInvoiceContent,
   type SupplierEInvoiceContentLine,
 } from './supplier-e-invoice-content.js';
-import {
-  loadMatchPool,
-  type OrderLineFacts,
-} from './supplier-e-invoice-match.loader.js';
+import { loadMatchPool } from './supplier-e-invoice-match.loader.js';
 import {
   type LineMatch,
   matchInvoiceLines,
@@ -27,8 +24,6 @@ import type {
   SupplierEInvoiceComparisonDto,
   SupplierEInvoiceComparisonLineDto,
 } from './supplier-e-invoice.dto.js';
-
-import Decimal = Prisma.Decimal;
 
 type PurchaseTax = { taxCode: PurchaseTaxCode; taxRate: string };
 
@@ -104,7 +99,7 @@ export class SupplierEInvoiceComparisonService {
         );
         const match = matches.get(line.no);
         return match && billLines.length > 0
-          ? [compareLine(line, billLines, match, pool.facts, expected)]
+          ? [compareLine(line, billLines, match, expected)]
           : [];
       }),
     };
@@ -115,26 +110,19 @@ function compareLine(
   line: SupplierEInvoiceContentLine,
   billLines: BillLine[],
   match: LineMatch,
-  facts: ReadonlyMap<string, OrderLineFacts>,
   expected: PurchaseTax,
 ): SupplierEInvoiceComparisonLineDto {
   const isOpen = billLines.some((billLine) => billLine.assignment_open);
-  const itemIds = [
-    ...new Set(billLines.flatMap((it) => it.purchase_order_item_id ?? [])),
-  ];
-  // A line that was split over several order lines has no single quantity or price.
-  const order = itemIds.length === 1 ? facts.get(itemIds[0]) : undefined;
+  const hasOrder = billLines.some(
+    (billLine) => billLine.purchase_order_item_id !== null,
+  );
   return {
     lineNo: line.no,
-    reason: visibleReason(match, isOpen, itemIds.length > 0),
+    reason: visibleReason(match, isOpen, hasOrder),
     candidateItemIds: isOpen ? match.candidateItemIds : [],
     fileQuantity: line.quantity,
     fileUnitCode: line.unitCode,
     fileNetAmount: line.netAmount ?? '0.00',
-    deliveredQuantity: order
-      ? Decimal.max(order.received.minus(order.billedElsewhere), 0).toString()
-      : null,
-    orderedUnitPrice: order?.unitPrice?.toString() ?? null,
     tax: taxDifference(line, expected),
   };
 }

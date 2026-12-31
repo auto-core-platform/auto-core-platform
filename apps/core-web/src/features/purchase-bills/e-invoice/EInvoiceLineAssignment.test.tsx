@@ -50,8 +50,6 @@ const comparison = (change: Partial<SupplierEInvoiceComparisonLine>): SupplierEI
   fileQuantity: '1',
   fileUnitCode: 'H87',
   fileNetAmount: '96.00',
-  deliveredQuantity: null,
-  orderedUnitPrice: null,
   tax: null,
   ...change,
 })

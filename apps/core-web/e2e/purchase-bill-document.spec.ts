@@ -446,7 +446,7 @@ test.describe('Supplier e-invoice becomes a bill draft (AUT-4302)', () => {
     })
     await get(`/api/supplier-e-invoices/${RECEIPT_ID}/comparison`, {
       lines: [
-        { lineNo: 1, reason: 'SEVERAL', candidateItemIds: ['poi-1', 'poi-2'], fileQuantity: '4', fileUnitCode: 'H87', fileNetAmount: '100.00', deliveredQuantity: null, orderedUnitPrice: null, tax: null },
+        { lineNo: 1, reason: 'SEVERAL', candidateItemIds: ['poi-1', 'poi-2'], fileQuantity: '4', fileUnitCode: 'H87', fileNetAmount: '100.00', tax: null },
       ],
     })
     return state

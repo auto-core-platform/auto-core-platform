@@ -110206,15 +110206,6 @@
             "type": "string",
             "example": "100.00"
           },
-          "deliveredQuantity": {
-            "type": "string",
-            "nullable": true,
-            "description": "Received and not on another bill, in the unit of the order."
-          },
-          "orderedUnitPrice": {
-            "type": "string",
-            "nullable": true
-          },
           "tax": {
             "nullable": true,
             "description": "Null when the file has the usual tax of this vendor.",
@@ -110233,8 +110224,6 @@
           "fileQuantity",
           "fileUnitCode",
           "fileNetAmount",
-          "deliveredQuantity",
-          "orderedUnitPrice",
           "tax"
         ]
       },

@@ -5,6 +5,8 @@ import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 
 export type SupplierEInvoiceRunContext = { run: () => void | Promise<void> }
+/** `id` of the open bill, or of the received file while no bill is open. */
+export type SupplierEInvoiceDownloadRecord = { id: string; hasXml: boolean }
 export type SupplierEInvoiceDownloadContext = { download: (file: SupplierEInvoiceFile) => void | Promise<void> }
 
 type EInvoiceAction = EntityActionDefinition<object, SupplierEInvoiceRunContext>
@@ -57,7 +59,7 @@ export function createSupplierEInvoiceDownloadActions(t: TFunction<'finance'>) {
     id: string,
     file: SupplierEInvoiceFile,
     label: string,
-  ): EntityActionDefinition<{ hasXml: boolean }, SupplierEInvoiceDownloadContext> => ({
+  ): EntityActionDefinition<SupplierEInvoiceDownloadRecord, SupplierEInvoiceDownloadContext> => ({
     id,
     kind: 'run',
     label,

@@ -24,22 +24,10 @@ type MatchScope = {
   billId?: string;
 };
 
-/** What the comparison shows of an order line. */
-export type OrderLineFacts = {
-  received: Prisma.Decimal;
-  billedElsewhere: Prisma.Decimal;
-  /** Null without a price that was agreed. */
-  unitPrice: Prisma.Decimal | null;
-};
-
-type LoadedMatchPool = MatchPool & {
-  facts: ReadonlyMap<string, OrderLineFacts>;
-};
-
 export async function loadMatchPool(
   db: Prisma.TransactionClient,
   scope: MatchScope,
-): Promise<LoadedMatchPool> {
+): Promise<MatchPool> {
   const [lines, known] = await Promise.all([
     loadOpenOrderLines(db, scope),
     loadKnownNumbers(db, scope),
@@ -65,16 +53,6 @@ export async function loadMatchPool(
       unit: line.catalog_item.unit,
     })),
     ...known,
-    facts: new Map(
-      lines.map((line) => [
-        line.id,
-        {
-          received: line.quantity_received,
-          billedElsewhere: billedElsewhere(line),
-          unitPrice: line.cost_estimated ? null : line.unit_cost,
-        },
-      ]),
-    ),
   };
 }
 
@@ -163,12 +141,8 @@ async function loadOpenOrderLines(
     select: {
       id: true,
       quantity_received: true,
-      quantity_invoiced: true,
-      unit_cost: true,
-      cost_estimated: true,
       catalog_item: { select: partSelect(scope) },
       purchase_order: { select: ORDER_NUMBERS_SELECT },
-      purchase_invoice_lines: { where: ownLines, select: { quantity: true } },
       receipt_lines: {
         where: { tenant_id: tenantId, receipt: { reversed_at: null } },
         select: {

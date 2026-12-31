@@ -481,20 +481,15 @@ describe('Purchase bills from supplier e-invoices (AUT-4302)', () => {
     const compared = comparison.body
       .lines as SupplierEInvoiceComparisonLineDto[];
     expect(compared).toHaveLength(4);
-    // The draft itself does not count as billed.
     expect(compared[0]).toMatchObject({
       lineNo: 1,
       reason: null,
       candidateItemIds: [],
       fileQuantity: '2',
-      deliveredQuantity: '2',
-      orderedUnitPrice: '10',
       tax: null,
     });
     expect(compared[3]).toMatchObject({
       reason: 'PART_NOT_FOUND',
-      deliveredQuantity: null,
-      orderedUnitPrice: null,
       tax: {
         fileCode: 'DOMESTIC',
         fileRate: '10',

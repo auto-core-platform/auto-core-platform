@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
+import type { Access } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { SupplierEInvoiceConfirmCode, SupplierEInvoiceDetail } from '@/api/supplier-e-invoices'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
@@ -11,17 +12,24 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createSupplierEInvoiceActions } from '@/features/actions/supplier-e-invoice-actions'
+import {
+  createSupplierEInvoiceActions,
+  type SupplierEInvoiceRunContext,
+} from '@/features/actions/supplier-e-invoice-actions'
+import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
+import { useStableRun } from '@/features/actions/use-stable-run'
 import { formatIsoDateOnly } from '@/lib/format'
 import { getErrorMessage } from '@/lib/error-utils'
 import { EInvoiceAttachCompare } from './EInvoiceAttachCompare'
-import { EInvoiceDownloads } from './EInvoiceDownloads'
+import { ReviewEInvoiceDownloads } from './EInvoiceDownloads'
 import { EInvoiceFindings } from './EInvoiceFindings'
 import { EInvoiceBankWarning, EInvoicePrepaidNote, EInvoiceWarning } from './EInvoiceWarnings'
 import { formatFileAmount } from './file-amount'
 import { useEInvoiceReview, type EInvoiceReview } from './useEInvoiceReview'
 
 const NO_RECORD = {}
+type StepActions = ReturnType<typeof createSupplierEInvoiceActions>
+const NO_ACTIONS: StepActions[keyof StepActions][] = []
 
 const CONFIRM_KEYS = {
   RECIPIENT_MISMATCH: 'purchaseBills.eInvoice.confirm.RECIPIENT_MISMATCH',
@@ -159,17 +167,29 @@ function ReviewBody({ review, receipt }: { review: EInvoiceReview; receipt: Supp
       {isAttach && receipt.existingBill && <EInvoiceAttachCompare facts={receipt.facts} bill={receipt.existingBill} />}
       {(step === 'existing' || step === 'linked') && <ExistingBill receipt={receipt} />}
       <Confirmations review={review} />
-      <EInvoiceDownloads receipt={receipt} />
+      <ReviewEInvoiceDownloads receipt={receipt} />
     </div>
   )
 }
 
-function useStepAction(review: EInvoiceReview) {
-  const { t } = useTranslation('finance')
-  const actions = useMemo(() => createSupplierEInvoiceActions(t), [t])
+function currentStep(actions: StepActions, review: EInvoiceReview) {
   if (review.step === 'draft') return { action: actions.createDraft, run: review.createDraft }
   if (review.step === 'attach') return { action: actions.attach, run: review.attach }
   return review.step === 'recheck' ? { action: actions.recheck, run: review.recheck } : null
+}
+
+/** Main button of the current step. Cmd+K offers it only while the button can be clicked. */
+function useStepAction(review: EInvoiceReview, access: Access) {
+  const { t } = useTranslation('finance')
+  const actions = useMemo(() => createSupplierEInvoiceActions(t), [t])
+  const step = currentStep(actions, review)
+  const action = step?.action
+  const run = useStableRun(() => step?.run())
+  const runContext = useMemo<SupplierEInvoiceRunContext>(() => ({ run }), [run])
+  const isReady = review.blockedReason === null && !review.isPending
+  const offered = useMemo(() => (action && isReady ? [action] : NO_ACTIONS), [action, isReady])
+  usePublishPageActions(offered, NO_RECORD, runContext, access)
+  return { action, runContext }
 }
 
 function ReviewContent({ id, onClose }: { id: string; onClose: () => void }) {
@@ -178,8 +198,8 @@ function ReviewContent({ id, onClose }: { id: string; onClose: () => void }) {
   const reasonId = useId()
   const review = useEInvoiceReview(id)
   const { receipt, query } = review
-  const primary = useStepAction(review)
-  const reason = primary?.action.isAllowed(access) ? review.blockedReason : null
+  const { action, runContext } = useStepAction(review, access)
+  const reason = action?.isAllowed(access) ? review.blockedReason : null
 
   return (
     <DialogContent className="sm:max-w-xl" aria-describedby={undefined}>
@@ -199,12 +219,12 @@ function ReviewContent({ id, onClose }: { id: string; onClose: () => void }) {
         <Button type="button" variant="outline" className="min-h-11 sm:min-h-10" onClick={onClose}>
           {t('actions.cancel')}
         </Button>
-        {primary && (
+        {action && (
           <div className="flex min-w-0 flex-col gap-1 sm:items-end">
             <RegistryActionButton
-              action={primary.action}
+              action={action}
               record={NO_RECORD}
-              runContext={{ run: primary.run }}
+              runContext={runContext}
               access={access}
               variant="default"
               className="min-h-11 sm:min-h-10"

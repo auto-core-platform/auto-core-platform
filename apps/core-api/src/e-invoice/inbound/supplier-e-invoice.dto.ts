@@ -421,16 +421,6 @@ export class SupplierEInvoiceComparisonLineDto {
   fileNetAmount!: string;
 
   @ApiProperty({
-    type: String,
-    nullable: true,
-    description: 'Received and not on another bill, in the unit of the order.',
-  })
-  deliveredQuantity!: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  orderedUnitPrice!: string | null;
-
-  @ApiProperty({
     type: () => SupplierEInvoiceTaxDifferenceDto,
     nullable: true,
     description: 'Null when the file has the usual tax of this vendor.',
