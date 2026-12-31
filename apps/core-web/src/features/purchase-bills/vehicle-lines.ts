@@ -13,10 +13,14 @@ const vehicleTaxRate = (purchase: LinkableVehiclePurchase, standardRate: number)
   purchase.tax_basis === 'VAT_SHOWN' ? standardRate : 0
 
 /** Tax of a line that bills the car: a tax-free car from the EU owes acquisition tax, every other one is domestic. */
-function vehicleTax(purchase: LinkableVehiclePurchase, standardRate: number, exportTaxRate?: BillLine['exportTaxRate']) {
+function vehicleTax(
+  purchase: LinkableVehiclePurchase,
+  standardRate: number,
+  exportTaxRate?: BillLine['exportTaxRate'],
+): Pick<BillLine, 'taxCode' | 'taxRate' | 'exportTaxRate'> {
   return purchase.tax_basis === 'EU_TAX_FREE'
-    ? { taxCode: 'INTRA_COMMUNITY' as const, taxRate: 0, exportTaxRate: exportTaxRate ?? 19 }
-    : { taxCode: 'DOMESTIC' as const, taxRate: vehicleTaxRate(purchase, standardRate), exportTaxRate: null }
+    ? { taxCode: 'INTRA_COMMUNITY', taxRate: 0, exportTaxRate: exportTaxRate ?? 19 }
+    : { taxCode: 'DOMESTIC', taxRate: vehicleTaxRate(purchase, standardRate), exportTaxRate: null }
 }
 
 /** Net purchase price; undefined for users who may not see it. */

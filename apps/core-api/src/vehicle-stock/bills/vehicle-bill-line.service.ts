@@ -43,8 +43,8 @@ export class VehicleBillLineService {
   constructor(private readonly ledger: VehicleLedgerService) {}
 
   /**
-   * Locks the sites of the linked cars and their purchases, as sales, payments and "Rechnung abgleichen" do
-   * first, so none of them runs in between. Runs before the finance settings lock. A bill is taken back at a
+   * Locks the sites of the linked cars and returns their purchases. Sales, payments and "Rechnung abgleichen"
+   * take these sites first too, so none of them runs in between. Runs before the finance settings lock. A bill is taken back at a
    * closed site too.
    */
   async lock(
