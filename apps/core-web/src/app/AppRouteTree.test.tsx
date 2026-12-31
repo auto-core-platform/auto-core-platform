@@ -151,7 +151,7 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
 
     const { container } = render(
       <MemoryRouter initialEntries={['/customers/cust-1']}>
-        <AnimatedRouteTreeShell layoutGroupId="test-routes">
+        <AnimatedRouteTreeShell>
           <Route
             path="/customers/:id"
             element={

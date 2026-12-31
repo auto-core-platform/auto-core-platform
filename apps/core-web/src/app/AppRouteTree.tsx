@@ -71,7 +71,7 @@ export function AppRoutes() {
   const { search, hash } = useLocation()
 
   return (
-    <AnimatedRouteTreeShell layoutGroupId="app-routes">
+    <AnimatedRouteTreeShell>
               <Route path={APP_ROUTE_PATHS.home} element={<RoleLandingRedirect />} />
               <Route
                 path={APP_ROUTE_PATHS.vehicleStockAlias}
@@ -306,7 +306,7 @@ export function AppRoutes() {
 }
 export function MechanicRoutes() {
   return (
-    <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
+    <AnimatedRouteTreeShell>
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
                 <Route path={APP_ROUTE_PATHS.tyreStorage} element={<RequirePermission anyOf={['tyre.set.move']}><Lazy.MechanicTyreSearchPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><div className="p-3 sm:p-6"><Lazy.TyrePreparePage /></div></TyrePrepareGate>} />

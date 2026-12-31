@@ -189,6 +189,31 @@
 
   /* Default slate-500 is ~4.34:1 on slate-100; align with slate-600 for WCAG AA body copy */
   --color-slate-500: var(--color-slate-600);
+
+  /* PageLoader: loops until the page is there */
+  --animate-page-loader-mark: page-loader-mark 2s ease-in-out infinite;
+  --animate-page-loader-bar: page-loader-bar 1.5s linear infinite;
+
+  @keyframes page-loader-mark {
+    0%,
+    100% {
+      opacity: 0.5;
+      transform: scale(0.95);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes page-loader-bar {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
 }
 
 @layer base {

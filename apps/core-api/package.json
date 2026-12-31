@@ -69,7 +69,7 @@
     "@google-cloud/speech": "^8.2.1",
     "@google-cloud/storage": "^8.0.0",
     "@google-cloud/tasks": "^7.4.0",
-    "@google-cloud/translate": "^10.0.1",
+    "@google-cloud/translate": "^10.4.2",
     "@modelcontextprotocol/sdk": "^1.32.0",
     "@napi-rs/canvas": "^1.0.11",
     "@nestjs/common": "^12.7.6",

@@ -11,6 +11,11 @@ updates:
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+      # Prisma 8 is another ORM (other packages, other query API, no $extends); 7 is maintained until 2028-06-22 (AUT-4927).
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
       # Updated by hand together with the action, its `version` in build.yaml and .fallowrc.json (tools/checks/health.test.mjs).
       - dependency-name: "fallow"
     groups:
