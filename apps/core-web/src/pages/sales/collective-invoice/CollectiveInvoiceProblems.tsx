@@ -6,13 +6,15 @@ import { formatTaxRatePercent } from '@/lib/format/display'
 import { deliveryPartText } from '@/pages/sales-orders/use-delivery-quantity'
 import { missingFieldNames } from './collective-problem-fields'
 
+type Deliveries = CollectivePreviewPart['deliveries']
+
 /** The server counts the lines over the whole invoice; the page shows no numbers, so name delivery note and part. */
-function lineName(deliveries: CollectivePreviewPart['deliveries'], lineNumber: string): string | undefined {
+function lineName(deliveries: Deliveries, lineNumber: string): string | undefined {
   return deliveries.flatMap(({ delivery_number: number, lines }) => lines.map((line) => `${number} · ${deliveryPartText(line)}`))[Number(lineNumber) - 1]
 }
 
 /** What exactly is missing: the names of the fields, the line and its VAT rate. */
-function useProblemDetail(deliveries: CollectivePreviewPart['deliveries']) {
+function useProblemDetail(deliveries: Deliveries) {
   const { t, i18n } = useTranslation(['sales', 'customers', 'settings'])
   return ({ missing_fields: missing, line_number: line, tax_rate: rate }: CollectiveInvoiceProblem): string => {
     const fields = missingFieldNames(missing, (key) => t(key))
@@ -24,7 +26,7 @@ function useProblemDetail(deliveries: CollectivePreviewPart['deliveries']) {
   }
 }
 
-function Problem({ problem, deliveries }: { problem: CollectiveInvoiceProblem; deliveries: CollectivePreviewPart['deliveries'] }) {
+function Problem({ problem, deliveries }: { problem: CollectiveInvoiceProblem; deliveries: Deliveries }) {
   const detail = useProblemDetail(deliveries)(problem)
   return (
     <li>
@@ -34,8 +36,13 @@ function Problem({ problem, deliveries }: { problem: CollectiveInvoiceProblem; d
   )
 }
 
-/** Everything that stops this part, and the customers whose block has to be overridden. */
-export function CollectiveInvoiceProblems({ part: { problems, deliveries, blocked_customers: blockedCustomers } }: { part: CollectivePreviewPart }) {
+type Props = { part: Pick<CollectivePreviewPart, 'problems' | 'blocked_customers'> & Partial<Pick<CollectivePreviewPart, 'deliveries'>> }
+
+/**
+ * Everything that stops this part, and the customers whose block has to be overridden. A row of the overview has no
+ * deliveries: a problem of a line then stands without the line.
+ */
+export function CollectiveInvoiceProblems({ part: { problems, deliveries = [], blocked_customers: blockedCustomers } }: Props) {
   const { t } = useTranslation('sales')
   if (problems.length === 0 && blockedCustomers.length === 0) return null
   return (

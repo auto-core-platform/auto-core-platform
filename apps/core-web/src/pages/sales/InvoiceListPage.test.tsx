@@ -37,7 +37,10 @@ vi.mock('@/api/search', async (importOriginal) => ({
   fetchSearchGroups: vi.fn(),
 }))
 vi.mock('./InvoiceBacklogPanel', () => ({ InvoiceBacklogPanel: () => null }))
-vi.mock('@/api/invoice-backlog', () => ({ useBillableOrders: () => ({ data: undefined, isError: false }) }))
+vi.mock('@/api/invoice-backlog', () => ({
+  useBillableOrders: () => ({ data: undefined, isError: false }),
+  useUnbilledDeliveries: () => ({ data: undefined, isError: false }),
+}))
 vi.mock('@/api/sales', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/sales')>()
   return {

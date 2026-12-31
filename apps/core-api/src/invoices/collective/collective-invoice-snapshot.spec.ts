@@ -203,7 +203,11 @@ describe('prepareCollectiveInvoice (AUT-4537)', () => {
         profile_codes: ['XRECHNUNG_CII_3_0'],
       },
       eInvoiceRecipients: [
-        { required_profile: 'XRECHNUNG_CII_3_0', preferred_profile: null },
+        {
+          customer_id: 'customer-1',
+          required_profile: 'XRECHNUNG_CII_3_0',
+          preferred_profile: null,
+        },
       ],
     };
 
@@ -244,6 +248,14 @@ describe('collectCollectiveInvoiceProblems (AUT-4537)', () => {
         lineNumber: '2',
         taxRate: '10.00',
       },
+    ]);
+  });
+
+  it('names missing payment terms, not an incomplete seller', async () => {
+    const tx = collectiveTx({ payment_terms_days: null });
+
+    await expect(problemsOf({}, tx)).resolves.toEqual([
+      { code: 'INVOICE_PAYMENT_TERMS_MISSING' },
     ]);
   });
 

@@ -91,6 +91,8 @@ describe('source of a collective invoice (AUT-4537)', () => {
     expect(line.openQuantity.toString()).toBe('2');
     // Case 7: 3 for 10.00, one back.
     expect(line.openNet.toFixed(2)).toBe('6.67');
+    // 3.33 of the line that is billed and 10.00 of the one that is left out.
+    expect(parts[0].deliveries[0].returnedNet.toFixed(2)).toBe('13.33');
   });
 
   it('has no part when nothing is open', async () => {

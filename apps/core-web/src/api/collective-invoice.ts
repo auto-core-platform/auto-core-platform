@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { receivablesKeys } from './receivables'
@@ -22,6 +22,13 @@ export type CollectivePreviewLine = Schemas['CollectivePreviewLineDto']
 export type CollectiveInvoiceProblem = Schemas['CollectivePreviewProblemDto']
 export type CollectiveInvoiceBlockedCustomer = Schemas['CollectivePreviewBlockedCustomerDto']
 
+/** One company and one month (YYYY-MM): all its collective invoices, page by page (AUT-4540). */
+export type CollectiveOverviewSelection = { legalEntityId: string; month: string; page: number }
+export type CollectiveInvoiceOverview = Schemas['CollectiveInvoiceOverviewDto']
+/** One invoice of the overview, without its deliveries. */
+export type CollectiveInvoiceOverviewRow = Schemas['CollectiveOverviewRowDto']
+export type IssuedCollectiveInvoice = Schemas['IssuedCollectiveInvoiceDto']
+
 /** What the invoice would be right now, computed by the server; nothing is stored. Idle without a selection. */
 export function useCollectiveInvoicePreview(selection: CollectiveInvoiceSelection | null) {
   return useQuery<CollectiveInvoicePreview>({
@@ -34,10 +41,53 @@ export function useCollectiveInvoicePreview(selection: CollectiveInvoiceSelectio
       }
       return response.json() as Promise<CollectiveInvoicePreview>
     },
+    // Opened from a row of the overview: corrected data must show at once.
+    staleTime: 0,
+  })
+}
+
+const overviewParams = ({ legalEntityId, month, page }: CollectiveOverviewSelection) =>
+  new URLSearchParams({ legalEntityId, month, page: String(page) })
+
+/** The open collective invoices of a company and month, one request for all rows. Idle without a selection. */
+export function useCollectiveInvoiceOverview(selection: CollectiveOverviewSelection | null) {
+  return useQuery<CollectiveInvoiceOverview>({
+    queryKey: invoiceKeys.collectiveOverview(selection),
+    enabled: selection !== null,
+    queryFn: async () => {
+      const response = await fetchWithAuth(`/api/sales/collective-invoices/overview?${selection ? overviewParams(selection) : ''}`)
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('common:apiErrors.sales.fetchInvoiceFailed'))
+      }
+      return response.json() as Promise<CollectiveInvoiceOverview>
+    },
+    // Corrected data must show when the user comes back to the page, but the list must not move under the user.
+    staleTime: 0,
+    refetchOnWindowFocus: false,
   })
 }
 
 export type IssueCollectiveInvoiceRequest = Schemas['IssueCollectiveInvoiceDto'] & { idempotencyKey: string }
+
+/** Sends one invoice; without a clear answer send the same request again. */
+export async function postCollectiveInvoice({ idempotencyKey, ...input }: IssueCollectiveInvoiceRequest): Promise<IssuedCollectiveInvoice> {
+  const response = await fetchWithAuth('/api/sales/collective-invoices', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify(input),
+  })
+  await throwIfSalesResponseNotOk(response, 'Failed to issue the collective invoice')
+  return response.json() as Promise<IssuedCollectiveInvoice>
+}
+
+/** Preview, overview and the deliveries without an invoice are part of the invoices. */
+export function refreshAfterCollectiveInvoice(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: invoiceKeys.all }),
+    queryClient.invalidateQueries({ queryKey: salesOrderKeys.all }),
+    queryClient.invalidateQueries({ queryKey: receivablesKeys.all }),
+  ])
+}
 
 /** Issues one part exactly as previewed; the server refuses it when a delivery changed since. */
 export function useIssueCollectiveInvoice() {
@@ -45,21 +95,10 @@ export function useIssueCollectiveInvoice() {
 
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'issue-collective'],
-    mutationFn: async ({ idempotencyKey, ...input }: IssueCollectiveInvoiceRequest) => {
-      const response = await fetchWithAuth('/api/sales/collective-invoices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify(input),
-      })
-      await throwIfSalesResponseNotOk(response, 'Failed to issue the collective invoice')
-      return response.json() as Promise<Schemas['IssuedCollectiveInvoiceDto']>
-    },
+    mutationFn: postCollectiveInvoice,
     // Also after a refusal or a lost answer: the invoice may exist, or somebody else changed a delivery.
     onSettled: () => {
-      // The preview and the deliveries without an invoice are part of the invoices.
-      void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
-      void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
-      void queryClient.invalidateQueries({ queryKey: receivablesKeys.all })
+      void refreshAfterCollectiveInvoice(queryClient)
     },
   })
 }

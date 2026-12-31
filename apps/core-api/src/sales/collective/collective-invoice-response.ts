@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import type {
   CollectiveInvoiceInput,
   CollectiveInvoiceLine,
@@ -17,12 +17,14 @@ import type {
   OpenDelivery,
 } from './collective-invoice-source.js';
 import { vatMayBelongToOldMonth } from './collective-invoice-vat-month.js';
+import type { CollectiveOverviewRowDto } from './dto/collective-invoice-overview.dto.js';
 import type {
   CollectiveInvoicePreviewDto,
   CollectivePreviewDeliveryDto,
   CollectivePreviewLineDto,
   CollectivePreviewPartDto,
   CollectivePreviewProblemDto,
+  CollectivePreviewSummaryDto,
 } from './dto/collective-invoice-preview.dto.js';
 import type { IssuedCollectiveInvoiceDto } from './dto/issued-collective-invoice.dto.js';
 
@@ -97,21 +99,15 @@ function toProblem(
   };
 }
 
-export function toPreviewPart(
+/** One invoice without its deliveries. */
+function toPreviewSummary(
   source: CollectiveSource,
   part: CollectivePart,
-  input: CollectiveInvoiceInput,
   problems: readonly CollectiveInvoiceProblem[],
-): CollectivePreviewPartDto {
+): CollectivePreviewSummaryDto {
   const { recipient } = source;
   const openLines = part.deliveries.flatMap((delivery) => delivery.lines);
   const totals = openTotals(openLines);
-  const linesByDelivery = new Map<string, CollectiveInvoiceLine[]>();
-  for (const line of input.lines) {
-    const lines = linesByDelivery.get(line.deliveryId);
-    if (lines) lines.push(line);
-    else linesByDelivery.set(line.deliveryId, [line]);
-  }
   return {
     fingerprint: part.fingerprint,
     delivery_count: part.deliveries.length,
@@ -133,13 +129,71 @@ export function toPreviewPart(
       }),
     ),
     problems: problems.map(toProblem),
+  };
+}
+
+export function toPreviewPart(
+  source: CollectiveSource,
+  part: CollectivePart,
+  input: CollectiveInvoiceInput,
+  problems: readonly CollectiveInvoiceProblem[],
+): CollectivePreviewPartDto {
+  const linesByDelivery = new Map<string, CollectiveInvoiceLine[]>();
+  for (const line of input.lines) {
+    const lines = linesByDelivery.get(line.deliveryId);
+    if (lines) lines.push(line);
+    else linesByDelivery.set(line.deliveryId, [line]);
+  }
+  return {
+    ...toPreviewSummary(source, part, problems),
     deliveries: part.deliveries.map((delivery) =>
       toDelivery(
         delivery,
-        recipient.id,
+        source.recipient.id,
         linesByDelivery.get(delivery.id) ?? [],
       ),
     ),
+  };
+}
+
+/** Whose invoice it is. */
+const partiesOf = ({ recipient, site }: CollectiveSource) => ({
+  recipient: { id: recipient.id, name: billableCustomerName(recipient) },
+  site: { id: site.id, name: site.name },
+});
+
+/** By the calendar of the site. */
+function monthStateOf({ scope: { month }, site }: CollectiveSource, now: Date) {
+  const currentMonth = calendarDateInTimeZone(now, site.timezone).slice(0, 7);
+  return {
+    month_finished: month < currentMonth,
+    vat_may_belong_to_old_month: vatMayBelongToOldMonth(
+      site.legal_entity.country_iso,
+      month,
+      currentMonth,
+    ),
+  };
+}
+
+/** One row of the month-end page. `index` is the place of the part in the source. */
+export function toOverviewRow(
+  source: CollectiveSource,
+  index: number,
+  problems: readonly CollectiveInvoiceProblem[],
+  now: Date,
+): CollectiveOverviewRowDto {
+  const part = source.parts[index];
+  const returnedNet = part.deliveries.reduce(
+    (sum, delivery) => sum.add(delivery.returnedNet),
+    new Prisma.Decimal(0),
+  );
+  return {
+    ...toPreviewSummary(source, part, problems),
+    ...partiesOf(source),
+    part_number: index + 1,
+    part_count: source.parts.length,
+    returned_net: returnedNet.toFixed(2),
+    ...monthStateOf(source, now),
   };
 }
 
@@ -148,19 +202,10 @@ export function toCollectivePreview(
   parts: CollectivePreviewPartDto[],
   now: Date,
 ): CollectiveInvoicePreviewDto {
-  const { site, recipient } = source;
-  const { month } = source.scope;
-  const currentMonth = calendarDateInTimeZone(now, site.timezone).slice(0, 7);
   return {
-    recipient: { id: recipient.id, name: billableCustomerName(recipient) },
-    site: { id: site.id, name: site.name },
-    month,
-    month_finished: month < currentMonth,
-    vat_may_belong_to_old_month: vatMayBelongToOldMonth(
-      site.legal_entity.country_iso,
-      month,
-      currentMonth,
-    ),
+    ...partiesOf(source),
+    month: source.scope.month,
+    ...monthStateOf(source, now),
     parts,
   };
 }

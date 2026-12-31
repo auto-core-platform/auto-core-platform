@@ -147,16 +147,18 @@ async function structuredProfile(
   return { profile };
 }
 
-/**
- * Fails closed before a number is allocated on every commit path (ADR-0054 §4). A document that must
- * be structured and cannot be written as one is rejected instead of falling back to PDF; the profile
- * is returned when the caller has to issue it structured.
- */
-export async function assertEInvoiceIssuanceAllowed(
+export type EInvoiceSeller = Awaited<ReturnType<typeof loadEInvoiceSeller>>;
+
+/** What the decision reads of the seller, with the requirements of one or several customers. */
+export async function loadEInvoiceSeller(
   tx: Prisma.TransactionClient,
-  input: EInvoiceIssuanceInput,
-): Promise<{ profile: EInvoiceProfile } | undefined> {
-  const { tenantId, legalEntityId, customer } = input;
+  params: {
+    tenantId: string;
+    legalEntityId: string;
+    customerFilter: string | { in: string[] };
+  },
+) {
+  const { tenantId, legalEntityId, customerFilter } = params;
   const seller = await tx.legalEntity.findFirst({
     where: { id: legalEntityId, tenant_id: tenantId },
     select: {
@@ -166,13 +168,21 @@ export async function assertEInvoiceIssuanceAllowed(
         select: { entitled: true, enabled: true, profile_codes: true },
       },
       eInvoiceApprovals: true,
-      eInvoiceRecipients: { where: { customer_id: customer.id } },
+      eInvoiceRecipients: { where: { customer_id: customerFilter } },
     },
   });
   if (!seller) {
     throw new NotFoundException('Legal entity not found');
   }
+  return seller;
+}
 
+/** The decision for a seller that is already loaded; its first recipient row must belong to the customer. */
+export async function decideEInvoiceIssuance(
+  tx: Prisma.TransactionClient,
+  input: EInvoiceIssuanceInput,
+  seller: EInvoiceSeller,
+): Promise<{ profile: EInvoiceProfile } | undefined> {
   const active = Boolean(
     seller.eInvoiceSetting?.entitled && seller.eInvoiceSetting.enabled,
   );
@@ -181,7 +191,7 @@ export async function assertEInvoiceIssuanceAllowed(
     active,
     approvals: seller.eInvoiceApprovals,
     recipient: seller.eInvoiceRecipients[0] ?? null,
-    buyer: customer,
+    buyer: input.customer,
     supplyDay: input.supplyDate.toISOString().slice(0, 10),
     transmissionDay: calendarDateInTimeZone(
       input.now ?? new Date(),
@@ -198,4 +208,21 @@ export async function assertEInvoiceIssuanceAllowed(
   return decision.route === 'STRUCTURED'
     ? structuredProfile(tx, input, seller, decision.profile, active)
     : undefined;
+}
+
+/**
+ * Fails closed before a number is allocated on every commit path (ADR-0054 §4). A document that must
+ * be structured and cannot be written as one is rejected instead of falling back to PDF; the profile
+ * is returned when the caller has to issue it structured.
+ */
+export async function assertEInvoiceIssuanceAllowed(
+  tx: Prisma.TransactionClient,
+  input: EInvoiceIssuanceInput,
+): Promise<{ profile: EInvoiceProfile } | undefined> {
+  const seller = await loadEInvoiceSeller(tx, {
+    tenantId: input.tenantId,
+    legalEntityId: input.legalEntityId,
+    customerFilter: input.customer.id,
+  });
+  return decideEInvoiceIssuance(tx, input, seller);
 }

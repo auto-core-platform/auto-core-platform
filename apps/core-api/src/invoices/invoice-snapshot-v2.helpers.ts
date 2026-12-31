@@ -685,12 +685,13 @@ import {
 
 export { resolveInvoicePaymentTermsDays };
 
-export async function loadAndValidateSeller(
+export type PaymentTermsCustomer = Pick<Customer, 'payment_terms_days'> &
+  Partial<Pick<Customer, 'payment_mode'>>;
+
+export async function loadActiveSeller(
   tx: Prisma.TransactionClient,
   tenantId: string,
   legalEntityId: string,
-  customer?: Pick<Customer, 'payment_terms_days'> &
-    Partial<Pick<Customer, 'payment_mode'>>,
 ): Promise<LegalEntity> {
   const seller = await tx.legalEntity.findFirst({
     where: {
@@ -706,7 +707,14 @@ export async function loadAndValidateSeller(
       missingFields: ['legal_entity'],
     });
   }
+  return seller;
+}
 
+/** Payment terms first: the readiness needs them too and would hide their own refusal. */
+export function assertSellerReady(
+  seller: LegalEntity,
+  customer?: PaymentTermsCustomer,
+): void {
   if (customer) {
     resolveInvoicePaymentTermsDays(customer, seller);
   }
@@ -719,7 +727,16 @@ export async function loadAndValidateSeller(
       missingFields: sellerReadiness.missingFields,
     });
   }
+}
 
+export async function loadAndValidateSeller(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  legalEntityId: string,
+  customer?: PaymentTermsCustomer,
+): Promise<LegalEntity> {
+  const seller = await loadActiveSeller(tx, tenantId, legalEntityId);
+  assertSellerReady(seller, customer);
   return seller;
 }
 

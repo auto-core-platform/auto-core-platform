@@ -76,13 +76,26 @@ export class BillableOrdersResponseDto {
   @ApiProperty({ type: [BillableOrderDto], description: 'Capped preview.' })
   workshop_orders!: BillableOrderDto[];
 
-  @ApiProperty({
-    type: [UnbilledDeliveryGroupDto],
-    description:
-      'Handed over orders that wait for the collective invoice, of all authorized sites, oldest month first.',
-  })
-  unbilled_deliveries!: UnbilledDeliveryGroupDto[];
-
   @ApiProperty({ description: 'Number of unbilled deliveries.' })
   unbilled_delivery_total!: number;
+}
+
+/** AUT-4540: one page of the deliveries that wait for the collective invoice. */
+export class UnbilledDeliveriesResponseDto {
+  @ApiProperty({
+    type: [UnbilledDeliveryGroupDto],
+    description: 'Of all authorized sites, oldest month first.',
+  })
+  groups!: UnbilledDeliveryGroupDto[];
+
+  @ApiProperty({
+    description: 'The last page when a later one was asked for.',
+  })
+  page!: number;
+
+  @ApiProperty({ description: 'At least 1.' })
+  page_count!: number;
+
+  @ApiProperty({ description: 'Groups of all pages.' })
+  group_count!: number;
 }

@@ -7,16 +7,10 @@ import {
   type LegalEntityAccountingProfile,
   Prisma,
 } from '@prisma/client';
-import {
-  loadTenantDefaultLocale,
-  resolveCustomerDocumentLanguage,
-} from '../../common/i18n/customer-document-language.js';
-import { assertEInvoiceIssuanceAllowed } from '../../e-invoice/e-invoice-issuance.gate.js';
+import { resolveCustomerDocumentLanguage } from '../../common/i18n/customer-document-language.js';
+import { decideEInvoiceIssuance } from '../../e-invoice/e-invoice-issuance.gate.js';
 import type { ResolvedAccountingAllocation } from '../../finance/accounting-profile/accounting-profile.types.js';
-import {
-  assertNotInLockedFiscalPeriod,
-  loadEffectiveLockDate,
-} from '../../finance/fiscal-lock.helpers.js';
+import { assertNotInLockedFiscalPeriod } from '../../finance/fiscal-lock.helpers.js';
 import {
   assertPdfRenderableSnapshot,
   assertPdfRenderableText,
@@ -28,10 +22,8 @@ import {
   assertAtHighValueBusinessRecipientUid,
   assertBrandingWriterEnabled,
   assertCustomerComplete,
+  assertSellerReady,
   computeInvoiceDates,
-  loadAccountingProfile,
-  loadAndValidateSeller,
-  resolveBrandingSnapshot,
   resolveInvoicePaymentTermsDays,
   resolveLineAllocation,
 } from '../invoice-snapshot-v2.helpers.js';
@@ -45,6 +37,10 @@ import {
   type InvoiceSnapshotV3,
   type InvoiceSnapshotV3Delivery,
 } from '../invoice-snapshot-v3.js';
+import {
+  collectiveReads,
+  type CollectiveReads,
+} from './collective-invoice-reads.js';
 import type {
   CollectiveInvoiceDelivery,
   CollectiveInvoiceInput,
@@ -149,15 +145,20 @@ function resolveAllocations(
 async function assertNoStructuredEInvoice(
   tx: Tx,
   input: CollectiveInvoiceInput,
+  reads: CollectiveReads,
 ): Promise<void> {
-  const structured = await assertEInvoiceIssuanceAllowed(tx, {
-    tenantId: input.tenantId,
-    legalEntityId: input.legalEntityId,
-    customer: input.recipient,
-    supplyDate: lastDeliveryDay(input),
-    taxMode: InvoiceTaxMode.STANDARD,
-    now: input.issueDate,
-  });
+  const structured = await decideEInvoiceIssuance(
+    tx,
+    {
+      tenantId: input.tenantId,
+      legalEntityId: input.legalEntityId,
+      customer: input.recipient,
+      supplyDate: lastDeliveryDay(input),
+      taxMode: InvoiceTaxMode.STANDARD,
+      now: input.issueDate,
+    },
+    await reads.eInvoiceSeller(input.recipient.id),
+  );
   if (!structured) return;
   throw new UnprocessableEntityException({
     code: COLLECTIVE_E_INVOICE_UNSUPPORTED_CODE,
@@ -187,23 +188,23 @@ async function attempt<T>(
 async function checkCollectiveInvoice(
   tx: Tx,
   input: CollectiveInvoiceInput,
+  reads: CollectiveReads,
 ): Promise<CheckResult> {
-  const { tenantId, legalEntityId, recipient, lines } = input;
+  const { recipient, lines } = input;
   const problems: HttpException[] = [];
   const { totalGross } = computeStandardInvoiceTotals(lines.map(billedLine));
 
   // The issue has checked it under the lock already; the preview learns it only here.
   await attempt(problems, async () =>
-    assertNotInLockedFiscalPeriod(
-      input.issueDate,
-      await loadEffectiveLockDate(tx, tenantId, legalEntityId),
-    ),
+    assertNotInLockedFiscalPeriod(input.issueDate, await reads.lockDate()),
   );
   await attempt(problems, assertBrandingWriterEnabled);
   // Also checks the payment terms.
-  const seller = await attempt(problems, () =>
-    loadAndValidateSeller(tx, tenantId, legalEntityId, recipient),
-  );
+  const seller = await attempt(problems, async () => {
+    const row = await reads.seller();
+    assertSellerReady(row, recipient);
+    return row;
+  });
   // There is no small-amount exception here: every collective invoice names its recipient.
   await attempt(problems, () => assertCustomerComplete(recipient));
   // Without the seller nothing below can be decided.
@@ -216,14 +217,9 @@ async function checkCollectiveInvoice(
     }),
   );
   const allocations = await attempt(problems, async () =>
-    resolveAllocations(
-      lines,
-      seller,
-      await loadAccountingProfile(tx, tenantId, legalEntityId),
-      problems,
-    ),
+    resolveAllocations(lines, seller, await reads.profile(), problems),
   );
-  await attempt(problems, () => assertNoStructuredEInvoice(tx, input));
+  await attempt(problems, () => assertNoStructuredEInvoice(tx, input, reads));
   return problems.length || !allocations
     ? { problems }
     : { facts: { seller, totalGross, allocations } };
@@ -273,12 +269,11 @@ function assertPrintable(
 }
 
 async function buildCollectiveInvoice(
-  tx: Tx,
   input: CollectiveInvoiceInput,
   { seller, totalGross, allocations }: InvoiceFacts,
-  lockLogo: boolean,
+  reads: CollectiveReads,
 ): Promise<PreparedCollectiveInvoice> {
-  const { tenantId, legalEntityId, recipient, lines, timeZone } = input;
+  const { legalEntityId, recipient, lines, timeZone } = input;
   const { supplyFrom, supplyTo, dueDate } = computeInvoiceDates(
     {
       date: input.issueDate,
@@ -289,16 +284,10 @@ async function buildCollectiveInvoice(
     resolveInvoicePaymentTermsDays(recipient, seller),
     timeZone,
   );
-  const branding = await resolveBrandingSnapshot(
-    tx,
-    tenantId,
-    legalEntityId,
-    input.committedAt,
-    { lockLogo },
-  );
+  const branding = await reads.branding();
   const documentLocale = resolveCustomerDocumentLanguage(
     recipient,
-    await loadTenantDefaultLocale(tx, tenantId),
+    await reads.tenantLocale(),
   );
   const base = buildInvoiceSnapshotV2({
     invoice: {
@@ -373,17 +362,32 @@ function problemOf(error: HttpException): CollectiveInvoiceProblem {
   };
 }
 
-/** For the preview: every reason why the invoice cannot be issued now. Reads only, no locks. */
+const readsOf = (tx: Tx, input: CollectiveInvoiceInput, lockLogo: boolean) =>
+  collectiveReads(tx, {
+    tenantId: input.tenantId,
+    legalEntityId: input.legalEntityId,
+    customerIds: [input.recipient.id],
+    resolvedAt: input.committedAt,
+    lockLogo,
+  });
+
+/**
+ * For the preview: every reason why the invoice cannot be issued now. Reads only, no locks. A caller that checks many
+ * invoices of one company passes the same `reads` to all of them.
+ */
 export async function collectCollectiveInvoiceProblems(
   tx: Tx,
   input: CollectiveInvoiceInput,
+  reads: CollectiveReads = readsOf(tx, input, false),
 ): Promise<CollectiveInvoiceProblem[]> {
-  const { facts, problems = [] } = await checkCollectiveInvoice(tx, input);
+  const { facts, problems = [] } = await checkCollectiveInvoice(
+    tx,
+    input,
+    reads,
+  );
   if (facts) {
     // The same document as at the issue, so text that cannot be printed shows here too.
-    await attempt(problems, () =>
-      buildCollectiveInvoice(tx, input, facts, false),
-    );
+    await attempt(problems, () => buildCollectiveInvoice(input, facts, reads));
   }
   return problems.map(problemOf);
 }
@@ -393,7 +397,9 @@ export async function prepareCollectiveInvoice(
   tx: Tx,
   input: CollectiveInvoiceInput,
 ): Promise<PreparedCollectiveInvoice> {
-  const checked = await checkCollectiveInvoice(tx, input);
+  // Always read here, under the caller's locks.
+  const reads = readsOf(tx, input, true);
+  const checked = await checkCollectiveInvoice(tx, input, reads);
   if (!checked.facts) throw checked.problems[0];
-  return buildCollectiveInvoice(tx, input, checked.facts, true);
+  return buildCollectiveInvoice(input, checked.facts, reads);
 }

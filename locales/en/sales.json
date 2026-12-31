@@ -102,6 +102,7 @@
     "collective": {
       "title": "Collective invoice",
       "back": "Back to the deliveries",
+      "backToMonth": "Back to collective invoices",
       "open": "Collective invoice",
       "openFor": "Collective invoice for {{customer}}, {{site}}, {{month}}",
       "issue": "Issue collective invoice",
@@ -150,6 +151,40 @@
         "effect": "The invoice gets its number and cannot be changed afterwards. The orders count as invoiced.",
         "date": "Invoice date",
         "submit": "Issue"
+      },
+      "overview": {
+        "title": "Collective invoices",
+        "openAll": "All collective invoices",
+        "company": "Company",
+        "reload": "Reload",
+        "scopeHint": {
+          "label": "Which deliveries",
+          "text": "The list shows the open deliveries of your sites. For an early invoice choose the current month."
+        },
+        "groups": "Open in this month: {{total}} (per customer and site)",
+        "selectAll": "Select all",
+        "selectRow": "Select {{customer}}, {{site}}",
+        "returned": "Of these returned, net {{amount}}",
+        "blockedHint": {
+          "label": "Blocked customers",
+          "text": "Open blocked customers one by one. Only the owner can issue them, with a reason."
+        },
+        "issueSelected": "Issue selected ({{count}})",
+        "noneSelected": "Select at least one row first",
+        "confirmTitle": "Issue collective invoices?",
+        "confirmText_one": "{{count}} invoice, gross {{total}}, invoice date {{date}}. It gets its number and cannot be changed afterwards.",
+        "confirmText_other": "{{count}} invoices, gross {{total}}, invoice date {{date}}. Each gets its number and cannot be changed afterwards.",
+        "progress": "{{done}} of {{total}} processed",
+        "summary": "{{issued}} issued, {{failed}} not issued, {{waiting}} not sent",
+        "notSent": "Not sent yet",
+        "resendRest": "Send again then also issues the remaining invoices.",
+        "leaveTitle": "Leave this page?",
+        "leaveText": "Invoices that are not sent yet will not be issued. An invoice without an answer may already be issued.",
+        "leaveConfirm": "Leave",
+        "leaveStay": "Stay here",
+        "page": "Page {{page}} of {{pages}}",
+        "empty": "No delivery is open in this month.",
+        "loadFailed": "Collective invoices could not be loaded"
       }
     },
     "detail": {

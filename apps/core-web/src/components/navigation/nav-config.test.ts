@@ -205,7 +205,7 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book dunning, stock value and supplier return entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, receivables, payment journal, gross profit, booking requests, open campaigns, vehicle order, old payer, cash book, dunning, collective invoice, stock value and supplier return entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
@@ -224,9 +224,10 @@ describe('nav config: no route lost', () => {
     expect(routes).toContain(INVENTORY_COUNTS)
     expect(routes).toContain(INVENTORY_VALUE)
     expect(routes).toContain('/finance/dunning')
+    expect(routes).toContain('/finance/collective-invoices')
     expect(routes).toContain(SUPPLIER_RETURNS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 25)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 26)
   })
 })
 
@@ -258,6 +259,16 @@ describe('nav config: visibility per role (ticket table)', () => {
     }
 
     expect(visibleRoutes(context).includes('/finance/dunning')).toBe(enabled)
+  })
+
+  it.each([
+    ['ACCOUNTING', true, true],
+    ['ACCOUNTING', false, false],
+    ['SALES', true, false],
+  ] as const)('Sammelrechnungen for %s with the flag %s: %s', (role, enabled, shown) => {
+    const context: NavAccessContext = { access: accessForRole(role), platformRole: null, counterCollectiveBillingEnabled: enabled }
+
+    expect(visibleRoutes(context).includes('/finance/collective-invoices')).toBe(shown)
   })
 
   it.each([false, undefined])('hides /finance/bank-reconciliation when bankReconciliationEnabled is %s', (enabled) => {

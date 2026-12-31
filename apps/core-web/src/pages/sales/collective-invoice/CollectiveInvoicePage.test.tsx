@@ -298,6 +298,13 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
     expect(paletteEntry()).toBeNull()
   })
 
+  it('WHEN the page was opened from the overview THEN it leads back to the same company and month', async () => {
+    server.preview = preview([])
+    await show(`${PAGE}&company=le-1`)
+    expect(await screen.findByText(T.backToMonth)).toHaveAttribute('href', '/finance/collective-invoices?company=le-1&month=2026-12')
+    expect(screen.queryByText(T.back)).toBeNull()
+  })
+
   it('WHEN the link names no customer THEN nothing is asked and the page is not found', async () => {
     await show('/sales/invoices/collective?month=2026-12')
     expect(screen.getByText(T.notFound)).toBeInTheDocument()

@@ -14,7 +14,7 @@ const DELIVERIES_AT_ONCE = 50
 /** Net, VAT per rate and gross as the server worked them out. */
 export function usePartAmounts() {
   const { t, i18n } = useTranslation('sales')
-  return (part: Part) => ({
+  return (part: Pick<Part, 'total_net' | 'vat' | 'total_gross'>) => ({
     net: { id: 'net', label: t('invoices.detail.totals.net'), text: formatCurrency(part.total_net) },
     vat: part.vat.map(({ rate, tax }) => ({
       id: rate,
@@ -25,7 +25,7 @@ export function usePartAmounts() {
   })
 }
 
-function PartAmounts({ part }: { part: Part }) {
+export function PartAmounts({ part }: { part: Pick<Part, 'total_net' | 'vat' | 'total_gross'> }) {
   const { net, vat, gross } = usePartAmounts()(part)
   return <FactList items={[net, ...vat, gross].map(({ id, label, text }) => ({ id, label, value: text }))} />
 }

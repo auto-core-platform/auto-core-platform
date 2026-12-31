@@ -34,6 +34,40 @@ export const COLLECTIVE_INVOICE_PREVIEW = {
   ],
 };
 
+/** Without an own site the overview page has no company to ask for. */
+export const COLLECTIVE_INVOICE_SITES = [{ id: 'e2e-site-id', code: 'W', name: 'Wien', legalEntityId: 'le-1', legalEntityName: 'Muster Handel GmbH' }];
+
+const overviewRow = (id: string, name: string, fingerprint: string) => ({
+  recipient: { id, name },
+  site: { id: 'site-1', name: 'Wien' },
+  part_number: 1,
+  part_count: 1,
+  returned_net: '0.00',
+  month_finished: true,
+  vat_may_belong_to_old_month: false,
+  fingerprint,
+  delivery_count: 2,
+  line_count: 2,
+  total_net: '150.00',
+  total_tax: '30.00',
+  total_gross: '180.00',
+  vat: [{ rate: '20.00', net: '150.00', tax: '30.00' }],
+  blocked_customers: [],
+  problems: [],
+});
+
+/** AUT-4540: two customers of one month; the second one cannot be issued before its address is complete. */
+export const COLLECTIVE_INVOICE_OVERVIEW = {
+  month: '2026-02',
+  page: 1,
+  page_count: 1,
+  group_count: 2,
+  rows: [
+    overviewRow('cust-1', 'Muster GmbH', 'a'.repeat(64)),
+    { ...overviewRow('cust-2', 'Probe KG', 'b'.repeat(64)), returned_net: '72.00', problems: [{ code: 'CUSTOMER_IDENTITY_INCOMPLETE', missing_fields: ['address_street'] }] },
+  ],
+};
+
 /** The invoice issued from that preview, as the invoice page reads it. */
 export const COLLECTIVE_INVOICE = {
   id: 'inv-collective',

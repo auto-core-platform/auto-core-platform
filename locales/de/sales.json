@@ -102,6 +102,7 @@
     "collective": {
       "title": "Sammelrechnung",
       "back": "Zurück zu den Lieferungen",
+      "backToMonth": "Zurück zu den Sammelrechnungen",
       "open": "Sammelrechnung",
       "openFor": "Sammelrechnung für {{customer}}, {{site}}, {{month}}",
       "issue": "Sammelrechnung ausstellen",
@@ -150,6 +151,40 @@
         "effect": "Die Rechnung bekommt ihre Nummer und lässt sich danach nicht mehr ändern. Die Aufträge gelten als verrechnet.",
         "date": "Rechnungsdatum",
         "submit": "Ausstellen"
+      },
+      "overview": {
+        "title": "Sammelrechnungen",
+        "openAll": "Alle Sammelrechnungen",
+        "company": "Firma",
+        "reload": "Neu laden",
+        "scopeHint": {
+          "label": "Welche Lieferungen",
+          "text": "Die Liste zeigt die offenen Lieferungen Ihrer Standorte. Für eine frühere Rechnung den laufenden Monat wählen."
+        },
+        "groups": "Offen in diesem Monat: {{total}} (je Kunde und Standort)",
+        "selectAll": "Alle auswählen",
+        "selectRow": "{{customer}}, {{site}} auswählen",
+        "returned": "Davon zurückgegeben, netto {{amount}}",
+        "blockedHint": {
+          "label": "Gesperrte Kunden",
+          "text": "Gesperrte Kunden einzeln öffnen. Nur der Inhaber kann sie mit Begründung ausstellen."
+        },
+        "issueSelected": "Ausgewählte ausstellen ({{count}})",
+        "noneSelected": "Erst mindestens eine Zeile auswählen",
+        "confirmTitle": "Sammelrechnungen ausstellen?",
+        "confirmText_one": "{{count}} Rechnung, brutto {{total}}, Rechnungsdatum {{date}}. Sie bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "confirmText_other": "{{count}} Rechnungen, brutto {{total}}, Rechnungsdatum {{date}}. Jede bekommt ihre Nummer und lässt sich danach nicht mehr ändern.",
+        "progress": "{{done}} von {{total}} bearbeitet",
+        "summary": "{{issued}} ausgestellt, {{failed}} nicht ausgestellt, {{waiting}} nicht gesendet",
+        "notSent": "Noch nicht gesendet",
+        "resendRest": "Erneut senden stellt danach auch die übrigen Rechnungen aus.",
+        "leaveTitle": "Seite verlassen?",
+        "leaveText": "Noch nicht gesendete Rechnungen werden dann nicht ausgestellt. Eine Rechnung ohne Antwort ist vielleicht schon ausgestellt.",
+        "leaveConfirm": "Verlassen",
+        "leaveStay": "Hier bleiben",
+        "page": "Seite {{page}} von {{pages}}",
+        "empty": "In diesem Monat ist keine Lieferung offen.",
+        "loadFailed": "Sammelrechnungen konnten nicht geladen werden"
       }
     },
     "detail": {

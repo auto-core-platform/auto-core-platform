@@ -57,7 +57,7 @@ export function InvoiceBacklogSwitch({ children }: { children: ReactNode }) {
     <>
       <InvoiceViewTabs view={shown} onChange={setView} backlogTotal={totals.backlog} deliveredTotal={totals.delivered} />
       <InvoiceBacklogPanel showRows={shown === 'backlog'} />
-      {shown === 'delivered' ? <UnbilledDeliveriesPanel rows={data?.unbilled_deliveries ?? []} /> : null}
+      {shown === 'delivered' ? <UnbilledDeliveriesPanel /> : null}
       {shown === 'list' ? children : null}
     </>
   )

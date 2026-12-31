@@ -136,7 +136,8 @@ export class CollectivePreviewDeliveryDto {
   lines!: CollectivePreviewLineDto[];
 }
 
-export class CollectivePreviewPartDto {
+/** One invoice of the preview without its deliveries. */
+export class CollectivePreviewSummaryDto {
   @ApiProperty({
     description: 'Send it back to issue exactly this invoice.',
   })
@@ -171,7 +172,9 @@ export class CollectivePreviewPartDto {
     description: 'Empty when the invoice can be issued.',
   })
   problems!: CollectivePreviewProblemDto[];
+}
 
+export class CollectivePreviewPartDto extends CollectivePreviewSummaryDto {
   @ApiProperty({
     type: () => [CollectivePreviewDeliveryDto],
     description: 'By date and number.',
