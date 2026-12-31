@@ -119,6 +119,12 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 ---
 
+## Approved exception for transaction advisory locks
+
+Use the functions in `src/prisma/locks/advisory-lock.ts` on the caller's open transaction. They bind every key and access no tables. The domain owns the key format, tenant and site scope, and acquisition order. Preserve the hash function and key space when changing a caller so concurrent versions still contend for the same lock.
+
+`lockAttendanceOfEvent` in `src/hr/hr-attendance-lock.ts` resolves the employee and locks it in one tenant-filtered statement. Keep its key identical to `lockEmployeeAttendance`. Cron jobs use separate session locks on a dedicated connection.
+
 ## CI Pipeline
 
 The [access inventory](prisma-access-inventory.md#raw-sql) records the current sites, including inherited bracket bindings and the purchase savepoint adapter. Existing entries are limited to those uses. The binding style does not establish a precedent for new calls.

@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import { ConflictException } from '@nestjs/common';
 import {
   WorkshopOrderPurpose,
@@ -95,20 +96,6 @@ async function nextFreeQuarter(
   return null;
 }
 
-type BoundExecuteRaw = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
-
-/** Advisory lock only, no data is read or written; same pattern as the other workshop locks. */
-async function lockBringQuarter(
-  tx: Prisma.TransactionClient,
-  key: string,
-): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
-}
-
 /**
  * Throws 409 when the quarter hour is full. The transaction lock makes two bookings of the last place wait for each
  * other, so the second one sees the first and gets the question.
@@ -120,7 +107,7 @@ export async function assertBringQuarterHasRoom(
 ): Promise<void> {
   const slot = quarterOf(wanted.bringAt);
   const key = `workshop-bring:${input.siteId}:${slot}`;
-  await lockBringQuarter(input.tx, key);
+  await lockTextKey(input.tx, key);
   const taken = await receivedBetween(
     input,
     new Date(slot),

@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
@@ -87,12 +88,8 @@ async function lockTenantItemNumbers(
   tx: Prisma.TransactionClient,
   tenantId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const key = `catalog_item_numbers:${tenantId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
 }
 
 async function assertEanFree(

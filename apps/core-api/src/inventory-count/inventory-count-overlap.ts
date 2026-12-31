@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import { ConflictException } from '@nestjs/common';
 import { InventoryCountStatus, type Prisma } from '@prisma/client';
 import type { CountAccess } from './inventory-count-transitions.js';
@@ -13,12 +14,8 @@ export async function lockSiteCounts(
   tx: Prisma.TransactionClient,
   access: CountAccess,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const material = `inventory_count_overlap:${access.tenantId}:${access.siteId}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
+  await lockTextKey(tx, material);
 }
 
 /** Another live count (OPEN/COUNTING/COMPLETED) of this site must not cover the same item/bin pairs. */

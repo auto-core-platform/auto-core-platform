@@ -10,63 +10,49 @@ The [raw query runbook](prisma-raw-query-prohibition.md) governs changes. Each a
 rg --no-ignore -n -g '!*.spec.ts' '\$(queryRaw|executeRaw)(Unsafe)?\b' src
 ```
 
-The search returned 94 matching lines in 61 files. The first table groups all lines in files that reference the API at runtime, including any associated types. The remaining matches follow the table.
+The search returned 83 matching lines in 49 files after advisory lock consolidation. The first table groups all lines in files that reference the API at runtime, including any associated types. The remaining matches follow the table.
 
 **T** means the query explicitly constrains the tenant. **S** means it also includes a site predicate. A site ID or an advisory lock key describes the lock target. Neither a lock nor this inventory establishes a caller's permission. Where only T is shown, authorization for site-owned data must be established by the enclosing operation. The reviewed application statements use tagged templates or Prisma SQL fragments except for the purchase savepoint commands. A dynamic identifier is distinct from a bound value.
 
 | File and matching lines | Method | Purpose | Scope or lock material |
 |---|---|---|---|
-| `src/cash-register/austria/at-register-lock.ts:16` (bound use 19) | `$queryRaw` | Try the register advisory lock | register key |
-| `src/credit-notes/credit-notes.service.ts:1826` | `$queryRaw` | Lock the original invoice for crediting | T |
+| `src/credit-notes/credit-notes.service.ts:1849` | `$queryRaw` | Lock the original invoice for crediting | T |
 | `src/customer-consent/customer-consent.service.ts:766` | `$queryRaw` | Lock consent state by controller and customer | T |
-| `src/customer/customer-propose-pending.ts:67` | `$executeRaw` | Serialize proposal idempotency | tenant key |
-| `src/domain-event-store/domain-event-store.service.ts:20` (bound use 37) | `$executeRaw` | Order the tenant event stream | tenant key |
-| `src/e-invoice/inbound/supplier-e-invoice-check.service.ts:148` (bound use 153) | `$executeRaw` | Serialize received invoices with one number per company | tenant and company key |
 | `src/finance/fiscal-lock.helpers.ts:48` | `$queryRaw` | Lock fiscal settings | T |
-| `src/hr/hr-attendance-lock.ts:3,21,32` (bound use 23, 33) | `$executeRaw` | Lock an employee or resolve the attendance event for locking | tenant key, T |
-| `src/import/import-apply-sequence-fill.ts:19,35` | `$executeRaw` | Fill apply order for both import modes | T in both inner and outer predicates |
+| `src/hr/hr-attendance-lock.ts:4,28` | `$executeRaw` | Resolve and lock the employee of an attendance event in one statement | T |
+| `src/import/import-apply-sequence-fill.ts:23,44` | `$executeRaw` | Fill apply order for both import modes | T in both inner and outer predicates |
 | `src/import/import-undo.helpers.ts:35,250,257` | `$queryRaw` | Probe row and price-list undo eligibility | T in all three EXISTS predicates |
-| `src/inspection-catalog/inspection-catalog-activation-lock.ts:31,41` (bound use 42) | `$executeRaw` | Serialize inspection catalog activation | tenant and site key |
-| `src/integrations/autoscan/scanner-write.service.ts:171` (bound use 175) | `$executeRaw` | Serialize scanner writes | tenant key |
-| `src/inventory-count/inventory-count-overlap.ts:16` (bound use 21) | `$executeRaw` | Prevent overlapping inventory counts | tenant and site key |
 | `src/inventory-count/inventory-count-posting.service.ts:253` (bound use 259) | `$queryRaw` | Lock stock rows in deterministic batches | T + S |
 | `src/inventory/atp.service.ts:142,179,263` | `$executeRaw` | Reserve, release and deduct on-hand stock | T on stock and location, S on location |
-| `src/inventory/catalog-item-numbers.ts:90` (bound use 95) | `$executeRaw` | Serialize catalog number allocation | tenant key |
-| `src/inventory/delivery-note-duplicate.ts:34` (bound use 39) | `$executeRaw` | Prevent duplicate delivery notes | tenant key |
-| `src/inventory/guarded-price-operation-locks.ts:12,55` (bound use 17, 21, 32, 33, 73) | `$executeRaw`, `$queryRaw` | Set local timeout, lock price changes and claim stale journal entries | transaction settings, tenant key, T |
-| `src/inventory/inventory-valuation.service.ts:153,162,177,430` (bound use 155, 164, 179, 438) | `$executeRaw`, `$queryRaw` | Lock and update valuations in batches | tenant keys, T on valuation rows |
+| `src/inventory/guarded-price-operation-locks.ts:13,55` (bound use 18, 22, 73) | `$executeRaw`, `$queryRaw` | Set local timeout and claim stale journal entries | transaction settings, T |
+| `src/inventory/inventory-valuation.service.ts:179,432` (bound use 181, 440) | `$queryRaw`, `$executeRaw` | Lock and update valuations in batches | T on valuation rows |
 | `src/inventory/location-deletion.helpers.ts:148` | `$queryRaw` | Lock the active site for location writes | T + site ID |
 | `src/inventory/stock-move.service.ts:56` (bound use 57) | `$queryRaw` | Lock stock for a move | T + location IDs |
 | `src/invoices/invoice-creation.helpers.ts:487` | `$queryRaw` | Lock invoiced workshop tasks | T + task IDs |
 | `src/invoices/invoice-ownership.resolver.ts:124,134,144` | `$queryRaw` | Lock sales, workshop and vehicle sale sources | T + S for each source |
-| `src/invoices/invoice-snapshot-commit.service.ts:113` | `$queryRaw` | Lock the invoice for snapshot commit | T |
+| `src/invoices/invoice-snapshot-commit.service.ts:114` | `$queryRaw` | Lock the invoice for snapshot commit | T |
 | `src/invoices/invoice-snapshot-v2.helpers.ts:247` | `$queryRaw` | Lock the legal entity branding asset | T + legal entity |
 | `src/mechanic/mechanic-task-transitions.ts:346` | `$queryRaw` | Lock the task during labor completion | T |
 | `src/parts-requisition/parts-requisition-lifecycle.locking.ts:15,31,46,81,97` | `$queryRaw` | Lock requisition dependencies in order | T, fixed table set for generic lock |
-| `src/permissions/authorization-lock.ts:11,31` (bound use 32) | `$executeRaw` | Serialize authorization changes | tenant key |
-| `src/prisma/fixtures/clean-db.ts:1190` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
+| `src/prisma/fixtures/clean-db.ts:1195` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
 | `src/prisma/fixtures/legacy-migration-purge-flag.ts:7` (bound use 11) | `$executeRaw` | Enable the migration purge fixture | transaction setting |
 | `src/prisma/system-prisma.types.ts:87,121,154` | `$executeRaw` | Forward the transaction method | adapter, no statement here |
-| `src/purchase/purchase-invoice.helpers.ts:440` (bound use 445) | `$executeRaw` | Serialize bill numbers for a vendor | tenant key |
+| `src/prisma/locks/advisory-lock.ts:3,15,23,27,31,43,52` | `$executeRaw`, `$queryRaw` | Exclusive, shared and non-blocking transaction locks | Bound text key, int pair or namespace and text key. No table access |
 | `src/purchase/purchase-lock.helpers.ts:49` | `$queryRaw` | Lock purchase dependencies | T, fixed table set |
 | `src/purchase/purchase-order-create-savepoint.ts:19,21` (bound use 22, 26) | `$executeRawUnsafe` | Set or roll back the purchase number savepoint | transaction control, internal attempt number |
 | `src/sales/helpers/invoice-inventory.helpers.ts:345` | `$queryRaw` | Lock stock for sale invoicing | T |
-| `src/settlement/settlement.service.ts:1223` | `$queryRaw` | Lock the settlement register | T + S |
-| `src/site/document-retarget.helpers.ts:141` | `$queryRaw` | Lock the selected sites for retargeting | T + site IDs, fixed lock modes |
-| `src/site/site-default-mark.ts:13` (bound use 18) | `$executeRaw` | Serialize first-site selection | tenant key |
+| `src/settlement/settlement.service.ts:1225` | `$queryRaw` | Lock the settlement register | T + S |
+| `src/site/document-retarget.helpers.ts:146` | `$queryRaw` | Lock the selected sites for retargeting | T + site IDs, fixed lock modes |
 | `src/stock-transfer/stock-transfer-line-validation.helpers.ts:216` | `$queryRaw` | Lock the stock transfer lines' stock rows | T |
-| `src/stock-transfer/stock-transfer-site-lock.service.ts:19` | `$queryRaw` | Lock both sites of a transfer | T + site IDs |
+| `src/stock-transfer/stock-transfer-site-lock.service.ts:20` | `$queryRaw` | Lock both sites of a transfer | T + site IDs |
 | `src/vehicle-stock/vehicle-stock-move.service.ts:250,271` | `$queryRaw` | Lock vehicles and related sales | T, site projected on vehicle |
 | `src/vehicle/listing-export/autoscout24-dms/autoscout24-dms-sync-lock.ts:9` | `$queryRaw` | Lock listing sync state | T |
-| `src/warranty-claim/warranty-claim.service.ts:500,672` | `$queryRaw` | Lock a warranty claim and its line items | T |
-| `src/workshop/workshop-bring-limit.ts:108` (bound use 109) | `$executeRaw` | Serialize a workshop drop-off interval | site and slot key |
+| `src/warranty-claim/warranty-claim.service.ts:517,689` | `$queryRaw` | Lock a warranty claim and its line items | T |
 | `src/workshop/workshop-catalog-line.service.ts:317` | `$queryRaw` | Lock the editable workshop order | T |
 | `src/workshop/workshop-check-in-lock.helpers.ts:16,33` | `$queryRaw` | Lock the workshop order and check-in | T |
 | `src/workshop/workshop-check-in-orphan-upload-cleanup.ts:74` | `$queryRaw` | Lock the media row during cleanup | T |
-| `src/workshop/workshop-order-completion-lock.ts:24` (bound use 26) | `$executeRaw` | Serialize order completion | tenant key |
 | `src/workshop/workshop-pick-parts.service.ts:146` | `$queryRaw` | Lock the selected picking dependencies | T, selected table identifier |
-| `src/workshop/workshop-register-lock.ts:21` (bound use 29) | `$executeRaw` | Serialize register intake | tenant key |
-| `src/workshop/workshop-task.helpers.ts:505,521` | `$queryRaw` | Lock tasks using order ownership or generic rows | T + S through order, T for generic lock |
+| `src/workshop/workshop-task.helpers.ts:509,533` | `$queryRaw` | Lock tasks using order ownership or generic rows | T + S through order, T for generic lock |
 
 ### Statements on the `pg` driver
 
@@ -87,9 +73,11 @@ rg --no-ignore -n -g '!*.spec.ts' '\.query\s*(<[^>]*>)?\(' src
 - `src/agent-proposal/agent-proposal.spec.support.ts:47` (test double)
 - `src/finance/legal-entity-finance-settings.spec.support.ts:112` (test double)
 - `src/import/import.service.spec.support.ts:132,532` (test double)
+- `src/inspection-catalog/inspection-catalog-activation-lock.ts:27` (type only)
 - `src/mcp/mcp-write-dry-run.contract.adapters.spec.support.ts:200,201` (test double)
 - `src/mcp/mcp-write-dry-run.contract.pipeline.spec.support.ts:196,197` (test double)
 - `src/mechanic/mechanic.spec.support.ts:76,77` (test double)
+- `src/permissions/authorization-lock.ts:12` (type only)
 - `src/permissions/shadow-roles.ts:11` (type only)
 - `src/site/site.service.spec.support.ts:84` (test double)
 - `src/workshop/workshop-estimate.service.spec.support.ts:132,164` (test double)
