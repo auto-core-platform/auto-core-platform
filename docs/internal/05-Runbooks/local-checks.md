@@ -84,14 +84,20 @@ Compare only results of this workflow with each other. Times on a developer comp
 | One frontend test file | 1.7 | 1.3 | 626 |
 | Fallow audit | 12.3 | 3.5 | 2100 |
 
-### After the fast lint run, same runners
+### After the optimisations, same runners
 
 | Scenario | First run (s) | Later runs (s) | Peak memory (MB) |
 |---|---:|---:|---:|
-| Fast ESLint, five files | 1.0 | 0.6 | 228 |
-| Fast ESLint, all 7,400 backend files | 54.1 | 2.0 | 783 |
-| Formatting, all files | 34.5 | 4.3 | 423 |
-| Backend types with saved state | 52.6 | 2.8 | 3730 |
+| Fast ESLint, five files | 1.3 | 0.8 | 231 |
+| Fast ESLint, all backend files | 53.5 | 1.7 | 787 |
+| Type-aware ESLint, five files | 24.3 | 23.5 | 3924 |
+| Formatting, all files | 26.8 | 3.2 | 502 |
+| Backend types | 67.4 | 3.6 | 3695 |
+| Spec types | 51.6 | 2.9 | 5257 |
+| Three ESLint architecture specs | 6.4 | 3.3 | 1110 |
+| Fallow audit, pinned version | 10.6 | 3.1 | 1856 |
+
+First runs differ by up to 50 % between runners.
 
 What follows from it:
 

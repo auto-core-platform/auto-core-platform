@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** Four checkers halve a first spec check but need 1.6 GB more. Later runs use the saved state and take 3 to 5 seconds. */
+/** Four checkers can shorten the first run but need about 1.5 GB more. Later runs use the saved state and take 3 to 5 seconds. */
 const ONE_CHECKER = ['--checkers', '1']
 const TSC = ['node_modules/@typescript/native/bin/tsc']
 
