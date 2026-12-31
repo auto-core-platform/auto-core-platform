@@ -83,12 +83,12 @@ describe('LineGroupTable', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
-  it('becomes stacked cards below 44rem of container width, without horizontal scrolling', () => {
+  it('becomes stacked cards where the list is too narrow for the table, without horizontal scrolling', () => {
     render(<Harness />)
     const table = screen.getByRole('table', { name: 'Aufgaben' })
     expect(screen.getByTestId('line-group-table')).toHaveClass('@container/lines')
     expect(table.className).toContain('block')
-    expect(table.className).toContain('@min-[44rem]/lines:table')
+    expect(table.className).toContain('@min-[51.75rem]/lines:table')
     expect(table.querySelector('thead')!.className).toContain('sr-only')
     // Title and amount on top (a line break before the rest), meta cells carry their column label as prefix.
     const cells = screen.getByRole('button', { name: 'Ölwechsel' }).closest('tr')!.querySelectorAll('td')

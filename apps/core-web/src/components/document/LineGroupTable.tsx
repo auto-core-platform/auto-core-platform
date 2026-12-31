@@ -21,7 +21,10 @@ export interface LineGroupColumn<Row> {
   header: string
   cell: (row: Row, state: LineGroupRowState) => ReactNode
   align?: 'start' | 'end'
-  /** Width classes of the table column, e.g. `w-24`. The first column takes the rest. */
+  /**
+   * Width classes of the table column, e.g. `w-24`. The first column takes the rest.
+   * Changing these widths changes the switch point of the table.
+   */
   className?: string
   /** Place on the card of a narrow container. Default `meta`. */
   mobileArea?: LineGroupMobileArea
@@ -61,14 +64,17 @@ const AREA_CLASS: Record<LineGroupMobileArea, string> = {
   amount: 'shrink-0 text-right',
   badge: 'order-2',
   // A dash (`data-nothing`) keeps its place in the table and disappears on the card.
-  meta: 'order-2 has-[[data-nothing]]:hidden @min-[44rem]/lines:has-[[data-nothing]]:table-cell text-xs text-muted-foreground @min-[44rem]/lines:text-sm @min-[44rem]/lines:text-foreground',
+  meta: 'order-2 has-[[data-nothing]]:hidden @min-[51.75rem]/lines:has-[[data-nothing]]:table-cell text-xs text-muted-foreground @min-[51.75rem]/lines:text-sm @min-[51.75rem]/lines:text-foreground',
 }
 
 /**
  * Rows of one document group (e.g. the tasks of a work order) as a table with expandable detail. One DOM for both
- * layouts: from 44rem of container width it is a real table with a header row, below it each row group becomes a
+ * layouts: from 51.75rem of container width it is a real table with a header row, below it each row group becomes a
  * stacked card (title and amount on top, then one line with the badge and the other values). No horizontal
  * scroll on phones. Generic over the row type; all text comes from the caller.
+ *
+ * The number belongs to the columns of the task list (TaskList.tsx), the only user: its compact fixed columns
+ * (36.75rem) plus 15rem for the name. A second list with other columns has to make it a prop with literal classes.
  */
 export function LineGroupTable<Row>({
   columns,
@@ -98,17 +104,17 @@ export function LineGroupTable<Row>({
     <div className={cn('@container/lines min-w-0', className)} data-testid="line-group-table">
       <table
         aria-label={label}
-        className="block w-full text-sm @min-[44rem]/lines:table @min-[44rem]/lines:table-fixed"
+        className="block w-full text-sm @min-[51.75rem]/lines:table @min-[51.75rem]/lines:table-fixed"
       >
-        <TableHeader className="sr-only @min-[44rem]/lines:not-sr-only @min-[44rem]/lines:table-header-group">
+        <TableHeader className="sr-only @min-[51.75rem]/lines:not-sr-only @min-[51.75rem]/lines:table-header-group">
           {/* Stacked on cards: side by side the hidden headers would reach past a phone screen. */}
-          <TableRow className="block bg-transparent hover:bg-transparent [&>th]:bg-muted/60 @min-[44rem]/lines:table-row">
+          <TableRow className="block bg-transparent hover:bg-transparent [&>th]:bg-muted/60 @min-[51.75rem]/lines:table-row">
             {columns.map((column, index) => (
               <TableHead
                 key={column.id}
                 scope="col"
                 className={cn(
-                  'block h-9 px-2 text-xs font-medium @min-[44rem]/lines:table-cell first:rounded-tl-xl first:pl-3 last:rounded-tr-xl last:pr-3',
+                  'block h-9 px-2 text-xs font-medium @min-[51.75rem]/lines:table-cell first:rounded-tl-xl first:pl-3 last:rounded-tr-xl last:pr-3',
                   column.align === 'end' && 'text-right',
                   index > 0 && column.className,
                 )}
@@ -136,7 +142,7 @@ export function LineGroupTable<Row>({
               className={cn(
                 'block border-t transition-colors first-of-type:border-t-0 focus:outline-none',
                 expanded ? 'bg-muted/15' : 'hover:bg-accent',
-                '@min-[44rem]/lines:table-row-group',
+                '@min-[51.75rem]/lines:table-row-group',
                 rowClass,
               )}
             >
@@ -146,7 +152,7 @@ export function LineGroupTable<Row>({
                 onClick={expandable ? (event) => toggleFromRowClick(event, state.toggle) : undefined}
                 className={cn(
                   // The empty box breaks the line of the card after title and amount.
-                  'flex flex-wrap items-center gap-x-3 gap-y-1 border-0 px-3 py-2 after:order-1 after:h-0 after:basis-full after:content-[""] hover:bg-transparent @min-[44rem]/lines:table-row @min-[44rem]/lines:p-0 @min-[44rem]/lines:after:content-none',
+                  'flex flex-wrap items-center gap-x-3 gap-y-1 border-0 px-3 py-2 after:order-1 after:h-0 after:basis-full after:content-[""] hover:bg-transparent @min-[51.75rem]/lines:table-row @min-[51.75rem]/lines:p-0 @min-[51.75rem]/lines:after:content-none',
                   expandable && 'cursor-pointer',
                 )}
               >
@@ -157,11 +163,11 @@ export function LineGroupTable<Row>({
                       key={column.id}
                       data-label={column.header}
                       className={cn(
-                        'block min-w-0 p-0 @min-[44rem]/lines:table-cell @min-[44rem]/lines:px-2 @min-[44rem]/lines:py-1.5 @min-[44rem]/lines:first:pl-3 @min-[44rem]/lines:last:pr-3',
+                        'block min-w-0 p-0 @min-[51.75rem]/lines:table-cell @min-[51.75rem]/lines:px-2 @min-[51.75rem]/lines:py-1.5 @min-[51.75rem]/lines:first:pl-3 @min-[51.75rem]/lines:last:pr-3',
                         AREA_CLASS[area],
                         area === 'meta' &&
-                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[44rem]/lines:before:content-none',
-                        column.align === 'end' && '@min-[44rem]/lines:text-right',
+                          'before:mr-1 before:content-[attr(data-label)_":"] @min-[51.75rem]/lines:before:content-none',
+                        column.align === 'end' && '@min-[51.75rem]/lines:text-right',
                       )}
                     >
                       {column.cell(row, state)}
@@ -170,12 +176,12 @@ export function LineGroupTable<Row>({
                 })}
               </TableRow>
               {expanded && renderDetail ? (
-                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[44rem]/lines:table-row">
+                <TableRow role="presentation" className="block border-0 hover:bg-transparent @min-[51.75rem]/lines:table-row">
                   <TableCell
                     role="presentation"
                     id={detailId}
                     colSpan={columns.length}
-                    className="block p-0 @min-[44rem]/lines:table-cell"
+                    className="block p-0 @min-[51.75rem]/lines:table-cell"
                   >
                     {renderDetail(row)}
                   </TableCell>
