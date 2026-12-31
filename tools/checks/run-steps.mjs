@@ -4,6 +4,7 @@ import { formatMetrics, runCommand } from './run-check.mjs'
 /** Checks of one group run next to each other as far as their memory fits, so their output is printed in one piece. */
 async function runGroup(commands, options) {
   const buffered = commands.length > 1
+  console.error(`[check] running: ${commands.map((command) => command.label ?? command.name).join(', ')}`)
   const results = await Promise.all(commands.map((command) => runCommand(command, { ...options, buffered })))
   for (const result of results) console.error(formatMetrics(result))
   return results

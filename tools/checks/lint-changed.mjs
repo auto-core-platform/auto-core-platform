@@ -11,7 +11,7 @@ import { runSteps } from './run-steps.mjs'
 
 const API = 'apps/core-api'
 /** Same folders as the lint glob of apps/core-api/scripts/lint-sharded.mjs. */
-const API_LINTED = /^(src|test)\/.*\.ts$/
+const API_LINTED = /^(src|test|scripts)\/.*\.ts$/
 /** Same files as the `format:check` script of apps/core-api. */
 const API_FORMATTED = /^src\/(?!.*\.spec(\.support)?\.ts$).*\.ts$/
 const WEB_LINTED = /\.(ts|tsx|js|mjs)$/

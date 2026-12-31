@@ -30,7 +30,7 @@ function sourceFiles(dir: string): string[] {
 describe('role comparisons', () => {
   it('stay in the access adapter: no other core-web file decides from a role name', () => {
     const offenders = sourceFiles(SRC)
-      .map((file) => relative(SRC, file))
+      .map((file) => relative(SRC, file).replaceAll('\\', '/'))
       .filter((file) => !ALLOWED.some((pattern) => pattern.test(file)))
       .filter((file) => ROLE_COMPARISON.test(readFileSync(join(SRC, file), 'utf8')))
     expect(offenders).toEqual([])

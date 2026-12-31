@@ -66,7 +66,7 @@ export interface CloudBuildDeployContracts {
   readonly pdfWorker: CloudRunDeployEnvironment;
 }
 
-const DEPLOY_STEP_PATTERN = /^  - id: ([^\r\n]+)\r?$/gm;
+const DEPLOY_STEP_PATTERN = /^ {2}- id: ([^\r\n]+)\r?$/gm;
 const SET_ARGUMENT_PATTERN = /--set-(?:env-vars|secrets)\s+"([^"]+)"/g;
 
 export function parseCloudBuildDeployStep(
@@ -95,7 +95,7 @@ export function extractBuildStep(cloudBuild: string, stepId: string): string {
   const contentStart = step.index + step[0].length;
   const followingStep = steps.find(
     (candidate) =>
-      candidate.index !== undefined && candidate.index > step.index!,
+      candidate.index !== undefined && candidate.index > step.index,
   );
   const contentEnd = followingStep?.index ?? cloudBuild.length;
   return cloudBuild.slice(contentStart, contentEnd);

@@ -34,7 +34,7 @@ test('rejects unknown checks and missing arguments', () => {
   assert.throws(() => buildCheckCommand('nope'), /Unknown check "nope"/)
   assert.throws(() => buildCheckCommand('toString'), /Unknown check/)
   assert.throws(() => buildCheckCommand('api-lint'), /needs arguments/)
-  assert.throws(() => buildCheckCommand('fallow', [], {}), /through npm/)
+  assert.throws(() => buildCheckCommand('fallow', [], {}).args, /through npm/)
 })
 
 test('runs the backend tests with the Node flags of the npm script', () => {
@@ -203,7 +203,7 @@ test('lists committed, changed, new and deleted files once', () => {
 
 test('splits long file lists without losing a file', () => {
   const files = Array.from({ length: 10 }, (_, index) => `file-${index}.ts`)
-  const parts = splitForCommandLine(files, 40)
+  const parts = splitForCommandLine(files, (file) => file.length + 3, 40)
   assert.ok(parts.length > 1)
   assert.ok(parts.every((part) => part.join('   ').length <= 40))
   assert.deepEqual(parts.flat(), files)
@@ -223,7 +223,7 @@ test('lint plan: quick checks first, type-aware ones only on request', () => {
 
 test('the lint plan covers the files that CI lints and formats', () => {
   const read = (file) => readFileSync(path.join(REPO_ROOT, 'apps/core-api', file), 'utf8')
-  assert.match(read('scripts/lint-sharded.mjs'), /const lintGlob = '\{src,apps,libs,test\}\/\*\*\/\*\.ts'/)
+  assert.match(read('scripts/lint-sharded.mjs'), /const lintGlob = '\{src,test,scripts\}\/\*\*\/\*\.ts'/)
   const { scripts } = JSON.parse(read('package.json'))
   assert.ok(scripts['format:check'].endsWith('"src/**/*.ts" "!src/**/*.spec.ts" "!src/**/*.spec.support.ts"'))
 })

@@ -16,6 +16,7 @@
     "check": "node tools/checks/run-check.mjs",
     "lint:fast": "node tools/checks/lint-changed.mjs",
     "lint:changed": "node tools/checks/lint-changed.mjs --typed",
+    "verify:changed": "node tools/checks/verify-changed.mjs",
     "format:check": "npm run format:check --workspace=core-api",
     "check:baseline": "node tools/checks/measure-baseline.mjs",
     "check:test": "node --test tools/checks/*.test.mjs",

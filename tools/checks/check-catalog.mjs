@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-/** More checkers save a third of a first spec check but need 2 GB more. */
+/** Four checkers halve a first spec check but need 1.6 GB more. Later runs use the saved state and take 3 to 5 seconds. */
 const ONE_CHECKER = ['--checkers', '1']
 const TSC = ['node_modules/@typescript/native/bin/tsc']
 
@@ -88,6 +88,21 @@ export const CHECKS = Object.freeze({
     needsArguments: 'test files below apps/core-web, for example src/agents-md.test.ts',
     memoryMb: 4096,
   },
+  'web-test-related': {
+    description: 'Frontend unit tests that import the given files',
+    cwd: 'apps/core-web',
+    bin: { package: 'vitest', file: 'vitest.mjs' },
+    args: ['related', '--run', '--passWithNoTests'],
+    needsArguments: 'source or test files below apps/core-web',
+    memoryMb: 6144,
+  },
+  'prisma-generate': {
+    description: 'Prisma Client for the current schema',
+    cwd: 'apps/core-api',
+    bin: { package: 'prisma', file: 'build/index.js' },
+    args: ['generate'],
+    memoryMb: 1024,
+  },
   fallow: {
     description: 'Fallow audit of the changes against origin/main',
     cwd: '.',
@@ -99,8 +114,12 @@ export const CHECKS = Object.freeze({
 
 /** Path of a package's own start file. The package can sit in the root or in the workspace `node_modules`. */
 function resolveBin({ package: name, file }, cwd) {
-  const manifest = createRequire(path.join(cwd, 'package.json')).resolve(`${name}/package.json`)
-  return path.join(path.dirname(manifest), file)
+  try {
+    const manifest = createRequire(path.join(cwd, 'package.json')).resolve(`${name}/package.json`)
+    return path.join(path.dirname(manifest), file)
+  } catch (error) {
+    throw new Error(`"${name}" is not installed. Run npm ci first.`, { cause: error })
+  }
 }
 
 function npmExecArgs(spec, env) {
@@ -114,6 +133,9 @@ function startArgs(check, cwd, env) {
   return check.script.map((file) => path.join(REPO_ROOT, file))
 }
 
+/** `args` is worked out when the check starts, so that a plan can be printed without installed packages. */
+const lazyArgs = (command, buildArgs) => Object.defineProperty(command, 'args', { get: buildArgs, enumerable: true })
+
 /** The Node arguments and folder of a check. Every check is a Node process, so no shell has to quote its arguments. */
 export function buildCheckCommand(name, extraArgs = [], env = process.env) {
   const check = Object.hasOwn(CHECKS, name) ? CHECKS[name] : undefined
@@ -122,10 +144,34 @@ export function buildCheckCommand(name, extraArgs = [], env = process.env) {
     throw new Error(`"${name}" needs arguments: ${check.needsArguments}`)
   }
   const cwd = path.join(REPO_ROOT, check.cwd)
+  return lazyArgs({ name, cwd, extraArgs, memoryMb: check.memoryMb }, () => [
+    ...(check.nodeArgs ?? []),
+    ...startArgs(check, cwd, env),
+    ...(check.args ?? []),
+    ...extraArgs,
+  ])
+}
+
+/** An npm script, `name` in the root or `name@workspace`. */
+export function buildScriptCommand(script, env = process.env) {
+  const [name, workspace] = script.split('@')
+  return lazyArgs({ name: script, cwd: REPO_ROOT, memoryMb: 768 }, () => {
+    if (!env.npm_execpath) throw new Error('Start this check through npm: npm run verify:changed')
+    return [env.npm_execpath, 'run', '--silent', name, ...(workspace ? [`--workspace=${workspace}`] : [])]
+  })
+}
+
+/** A script of this repository, started with Node. */
+export function buildToolCommand(file, args = [], memoryMb = 512) {
+  return { name: path.basename(file, '.mjs'), cwd: REPO_ROOT, memoryMb, args: [file, ...args] }
+}
+
+export function buildNodeTestCommand(files) {
   return {
-    name,
-    cwd,
-    memoryMb: check.memoryMb,
-    args: [...(check.nodeArgs ?? []), ...startArgs(check, cwd, env), ...(check.args ?? []), ...extraArgs],
+    name: 'node-tests',
+    label: `node-tests (${files.length} files)`,
+    cwd: REPO_ROOT,
+    memoryMb: 768,
+    args: ['--test', ...files],
   }
 }

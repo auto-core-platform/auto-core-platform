@@ -19,12 +19,7 @@ type SeedPlatformAdminDependencies = {
   prisma: {
     user: {
       findFirst: (args: {
-        where: {
-          OR: Array<{
-            firebaseUid?: string;
-            email?: string;
-          }>;
-        };
+        where: { firebaseUid?: string | null; email?: string };
       }) => Promise<{
         id: string;
       } | null>;

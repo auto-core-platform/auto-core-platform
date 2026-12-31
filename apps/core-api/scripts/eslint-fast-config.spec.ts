@@ -8,12 +8,14 @@ const PREFIX = '@typescript-eslint/';
 
 function needsTypes(rule: string): boolean {
   if (!rule.startsWith(PREFIX)) return false;
-  const rules = tseslint.plugin.rules as
-    | Record<string, { meta?: { docs?: { requiresTypeChecking?: boolean } } }>
-    | undefined;
+  const { rules } = tseslint.plugin as unknown as {
+    rules: Record<
+      string,
+      { meta?: { docs?: { requiresTypeChecking?: boolean } } }
+    >;
+  };
   return (
-    rules?.[rule.slice(PREFIX.length)]?.meta?.docs?.requiresTypeChecking ===
-    true
+    rules[rule.slice(PREFIX.length)]?.meta?.docs?.requiresTypeChecking === true
   );
 }
 

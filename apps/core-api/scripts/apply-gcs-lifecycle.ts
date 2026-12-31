@@ -44,6 +44,7 @@ export async function applyGcsLifecycle(): Promise<void> {
     } catch (err) {
       throw new Error(
         `Failed to parse GCP_CREDENTIALS JSON: ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
       );
     }
   } else {

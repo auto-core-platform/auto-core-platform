@@ -74,12 +74,7 @@ type SeedTenantMemberDependencies = {
     };
     user: {
       findFirst: (args: {
-        where: {
-          OR: Array<{
-            firebaseUid?: string;
-            email?: string;
-          }>;
-        };
+        where: { firebaseUid?: string | null; email?: string };
       }) => Promise<{
         id: string;
         active_tenant_id: string | null;
@@ -203,7 +198,9 @@ export function parseSeedTenantMemberArgs(
     throw new Error('Tenant slug must not be empty.');
   }
 
-  if (!TENANT_MEMBER_ROLES.includes(normalizedRole as TenantMemberRole)) {
+  if (
+    !(TENANT_MEMBER_ROLES as readonly string[]).includes(normalizedRole)
+  ) {
     throw new Error(
       `Invalid --role value "${roleInput}". Allowed: ${TENANT_MEMBER_ROLES.join(', ')}.`,
     );
@@ -414,13 +411,13 @@ export async function runSeedTenantMemberCli(
 
   const pool = new Pool({ connectionString });
   const adapter = new PrismaPg(pool);
-  const prisma = new PrismaClient({ adapter } as never);
+  const prisma: PrismaClient = new PrismaClient({ adapter });
 
   const dependencies: SeedTenantMemberDependencies = {
     prisma: {
-      tenant: prisma.tenant as never,
-      user: prisma.user as never,
-      tenantMember: prisma.tenantMember as never,
+      tenant: prisma.tenant,
+      user: prisma.user,
+      tenantMember: prisma.tenantMember,
       userAccessProjection: (userId: string) =>
         prisma.user.findFirst({
           where: { id: userId },
@@ -480,7 +477,10 @@ export function pickPreferredActiveSite<
 export async function grantTenantSiteMemberships(
   tenantId: string,
   userId: string,
-  prisma: Pick<PrismaClient, 'site' | 'siteMembership' | 'user'>,
+  prisma: Pick<
+    PrismaClient,
+    'site' | 'siteMembership' | 'user' | 'tenantMember' | '$transaction'
+  >,
 ): Promise<void> {
   const sites = await prisma.site.findMany({
     where: { tenant_id: tenantId, is_active: true },
@@ -527,7 +527,10 @@ async function resolveFirebaseUser(
     }
 
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to resolve Firebase user for ${email}: ${message}`);
+    throw new Error(
+      `Failed to resolve Firebase user for ${email}: ${message}`,
+      { cause: error },
+    );
   }
 }
 

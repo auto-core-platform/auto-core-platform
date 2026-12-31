@@ -7,10 +7,13 @@ import { REPO_ROOT } from './check-catalog.mjs'
 /** Windows allows 32767 characters per command line. The rest is for the command itself. */
 const MAX_ARGUMENT_CHARACTERS = 24_000
 
+export function findMergeBase(base = 'origin/main', repoRoot = REPO_ROOT) {
+  return execFileSync('git', ['merge-base', base, 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim()
+}
+
 export function listChangedFiles({ repoRoot = REPO_ROOT, base = 'origin/main' } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  const mergeBase = git('merge-base', base, 'HEAD').trim()
-  const tracked = git('diff', '--name-only', '--no-renames', '-z', mergeBase)
+  const tracked = git('diff', '--name-only', '--no-renames', '-z', findMergeBase(base, repoRoot))
   const untracked = git('ls-files', '--others', '--exclude-standard', '-z')
   return [...new Set(`${tracked}${untracked}`.split('\0').filter(Boolean))].sort()
 }
@@ -29,16 +32,16 @@ export function filesOfWorkspace(files, workspace, pattern) {
 }
 
 /** Splits a long list so that every part fits on one command line. */
-export function splitForCommandLine(files, limit = MAX_ARGUMENT_CHARACTERS) {
+export function splitForCommandLine(files, lengthOf = (file) => file.length + 3, limit = MAX_ARGUMENT_CHARACTERS) {
   const parts = []
   let used = Infinity
   for (const file of files) {
-    if (used + file.length + 3 > limit) {
+    if (used + lengthOf(file) > limit) {
       parts.push([])
       used = 0
     }
     parts.at(-1).push(file)
-    used += file.length + 3
+    used += lengthOf(file)
   }
   return parts
 }
