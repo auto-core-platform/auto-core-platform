@@ -8,6 +8,24 @@ npm run check -- api-lint src/health.controller.ts           # paths are relativ
 npm run check -- api-test src/health.controller.spec.ts
 ```
 
+## Before pushing: `npm run verify:changed`
+
+Compares the working tree with `origin/main` and runs what the changed files need, cheap checks first. It stops after the first group with a failure.
+
+1. `prisma generate`, when the schema changed
+2. Formatting, fast lint and the guard scripts, next to each other
+3. Related unit tests and the guards for the changed area
+4. Type-aware lint, type checks, API contract (controllers and DTOs), Fallow
+
+```bash
+npm run verify:changed -- --plan    # only print the checks
+npm run verify:changed -- --quick   # steps 1 to 3
+```
+
+- `tools/checks/verify-rules.mjs` says which guards belong to which folder, for example tenant isolation and raw SQL to `prisma/`, permission and route tests to controllers. Tests that import a changed file or name it in their text are found without a rule.
+- A new test that scans folders needs an entry there. `npm run check:test` fails without it.
+- It does not replace CI. The plan names what it leaves out: the tests of files that most of the app imports, and for plain services the specs that load the complete API.
+
 ## Lint
 
 | Command (root) | Files | Checks |

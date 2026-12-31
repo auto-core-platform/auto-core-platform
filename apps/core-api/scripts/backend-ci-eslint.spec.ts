@@ -17,7 +17,7 @@ function extractGithubJob(workflow: string, jobId: string): string {
 
   let end = lines.length;
   for (let index = start + 1; index < lines.length; index += 1) {
-    if (/^  [A-Za-z0-9_-]+:\s*$/.test(lines[index])) {
+    if (/^ {2}[A-Za-z0-9_-]+:\s*$/.test(lines[index])) {
       end = index;
       break;
     }
@@ -51,7 +51,7 @@ describe('npm workspaces (AUT-140)', () => {
 
   it('installs the backend job from the root lockfile', () => {
     expect(backendJob).toContain('cache-dependency-path: package-lock.json');
-    expect(backendJob).toMatch(/^        run: npm ci$/m);
+    expect(backendJob).toMatch(/^ {8}run: npm ci$/m);
   });
 });
 
@@ -65,14 +65,12 @@ describe('backend PR CI ESLint (AUT-131)', () => {
   );
 
   it('runs npm run lint in the backend lint job', () => {
-    expect(lintJob).toMatch(
-      /^        run: npm run lint --workspace=core-api$/m,
-    );
+    expect(lintJob).toMatch(/^ {8}run: npm run lint --workspace=core-api$/m);
   });
 
   it('still runs tenant unique-constraint lint', () => {
     expect(backendJob).toMatch(
-      /^        run: npm run lint:prisma-tenant --workspace=core-api$/m,
+      /^ {8}run: npm run lint:prisma-tenant --workspace=core-api$/m,
     );
   });
 

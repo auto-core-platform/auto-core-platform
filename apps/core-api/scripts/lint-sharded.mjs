@@ -5,7 +5,7 @@ import { packWeightedShards, parseShardSpec } from '../../../tools/ci-shard-lib.
 import { isDirectRun } from './is-direct-run.mjs';
 
 const apiDirectory = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const lintGlob = '{src,apps,libs,test}/**/*.ts';
+const lintGlob = '{src,test,scripts}/**/*.ts';
 // Measured with `eslint --stats`: test files cost about half as much per byte, because eslint.config.mjs turns rules off for them.
 const testFileWeight = 0.55;
 
@@ -16,7 +16,7 @@ export function listLintFiles(cwd = apiDirectory) {
 }
 
 function isTestFile(file) {
-  return file.startsWith('test/') || /\.spec(\.support)?\.ts$/.test(file);
+  return /^(test|scripts)\//.test(file) || /\.spec(\.support)?\.ts$/.test(file);
 }
 
 function lintWeight(file, cwd) {

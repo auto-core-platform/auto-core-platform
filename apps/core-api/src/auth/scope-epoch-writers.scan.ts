@@ -46,11 +46,14 @@ export function sourceFiles(dir: string): string[] {
 }
 
 export function relativeWriterPath(absolutePath: string): string {
-  const fromSrc = relative(join(API_ROOT, 'src'), absolutePath);
+  const fromSrc = relative(join(API_ROOT, 'src'), absolutePath).replaceAll(
+    '\\',
+    '/',
+  );
   if (!fromSrc.startsWith('..')) {
     return fromSrc;
   }
-  return relative(API_ROOT, absolutePath);
+  return relative(API_ROOT, absolutePath).replaceAll('\\', '/');
 }
 
 export function isScannedSourcePath(name: string): boolean {

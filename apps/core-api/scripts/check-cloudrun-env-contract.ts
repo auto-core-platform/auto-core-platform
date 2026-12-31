@@ -95,7 +95,7 @@ export function extractBuildStep(cloudBuild: string, stepId: string): string {
   const contentStart = step.index + step[0].length;
   const followingStep = steps.find(
     (candidate) =>
-      candidate.index !== undefined && candidate.index > step.index!,
+      candidate.index !== undefined && candidate.index > step.index,
   );
   const contentEnd = followingStep?.index ?? cloudBuild.length;
   return cloudBuild.slice(contentStart, contentEnd);

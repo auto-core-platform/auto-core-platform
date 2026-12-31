@@ -1,6 +1,8 @@
 import { jest } from '@jest/globals';
 
-const mockSetMetadata = jest.fn().mockResolvedValue([{}]);
+const mockSetMetadata = jest
+  .fn<() => Promise<unknown>>()
+  .mockResolvedValue([{}]);
 const mockBucket = jest.fn().mockReturnValue({ setMetadata: mockSetMetadata });
 const mockStorage = jest.fn().mockImplementation(() => ({
   bucket: mockBucket,

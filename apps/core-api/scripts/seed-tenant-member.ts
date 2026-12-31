@@ -74,12 +74,7 @@ type SeedTenantMemberDependencies = {
     };
     user: {
       findFirst: (args: {
-        where: {
-          OR: Array<{
-            firebaseUid?: string;
-            email?: string;
-          }>;
-        };
+        where: { firebaseUid?: string | null; email?: string };
       }) => Promise<{
         id: string;
         active_tenant_id: string | null;
@@ -480,7 +475,10 @@ export function pickPreferredActiveSite<
 export async function grantTenantSiteMemberships(
   tenantId: string,
   userId: string,
-  prisma: Pick<PrismaClient, 'site' | 'siteMembership' | 'user'>,
+  prisma: Pick<
+    PrismaClient,
+    'site' | 'siteMembership' | 'user' | 'tenantMember' | '$transaction'
+  >,
 ): Promise<void> {
   const sites = await prisma.site.findMany({
     where: { tenant_id: tenantId, is_active: true },
@@ -527,7 +525,10 @@ async function resolveFirebaseUser(
     }
 
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Failed to resolve Firebase user for ${email}: ${message}`);
+    throw new Error(
+      `Failed to resolve Firebase user for ${email}: ${message}`,
+      { cause: error },
+    );
   }
 }
 

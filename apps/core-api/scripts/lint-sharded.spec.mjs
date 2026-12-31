@@ -17,8 +17,8 @@ function withTempDirectory(run) {
   }
 }
 
-test('lists every TypeScript file below src and test', () => {
-  const expected = ['src', 'test'].flatMap((root) =>
+test('lists every TypeScript file below src, test and scripts', () => {
+  const expected = ['src', 'test', 'scripts'].flatMap((root) =>
     readdirSync(path.join(apiDirectory, root), { recursive: true })
       .filter((file) => file.endsWith('.ts'))
       .map((file) => `${root}/${file.replaceAll('\\', '/')}`),
@@ -38,7 +38,7 @@ for (const count of [2, 3]) {
 }
 
 test('lints everything through the glob when no part is set', () => {
-  assert.deepEqual(buildEslintArgs(undefined), ['{src,apps,libs,test}/**/*.ts']);
+  assert.deepEqual(buildEslintArgs(undefined), ['{src,test,scripts}/**/*.ts']);
 });
 
 test('rejects a malformed or out-of-range part', () => {

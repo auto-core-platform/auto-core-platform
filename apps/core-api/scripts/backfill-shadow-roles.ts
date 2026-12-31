@@ -40,7 +40,13 @@ async function main(): Promise<void> {
   }
 }
 
-if (isDirectRun(import.meta.url)) {
+if (
+  isDirectRun({
+    moduleUrl: import.meta.url,
+    moduleFilename: import.meta.filename,
+    argv1: process.argv[1],
+  })
+) {
   main().catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;

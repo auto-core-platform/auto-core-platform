@@ -70,7 +70,7 @@ function prismaWithScopeEpochTransaction<T extends Record<string, unknown>>(
   $transaction: jest.Mock;
   tenantMember: { updateMany: jest.Mock };
 } {
-  const enriched = {
+  const enriched: any = {
     ...base,
     $executeRaw: jest.fn().mockResolvedValue(1),
     tenantMember: {
@@ -81,7 +81,7 @@ function prismaWithScopeEpochTransaction<T extends Record<string, unknown>>(
         ? base.tenantMember
         : {}),
     },
-    $transaction: jest.fn((callback: (tx: typeof enriched) => unknown) =>
+    $transaction: jest.fn((callback: (tx: unknown) => unknown) =>
       callback(enriched),
     ),
   };

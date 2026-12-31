@@ -293,7 +293,13 @@ export async function runReconcileIssuedInvoiceTotalsCli(
   }
 }
 
-if (isDirectRun(import.meta.url)) {
+if (
+  isDirectRun({
+    moduleUrl: import.meta.url,
+    moduleFilename: import.meta.filename,
+    argv1: process.argv[1],
+  })
+) {
   runReconcileIssuedInvoiceTotalsCli()
     .then((result) => {
       console.log(JSON.stringify(result, null, 2));
