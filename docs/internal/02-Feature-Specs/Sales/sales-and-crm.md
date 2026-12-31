@@ -59,7 +59,7 @@ tags:
 1. **`DRAFT`**: Document is being actively populated.
 2. **`CONFIRMED`**: Customer agreed to the quote.
 3. **`IN_PROGRESS`**: Goods are being picked.
-4. **`COMPLETED`**: Goods handed over. `SALE`-type `InventoryTransaction` entries hit the ledger (ADR-0002).
+4. **`COMPLETED`**: Goods handed over without a numbered delivery note; the normal invoice follows. `SALE`-type `InventoryTransaction` entries hit the ledger (ADR-0002).
 5. **`DELIVERED`**: Handed over with a numbered delivery note, not invoiced yet (AUT-4530). Reached only through `POST /api/sales-orders/:id/hand-over`, from `CONFIRMED`, `IN_PROGRESS` or `COMPLETED`, for customers with a monthly collective invoice. Stock is booked out and prices are frozen, so only the notes can change; everything else answers `409 SALES_ORDER_ALREADY_DELIVERED`. Still an open obligation. See the [collective invoice spec](../Finance/counter-sales-collective-invoice.md).
 6. **`INVOICED`**: An `Invoice` has been generated from this order. Closed.
 
