@@ -430,7 +430,7 @@ Workspace-specific scripts still work from the root with `--workspace=<name>` (f
 | `npm run test:e2e` | Run end-to-end tests |
 | `npm run lint` | Lint code (no auto-fix; used by PR CI) |
 | `npm run lint:fast` | The lint rules that need no type information, with cache |
-| `npm run lint:fix` | Lint, auto-fix and format code |
+| `npm run lint:fix` | Format, lint and auto-fix code |
 | `npm run format:check` | Check formatting (used by PR CI) |
 | `npm run openapi:generate` | Generate OpenAPI spec to `openapi/openapi.json` |
 | `npm run openapi:check` | Regenerate OpenAPI and fail if spec drift is uncommitted |

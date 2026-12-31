@@ -14,7 +14,7 @@ npm run check -- api-test src/health.controller.spec.ts
 |---|---|---|
 | `npm run lint:fast` | changed against `origin/main`, also uncommitted | formatting, ESLint rules without type information (raw SQL, SystemPrisma, `$transaction`, unused code), frontend ESLint |
 | `npm run lint:changed` | the same | `lint:fast`, then the type-aware backend rules |
-| `npm run lint` | all | the full check that CI runs |
+| `npm run lint` | all | the full check that CI runs, with formatting |
 
 - `apps/core-api/eslint.fast.config.mjs` is derived from `eslint.config.mjs`, so a new rule is in both. `scripts/eslint-fast-config.spec.ts` fails if a rule without type information is missing in the fast one.
 - The fast check keeps a cache. The type-aware one has none, here and in CI: a changed type in one file can cause an error in an unchanged one.
@@ -55,6 +55,15 @@ Compare only results of this workflow with each other. Times on a developer comp
 | Three backend guard specs | 6.4 | 3.4 | 835 |
 | One frontend test file | 1.7 | 1.3 | 626 |
 | Fallow audit | 12.3 | 3.5 | 2100 |
+
+### After the fast lint run, same runners
+
+| Scenario | First run (s) | Later runs (s) | Peak memory (MB) |
+|---|---:|---:|---:|
+| Fast ESLint, five files | 1.0 | 0.6 | 228 |
+| Fast ESLint, all 7,400 backend files | 54.1 | 2.0 | 783 |
+| Formatting, all files | 34.5 | 4.3 | 423 |
+| Backend types with saved state | 52.6 | 2.8 | 3730 |
 
 What follows from it:
 

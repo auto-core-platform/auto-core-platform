@@ -32,8 +32,9 @@ function recordMetrics(metrics, file) {
 }
 
 /** CI runs one check at a time on its own runner, so nothing has to wait there. */
-function reserveUnlessCi(command, env) {
-  return env.CI ? () => {} : reserveMemory(command)
+function reserveUnlessCi(command, env, signal) {
+  signal?.throwIfAborted()
+  return env.CI ? () => {} : reserveMemory(command, { signal })
 }
 
 /** Ctrl+C reaches the check directly. This process stays until the check has ended, so its memory stays reserved. */
@@ -77,9 +78,9 @@ async function measure(command, { env, buffered }) {
   return { exitCode, interrupted, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
 }
 
-export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false } = {}) {
+export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE, buffered = false, signal } = {}) {
   const queuedAt = Date.now()
-  const release = await reserveUnlessCi(command, env)
+  const release = await reserveUnlessCi(command, env, signal)
   try {
     const waitedMs = Date.now() - queuedAt
     const metrics = { name: command.name, waitedMs, ...(await measure(command, { env, buffered })) }

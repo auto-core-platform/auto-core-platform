@@ -12,7 +12,7 @@
   "scripts": {
     "build": "npm exec --workspace=core-api -- prisma generate && npm run build --workspaces --if-present",
     "test": "npm exec --workspace=core-api -- prisma generate && npm test --workspaces --if-present",
-    "lint": "npm exec --workspace=core-api -- prisma generate && npm run lint --workspaces --if-present",
+    "lint": "npm exec --workspace=core-api -- prisma generate && npm run lint --workspaces --if-present && npm run format:check",
     "check": "node tools/checks/run-check.mjs",
     "lint:fast": "node tools/checks/lint-changed.mjs",
     "lint:changed": "node tools/checks/lint-changed.mjs --typed",

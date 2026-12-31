@@ -89,6 +89,9 @@ describe('backend formatting check', () => {
     expect(scripts['format:check']).toBe(
       scripts.format.replace('--write', '--check'),
     );
-    expect(scripts['format:check']).toContain('"src/**/*.ts"');
+    // The whole command, so that no further exception slips in.
+    expect(scripts['format:check']).toBe(
+      'prettier --check --ignore-path .prettierignore "src/**/*.ts" "!src/**/*.spec.ts" "!src/**/*.spec.support.ts"',
+    );
   });
 });

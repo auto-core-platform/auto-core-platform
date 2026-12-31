@@ -228,11 +228,23 @@ test('the lint plan covers the files that CI lints and formats', () => {
   assert.ok(scripts['format:check'].endsWith('"src/**/*.ts" "!src/**/*.spec.ts" "!src/**/*.spec.support.ts"'))
 })
 
+test('an interrupted check stops waiting and leaves no reservation', async () => {
+  const controller = new AbortController()
+  const options = { directory: freshDirectory(), budgetMb: 100, pollMs: 5, log: () => {} }
+  const releaseFirst = await reserveMemory({ name: 'first', memoryMb: 80 }, options)
+  const second = reserveMemory({ name: 'second', memoryMb: 80 }, { ...options, signal: controller.signal })
+  setTimeout(() => controller.abort(), 20)
+  await assert.rejects(second, { name: 'AbortError' })
+  releaseFirst()
+  assert.deepEqual(readdirSync(options.directory), [])
+})
+
 test('stops after a group with a failure', async () => {
+  const options = { env: { ...process.env, CI: 'true' }, metricsFile: path.join(freshDirectory(), 'metrics.jsonl') }
   const command = (name, code) => ({ name, cwd: temp, memoryMb: 1, args: ['-e', `process.exit(${code})`] })
-  assert.equal(await runSteps([[command('a', 0), command('b', 0)], [], [command('c', 0)]]), true)
+  assert.equal(await runSteps([[command('a', 0), command('b', 0)], [], [command('c', 0)]], options), true)
   const marker = path.join(freshDirectory(), 'started')
   const late = { ...command('late', 0), args: ['-e', `require('fs').writeFileSync(${JSON.stringify(marker)}, '')`] }
-  assert.equal(await runSteps([[command('a', 0), command('b', 1)], [late]]), false)
+  assert.equal(await runSteps([[command('a', 0), command('b', 1)], [late]], options), false)
   assert.equal(existsSync(marker), false)
 })

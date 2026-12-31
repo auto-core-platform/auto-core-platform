@@ -146,10 +146,11 @@ export async function reserveMemory({ name, memoryMb }, options = {}) {
   writeFileSync(file, JSON.stringify(ticket))
   try {
     for (;;) {
+      options.signal?.throwIfAborted()
       const attempt = tryStart(directory, ticket, file, budgetMb)
       if (attempt?.started) return release
       report(attempt)
-      await sleep(options.pollMs ?? POLL_MS)
+      await sleep(options.pollMs ?? POLL_MS, undefined, { signal: options.signal })
     }
   } catch (error) {
     release()
