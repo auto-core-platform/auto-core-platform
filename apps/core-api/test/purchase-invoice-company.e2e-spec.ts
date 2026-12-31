@@ -38,6 +38,13 @@ describe('PurchaseInvoice company of receipts (AUT-4592 e2e)', () => {
         is_active: true,
       },
     });
+    // A company is only open to members of one of its sites.
+    const member = await prisma.tenantMember.findFirstOrThrow({
+      where: { tenant_id: tenantId, role: 'ADMIN', is_active: true },
+    });
+    await prisma.siteMembership.create({
+      data: { tenant_id: tenantId, user_id: member.user_id, site_id: site.id },
+    });
     return site.id;
   }
 

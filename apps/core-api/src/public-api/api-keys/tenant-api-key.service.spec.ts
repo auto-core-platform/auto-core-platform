@@ -399,7 +399,7 @@ describe('TenantApiKeyService', () => {
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
     });
 
-    it('refuses with ALL_SITES_ACCESS_REQUIRED when the creator is not a member of every active site', async () => {
+    it('refuses with API_KEY_SCOPE_EXCEEDS_CREATOR when the creator is not a member of every active site', async () => {
       const harness = createHarness(ownerUser('ADMIN'), 'ADMIN', {
         memberSites: ['site-a'],
       });
@@ -411,7 +411,7 @@ describe('TenantApiKeyService', () => {
         ),
       ).rejects.toMatchObject({
         response: expect.objectContaining({
-          code: 'ALL_SITES_ACCESS_REQUIRED',
+          code: 'API_KEY_SCOPE_EXCEEDS_CREATOR',
         }),
       });
       expect(harness.tenantApiKey.create).not.toHaveBeenCalled();

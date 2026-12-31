@@ -168,26 +168,40 @@ describe('Bank reconciliation: debits against incoming bills (e2e)', () => {
       },
     });
 
-  it('books no payment when the lock date of the company of the bill closes the booking day (AUT-4614)', async () => {
+  it('books no payment for a bill of another company', async () => {
     const other = await prisma.legalEntity.create({
-      data: { tenant_id: tenantId, name: 'Locked Company', country_iso: 'AT' },
+      data: { tenant_id: tenantId, name: 'Other Company', country_iso: 'AT' },
     });
-    await prisma.legalEntityFinanceSettings.create({
-      data: {
-        tenant_id: tenantId,
-        legal_entity_id: other.id,
-        lock_date: day,
-      },
-    });
-    const invoice = await bill('ER-PAY-LOCKED', 55.5, {
+    const invoice = await bill('ER-PAY-OTHER', 55.5, {
       legal_entity_id: other.id,
     });
-    const transfer = await debit(55.5, 'ER-PAY-LOCKED');
+    const transfer = await debit(55.5, 'ER-PAY-OTHER');
 
-    const refused = await confirm(transfer.id, invoice.id).expect(422);
+    await confirm(transfer.id, invoice.id).expect(404);
 
-    expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
     expect((await billState(invoice.id)).payments).toEqual([]);
+  });
+
+  it('books no payment when the lock date of the company of the bill closes the booking day (AUT-4614)', async () => {
+    const { legal_entity_id } = fixture.ownership;
+    const invoice = await bill('ER-PAY-LOCKED', 55.5, { legal_entity_id });
+    const transfer = await debit(55.5, 'ER-PAY-LOCKED');
+    const setLock = (lock_date: Date | null) =>
+      prisma.legalEntityFinanceSettings.upsert({
+        where: {
+          tenant_id_legal_entity_id: { tenant_id: tenantId, legal_entity_id },
+        },
+        update: { lock_date },
+        create: { tenant_id: tenantId, legal_entity_id, lock_date },
+      });
+    await setLock(day);
+    try {
+      const refused = await confirm(transfer.id, invoice.id).expect(422);
+      expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      expect((await billState(invoice.id)).payments).toEqual([]);
+    } finally {
+      await setLock(null);
+    }
   });
 
   it('suggests the open bill for a supplier payment and settles it on confirm', async () => {

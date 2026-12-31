@@ -149,13 +149,13 @@ export class TenantApiKeyService {
   ): Promise<TenantApiKeyCreatedResponseDto> {
     const { tenantId, actorUserId, access } =
       await this.assertKeyManager('api_key.create');
-    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteScopesGrantable(
       tenantId,
       actorUserId,
       access,
       dto.scopes,
     );
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
 
     const pepper = requirePepper();
     const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);
@@ -230,13 +230,13 @@ export class TenantApiKeyService {
       });
     }
 
-    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
     await this.assertWriteScopesGrantable(
       tenantId,
       actorUserId,
       access,
       existing.scopes,
     );
+    await assertHoldsEveryActiveSite(this.prisma, tenantId, actorUserId);
 
     const pepper = requirePepper();
     const expiresAt = parseApiKeyExpiry(dto.expiresAt, now);

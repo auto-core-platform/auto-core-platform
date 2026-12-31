@@ -568,19 +568,37 @@ describe('Public API keys (e2e, AUT-411)', () => {
       expect(row.scopes).toEqual(['appointments:write']);
     });
 
-    it('refuses with API_KEY_SCOPE_EXCEEDS_CREATOR when the creator is not a member of every active site', async () => {
+    it('refuses every key of a creator who is not a member of every active site', async () => {
       await setWriteFlag(true);
       const before = await keyCount();
-
-      // ownerA is an OWNER without any site membership, so the site permission is not held at the site.
-      const res = await request(app.getHttpServer())
-        .post('/tenant-api-keys')
-        .set('Authorization', ownerA)
-        .send({ name: 'Booking agent', scopes: ['appointments:write'] })
-        .expect(403);
-
-      expect(res.body.code).toBe('API_KEY_SCOPE_EXCEEDS_CREATOR');
-      expect(await keyCount()).toBe(before);
+      const second = await tenantAPrisma.site.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          legal_entity_id: (
+            await tenantAPrisma.site.findFirstOrThrow({
+              where: { tenant_id: tenantA.tenantId, code: 'MAIN' },
+            })
+          ).legal_entity_id,
+          name: 'Second site',
+          code: 'KEY-SITE2',
+        },
+      });
+      try {
+        for (const [scope, code] of [
+          ['appointments:write', 'API_KEY_SCOPE_EXCEEDS_CREATOR'],
+          ['stock:read', 'ALL_SITES_ACCESS_REQUIRED'],
+        ]) {
+          const res = await request(app.getHttpServer())
+            .post('/tenant-api-keys')
+            .set('Authorization', ownerA)
+            .send({ name: 'Booking agent', scopes: [scope] })
+            .expect(403);
+          expect(res.body.code).toBe(code);
+        }
+        expect(await keyCount()).toBe(before);
+      } finally {
+        await tenantAPrisma.site.delete({ where: { id: second.id } });
+      }
     });
 
     it('keeps read-only keys working while the flag is off', async () => {
