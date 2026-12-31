@@ -71,7 +71,7 @@ The following selectors are banned via `no-restricted-syntax` in `apps/core-api/
 - `MemberExpression[property.name='$executeRaw']`
 - `MemberExpression[property.name='$executeRawUnsafe']`
 
-CI will fail on any new introduction of these patterns.
+ESLint permits tagged templates on `tx` only for the six advisory lock functions listed in the two file overrides below the default rule. Each override retains the unsafe method bans and the other syntax restrictions. The raw SQL audit checks the file, enclosing function, method and count independently.
 
 ---
 

@@ -24,7 +24,6 @@ export async function lockAttendanceOfEvent(
   tenantId: string,
   eventId: string,
 ): Promise<void> {
-  // eslint-disable-next-line no-restricted-syntax -- AUT-3003: resolve and lock the tenant's employee in one statement.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('hr_attendance:' || tenant_id || ':' || employee_id, 0))
     FROM attendance_events WHERE tenant_id = ${tenantId} AND id = ${eventId}`;
 }

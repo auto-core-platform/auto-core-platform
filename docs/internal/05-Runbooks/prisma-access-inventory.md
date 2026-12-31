@@ -19,7 +19,7 @@ The search returned 83 matching lines in 49 files after advisory lock consolidat
 | `src/credit-notes/credit-notes.service.ts:1849` | `$queryRaw` | Lock the original invoice for crediting | T |
 | `src/customer-consent/customer-consent.service.ts:766` | `$queryRaw` | Lock consent state by controller and customer | T |
 | `src/finance/fiscal-lock.helpers.ts:48` | `$queryRaw` | Lock fiscal settings | T |
-| `src/hr/hr-attendance-lock.ts:4,28` | `$executeRaw` | Resolve and lock the employee of an attendance event in one statement | T |
+| `src/hr/hr-attendance-lock.ts:4,27` | `$executeRaw` | Resolve and lock the employee of an attendance event in one statement | T |
 | `src/import/import-apply-sequence-fill.ts:23,44` | `$executeRaw` | Fill apply order for both import modes | T in both inner and outer predicates |
 | `src/import/import-undo.helpers.ts:35,250,257` | `$queryRaw` | Probe row and price-list undo eligibility | T in all three EXISTS predicates |
 | `src/inventory-count/inventory-count-posting.service.ts:253` (bound use 259) | `$queryRaw` | Lock stock rows in deterministic batches | T + S |
@@ -37,7 +37,7 @@ The search returned 83 matching lines in 49 files after advisory lock consolidat
 | `src/prisma/fixtures/clean-db.ts:1195` | `$queryRaw` | Discover tables in the cleanup fixture | schema metadata |
 | `src/prisma/fixtures/legacy-migration-purge-flag.ts:7` (bound use 11) | `$executeRaw` | Enable the migration purge fixture | transaction setting |
 | `src/prisma/system-prisma.types.ts:87,121,154` | `$executeRaw` | Forward the transaction method | adapter, no statement here |
-| `src/prisma/locks/advisory-lock.ts:3,15,23,27,31,43,52` | `$executeRaw`, `$queryRaw` | Exclusive, shared and non-blocking transaction locks | Bound text key, int pair or namespace and text key. No table access |
+| `src/prisma/locks/advisory-lock.ts:3,14,21,25,28,39,47` | `$executeRaw`, `$queryRaw` | Exclusive, shared and non-blocking transaction locks | Bound text key, int pair or namespace and text key. No table access |
 | `src/purchase/purchase-lock.helpers.ts:49` | `$queryRaw` | Lock purchase dependencies | T, fixed table set |
 | `src/purchase/purchase-order-create-savepoint.ts:19,21` (bound use 22, 26) | `$executeRawUnsafe` | Set or roll back the purchase number savepoint | transaction control, internal attempt number |
 | `src/sales/helpers/invoice-inventory.helpers.ts:345` | `$queryRaw` | Lock stock for sale invoicing | T |
