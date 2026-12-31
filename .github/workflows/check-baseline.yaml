@@ -35,9 +35,9 @@ jobs:
           - lint-one-file
           - lint-five-files
           - types-api
-          - types-api-one-checker
+          - types-api-four-checkers
           - types-spec
-          - types-spec-one-checker
+          - types-spec-four-checkers
           - types-web
           - test-api-guards
           - test-web-one-file

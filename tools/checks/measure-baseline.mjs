@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Runs one scenario several times and prints median, fastest and slowest run.
+ * Runs one scenario several times and prints the first run (no saved state of the tool) apart from the later ones.
  * Usage: npm run check:baseline -- <scenario> [runs]
  */
 import { appendFileSync } from 'node:fs'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { buildCheckCommand } from './check-catalog.mjs'
+import { isMain } from './is-main.mjs'
 import { runCommand } from './run-check.mjs'
 
 const GUARD_SPECS = [
@@ -27,9 +26,9 @@ export const SCENARIOS = Object.freeze({
     'src/inventory/catalog-item-numbers.ts',
   ],
   'types-api': ['api-types'],
-  'types-api-one-checker': ['api-types', '--checkers', '1'],
+  'types-api-four-checkers': ['api-types', '--checkers', '4'],
   'types-spec': ['api-types-spec'],
-  'types-spec-one-checker': ['api-types-spec', '--checkers', '1'],
+  'types-spec-four-checkers': ['api-types-spec', '--checkers', '4'],
   'types-web': ['web-types', '--force'],
   'test-api-guards': ['api-test', ...GUARD_SPECS],
   'test-web-one-file': ['web-test', 'src/agents-md.test.ts'],
@@ -44,41 +43,49 @@ export function median(values) {
 
 const seconds = (ms) => (ms / 1000).toFixed(1)
 
-export function formatRow(scenario, runs) {
-  const times = runs.map((run) => run.durationMs)
-  const peak = Math.max(...runs.map((run) => run.peakMemoryMb ?? 0))
-  const exitCodes = [...new Set(runs.map((run) => run.exitCode))].join(', ')
-  const cells = [
-    scenario,
-    runs.length,
-    seconds(median(times)),
-    seconds(Math.min(...times)),
-    seconds(Math.max(...times)),
-    peak,
-    exitCodes,
-  ]
-  return `| ${cells.join(' | ')} |`
+export function formatRow(scenario, [first, ...later]) {
+  const peak = Math.max(...[first, ...later].map((run) => run.peakMemoryMb ?? 0))
+  const laterMedian = later.length > 0 ? seconds(median(later.map((run) => run.durationMs))) : '-'
+  const exitCodes = [...new Set([first, ...later].map((run) => run.exitCode))].join(', ')
+  return `| ${[scenario, seconds(first.durationMs), laterMedian, later.length, peak, exitCodes].join(' | ')} |`
 }
 
 export const TABLE_HEAD = [
-  '| Scenario | Runs | Median (s) | Fastest (s) | Slowest (s) | Peak memory (MB) | Exit code |',
-  '|---|---:|---:|---:|---:|---:|---:|',
+  '| Scenario | First run (s) | Later runs, median (s) | Later runs | Peak memory (MB) | Exit code |',
+  '|---|---:|---:|---:|---:|---:|',
 ].join('\n')
 
-async function main([scenario, runCount = '3']) {
-  const [name, ...args] = SCENARIOS[scenario] ?? []
-  if (!name) throw new Error(`Usage: npm run check:baseline -- <${Object.keys(SCENARIOS).join('|')}> [runs]`)
-  const command = buildCheckCommand(name, args)
+export function parseArguments([scenario, runCount = '3']) {
+  const [name, ...args] = Object.hasOwn(SCENARIOS, scenario ?? '') ? SCENARIOS[scenario] : []
+  if (!name || !/^[1-9]\d?$/.test(runCount)) {
+    throw new Error(`Usage: npm run check:baseline -- <${Object.keys(SCENARIOS).join('|')}> [runs, 1 to 99]`)
+  }
+  return { scenario, command: buildCheckCommand(name, args), runCount: Number(runCount) }
+}
+
+async function measureRuns(command, runCount) {
   const runs = []
-  for (let index = 0; index < Number(runCount); index += 1) runs.push(await runCommand(command))
+  while (runs.length < runCount) {
+    const run = await runCommand(command)
+    if (run.interrupted) throw new Error('Interrupted, no result.')
+    runs.push(run)
+  }
+  return runs
+}
+
+async function main(argv) {
+  const { scenario, command, runCount } = parseArguments(argv)
+  const runs = await measureRuns(command, runCount)
   const table = `${TABLE_HEAD}\n${formatRow(scenario, runs)}\n`
   console.log(table)
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, table)
+  // A check that failed or crashed says nothing about its usual time.
+  if (runs.some((run) => run.exitCode !== 0)) process.exitCode = 1
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(error.message)
-    process.exit(2)
+    process.exitCode = 2
   })
 }

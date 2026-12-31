@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { after, test } from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import yaml from 'js-yaml'
 import { CHECKS, REPO_ROOT, buildCheckCommand } from './check-catalog.mjs'
-import { SCENARIOS, formatRow, median } from './measure-baseline.mjs'
-import { fitsBudget, listHolders, memoryBudgetMb, reserveMemory } from './memory-budget.mjs'
+import { isMain } from './is-main.mjs'
+import { SCENARIOS, formatRow, median, parseArguments } from './measure-baseline.mjs'
+import { fitsBudget, listRequests, memoryBudgetMb, reserveMemory } from './memory-budget.mjs'
 import { parseProcessRows, sumProcessTree, watchPeakMemory } from './process-memory.mjs'
 import { formatMetrics, runCommand } from './run-check.mjs'
 
@@ -37,12 +38,24 @@ test('runs the backend tests with the Node flags of the npm script', () => {
   assert.ok(scripts.test.startsWith(`node ${CHECKS['api-test'].nodeArgs.join(' ')} `), scripts.test)
 })
 
+test('Fallow runs in the version that CI uses', () => {
+  const workflow = readFileSync(path.join(REPO_ROOT, '.github/workflows/build.yaml'), 'utf8')
+  const version = workflow.match(/uses: fallow-rs\/fallow@[\s\S]*?\bversion: (\S+)/)?.[1]
+  assert.equal(CHECKS.fallow.npmExec, `fallow@${version}`)
+})
+
 test('a run that is alone always starts, others must fit budget and free memory', () => {
   const request = { memoryMb: 4000, budgetMb: 6000, freeMb: 9000 }
   assert.equal(fitsBudget({ ...request, memoryMb: 99_000, holders: [] }), true)
-  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 2000 }] }), true)
-  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 2001 }] }), false)
-  assert.equal(fitsBudget({ ...request, freeMb: 3999, holders: [{ memoryMb: 1 }] }), false)
+  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 2000, startedAt: 1 }] }), true)
+  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 2001, startedAt: 1 }] }), false)
+  assert.equal(fitsBudget({ ...request, freeMb: 3999, holders: [{ memoryMb: 1, startedAt: 1 }] }), false)
+})
+
+test('free memory that a check started just now will use is not free', () => {
+  const request = { memoryMb: 4000, budgetMb: 20_000, freeMb: 7000 }
+  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 4000, startedAt: Date.now() }] }), false)
+  assert.equal(fitsBudget({ ...request, holders: [{ memoryMb: 4000, startedAt: Date.now() - 120_000 }] }), true)
 })
 
 test('the budget is a share of the memory unless it is set', () => {
@@ -59,27 +72,47 @@ test('forgets reservations of ended processes, old ones and broken files', () =>
   write('dead', JSON.stringify({ name: 'dead', pid: 2 ** 30, memoryMb: 1, since: now }))
   write('old', JSON.stringify({ name: 'old', pid: process.pid, memoryMb: 1, since: now - 3 * 60 * 60 * 1000 }))
   write('broken', '{')
-  assert.deepEqual(listHolders(directory, now).map((holder) => holder.name), ['alive'])
+  assert.deepEqual(listRequests(directory, now).map((request) => request.name), ['alive'])
   assert.deepEqual(readdirSync(directory), ['alive.json'])
 })
 
-test('a check that does not fit starts after the first one has released its memory', async () => {
+test('checks that do not fit start one after the other in the order of arrival', async () => {
   const messages = []
+  const started = []
   const options = { directory: freshDirectory(), budgetMb: 100, pollMs: 5, log: (message) => messages.push(message) }
-  const releaseFirst = await reserveMemory({ name: 'first', memoryMb: 80 }, options)
-  let secondStarted = false
-  const second = reserveMemory({ name: 'second', memoryMb: 80 }, options).then((release) => {
-    secondStarted = true
-    return release
-  })
-  await new Promise((resolve) => setTimeout(resolve, 60))
-  assert.equal(secondStarted, false)
-  assert.equal(messages.length, 1)
-  assert.match(messages[0], /second waits for memory\. Running: first/)
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 60))
+  const start = (name, memoryMb) =>
+    reserveMemory({ name, memoryMb }, options).then((release) => {
+      started.push(name)
+      return release
+    })
+  const releaseFirst = await start('first', 60)
+  const large = start('large', 80)
+  await pause()
+  // Would fit next to the first one, but must not overtake the large one.
+  const small = start('small', 30)
+  await pause()
+  assert.deepEqual(started, ['first'])
+  assert.match(messages[0], /^large waits for memory\. Before it: first \(process \d+, 60 MB\)$/)
   releaseFirst()
-  const releaseSecond = await second
-  releaseSecond()
+  const releaseLarge = await large
+  await pause()
+  assert.deepEqual(started, ['first', 'large'])
+  releaseLarge()
+  const releaseSmall = await small
+  releaseSmall()
   assert.deepEqual(readdirSync(options.directory), [])
+})
+
+test('recognises the started file through a link', () => {
+  const directory = freshDirectory()
+  const file = path.join(REPO_ROOT, 'tools/checks/is-main.mjs')
+  const link = path.join(directory, 'link')
+  symlinkSync(path.dirname(file), link, 'junction')
+  const url = pathToFileURL(file).href
+  assert.equal(isMain(url, path.join(link, 'is-main.mjs')), true)
+  assert.equal(isMain(url, import.meta.filename), false)
+  assert.equal(isMain(url, ''), false)
 })
 
 test('adds up a process and everything below it', () => {
@@ -89,9 +122,13 @@ test('adds up a process and everything below it', () => {
   assert.equal(sumProcessTree(rows, 99), 0)
 })
 
-test('measures the memory of a running process', async () => {
-  const stop = watchPeakMemory(process.pid)
-  await new Promise((resolve) => setTimeout(resolve, 1500))
+test('measures the memory of a running process', { timeout: 60_000 }, async () => {
+  const sampled = Promise.withResolvers()
+  const stop = watchPeakMemory(process.pid, { onSample: sampled.resolve })
+  // PowerShell needs a few seconds for its first sample.
+  const keepAlive = setInterval(() => {}, 1000)
+  await sampled.promise
+  clearInterval(keepAlive)
   assert.ok(stop() > 10)
 })
 
@@ -100,6 +137,7 @@ test('returns the exit code and records time and memory', async () => {
   const command = { name: 'demo', cwd: temp, memoryMb: 1, args: ['-e', 'setTimeout(() => process.exit(3), 50)'] }
   const metrics = await runCommand(command, { env: { ...process.env, CI: 'true' }, metricsFile })
   assert.equal(metrics.exitCode, 3)
+  assert.equal(metrics.interrupted, false)
   assert.ok(metrics.durationMs >= 50)
   assert.deepEqual(JSON.parse(readFileSync(metricsFile, 'utf8')), metrics)
 })
@@ -113,8 +151,16 @@ test('formats results', () => {
   )
   assert.equal(median([3, 1, 2]), 2)
   assert.equal(median([4, 1]), 2.5)
-  const runs = [run, { ...run, durationMs: 2500, peakMemoryMb: 900 }]
-  assert.equal(formatRow('x', runs), '| x | 2 | 2.0 | 1.5 | 2.5 | 900 | 0 |')
+  const runs = [run, { ...run, durationMs: 2500, peakMemoryMb: 900 }, { ...run, durationMs: 3500, exitCode: 1 }]
+  assert.equal(formatRow('x', runs), '| x | 1.5 | 3.0 | 2 | 900 | 0, 1 |')
+  assert.equal(formatRow('x', [run]), '| x | 1.5 | - | 0 | 700 | 0 |')
+})
+
+test('the baseline rejects unknown scenarios and run counts', () => {
+  assert.equal(parseArguments(['types-api', '5']).runCount, 5)
+  for (const argv of [[], ['nope'], ['toString'], ['types-api', '0'], ['types-api', 'abc']]) {
+    assert.throws(() => parseArguments(argv), /Usage/)
+  }
 })
 
 test('the baseline workflow measures every scenario and the scenarios use existing files', () => {

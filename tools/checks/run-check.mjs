@@ -6,8 +6,8 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { CHECKS, REPO_ROOT, buildCheckCommand } from './check-catalog.mjs'
+import { isMain } from './is-main.mjs'
 import { reserveMemory } from './memory-budget.mjs'
 import { watchPeakMemory } from './process-memory.mjs'
 
@@ -31,17 +31,26 @@ function recordMetrics(metrics, file) {
   appendFileSync(file, `${JSON.stringify(metrics)}\n`)
 }
 
-/** CI runs one check per runner, so nothing has to wait there. */
+/** CI runs one check at a time on its own runner, so nothing has to wait there. */
 function reserveUnlessCi(command, env) {
   return env.CI ? () => {} : reserveMemory(command)
 }
 
 /** Ctrl+C reaches the check directly. This process stays until the check has ended, so its memory stays reserved. */
 function passSignals(child) {
-  const ignore = () => {}
-  const terminate = () => child.kill('SIGTERM')
-  process.on('SIGINT', ignore).on('SIGTERM', terminate)
-  return () => process.off('SIGINT', ignore).off('SIGTERM', terminate)
+  let interrupted = false
+  const onInterrupt = () => {
+    interrupted = true
+  }
+  const onTerminate = () => {
+    interrupted = true
+    child.kill('SIGTERM')
+  }
+  process.on('SIGINT', onInterrupt).on('SIGTERM', onTerminate)
+  return () => {
+    process.off('SIGINT', onInterrupt).off('SIGTERM', onTerminate)
+    return interrupted
+  }
 }
 
 async function measure(command, env) {
@@ -49,12 +58,13 @@ async function measure(command, env) {
   const child = spawn(process.execPath, command.args, { cwd: command.cwd, env, stdio: 'inherit' })
   const stopSignals = passSignals(child)
   const stopWatching = watchPeakMemory(child.pid)
+  let interrupted = false
   let peakMemoryMb = null
   const exitCode = await waitForExit(child).finally(() => {
-    stopSignals()
+    interrupted = stopSignals()
     peakMemoryMb = stopWatching()
   })
-  return { exitCode, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
+  return { exitCode, interrupted, startedAt: new Date(startedAt).toISOString(), durationMs: Date.now() - startedAt, peakMemoryMb }
 }
 
 export async function runCommand(command, { env = process.env, metricsFile = METRICS_FILE } = {}) {
@@ -86,7 +96,7 @@ async function main([name, ...extraArgs]) {
   return metrics.exitCode
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (error) => {

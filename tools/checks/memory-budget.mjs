@@ -1,7 +1,8 @@
 /**
  * Lets heavy checks of all worktrees and agents on one computer share its memory: each run reserves its expected
- * peak in a folder of the system's temp directory, and a run that does not fit waits.
+ * peak in a folder of the system's temp directory, and a run that does not fit waits for its turn.
  */
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -14,6 +15,9 @@ const SHARE_OF_TOTAL_MEMORY = 0.6
 const MAX_RESERVATION_AGE_MS = 2 * 60 * 60 * 1000
 /** The lock only covers a few file operations. */
 const MAX_LOCK_AGE_MS = 10_000
+const LOCK_TIMEOUT_MS = 60_000
+/** A check needs about this long to reach its peak. */
+const GROWTH_MS = 60_000
 const POLL_MS = 1000
 const REMINDER_MS = 60_000
 
@@ -22,11 +26,17 @@ export function memoryBudgetMb(env = process.env, totalBytes = os.totalmem()) {
   return configured > 0 ? configured : Math.floor((totalBytes / MB) * SHARE_OF_TOTAL_MEMORY)
 }
 
+/** Memory that is free now and that no check which has just started is about to use. */
+export function freeForNewRun(holders, freeMb, now = Date.now()) {
+  const growing = holders.filter((holder) => now - holder.startedAt < GROWTH_MS)
+  return growing.reduce((free, holder) => free - holder.memoryMb, freeMb)
+}
+
 /** A run that is alone always starts, also on a computer with less memory than it reserves. */
 export function fitsBudget({ holders, memoryMb, budgetMb, freeMb }) {
   if (holders.length === 0) return true
   const reserved = holders.reduce((sum, holder) => sum + holder.memoryMb, 0)
-  return reserved + memoryMb <= budgetMb && memoryMb <= freeMb
+  return reserved + memoryMb <= budgetMb && memoryMb <= freeForNewRun(holders, freeMb)
 }
 
 function isAlive(pid) {
@@ -51,16 +61,16 @@ function isCurrent(reservation, now) {
   return reservation !== null && isAlive(reservation.pid) && now - reservation.since < MAX_RESERVATION_AGE_MS
 }
 
-/** Reservations of running checks. Removes the files that crashed runs left behind. */
-export function listHolders(directory, now = Date.now()) {
-  const holders = []
+/** Running and waiting checks, oldest first. Removes the files that crashed runs left behind. */
+export function listRequests(directory, now = Date.now()) {
+  const requests = []
   for (const entry of readdirSync(directory).filter((name) => name.endsWith('.json'))) {
     const file = path.join(directory, entry)
     const reservation = readReservation(file)
-    if (isCurrent(reservation, now)) holders.push(reservation)
+    if (isCurrent(reservation, now)) requests.push({ ...reservation, file })
     else rmSync(file, { force: true })
   }
-  return holders
+  return requests.sort((a, b) => a.since - b.since || a.pid - b.pid)
 }
 
 function removeAbandonedLock(lock) {
@@ -78,7 +88,7 @@ function withLock(directory, action) {
     mkdirSync(lock)
   } catch (error) {
     // Windows answers EPERM while another process is just removing the folder.
-    if (error.code !== 'EEXIST' && error.code !== 'EPERM') throw error
+    if (error.code !== 'EEXIST' && !(error.code === 'EPERM' && process.platform === 'win32')) throw error
     removeAbandonedLock(lock)
     return undefined
   }
@@ -89,34 +99,60 @@ function withLock(directory, action) {
   }
 }
 
-function describeHolders(holders) {
-  return holders.map((holder) => `${holder.name} (process ${holder.pid}, ${holder.memoryMb} MB)`).join(', ')
+/** macOS counts reclaimable cache as used, so the number says nothing there and only the budget applies. */
+function readFreeMb() {
+  return process.platform === 'darwin' ? Number.POSITIVE_INFINITY : os.freemem() / MB
 }
 
-function tryReserve(directory, request) {
+function describe(requests) {
+  return requests.map((request) => `${request.name} (process ${request.pid}, ${request.memoryMb} MB)`).join(', ')
+}
+
+/** Starts the request when it is the oldest waiting one and fits. Otherwise returns what it waits for. */
+function tryStart(directory, ticket, file, budgetMb) {
   return withLock(directory, () => {
-    const holders = listHolders(directory)
-    if (!fitsBudget({ ...request, holders, freeMb: os.freemem() / MB })) return { holders }
-    const file = path.join(directory, `${process.pid}-${Date.now()}.json`)
-    writeFileSync(file, JSON.stringify({ name: request.name, pid: process.pid, memoryMb: request.memoryMb, since: Date.now() }))
-    return { file }
+    const others = listRequests(directory).filter((request) => request.file !== file)
+    const holders = others.filter((request) => request.startedAt)
+    const isNext = !others.some((request) => !request.startedAt && request.since < ticket.since)
+    if (!isNext || !fitsBudget({ holders, memoryMb: ticket.memoryMb, budgetMb, freeMb: readFreeMb() })) {
+      return { waitsFor: others }
+    }
+    writeFileSync(file, JSON.stringify({ ...ticket, startedAt: Date.now() }))
+    return { started: true }
   })
 }
 
-/** Waits until the memory fits, then returns the function that gives it back. */
+function createReporter(name, directory, log) {
+  let nextReminder = 0
+  let lastAnswer = Date.now()
+  return (attempt) => {
+    if (attempt) lastAnswer = Date.now()
+    else if (Date.now() - lastAnswer > LOCK_TIMEOUT_MS) throw new Error(`Cannot lock ${directory}. Delete the folder and try again.`)
+    if (!attempt || Date.now() < nextReminder) return
+    log(`${name} waits for memory. Before it: ${describe(attempt.waitsFor)}`)
+    nextReminder = Date.now() + REMINDER_MS
+  }
+}
+
+/** Waits until the memory fits, in the order of arrival. Returns the function that gives the memory back. */
 export async function reserveMemory({ name, memoryMb }, options = {}) {
   const directory = options.directory ?? path.join(os.tmpdir(), 'acp-heavy-checks')
   const budgetMb = options.budgetMb ?? memoryBudgetMb()
-  const log = options.log ?? console.error
+  const report = createReporter(name, directory, options.log ?? console.error)
+  const ticket = { name, pid: process.pid, memoryMb, since: Date.now() }
+  const file = path.join(directory, `${randomUUID()}.json`)
+  const release = () => rmSync(file, { force: true })
   mkdirSync(directory, { recursive: true })
-  let nextReminder = 0
-  for (;;) {
-    const attempt = tryReserve(directory, { name, memoryMb, budgetMb })
-    if (attempt?.file) return () => rmSync(attempt.file, { force: true })
-    if (attempt && Date.now() >= nextReminder) {
-      log(`${name} waits for memory. Running: ${describeHolders(attempt.holders)}`)
-      nextReminder = Date.now() + REMINDER_MS
+  writeFileSync(file, JSON.stringify(ticket))
+  try {
+    for (;;) {
+      const attempt = tryStart(directory, ticket, file, budgetMb)
+      if (attempt?.started) return release
+      report(attempt)
+      await sleep(options.pollMs ?? POLL_MS)
     }
-    await sleep(options.pollMs ?? POLL_MS)
+  } catch (error) {
+    release()
+    throw error
   }
 }

@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url'
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
+/** More checkers save a third of a first spec check but need 2 GB more. */
+const ONE_CHECKER = ['--checkers', '1']
 const TSC = ['node_modules/@typescript/native/bin/tsc']
 
 export const CHECKS = Object.freeze({
@@ -17,21 +19,25 @@ export const CHECKS = Object.freeze({
     cwd: 'apps/core-api',
     bin: { package: 'eslint', file: 'bin/eslint.js' },
     needsArguments: 'files below apps/core-api, for example src/health.controller.ts',
-    memoryMb: 4096,
+    memoryMb: 4608,
   },
   'api-types': {
     description: 'Backend type check without output files',
     cwd: 'apps/core-api',
     script: TSC,
-    args: ['-p', 'tsconfig.build.json', '--noEmit', '--incremental', 'false'],
-    memoryMb: 6144,
+    // Its own state file: the one in dist belongs to the build.
+    args: [
+      ...['-p', 'tsconfig.build.json', '--noEmit', ...ONE_CHECKER],
+      ...['--tsBuildInfoFile', 'node_modules/.cache/checks/api-types.tsbuildinfo'],
+    ],
+    memoryMb: 4608,
   },
   'api-types-spec': {
     description: 'Type check of the backend specs',
     cwd: 'apps/core-api',
     script: TSC,
-    args: ['-p', 'tsconfig.spec.json'],
-    memoryMb: 8192,
+    args: ['-p', 'tsconfig.spec.json', ...ONE_CHECKER],
+    memoryMb: 5632,
   },
   'api-test': {
     description: 'Backend unit tests',
@@ -53,8 +59,8 @@ export const CHECKS = Object.freeze({
     description: 'Frontend type check',
     cwd: 'apps/core-web',
     script: TSC,
-    args: ['-b', '--checkers', '1'],
-    memoryMb: 4096,
+    args: ['-b', ...ONE_CHECKER],
+    memoryMb: 3072,
   },
   'web-test': {
     description: 'Frontend unit tests',
@@ -65,7 +71,7 @@ export const CHECKS = Object.freeze({
     memoryMb: 4096,
   },
   fallow: {
-    description: 'Fallow audit of the committed changes against origin/main',
+    description: 'Fallow audit of the changes against origin/main',
     cwd: '.',
     npmExec: 'fallow@4.0.1',
     args: ['audit', '--base', 'origin/main', '--gate', 'new-only'],

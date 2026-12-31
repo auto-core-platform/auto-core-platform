@@ -63,11 +63,12 @@ function sampleWindows(onRows) {
 }
 
 /** Starts sampling. The returned function stops it and gives the peak in MB, or null without a sample. */
-export function watchPeakMemory(rootPid, platform = process.platform) {
+export function watchPeakMemory(rootPid, { platform = process.platform, onSample = () => {} } = {}) {
   let peakKb = 0
   const start = platform === 'win32' ? sampleWindows : samplePosix
   const stop = start((rows) => {
     peakKb = Math.max(peakKb, sumProcessTree(rows, rootPid))
+    if (peakKb > 0) onSample()
   })
   return () => {
     stop()
