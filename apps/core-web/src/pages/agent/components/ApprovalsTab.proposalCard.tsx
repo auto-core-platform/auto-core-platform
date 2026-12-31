@@ -252,6 +252,14 @@ function DecidedBy({ proposal }: { proposal: AgentProposal }) {
   )
 }
 
+/** An accepted finding is "Übernommen", not "Ausgeführt": the repair itself is not done yet (AUT-4825). */
+function ProposalStatusBadge({ proposal }: { proposal: AgentProposal }) {
+  const { t } = useTranslation('agent')
+  const accepted = proposal.status === 'APPROVED' || proposal.status === 'EXECUTED'
+  if (!accepted || !isMechanicFindingAction(proposal.action_type)) return <StatusBadge status={proposal.status} />
+  return <StatusBadge status="ACCEPTED" label={t('approvals.finding.accepted')} />
+}
+
 function ProposalSummary({
   proposal,
   payload,
@@ -275,7 +283,7 @@ function ProposalSummary({
           <ProposalTitle proposal={proposal} payload={payload} inGroup={inGroup} />
         </span>
         <StatusBadge status={proposal.tier} />
-        <StatusBadge status={proposal.status} />
+        <ProposalStatusBadge proposal={proposal} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span>

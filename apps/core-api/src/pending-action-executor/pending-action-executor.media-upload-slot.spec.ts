@@ -30,6 +30,7 @@ describe('PendingActionExecutorService workshop.media_upload_slot', () => {
       mockWorkshopMediaUploadMcp as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 

@@ -74,6 +74,15 @@ export class WorkshopMechanicFindingDto {
   })
   proposed_line_items!: WorkshopMechanicFindingLineItemDto[];
 
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Task that accepting a finding without proposed lines created; null once it is deleted.',
+  })
+  created_task_id!: string | null;
+
   @ApiProperty({ type: String })
   created_at!: string;
 }

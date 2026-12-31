@@ -13,6 +13,15 @@ import type { TenantUserContact } from '../common/services/tenant-user-contact.u
 import type { PendingActionExecutor } from '../pending-action-executor/pending-action-executor.service.js';
 import { deleteCommandReplays } from '../workshop-command/workshop-command-session-cleanup.js';
 import { StaleProposalTargetException } from '../pending-action-executor/pending-action-executor.util.js';
+import {
+  isTextOnlyMechanicFinding,
+  readCreatedTaskId,
+} from '../mechanic/mechanic-finding-payload.util.js';
+import {
+  findingTaskNotCreated,
+  readHttpErrorCode,
+} from './agent-proposal-decision-errors.js';
+import { isPlainRecord } from './agent-proposal-payload.js';
 import { sanitizeValidatorError } from './agent-proposal-submit-validation.js';
 import { siteBoundExecutionContext } from './site-bound-pending-actions.js';
 import { proposalUserAuditBase } from './agent-proposal-decision-audit.js';
@@ -23,7 +32,12 @@ import type { AgentProposalReadService } from './agent-proposal-read.service.js'
 
 const claimLogger = new Logger('AgentProposalDecisionClaim');
 
-export type ClaimAndExecuteParams = {
+export type ApproveProposalOptions = {
+  /** AUT-4825: false keeps an accepted text-only finding from creating its own task. */
+  createFindingTask?: boolean;
+};
+
+export type ClaimAndExecuteParams = ApproveProposalOptions & {
   prisma: PrismaService;
   agentActionLog: AgentActionLogService;
   reads: AgentProposalReadService;
@@ -35,6 +49,47 @@ export type ClaimAndExecuteParams = {
   /** Runs inside the approval transaction, after the payload was executed. */
   onDecided?: (tx: Prisma.TransactionClient) => Promise<void>;
 };
+
+function shouldCreateFindingTask({
+  createFindingTask,
+  proposal,
+}: ClaimAndExecuteParams): boolean {
+  return (
+    createFindingTask !== false &&
+    isTextOnlyMechanicFinding(proposal.action_type, proposal.payload_json)
+  );
+}
+
+function executionContextOf(proposal: AgentProposal, createsTask: boolean) {
+  const context = siteBoundExecutionContext(
+    proposal.action_type,
+    proposal.preview_json,
+  );
+  return createsTask ? { ...context, create_finding_task: true } : context;
+}
+
+function executedData(proposal: AgentProposal, createdTaskId: string | null) {
+  if (!createdTaskId) return { status: AgentProposalStatus.EXECUTED };
+  const preview = isPlainRecord(proposal.preview_json)
+    ? proposal.preview_json
+    : {};
+  return {
+    status: AgentProposalStatus.EXECUTED,
+    preview_json: { ...preview, created_task_id: createdTaskId },
+  };
+}
+
+/** The rollback left the finding PENDING. A refusal with its own code already says why. */
+function findingTaskFailure(proposalId: string, error: unknown): unknown {
+  if (readHttpErrorCode(error)) return error;
+  claimLogger.error(
+    `No task created for finding ${proposalId}: ${
+      error instanceof Error ? error.message : 'unknown error'
+    }`,
+    error instanceof Error ? error.stack : undefined,
+  );
+  return findingTaskNotCreated(error);
+}
 
 export async function claimAndExecuteProposal(
   params: ClaimAndExecuteParams,
@@ -50,6 +105,7 @@ export async function claimAndExecuteProposal(
     deciderContacts,
   } = params;
   const now = new Date();
+  const createsTask = shouldCreateFindingTask(params);
   let claimed = false;
   try {
     const outcome = await prisma.$transaction(async (tx) => {
@@ -75,12 +131,9 @@ export async function claimAndExecuteProposal(
       if (updated.count === 0) return { claimed: false as const };
       claimed = true;
 
-      const executionContext = siteBoundExecutionContext(
-        proposal.action_type,
-        proposal.preview_json,
-      );
+      const executionContext = executionContextOf(proposal, createsTask);
 
-      await agentActionLog.recordInTransaction(
+      const recorded = await agentActionLog.recordInTransaction(
         {
           ...proposalUserAuditBase({
             traceId: proposal.trace_id,
@@ -111,7 +164,10 @@ export async function claimAndExecuteProposal(
           tenant_id: tenantId,
           status: AgentProposalStatus.APPROVED,
         },
-        data: { status: AgentProposalStatus.EXECUTED },
+        data: executedData(
+          proposal,
+          createsTask ? readCreatedTaskId(recorded.workResult) : null,
+        ),
       });
       await deleteCommandReplays(tx, tenantId, [proposal.command_id]);
       await params.onDecided?.(tx);
@@ -141,6 +197,7 @@ export async function claimAndExecuteProposal(
     );
   } catch (rawError) {
     const error = sanitizeValidatorError(rawError);
+    if (claimed && createsTask) throw findingTaskFailure(proposal.id, error);
     if (claimed) {
       await markExecutionFailed({
         prisma,

@@ -94832,6 +94832,12 @@
               "$ref": "#/components/schemas/WorkshopMechanicFindingLineItemDto"
             }
           },
+          "created_task_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Task that accepting a finding without proposed lines created; null once it is deleted."
+          },
           "created_at": {
             "type": "string"
           }
@@ -94846,6 +94852,7 @@
           "media",
           "summary",
           "proposed_line_items",
+          "created_task_id",
           "created_at"
         ]
       },

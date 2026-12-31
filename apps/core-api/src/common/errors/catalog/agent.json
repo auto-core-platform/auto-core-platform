@@ -1,4 +1,9 @@
 {
+  "AGENT_FINDING_TASK_NOT_CREATED": {
+    "en": "The task was not created. The finding is still open.",
+    "de": "Die Aufgabe wurde nicht angelegt. Der Befund ist noch offen.",
+    "public": true
+  },
   "AGENT_POLICY_LOOSER_THAN_PLATFORM": {
     "en": "Agent policy looser than platform.",
     "de": "Die Agenten-Richtlinie ist lockerer als die Plattformvorgabe.",

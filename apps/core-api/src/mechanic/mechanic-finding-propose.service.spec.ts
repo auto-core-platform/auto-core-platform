@@ -144,6 +144,41 @@ describe('MechanicFindingProposeService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
+  it('ignoreLineVersion skips only the line version, a deleted photo still refuses (AUT-4825)', async () => {
+    const order = {
+      id: ORDER_ID,
+      status: 'IN_PROGRESS',
+      purpose: 'CUSTOMER_REPAIR',
+      site_id: 'site-1',
+    };
+    mockPrisma.workshopTask.findFirst.mockResolvedValue({
+      id: TASK_ID,
+      status: 'IN_PROGRESS',
+      line_items_version: 5,
+      workshop_order: order,
+    });
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue(order);
+    mockPrisma.workshopMedia.findMany.mockResolvedValueOnce([
+      {
+        id: MEDIA_ID,
+        mime_type: 'image/jpeg',
+        caption: null,
+        storage_key: 'uploads/key',
+      },
+    ]);
+    const apply = () =>
+      service.applyAcknowledgment(
+        storedMcpPayload(2),
+        { site_id: 'site-1' },
+        { ignoreLineVersion: true },
+      );
+
+    await expect(apply()).resolves.toMatchObject({ workshop_task_id: TASK_ID });
+
+    mockPrisma.workshopMedia.findMany.mockResolvedValueOnce([]);
+    await expect(apply()).rejects.toBeInstanceOf(UnprocessableEntityException);
+  });
+
   it('applyAcknowledgment succeeds when pinned state still matches', async () => {
     mockPrisma.workshopTask.findFirst.mockResolvedValue({
       id: TASK_ID,

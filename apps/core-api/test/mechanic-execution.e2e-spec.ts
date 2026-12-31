@@ -834,6 +834,50 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(answered.map((item) => item.taskId)).toContain(rejectedTaskId);
   });
 
+  it('WHEN the advisor accepts a text-only finding THEN the mechanic sees the new task on the same order (AUT-4825)', async () => {
+    const adminToken = createTestAuthToken(app.get(AuthService), fixtureTenant);
+    const sourceTaskId = await createFindingTask(
+      'Accepted without lines',
+      'Brake hose front left porous',
+    );
+    await prisma.workshopTask.updateMany({
+      where: { id: sourceTaskId, tenant_id: tenantId },
+      data: { mechanic_id: mechanicId },
+    });
+    const sent = await postFinding(
+      sourceTaskId,
+      '51500000-0000-4000-8000-000000004825',
+    );
+
+    const approved = await request(app.getHttpServer())
+      .post(`/api/agent-proposals/${sent.body.proposalId}/approve`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const createdTaskId: string = approved.body.preview_json.created_task_id;
+
+    try {
+      const queue = await request(app.getHttpServer())
+        .get('/api/mechanic/queue')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(queue.body.data).toContainEqual(
+        expect.objectContaining({ taskId: createdTaskId, orderId }),
+      );
+      const created = await prisma.workshopTask.findFirstOrThrow({
+        where: { id: createdTaskId, tenant_id: tenantId },
+      });
+      expect(created).toMatchObject({
+        title: 'Brake hose front left porous',
+        mechanic_id: mechanicId,
+      });
+    } finally {
+      // Later cases read the same queue.
+      await prisma.workshopTask.deleteMany({
+        where: { id: createdTaskId, tenant_id: tenantId },
+      });
+    }
+  });
+
   it('POST /tasks/:taskId/findings rejects non-TECH token with 403 and writes nothing', async () => {
     const deniedTaskId = await createFindingTask(
       'Finding denied',

@@ -2259,6 +2259,8 @@
     "title": "Mechanic findings",
     "description": "Answered findings and photos from the workshop.",
     "openMedia": "Open {{mimeType}}",
+    "accepted": "Accepted",
+    "openTask": "Go to task",
     "lines": {
       "title": "Proposed lines",
       "hintLabel": "Note on lines",
@@ -2304,6 +2306,8 @@
       "cancel": "Cancel",
       "rejectConfirm": "Reject",
       "accepted": "Finding accepted",
+      "taskCreated": "Task created from finding",
+      "alreadyAccepted": "Finding was already accepted",
       "rejected": "Finding rejected",
       "acceptFailed": "Finding not accepted",
       "rejectFailed": "Finding not rejected",
@@ -3523,6 +3527,7 @@
     }
   },
   "taskList": {
+    "fromFinding": "From mechanic finding",
     "reportedIssue": "Customer request",
     "mechanic": {
       "label": "Mechanic",

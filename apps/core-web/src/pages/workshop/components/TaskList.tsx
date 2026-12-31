@@ -38,6 +38,7 @@ import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/docume
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
+import { TaskFindingNote } from '@/components/workshop/TaskFindingNote'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
 import { TaskCostBearerPaletteActions } from '@/components/workshop/TaskCostBearerPaletteActions'
 import { TaskMechanicControl } from '@/components/workshop/TaskMechanicControl'
@@ -844,6 +845,7 @@ function TaskRowDetails({
         <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />
       </div>
       <TaskRecallPayerNote workshopOrderId={workshopOrderId} task={task} />
+      <TaskFindingNote workshopOrderId={workshopOrderId} task={task} />
     </div>
   )
 }

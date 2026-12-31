@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { AgentProposal } from '@prisma/client';
@@ -10,6 +11,29 @@ export const AGENT_PROPOSAL_EXPIRED = 'AGENT_PROPOSAL_EXPIRED';
 export const AGENT_PROPOSAL_ALREADY_DECIDED = 'AGENT_PROPOSAL_ALREADY_DECIDED';
 export const AGENT_PROPOSAL_MANUAL_ONLY = 'AGENT_PROPOSAL_MANUAL_ONLY';
 export const AGENT_PROPOSAL_NOT_EXECUTABLE = 'AGENT_PROPOSAL_NOT_EXECUTABLE';
+export const AGENT_FINDING_TASK_NOT_CREATED = 'AGENT_FINDING_TASK_NOT_CREATED';
+
+export function readHttpErrorCode(error: unknown): string | undefined {
+  if (!(error instanceof HttpException)) return undefined;
+  const body = error.getResponse();
+  return typeof body === 'object' &&
+    body !== null &&
+    'code' in body &&
+    typeof body.code === 'string'
+    ? body.code
+    : undefined;
+}
+
+/** AUT-4825: the task of a text-only finding failed, so the finding stays open. */
+export function findingTaskNotCreated(cause: unknown): ConflictException {
+  return new ConflictException(
+    {
+      code: AGENT_FINDING_TASK_NOT_CREATED,
+      message: 'The task was not created. The finding is still open.',
+    },
+    { cause },
+  );
+}
 
 export function proposalExpired(): UnprocessableEntityException {
   return new UnprocessableEntityException({

@@ -388,6 +388,7 @@ export async function createPipelineDryRunFixture(options?: {
     mockWorkshopMediaUploadMcp as never,
     mockMechanicFindingPropose as never,
     mockWeeklyReportMcp as never,
+    {} as never,
   );
 
   const module: TestingModule = await Test.createTestingModule({

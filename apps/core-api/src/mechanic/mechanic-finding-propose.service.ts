@@ -148,6 +148,8 @@ export class MechanicFindingProposeService {
   async applyAcknowledgment(
     input: unknown,
     executionContext?: Record<string, unknown>,
+    /** AUT-4825: a text-only finding does not depend on the lines of its task. */
+    options: { ignoreLineVersion?: boolean } = {},
   ): Promise<MechanicFindingProposeApplyResult> {
     const parsed = coerceMechanicFindingApplyInput(input);
     const tenantId = await this.tenantContext.getTenantId();
@@ -164,7 +166,12 @@ export class MechanicFindingProposeService {
     }
 
     const plan = await this.planFinding(parsed, tenantId, expectedSiteId);
-    this.assertPinnedState(parsed, plan);
+    this.assertPinnedState(
+      options.ignoreLineVersion
+        ? { ...parsed, pinned_line_items_version: undefined }
+        : parsed,
+      plan,
+    );
 
     const order = await this.prisma.workshopOrder.findFirst({
       where: {

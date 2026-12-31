@@ -69,6 +69,7 @@ describe('writes to an erased customer (AUT-4698)', () => {
       unused,
       unused,
       unused,
+      unused,
     );
 
     await expect(

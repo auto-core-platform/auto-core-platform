@@ -48,6 +48,7 @@ import {
   validateCatalogItemIds,
   validateLaborOperationIds,
   validateTaskForLineItemReplacement,
+  type TaskFromFinding,
 } from './workshop-task.helpers.js';
 import {
   copyWorkshopTaskLine,
@@ -112,16 +113,32 @@ async function resolveScopedContext(deps: WorkshopTaskServiceDeps) {
   return { tenantId, siteId };
 }
 
+export type CreateTaskOptions = {
+  fromRecall?: boolean;
+  fromFinding?: TaskFromFinding;
+};
+
 export async function runWorkshopTaskCreate(
   deps: WorkshopTaskServiceDeps,
   orderId: string,
   dto: CreateWorkshopTaskDto,
-  options: { fromRecall?: boolean } = {},
+  options: CreateTaskOptions = {},
 ) {
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Creating workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
   const { task, queuedOutboxId } = await deps.prisma.$transaction(
     async (tx) => {
+      if (options.fromFinding) {
+        // Before the new task, whose insert already holds the order row.
+        await lockAllTasksOfOrder(tx, { tenantId, orderId });
+        // The order cannot be closed between the check and the insert.
+        await lockWorkshopRows({
+          tx,
+          tableName: 'workshop_orders',
+          tenantId,
+          ids: [orderId],
+        });
+      }
       const { order, task, nextOrderStatus } = await executeTaskCreation({
         tx,
         tenantId,
@@ -129,6 +146,7 @@ export async function runWorkshopTaskCreate(
         orderId,
         dto,
         fromRecall: options.fromRecall,
+        fromFinding: options.fromFinding,
       });
 
       let queuedOutboxId: string | null = null;
@@ -525,7 +543,7 @@ export class WorkshopTaskService {
   createTask(
     orderId: string,
     dto: CreateWorkshopTaskDto,
-    options?: { fromRecall?: boolean },
+    options?: CreateTaskOptions,
   ) {
     return runWorkshopTaskCreate(this.deps(), orderId, dto, options);
   }

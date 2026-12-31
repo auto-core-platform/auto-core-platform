@@ -6,6 +6,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { proposedFindingLineItemSchema } from '../mechanic/mechanic-finding-propose.schema.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from '../mechanic/mechanic-finding.constants.js';
+import {
+  isTextOnlyMechanicFinding,
+  readCreatedTaskId,
+} from '../mechanic/mechanic-finding-payload.util.js';
 import { findSentMechanicFindingMediaIdsForOrder } from '../mechanic/mechanic-latest-finding.js';
 import { mechanicFindingMediaPurposeFilter } from './workshop-media-purpose.helpers.js';
 import type {
@@ -19,6 +23,28 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+const ACCEPTED_STATUSES: readonly AgentProposalStatus[] = [
+  AgentProposalStatus.APPROVED,
+  AgentProposalStatus.EXECUTED,
+];
+
+type FindingRow = {
+  id: string;
+  status: AgentProposalStatus;
+  payload_json: unknown;
+  preview_json: unknown;
+};
+
+function acceptedFindingTaskId(proposal: FindingRow): string | null {
+  return ACCEPTED_STATUSES.includes(proposal.status) &&
+    isTextOnlyMechanicFinding(
+      MECHANIC_FINDING_ACTION_TYPE,
+      proposal.payload_json,
+    )
+    ? readCreatedTaskId(proposal.preview_json)
+    : null;
 }
 
 function parseProposedLineItems(
@@ -102,7 +128,10 @@ export class WorkshopMechanicFindingService {
           entry,
         ): entry is {
           proposal: (typeof proposals)[number];
-          dto: Omit<WorkshopMechanicFindingDto, 'media' | 'mechanic_name'> & {
+          dto: Omit<
+            WorkshopMechanicFindingDto,
+            'media' | 'mechanic_name' | 'created_task_id'
+          > & {
             mechanic_employee_id: string | null;
             media: Array<{
               id: string;
@@ -147,6 +176,12 @@ export class WorkshopMechanicFindingService {
       parsed.map((entry) => entry.dto.mechanic_employee_id),
     );
 
+    const createdTaskIds = await this.loadCreatedTaskIds(
+      tenantId,
+      orderId,
+      proposals,
+    );
+
     const data: WorkshopMechanicFindingDto[] = parsed.map(
       ({ proposal, dto }) => ({
         proposal_id: proposal.id,
@@ -158,6 +193,7 @@ export class WorkshopMechanicFindingService {
           mechanicNames.get(dto.mechanic_employee_id ?? '') ?? null,
         summary: dto.summary,
         proposed_line_items: dto.proposed_line_items,
+        created_task_id: createdTaskIds.get(proposal.id) ?? null,
         created_at: proposal.createdAt.toISOString(),
         media: dto.media.map((item) => ({
           ...item,
@@ -229,6 +265,38 @@ export class WorkshopMechanicFindingService {
         finding.proposed_line_items ?? payload.proposed_line_items,
       ),
     };
+  }
+
+  /**
+   * Created task per finding. Clients can write the preview, so only tasks of this order count; a deleted one drops
+   * out too.
+   */
+  private async loadCreatedTaskIds(
+    tenantId: string,
+    orderId: string,
+    proposals: FindingRow[],
+  ): Promise<Map<string, string>> {
+    const linked = proposals.flatMap((proposal) => {
+      const taskId = acceptedFindingTaskId(proposal);
+      return taskId ? [{ proposalId: proposal.id, taskId }] : [];
+    });
+    if (linked.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.workshopTask.findMany({
+      where: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        id: { in: linked.map((link) => link.taskId) },
+      },
+      select: { id: true },
+    });
+    const existing = new Set(rows.map((row) => row.id));
+    return new Map(
+      linked
+        .filter((link) => existing.has(link.taskId))
+        .map((link) => [link.proposalId, link.taskId]),
+    );
   }
 
   private async loadMechanicNames(
