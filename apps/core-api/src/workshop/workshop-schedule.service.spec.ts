@@ -448,6 +448,7 @@ describe('WorkshopScheduleService', () => {
       id: 'mech-1',
       role: EmployeeRole.MECHANIC,
       is_active: true,
+      workSchedules: [],
     });
 
     const booked = await service.assertCanBook({
@@ -460,6 +461,61 @@ describe('WorkshopScheduleService', () => {
     });
 
     expect(booked.mechanicId).toBe('mech-1');
+  });
+
+  it('rejects a mechanic assigned to another site with 422 MECHANIC_NOT_AT_SITE (S33)', async () => {
+    mockPrisma.employee.findFirst.mockResolvedValue({
+      id: 'mech-other-site',
+      role: EmployeeRole.MECHANIC,
+      is_active: true,
+      workSchedules: [{ site_id: 'site-other' }],
+    });
+
+    await expect(
+      service.assertCanBook({
+        status: WorkshopOrderStatus.SCHEDULED,
+        vehicleId: 'v-1',
+        bayId: 'bay-1',
+        mechanicId: 'mech-other-site',
+        scheduledStartAt: '2026-08-21T08:00:00.000Z',
+        scheduledEndAt: '2026-08-21T09:00:00.000Z',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE' },
+    });
+  });
+
+  it('moves an order whose mechanic meanwhile works at another site, but takes no other such mechanic (AUT-4924)', async () => {
+    mockPrisma.employee.findFirst.mockResolvedValue({
+      id: 'mech-moved',
+      role: EmployeeRole.MECHANIC,
+      is_active: true,
+      workSchedules: [{ site_id: 'site-other' }],
+    });
+    const existing = {
+      vehicle_id: 'v-1',
+      bay_id: 'bay-1',
+      mechanic_id: 'mech-moved',
+      scheduled_start_at: new Date('2026-08-21T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-08-21T09:00:00.000Z'),
+      status: WorkshopOrderStatus.SCHEDULED,
+    };
+    const window = {
+      scheduledStartAt: '2026-08-21T10:00:00.000Z',
+      scheduledEndAt: '2026-08-21T11:00:00.000Z',
+    };
+
+    await expect(
+      service.rescheduleOrder('order-1', existing, window),
+    ).resolves.toMatchObject({ mechanicId: 'mech-moved' });
+    await expect(
+      service.rescheduleOrder('order-1', existing, {
+        ...window,
+        mechanicId: 'mech-other-site',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE' },
+    });
   });
 
   it('reschedules an existing booking to a free window', async () => {

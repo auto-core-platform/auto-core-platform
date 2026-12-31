@@ -67,7 +67,7 @@ export class SiteDirectoryService {
   }
 
   /**
-   * getSite requires an active SiteMembership on that site OR OWNER/ADMIN.
+   * getSite requires an active SiteMembership on that site.
    * Company billing data and members are only loaded with their own permission.
    */
   async getSite(id: string) {

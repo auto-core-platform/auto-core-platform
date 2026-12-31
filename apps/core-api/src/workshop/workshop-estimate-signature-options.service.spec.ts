@@ -29,6 +29,9 @@ function setup(input: {
     autosignConnection: {
       findFirst: jest.fn().mockResolvedValue(input.connection ?? null),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const provider = {
     listClients: input.clients ?? jest.fn().mockResolvedValue([TABLET]),
@@ -37,7 +40,7 @@ function setup(input: {
     prisma as never,
     {
       getTenantId: jest.fn().mockResolvedValue('t1'),
-      getAuthenticatedUser: () => ({ role: 'ADMIN' }),
+      getAuthenticatedUser: () => ({ role: 'ADMIN', userId: 'u-1' }),
     } as never,
     { getSiteId: jest.fn().mockResolvedValue('s1') } as never,
     provider as never,

@@ -138,6 +138,7 @@ export class AccountingExportNotExportedService {
   /** The first mark stays: it names who decided and when. */
   async mark(target: MarkTarget): Promise<void> {
     const { tenantId, userId } = await this.authorize(target.legalEntityId);
+    await this.assertMarkScope(tenantId, userId, target);
     try {
       await this.prisma.$transaction(async (tx) => {
         const mark = await tx.accountingManualBooking.create({
@@ -172,7 +173,8 @@ export class AccountingExportNotExportedService {
   }
 
   async unmark(target: MarkTarget): Promise<void> {
-    const { tenantId } = await this.authorize(target.legalEntityId);
+    const { tenantId, userId } = await this.authorize(target.legalEntityId);
+    await this.assertMarkScope(tenantId, userId, target);
     await this.prisma.$transaction(async (tx) => {
       const mark = await tx.accountingManualBooking.findFirst({
         where: {
@@ -198,6 +200,46 @@ export class AccountingExportNotExportedService {
         tx,
       );
     });
+  }
+
+  /**
+   * Requires complete access to the contributing sites of `target.month`, or to all active sites
+   * of `target.legalEntityId` when the month has no items yet (S24).
+   */
+  private async assertMarkScope(
+    tenantId: string,
+    userId: string,
+    target: MarkTarget,
+  ): Promise<void> {
+    const first = parseIsoDateOnly(`${target.month}-01`);
+    const items = await this.loadItems(
+      tenantId,
+      userId,
+      target.legalEntityId,
+      first,
+      endOfMonth(first),
+    );
+    if (items.length === 0) {
+      const activeSites = await this.prisma.site.findMany({
+        where: {
+          tenant_id: tenantId,
+          legal_entity_id: target.legalEntityId,
+          is_active: true,
+        },
+        select: { id: true, code: true, name: true, is_active: true },
+      });
+      await assertCompleteAccountingExportScope(
+        this.prisma,
+        tenantId,
+        userId,
+        activeSites.map((site) => ({
+          id: site.id,
+          code: site.code,
+          name: site.name,
+          isActive: site.is_active,
+        })),
+      );
+    }
   }
 
   private async authorize(legalEntityId: string) {

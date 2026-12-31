@@ -204,13 +204,16 @@ describe('SiteService behavior', () => {
     });
   });
 
-  describe('getSite (read authz, rulings 44/53)', () => {
-    it('allows OWNER/ADMIN without a membership row', async () => {
-      harness.prisma.site.findFirst.mockResolvedValue({ id: 'site-1' });
+  describe('getSite (read authz, rulings 44/53, S23)', () => {
+    it('forbids OWNER/ADMIN without an active membership row', async () => {
+      harness.prisma.user.findUnique.mockResolvedValue({ id: 'u-relational' });
+      harness.prisma.tenantMember.findFirst.mockResolvedValue({ id: 'tm-1' });
+      harness.prisma.siteMembership.findFirst.mockResolvedValue(null);
 
-      const result = await service.getSite('site-1');
-      expect(result.id).toBe('site-1');
-      expect(harness.prisma.siteMembership.findFirst).not.toHaveBeenCalled();
+      await expect(service.getSite('site-1')).rejects.toThrow(
+        ForbiddenException,
+      );
+      expect(harness.prisma.siteMembership.findFirst).toHaveBeenCalled();
     });
 
     it('allows a user with an active SiteMembership on that site', async () => {

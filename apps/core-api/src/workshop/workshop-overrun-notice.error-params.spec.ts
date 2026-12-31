@@ -32,6 +32,19 @@ function noticeService(currentTotal: string): WorkshopOverrunNoticeService {
       findFirst: jest
         .fn<() => Promise<{ id: string }>>()
         .mockResolvedValue({ id: 'user-1' }),
+      findUnique: jest
+        .fn<() => Promise<{ id: string }>>()
+        .mockResolvedValue({ id: 'user-1' }),
+    },
+    tenantMember: {
+      findFirst: jest
+        .fn<() => Promise<{ id: string }>>()
+        .mockResolvedValue({ id: 'tm-1' }),
+    },
+    siteMembership: {
+      findFirst: jest
+        .fn<() => Promise<{ id: string }>>()
+        .mockResolvedValue({ id: 'sm-1' }),
     },
   };
   const tenantContext = {

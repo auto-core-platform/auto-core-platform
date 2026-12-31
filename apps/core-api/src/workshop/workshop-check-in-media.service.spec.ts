@@ -119,6 +119,9 @@ function setup() {
       findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
     $transaction: jest.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
   };
   const tenantContext = {

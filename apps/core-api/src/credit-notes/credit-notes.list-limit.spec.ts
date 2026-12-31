@@ -5,11 +5,14 @@ function build() {
   const count = jest.fn().mockResolvedValue(250);
   const prisma = {
     creditNote: { findMany, count },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
     $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   const tenantContext = {
     getTenantId: jest.fn().mockResolvedValue('tenant-1'),
-    getAuthenticatedUser: () => ({ role: 'OWNER' }),
+    getAuthenticatedUser: () => ({ userId: 'fb-1', role: 'OWNER' }),
   };
   const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
   const service = new CreditNotesService(

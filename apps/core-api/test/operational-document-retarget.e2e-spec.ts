@@ -393,6 +393,66 @@ describe('Operational Document Retarget (e2e)', () => {
         current: { bay_id: baySiteB.id },
       });
     });
+
+    it('takes a new mechanic only from the target site, but keeps the one the order has (AUT-4924)', async () => {
+      const createMechanic = async (name: string, siteId: string) => {
+        const mechanic = await tenantPrisma.employee.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            name,
+            role: 'MECHANIC',
+            is_active: true,
+          },
+        });
+        await tenantPrisma.employeeWorkSchedule.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            employee_id: mechanic.id,
+            site_id: siteId,
+            effective_from: new Date(0),
+          },
+        });
+        return mechanic;
+      };
+      const mechanicSiteA = await createMechanic('Mechanic A', siteA.id);
+      const mechanicSiteB = await createMechanic('Mechanic B', siteB.id);
+      const retarget = (orderId: string, mechanicId: string) =>
+        request(app.getHttpServer())
+          .patch('/api/workshop/orders/' + orderId)
+          .set('Authorization', 'Bearer ' + userBothSitesToken)
+          .send({
+            siteId: siteB.id,
+            expectedSiteId: siteA.id,
+            bayId: baySiteB.id,
+            mechanicId,
+          });
+
+      const order = await createScheduledWorkshopOrder(userBothSitesToken);
+      const rejected = await retarget(order.body.id, mechanicSiteA.id).expect(
+        422,
+      );
+      expect(rejected.body.code).toBe('WORKSHOP_BOARD_MECHANIC_NOT_AT_SITE');
+      const accepted = await retarget(order.body.id, mechanicSiteB.id).expect(
+        200,
+      );
+      expect(accepted.body).toMatchObject({
+        site_id: siteB.id,
+        mechanic_id: mechanicSiteB.id,
+      });
+
+      const keeping = await createScheduledWorkshopOrder(userBothSitesToken);
+      await tenantPrisma.workshopOrder.update({
+        where: { id: keeping.body.id },
+        data: { mechanic_id: mechanicSiteA.id },
+      });
+      const kept = await retarget(keeping.body.id, mechanicSiteA.id).expect(
+        200,
+      );
+      expect(kept.body).toMatchObject({
+        site_id: siteB.id,
+        mechanic_id: mechanicSiteA.id,
+      });
+    });
   });
 
   function createSalesOrder(token: string, quantity: number) {

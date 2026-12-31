@@ -127,7 +127,7 @@ export class CashRegisterSettingsService {
     return { userIds, candidates, ineligible };
   }
 
-  /** Members whose role may take payments and who work at the site; owners and admins work everywhere. */
+  /** Members whose role may take payments and who hold an active membership at the site. */
   private async candidates(
     tenantId: string,
     siteId: string,
@@ -164,9 +164,7 @@ export class CashRegisterSettingsService {
         (member) =>
           isMembershipCurrentlyValid(member) &&
           memberAccess(member).permissions.has('cash_register.payment.take') &&
-          (member.role === 'OWNER' ||
-            member.role === 'ADMIN' ||
-            atSite.has(member.user.id)),
+          atSite.has(member.user.id),
       )
       .map((member) => ({
         id: member.user.id,

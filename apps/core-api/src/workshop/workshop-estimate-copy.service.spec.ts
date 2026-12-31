@@ -50,6 +50,9 @@ function setup(reused: boolean) {
       ]),
       findFirst: jest.fn().mockResolvedValue(null),
     },
+    user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+    tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'tm-1' }) },
+    siteMembership: { findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }) },
   };
   const quotes = {
     target: jest.fn().mockResolvedValue({ target: 'NEW_ORDER' }),
@@ -70,7 +73,7 @@ function setup(reused: boolean) {
   const service = new WorkshopEstimateCopyService(
     prisma as never,
     {
-      getAuthenticatedUser: () => ({ role: 'OWNER' }),
+      getAuthenticatedUser: () => ({ role: 'OWNER', userId: 'u-1' }),
       getTenantId: () => Promise.resolve('tenant'),
     } as never,
     { getSiteId: () => Promise.resolve('site') } as never,

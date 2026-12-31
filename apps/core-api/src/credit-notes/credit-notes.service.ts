@@ -803,6 +803,7 @@ export class CreditNotesService {
   }
 
   async finalize(id: string, dto: FinalizeCreditNoteDto) {
+    assertCreditNoteWriteRole(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     return runWithTransactionRetry(
       () => this.finalizeAttempt(tenantId, id, dto),
@@ -811,7 +812,7 @@ export class CreditNotesService {
   }
 
   /**
-   * AUT-4541: the key is looked up first, because a lost connection can hide a commit, and again after an error: a
+   * AUT-4541: the key is looked up before the status, because a lost connection can hide a commit, and again after an error: a
    * refusal must prove that nothing was issued under the key.
    */
   private async finalizeAttempt(
@@ -820,6 +821,9 @@ export class CreditNotesService {
     dto: FinalizeCreditNoteDto,
   ) {
     const requestHash = hashCreditNoteFinalizeRequest(dto);
+    // Before the key lookup: a replay must not answer for a site the user has no access to.
+    const { site_id: siteId } = await this.loadCreditNote(tenantId, id);
+    await this.assertCreditWriteAccess(tenantId, siteId);
     const findStored = () =>
       this.findFinalizedByKey(tenantId, id, dto.idempotencyKey, requestHash);
     let stored = await findStored();
@@ -849,6 +853,7 @@ export class CreditNotesService {
     });
     if (!existing) return null;
     if (existing.id !== id) {
+      await this.assertCreditWriteAccess(tenantId, existing.site_id);
       throw new ConflictException(
         'This idempotency key was already used with a different credit note.',
       );

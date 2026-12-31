@@ -10,7 +10,10 @@ describe('CreditNotesService reason that no PDF font can show', () => {
   };
   const service = new CreditNotesService(
     prisma as never,
-    { getTenantId: async () => 'tenant-1' } as never,
+    {
+      getTenantId: async () => 'tenant-1',
+      getAuthenticatedUser: () => ({ userId: 'fb-1', role: 'OWNER' }),
+    } as never,
     {} as never,
     {} as never,
     {} as never,
