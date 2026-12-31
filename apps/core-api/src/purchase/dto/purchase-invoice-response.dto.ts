@@ -58,7 +58,7 @@ export class PurchaseInvoiceDifferenceDto {
     type: String,
     nullable: true,
     description:
-      'AUT-4881: the car purchase whose price the line exceeds; null for goods.',
+      'AUT-4881: the car purchase whose price the line differs from, up or down; null for goods.',
   })
   vehiclePurchaseId!: string | null;
 

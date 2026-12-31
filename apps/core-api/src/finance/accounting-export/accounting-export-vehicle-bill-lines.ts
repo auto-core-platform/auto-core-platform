@@ -38,8 +38,8 @@ type SplittableLine = VehicleLineFacts & {
 };
 
 /**
- * Only the received price of a car goes to vehicle stock while the supplier is asked to credit the rest: the
- * complained amount becomes a line of its own on the expense account, where the credit is booked too.
+ * Only the received price of a car goes to vehicle stock while the difference is complained: it becomes a line of
+ * its own on the expense account, where the credit or the bill that corrects it is booked too.
  */
 export function splitComplainedVehicleLine<T extends SplittableLine>(
   line: T,

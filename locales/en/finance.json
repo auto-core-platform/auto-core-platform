@@ -1647,7 +1647,8 @@
       "proposal": "This bill number belongs to the car purchase {{vehicle}}.",
       "link": "Link",
       "chooseLine": "Please choose it on the matching line.",
-      "priceAbove": "{{amount}} net above purchase price"
+      "priceAbove": "{{amount}} net above purchase price",
+      "priceBelow": "{{amount}} net below purchase price"
     },
     "costType": {
       "label": "Cost type",

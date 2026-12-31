@@ -1,3 +1,5 @@
+import { TenantMemberRole } from '@prisma/client';
+import { AuthService } from '../src/auth/auth.service.js';
 import { GlobalExceptionFilter } from '../src/common/index.js';
 import { viennaIsoDay } from '../src/vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { closeFinancePeriod } from './accounting-export-test-utils.js';
@@ -15,6 +17,7 @@ import {
   type VehicleStockSuite,
 } from './helpers/vehicle-stock-suite.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
+import { createSiteMemberBearer } from './tenant-test-utils.js';
 
 const STOCK = '3200';
 const EXPENSE = '3400';
@@ -147,9 +150,13 @@ describe('Cars on a supplier bill (e2e)', () => {
       ).body as { id: string }[]
     ).map((row) => row.id);
 
-  it('WHEN a bill is above the purchase price THEN posting asks, books the difference and a cancellation takes it back', async () => {
-    const car = await receive('SUPB01', 'RE-DIFF');
-    const created = await draft('RE-DIFF', [carLine(car.id, 25100)]).expect(
+  it.each([
+    ['above', 'SUPB01', 25100, '100.00'],
+    ['below', 'SUPB07', 24500, '-500.00'],
+  ])('WHEN a bill is %s the purchase price THEN posting asks, books the difference and a cancellation takes it back', async (side, tag, unitPrice, net) => {
+    const number = `RE-${side}`;
+    const car = await receive(tag, number);
+    const created = await draft(number, [carLine(car.id, unitPrice)]).expect(
       201,
     );
     const detail = await api(
@@ -160,7 +167,7 @@ describe('Cars on a supplier bill (e2e)', () => {
       expect.objectContaining({
         vehiclePurchaseId: car.id,
         purchaseOrderItemId: null,
-        priceExcess: '100.00',
+        priceExcess: net,
       }),
     ]);
     const unanswered = await post(created.body.id).expect(409);
@@ -173,7 +180,8 @@ describe('Cars on a supplier bill (e2e)', () => {
       differences: [{ vehiclePurchaseId: car.id, priceChoice: 'ACCEPTED' }],
     }).expect(200);
 
-    expect(await costBasis(car.vehicleId)).toBeGreaterThan(before);
+    const change = (await costBasis(car.vehicleId)) - before;
+    expect(Math.sign(change)).toBe(Math.sign(Number(net)));
     expect(await offered()).not.toContain(car.id);
     const blocked = await api('post', `/vehicle-purchases/${car.id}/reverse`)
       .send({ reason: 'Falsch erfasst' })
@@ -186,7 +194,74 @@ describe('Cars on a supplier bill (e2e)', () => {
 
     expect(await costBasis(car.vehicleId)).toBe(before);
     expect(await offered()).toContain(car.id);
-    await posted('RE-DIFF', [carLine(car.id)]);
+    await posted(number, [carLine(car.id)]);
+  });
+
+  it('WHEN the car is sold already THEN an accepted difference goes to its sale and a counter-entry takes both back', async () => {
+    const car = await receive('SUPB08', 'RE-LATE');
+    await sellStockVehicle(suite, car.vehicleId, 35700);
+    const created = await draft('RE-LATE', [carLine(car.id, 25100)]).expect(
+      201,
+    );
+    await post(created.body.id, {
+      differences: [{ vehiclePurchaseId: car.id, priceChoice: 'ACCEPTED' }],
+    }).expect(200);
+    const booked = async () => {
+      const sums = await suite.prisma.vehicleLedgerEntry.groupBy({
+        by: ['entry_type'],
+        where: {
+          tenant_id: suite.tenantId,
+          purchase_invoice_id: created.body.id,
+        },
+        _sum: { amount: true },
+      });
+      return Object.fromEntries(
+        sums.map((row) => [row.entry_type, Number(row._sum.amount)]),
+      );
+    };
+    expect(await booked()).toEqual({
+      PURCHASE_CORRECTION: 119,
+      COST_OF_SALE_CORRECTION: 100,
+    });
+
+    await api('post', `/purchase-invoices/${created.body.id}/counter-entry`)
+      .send({ invoiceDate: today, reason: 'Falscher Preis' })
+      .expect(201);
+
+    expect(await booked()).toEqual({
+      PURCHASE_CORRECTION: 0,
+      COST_OF_SALE_CORRECTION: 0,
+    });
+    expect(await offered()).toContain(car.id);
+  });
+
+  it('shows the price of a car only to roles that may see vehicle costs', async () => {
+    const car = await receive('SUPB09', 'RE-PRICE');
+    const site = await suite.prisma.site.findFirstOrThrow({
+      where: { tenant_id: suite.tenantId },
+      select: { id: true },
+    });
+    const accounting = await createSiteMemberBearer(
+      suite.basePrisma,
+      suite.app.get(AuthService),
+      {
+        tenantId: suite.tenantId,
+        firebaseUid: 'unused',
+        email: 'unused@example.com',
+        role: TenantMemberRole.OWNER,
+      },
+      TenantMemberRole.ACCOUNTING,
+      site.id,
+    );
+    const listed = async (auth?: string) => {
+      const url = `/vendors/${suite.vendorId}/vehicle-purchases`;
+      const res = await ownerApi(suite, 'get', url, auth).expect(200);
+      return (res.body as { id: string }[]).find((row) => row.id === car.id);
+    };
+
+    expect(await listed()).toHaveProperty('purchase_price', '29750.00');
+    expect(await listed(accounting)).not.toHaveProperty('purchase_price');
+    expect(await listed(accounting)).toHaveProperty('id', car.id);
   });
 
   it('refuses a car twice, a wrong VAT rate and a car of another bill', async () => {

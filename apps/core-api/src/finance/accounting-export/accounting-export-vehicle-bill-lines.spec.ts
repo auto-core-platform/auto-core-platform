@@ -121,6 +121,20 @@ describe('cars on supplier bills in the accounting export (AUT-4881)', () => {
     ]);
   });
 
+  it('keeps the received price in stock while a lower price is complained', () => {
+    expect(
+      bookings([
+        line('l-1', '24500.00', '19', {
+          ...car('p-1', '29750.00'),
+          price_choice: PurchasePriceChoice.COMPLAINT,
+        }),
+      ]).sort(),
+    ).toEqual([
+      [STOCK, '29750.00', 'H'],
+      [EXPENSE, '595.00', 'S'],
+    ]);
+  });
+
   it('books an accepted higher price in full on vehicle stock', () => {
     expect(
       bookings([

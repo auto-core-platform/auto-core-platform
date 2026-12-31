@@ -109,5 +109,6 @@ export function proposalTarget(
   const price = netPrice(purchase, standardRate)
   const samePrice = open.filter((line) => roundMoney(line.quantity * line.unitCost) === price)
   if (samePrice.length === 1) return samePrice[0]
-  return open.length === 1 ? open[0] : null
+  // A single line with another price may be transport or a fee: linking it would change the cost of the car.
+  return open.length === 1 && !hasPrice(open[0]) ? open[0] : null
 }

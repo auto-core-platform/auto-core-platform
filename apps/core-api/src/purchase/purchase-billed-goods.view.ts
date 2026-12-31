@@ -46,7 +46,7 @@ function without<T extends object, K extends keyof T>(value: T, ...keys: K[]) {
   return copy as Omit<T, K>;
 }
 
-/** AUT-4881: cars billed above the received price; a lower price needs no choice. */
+/** AUT-4881: cars billed above or below the received price; both need a choice. */
 function vehicleDifferences(lines: DetailInput['lines']) {
   return lines.flatMap((line) => {
     const purchase = line.vehicle_purchase;
@@ -56,7 +56,7 @@ function vehicleDifferences(lines: DetailInput['lines']) {
           purchase,
         )?.net
       : undefined;
-    if (!purchase || !net?.gt(0)) return [];
+    if (!purchase || !net) return [];
     return [
       {
         purchaseOrderItemId: null,

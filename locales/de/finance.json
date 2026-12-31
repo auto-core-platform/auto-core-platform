@@ -1647,7 +1647,8 @@
       "proposal": "Diese Rechnungsnummer gehört zum Fahrzeugankauf {{vehicle}}.",
       "link": "Verknüpfen",
       "chooseLine": "Bitte in der passenden Position wählen.",
-      "priceAbove": "{{amount}} netto über Kaufpreis"
+      "priceAbove": "{{amount}} netto über Kaufpreis",
+      "priceBelow": "{{amount}} netto unter Kaufpreis"
     },
     "costType": {
       "label": "Kostenart",

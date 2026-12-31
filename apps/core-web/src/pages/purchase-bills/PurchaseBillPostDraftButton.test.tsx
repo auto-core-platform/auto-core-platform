@@ -72,6 +72,25 @@ describe('posting a bill with missing goods (AUT-4594)', () => {
     )
   })
 
+  it('WHEN a car is billed below its purchase price THEN posting waits for the choice (AUT-4881)', async () => {
+    const car = { purchaseOrderItemId: null, vehiclePurchaseId: 'golf', description: 'VW Golf', shortageQuantity: '0', priceExcess: '-500.00', goodsCanFollow: false }
+    render(<PurchaseBillPostDraftButton invoice={{ ...invoice(false), differences: [car] } as unknown as PurchaseInvoice} />)
+    fireEvent.click(screen.getByRole('button', { name: de.actions.postBill }))
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(/500,00.*netto unter Kaufpreis/)
+    expect(confirmButton(de.actions.postBill)).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: texts.priceOk }))
+    fireEvent.click(confirmButton(de.actions.postBill))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith({
+        id: 'bill-1',
+        acknowledgeTotalDifference: false,
+        differences: [{ vehiclePurchaseId: 'golf', priceChoice: 'ACCEPTED' }],
+      }),
+    )
+  })
+
   it('WHEN the bill is wrong THEN it needs a reason and is returned instead of posted', async () => {
     openDialog()
     fireEvent.click(screen.getByRole('radio', { name: texts.wrongBill }))

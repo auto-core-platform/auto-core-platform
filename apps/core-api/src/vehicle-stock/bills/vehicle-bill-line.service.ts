@@ -139,11 +139,10 @@ export class VehicleBillLineService {
     const { bill, line, purchase } = linked;
     const difference = vehicleLineDifference(line, purchase);
     if (!difference) return;
-    // A lower price needs no answer, as for goods.
-    const choice = difference.net.isNegative()
-      ? PurchasePriceChoice.ACCEPTED
-      : choices.find((row) => row.vehiclePurchaseId === purchase.id)
-          ?.priceChoice;
+    // Higher or lower: the user decides, as in "Rechnung abgleichen".
+    const choice = choices.find(
+      (row) => row.vehiclePurchaseId === purchase.id,
+    )?.priceChoice;
     if (!choice) {
       throw new ConflictException({
         code: 'PURCHASE_INVOICE_DIFFERENCE_CHOICE_REQUIRED',
@@ -166,7 +165,10 @@ export class VehicleBillLineService {
       where: { id: line.id, tenant_id: tenantId },
       data: {
         price_choice: choice,
-        expected_credit: complaint ? difference.gross : new Prisma.Decimal(0),
+        // The supplier owes a credit only for a higher price.
+        expected_credit: complaint
+          ? Prisma.Decimal.max(difference.gross, 0)
+          : new Prisma.Decimal(0),
         tax_check_required: booked?.taxCheckRequired ?? false,
       },
     });

@@ -56,7 +56,7 @@ export function vehicleLineDifference(
     : { net, gross: line.line_total.minus(purchase.purchase_price) };
 }
 
-/** The part of the line that is not the car: the higher price the supplier is asked to credit. */
+/** The part of the line that is not the car: a complained difference, negative when the bill is too low. */
 export function complainedNet(
   line: VehicleBillLine & { price_choice: PurchasePriceChoice | null },
   purchase: LinkedPurchase,

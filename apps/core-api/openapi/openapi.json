@@ -62801,7 +62801,7 @@
           "vehiclePurchaseId": {
             "type": "string",
             "nullable": true,
-            "description": "AUT-4881: the car purchase whose price the line exceeds; null for goods."
+            "description": "AUT-4881: the car purchase whose price the line differs from, up or down; null for goods."
           },
           "description": {
             "type": "string"

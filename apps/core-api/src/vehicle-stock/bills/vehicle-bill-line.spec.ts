@@ -68,13 +68,18 @@ describe('car lines of a supplier bill (AUT-4881)', () => {
     ).toBeNull();
   });
 
-  it('keeps only a complained higher price apart from the car', () => {
+  it('keeps only a complained difference apart from the car', () => {
     const billed = line('25100', '29869.00');
     const net = (choice: PurchasePriceChoice | null) =>
       complainedNet({ ...billed, price_choice: choice }, shownVat).toFixed(2);
     expect(net(PurchasePriceChoice.COMPLAINT)).toBe('100.00');
     expect(net(PurchasePriceChoice.ACCEPTED)).toBe('0.00');
     expect(net(null)).toBe('0.00');
+    const tooLow = {
+      ...line('24500', '29155.00'),
+      price_choice: PurchasePriceChoice.COMPLAINT,
+    };
+    expect(complainedNet(tooLow, shownVat).toFixed(2)).toBe('-500.00');
   });
 
   const checkVat = (

@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
@@ -77,6 +78,14 @@ function AnswerGroup<T extends string>({
   )
 }
 
+function priceLegend(t: TFunction<'finance'>, difference: BillDifference, excess: number) {
+  const amount = formatCurrency(Math.abs(excess))
+  if (!difference.vehiclePurchaseId) return t('purchaseBills.differences.priceAbove', { amount })
+  return excess > 0
+    ? t('purchaseBills.vehicle.priceAbove', { amount })
+    : t('purchaseBills.vehicle.priceBelow', { amount })
+}
+
 function DifferenceRow({ difference, decision }: { difference: BillDifference; decision: DifferenceDecision }) {
   const { t } = useTranslation('finance')
   const itemId = differenceKey(difference)
@@ -102,13 +111,9 @@ function DifferenceRow({ difference, decision }: { difference: BillDifference; d
           onChange={(value) => decision.answer(itemId, { shortage: value })}
         />
       )}
-      {excess > 0 && (
+      {excess !== 0 && (
         <AnswerGroup
-          legend={
-            difference.vehiclePurchaseId
-              ? t('purchaseBills.vehicle.priceAbove', { amount: formatCurrency(excess) })
-              : t('purchaseBills.differences.priceAbove', { amount: formatCurrency(excess) })
-          }
+          legend={priceLegend(t, difference, excess)}
           options={[{ value: 'ACCEPTED' as const, label: t('purchaseBills.differences.priceOk') }, complaint, wrongBill]}
           value={answer?.price}
           onChange={(value) => decision.answer(itemId, { price: value })}

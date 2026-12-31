@@ -95,8 +95,8 @@ tags:
 
 - A bill line can name one received car purchase (`PurchaseInvoiceLine.vehicle_purchase_id`) of the same supplier and company that is not paid, exported or billed otherwise. A car is named by one posted bill only; the line has no cost type and a positive quantity.
 - The VAT of the line follows the tax basis of the purchase: the standard rate for shown VAT, else 0 %; tax code `INTRA_COMMUNITY` for a tax-free car from the EU, else `DOMESTIC`. A purchase without a tax basis is answered first.
-- Posting compares the net amount of the line with the purchase price (gross in the database, net part at the rate of the line). Lower: taken over. Higher: accept or complaint. An accepted difference is booked in the vehicle ledger with `purchase_invoice_id`; cancelling or counter-booking the bill takes it back.
-- Export: the linked line goes to the vehicle stock account (or the trade-in account, by the rule of the car purchase). The purchase and its accepted difference are then left out, so the car is booked once. A complained part stays on the default expense account, where the expected supplier credit goes.
+- Posting compares the net amount of the line with the purchase price (gross in the database, net part at the rate of the line). Higher or lower: accept or complaint, as in "Rechnung abgleichen". One click links only a line with the purchase price or without a price. An accepted difference is booked in the vehicle ledger with `purchase_invoice_id`; cancelling or counter-booking the bill takes it back.
+- Export: the linked line goes to the vehicle stock account (or the trade-in account, by the rule of the car purchase). The purchase and its accepted difference are then left out, so the car is booked once. A complained difference stays on the default expense account, where the expected supplier credit (or the bill for the rest) goes; stock gets the received price.
 - Supplier and number match a car purchase but no line names it: blocker `VEHICLE_PURCHASE_NOT_LINKED`. A posted bill is frozen, so it is cancelled, copied as a draft, linked and posted again.
 
 ## Collective supplier bill (AUT-4880)

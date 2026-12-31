@@ -20693,7 +20693,7 @@ export interface components {
         PurchaseInvoiceDifferenceDto: {
             /** @description The order line; null when the line names a car. */
             purchaseOrderItemId: string | null;
-            /** @description AUT-4881: the car purchase whose price the line exceeds; null for goods. */
+            /** @description AUT-4881: the car purchase whose price the line differs from, up or down; null for goods. */
             vehiclePurchaseId: string | null;
             description: string;
             /** @example 4 */

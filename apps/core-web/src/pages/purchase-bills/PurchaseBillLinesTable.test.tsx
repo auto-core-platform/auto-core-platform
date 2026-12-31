@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
+import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import type { PurchaseInvoice } from '@/api/types'
 import { PurchaseBillLinesTable } from './PurchaseBillLinesTable'
@@ -36,6 +37,22 @@ describe('PurchaseBillLinesTable tax code and export rate (AUT-2885)', () => {
     expect(row('Bauleistung')).toHaveTextContent('Reverse Charge')
     expect(row('Bauleistung')).not.toHaveTextContent('Export-Steuersatz')
     expect(row('Inlandsteil')).not.toHaveTextContent(/Export-Steuersatz|Ig\. Erwerb|Reverse Charge/)
+  })
+
+  it('AUT-4881: names the car of a line and asks to check the tax only where needed', () => {
+    const car = { id: 'p-1', purchase_number: 'FA-1', make: 'VW', model: 'Golf' }
+    const cars = [
+      line('l-1', 'Auto A', { vehicle_purchase: car, tax_check_required: true }),
+      line('l-2', 'Auto B', { vehicle_purchase: { ...car, id: 'p-2', purchase_number: 'FA-2' } }),
+    ] as unknown as PurchaseInvoice['lines']
+    render(
+      <MemoryRouter>
+        <PurchaseBillLinesTable lines={cars} totalAmount="200.00" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Auto A').closest('tr')).toHaveTextContent('VW Golf · FA-1')
+    expect(screen.getAllByText(deFinance.vehiclePayables.bill.taxCheck)).toHaveLength(1)
   })
 
   it('AUT-3274: names the cost type under the description of a line that has one', () => {

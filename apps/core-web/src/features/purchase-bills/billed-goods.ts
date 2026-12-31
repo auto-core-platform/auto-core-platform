@@ -39,7 +39,8 @@ const differenceTarget = (difference: BillDifference): DifferenceChoice =>
     : { purchaseOrderItemId: difference.purchaseOrderItemId ?? undefined }
 
 const hasShortage = (difference: BillDifference) => Number(difference.shortageQuantity) > 0
-const hasPriceExcess = (difference: BillDifference) => Number(difference.priceExcess) > 0
+/** Goods only ever above the order price, a car also below its purchase price. */
+const hasPriceDifference = (difference: BillDifference) => Number(difference.priceExcess) !== 0
 
 export function hasAnyShortage(differences: BillDifference[]): boolean {
   return differences.some(hasShortage)
@@ -57,7 +58,7 @@ export function allAnswered(differences: BillDifference[], answers: DifferenceAn
   return differences.every((difference) => {
     const answer = answers[differenceKey(difference)]
     if (hasShortage(difference) && !answer?.shortage) return false
-    return !hasPriceExcess(difference) || Boolean(answer?.price)
+    return !hasPriceDifference(difference) || Boolean(answer?.price)
   })
 }
 
