@@ -20882,7 +20882,7 @@
             }
           }
         },
-        "summary": "Preview staged parts and their return bins before cancelling a workshop order (AUT-3124)",
+        "summary": "Preview staged and issued parts and their return bins before cancelling a workshop order (AUT-3124)",
         "tags": [
           "Workshop"
         ]
@@ -91891,6 +91891,88 @@
           "resolutionSource"
         ]
       },
+      "CancelWorkshopOrderPreviewIssuedItemDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "lineItemId": {
+            "type": "string"
+          },
+          "itemNo": {
+            "type": "string",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "originLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "defaultLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolvedLocation": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelWorkshopOrderPreviewLocationDto"
+              }
+            ]
+          },
+          "resolutionSource": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "default",
+              "none"
+            ]
+          },
+          "issueSource": {
+            "type": "string",
+            "enum": [
+              "LEDGER",
+              "BEFORE_CUTOVER",
+              "MISSING"
+            ],
+            "description": "LEDGER: issued here. BEFORE_CUTOVER: imported as issued, may stay out. MISSING: no booking, cannot be returned."
+          }
+        },
+        "required": [
+          "reservationId",
+          "lineItemId",
+          "itemNo",
+          "description",
+          "quantity",
+          "unit",
+          "originLocation",
+          "defaultLocation",
+          "resolvedLocation",
+          "resolutionSource",
+          "issueSource"
+        ]
+      },
       "CancelWorkshopOrderCustomerNoticeDto": {
         "type": "object",
         "properties": {
@@ -91934,6 +92016,13 @@
               "$ref": "#/components/schemas/CancelWorkshopOrderPreviewItemDto"
             }
           },
+          "issuedParts": {
+            "description": "Issued parts; the quantity is what was issued.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderPreviewIssuedItemDto"
+            }
+          },
           "customerNotice": {
             "nullable": true,
             "description": "Set for a future appointment somebody waits for: a confirmed online booking, or a scheduled order with a customer.",
@@ -91959,6 +92048,7 @@
           "estimates",
           "reservedParts",
           "stagedParts",
+          "issuedParts",
           "customerNotice",
           "trackedMinutes",
           "suggestedHourlyRate"
@@ -91979,6 +92069,37 @@
         "required": [
           "reservationId",
           "locationId"
+        ]
+      },
+      "CancelWorkshopOrderIssuedReturnDto": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 9999999.999,
+            "description": "Issued quantity from the preview; refused when it changed."
+          },
+          "locationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bin the part goes back into. Required unless staysIssued."
+          },
+          "staysIssued": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The part does not come back. Only for parts issued before the cutover."
+          }
+        },
+        "required": [
+          "reservationId",
+          "quantity"
         ]
       },
       "CancelWorkshopOrderDto": {
@@ -92009,6 +92130,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/CancelWorkshopOrderReturnLocationDto"
+            }
+          },
+          "issuedReturns": {
+            "description": "One entry per issued part of the preview (AUT-4826). Refused with 409 when it does not match what is issued.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CancelWorkshopOrderIssuedReturnDto"
             }
           },
           "notifyCustomer": {

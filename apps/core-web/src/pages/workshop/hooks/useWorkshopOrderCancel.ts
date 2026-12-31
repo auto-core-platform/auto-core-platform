@@ -5,6 +5,7 @@ import {
   useCancelWorkshopOrder,
   type CancelReason,
   type CancelWorkshopOrderInput,
+  type CancelWorkshopOrderPreviewIssuedItem,
 } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import { useIntakeUndoStatus } from '@/api/workshop-intake-undo'
@@ -26,15 +27,47 @@ export function hasOrderStagedParts(order: Pick<WorkshopOrder, 'tasks'>): boolea
   )
 }
 
+type ReturnParts = ReturnType<typeof useOrderReturnParts>
+
 function buildCancelPayload(
   orderId: string,
   why: { reason: CancelReason; note?: string },
-  returnLocations: Array<{ reservationId: string; locationId: string }>,
-  hasParts: boolean,
+  parts: Pick<ReturnParts, 'stagedParts' | 'returnLocations' | 'issuedParts' | 'issuedReturns'>,
   notice: { customerMessage?: string } | null,
 ): CancelWorkshopOrderInput {
   const customer = notice ? { notifyCustomer: true, ...notice } : {}
-  return { id: orderId, ...why, ...(hasParts ? { returnLocations } : {}), ...customer }
+  return {
+    id: orderId,
+    ...why,
+    ...(parts.stagedParts.length > 0 ? { returnLocations: parts.returnLocations } : {}),
+    ...(parts.issuedParts.length > 0 ? { issuedReturns: parts.issuedReturns } : {}),
+    ...customer,
+  }
+}
+
+function sameIssuedParts(shown: CancelWorkshopOrderPreviewIssuedItem[], current: CancelWorkshopOrderPreviewIssuedItem[]): boolean {
+  if (shown.length !== current.length) return false
+  const now = new Map(current.map((part) => [part.reservationId, part]))
+  return shown.every((part) => {
+    const other = now.get(part.reservationId)
+    return other?.quantity === part.quantity && other.issueSource === part.issueSource
+  })
+}
+
+/**
+ * AUT-4826: the wish to the supplier goes out before the cancellation and cannot be taken back. So the issued parts
+ * are read again first: when they changed, the server would refuse the cancellation.
+ */
+function useIssuedPartsCheck(parts: ReturnParts) {
+  const [isChecking, setIsChecking] = useState(false)
+  const findProblem = async () => {
+    setIsChecking(true)
+    const { data, isError } = await parts.previewQuery.refetch()
+    setIsChecking(false)
+    if (isError || !data) return 'statusMenu.toast.failed' as const
+    return sameIssuedParts(parts.issuedParts, data.issuedParts ?? []) ? null : ('statusMenu.dialog.issuedChanged' as const)
+  }
+  return { isChecking, findProblem }
 }
 
 /** Preselected offer to email the customer; the advisor unticks it, for example when the customer called in. */
@@ -105,6 +138,7 @@ export function useWorkshopOrderCancel(
   const submitting = useRef(false)
 
   const parts = useOrderReturnParts(orderId, open, hasStagedParts)
+  const issuedCheck = useIssuedPartsCheck(parts)
   const customerNotice = useCancelCustomerNotice(parts.previewQuery.data?.customerNotice)
   const onOrder = useOnOrderWish({ workshopOrderId: orderId }, open)
   const keepAppointment = useKeepAppointment(orderId, open, accepted)
@@ -131,7 +165,12 @@ export function useWorkshopOrderCancel(
     if (submitting.current || !reason.why) return
     submitting.current = true
     try {
-      const payload = buildCancelPayload(orderId, reason.why, parts.returnLocations, parts.stagedParts.length > 0, customerNotice.request)
+      const payload = buildCancelPayload(orderId, reason.why, parts, customerNotice.request)
+      const problem = onOrder.parts.length > 0 ? await issuedCheck.findProblem() : null
+      if (problem) {
+        toast.error(t(problem))
+        return
+      }
       // Before the cancellation: afterwards the parts no longer belong to the job.
       await onOrder.send(onOrder.parts)
       await mutateAsync(payload)
@@ -153,8 +192,9 @@ export function useWorkshopOrderCancel(
     request,
     close,
     confirm,
-    isCancelling: isPending,
-    hasStagedParts,
+    isCancelling: isPending || issuedCheck.isChecking,
+    // The planner and the board can hold an older order than the preview.
+    hasStagedParts: hasStagedParts || parts.stagedParts.length > 0,
     reason: reason.choice,
     losses: parts.previewQuery.data,
     keepAppointment: keepAppointment.choice,
@@ -162,6 +202,11 @@ export function useWorkshopOrderCancel(
     bins: parts.bins,
     selectedLocations: parts.selectedLocations,
     setReturnLocation: parts.setReturnLocation,
+    issued: {
+      parts: parts.issuedParts,
+      selectedLocations: parts.selectedIssuedLocations,
+      onReturnLocationChange: parts.setIssuedReturnLocation,
+    },
     customerNotice: customerNotice.notice,
     onOrder: { parts: onOrder.parts, wish: onOrder.wish, onWishChange: onOrder.setWish },
     isLoadingPreview: parts.isLoadingPreview,

@@ -206,7 +206,10 @@ export function assertOrderEditable(order: {
     throw workshopOrderAlreadyInvoiced();
   }
   if (order.status === WorkshopOrderStatus.CANCELLED) {
-    throw new BadRequestException(ORDER_CANCELLED_MESSAGE);
+    throw new BadRequestException({
+      code: 'WORKSHOP_ORDER_CANCELLED',
+      message: ORDER_CANCELLED_MESSAGE,
+    });
   }
   if (
     order.purpose === WorkshopOrderPurpose.STOCK_PREP &&

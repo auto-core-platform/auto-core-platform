@@ -281,6 +281,17 @@ export interface CancelWorkshopOrderPreviewItem {
   resolutionSource: 'origin' | 'default' | 'none'
 }
 
+/** An issued part. `BEFORE_CUTOVER`: imported without a booking; `MISSING`: its booking is gone, so it cannot be returned. */
+export type CancelWorkshopOrderPreviewIssuedItem = CancelWorkshopOrderPreviewItem & {
+  issueSource: 'LEDGER' | 'BEFORE_CUTOVER' | 'MISSING'
+}
+
+/** What happens to an issued part (AUT-4826): it goes to a bin, or it stays issued. `quantity` is the one the user saw. */
+export type CancelWorkshopOrderIssuedReturn = { reservationId: string; quantity: number } & (
+  | { locationId: string }
+  | { staysIssued: true }
+)
+
 export type CancelReason = components['schemas']['CancelWorkshopOrderDto']['reason']
 
 export type CancelWorkshopOrderLosses = Pick<
@@ -292,6 +303,7 @@ export type ReopenConflicts = components['schemas']['ReopenWorkshopOrderConflict
 
 export interface CancelWorkshopOrderPreviewResponse extends Partial<CancelWorkshopOrderLosses> {
   stagedParts: CancelWorkshopOrderPreviewItem[]
+  issuedParts?: CancelWorkshopOrderPreviewIssuedItem[]
   /** `email: null`: no confirmed address, the customer has to be called (AUT-4148). */
   customerNotice?: { email: string | null } | null
   trackedMinutes?: number
@@ -306,6 +318,7 @@ export type CancelWorkshopOrderInput = {
   note?: string
   returnLocationId?: string
   returnLocations?: Array<{ reservationId: string; locationId: string }>
+  issuedReturns?: CancelWorkshopOrderIssuedReturn[]
   notifyCustomer?: boolean
   customerMessage?: string
 }
@@ -331,6 +344,9 @@ function applyClosedOrder(queryClient: QueryClient, order: WorkshopOrder) {
   // AUT-4148: the freed (or taken back) bay window shows in the planner at once.
   queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
   queryClient.invalidateQueries({ queryKey: workshopKeys.capacityAll() })
+  // Its parts leave the pick list, or come back to it.
+  queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
+  queryClient.invalidateQueries({ queryKey: workshopKeys.partRequests() })
   refreshTyrePrepare(queryClient)
   dropGewaehrleistungDueLists(queryClient)
 }
@@ -346,6 +362,7 @@ export const useCancelWorkshopOrder = () => {
         ...(input.note ? { note: input.note } : {}),
         ...(input.returnLocationId ? { returnLocationId: input.returnLocationId } : {}),
         ...(input.returnLocations?.length ? { returnLocations: input.returnLocations } : {}),
+        ...(input.issuedReturns?.length ? { issuedReturns: input.issuedReturns } : {}),
         ...(input.notifyCustomer ? { notifyCustomer: true, customerMessage: input.customerMessage } : {}),
       })
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${input.id}/cancel`, {

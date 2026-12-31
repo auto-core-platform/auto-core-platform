@@ -10,6 +10,8 @@ import { WorkshopOrderStatus, type Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
+import type { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
+import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { payerUpdateData } from './workshop-order-payer.helpers.js';
 import type { WorkshopScheduleService } from './workshop-schedule.service.js';
@@ -81,6 +83,8 @@ export interface WorkshopIntakeServices {
   partsRequisitionService: Pick<PartsRequisitionService, 'releaseReservation'>;
   domainEventStore: DomainEventStoreService;
   requestContext: RequestContextService;
+  ledger: LedgerService;
+  valuation: Pick<InventoryValuationService, 'resolveLastEk'>;
   positionPlan?: PositionPlanIntakeHooks;
   auditService?: AuditService;
   vehicleDocuments?: Pick<VehicleDocumentService, 'withFilesMoved'>;

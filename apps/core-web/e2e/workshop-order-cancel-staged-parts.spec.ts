@@ -41,6 +41,21 @@ const BINS = [
   { id: 'bin-b2', code: 'B-02', name: 'Regal B, Fach 02', type: 'bin', is_active: true },
 ]
 
+/** AUT-4826: two spark plugs already issued; they go back to their default bin. */
+const ISSUED_PART = {
+  reservationId: 'res-2',
+  lineItemId: 'line-2',
+  itemNo: 'BKR6E',
+  description: 'Zündkerze',
+  quantity: 2,
+  unit: 'pcs',
+  originLocation: null,
+  defaultLocation: BINS[1],
+  resolvedLocation: BINS[1],
+  resolutionSource: 'default',
+  issueSource: 'LEDGER',
+}
+
 async function setupStagedOrder(
   page: Page,
   options: {
@@ -104,8 +119,14 @@ async function openCancelDialog(page: Page, width: number, height: number) {
 
 test.describe('AUT-3124: cancel order with staged parts', () => {
   for (const viewport of [
-    { name: '1280', width: 1280, height: 900 },
-    { name: '375', width: 375, height: 812 },
+    { name: '1280', width: 1280, height: 900, issuedParts: [], issuedBody: {} },
+    {
+      name: '375',
+      width: 375,
+      height: 812,
+      issuedParts: [ISSUED_PART],
+      issuedBody: { issuedReturns: [{ reservationId: 'res-2', quantity: 2, locationId: 'bin-b2' }] },
+    },
   ]) {
     test(`WHEN cancelling an order with staged parts THEN origin bin is shown and order cancels (${viewport.name})`, async ({ page }, testInfo) => {
       const errors = trackErrors(page)
@@ -125,11 +146,19 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
               resolutionSource: 'origin',
             },
           ],
+          issuedParts: viewport.issuedParts,
         },
       })
 
       const dialog = await openCancelDialog(page, viewport.width, viewport.height)
       await expect(dialog).toContainText('2 Stk. 0 986 494 123 zurück nach Regal A, Fach 01')
+      const issued = dialog.getByTestId('cancel-order-issued-parts')
+      await expect(issued).toHaveCount(viewport.issuedParts.length)
+      if (viewport.issuedParts.length > 0) {
+        await issued.scrollIntoViewIfNeeded()
+        await expect(issued).toContainText('Verbaut, verbraucht oder beschädigt?')
+        await expect(issued).toContainText('2 Stk. BKR6E zurück nach Regal B, Fach 02')
+      }
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
       expect(fits, 'dialog overflows viewport').toBe(true)
       await testInfo.attach(`aut3124-cancel-staged-dialog-de-${viewport.name}`, {
@@ -139,7 +168,9 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
 
       await dialog.getByRole('button', { name: 'Stornieren' }).click()
       await expect(page.locator('header').filter({ hasText: ORDER_NUMBER })).toContainText('Storniert')
-      expect(cancelBodies).toEqual([{ reason: 'DUPLICATE', returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }] }])
+      expect(cancelBodies).toEqual([
+        { reason: 'DUPLICATE', returnLocations: [{ reservationId: 'res-1', locationId: 'bin-a1' }], ...viewport.issuedBody },
+      ])
       if (viewport.name === '1280') {
         await testInfo.attach('aut3124-cancel-staged-done-de-1280', {
           body: await page.locator('header').filter({ hasText: ORDER_NUMBER }).screenshot(),
@@ -241,7 +272,7 @@ test.describe('AUT-3124: cancel order with staged parts', () => {
     const dialog = await openCancelDialog(page, 1280, 900)
     const confirm = dialog.getByRole('button', { name: 'Stornieren' })
     await expect(confirm).toBeDisabled()
-    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Lagerplatz für bereitgelegte Teile wählen.')
+    await expect(dialog.getByTestId('disabled-reason')).toHaveText('Rückgabe für alle Teile wählen.')
     await testInfo.attach('aut3124-cancel-staged-missing-bin-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',

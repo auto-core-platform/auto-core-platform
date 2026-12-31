@@ -33,7 +33,7 @@ function Harness() {
   )
 }
 
-const openDialog = (preview: { trackedMinutes: number; suggestedHourlyRate: number | null }) => {
+const openDialog = (preview: { trackedMinutes: number; suggestedHourlyRate: number | null; issuedParts?: unknown[] }) => {
   mocks.preview.data = { stagedParts: [], ...preview }
   render(<Harness />)
   fireEvent.click(screen.getByText('open'))
@@ -106,6 +106,16 @@ describe('stop work dialog (AUT-3202)', () => {
     expect(screen.getByText(reason)).toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: 'statusMenu.abort.noTime' })).not.toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'statusMenu.abort.timeUnknown' })).toBeDisabled()
+  })
+
+  it('does not list issued parts: stopping work does not return them (AUT-4826)', () => {
+    const issued = { reservationId: 'res-1', itemNo: 'BP-1', description: 'Zündkerze', quantity: 2, resolvedLocation: null, issueSource: 'LEDGER' }
+    openDialog({ trackedMinutes: 0, suggestedHourlyRate: null, issuedParts: [issued] })
+    typeReason('x')
+    fireEvent.click(screen.getByRole('radio', { name: 'statusMenu.abort.nothing' }))
+
+    expect(screen.queryByText(/BP-1/)).not.toBeInTheDocument()
+    expect(confirmButton()).toBeEnabled()
   })
 
   it('stays open and reports a refusal of the server', async () => {

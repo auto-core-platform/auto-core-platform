@@ -181,8 +181,14 @@ describe('action-role-predicates', () => {
     expect(isWorkshopTechAssignableStatus('IN_PROGRESS')).toBe(true)
     expect(isWorkshopTechAssignableStatus('COMPLETED')).toBe(false)
     expect(isWorkshopTechAssignableStatus('INVOICED')).toBe(false)
+  })
 
-    expect(isWorkshopOrderLockedStatus('INVOICED')).toBe(true)
-    expect(isWorkshopOrderLockedStatus('IN_PROGRESS')).toBe(false)
+  it.each([
+    ['INVOICED', true],
+    ['CANCELLED', true],
+    ['IN_PROGRESS', false],
+    ['COMPLETED', false],
+  ])('locks a work order with status %s: %s', (status, locked) => {
+    expect(isWorkshopOrderLockedStatus(status)).toBe(locked)
   })
 })

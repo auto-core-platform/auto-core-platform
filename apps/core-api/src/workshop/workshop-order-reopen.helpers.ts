@@ -105,14 +105,15 @@ async function restoreLine(
   line: CancelSnapshotLine,
 ): Promise<number> {
   const { tenantId, siteId } = target;
-  const staged =
-    line.partExecutionStatus === WorkshopPartLineExecutionStatus.STAGED;
+  const picked =
+    line.partExecutionStatus === WorkshopPartLineExecutionStatus.STAGED ||
+    line.partExecutionStatus === WorkshopPartLineExecutionStatus.CONSUMED;
   // The parts went back to their bin, so they have to be picked again.
   const { count } = await tx.workshopTaskLineItem.updateMany({
     where: { id: line.id, tenant_id: tenantId },
     data: {
       quantity: line.quantity,
-      part_execution_status: staged
+      part_execution_status: picked
         ? WorkshopPartLineExecutionStatus.PENDING_PICK
         : line.partExecutionStatus,
       line_discount_value: line.lineDiscountValue,

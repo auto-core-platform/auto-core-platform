@@ -35,13 +35,20 @@ type Db = Pick<
   'partsReservation' | 'workshopEstimateVersion'
 >;
 
+const ACTIVE_STATUSES: PartsReservationStatus[] = [
+  PartsReservationStatus.OPEN,
+  PartsReservationStatus.ORDERED,
+  PartsReservationStatus.STAGED,
+];
+
 const ZERO = new Prisma.Decimal(0);
 
-/** One entry per part line with an active reservation. */
+/** One entry per part line with an active reservation or with an issued part that goes back to a bin. */
 async function findReservedLines(
   db: Db,
   tenantId: string,
   orderId: string,
+  returnedReservationIds: string[] = [],
 ): Promise<{
   lines: CancelSnapshotLine[];
   unitByLineId: Map<string, string | null>;
@@ -49,18 +56,17 @@ async function findReservedLines(
   const reservations = await db.partsReservation.findMany({
     where: {
       tenant_id: tenantId,
-      status: {
-        in: [
-          PartsReservationStatus.OPEN,
-          PartsReservationStatus.ORDERED,
-          PartsReservationStatus.STAGED,
-        ],
-      },
+      OR: [
+        { status: { in: ACTIVE_STATUSES } },
+        { id: { in: returnedReservationIds } },
+      ],
       workshop_task_line_item: {
         workshop_task: { workshop_order_id: orderId },
       },
     },
     select: {
+      id: true,
+      status: true,
       quantity: true,
       quantity_consumed: true,
       quantity_returned: true,
@@ -82,9 +88,16 @@ async function findReservedLines(
   const unitByLineId = new Map<string, string | null>();
   for (const reservation of reservations) {
     const line = reservation.workshop_task_line_item;
-    const open = new Prisma.Decimal(reservation.quantity)
-      .sub(reservation.quantity_consumed ?? ZERO)
-      .sub(reservation.quantity_returned ?? ZERO);
+    const consumed = new Prisma.Decimal(reservation.quantity_consumed ?? ZERO);
+    // A released slice already gave its rest back; only its issued quantity can count.
+    const open = ACTIVE_STATUSES.includes(reservation.status)
+      ? new Prisma.Decimal(reservation.quantity)
+          .sub(consumed)
+          .sub(reservation.quantity_returned ?? ZERO)
+      : ZERO;
+    const returned = returnedReservationIds.includes(reservation.id)
+      ? consumed
+      : ZERO;
     const known = lines.get(line.id);
     lines.set(line.id, {
       id: line.id,
@@ -97,7 +110,10 @@ async function findReservedLines(
         line.line_discount_value == null
           ? null
           : String(line.line_discount_value),
-      reserved: open.add(known?.reserved ?? ZERO).toString(),
+      reserved: open
+        .add(returned)
+        .add(known?.reserved ?? ZERO)
+        .toString(),
     });
     unitByLineId.set(line.id, line.catalog_item?.unit ?? null);
   }
@@ -113,10 +129,17 @@ export async function captureCancelSnapshot(
     rescheduleNoticeFrom: Date | null | undefined;
     withdrawnEstimates: boolean;
     customerNotified: boolean;
+    /** Slices whose issued quantity goes back to a bin with this cancellation. */
+    returnedReservationIds?: string[];
   },
 ): Promise<CancelSnapshot> {
   const { tenantId, orderId } = input;
-  const { lines } = await findReservedLines(tx, tenantId, orderId);
+  const { lines } = await findReservedLines(
+    tx,
+    tenantId,
+    orderId,
+    input.returnedReservationIds,
+  );
   return {
     status: input.status,
     rescheduleNoticeFrom: input.rescheduleNoticeFrom?.toISOString() ?? null,
