@@ -22,6 +22,14 @@ function isCreditNoteSnapshotV2(value: unknown): value is CreditNoteSnapshotV2 {
   );
 }
 
+/** With deliveries the lines are printed under them, as on a collective invoice. */
+const deliveryFields = ({
+  deliveries,
+}: CreditNoteSnapshotV2): Pick<
+  InvoiceSnapshot,
+  'schema_version' | 'deliveries'
+> => (deliveries ? { schema_version: 3, deliveries } : { schema_version: 2 });
+
 export function toRenderableCreditNoteSnapshot(
   snapshot: unknown,
   creditNumber: string | null,
@@ -72,9 +80,10 @@ export function toRenderableCreditNoteSnapshot(
       line_total: item.net,
       revenue_group_name: item.revenue_group_name,
       ...pickLineReferences(item),
+      ...(item.delivery_id ? { delivery_id: item.delivery_id } : {}),
     })),
     snapshot_created_at: snapshot.snapshot_created_at,
-    schema_version: 2,
+    ...deliveryFields(snapshot),
     ...(templateVersion ? { template_version: templateVersion } : {}),
     ...(branding ? { branding } : {}),
     seller: snapshot.seller,

@@ -135,7 +135,7 @@
         "seller": "Data of your own company is not complete",
         "paymentTerms": "The payment terms are missing",
         "accounting": "The accounting mapping is missing",
-        "eInvoice": "The customer needs an e-invoice",
+        "eInvoice": "The e-invoice is not possible yet",
         "periodLocked": "The period is locked for bookings",
         "other": "Solve the problem shown first",
         "blockedOwnerOnly": "Customer blocked: only the owner can issue",

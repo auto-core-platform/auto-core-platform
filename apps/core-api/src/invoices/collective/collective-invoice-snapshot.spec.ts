@@ -11,10 +11,15 @@ import {
   collectiveLine,
   collectiveRecipient,
   collectiveTx,
+  germanLine,
   prepareCollective,
+  structuredSeller,
   withBrandingWriter,
 } from './collective-invoice.spec.support.js';
-import type { CollectiveInvoiceInput } from './collective-invoice.types.js';
+import type {
+  CollectiveInvoiceInput,
+  CollectiveInvoiceLine,
+} from './collective-invoice.types.js';
 
 const d = (value: string) => new Prisma.Decimal(value);
 
@@ -187,6 +192,7 @@ describe('prepareCollectiveInvoice (AUT-4537)', () => {
     });
 
     await expect(problemsOf({}, tx)).resolves.toEqual([]);
+    await prepareCollective({}, tx, { lockLogo: false });
     expect(tx.$queryRaw).not.toHaveBeenCalled();
 
     const { snapshot, logoAssetId } = await prepareCollective({}, tx);
@@ -195,28 +201,15 @@ describe('prepareCollectiveInvoice (AUT-4537)', () => {
     expect(snapshot.branding?.logo?.sha256).toBe('c'.repeat(64));
   });
 
-  it('refuses a customer who needs a structured e-invoice before a number is taken', async () => {
-    const structured = {
-      eInvoiceSetting: {
-        entitled: true,
-        enabled: true,
-        profile_codes: ['XRECHNUNG_CII_3_0'],
-      },
-      eInvoiceRecipients: [
-        {
-          customer_id: 'customer-1',
-          required_profile: 'XRECHNUNG_CII_3_0',
-          preferred_profile: null,
-        },
-      ],
-    };
+  it('AUT-4542: returns the profile of an invoice that must be structured', async () => {
+    const structured = await prepareCollective(
+      { lines: [germanLine('1', '100.00')] },
+      collectiveTx(structuredSeller()),
+    );
+    const ordinary = await prepareCollective();
 
-    await expect(
-      prepareCollective({}, collectiveTx(structured)),
-    ).rejects.toMatchObject(refusal('COLLECTIVE_E_INVOICE_UNSUPPORTED'));
-    await expect(problemsOf({}, collectiveTx(structured))).resolves.toEqual([
-      { code: 'COLLECTIVE_E_INVOICE_UNSUPPORTED' },
-    ]);
+    expect(structured.eInvoiceProfile?.profileCode).toBe('XRECHNUNG_CII_3_0');
+    expect(ordinary.eInvoiceProfile).toBeNull();
   });
 
   it('refuses a seller name the PDF fonts cannot print', async () => {
@@ -280,6 +273,49 @@ describe('collectCollectiveInvoiceProblems (AUT-4537)', () => {
       refusal('AT_RECIPIENT_UID_REQUIRED'),
     );
   });
+
+  it('AUT-4542: has no problem with a complete structured invoice', async () => {
+    const tx = collectiveTx(structuredSeller());
+
+    await expect(
+      problemsOf({ lines: [germanLine('1', '100.00')] }, tx),
+    ).resolves.toEqual([]);
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4542: names the missing buyer reference of an XRechnung', async () => {
+    const tx = collectiveTx(structuredSeller({ buyer_reference: null }));
+
+    await expect(
+      problemsOf({ lines: [germanLine('1', '100.00')] }, tx),
+    ).resolves.toEqual([
+      {
+        code: 'E_INVOICE_FACTS_INCOMPLETE',
+        missingFields: ['buyer_reference'],
+      },
+    ]);
+  });
+
+  it.each<[string, Partial<CollectiveInvoiceLine>, object]>([
+    ['the VAT rate 16 % (case 14)', { taxRate: d('16') }, { taxRate: '16.00' }],
+    ['a unit without a code', { unit: 'set' }, {}],
+    ['no unit', { unit: null }, {}],
+  ])(
+    'AUT-4542: names the first line of an e-invoice with %s',
+    async (_name, refused, details) => {
+      const lines = [
+        germanLine('1', '100.00'),
+        germanLine('2', '100.00', refused),
+        germanLine('3', '100.00', refused),
+      ];
+
+      await expect(
+        problemsOf({ lines }, collectiveTx(structuredSeller())),
+      ).resolves.toEqual([
+        { code: 'E_INVOICE_FACTS_INCOMPLETE', lineNumber: '2', ...details },
+      ]);
+    },
+  );
 
   it('does not hide a failure that is no answer for the user', async () => {
     const tx = collectiveTx();

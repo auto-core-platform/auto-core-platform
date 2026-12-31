@@ -58,7 +58,11 @@ export function buildEInvoiceCandidate(
       : serializeStandardInvoice(source).xml;
   } catch (error) {
     if (error instanceof EInvoiceMappingError) {
-      throw eInvoiceFactsIncomplete(error.message);
+      const { message, missingFields } = error;
+      throw eInvoiceFactsIncomplete(
+        message,
+        missingFields ? { missingFields } : {},
+      );
     }
     throw error;
   }

@@ -34,7 +34,7 @@ Sales-order and vehicle-sale source uniqueness, legacy snapshot restrictions, fi
 
 ## Amendment 2026-12-25: Collective Invoice for Counter Sales
 
-Accepted for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); issuing implemented with AUT-4537, flag off, credit notes and new billing not yet. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
+Accepted for the Product Owner by Claude and confirmed by the Product Owner, 2026-12-25; tax points open (AUT-4493); issuing implemented with AUT-4537, credit notes and new billing with AUT-4541, the structured e-invoice with AUT-4542, flag still off. Contract: [collective invoice for counter sales](../02-Feature-Specs/Finance/counter-sales-collective-invoice.md).
 
 This record kept the rule "one invoice per sales order". Business customers who fetch parts daily need one invoice per month, so a second collective origin is allowed:
 

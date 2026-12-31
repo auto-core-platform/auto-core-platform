@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import type { CollectiveInvoicePreview, CollectivePreviewPart } from '@/api/collective-invoice'
 import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
+import { deCommon } from '@/test/de-common'
 import { deCustomers } from '@/test/de-customers'
 import { deSales } from '@/test/de-sales'
 import deErrors from '../../../../../../locales/de/errors.json'
@@ -190,6 +191,25 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
     expect(paletteEntry()).toBeNull()
   })
 
+  it('WHEN the e-invoice cannot be written THEN the fields, the line and its rate are named', async () => {
+    server.preview = preview([
+      part({
+        problems: [
+          { code: 'E_INVOICE_FACTS_INCOMPLETE', missing_fields: ['buyer.name', 'buyer.address', 'buyer.electronic_address', 'buyer_reference'] },
+          { code: 'E_INVOICE_FACTS_INCOMPLETE', line_number: '1', tax_rate: '16.00' },
+        ],
+      }),
+    ])
+    await show()
+    const { name, address, electronic_address: endpoint, buyer_reference: reference } = deCommon.eInvoice.fields
+    const [recipient, line] = within(screen.getByRole('list', { name: T.problem.list })).getAllByRole('listitem')
+    expect(recipient).toHaveTextContent(deErrors.codes.E_INVOICE_FACTS_INCOMPLETE)
+    expect(recipient).toHaveTextContent(`Fehlt: ${name}, ${address}, ${endpoint}, ${reference}`)
+    expect(line).toHaveTextContent('LS-2026-000001 · OF-1025 · Ölfilter · USt 16 %')
+    expect(issueButtons()[0]).toBeDisabled()
+    expect(issueButtons()[0]).toHaveAccessibleDescription(T.reasons.eInvoice)
+  })
+
   it('WHEN the period is locked THEN the button says so before anything is sent', async () => {
     server.preview = preview([part({ problems: [{ code: 'FISCAL_PERIOD_LOCKED' }] })])
     await show()
@@ -274,6 +294,37 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
     await screen.findByText('Rechnungsseite')
     expect(sent).toHaveLength(2)
     expect(sent[1]).toEqual(sent[0])
+  })
+
+  it('WHEN the e-invoice check is not available THEN nothing is booked and the next click has a new key', async () => {
+    server.issue = [refusal('E_INVOICE_VALIDATOR_UNAVAILABLE', 503)]
+    await show()
+    fireEvent.click((await openDialog()).getByRole('button', { name: T.confirm.submit }))
+    await closed()
+    expect(toast.error).toHaveBeenCalledWith(deErrors.codes.E_INVOICE_VALIDATOR_UNAVAILABLE)
+    expect(screen.queryByRole('button', { name: T.resend })).toBeNull()
+
+    fireEvent.click((await openDialog()).getByRole('button', { name: T.confirm.submit }))
+    await screen.findByText('Rechnungsseite')
+    expect(sent).toHaveLength(2)
+    expect(sent[1].body).toEqual(sent[0].body)
+    expect(sent[1].key).not.toBe(sent[0].key)
+  })
+
+  it('WHEN the e-invoice check is not available after a lost answer THEN the request keeps its key', async () => {
+    server.issue = [lost, refusal('E_INVOICE_VALIDATOR_UNAVAILABLE', 503)]
+    await show()
+    const confirm = await openDialog()
+    fireEvent.click(confirm.getByRole('button', { name: T.confirm.submit }))
+    for (const count of [1, 2]) {
+      await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(count))
+      await waitFor(() => expect(confirm.getByRole('button', { name: T.resend })).toBeEnabled())
+      fireEvent.click(confirm.getByRole('button', { name: T.resend }))
+    }
+    await screen.findByText('Rechnungsseite')
+    expect(sent).toHaveLength(3)
+    expect(sent[1]).toEqual(sent[0])
+    expect(sent[2]).toEqual(sent[0])
   })
 
   it('WHEN the lost request issued everything THEN the empty page still offers to send it again', async () => {

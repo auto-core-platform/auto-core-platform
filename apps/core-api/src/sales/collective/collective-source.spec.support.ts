@@ -32,6 +32,7 @@ export const recipientRow = (overrides: object = {}) => ({
 export const lineRow = (overrides: object = {}) => ({
   id: 'line-1',
   catalog_item_id: 'part-1',
+  is_labor: false,
   description: 'Oil filter',
   part_number: 'OF-1',
   unit: 'Stk',

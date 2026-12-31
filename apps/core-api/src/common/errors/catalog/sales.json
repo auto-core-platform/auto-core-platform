@@ -51,11 +51,6 @@
     "de": "Für diesen Kunden ist keine Sammelrechnung möglich.",
     "public": true
   },
-  "COLLECTIVE_E_INVOICE_UNSUPPORTED": {
-    "en": "This customer needs a structured e-invoice. It is not available as a collective invoice yet.",
-    "de": "Dieser Kunde braucht eine strukturierte E-Rechnung. Als Sammelrechnung ist sie noch nicht möglich.",
-    "public": true
-  },
   "SALES_DELIVERY_NOT_RETURNABLE": {
     "en": "This delivery cannot be returned here. After the invoice, please create a credit note.",
     "de": "Rückgabe hier nicht möglich. Nach der Rechnung bitte eine Gutschrift erstellen.",

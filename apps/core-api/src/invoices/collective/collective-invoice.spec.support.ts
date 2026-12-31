@@ -40,6 +40,32 @@ const collectiveSeller = {
   eInvoiceRecipients: [],
 };
 
+/** For `collectiveTx`: a German seller whose customer must get an XRechnung. */
+export const structuredSeller = (recipient: Record<string, unknown> = {}) => ({
+  country_iso: 'DE',
+  vat_id: 'DE123456789',
+  iban: 'DE02120300000000202051',
+  eInvoiceSetting: {
+    entitled: true,
+    enabled: true,
+    profile_codes: ['XRECHNUNG_CII_3_0'],
+  },
+  eInvoiceRecipients: [
+    {
+      customer_id: 'customer-1',
+      customer_type: 'B2B',
+      established_in_germany: true,
+      required_profile: 'XRECHNUNG_CII_3_0',
+      preferred_profile: null,
+      pdf_consent_at: null,
+      electronic_address: 'eingang@example.test',
+      electronic_address_scheme: 'EM',
+      buyer_reference: 'LEITWEG-1',
+      ...recipient,
+    },
+  ],
+});
+
 const mappingRule = (taxRate: string) => ({
   sourceCategoryKey: 'revenue_group:5',
   sourceCategoryLabel: 'Parts',
@@ -66,7 +92,7 @@ export function collectiveTx(sellerOverrides: Record<string, unknown> = {}) {
         profile_code: 'ACP-DATEV-DE-EUR-1',
         version: 1,
         default_debtor_account: '10000',
-        mapping_rules: ['20.00', '19.00', '16.00'].map(mappingRule),
+        mapping_rules: ['20.00', '19.00', '16.00', '7.00'].map(mappingRule),
       }),
     },
     legalEntityFinanceSettings: {
@@ -127,6 +153,18 @@ export const collectiveLine = (
   ...overrides,
 });
 
+/** A line that can be written as an e-invoice. */
+export const germanLine = (
+  id: string,
+  net: string,
+  overrides: Partial<CollectiveInvoiceLine> = {},
+): CollectiveInvoiceLine =>
+  collectiveLine(id, '1', net, {
+    unit: 'pcs',
+    taxRate: d('19'),
+    ...overrides,
+  });
+
 export const collectiveInput = (
   overrides: Partial<CollectiveInvoiceInput> = {},
 ): CollectiveInvoiceInput => ({
@@ -163,9 +201,10 @@ export async function withBrandingWriter<T>(run: () => Promise<T>): Promise<T> {
 export const prepareCollective = (
   overrides: Partial<CollectiveInvoiceInput> = {},
   tx = collectiveTx(),
+  options?: Parameters<typeof prepareCollectiveInvoice>[2],
 ): ReturnType<typeof prepareCollectiveInvoice> =>
   withBrandingWriter(() =>
-    prepareCollectiveInvoice(tx as never, collectiveInput(overrides)),
+    prepareCollectiveInvoice(tx as never, collectiveInput(overrides), options),
   );
 
 /** One line whose frozen net differs from quantity x price less discount: two for 0.09, one came back. */

@@ -1,4 +1,4 @@
-import { HttpException, UnprocessableEntityException } from '@nestjs/common';
+import { HttpException } from '@nestjs/common';
 import {
   InvoiceLineKind,
   InvoiceTaxCase,
@@ -10,6 +10,7 @@ import {
 import { resolveCustomerDocumentLanguage } from '../../common/i18n/customer-document-language.js';
 import { decideEInvoiceIssuance } from '../../e-invoice/e-invoice-issuance.gate.js';
 import type { ResolvedAccountingAllocation } from '../../finance/accounting-profile/accounting-profile.types.js';
+import type { EInvoiceProfile } from '../../finance/einvoice/einvoice-profile.registry.js';
 import { assertNotInLockedFiscalPeriod } from '../../finance/fiscal-lock.helpers.js';
 import {
   assertPdfRenderableSnapshot,
@@ -37,6 +38,7 @@ import {
   type InvoiceSnapshotV3,
   type InvoiceSnapshotV3Delivery,
 } from '../invoice-snapshot-v3.js';
+import { assertCollectiveMapping } from './collective-invoice-e-invoice.js';
 import {
   collectiveReads,
   type CollectiveReads,
@@ -48,9 +50,6 @@ import type {
   CollectiveInvoiceProblem,
 } from './collective-invoice.types.js';
 
-const COLLECTIVE_E_INVOICE_UNSUPPORTED_CODE =
-  'COLLECTIVE_E_INVOICE_UNSUPPORTED';
-
 interface PreparedCollectiveInvoice {
   snapshot: InvoiceSnapshotV3;
   /** Noon UTC of the snapshot date. Store this, never the issue instant: readers take the UTC day. */
@@ -61,6 +60,8 @@ interface PreparedCollectiveInvoice {
   /** By item id. */
   allocations: Map<string, ResolvedAccountingAllocation>;
   logoAssetId: string | null;
+  /** Null when the invoice is issued ordinarily. */
+  eInvoiceProfile: EInvoiceProfile | null;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -70,6 +71,7 @@ interface InvoiceFacts {
   seller: LegalEntity;
   totalGross: Prisma.Decimal;
   allocations: Map<string, ResolvedAccountingAllocation>;
+  eInvoiceProfile: EInvoiceProfile | null;
 }
 
 type CheckResult =
@@ -141,21 +143,12 @@ function resolveAllocations(
   return allocations;
 }
 
-/** Refuses the invoice and its credit note (AUT-4541) until ACP can write them as an e-invoice. */
-export function collectiveEInvoiceUnsupported(): UnprocessableEntityException {
-  return new UnprocessableEntityException({
-    code: COLLECTIVE_E_INVOICE_UNSUPPORTED_CODE,
-    message:
-      'This customer needs a structured e-invoice. It is not available as a collective invoice yet.',
-  });
-}
-
-/** Before a number is taken: this invoice cannot be written as a structured e-invoice yet. */
-async function assertNoStructuredEInvoice(
+/** The profile of an invoice that must be structured, or a refusal; null for an ordinary one. */
+async function decideEInvoiceProfile(
   tx: Tx,
   input: CollectiveInvoiceInput,
   reads: CollectiveReads,
-): Promise<void> {
+): Promise<EInvoiceProfile | null> {
   const structured = await decideEInvoiceIssuance(
     tx,
     {
@@ -168,7 +161,7 @@ async function assertNoStructuredEInvoice(
     },
     await reads.eInvoiceSeller(input.recipient.id),
   );
-  if (structured) throw collectiveEInvoiceUnsupported();
+  return structured?.profile ?? null;
 }
 
 /** Runs a step and keeps its refusal; any other error is no answer for the user and goes on. */
@@ -187,7 +180,7 @@ async function attempt<T>(
 
 /**
  * Everything that can refuse the invoice, in the order of an ordinary invoice. Preview and issue
- * both run this list, so the preview never promises what the issue refuses.
+ * both run this list. The official e-invoice rules run only when the invoice is issued.
  */
 async function checkCollectiveInvoice(
   tx: Tx,
@@ -223,10 +216,13 @@ async function checkCollectiveInvoice(
   const allocations = await attempt(problems, async () =>
     resolveAllocations(lines, seller, await reads.profile(), problems),
   );
-  await attempt(problems, () => assertNoStructuredEInvoice(tx, input, reads));
-  return problems.length || !allocations
+  // Undefined after a refusal, which is then in the problems.
+  const eInvoiceProfile = await attempt(problems, () =>
+    decideEInvoiceProfile(tx, input, reads),
+  );
+  return problems.length || !allocations || eInvoiceProfile === undefined
     ? { problems }
-    : { facts: { seller, totalGross, allocations } };
+    : { facts: { seller, totalGross, allocations, eInvoiceProfile } };
 }
 
 function snapshotDelivery(
@@ -274,7 +270,7 @@ function assertPrintable(
 
 async function buildCollectiveInvoice(
   input: CollectiveInvoiceInput,
-  { seller, totalGross, allocations }: InvoiceFacts,
+  { seller, totalGross, allocations, eInvoiceProfile }: InvoiceFacts,
   reads: CollectiveReads,
 ): Promise<PreparedCollectiveInvoice> {
   const { legalEntityId, recipient, lines, timeZone } = input;
@@ -348,6 +344,7 @@ async function buildCollectiveInvoice(
     supplyTo,
     allocations,
     logoAssetId: branding.logo?.asset_id ?? null,
+    eInvoiceProfile,
   };
 }
 
@@ -390,19 +387,38 @@ export async function collectCollectiveInvoiceProblems(
     reads,
   );
   if (facts) {
-    // The same document as at the issue, so text that cannot be printed shows here too.
-    await attempt(problems, () => buildCollectiveInvoice(input, facts, reads));
+    await attempt(problems, () => assertIssuable(input, facts, reads));
   }
   return problems.map(problemOf);
 }
 
-/** For the issue, under the caller's locks and before a number is taken. Throws the first problem. */
+/** The same documents as at the issue, so text that cannot be printed and gaps of the e-invoice show here too. */
+async function assertIssuable(
+  input: CollectiveInvoiceInput,
+  facts: InvoiceFacts,
+  reads: CollectiveReads,
+): Promise<void> {
+  const { snapshot, eInvoiceProfile } = await buildCollectiveInvoice(
+    input,
+    facts,
+    reads,
+  );
+  if (!eInvoiceProfile) return;
+  const seller = await reads.eInvoiceSeller(input.recipient.id);
+  assertCollectiveMapping(input, snapshot, eInvoiceProfile, seller);
+}
+
+/**
+ * For the issue, under the caller's locks and before a number is taken. Throws the first problem. The e-invoice
+ * preflight runs without locks and passes `lockLogo: false`.
+ */
 export async function prepareCollectiveInvoice(
   tx: Tx,
   input: CollectiveInvoiceInput,
+  { lockLogo = true }: { lockLogo?: boolean } = {},
 ): Promise<PreparedCollectiveInvoice> {
-  // Always read here, under the caller's locks.
-  const reads = readsOf(tx, input, true);
+  // Always read here, never shared with a preview.
+  const reads = readsOf(tx, input, lockLogo);
   const checked = await checkCollectiveInvoice(tx, input, reads);
   if (!checked.facts) throw checked.problems[0];
   return buildCollectiveInvoice(input, checked.facts, reads);

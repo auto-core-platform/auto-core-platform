@@ -12,12 +12,14 @@ import {
   runWithTransactionRetry,
 } from '../../common/prisma/run-with-transaction-retry.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { EInvoiceIssuanceService } from '../../e-invoice/e-invoice-issuance.service.js';
 import { collectCollectiveInvoiceProblems } from '../../invoices/collective/collective-invoice-snapshot.js';
 import { isInvoiceSnapshotV3 } from '../../invoices/invoice-snapshot-v3.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import { requireIdempotencyKey } from '../delivery/sales-delivery-idempotency.js';
+import { collectiveCandidate } from './collective-invoice-e-invoice.js';
 import {
   collectiveInvoiceConcurrent,
   collectivePreviewStale,
@@ -59,6 +61,7 @@ export class CollectiveInvoiceService {
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly audit: AuditService,
+    private readonly eInvoiceIssuance: EInvoiceIssuanceService,
   ) {}
 
   async preview(
@@ -144,9 +147,14 @@ export class CollectiveInvoiceService {
       source.site.legal_entity_id,
       requirePart(source, request.dto.fingerprint),
     );
-    const invoice = await this.prisma.$transaction(
-      (tx) => issueCollectiveInvoice(tx, this.audit, request, claim),
-      LONG_TRANSACTION,
+    const invoice = await this.eInvoiceIssuance.run(
+      collectiveCandidate(request, claim.legalEntityId),
+      (preflight) =>
+        this.prisma.$transaction(
+          (tx) =>
+            issueCollectiveInvoice(tx, this.audit, request, claim, preflight),
+          LONG_TRANSACTION,
+        ),
     );
     return toIssuedCollectiveInvoice(invoice);
   }

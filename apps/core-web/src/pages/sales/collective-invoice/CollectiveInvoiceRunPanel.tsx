@@ -43,7 +43,7 @@ function useStatusText({ items, busy }: Pick<CollectiveInvoiceRun, 'items' | 'bu
   ].join(', ')
   return {
     text: busy ? t('invoices.collective.overview.progress', { done: items.length - waiting, total: items.length }) : summary,
-    resendsRest: !busy && waiting > 0 && unclear > 0,
+    resendsRest: !busy && waiting > 0,
   }
 }
 

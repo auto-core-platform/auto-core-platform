@@ -59,6 +59,7 @@ export const DELIVERY_SELECT = {
       ...OPEN_DELIVERY_LINE_SELECT,
       id: true,
       catalog_item_id: true,
+      is_labor: true,
       description: true,
       part_number: true,
       unit: true,

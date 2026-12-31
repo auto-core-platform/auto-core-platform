@@ -15,6 +15,8 @@ export class EInvoiceMappingError extends Error {
   constructor(
     readonly reason: EInvoiceMappingReason,
     message: string,
+    /** Names of the missing facts, when that is the reason. */
+    readonly missingFields?: readonly string[],
   ) {
     super(message);
     this.name = 'EInvoiceMappingError';

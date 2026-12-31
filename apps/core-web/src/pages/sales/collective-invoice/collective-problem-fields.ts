@@ -12,6 +12,10 @@ const FIELD_LABEL_KEY = {
   tax_number_or_vat_id: 'settings:legalEntities.seller.missing.taxNumberOrVatId',
   payment_terms_days: 'settings:legalEntities.seller.missing.paymentTermsDays',
   mapping_rules: 'settings:legalEntities.profile.missing.mappingRules',
+  buyer_reference: 'common:eInvoice.fields.buyer_reference',
+  'buyer.electronic_address': 'common:eInvoice.fields.electronic_address',
+  'buyer.name': 'common:eInvoice.fields.name',
+  'buyer.address': 'common:eInvoice.fields.address',
 } as const
 
 type FieldLabelKey = (typeof FIELD_LABEL_KEY)[keyof typeof FIELD_LABEL_KEY]

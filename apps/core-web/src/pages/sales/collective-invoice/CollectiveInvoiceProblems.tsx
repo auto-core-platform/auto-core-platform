@@ -15,7 +15,7 @@ function lineName(deliveries: Deliveries, lineNumber: string): string | undefine
 
 /** What exactly is missing: the names of the fields, the line and its VAT rate. */
 function useProblemDetail(deliveries: Deliveries) {
-  const { t, i18n } = useTranslation(['sales', 'customers', 'settings'])
+  const { t, i18n } = useTranslation(['sales', 'customers', 'settings', 'common'])
   return ({ missing_fields: missing, line_number: line, tax_rate: rate }: CollectiveInvoiceProblem): string => {
     const fields = missingFieldNames(missing, (key) => t(key))
     return [

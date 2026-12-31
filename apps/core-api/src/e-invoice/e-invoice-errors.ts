@@ -24,10 +24,19 @@ export class EInvoicePreviewStale extends ConflictException {
   }
 }
 
-export const eInvoiceFactsIncomplete = (message: string) =>
+export const eInvoiceFactsIncomplete = (
+  message: string,
+  details: {
+    missingFields?: readonly string[];
+    /** 1-based */
+    lineNumber?: string;
+    taxRate?: string;
+  } = {},
+) =>
   new UnprocessableEntityException({
     code: E_INVOICE_FACTS_INCOMPLETE_CODE,
     message,
+    ...details,
   });
 
 export const eInvoiceValidationFailed = (ruleIds: string[]) =>

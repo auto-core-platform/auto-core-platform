@@ -1,6 +1,8 @@
 import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { ordinaryEInvoiceIssuance } from '../../e-invoice/e-invoice-issuance.spec.support.js';
+import { prepareCollective } from '../../invoices/collective/collective-invoice.spec.support.js';
 import { CollectiveInvoiceService } from './collective-invoice.service.js';
 import { loadCollectiveSource } from './collective-invoice-source.js';
 import { d, SCOPE, sourceDb } from './collective-source.spec.support.js';
@@ -44,6 +46,7 @@ async function setup() {
     },
     tenantMember: { findFirst: resolves({ user_id: 'user-1' }) },
   };
+  const eInvoiceIssuance = ordinaryEInvoiceIssuance();
   const service = new CollectiveInvoiceService(
     prisma as never,
     {
@@ -56,6 +59,7 @@ async function setup() {
     } as never,
     { listAuthorizedSiteIds: resolves(['site-1']) } as never,
     {} as never,
+    eInvoiceIssuance,
   );
   const { parts } = await loadCollectiveSource(source as never, SCOPE);
   const [{ fingerprint }] = parts;
@@ -63,6 +67,7 @@ async function setup() {
   return {
     prisma,
     fingerprint,
+    checkEInvoice: jest.spyOn(eInvoiceIssuance, 'run'),
     service,
     issue: (change: object = {}, key = 'key-1') =>
       service.issue({ ...scope, fingerprint, ...change }, key),
@@ -106,6 +111,24 @@ describe('CollectiveInvoiceService (AUT-4537)', () => {
       refusal('COLLECTIVE_PREVIEW_STALE'),
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('answers a repeated key without a second e-invoice check (AUT-4542)', async () => {
+    const { prisma, issue, fingerprint, checkEInvoice } = await setup();
+    await issue();
+    expect(checkEInvoice).toHaveBeenCalledTimes(1);
+    const { snapshot } = await prepareCollective({
+      sourceFingerprint: fingerprint,
+    });
+    prisma.invoice.findFirst.mockResolvedValue({
+      ...issued,
+      site_id: 'site-1',
+      snapshot,
+    });
+
+    await expect(issue()).resolves.toEqual(answer);
+    expect(checkEInvoice).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a key of an invoice that is not this one', async () => {

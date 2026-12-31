@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InvoiceStatus, type Prisma } from '@prisma/client';
+import { LONG_TRANSACTION } from '../common/prisma/run-with-transaction-retry.js';
 import { resolveInvoiceOwnershipFromSource } from '../invoices/invoice-ownership.resolver.js';
 import { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -84,7 +85,10 @@ export class EInvoiceIssuanceService {
   ): Promise<T> {
     for (let attempt = 1; ; attempt += 1) {
       const startedAt = performance.now();
-      const candidate = await this.prisma.$transaction(prepare);
+      const candidate = await this.prisma.$transaction(
+        prepare,
+        LONG_TRANSACTION,
+      );
       const preflight = candidate
         ? {
             candidate,

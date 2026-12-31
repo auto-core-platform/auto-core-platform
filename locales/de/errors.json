@@ -254,7 +254,6 @@
     "CHECK_IN_VEHICLE_VALUES_REQUIRED": "Bitte erfassen Sie Kilometerstand und Tankfüllung, bevor Sie abschließen.",
     "CHECK_IN_ZONE_INVALID": "Dieser Fahrzeugbereich ist für eine Schadensmarkierung nicht zulässig.",
     "CLAIMED_FITMENT": "Behauptete Passform.",
-    "COLLECTIVE_E_INVOICE_UNSUPPORTED": "Dieser Kunde braucht eine strukturierte E-Rechnung. Als Sammelrechnung ist sie noch nicht möglich.",
     "COLLECTIVE_INVOICE_CONCURRENT": "Gerade arbeitet jemand anderes an diesen Lieferungen. Bitte erneut senden.",
     "COLLECTIVE_PREVIEW_STALE": "Die Lieferungen haben sich geändert. Bitte die Vorschau neu prüfen.",
     "COLLECTIVE_RECIPIENT_NOT_ALLOWED": "Für diesen Kunden ist keine Sammelrechnung möglich.",
