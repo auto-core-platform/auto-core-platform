@@ -173,6 +173,21 @@ export function createSalesOrderHandOverAction(
   }
 }
 
+/** AUT-4534: takes goods of a delivery back before the invoice. After the invoice it is a credit note, see `createSalesOrderReturnAction`. */
+export function createSalesOrderDeliveryReturnAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, { run: () => void }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderReturnDelivery,
+    kind: 'dialog',
+    label: t('orders.detail.deliveryReturn.action'),
+    icon: Undo2,
+    isAllowed: canInvoiceSalesOrder,
+    isEnabled: (order) => order.delivery?.return_offered === true,
+    run: (_order, { run }) => run(),
+  }
+}
+
 /** Bills what is in stock; the rest moves to a linked follow-up order (AUT-3373). */
 export function createSalesOrderPartialInvoiceAction(
   t: TFunction<'sales'>,

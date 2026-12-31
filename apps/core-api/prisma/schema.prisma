@@ -415,6 +415,7 @@ model Tenant {
   sales_deliveries              SalesDelivery[]
   sales_delivery_lines          SalesDeliveryLine[]
   sales_delivery_stock_bookings SalesDeliveryStockBooking[]
+  sales_delivery_returns        SalesDeliveryReturn[]
   sales_delivery_sequences      SalesDeliverySequence[]
 
   @@map("tenants")
@@ -606,6 +607,7 @@ model User {
   deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
   supplierEInvoicesUploaded         SupplierEInvoiceReceipt[]
   sales_deliveries                  SalesDelivery[]
+  sales_delivery_returns            SalesDeliveryReturn[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -6721,6 +6723,7 @@ model SalesDeliveryLine {
   createdAt           DateTime       @default(now())
 
   stock_bookings SalesDeliveryStockBooking[]
+  returns        SalesDeliveryReturn[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sales_order_item_id])
@@ -6737,6 +6740,9 @@ model SalesDeliveryStockBooking {
   tenant                   Tenant               @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
   delivery_line_id         String
   delivery_line            SalesDeliveryLine    @relation(fields: [tenant_id, delivery_line_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4534: the return that booked the goods back in. Null = booked out at the handover.
+  return_id                String?
+  sales_delivery_return    SalesDeliveryReturn? @relation(fields: [tenant_id, return_id], references: [tenant_id, id], onDelete: Restrict)
   inventory_transaction_id String
   inventory_transaction    InventoryTransaction @relation(fields: [tenant_id, inventory_transaction_id], references: [tenant_id, id], onDelete: Restrict)
   createdAt                DateTime             @default(now())
@@ -6744,7 +6750,36 @@ model SalesDeliveryStockBooking {
   @@unique([tenant_id, id])
   @@unique([tenant_id, inventory_transaction_id])
   @@index([tenant_id, delivery_line_id])
+  @@index([tenant_id, return_id])
   @@map("sales_delivery_stock_bookings")
+}
+
+/// AUT-4534: goods that came back before billing. One row per request; the original bookings are those of the line
+/// without a return_id.
+model SalesDeliveryReturn {
+  id                  String            @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant            @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  delivery_line_id    String
+  delivery_line       SalesDeliveryLine @relation(fields: [tenant_id, delivery_line_id], references: [tenant_id, id], onDelete: Restrict)
+  quantity            Decimal           @db.Decimal(10, 3)
+  /// Calendar day of the site (ADR-0045).
+  return_date         DateTime          @db.Date
+  returned_at         DateTime
+  returned_by_user_id String
+  returned_by         User              @relation(fields: [returned_by_user_id], references: [id], onDelete: Restrict)
+  /// Required by the API. Free text, so an erasure clears it; never written to the audit log.
+  reason              String?           @db.VarChar(500)
+  idempotency_key     String            @db.VarChar(128)
+  createdAt           DateTime          @default(now())
+
+  stock_bookings SalesDeliveryStockBooking[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, idempotency_key])
+  @@index([tenant_id, delivery_line_id])
+  @@index([returned_by_user_id])
+  @@map("sales_delivery_returns")
 }
 
 /// AUT-4530: one delivery number series per legal entity.

@@ -17490,6 +17490,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sales-orders/{id}/delivery/returns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take goods of one delivery line back before billing: books them in at the original cost; when everything is back, the order is cancelled (AUT-4534) */
+        post: operations["SalesDeliveryController_returnGoods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales-orders/{id}/delivery/return-bins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active storage locations of the site of the delivery, for a return (AUT-4534) */
+        get: operations["SalesDeliveryController_returnBins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invoices/workshop-orders/{orderId}/checkout": {
         parameters: {
             query?: never;
@@ -23083,7 +23117,7 @@ export interface components {
             month: string;
             delivery_count: number;
             /**
-             * @description Sum of the frozen line nets.
+             * @description Open amount: sum of the frozen line nets without returned goods.
              * @example 0.99
              */
             net: string;
@@ -26521,7 +26555,46 @@ export interface components {
             id: string;
             order_number: string;
         };
-        SalesDeliveryResponseDto: {
+        SalesDeliveryDetailLineDto: {
+            id: string;
+            sales_order_item_id: string;
+            description: string;
+            part_number: string | null;
+            unit: string | null;
+            /**
+             * @description Delivered quantity.
+             * @example 4
+             */
+            quantity: string;
+            /**
+             * @description Came back before billing.
+             * @example 1
+             */
+            returned_quantity: string;
+            /**
+             * @description Still open for billing.
+             * @example 3
+             */
+            open_quantity: string;
+            /** @example 37.50 */
+            open_net: string;
+            /** @description The line has an article: a return needs a storage bin and books the goods back in. */
+            books_stock: boolean;
+        };
+        SalesDeliveryDetailReturnDto: {
+            id: string;
+            delivery_line_id: string;
+            /** @example 1 */
+            quantity: string;
+            /**
+             * Format: date
+             * @description Calendar day of the site.
+             */
+            return_date: string;
+            /** @description Null after an erasure of the customer. */
+            reason: string | null;
+        };
+        SalesDeliveryDetailDto: {
             id: string;
             sales_order_id: string;
             /** @example LS-2026-000123 */
@@ -26532,6 +26605,18 @@ export interface components {
              */
             delivery_date: string;
             picked_up_by: string | null;
+            lines: components["schemas"]["SalesDeliveryDetailLineDto"][];
+            /** @description Newest first. */
+            returns: components["schemas"]["SalesDeliveryDetailReturnDto"][];
+            /** @example 37.50 */
+            open_net: string;
+            /**
+             * @description Net plus VAT, worked out once per rate on the sum.
+             * @example 45.00
+             */
+            open_gross: string;
+            /** @description Goods of this delivery can still be returned before billing. */
+            return_offered: boolean;
         };
         SalesOrderResponseDto: {
             customer_id: string;
@@ -26572,8 +26657,8 @@ export interface components {
             follow_up_of?: components["schemas"]["SalesOrderLinkDto"] | null;
             /** @description Follow-up orders with the quantities not delivered here. */
             follow_ups?: components["schemas"]["SalesOrderLinkDto"][];
-            /** @description The handover with its delivery note number; not part of list rows. */
-            delivery?: components["schemas"]["SalesDeliveryResponseDto"] | null;
+            /** @description The handover with its delivery note number, returns and open amounts; not part of list rows. */
+            delivery?: components["schemas"]["SalesDeliveryDetailDto"] | null;
             /** @description The order can be handed over for a collective invoice; only on the single order. */
             handover_offered?: boolean;
             /** Format: date-time */
@@ -42129,6 +42214,30 @@ export interface components {
              * @description updatedAt of the order as the client loaded it. A handover based on an older version is rejected with 409 SALES_ORDER_STALE.
              */
             expectedUpdatedAt?: string;
+        };
+        SalesDeliveryResponseDto: {
+            id: string;
+            sales_order_id: string;
+            /** @example LS-2026-000123 */
+            delivery_number: string;
+            /**
+             * Format: date
+             * @description Calendar day of the site.
+             */
+            delivery_date: string;
+            picked_up_by: string | null;
+        };
+        ReturnSalesDeliveryDto: {
+            /** Format: uuid */
+            delivery_line_id: string;
+            quantity: number;
+            /** @description Why the goods came back (mandatory). */
+            reason: string;
+            /**
+             * Format: uuid
+             * @description Storage bin the goods go into; required for a line with an article, not allowed for any other line.
+             */
+            location_id?: string;
         };
         WorkshopCheckoutOpenDraftDto: {
             costBearer: components["schemas"]["CostBearer"];
@@ -75322,6 +75431,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SalesDeliveryResponseDto"];
+                };
+            };
+        };
+    };
+    SalesDeliveryController_returnGoods: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The same key with the same body books nothing again. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReturnSalesDeliveryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesDeliveryDetailDto"];
+                };
+            };
+        };
+    };
+    SalesDeliveryController_returnBins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationResponseDto"][];
                 };
             };
         };

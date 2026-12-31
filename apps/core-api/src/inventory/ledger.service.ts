@@ -202,10 +202,12 @@ export interface RecordTransactionsOptions {
    */
   allowedLocationTypes?: ReadonlySet<LocationType>;
   /**
-   * Overrides the sites whose locations the caller may write to. Only same-GmbH
+   * Overrides the sites whose locations the caller may write to. Same-GmbH
    * transfer settlement uses it, with the transfer's own two endpoint sites
    * after the transfer access check: a to-site-only receiver settles against
-   * the from-site in-transit location. Never pass ids taken from a request body.
+   * the from-site in-transit location. The return before billing (AUT-4534)
+   * passes the stored site of the delivery after the order access check.
+   * Never pass ids taken from a request body.
    */
   authorizedSiteIds?: readonly string[];
 }

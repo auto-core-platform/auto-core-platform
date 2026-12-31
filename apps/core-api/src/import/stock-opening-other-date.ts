@@ -116,11 +116,13 @@ function undoCorrection(walk: Walk, shares: Share[]): void {
   }
 }
 
-/** Stock that left earlier and is back: transfers, reversed issues, credit note returns. */
+/** Stock that left earlier and is back: transfers, reversed issues, credit note and counter returns. */
 function isReturn(posting: LedgerPosting): boolean {
   return (
     posting.type === TransactionType.TRANSFER_IN ||
     posting.credit_note_return === true ||
+    (posting.type === TransactionType.SALE_ISSUE &&
+      new Decimal(posting.quantity.toString()).gt(0)) ||
     (posting.reversal_of_transaction_id !== null &&
       posting.type !== TransactionType.ADJUSTMENT)
   );

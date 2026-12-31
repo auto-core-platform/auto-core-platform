@@ -668,6 +668,7 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.invoiceSequence.deleteMany({});
   // Deliveries point at order lines, stock bookings, customers and users.
   await tenantPrisma.salesDeliveryStockBooking.deleteMany({});
+  await tenantPrisma.salesDeliveryReturn.deleteMany({});
   await tenantPrisma.salesDeliveryLine.deleteMany({});
   await tenantPrisma.salesDelivery.deleteMany({});
   await tenantPrisma.salesDeliverySequence.deleteMany({});

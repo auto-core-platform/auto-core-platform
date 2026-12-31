@@ -112,7 +112,10 @@ export async function anonymizeVehicleOrderTexts(
   });
 }
 
-/** AUT-4530: who picked the parts up is a name; the rest of the delivery is a business record and stays. */
+/**
+ * AUT-4530: who picked the parts up is a name, and the reason of a return (AUT-4534) is free text. The rest of
+ * the delivery is a business record and stays.
+ */
 export async function anonymizeSalesDeliveries(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -126,6 +129,14 @@ export async function anonymizeSalesDeliveries(
       picked_up_by: { not: null },
     },
     data: { picked_up_by: null },
+  });
+  await tx.salesDeliveryReturn.updateMany({
+    where: {
+      tenant_id: tenantId,
+      delivery_line: { delivery: { customer_id: customerId } },
+      reason: { not: null },
+    },
+    data: { reason: null },
   });
 }
 

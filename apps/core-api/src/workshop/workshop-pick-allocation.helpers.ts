@@ -406,6 +406,13 @@ export async function findLatestInboundCosts(
           type: TransactionType.ADJUSTMENT,
           quantity: { gt: 0 },
         },
+        {
+          // AUT-4534: sold goods that came back before billing.
+          item_id: pair.item_id,
+          location_id: pair.location_id,
+          type: TransactionType.SALE_ISSUE,
+          quantity: { gt: 0 },
+        },
       ]),
     },
     select: {

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import { TenantMemberRole } from '@prisma/client';
+import { TenantMemberRole, TransactionType } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { LedgerService } from '../src/inventory/ledger.service.js';
@@ -88,12 +88,13 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
       skuPrefix: 'AUT4530',
     });
 
-  /** A confirmed order of one part at 12.50 net. */
-  const confirmedOrder = async (
+  /** A draft order of one part at 12.50 net, plus the extra lines. */
+  const draftOrder = async (
     customerId: string,
     partId: string,
     quantity: number,
     billToCustomerId?: string,
+    extraItems: object[] = [],
   ) => {
     const created = await http('post', '/sales-orders')
       .send({
@@ -107,10 +108,15 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
             unit_price: 12.5,
             tax_rate: 20,
           },
+          ...extraItems,
         ],
       })
       .expect(201);
-    const id = created.body.id as string;
+    return created.body.id as string;
+  };
+
+  const confirmedOrder = async (...args: Parameters<typeof draftOrder>) => {
+    const id = await draftOrder(...args);
     await http('patch', `/sales-orders/${id}`)
       .send({ status: 'CONFIRMED' })
       .expect(200);
@@ -139,7 +145,14 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
   const issuesOf = (partId: string) =>
     tenantPrisma().inventoryTransaction.findMany({
       where: { item_id: partId, type: 'SALE_ISSUE' },
-      select: { id: true, reference_id: true, quantity: true },
+      select: {
+        id: true,
+        reference_id: true,
+        quantity: true,
+        cost_basis: true,
+        reversal_of_transaction_id: true,
+      },
+      orderBy: { seq: 'asc' },
     });
 
   const statusOf = async (orderId: string) =>
@@ -492,5 +505,431 @@ describe('Counter handover with a delivery note (AUT-4530, e2e)', () => {
     await http('put', `/sales/invoices/${draft.body.id}/finalize`).expect(200);
     expect(await onHand(partId)).toBe(3);
     expect(await statusOf(orderId)).toBe('INVOICED');
+  });
+
+  describe('return before billing (AUT-4534)', () => {
+    interface DeliveryLine {
+      id: string;
+      quantity: string;
+      returned_quantity: string;
+      open_quantity: string;
+      open_net: string;
+      books_stock: boolean;
+    }
+
+    const FITTING = {
+      description: 'Fitting',
+      quantity: 0.5,
+      unit_price: 90,
+      tax_rate: 20,
+    };
+
+    const detailOf = async (orderId: string) =>
+      (await http('get', `/sales-orders/${orderId}`).expect(200)).body;
+
+    /** A handed over order over `quantity` of 5 stocked parts at cost 4.50, first line first. */
+    const delivered = async (quantity: number, extraItems: object[] = []) => {
+      const customerId = await collectiveCustomer();
+      const partId = await stockedPart();
+      const orderId = await confirmedOrder(
+        customerId,
+        partId,
+        quantity,
+        undefined,
+        extraItems,
+      );
+      const { body } = await handOver(orderId).expect(201);
+      const { delivery } = await detailOf(orderId);
+      return {
+        customerId,
+        partId,
+        orderId,
+        deliveryNumber: body.delivery_number as string,
+        lines: delivery.lines as DeliveryLine[],
+      };
+    };
+
+    const giveBack = (
+      orderId: string,
+      body: object,
+      {
+        key = randomUUID(),
+        bearer = token,
+      }: { key?: string; bearer?: string } = {},
+    ) =>
+      http('post', `/sales-orders/${orderId}/delivery/returns`, bearer)
+        .set('Idempotency-Key', key)
+        .send({ reason: 'Falscher Filter', ...body });
+
+    const returnsOf = (orderId: string) =>
+      tenantPrisma().salesDeliveryReturn.findMany({
+        where: { delivery_line: { delivery: { sales_order_id: orderId } } },
+        include: { stock_bookings: true },
+      });
+
+    it('WHEN 2 of 4 filters come back one by one THEN stock, cost and open amount follow (case 27)', async () => {
+      const { customerId, partId, orderId, deliveryNumber, lines } =
+        await delivered(4);
+      const body = {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      };
+
+      await giveBack(orderId, body).expect(201);
+      const res = await giveBack(orderId, body).expect(201);
+
+      expect(res.body).toMatchObject({
+        delivery_number: deliveryNumber,
+        lines: [
+          {
+            id: lines[0].id,
+            quantity: '4',
+            returned_quantity: '2',
+            open_quantity: '2',
+            open_net: '25.00',
+            books_stock: true,
+          },
+        ],
+        open_net: '25.00',
+        open_gross: '30.00',
+        return_offered: true,
+      });
+      expect(res.body.returns).toHaveLength(2);
+      expect(res.body.returns[0]).toMatchObject({
+        delivery_line_id: lines[0].id,
+        quantity: '1',
+        reason: 'Falscher Filter',
+      });
+      expect(
+        (await issuesOf(partId)).map((row) => [
+          Number(row.quantity),
+          row.cost_basis?.toFixed(4),
+          row.reference_id,
+        ]),
+      ).toEqual([
+        [-4, '4.5000', deliveryNumber],
+        [1, '4.5000', deliveryNumber],
+        [1, '4.5000', deliveryNumber],
+      ]);
+      expect(await onHand(partId)).toBe(3);
+      expect(await statusOf(orderId)).toBe('DELIVERED');
+      expect(await unbilledOf(customerId)).toEqual([
+        expect.objectContaining({ net: '25.00', gross: '30.00' }),
+      ]);
+
+      // The reason is free text and stays out of the audit log.
+      const audit = await tenantPrisma().auditLog.findMany({
+        where: { tenant_id: tenant.tenantId, entity_id: orderId },
+      });
+      expect(audit.map((row) => row.source)).toContain('sales_order_return');
+      expect(JSON.stringify(audit)).not.toContain('Falscher Filter');
+    });
+
+    it('WHEN the average cost changed since THEN the part comes back at its original cost (case 4)', async () => {
+      const { partId, orderId, deliveryNumber, lines } = await delivered(2);
+      await runInTestSession(tenant, siteId, () =>
+        app.get(LedgerService).recordTransactions([
+          {
+            itemId: partId,
+            locationId: binId,
+            quantity: 5,
+            type: TransactionType.PURCHASE_RECEIPT,
+            referenceId: `AUT4534-${randomUUID()}`,
+            costBasis: 9.5,
+          },
+        ]),
+      );
+
+      await giveBack(orderId, {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      }).expect(201);
+
+      const [issue, back] = await issuesOf(partId);
+      expect(Number(issue.quantity)).toBe(-2);
+      expect(Number(back.quantity)).toBe(1);
+      expect(back.cost_basis?.toFixed(4)).toBe('4.5000');
+      expect(back.reference_id).toBe(deliveryNumber);
+      expect(back.reversal_of_transaction_id).toBeNull();
+      const [stored] = await returnsOf(orderId);
+      expect(
+        stored.stock_bookings.map((row) => row.inventory_transaction_id),
+      ).toEqual([back.id]);
+      const valuation =
+        await tenantPrisma().inventoryValuation.findFirstOrThrow({
+          where: { catalog_item_id: partId },
+        });
+      expect(valuation.average_unit_cost?.toFixed(4)).toBe('7.2778');
+      expect(await onHand(partId)).toBe(9);
+    });
+
+    it('WHEN everything comes back THEN the order is cancelled and its delivery note still prints', async () => {
+      const { customerId, partId, orderId, lines } = await delivered(2, [
+        FITTING,
+      ]);
+      const [part, fitting] = lines;
+      expect(fitting).toMatchObject({ books_stock: false, quantity: '0.5' });
+      const lastKey = randomUUID();
+      const last = { delivery_line_id: fitting.id, quantity: 0.5 };
+
+      await giveBack(orderId, {
+        delivery_line_id: part.id,
+        quantity: 2,
+        location_id: binId,
+      }).expect(201);
+      expect(await statusOf(orderId)).toBe('DELIVERED');
+      const withBin = await giveBack(orderId, {
+        ...last,
+        location_id: binId,
+      });
+      expect(withBin.status).toBe(400);
+      const res = await giveBack(orderId, last, { key: lastKey }).expect(201);
+
+      expect(res.body).toMatchObject({
+        open_net: '0.00',
+        open_gross: '0.00',
+        return_offered: false,
+      });
+      const order = await tenantPrisma().salesOrder.findFirstOrThrow({
+        where: { id: orderId },
+        select: { status: true, cancel_reason: true, cancelled_at: true },
+      });
+      expect(order).toEqual({
+        status: 'CANCELLED',
+        cancel_reason: 'vollständig zurückgegeben',
+        cancelled_at: expect.any(Date),
+      });
+      expect(await unbilledOf(customerId)).toEqual([]);
+      // Only the part has stock: out and back in.
+      expect(
+        (await issuesOf(partId)).map((row) => Number(row.quantity)),
+      ).toEqual([-2, 2]);
+      expect(
+        (await returnsOf(orderId)).map((row) => row.stock_bookings.length),
+      ).toEqual(expect.arrayContaining([1, 0]));
+      await asBinary(
+        http('get', `/sales-orders/${orderId}/document/delivery-note`),
+      ).expect(200);
+
+      // The lost answer of the last return is repeated: nothing is booked again.
+      await giveBack(orderId, last, { key: lastKey }).expect(201);
+      const refused = await giveBack(orderId, last).expect(409);
+      expect(refused.body.code).toBe('SALES_DELIVERY_NOT_RETURNABLE');
+      expect(await returnsOf(orderId)).toHaveLength(2);
+    });
+
+    it('WHEN the same key is sent twice or at once THEN the goods are booked once', async () => {
+      const { partId, orderId, lines } = await delivered(3);
+      const key = randomUUID();
+      const body = {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      };
+
+      const parallel = await Promise.all([
+        giveBack(orderId, body, { key }),
+        giveBack(orderId, body, { key }),
+      ]);
+      const repeated = await giveBack(orderId, body, { key });
+
+      expect([...parallel, repeated].map((res) => res.status)).toEqual([
+        201, 201, 201,
+      ]);
+      expect(await returnsOf(orderId)).toHaveLength(1);
+      expect(await onHand(partId)).toBe(3);
+
+      const reused = await giveBack(
+        orderId,
+        { ...body, quantity: 2 },
+        { key },
+      ).expect(409);
+      expect(reused.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+      expect(await onHand(partId)).toBe(3);
+    });
+
+    it('WHEN two people return the last piece at once THEN one of them is refused', async () => {
+      const { partId, orderId, lines } = await delivered(1);
+      const body = {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      };
+
+      const answers = await Promise.all([
+        giveBack(orderId, body),
+        giveBack(orderId, body),
+      ]);
+
+      expect(answers.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await returnsOf(orderId)).toHaveLength(1);
+      expect(await onHand(partId)).toBe(5);
+    });
+
+    it('WHEN more comes back than is open THEN the answer names the open quantity', async () => {
+      const { partId, orderId, lines } = await delivered(2);
+
+      const res = await giveBack(orderId, {
+        delivery_line_id: lines[0].id,
+        quantity: 3,
+        location_id: binId,
+      }).expect(409);
+
+      expect(res.body).toMatchObject({
+        code: 'SALES_DELIVERY_RETURN_EXCEEDED',
+        params: { remaining: '2' },
+      });
+      expect(await returnsOf(orderId)).toEqual([]);
+      expect(await onHand(partId)).toBe(3);
+    });
+
+    it('WHEN the bin is missing, inactive, a system bin or of another site THEN nothing is booked', async () => {
+      const db = tenantPrisma();
+      const { partId, orderId, lines } = await delivered(1);
+      const newBin = async (data: object = {}, ofSite = siteId) => {
+        const id = await createPickBin(
+          db,
+          tenant.tenantId,
+          ofSite,
+          `R-${randomUUID().slice(0, 8)}`,
+        );
+        await db.storageLocation.update({
+          where: { id },
+          data,
+          select: { id: true },
+        });
+        return id;
+      };
+      const { legal_entity_id: legalEntityId } = await db.site.findFirstOrThrow(
+        { where: { id: siteId }, select: { legal_entity_id: true } },
+      );
+      const code = `B${randomUUID().slice(0, 6)}`;
+      const otherSite = await db.site.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          legal_entity_id: legalEntityId,
+          code,
+          name: `Branch ${code}`,
+          timezone: 'Europe/Vienna',
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      });
+      const systemBin = await newBin({ is_system: true });
+      const cases: [string | undefined, number, string | undefined][] = [
+        [undefined, 400, 'SALES_DELIVERY_RETURN_LOCATION_REQUIRED'],
+        [await newBin({ is_active: false }), 409, 'LOCATION_INACTIVE'],
+        [systemBin, 404, undefined],
+        [await newBin({}, otherSite.id), 404, undefined],
+      ];
+
+      for (const [locationId, status, errorCode] of cases) {
+        const res = await giveBack(orderId, {
+          delivery_line_id: lines[0].id,
+          quantity: 1,
+          location_id: locationId,
+        });
+        expect(res.status).toBe(status);
+        if (errorCode) expect(res.body.code).toBe(errorCode);
+      }
+
+      expect(await returnsOf(orderId)).toEqual([]);
+      expect(await onHand(partId)).toBe(4);
+      expect(await statusOf(orderId)).toBe('DELIVERED');
+
+      const bins = await http(
+        'get',
+        `/sales-orders/${orderId}/delivery/return-bins`,
+      ).expect(200);
+      const ids = (bins.body as { id: string }[]).map((row) => row.id);
+      expect(ids).toContain(binId);
+      expect(ids).not.toContain(systemBin);
+    });
+
+    it('WHEN setting and flag are switched off later THEN the return still works', async () => {
+      const { customerId, partId, orderId, lines } = await delivered(2);
+      await tenantPrisma().customer.update({
+        where: { id: customerId },
+        data: { counter_collective_billing: false },
+        select: { id: true },
+      });
+      await setFlag(false);
+
+      await giveBack(orderId, {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      }).expect(201);
+
+      expect(await onHand(partId)).toBe(4);
+    });
+
+    it('WHEN the fiscal period is locked THEN the return is refused', async () => {
+      const { partId, orderId, lines } = await delivered(2);
+      // Two days ahead, so today is locked also when the test runs over midnight.
+      await seedTenantLockDate(
+        tenantPrisma(),
+        tenant.tenantId,
+        new Date(Date.now() + 2 * 86_400_000),
+      );
+      try {
+        const res = await giveBack(orderId, {
+          delivery_line_id: lines[0].id,
+          quantity: 1,
+          location_id: binId,
+        }).expect(422);
+        expect(res.body.code).toBe('FISCAL_PERIOD_LOCKED');
+      } finally {
+        await seedTenantLockDate(tenantPrisma(), tenant.tenantId, null);
+      }
+
+      expect(await returnsOf(orderId)).toEqual([]);
+      expect(await onHand(partId)).toBe(3);
+    });
+
+    it('WHEN accounting tries to return goods THEN it is forbidden', async () => {
+      const { orderId, lines } = await delivered(1);
+      const bearer = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteId,
+        TenantMemberRole.ACCOUNTING,
+      );
+
+      await giveBack(
+        orderId,
+        { delivery_line_id: lines[0].id, quantity: 1, location_id: binId },
+        { bearer },
+      ).expect(403);
+
+      expect(await returnsOf(orderId)).toEqual([]);
+    });
+
+    it('WHEN a part came back THEN only the open amount counts for the credit limit', async () => {
+      const { customerId, partId, orderId, lines } = await delivered(4);
+      await giveBack(orderId, {
+        delivery_line_id: lines[0].id,
+        quantity: 1,
+        location_id: binId,
+      }).expect(201);
+      const nextId = await draftOrder(customerId, partId, 1);
+      await tenantPrisma().customer.update({
+        where: { id: customerId },
+        data: { credit_limit: 50 },
+        select: { id: true },
+      });
+
+      const warned = await http('patch', `/sales-orders/${nextId}`)
+        .send({ status: 'CONFIRMED' })
+        .expect(409);
+
+      expect(warned.body).toMatchObject({
+        code: 'CUSTOMER_CREDIT_LIMIT_EXCEEDED',
+        params: { limit: '50.00', used: '45.00', documentAmount: '15.00' },
+      });
+    });
   });
 });

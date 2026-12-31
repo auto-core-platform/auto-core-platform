@@ -4,6 +4,7 @@ import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
 import { counterPartKeys } from './counter-part-keys'
 import { inventoryKeys } from './inventory'
+import type { StorageLocation } from './locations'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { invoiceKeys } from './sales'
@@ -28,6 +29,7 @@ export const salesOrderKeys = {
     cappedCounts: () => [...salesOrderKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) => [...salesOrderKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...salesOrderKeys.all, 'detail', id] as const,
+    deliveryReturnBins: (id: string) => [...salesOrderKeys.detail(id), 'return-bins'] as const,
 }
 
 type SalesOrderListResponse = {
@@ -415,6 +417,45 @@ export function useHandOverSalesOrder() {
                 // A split changes the total and adds an order. After the sync, because writing the row clears the outdated mark.
                 if (delivery && split) void queryClient.invalidateQueries({ queryKey: salesOrderKeys.all })
             })
+            void queryClient.invalidateQueries({ queryKey: invoiceKeys.billableOrders() })
+            refreshCounterParts(queryClient)
+        },
+    })
+}
+
+/** The bins at the site of the delivery, which need not be the active site; with their parents for the grouping. */
+export function useDeliveryReturnBins(orderId: string, options: { enabled: boolean }) {
+    return useQuery<StorageLocation[]>({
+        queryKey: salesOrderKeys.deliveryReturnBins(orderId),
+        enabled: options.enabled,
+        queryFn: async () => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/delivery/return-bins`)
+            await throwIfSalesResponseNotOk(response, 'Failed to load the bins for a return')
+            return response.json()
+        },
+    })
+}
+
+type ReturnDeliveryRequest = { orderId: string; idempotencyKey: string } & components['schemas']['ReturnSalesDeliveryDto']
+
+/** AUT-4534: goods of one delivery line come back before the invoice. */
+export function useReturnSalesDelivery() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationKey: [...salesOrderKeys.all, 'return-delivery'],
+        mutationFn: async ({ orderId, idempotencyKey, ...input }: ReturnDeliveryRequest) => {
+            const response = await fetchWithAuth(`/api/sales-orders/${orderId}/delivery/returns`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+                body: JSON.stringify(input),
+            })
+            await throwIfSalesResponseNotOk(response, 'Failed to return goods of a delivery')
+            return response.json() as Promise<components['schemas']['SalesDeliveryDetailDto']>
+        },
+        // Also after a refusal or a lost answer: the return may be booked, by this request or by somebody else.
+        onSettled: (_delivery, _error, { orderId }) => {
+            void syncSalesOrderListStatus(queryClient, orderId)
             void queryClient.invalidateQueries({ queryKey: invoiceKeys.billableOrders() })
             refreshCounterParts(queryClient)
         },

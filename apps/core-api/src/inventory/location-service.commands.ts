@@ -55,6 +55,16 @@ export class LocationService {
     );
   }
 
+  /** Active locations of one site, also when it is not the active site. The caller has checked the site access. */
+  async findAllOfSite(siteId: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    return findScopedLocations(
+      this.prisma,
+      { tenantId, siteId },
+      locationInclude,
+    );
+  }
+
   async getTree(includeInactive = false): Promise<LocationTreeNode[]> {
     return toLocationTree(await this.findAll(includeInactive));
   }

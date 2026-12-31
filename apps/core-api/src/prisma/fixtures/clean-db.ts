@@ -99,6 +99,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.salesDeliveryStockBooking.deleteMany(),
   },
   {
+    table: 'sales_delivery_returns',
+    clean: (p) => p.salesDeliveryReturn.deleteMany(),
+  },
+  {
     table: 'sales_delivery_lines',
     clean: (p) => p.salesDeliveryLine.deleteMany(),
   },

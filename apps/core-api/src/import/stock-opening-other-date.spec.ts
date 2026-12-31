@@ -161,6 +161,12 @@ describe('findOtherOpeningDates', () => {
     ).toBe('2026-03-01');
   });
 
+  it('refuses after a counter return before billing (AUT-4534)', () => {
+    expect(openDate([opening('10'), sale('-10'), sale('10')])).toBe(
+      '2026-03-01',
+    );
+  });
+
   it('accepts a replay when the return is booked after the new opening', () => {
     expect(
       openDate([

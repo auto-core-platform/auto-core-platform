@@ -100,6 +100,15 @@ describe('gross profit cost sharing (AUT-4519)', () => {
       ['b', '10.00', '1.00'],
     ]);
   });
+
+  it('takes a counter return back out of the cost of the invoice (AUT-4534)', () => {
+    const costs = shareInvoiceCost(
+      [{ id: 'a', quantity: d(3) }],
+      [issue(-4, 10), issue(1, 10)],
+    );
+
+    expect(plain(costs)).toEqual([['a', '30.00', '1.00']]);
+  });
 });
 
 describe('gross profit cost of a goodwill split (AUT-4519)', () => {

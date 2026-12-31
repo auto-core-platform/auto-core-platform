@@ -53148,6 +53148,90 @@
         ]
       }
     },
+    "/api/sales-orders/{id}/delivery/returns": {
+      "post": {
+        "operationId": "SalesDeliveryController_returnGoods",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "required": true,
+            "in": "header",
+            "description": "The same key with the same body books nothing again.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnSalesDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesDeliveryDetailDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take goods of one delivery line back before billing: books them in at the original cost; when everything is back, the order is cancelled (AUT-4534)",
+        "tags": [
+          "SalesDelivery"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/delivery/return-bins": {
+      "get": {
+        "operationId": "SalesDeliveryController_returnBins",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocationResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Active storage locations of the site of the delivery, for a return (AUT-4534)",
+        "tags": [
+          "SalesDelivery"
+        ]
+      }
+    },
     "/api/invoices/workshop-orders/{orderId}/checkout": {
       "get": {
         "operationId": "WorkshopOrderCheckoutController_checkout",
@@ -70811,7 +70895,7 @@
           },
           "net": {
             "type": "string",
-            "description": "Sum of the frozen line nets.",
+            "description": "Open amount: sum of the frozen line nets without returned goods.",
             "example": "0.99"
           },
           "gross": {
@@ -82351,7 +82435,96 @@
           "order_number"
         ]
       },
-      "SalesDeliveryResponseDto": {
+      "SalesDeliveryDetailLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sales_order_item_id": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "part_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Delivered quantity.",
+            "example": "4"
+          },
+          "returned_quantity": {
+            "type": "string",
+            "description": "Came back before billing.",
+            "example": "1"
+          },
+          "open_quantity": {
+            "type": "string",
+            "description": "Still open for billing.",
+            "example": "3"
+          },
+          "open_net": {
+            "type": "string",
+            "example": "37.50"
+          },
+          "books_stock": {
+            "type": "boolean",
+            "description": "The line has an article: a return needs a storage bin and books the goods back in."
+          }
+        },
+        "required": [
+          "id",
+          "sales_order_item_id",
+          "description",
+          "part_number",
+          "unit",
+          "quantity",
+          "returned_quantity",
+          "open_quantity",
+          "open_net",
+          "books_stock"
+        ]
+      },
+      "SalesDeliveryDetailReturnDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "delivery_line_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "example": "1"
+          },
+          "return_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null after an erasure of the customer."
+          }
+        },
+        "required": [
+          "id",
+          "delivery_line_id",
+          "quantity",
+          "return_date",
+          "reason"
+        ]
+      },
+      "SalesDeliveryDetailDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -82372,6 +82545,32 @@
           "picked_up_by": {
             "type": "string",
             "nullable": true
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDeliveryDetailLineDto"
+            }
+          },
+          "returns": {
+            "description": "Newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesDeliveryDetailReturnDto"
+            }
+          },
+          "open_net": {
+            "type": "string",
+            "example": "37.50"
+          },
+          "open_gross": {
+            "type": "string",
+            "description": "Net plus VAT, worked out once per rate on the sum.",
+            "example": "45.00"
+          },
+          "return_offered": {
+            "type": "boolean",
+            "description": "Goods of this delivery can still be returned before billing."
           }
         },
         "required": [
@@ -82379,7 +82578,12 @@
           "sales_order_id",
           "delivery_number",
           "delivery_date",
-          "picked_up_by"
+          "picked_up_by",
+          "lines",
+          "returns",
+          "open_net",
+          "open_gross",
+          "return_offered"
         ]
       },
       "SalesOrderResponseDto": {
@@ -82507,11 +82711,11 @@
           },
           "delivery": {
             "nullable": true,
-            "description": "The handover with its delivery note number; not part of list rows.",
+            "description": "The handover with its delivery note number, returns and open amounts; not part of list rows.",
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesDeliveryResponseDto"
+                "$ref": "#/components/schemas/SalesDeliveryDetailDto"
               }
             ]
           },
@@ -133463,6 +133667,66 @@
             "description": "updatedAt of the order as the client loaded it. A handover based on an older version is rejected with 409 SALES_ORDER_STALE."
           }
         }
+      },
+      "SalesDeliveryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "sales_order_id": {
+            "type": "string"
+          },
+          "delivery_number": {
+            "type": "string",
+            "example": "LS-2026-000123"
+          },
+          "delivery_date": {
+            "type": "string",
+            "format": "date",
+            "description": "Calendar day of the site."
+          },
+          "picked_up_by": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "sales_order_id",
+          "delivery_number",
+          "delivery_date",
+          "picked_up_by"
+        ]
+      },
+      "ReturnSalesDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "delivery_line_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001,
+            "maximum": 100000
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the goods came back (mandatory).",
+            "maxLength": 500
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Storage bin the goods go into; required for a line with an article, not allowed for any other line."
+          }
+        },
+        "required": [
+          "delivery_line_id",
+          "quantity",
+          "reason"
+        ]
       },
       "WorkshopCheckoutOpenDraftDto": {
         "type": "object",

@@ -1266,6 +1266,8 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       (prismaMock.inventoryTransaction.findMany as jest.Mock).mock.calls[0][0]
         .where,
     ).toMatchObject({
+      // AUT-4534: a counter return (positive SALE_ISSUE) is no stock correction.
+      type: 'ADJUSTMENT',
       cost_basis: { not: null },
     });
   });
