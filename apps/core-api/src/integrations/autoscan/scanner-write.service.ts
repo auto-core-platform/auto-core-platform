@@ -1,3 +1,4 @@
+import { lockTextKey } from '../../prisma/locks/advisory-lock.js';
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -70,7 +71,7 @@ export class ScannerWriteService {
     return this.prisma.$transaction(async (tx) => {
       const keys = new Set(entries.map((e) => lockKeyOf(tenantId, e.input)));
       for (const key of [...keys].sort()) {
-        await lockTarget(tx, key);
+        await lockTextKey(tx, key);
       }
       const outcomes: ScannerWriteOutcome[] = [];
       for (const { input, write } of entries) {
@@ -161,16 +162,4 @@ export function minutesBetween(now: Date, earlier: Date): number {
 function duplicateHint(now: Date, earlier: Date): string {
   const minutes = minutesBetween(now, earlier);
   return `Gleiche Buchung vor ${minutes} min erfolgreich. Doppelt erfasst?`;
-}
-
-/** Transaction-scoped advisory lock; the raw call is bound through bracket access like the other lock helpers. */
-async function lockTarget(
-  tx: Prisma.TransactionClient,
-  key: string,
-): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
 }

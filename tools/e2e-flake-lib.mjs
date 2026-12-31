@@ -19,7 +19,7 @@ const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/
 export const PER_FILE_RULES = new Set(['e2e-flake/strict-test-import'])
 
 const BROWSER_TEST_RULE =
-  'Playwright is for flows across pages and for what only a real browser can show; everything else is a vitest component test (agents.md, "Browser test or component test").'
+  'Playwright is for flows across pages and for what only a real browser can show; everything else is a vitest component test (AGENTS.md, "Browser test or component test").'
 
 function reportedSource(source, message) {
   const lines = source.split('\n').slice(message.line - 1, message.endLine ?? message.line)

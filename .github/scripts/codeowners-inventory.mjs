@@ -33,7 +33,7 @@ export const CRITICAL_PATH_INVENTORY = {
     'tools/tenant-restore/tenant-schema.test.mjs',
   ],
   agentInstructions: [
-    'agents.md',
+    'AGENTS.md',
     'CLAUDE.md',
     '.cursor/rules/pr-lifecycle.mdc',
     '.claude/settings.json',

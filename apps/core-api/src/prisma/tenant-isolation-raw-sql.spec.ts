@@ -8,35 +8,15 @@ import { auditRawQuery } from './audit-raw-query.mjs';
 // A new site needs a reviewed entry and a rationale in the raw SQL runbook.
 // Repeating a site here records two distinct statements in the same function.
 const approvedRawSql: Record<string, string[]> = {
-  'cash-register/austria/at-register-lock.ts': [
-    'tryLockRegister:$queryRaw',
-    'tryLockRegister:queryRaw',
-  ],
   'credit-notes/credit-notes.service.ts': ['lockOriginalInvoice:$queryRaw'],
   'customer-consent/customer-consent.service.ts': [
     'lockCommunicationState:$queryRaw',
   ],
-  'customer/customer-propose-pending.ts': [
-    'lockCustomerProposalIdempotency:$executeRaw',
-  ],
-  'domain-event-store/domain-event-store.service.ts': [
-    'appendInTx:boundExecuteRaw',
-    'boundExecuteRaw:$executeRaw',
-  ],
   'domain-event-store/domain-event-visibility.ts': [
     'queryVisibleDomainEvents:query',
   ],
-  'e-invoice/inbound/supplier-e-invoice-check.service.ts': [
-    'lockInvoiceReference:$executeRaw',
-    'lockInvoiceReference:executeRaw',
-  ],
   'finance/fiscal-lock.helpers.ts': ['lockFinanceSettings:$queryRaw'],
-  'hr/hr-attendance-lock.ts': [
-    'lockAttendanceOfEvent:$executeRaw',
-    'lockAttendanceOfEvent:executeRaw',
-    'lockEmployeeAttendance:$executeRaw',
-    'lockEmployeeAttendance:executeRaw',
-  ],
+  'hr/hr-attendance-lock.ts': ['lockAttendanceOfEvent:$executeRaw'],
   'import/import-apply-sequence-fill.ts': [
     'fillImportJobApplySequences:$executeRaw',
     'fillImportJobApplySequences:$executeRaw',
@@ -44,18 +24,6 @@ const approvedRawSql: Record<string, string[]> = {
   'import/import-undo.helpers.ts': [
     'findUndoableJobIdsRaw:$queryRaw',
     'findUndoableJobIdsRaw:$queryRaw',
-  ],
-  'inspection-catalog/inspection-catalog-activation-lock.ts': [
-    'acquireCatalogueActivationLock:$executeRaw',
-    'acquireCatalogueActivationLock:executeRaw',
-  ],
-  'integrations/autoscan/scanner-write.service.ts': [
-    'lockTarget:$executeRaw',
-    'lockTarget:executeRaw',
-  ],
-  'inventory-count/inventory-count-overlap.ts': [
-    'lockSiteCounts:$executeRaw',
-    'lockSiteCounts:executeRaw',
   ],
   'inventory-count/inventory-count-posting.service.ts': [
     'lockStockRowsInOrder:$queryRaw',
@@ -66,17 +34,7 @@ const approvedRawSql: Record<string, string[]> = {
     'releaseOnHand:$executeRaw',
     'reserveOnHand:$executeRaw',
   ],
-  'inventory/catalog-item-numbers.ts': [
-    'lockTenantItemNumbers:$executeRaw',
-    'lockTenantItemNumbers:executeRaw',
-  ],
-  'inventory/delivery-note-duplicate.ts': [
-    'lockDeliveryNote:$executeRaw',
-    'lockDeliveryNote:executeRaw',
-  ],
   'inventory/guarded-price-operation-locks.ts': [
-    'acquireGuardedPriceAdvisoryLock:boundExecuteRaw',
-    'acquireGuardedPriceAdvisoryLock:executeRaw',
     'boundExecuteRaw:$executeRaw',
     'boundQueryRaw:$queryRaw',
     'selectAndLockStaleAcceptedPriceOperations:boundQueryRaw',
@@ -84,10 +42,6 @@ const approvedRawSql: Record<string, string[]> = {
     'setGuardedPriceTxELockTimeout:boundExecuteRaw',
   ],
   'inventory/inventory-valuation.service.ts': [
-    'acquireValuationExclusiveLock:$executeRaw',
-    'acquireValuationExclusiveLock:executeRaw',
-    'acquireValuationSharedLock:$executeRaw',
-    'acquireValuationSharedLock:executeRaw',
     'lockValuationRows:$queryRaw',
     'lockValuationRows:queryRaw',
     'prepareAndLockBatch:$executeRaw',
@@ -120,21 +74,20 @@ const approvedRawSql: Record<string, string[]> = {
     'lockRequisitionStock:$queryRaw',
     'lockRequisitionTask:$queryRaw',
   ],
-  'permissions/authorization-lock.ts': [
-    'acquireTenantAuthorizationLock:$executeRaw',
-    'acquireTenantAuthorizationLock:executeRaw',
-  ],
   'prisma/fixtures/clean-db.ts': ['getExistingTables:$queryRaw'],
   'prisma/fixtures/legacy-migration-purge-flag.ts': [
     'enableLegacyMigrationPurgeFlag:$executeRaw',
     'enableLegacyMigrationPurgeFlag:executeRaw',
   ],
+  'prisma/locks/advisory-lock.ts': [
+    'lockIntPair:$executeRaw',
+    'lockNamespacedTextKey:$executeRaw',
+    'lockSharedTextKey:$executeRaw',
+    'lockTextKey:$executeRaw',
+    'tryLockTextKey:$queryRaw',
+  ],
   'prisma/system-prisma.types.ts': [
     'createSystemPrismaTransactionClient:$executeRaw',
-  ],
-  'purchase/purchase-invoice.helpers.ts': [
-    'lockVendorBillNumbers:$executeRaw',
-    'lockVendorBillNumbers:executeRaw',
   ],
   'purchase/purchase-lock.helpers.ts': ['lockTenantRows:$queryRaw'],
   'purchase/purchase-order-create-savepoint.ts': [
@@ -149,10 +102,6 @@ const approvedRawSql: Record<string, string[]> = {
   ],
   'settlement/settlement.service.ts': ['lockFiscalRegister:$queryRaw'],
   'site/document-retarget.helpers.ts': ['lockSites:$queryRaw'],
-  'site/site-default-mark.ts': [
-    'claimsDefaultSite:$executeRaw',
-    'claimsDefaultSite:executeRaw',
-  ],
   'stock-transfer/stock-transfer-line-validation.helpers.ts': [
     'lockStockRows:$queryRaw',
   ],
@@ -168,10 +117,6 @@ const approvedRawSql: Record<string, string[]> = {
     'lockClaimRow:$queryRaw',
     'lockLineItems:$queryRaw',
   ],
-  'workshop/workshop-bring-limit.ts': [
-    'lockBringQuarter:$executeRaw',
-    'lockBringQuarter:executeRaw',
-  ],
   'workshop/workshop-catalog-line.service.ts': ['lockEditableOrder:$queryRaw'],
   'workshop/workshop-check-in-lock.helpers.ts': [
     'lockWorkshopCheckInForUpdate:$queryRaw',
@@ -180,15 +125,7 @@ const approvedRawSql: Record<string, string[]> = {
   'workshop/workshop-check-in-orphan-upload-cleanup.ts': [
     'lockOrphanMediaRow:$queryRaw',
   ],
-  'workshop/workshop-order-completion-lock.ts': [
-    'lockOrderForTaskCompletion:$executeRaw',
-    'lockOrderForTaskCompletion:executeRaw',
-  ],
   'workshop/workshop-pick-parts.service.ts': ['lockEntityRows:$queryRaw'],
-  'workshop/workshop-register-lock.ts': [
-    'lockRegisterIntake:$executeRaw',
-    'lockRegisterIntake:executeRaw',
-  ],
   'workshop/workshop-task.helpers.ts': [
     'lockWorkshopRows:$queryRaw',
     'lockWorkshopRows:$queryRaw',

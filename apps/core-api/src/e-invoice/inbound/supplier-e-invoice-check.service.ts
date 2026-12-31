@@ -1,3 +1,4 @@
+import { lockTextKey } from '../../prisma/locks/advisory-lock.js';
 import { Injectable } from '@nestjs/common';
 import { Prisma, type SupplierEInvoiceReceipt } from '@prisma/client';
 import { PdfStorage } from '../../common/pdf/pdf-storage.js';
@@ -181,12 +182,8 @@ async function lockInvoiceReference(
   owner: { tenant_id: string; legal_entity_id: string },
   number: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const key = `supplier_e_invoice:${owner.tenant_id}:${owner.legal_entity_id}:${number}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`;
+  await lockTextKey(tx, key);
 }
 
 /**

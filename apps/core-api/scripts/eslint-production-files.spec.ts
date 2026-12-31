@@ -5,7 +5,10 @@ import { ESLint, type Linter } from 'eslint';
 const CORE_API_ROOT = path.resolve(import.meta.dirname, '..');
 const REFERENCE_FILE = 'src/customer/customer.service.ts';
 /** Files with approved rules of their own. Each needs its own positive and negative cases in a spec. */
-const APPROVED: string[] = [];
+const APPROVED = [
+  'src/hr/hr-attendance-lock.ts',
+  'src/prisma/locks/advisory-lock.ts',
+];
 
 /** Apart from eslint-architecture.spec.ts, because it resolves the config of several thousand files. */
 it('gives every application file the same ESLint rules', async () => {
@@ -29,5 +32,5 @@ it('gives every application file the same ESLint rules', async () => {
   }
 
   expect(files.length).toBeGreaterThan(1000);
-  expect(different).toEqual(APPROVED);
+  expect(different.sort()).toEqual(APPROVED);
 }, 30_000);

@@ -1,3 +1,4 @@
+import { lockTextKey } from '../prisma/locks/advisory-lock.js';
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { resolveActorLabel } from '../common/utils/actor-label.js';
@@ -35,12 +36,8 @@ export async function lockDeliveryNote(
   tenantId: string,
   reference: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as (
-    query: TemplateStringsArray,
-    ...values: unknown[]
-  ) => Promise<unknown>;
   const material = `delivery_note:${tenantId}:${reference.toLowerCase()}`;
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${material}::text, 0))`;
+  await lockTextKey(tx, material);
 }
 
 async function findManualReceipt(

@@ -1,3 +1,7 @@
+import {
+  lockSharedTextKey,
+  lockTextKey,
+} from '../prisma/locks/advisory-lock.js';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma, TransactionType } from '@prisma/client';
 import { chunkArray, chunkedPromiseAll } from '../common/utils/promise.util.js';
@@ -150,18 +154,16 @@ async function acquireValuationSharedLock(
   tx: Prisma.TransactionClient,
   tenantId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundRawQuery;
   const lockMaterial = valuationAdvisoryLockKey(tenantId);
-  await executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${lockMaterial}::text, 0))`;
+  await lockSharedTextKey(tx, lockMaterial);
 }
 
 async function acquireValuationExclusiveLock(
   tx: Prisma.TransactionClient,
   tenantId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundRawQuery;
   const lockMaterial = valuationAdvisoryLockKey(tenantId);
-  await executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockMaterial}::text, 0))`;
+  await lockTextKey(tx, lockMaterial);
 }
 
 const VALUATION_BATCH_SIZE = 2_000;

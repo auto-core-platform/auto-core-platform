@@ -1,3 +1,4 @@
+import { lockNamespacedTextKey } from '../prisma/locks/advisory-lock.js';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -11,11 +12,6 @@ export type AuthorizationLockClient = Pick<
   '$executeRaw'
 >;
 
-type BoundExecuteRaw = (
-  query: TemplateStringsArray,
-  ...values: unknown[]
-) => Promise<unknown>;
-
 /**
  * The one lock every authorization writer takes (legacy role/activation writes, shadow sync, backfill, and
  * later role and assignment writers). Transaction-scoped: Postgres releases it on commit and rollback, no
@@ -28,6 +24,9 @@ export async function acquireTenantAuthorizationLock(
   tx: AuthorizationLockClient,
   tenantId: string,
 ): Promise<void> {
-  const executeRaw = tx['$executeRaw'].bind(tx) as BoundExecuteRaw;
-  await executeRaw`SELECT pg_advisory_xact_lock(${AUTHORIZATION_ADVISORY_LOCK_NAMESPACE}::int, hashtext(${tenantId}::text))`;
+  await lockNamespacedTextKey(
+    tx,
+    AUTHORIZATION_ADVISORY_LOCK_NAMESPACE,
+    tenantId,
+  );
 }

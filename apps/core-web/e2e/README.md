@@ -217,14 +217,14 @@ spec or split it. If you change the flagged line itself, fix it. There is no lis
 If a rule is wrong about your code, improve the rule. `npm run e2e-flake:check` without `--base` prints what is left per rule.
 
 The same step prints a notice with the number of new spec files and browser tests in the PR. It never fails; the rule behind it is
-"Browser test or component test" in `agents.md`.
+"Browser test or component test" in `AGENTS.md`.
 
 **Phone layout: do not measure 44px by hand.** `phone-layout.spec.ts` opens every page of `utils/phone-layout-routes.ts` at 375px and
 fails on each visible button, link, tab, select or text field below 44px and on a page that scrolls sideways there or at 320px. It
 names the page, the control, its size and the fix. It attaches the measured sizes and needs no screenshot per page.
 
 - New page: add it to `utils/phone-layout-routes.ts` with one row of content. Do not write a phone spec for it. The
-  one screenshot of a new screen (`agents.md`) belongs in the spec of its feature.
+  one screenshot of a new screen (`AGENTS.md`) belongs in the spec of its feature.
 - `Button`, `Input`, `SelectTrigger`, `Textarea`, `TabsTrigger` and `ToggleGroupItem` are 44px on a phone in every state, also in
   dialogs and menus: `src/components/ui/touch-floor.guard.test.ts` keeps it that way. They need no height check anywhere.
 - Still check by hand, with `expect.poll(heightOf(...))`: other controls that show up only after an action (dialog, menu, expanded

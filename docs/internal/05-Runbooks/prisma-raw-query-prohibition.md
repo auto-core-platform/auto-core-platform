@@ -71,7 +71,7 @@ The following selectors are banned via `no-restricted-syntax` in `apps/core-api/
 - `MemberExpression[property.name='$executeRaw']`
 - `MemberExpression[property.name='$executeRawUnsafe']`
 
-CI will fail on any new introduction of these patterns.
+ESLint permits tagged templates on `tx` only for the six advisory lock functions listed in the two file overrides below the default rule. Each override retains the unsafe method bans and the other syntax restrictions. The raw SQL audit checks the file, enclosing function, method and count independently.
 
 ---
 
@@ -118,6 +118,12 @@ Evasions of the gate are not an exception: computed member access (`client['$que
 This category covers **reads only**. It is not an alternative to the cross-tenant escape hatch above, and it does not license raw mutations — those keep the existing set-based-write precedent.
 
 ---
+
+## Approved exception for transaction advisory locks
+
+Use the functions in `src/prisma/locks/advisory-lock.ts` on the caller's open transaction. They bind every key and access no tables. The domain owns the key format, tenant and site scope, and acquisition order. Preserve the hash function and key space when changing a caller so concurrent versions still contend for the same lock.
+
+`lockAttendanceOfEvent` in `src/hr/hr-attendance-lock.ts` resolves the employee and locks it in one tenant-filtered statement. Keep its key identical to `lockEmployeeAttendance`. Cron jobs use separate session locks on a dedicated connection.
 
 ## CI Pipeline
 

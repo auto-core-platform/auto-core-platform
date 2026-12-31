@@ -9,7 +9,7 @@ The orchestrator reviewer only sees screenshots that a test attaches with `testI
 
 ## Rules
 
-When a scenario needs a browser test or a screenshot, and when its component test is enough, is defined in "Browser test or component test" in `agents.md`.
+When a scenario needs a browser test or a screenshot, and when its component test is enough, is defined in "Browser test or component test" in `AGENTS.md`.
 
 1. **Screenshots only for flows across pages, layout, browser-only behaviour, and once per new screen.** New screen = a new page, dialog, drawer or tab, or a visible redesign of one: one screenshot of its normal state. Every other scenario is proven by its component test; name that test in the DoD table. Every Playwright test you add or change attaches one named screenshot of its THEN state (CI fails a WHEN/THEN test without one).
 2. **Attach with a stable, descriptive name:** `<feature>-<state>-de-<width>`, for example `planner-mechanic-reassigned-de-375`. One locale and one width: 375, unless the scenario is about another width.
