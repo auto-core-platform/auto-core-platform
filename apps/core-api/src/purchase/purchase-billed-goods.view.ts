@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type VehiclePurchase } from '@prisma/client';
 
 import {
   expectedCredit,
@@ -7,6 +7,24 @@ import {
   openExpectedCredit,
   type DifferenceOrderItem,
 } from './purchase-billed-goods.helpers.js';
+import { vehicleLineDifference } from '../vehicle-stock/bills/vehicle-bill-line.js';
+
+/** The car a bill line names (AUT-4881). */
+export const LINE_VEHICLE_SELECT = {
+  select: {
+    id: true,
+    purchase_number: true,
+    make: true,
+    model: true,
+    purchase_price: true,
+    tax_basis: true,
+  },
+} satisfies Prisma.PurchaseInvoiceLine$vehicle_purchaseArgs;
+
+type LineVehicle = Pick<
+  VehiclePurchase,
+  keyof (typeof LINE_VEHICLE_SELECT)['select']
+>;
 
 type DetailInput = Omit<Parameters<typeof openExpectedCredit>[0], 'lines'> & {
   status: string;
@@ -15,6 +33,9 @@ type DetailInput = Omit<Parameters<typeof openExpectedCredit>[0], 'lines'> & {
       Parameters<typeof missingQuantity>[0] & {
         expected_credit?: Prisma.Decimal;
         purchase_order_item?: DifferenceOrderItem | null;
+        line_total: Prisma.Decimal;
+        vehicle_purchase_id?: string | null;
+        vehicle_purchase?: LineVehicle | null;
       }
   >;
 };
@@ -23,6 +44,30 @@ function without<T extends object, K extends keyof T>(value: T, ...keys: K[]) {
   const copy = { ...value };
   for (const key of keys) delete copy[key];
   return copy as Omit<T, K>;
+}
+
+/** AUT-4881: cars billed above or below the received price; both need a choice. */
+function vehicleDifferences(lines: DetailInput['lines']) {
+  return lines.flatMap((line) => {
+    const purchase = line.vehicle_purchase;
+    const net = purchase
+      ? vehicleLineDifference(
+          { ...line, vehicle_purchase_id: purchase.id },
+          purchase,
+        )?.net
+      : undefined;
+    if (!purchase || !net) return [];
+    return [
+      {
+        purchaseOrderItemId: null,
+        vehiclePurchaseId: purchase.id,
+        description: line.description,
+        shortageQuantity: '0',
+        priceExcess: net.toFixed(2),
+        goodsCanFollow: false,
+      },
+    ];
+  });
 }
 
 /** What a draft must still decide before posting. */
@@ -35,13 +80,15 @@ function draftDifferences(invoice: DetailInput) {
         : [],
     ),
   );
-  return findBillDifferences(invoice.lines, items).map((difference) => ({
+  const goods = findBillDifferences(invoice.lines, items).map((difference) => ({
     purchaseOrderItemId: difference.purchaseOrderItemId,
+    vehiclePurchaseId: null,
     description: difference.description,
     shortageQuantity: difference.shortageQuantity.toString(),
     priceExcess: difference.priceExcess.toFixed(2),
     goodsCanFollow: difference.goodsCanFollow,
   }));
+  return [...goods, ...vehicleDifferences(invoice.lines)];
 }
 
 /** Detail view of a bill with its differences, the goods still missing and the credit still expected. */
@@ -55,6 +102,10 @@ export function toBilledGoodsDetail<T extends DetailInput>(invoice: T) {
         purchase_order_item: item
           ? without(item, 'purchase_invoice_lines')
           : item,
+        // The price is for the comparison only.
+        vehicle_purchase: line.vehicle_purchase
+          ? without(line.vehicle_purchase, 'purchase_price', 'tax_basis')
+          : null,
         missing_quantity: missingQuantity(line).toString(),
       };
     }),

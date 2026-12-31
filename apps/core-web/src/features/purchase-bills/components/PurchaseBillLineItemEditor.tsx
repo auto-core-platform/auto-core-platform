@@ -13,8 +13,10 @@ import {
 } from '@/components/ui/table'
 import { PurchaseBillTaxCells } from './PurchaseBillTaxCells'
 import { PurchaseBillCostTypeSelect } from './PurchaseBillCostTypeSelect'
+import { PurchaseBillVehicleSelect } from './PurchaseBillVehicleSelect'
 import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
 import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
+import { useBillVehicles } from '../hooks/useBillVehicles'
 import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { useSuggestionKeyboard } from '../hooks/useSuggestionKeyboard'
 import { isPlainEnter } from '../hooks/useBillKeyboardFlow'
@@ -23,6 +25,7 @@ import { missingByLine } from '../billed-goods'
 import { formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { getBillLineLimitError, lineNetAmount } from '../bill-utils'
+import { vehiclesForLine } from '../vehicle-lines'
 import { isTotalNotPositive } from '../bill-line-signs'
 import { PurchaseBillQuantityInput } from './PurchaseBillQuantityInput'
 import { PurchaseBillUnitCostInput } from './PurchaseBillUnitCostInput'
@@ -59,6 +62,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
     }
   }
   const lineActions = usePurchaseBillLineActions(form, addStaged)
+  const vehicles = useBillVehicles(form)
   const missing = missingByLine(form.lines, form.unbilledItems)
   const { comparisonOf, isLoading: isComparing } = useEInvoiceLineComparison(
     form.initialData?.supplier_e_invoice_receipt_id,
@@ -183,10 +187,18 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                           form.updateLine(line.tempId, { description: event.target.value })
                         }
                       />
-                      <PurchaseBillCostTypeSelect
+                      {!line.vehiclePurchaseId && (
+                        <PurchaseBillCostTypeSelect
+                          line={line}
+                          supplierDefault={form.supplierCostType}
+                          onChange={(updates) => form.updateLine(line.tempId, updates)}
+                        />
+                      )}
+                      <PurchaseBillVehicleSelect
                         line={line}
-                        supplierDefault={form.supplierCostType}
-                        onChange={(updates) => form.updateLine(line.tempId, updates)}
+                        purchases={vehiclesForLine(line, form.lines, vehicles)}
+                        standardRate={form.taxPolicy.defaultRate}
+                        onChange={(updates) => form.updateLine(line.tempId, updates, true)}
                       />
                       {line.source === 'receipt' && line.receiptNumber && (
                         <Badge variant="outline">

@@ -1,5 +1,6 @@
 import type { UnbilledReceiptItem } from '@/api/types'
 import type { BillLine } from '../types'
+import { UNLINK_VEHICLE } from '../vehicle-lines'
 
 /** A line of the file nobody has assigned yet blocks posting. */
 export function openAssignmentCount(lines: ReadonlyArray<{ assignmentOpen?: boolean }>): number {
@@ -43,6 +44,8 @@ export function orderLineUpdates(
     purchaseOrderItemId: item.purchaseOrderItemId,
     // An estimate is not a price of the order, so there is nothing to compare with.
     orderUnitCost: item.priceEstimated ? undefined : (item.lastUnitCost ?? undefined),
+    // A line bills goods of an order or a car, never both.
+    ...UNLINK_VEHICLE,
     assignmentOpen: false,
     ...(spread ? spreadNet(spread) : {}),
   }

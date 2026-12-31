@@ -26,6 +26,7 @@ export const VEHICLE_PURCHASE_REVERSAL_BLOCKED = {
   workshopCost: 'VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST',
   moved: 'VEHICLE_PURCHASE_REVERSAL_MOVED',
   bankPaid: 'VEHICLE_PURCHASE_REVERSAL_BANK_PAID',
+  supplierBill: 'VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL',
 } as const;
 
 export type VehiclePurchaseReversalRuleCode =

@@ -4198,6 +4198,55 @@
         ]
       }
     },
+    "/api/vendors/{vendorId}/vehicle-purchases": {
+      "get": {
+        "operationId": "VendorUnbilledController_getVehiclePurchases",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkableVehiclePurchaseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "VendorUnbilled"
+        ]
+      }
+    },
     "/api/vendor-credit-notes": {
       "get": {
         "operationId": "VendorCreditNoteController_list",
@@ -14084,6 +14133,7 @@
                 "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
                 "TRADE_IN_ACCOUNT_MISSING",
                 "VEHICLE_STOCK_ACCOUNT_MISSING",
+                "VEHICLE_PURCHASE_NOT_LINKED",
                 "VEHICLE_SELLER_ACCOUNT_MISSING",
                 "VEHICLE_WORK_ACCOUNT_MISSING",
                 "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
@@ -62246,6 +62296,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "vehiclePurchaseId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4881: the received car purchase of the same supplier this line bills. The line then has no cost type."
+          },
           "description": {
             "type": "string"
           },
@@ -62478,6 +62534,29 @@
           "purchase_order"
         ]
       },
+      "PurchaseInvoiceLineVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purchase_number": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "purchase_number",
+          "make",
+          "model"
+        ]
+      },
       "PurchaseShortageChoice": {
         "type": "string",
         "enum": [
@@ -62506,6 +62585,24 @@
                 "$ref": "#/components/schemas/PurchaseInvoiceLinePurchaseOrderItemDto"
               }
             ]
+          },
+          "vehicle_purchase_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicle_purchase": {
+            "nullable": true,
+            "description": "The received car this line bills (AUT-4881).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseInvoiceLineVehicleDto"
+              }
+            ]
+          },
+          "tax_check_required": {
+            "type": "boolean",
+            "description": "A higher price was accepted after the car was sold under the margin scheme: check the tax (AUT-4881)."
           },
           "description": {
             "type": "string"
@@ -62754,7 +62851,14 @@
         "type": "object",
         "properties": {
           "purchaseOrderItemId": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "The order line; null when the line names a car."
+          },
+          "vehiclePurchaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4881: the car purchase whose price the line differs from, up or down; null for goods."
           },
           "description": {
             "type": "string"
@@ -62773,6 +62877,7 @@
         },
         "required": [
           "purchaseOrderItemId",
+          "vehiclePurchaseId",
           "description",
           "shortageQuantity",
           "priceExcess",
@@ -63230,6 +63335,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "vehiclePurchaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4881: instead of the order line, for a car billed above its purchase price."
+          },
           "shortageChoice": {
             "description": "Billed but not delivered: the goods follow, or a complaint.",
             "allOf": [
@@ -63246,10 +63356,7 @@
               }
             ]
           }
-        },
-        "required": [
-          "purchaseOrderItemId"
-        ]
+        }
       },
       "PostPurchaseInvoiceDto": {
         "type": "object",
@@ -63464,6 +63571,48 @@
           "deliveryNoteNumbers",
           "deliveries",
           "unit"
+        ]
+      },
+      "LinkableVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "purchase_number": {
+            "type": "string"
+          },
+          "vehicle": {
+            "type": "string",
+            "example": "VW Golf"
+          },
+          "seller_invoice_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "purchase_price": {
+            "type": "string",
+            "example": "29750.00",
+            "description": "Only for callers who may see vehicle costs."
+          },
+          "tax_basis": {
+            "type": "string",
+            "enum": [
+              "PRIVATE_SELLER",
+              "VAT_SHOWN",
+              "DEALER_MARGIN",
+              "EXEMPT_NO_VAT",
+              "EU_TAX_FREE"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "purchase_number",
+          "vehicle",
+          "seller_invoice_number",
+          "tax_basis"
         ]
       },
       "VendorCreditNoteResponseDto": {
@@ -79346,6 +79495,7 @@
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
+              "VEHICLE_PURCHASE_NOT_LINKED",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
@@ -79458,6 +79608,7 @@
               "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING",
               "TRADE_IN_ACCOUNT_MISSING",
               "VEHICLE_STOCK_ACCOUNT_MISSING",
+              "VEHICLE_PURCHASE_NOT_LINKED",
               "VEHICLE_SELLER_ACCOUNT_MISSING",
               "VEHICLE_WORK_ACCOUNT_MISSING",
               "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING",
@@ -101501,6 +101652,7 @@
               "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST",
               "VEHICLE_PURCHASE_REVERSAL_MOVED",
               "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
+              "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL",
               "FISCAL_PERIOD_LOCKED"
             ],
             "nullable": true

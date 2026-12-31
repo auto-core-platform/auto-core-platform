@@ -26,7 +26,7 @@ function invoice(goodsCanFollow: boolean): PurchaseInvoice {
     vendor_invoice_number: 'R-10',
     total_amount: '120.00',
     differences: [
-      { purchaseOrderItemId: 'poi-1', description: 'Filter', shortageQuantity: '4', priceExcess: '0.00', goodsCanFollow },
+      { purchaseOrderItemId: 'poi-1', vehiclePurchaseId: null, description: 'Filter', shortageQuantity: '4', priceExcess: '0.00', goodsCanFollow },
     ],
   } as unknown as PurchaseInvoice
 }
@@ -68,6 +68,25 @@ describe('posting a bill with missing goods (AUT-4594)', () => {
         id: 'bill-1',
         acknowledgeTotalDifference: false,
         differences: [{ purchaseOrderItemId: 'poi-1', shortageChoice: choice }],
+      }),
+    )
+  })
+
+  it('WHEN a car is billed below its purchase price THEN posting waits for the choice (AUT-4881)', async () => {
+    const car = { purchaseOrderItemId: null, vehiclePurchaseId: 'golf', description: 'VW Golf', shortageQuantity: '0', priceExcess: '-500.00', goodsCanFollow: false }
+    render(<PurchaseBillPostDraftButton invoice={{ ...invoice(false), differences: [car] } as unknown as PurchaseInvoice} />)
+    fireEvent.click(screen.getByRole('button', { name: de.actions.postBill }))
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(/500,00.*netto unter Kaufpreis/)
+    expect(confirmButton(de.actions.postBill)).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: texts.priceOk }))
+    fireEvent.click(confirmButton(de.actions.postBill))
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith({
+        id: 'bill-1',
+        acknowledgeTotalDifference: false,
+        differences: [{ vehiclePurchaseId: 'golf', priceChoice: 'ACCEPTED' }],
       }),
     )
   })

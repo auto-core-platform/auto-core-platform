@@ -50,6 +50,8 @@ import { SupplierReturnStockService } from './supplier-return/supplier-return-st
 import { SupplierReturnWriterService } from './supplier-return/supplier-return-writer.service.js';
 import { SupplierReturnController } from './supplier-return/supplier-return.controller.js';
 import { SupplierReturnService } from './supplier-return/supplier-return.service.js';
+import { VehicleBillLineService } from '../vehicle-stock/bills/vehicle-bill-line.service.js';
+import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js';
 import { PurchaseReplenishmentController } from './replenishment/replenishment.controller.js';
 import { ReplenishmentService } from './replenishment/replenishment.service.js';
 
@@ -97,6 +99,8 @@ import { ReplenishmentService } from './replenishment/replenishment.service.js';
     PurchaseOrderListService,
     PurchaseOrderHistoryService,
     PurchaseInvoiceLifecycleService,
+    VehicleLedgerService,
+    VehicleBillLineService,
     PurchaseInvoiceDocumentService,
     PurchaseInvoicePaymentService,
     VendorCreditNoteService,

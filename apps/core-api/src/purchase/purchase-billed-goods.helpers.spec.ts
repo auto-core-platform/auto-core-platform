@@ -208,6 +208,7 @@ describe('billed goods (AUT-4594)', () => {
       lines: [
         {
           ...line('a', 10),
+          line_total: d(120),
           shortage_quantity: d(4),
           purchase_order_item: item(6, status === 'DRAFT' ? 0 : 10),
         },

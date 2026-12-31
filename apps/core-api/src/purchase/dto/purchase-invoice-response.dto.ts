@@ -4,6 +4,7 @@ import {
   PurchaseCostType,
   PurchaseShortageChoice,
   PurchaseTaxCode,
+  VehiclePurchaseTaxBasis,
 } from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
@@ -31,9 +32,35 @@ export class PurchaseInvoiceLinePurchaseOrderItemDto {
   purchase_order!: PurchaseInvoiceLinePurchaseOrderDto;
 }
 
-export class PurchaseInvoiceDifferenceDto {
+export class PurchaseInvoiceLineVehicleDto {
   @ApiProperty()
-  purchaseOrderItemId!: string;
+  id!: string;
+
+  @ApiProperty()
+  purchase_number!: string;
+
+  @ApiProperty()
+  make!: string;
+
+  @ApiProperty()
+  model!: string;
+}
+
+export class PurchaseInvoiceDifferenceDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The order line; null when the line names a car.',
+  })
+  purchaseOrderItemId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'AUT-4881: the car purchase whose price the line differs from, up or down; null for goods.',
+  })
+  vehiclePurchaseId!: string | null;
 
   @ApiProperty()
   description!: string;
@@ -64,6 +91,24 @@ export class PurchaseInvoiceLineResponseDto {
     nullable: true,
   })
   purchase_order_item?: PurchaseInvoiceLinePurchaseOrderItemDto | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  vehicle_purchase_id?: string | null;
+
+  @ApiProperty({
+    type: () => PurchaseInvoiceLineVehicleDto,
+    required: false,
+    nullable: true,
+    description: 'The received car this line bills (AUT-4881).',
+  })
+  vehicle_purchase?: PurchaseInvoiceLineVehicleDto | null;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'A higher price was accepted after the car was sold under the margin scheme: check the tax (AUT-4881).',
+  })
+  tax_check_required?: boolean;
 
   @ApiProperty()
   description!: string;
@@ -557,6 +602,34 @@ export class PurchaseInvoiceCursorPageResponseDto {
 
   @ApiProperty({ type: () => ListCursorPageMetaDto })
   meta!: ListCursorPageMetaDto;
+}
+
+export class LinkableVehiclePurchaseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  purchase_number!: string;
+
+  @ApiProperty({ example: 'VW Golf' })
+  vehicle!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  seller_invoice_number!: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    example: '29750.00',
+    description: 'Only for callers who may see vehicle costs.',
+  })
+  purchase_price?: string;
+
+  @ApiProperty({
+    enum: VehiclePurchaseTaxBasis,
+    nullable: true,
+  })
+  tax_basis!: VehiclePurchaseTaxBasis | null;
 }
 
 export class UnbilledReceiptDeliveryDto {

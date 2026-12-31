@@ -255,6 +255,7 @@
         "periodLocked": "The period is locked",
         "workshopCost": "Workshop costs were booked",
         "moved": "The car was moved",
+        "supplierBill": "Supplier bill is posted: cancel the bill first",
         "bankPaid": "{{bank}} got {{amount}} on {{date}}. Cancel that payment first."
       }
     },

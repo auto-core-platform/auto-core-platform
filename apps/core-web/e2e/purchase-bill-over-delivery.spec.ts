@@ -26,7 +26,7 @@ async function openDraft(page: Page) {
     }
     const differences =
       state.saved > 6
-        ? [{ purchaseOrderItemId: 'poi-1547', description: 'Ölfilter', shortageQuantity: String(state.saved - 6), priceExcess: '0.00', goodsCanFollow: true }]
+        ? [{ purchaseOrderItemId: 'poi-1547', vehiclePurchaseId: null, description: 'Ölfilter', shortageQuantity: String(state.saved - 6), priceExcess: '0.00', goodsCanFollow: true }]
         : []
     return route.fulfill(json({ ...bill, differences }))
   })

@@ -46,7 +46,11 @@ describe('PurchaseInvoiceLifecycleService', () => {
       },
     };
 
-    service = new PurchaseInvoiceLifecycleService(mockPrisma);
+    service = new PurchaseInvoiceLifecycleService(mockPrisma, {
+      lock: jest.fn(async () => []),
+      book: jest.fn(),
+      takeBack: jest.fn(),
+    } as any);
   });
 
   describe('post', () => {
