@@ -2448,6 +2448,8 @@
           "taxCaseExport": "Ausfuhr Drittland",
           "taxCaseThirdCountryService": "Leistung an Firma im Drittland"
         },
+        "specialTaxCases": "Besondere Steuerfälle",
+        "optional": "Optional",
         "missingNamed_one": "Erlöskonto bei {{count}} Gruppe",
         "missingNamed_other": "Erlöskonten bei {{count}} Gruppen",
         "open": "Zuordnung öffnen"

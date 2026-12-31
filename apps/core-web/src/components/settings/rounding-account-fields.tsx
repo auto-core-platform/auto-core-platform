@@ -4,14 +4,8 @@ import { Button } from '@/components/ui/button'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { focusIfLinked } from './focus-if-linked'
 import { NOVA_ACCOUNT_FIELD_ID, PASS_THROUGH_ACCOUNT_FIELD_ID, ROUNDING_ACCOUNT_FIELD_ID } from './rounding-account-anchor'
-
-/** A blocker link ends here: the form loads after the navigation, so focus on mount. */
-function focusIfLinked(node: HTMLInputElement | null) {
-  if (!node || window.location.hash !== `#${node.id}`) return
-  node.scrollIntoView?.({ block: 'center' })
-  node.focus()
-}
 
 /** Posting account and non-VAT Steuercode for document rounding (AUT-2898). */
 export function RoundingAccountFields({

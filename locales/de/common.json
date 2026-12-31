@@ -37,6 +37,9 @@
     "openInFull": "Öffnen",
     "moreActions": "Weitere Aktionen"
   },
+  "taxCaseAccount": {
+    "open": "Konto eintragen"
+  },
   "invoiceNumber": {
     "openSettings": "Nummernkreis öffnen"
   },

@@ -17,7 +17,9 @@
       "public": true,
       "params": [
         "lineNumber",
-        "taxRate"
+        "taxRate",
+        "taxCase",
+        "legalEntityId"
       ]
     },
     "ACP_RKSV_UNAVAILABLE": {

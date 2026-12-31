@@ -13,6 +13,7 @@ import { SettlementMutationError, type RecordSettlementInput } from '@/api/useIn
 import { readPaymentWarnings, type PaymentWarning } from '@/components/finance/payment-checks'
 import { getErrorMessage, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
+import { taxCaseAccountPath } from '@/lib/tax-case-account'
 import type { CheckoutSummary, IssueInvoice, IssuedInvoice } from './checkout-types'
 import { useManualCheckout } from './use-manual-checkout'
 import { useRegisterCheckout } from './use-register-checkout'
@@ -61,6 +62,8 @@ export function useCheckout({ siteId, summary, issuedInvoice, issueInvoice }: Pa
   const [amountToPay, setAmountToPay] = useState(issuedInvoice?.outstanding ?? summary.amountToPay)
   const [outcome, setOutcome] = useState<CheckoutOutcome | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Set with `error` when the tax case of the invoice has no revenue account. */
+  const [accountPath, setAccountPath] = useState<string | undefined>()
   const [busy, setBusy] = useState(false)
   const running = useRef(false)
   const external = summary.paymentWay === 'EXTERNAL_KASSE'
@@ -112,12 +115,14 @@ export function useCheckout({ siteId, summary, issuedInvoice, issueInvoice }: Pa
     running.current = true
     setBusy(true)
     setError(null)
+    setAccountPath(undefined)
     try {
       await step()
     } catch (failure) {
       const questions = input ? readPaymentWarnings(failure) : null
       if (input && questions) setAsked({ warnings: questions, input })
       else {
+        setAccountPath(taxCaseAccountPath(failure))
         setError(
           failure instanceof SettlementMutationError
             ? t(failure.i18nKey)
@@ -154,6 +159,7 @@ export function useCheckout({ siteId, summary, issuedInvoice, issueInvoice }: Pa
     amountToPay,
     outcome,
     error,
+    accountPath,
     busy,
     register,
     manual,

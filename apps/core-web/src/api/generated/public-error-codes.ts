@@ -2090,7 +2090,7 @@ export const PUBLIC_API_ERROR_CODES = [
 ] as const
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number]
 export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, readonly string[]>> = {
-  ACCOUNTING_MAPPING_INCOMPLETE: ["lineNumber","taxRate"],
+  ACCOUNTING_MAPPING_INCOMPLETE: ["lineNumber","taxRate","taxCase","legalEntityId"],
   ATTENDANCE_CANCEL_BREAKS_SEQUENCE: ["conflictingEventId","conflictingType","conflictingAt"],
   ATTENDANCE_EVENT_ALREADY_CORRECTED: ["replacementEventId"],
   ATTENDANCE_SEQUENCE_INVALID: ["conflictingEventId","conflictingType","conflictingAt"],

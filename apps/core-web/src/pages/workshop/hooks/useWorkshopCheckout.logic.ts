@@ -3,7 +3,7 @@ import { draftNotApprovedToast, estimateNotApprovedNumber } from '@/features/wor
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { extraWorkConflictOf, requestExtraWork, type ExtraWorkConflict } from '@/features/workshop/extra-work'
 import { RecallBillingCancelled } from '@/features/workshop/recall-billing'
-import { invoiceNumberTakenNotice, type InvoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
+import { invoiceSettingsNotice, type InvoiceSettingsNotice } from '@/lib/invoice-settings-notice'
 import { toast } from 'sonner'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { formatInvoiceNumber } from '@/lib/format'
@@ -354,8 +354,8 @@ export async function executeIssueInvoiceWithDiscounts(params: {
   override?: IssueOverride
   /** Receives the missing customer fields of a 422 customer-incomplete answer, instead of the generic toast. */
   onCustomerIncomplete?: (fields: MissingCustomerField[]) => void
-  /** Receives a taken invoice number, which the dialog shows with the way to the settings. */
-  onNumberTaken?: (notice: InvoiceNumberTakenNotice) => void
+  /** Receives a refusal that is fixed in the settings; the dialog shows it with the way there. */
+  onSettingsNotice?: (notice: InvoiceSettingsNotice) => void
   /** Called instead of the error toast while extra work is declined or unconfirmed (AUT-3871). */
   onExtraWork?: (conflict: ExtraWorkConflict) => void
 }): Promise<boolean> {
@@ -368,7 +368,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     issueInvoice,
     override,
     onCustomerIncomplete,
-    onNumberTaken,
+    onSettingsNotice,
     onExtraWork,
   } = params
 
@@ -402,9 +402,9 @@ export async function executeIssueInvoiceWithDiscounts(params: {
       onExtraWork(extraWork)
       return false
     }
-    const numberTaken = invoiceNumberTakenNotice(error)
-    if (numberTaken && onNumberTaken) {
-      onNumberTaken(numberTaken)
+    const settingsNotice = invoiceSettingsNotice(error)
+    if (settingsNotice && onSettingsNotice) {
+      onSettingsNotice(settingsNotice)
       return false
     }
     toast.error(

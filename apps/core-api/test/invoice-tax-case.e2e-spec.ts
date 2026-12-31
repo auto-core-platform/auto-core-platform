@@ -642,6 +642,51 @@ describe('Invoice tax case (e2e)', () => {
     await finalize(id).expect(200);
   });
 
+  it('names the tax case without an account and issues the invoice once its row is filled (AUT-4866)', async () => {
+    const profileUrl = `/api/legal-entities/${entityId}/accounting-profile`;
+    const loadProfile = async () =>
+      (
+        await request(http())
+          .get(profileUrl)
+          .set('Authorization', auth())
+          .expect(200)
+      ).body as {
+        version: number;
+        mapping_rules: { sourceCategoryKey: string }[];
+        optional_source_categories: { key: string }[];
+        mapping_readiness: { unmapped_categories: string[] };
+      };
+    const saveRules = async (rules: { sourceCategoryKey: string }[]) => {
+      const { version } = await loadProfile();
+      await request(http())
+        .patch(profileUrl)
+        .set('Authorization', auth())
+        .send({ expectedVersion: version, mappingRules: rules })
+        .expect(200);
+    };
+    const rowKey = taxCaseSourceCategoryKey('IC_SUPPLY');
+    const all = (await loadProfile()).mapping_rules;
+
+    await saveRules(all.filter((rule) => rule.sourceCategoryKey !== rowKey));
+    const emptied = await loadProfile();
+    expect(emptied.optional_source_categories.map((row) => row.key)).toContain(
+      rowKey,
+    );
+    expect(emptied.mapping_readiness.unmapped_categories).not.toContain(rowKey);
+
+    const id = await draftInvoice(customers.euCompany);
+    await setTaxCase(id, confirmed('IC_SUPPLY')).expect(200);
+    const refused = await finalize(id).expect(422);
+    expect(refused.body).toMatchObject({
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      taxCase: 'IC_SUPPLY',
+      legalEntityId: entityId,
+    });
+
+    await saveRules(all);
+    await finalize(id).expect(200);
+  });
+
   it('denies the recapitulative statement and tax case changes to a technician', async () => {
     const technician = await createMemberBearer(
       prisma,

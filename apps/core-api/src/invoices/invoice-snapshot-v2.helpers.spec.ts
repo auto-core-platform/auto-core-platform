@@ -939,6 +939,58 @@ describe('invoice-snapshot-v2.helpers', () => {
         taxRate: '0.00',
       });
     });
+
+    describe('AUT-4866: a line of a tax-free invoice has no account', () => {
+      const refusalFor = async (
+        taxCase: string,
+        defaultDebtorAccount: string | null,
+      ): Promise<unknown> => {
+        const tx = {
+          catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
+        } as unknown as Prisma.TransactionClient;
+        const invoice = {
+          tax_mode: InvoiceTaxMode.STANDARD,
+          tax_case: taxCase,
+          workshop_order_id: null,
+          items: [{ id: 'line-1', tax_rate: new Prisma.Decimal(0) }],
+        };
+        const profile = {
+          mapping_rules: [],
+          default_debtor_account: defaultDebtorAccount,
+        };
+        const error: unknown = await resolveInvoiceLineAllocations(
+          tx,
+          'tenant-1',
+          invoice as never,
+          { id: 'le-1', country_iso: 'DE' } as never,
+          profile as never,
+        ).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        return (error as UnprocessableEntityException).getResponse();
+      };
+
+      it('names the tax case and the legal entity whose profile lacks the row', async () => {
+        expect(await refusalFor('REVERSE_CHARGE', '1400')).toMatchObject({
+          code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+          taxCase: 'REVERSE_CHARGE',
+          legalEntityId: 'le-1',
+        });
+      });
+
+      it('names no tax case when the debtor account is what is missing', async () => {
+        expect(await refusalFor('REVERSE_CHARGE', null)).not.toHaveProperty(
+          'taxCase',
+        );
+      });
+
+      it('names no tax case for a domestic invoice', async () => {
+        expect(await refusalFor('DOMESTIC', '1400')).not.toHaveProperty(
+          'taxCase',
+        );
+      });
+    });
   });
 
   describe('resolveLineAllocation revenue accounts (AUT-2595)', () => {

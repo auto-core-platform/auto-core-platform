@@ -37,6 +37,9 @@
     "openInFull": "Open",
     "moreActions": "More actions"
   },
+  "taxCaseAccount": {
+    "open": "Add account"
+  },
   "invoiceNumber": {
     "openSettings": "Open number series"
   },

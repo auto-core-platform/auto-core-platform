@@ -7,6 +7,7 @@ import { useFinalizeVehicleSale, type ConfirmedVehicleSale } from '@/api/vehicle
 import type { VehicleSaleTradeInHandle } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { getErrorMessage } from '@/lib/error-utils'
 import { invoiceNumberTakenNotice } from '@/lib/invoice-number-taken'
+import { taxCaseAccountPath } from '@/lib/tax-case-account'
 import { shorteningSaveErrorMessage } from '@/lib/vehicle-sale-warranty'
 import type { VehicleSaleDraft } from './useVehicleSaleAutosave'
 import { tradeInPurchasePath } from './trade-in-intake'
@@ -32,17 +33,17 @@ export function useVehicleSaleInvoicing() {
   const [isFinalizing, setIsFinalizing] = useState(false)
   const finalizingRef = useRef(false)
 
-  /** A taken invoice number gets an action that opens the number series (AUT-3468). */
+  /** A taken invoice number opens the number series (AUT-3468), a tax case without account its row (AUT-4866). */
   const showFinalizeError = (error: unknown) => {
     const message = getErrorMessage(error, t('sale.finalizeFailed'))
-    const numberTaken = invoiceNumberTakenNotice(error)
-    if (!numberTaken) {
+    const numberPath = invoiceNumberTakenNotice(error)?.settingsPath
+    const path = numberPath ?? taxCaseAccountPath(error)
+    if (!path) {
       toast.error(message)
       return
     }
-    toast.error(message, {
-      action: { label: t('common:invoiceNumber.openSettings'), onClick: () => navigate(numberTaken.settingsPath) },
-    })
+    const label = numberPath ? t('common:invoiceNumber.openSettings') : t('common:taxCaseAccount.open')
+    toast.error(message, { action: { label, onClick: () => navigate(path) } })
   }
 
   /** A traded-in car still to be booked in gets the action on the success message (AUT-3586). */

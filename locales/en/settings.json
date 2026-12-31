@@ -2448,6 +2448,8 @@
           "taxCaseExport": "Export to third country",
           "taxCaseThirdCountryService": "Service to third-country business"
         },
+        "specialTaxCases": "Special tax cases",
+        "optional": "Optional",
         "missingNamed_one": "Revenue account for {{count}} group",
         "missingNamed_other": "Revenue accounts for {{count}} groups",
         "open": "Open mapping"
