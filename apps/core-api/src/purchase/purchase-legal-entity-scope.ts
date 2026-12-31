@@ -66,3 +66,22 @@ export function assertAuthorizedLegalEntity(
     throw new NotFoundException(message);
   }
 }
+
+/** 404 for a bill outside the caller's companies; without a list (internal callers) nothing is checked. */
+export async function assertBillInScope(
+  tx: Pick<Prisma.TransactionClient, 'purchaseInvoice'>,
+  tenantId: string,
+  invoiceId: string,
+  authorizedLegalEntityIds?: readonly string[],
+): Promise<void> {
+  if (!authorizedLegalEntityIds) return;
+  const bill = await tx.purchaseInvoice.findFirst({
+    where: {
+      id: invoiceId,
+      tenant_id: tenantId,
+      ...purchaseLegalEntityWhere(authorizedLegalEntityIds),
+    },
+    select: { id: true },
+  });
+  if (!bill) throw new NotFoundException('Invoice not found');
+}

@@ -31,7 +31,7 @@ export class CashActorService {
       this.tenantContext.getAuthenticatedUser(),
     );
     const listed = register.users.map((entry) => entry.user_id);
-    if (!this.mayWorkAtRegister(user.id, listed, access)) {
+    if (!this.mayWorkAtRegister(user.id, listed)) {
       throw new ForbiddenException({
         code: CASH_REGISTER_ERROR_CODES.USER_NOT_LISTED,
         message: 'You are not a user of this register.',
@@ -48,27 +48,9 @@ export class CashActorService {
     };
   }
 
-  /**
-   * Shared register access check (S12): listed users may work at the register; when the list
-   * is empty, `SALES` callers must additionally hold `invoice.settlement.record`.
-   */
-  mayWorkAtRegister(
-    userId: string,
-    listedUserIds: readonly string[],
-    access:
-      | { role?: string | null; permissions: ReadonlySet<string> }
-      | null
-      | undefined,
-  ): boolean {
-    if (listedUserIds.length > 0) {
-      return listedUserIds.includes(userId);
-    }
-    const role =
-      access?.role ?? this.tenantContext.getAuthenticatedUser()?.role;
-    if (role === 'SALES') {
-      return access?.permissions.has('invoice.settlement.record') ?? false;
-    }
-    return true;
+  /** Shared register access check: an empty list admits everybody of the site with the right role. */
+  mayWorkAtRegister(userId: string, listedUserIds: readonly string[]): boolean {
+    return listedUserIds.length === 0 || listedUserIds.includes(userId);
   }
 
   async resolveAccess() {

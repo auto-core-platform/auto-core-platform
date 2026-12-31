@@ -41,6 +41,7 @@
     "AGENT_PROPOSAL_VEHICLE_EXISTS": "Das Fahrzeug existiert bereits.",
     "AIR_CONDITIONING": "Klimaanlage.",
     "ALLOY_WHEELS": "Leichtmetallfelgen.",
+    "ALL_SITES_ACCESS_REQUIRED": "Dafür brauchen Sie Zugriff auf alle aktiven Standorte des Betriebs.",
     "ALREADY_IMPORTED": "Gespeicherte Ansichten wurden bereits übernommen.",
     "ALTTEIL_VAT_NOT_APPLICABLE": "Umsatzsteuer auf das Altteil gibt es nur in Deutschland.",
     "ANNAHME_CHECK": "Annahme-Check.",

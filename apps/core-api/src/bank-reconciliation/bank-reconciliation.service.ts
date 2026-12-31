@@ -733,8 +733,13 @@ export class BankReconciliationService {
       query.q,
     );
     const baseWhere = {
-      ...bankListWhere(tenantId, query, statusWhere, remainders),
-      AND: [{ legal_entity_id: { in: access.legalEntityIds } }],
+      ...bankListWhere(
+        tenantId,
+        query,
+        statusWhere,
+        remainders,
+        access.legalEntityIds,
+      ),
       ...matchWhere,
       ...directionWhere(query.direction),
     };
@@ -782,10 +787,14 @@ export class BankReconciliationService {
       tenantId,
       query.q,
     );
-    const listWhere = (statusWhere: Record<string, unknown>) => ({
-      ...bankListWhere(tenantId, query, statusWhere, remainders),
-      AND: [{ legal_entity_id: { in: access.legalEntityIds } }],
-    });
+    const listWhere = (statusWhere: Record<string, unknown>) =>
+      bankListWhere(
+        tenantId,
+        query,
+        statusWhere,
+        remainders,
+        access.legalEntityIds,
+      );
     const openStatus = bankStatusWhere(
       { status: BankTransactionStatus.UNMATCHED },
       true,

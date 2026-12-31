@@ -61,49 +61,49 @@ export class CloudTasksWorkerGuard implements CanActivate {
   }
 
   private async verifyOidcToken(request: Request): Promise<void> {
-    const invokerEmail = process.env.CLOUD_TASKS_INVOKER_SA?.trim();
-    const targetBaseUrl =
-      process.env.CLOUD_TASKS_NOTIFICATION_TARGET_BASE_URL?.trim() ||
-      process.env.CLOUD_TASKS_TARGET_BASE_URL?.trim() ||
-      '';
-    const audience =
-      process.env.CLOUD_TASKS_OIDC_AUDIENCE?.trim() ||
-      (targetBaseUrl ? resolveCloudTasksOidcAudience(targetBaseUrl) : '');
-    if (!invokerEmail || !audience) {
-      throw new InternalServerErrorException();
-    }
-
-    const rawAuth = request.headers.authorization;
-    const authHeader =
-      typeof rawAuth === 'string'
-        ? rawAuth
-        : Array.isArray(rawAuth) && typeof rawAuth[0] === 'string'
-          ? rawAuth[0]
-          : undefined;
-    const token = readBearerTokenFromAuthorizationHeader(authHeader);
+    const { invokerEmail, audience } = this.expectedOidcIdentity();
+    const token = readBearerTokenFromAuthorizationHeader(
+      request.headers.authorization,
+    );
     if (!token) {
       throw new UnauthorizedException('Unauthorized');
     }
 
+    const payload = await this.readOidcPayload(token, audience, request);
+    if (payload?.email !== invokerEmail || payload.email_verified !== true) {
+      this.logger.warn(
+        `Rejected Cloud Tasks OIDC token for route: ${request.originalUrl}`,
+      );
+      throw new ForbiddenException();
+    }
+  }
+
+  private expectedOidcIdentity(): { invokerEmail: string; audience: string } {
+    const invokerEmail = process.env.CLOUD_TASKS_INVOKER_SA?.trim();
+    const audience =
+      process.env.CLOUD_TASKS_OIDC_AUDIENCE?.trim() || this.targetAudience();
+    if (!invokerEmail || !audience) {
+      throw new InternalServerErrorException();
+    }
+    return { invokerEmail, audience };
+  }
+
+  private targetAudience(): string {
+    const targetBaseUrl =
+      process.env.CLOUD_TASKS_NOTIFICATION_TARGET_BASE_URL?.trim() ||
+      process.env.CLOUD_TASKS_TARGET_BASE_URL?.trim();
+    return targetBaseUrl ? resolveCloudTasksOidcAudience(targetBaseUrl) : '';
+  }
+
+  private async readOidcPayload(
+    idToken: string,
+    audience: string,
+    request: Request,
+  ) {
     try {
-      const ticket = await this.oidcClient.verifyIdToken({
-        idToken: token,
-        audience,
-      });
-      const payload = ticket.getPayload();
-      if (payload?.email !== invokerEmail || payload.email_verified !== true) {
-        this.logger.warn(
-          `Rejected Cloud Tasks OIDC token for route: ${request.originalUrl}`,
-        );
-        throw new ForbiddenException();
-      }
+      const ticket = await this.oidcClient.verifyIdToken({ idToken, audience });
+      return ticket.getPayload();
     } catch (error) {
-      if (
-        error instanceof UnauthorizedException ||
-        error instanceof ForbiddenException
-      ) {
-        throw error;
-      }
       this.logger.warn(
         `Invalid Cloud Tasks OIDC token for route: ${request.originalUrl}`,
       );

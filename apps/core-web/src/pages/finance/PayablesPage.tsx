@@ -45,11 +45,12 @@ function withColumnFilter(previous: ColumnFiltersState, id: string, value: strin
 export default function PayablesPage() {
   const { t } = useTranslation('finance')
   const access = useAccess()
+  const { search } = useLocation()
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
   const canReadVehiclePayables = can(access, 'vehicle_purchase.payable.read')
-  const vehicle = canReadVehiclePayables && new URLSearchParams(useLocation().search).get('type') === 'vehicle'
+  const vehicle = canReadVehiclePayables && new URLSearchParams(search).get('type') === 'vehicle'
   return (
     <>
       <div className={PAGE_HEADER_ROW}>

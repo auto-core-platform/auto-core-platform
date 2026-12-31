@@ -132,6 +132,10 @@
       "public": false,
       "params": []
     },
+    "ALL_SITES_ACCESS_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "ALREADY_IMPORTED": {
       "public": true,
       "params": []

@@ -473,6 +473,15 @@ export class CashMovementService {
     };
   }
 
+  /** Supervisors read every voucher of the site, others only those of a register they may work at. */
+  private async assertMayReadVoucher(siteId: string, registerId: string) {
+    const access = await this.actors.resolveAccess();
+    const isSupervisor =
+      access?.permissions.has('cash_register.safe.manage') ||
+      access?.permissions.has('cash_register.approval.confirm');
+    if (!isSupervisor) await this.actors.atRegister(siteId, registerId);
+  }
+
   async voucher(siteId: string, movementId: string) {
     const { tenantId } = await this.sites.loadSite(siteId);
     const movement = await this.prisma.cashMovement.findFirst({
@@ -487,13 +496,7 @@ export class CashMovementService {
     if (!movement?.voucher_key) {
       throw new NotFoundException('Voucher not found');
     }
-    const access = await this.actors.resolveAccess();
-    const isSupervisor =
-      (access?.permissions.has('cash_register.safe.manage') ?? false) ||
-      (access?.permissions.has('cash_register.approval.confirm') ?? false);
-    if (!isSupervisor) {
-      await this.actors.atRegister(siteId, movement.register_id);
-    }
+    await this.assertMayReadVoucher(siteId, movement.register_id);
     const object = await this.storage.getPdfStream({
       key: movement.voucher_key,
     });

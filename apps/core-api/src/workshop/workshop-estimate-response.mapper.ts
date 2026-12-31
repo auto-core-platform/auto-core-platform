@@ -1,6 +1,5 @@
 import type { Prisma } from '@prisma/client';
 import {
-  PERSON_NAME_USER_SELECT,
   personName,
   personNameUserSelect,
 } from '../common/format/person-name.js';
@@ -85,59 +84,6 @@ export function workshopEstimateVersionSummarySelect(tenantId: string) {
     },
   } satisfies Prisma.WorkshopEstimateVersionSelect;
 }
-
-/** @deprecated Prefer `workshopEstimateApprovalSelect(tenantId)` so nested employee reads are filtered by tenant. */
-export const WORKSHOP_ESTIMATE_APPROVAL_SELECT = {
-  id: true,
-  channel: true,
-  decision: true,
-  decided_at: true,
-  amount_quoted_gross: true,
-  customer_reaction: true,
-  note: true,
-  recorded_by_user_id: true,
-  decline_reason: true,
-  decline_comment: true,
-  recorded_by_user: { select: PERSON_NAME_USER_SELECT },
-  typed_full_name: true,
-  createdAt: true,
-  tenant_id: true,
-  without_send: true,
-  revoked_at: true,
-  revoke_reason: true,
-  revoked_by_customer: true,
-  revoked_by_user: { select: { firstName: true, lastName: true } },
-} satisfies Prisma.WorkshopEstimateApprovalSelect;
-
-/** @deprecated Prefer `workshopEstimateVersionSummarySelect(tenantId)` so nested employee reads are filtered by tenant. */
-export const WORKSHOP_ESTIMATE_VERSION_SUMMARY_SELECT = {
-  id: true,
-  version: true,
-  status: true,
-  sent_at: true,
-  sent_channel: true,
-  valid_from: true,
-  valid_until: true,
-  total_net: true,
-  total_tax: true,
-  total_gross: true,
-  declined_task_ids: true,
-  approved_total_gross: true,
-  snapshot_sha256: true,
-  legal_text_version: true,
-  retain_until: true,
-  legal_hold: true,
-  pdf_generated_at: true,
-  pdf_generation_error: true,
-  approvals: {
-    select: WORKSHOP_ESTIMATE_APPROVAL_SELECT,
-    orderBy: { decided_at: 'desc' },
-  },
-  customer_questions: {
-    select: { id: true, text: true, created_at: true },
-    orderBy: { created_at: 'asc' },
-  },
-} satisfies Prisma.WorkshopEstimateVersionSelect;
 
 export type WorkshopEstimateApprovalRow =
   Prisma.WorkshopEstimateApprovalGetPayload<{

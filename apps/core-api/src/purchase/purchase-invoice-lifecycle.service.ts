@@ -45,7 +45,10 @@ import {
   lockBillLockDate,
 } from './purchase-invoice-period.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
-import { purchaseLegalEntityWhere } from './purchase-legal-entity-scope.js';
+import {
+  assertBillInScope,
+  purchaseLegalEntityWhere,
+} from './purchase-legal-entity-scope.js';
 
 export const PURCHASE_INVOICE_CANCEL_ERROR_CODES = {
   NOT_CANCELLABLE: 'PURCHASE_INVOICE_NOT_CANCELLABLE',
@@ -659,17 +662,13 @@ export class PurchaseInvoiceLifecycleService {
     expectedRevision?: number,
     authorizedLegalEntityIds?: readonly string[],
   ): Promise<{ success: boolean; draft_revision: number }> {
-    const legalEntityScope = authorizedLegalEntityIds
-      ? purchaseLegalEntityWhere(authorizedLegalEntityIds)
-      : {};
     return this.prisma.$transaction(async (tx) => {
-      if (authorizedLegalEntityIds) {
-        const invoice = await tx.purchaseInvoice.findFirst({
-          where: { id: invoiceId, tenant_id: tenantId, ...legalEntityScope },
-          select: { id: true },
-        });
-        if (!invoice) throw new NotFoundException('Invoice not found');
-      }
+      await assertBillInScope(
+        tx,
+        tenantId,
+        invoiceId,
+        authorizedLegalEntityIds,
+      );
       // 1. Only a DRAFT at the revision the caller loaded (AUT-3259)
       if (
         !(await claimDraftRevision(tx, tenantId, invoiceId, expectedRevision))

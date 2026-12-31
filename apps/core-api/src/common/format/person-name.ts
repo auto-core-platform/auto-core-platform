@@ -11,14 +11,6 @@ export function personNameUserSelect(tenantId: string) {
   } as const;
 }
 
-/** @deprecated Prefer `personNameUserSelect(tenantId)` so nested employee reads are filtered by tenant. */
-export const PERSON_NAME_USER_SELECT = {
-  firstName: true,
-  lastName: true,
-  email: true,
-  employees: { select: { name: true, tenant_id: true } },
-} as const;
-
 type PersonNameUser = {
   firstName: string | null;
   lastName: string | null;

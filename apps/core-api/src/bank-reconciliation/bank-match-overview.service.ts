@@ -111,8 +111,13 @@ export class BankMatchOverviewService {
     const shown = await this.openPayments(
       tenantId,
       {
-        ...bankListWhere(tenantId, query, open, remainders),
-        AND: [{ legal_entity_id: { in: access.legalEntityIds } }],
+        ...bankListWhere(
+          tenantId,
+          query,
+          open,
+          remainders,
+          access.legalEntityIds,
+        ),
       },
       MAX_ASSESSED,
     );

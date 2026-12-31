@@ -247,10 +247,7 @@ export class CashBookService {
 
   /** Registers in use that this person may work at. */
   private async mine(tenantId: string, siteId: string) {
-    const [userId, access] = await Promise.all([
-      this.actors.currentUserId(tenantId),
-      this.actors.resolveAccess(),
-    ]);
+    const userId = await this.actors.currentUserId(tenantId);
     const registers = await this.prisma.cashRegister.findMany({
       where: {
         tenant_id: tenantId,
@@ -271,7 +268,6 @@ export class CashBookService {
         this.actors.mayWorkAtRegister(
           userId,
           register.users.map((entry) => entry.user_id),
-          access,
         ),
     );
   }

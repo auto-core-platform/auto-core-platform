@@ -1429,6 +1429,33 @@ function assertAllowedUserRelationMutation(
   }
 }
 
+function assertAllowedGlobalTarget(
+  modelName: string,
+  key: string,
+  targetModel: string,
+  value: unknown,
+): void {
+  if (targetModel === 'Tenant' || targetModel === 'PlatformAdmin') {
+    throwNestedRelationWriteError(modelName, key, targetModel);
+  }
+  if (targetModel === 'User' && isObjectRecord(value)) {
+    assertAllowedUserRelationMutation(modelName, key, value);
+  }
+}
+
+/** Primitive values and scalar fields (also JSON ones) hold no nested relation write. */
+function isPlainFieldValue(
+  modelName: string,
+  key: string,
+  value: unknown,
+): boolean {
+  return (
+    !value ||
+    typeof value !== 'object' ||
+    MODEL_SCALARS_MAP.get(modelName)?.has(key) === true
+  );
+}
+
 async function checkNestedWriteEntry(
   modelName: string,
   key: string,
@@ -1436,11 +1463,7 @@ async function checkNestedWriteEntry(
   tenantId: string,
   contextClient?: unknown,
 ): Promise<void> {
-  if (!value || typeof value !== 'object') {
-    return;
-  }
-
-  if (MODEL_SCALARS_MAP.get(modelName)?.has(key)) {
+  if (isPlainFieldValue(modelName, key, value)) {
     return;
   }
 
@@ -1471,16 +1494,10 @@ async function checkNestedWriteEntry(
     return;
   }
 
-  const resolvedTarget = targetModel;
-  if (resolvedTarget && GLOBAL_MODELS.has(resolvedTarget)) {
-    if (resolvedTarget === 'Tenant' || resolvedTarget === 'PlatformAdmin') {
-      throwNestedRelationWriteError(modelName, key, resolvedTarget);
-    }
-    if (resolvedTarget === 'User' && isObjectRecord(value)) {
-      assertAllowedUserRelationMutation(modelName, key, value);
-    }
+  if (targetModel && GLOBAL_MODELS.has(targetModel)) {
+    assertAllowedGlobalTarget(modelName, key, targetModel, value);
     await checkGlobalRelationMutations(
-      resolvedTarget,
+      targetModel,
       value as Record<string, unknown>,
       tenantId,
       contextClient,
@@ -1488,7 +1505,7 @@ async function checkNestedWriteEntry(
     return;
   }
 
-  throwNestedRelationWriteError(modelName, key, resolvedTarget);
+  throwNestedRelationWriteError(modelName, key, targetModel);
 }
 
 async function assertNoTenantScopedNestedWrites(
@@ -1563,18 +1580,21 @@ function assertNoTenantIdInUpdateData(
       `[TenantIsolation] Modifying tenant relation in ${operation} data on model '${model}' is not permitted.`,
     );
   }
+  assertNoPlatformRelationInUpdateData(model, operation, data);
+}
+
+function assertNoPlatformRelationInUpdateData(
+  model: string,
+  operation: string,
+  data: object,
+): void {
   const modelRelations = MODEL_RELATIONS_MAP.get(model);
-  if (modelRelations) {
-    for (const key of Object.keys(data)) {
-      const meta = modelRelations.get(key);
-      if (
-        meta &&
-        (meta.targetModel === 'Tenant' || meta.targetModel === 'PlatformAdmin')
-      ) {
-        throw new Error(
-          `[TenantIsolation] Modifying '${meta.targetModel}' relation '${model}.${key}' in ${operation} data is not permitted.`,
-        );
-      }
+  for (const key of Object.keys(data)) {
+    const target = modelRelations?.get(key)?.targetModel;
+    if (target === 'Tenant' || target === 'PlatformAdmin') {
+      throw new Error(
+        `[TenantIsolation] Modifying '${target}' relation '${model}.${key}' in ${operation} data is not permitted.`,
+      );
     }
   }
 }
@@ -1624,18 +1644,12 @@ function isCompoundTenantUniqueSelector(
   key: string,
   value: unknown,
 ): value is Record<string, unknown> {
-  if (
-    LOGICAL_WHERE_KEYS.has(key) ||
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value)
-  ) {
+  if (LOGICAL_WHERE_KEYS.has(key) || !isObjectRecord(value)) {
     return false;
   }
 
-  const record = value as Record<string, unknown>;
-  const fieldNames = Object.keys(record);
-  if (fieldNames.length < 2 || !Object.hasOwn(record, 'tenant_id')) {
+  const fieldNames = Object.keys(value);
+  if (fieldNames.length < 2 || !Object.hasOwn(value, 'tenant_id')) {
     return false;
   }
 
@@ -1644,9 +1658,18 @@ function isCompoundTenantUniqueSelector(
     return allowedSelectors.has(key);
   }
 
-  // Prisma 7 runtime DMMF strips uniqueIndexes/uniqueFields/primaryKey; fall back
-  // to strict structural verification: never a logical operator, relation, or scalar
-  // field, and every member key must be a scalar field of this model.
+  return looksLikeCompoundSelector(model, key, fieldNames);
+}
+
+/**
+ * Prisma 7 runtime DMMF strips uniqueIndexes/uniqueFields/primaryKey; fall back to strict structural
+ * verification: never a relation or scalar field, and every member key must be a scalar field of this model.
+ */
+function looksLikeCompoundSelector(
+  model: string,
+  key: string,
+  fieldNames: readonly string[],
+): boolean {
   const modelRelations = MODEL_RELATIONS_MAP.get(model);
   const modelScalars = MODEL_SCALARS_MAP.get(model);
   if (modelRelations?.has(key) || modelScalars?.has(key)) {
@@ -1791,11 +1814,12 @@ async function executeUpdateOrDelete(
     );
   }
 
-  const { scopedWhere, compoundUniqueInjected } = injectTenantIntoWhere(
-    model,
-    args.where as Record<string, unknown> | undefined,
-    tenantId,
-  );
+  const { scopedWhere, topLevelTenantInjected, compoundUniqueInjected } =
+    injectTenantIntoWhere(
+      model,
+      args.where as Record<string, unknown> | undefined,
+      tenantId,
+    );
 
   if (Object.keys(scopedWhere).length === 0) {
     throw new Error(
@@ -1803,7 +1827,8 @@ async function executeUpdateOrDelete(
     );
   }
 
-  if (compoundUniqueInjected) {
+  // The caller named the tenant (forced to the active one above) and handles P2025 itself.
+  if (topLevelTenantInjected || compoundUniqueInjected) {
     args.where = scopedWhere;
     return query(args);
   }
@@ -2030,40 +2055,37 @@ function scopeSelectionRecord(
     if (!meta) {
       continue;
     }
-    const isScopedList = isTenantScopedListRelation(modelName, key, meta);
-    if (relValue === true) {
-      if (isScopedList) {
-        scoped[key] = { where: { tenant_id: tenantId } };
-      }
-      continue;
-    }
-    if (!isObjectRecord(relValue)) {
-      continue;
-    }
-    const nextRel: Record<string, unknown> = { ...relValue };
-    if (isScopedList) {
-      nextRel.where = {
-        ...normalizeRecord(nextRel.where),
-        tenant_id: tenantId,
-      };
-    }
-    if (Object.hasOwn(nextRel, 'include')) {
-      nextRel.include = scopeSelectionRecord(
-        meta.targetModel,
-        nextRel.include,
-        tenantId,
-      );
-    }
-    if (Object.hasOwn(nextRel, 'select')) {
-      nextRel.select = scopeSelectionRecord(
-        meta.targetModel,
-        nextRel.select,
-        tenantId,
-      );
-    }
-    scoped[key] = nextRel;
+    scoped[key] = scopeRelationSelection(
+      meta.targetModel,
+      relValue,
+      tenantId,
+      isTenantScopedListRelation(modelName, key, meta),
+    );
   }
   return scoped;
+}
+
+function scopeRelationSelection(
+  targetModel: string,
+  relValue: unknown,
+  tenantId: string,
+  isScopedList: boolean,
+): unknown {
+  if (relValue === true) {
+    return isScopedList ? { where: { tenant_id: tenantId } } : relValue;
+  }
+  if (!isObjectRecord(relValue)) {
+    return relValue;
+  }
+  const nextRel: Record<string, unknown> = { ...relValue };
+  if (isScopedList) {
+    nextRel.where = {
+      ...normalizeRecord(nextRel.where),
+      tenant_id: tenantId,
+    };
+  }
+  scopeNestedReads(targetModel, nextRel, tenantId);
+  return nextRel;
 }
 
 function scopeNestedReads(

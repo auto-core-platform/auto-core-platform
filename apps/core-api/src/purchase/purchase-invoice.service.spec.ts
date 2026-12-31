@@ -200,6 +200,10 @@ describe('PurchaseInvoiceService', () => {
         },
       ]);
 
+      mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+        legal_entity_id: 'le-1',
+      });
+
       const [row] = await service.getUnbilledReceipts('vendor-1', 'inv-1');
 
       expect(row).toMatchObject({

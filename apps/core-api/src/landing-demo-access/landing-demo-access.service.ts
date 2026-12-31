@@ -183,20 +183,7 @@ export class LandingDemoAccessService implements OnModuleInit {
       return { ok: true };
     }
 
-    if (!this.config.enabled) {
-      throw new ServiceUnavailableException(
-        'Demo self-service is not enabled in this environment.',
-      );
-    }
-
-    if (
-      process.env.NODE_ENV === 'production' &&
-      (!this.config.turnstileEnabled || !this.config.turnstileSecret?.trim())
-    ) {
-      throw new ServiceUnavailableException(
-        'Demo self-service captcha is not configured in production.',
-      );
-    }
+    this.assertAvailable();
 
     const captchaOk = await this.turnstile.verify(this.config, {
       token: body.turnstileToken,
@@ -228,23 +215,7 @@ export class LandingDemoAccessService implements OnModuleInit {
 
     const now = new Date();
     const normalizedEmail = normalizeDemoEmail(body.email);
-    const name = body.name.trim();
-    const betrieb = body.betrieb.trim();
-    if (!name || !betrieb) {
-      throw new UnprocessableEntityException({
-        code: 'LANDING_DEMO_INVALID_REQUEST',
-        message: 'Name und Betrieb sind erforderlich.',
-      });
-    }
-    if (
-      !isLandingDemoSingleLineText(name) ||
-      !isLandingDemoSingleLineText(betrieb)
-    ) {
-      throw new UnprocessableEntityException({
-        code: 'LANDING_DEMO_INVALID_REQUEST',
-        message: 'Name und Betrieb dürfen keine Zeilenumbrüche enthalten.',
-      });
-    }
+    const { name, betrieb } = this.requireContactNames(body);
 
     const startedAt = Date.now();
     try {
@@ -268,6 +239,47 @@ export class LandingDemoAccessService implements OnModuleInit {
         );
       }
     }
+  }
+
+  /** Fails closed: production needs a configured captcha. */
+  private assertAvailable(): void {
+    if (!this.config.enabled) {
+      throw new ServiceUnavailableException(
+        'Demo self-service is not enabled in this environment.',
+      );
+    }
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (!this.config.turnstileEnabled || !this.config.turnstileSecret?.trim())
+    ) {
+      throw new ServiceUnavailableException(
+        'Demo self-service captcha is not configured in production.',
+      );
+    }
+  }
+
+  private requireContactNames(body: LandingDemoAccessRequestDto): {
+    name: string;
+    betrieb: string;
+  } {
+    const name = body.name.trim();
+    const betrieb = body.betrieb.trim();
+    if (!name || !betrieb) {
+      throw new UnprocessableEntityException({
+        code: 'LANDING_DEMO_INVALID_REQUEST',
+        message: 'Name und Betrieb sind erforderlich.',
+      });
+    }
+    if (
+      !isLandingDemoSingleLineText(name) ||
+      !isLandingDemoSingleLineText(betrieb)
+    ) {
+      throw new UnprocessableEntityException({
+        code: 'LANDING_DEMO_INVALID_REQUEST',
+        message: 'Name und Betrieb dürfen keine Zeilenumbrüche enthalten.',
+      });
+    }
+    return { name, betrieb };
   }
 
   private async runProvisioningWithUniformResult(input: {
