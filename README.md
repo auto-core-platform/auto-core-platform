@@ -408,6 +408,12 @@ Cloud Build service account used by trigger (currently `cbuild-deployer@auto-cor
 |---------|-------------|
 | `npm install` | Install all workspace dependencies (`apps/core-api` and `apps/core-web`) |
 | `npm run lint` | Lint both apps |
+| `npm run verify:changed` | Before every push: the checks that the changed files need (`-- --plan` only lists them) |
+| `npm run lint:fast` | Formatting and lint rules without type information for changed files |
+| `npm run lint:changed` | `lint:fast` plus the type-aware backend rules |
+| `npm run check -- <name>` | One heavy check, waits for free memory (`-- --help` lists them, see [local checks](docs/internal/05-Runbooks/local-checks.md)) |
+| `npm run health:guard -- <files>` | Folders that a file may import from |
+| `npm run health:audit` | Code health audit (Fallow) as in CI |
 | `npm test` | Run unit tests for both apps |
 | `npm run build` | Build both apps |
 | `npm run ci` | Lint, test, then build both apps |

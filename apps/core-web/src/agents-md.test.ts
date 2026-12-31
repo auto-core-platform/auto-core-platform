@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const agentsMd = readFileSync(join(import.meta.dirname, '../../../agents.md'), 'utf8')
+const agentsMd = readFileSync(join(import.meta.dirname, '../../../AGENTS.md'), 'utf8')
 const mwgSection = agentsMd.split('## Modern Web Guidance')[1] ?? ''
 
-describe('agents.md Modern Web Guidance pointer', () => {
+describe('AGENTS.md Modern Web Guidance pointer', () => {
   it('states it is optional and not mandatory', () => {
     expect(mwgSection).toMatch(/optional/i)
     expect(mwgSection).toMatch(/not mandatory/i)
@@ -34,7 +34,13 @@ describe('agents.md Modern Web Guidance pointer', () => {
   })
 })
 
-describe('agents.md rule for new browser tests', () => {
+describe('AGENTS.md local checks', () => {
+  it('requires verify:changed before every push', () => {
+    expect(agentsMd).toContain('Run `npm run verify:changed` before every push')
+  })
+})
+
+describe('AGENTS.md rule for new browser tests', () => {
   const section = (agentsMd.split('## Browser test or component test')[1] ?? '').split('\n## ')[0]
 
   it('sends single-control logic to component tests and new cases to existing specs', () => {
