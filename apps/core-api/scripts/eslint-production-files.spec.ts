@@ -30,4 +30,4 @@ it('gives every application file the same ESLint rules', async () => {
 
   expect(files.length).toBeGreaterThan(1000);
   expect(different).toEqual(APPROVED);
-}, 60_000);
+}, 30_000);

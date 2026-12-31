@@ -66,7 +66,7 @@ export interface CloudBuildDeployContracts {
   readonly pdfWorker: CloudRunDeployEnvironment;
 }
 
-const DEPLOY_STEP_PATTERN = /^  - id: ([^\r\n]+)\r?$/gm;
+const DEPLOY_STEP_PATTERN = /^ {2}- id: ([^\r\n]+)\r?$/gm;
 const SET_ARGUMENT_PATTERN = /--set-(?:env-vars|secrets)\s+"([^"]+)"/g;
 
 export function parseCloudBuildDeployStep(

@@ -64,3 +64,6 @@ updates:
       time: "09:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 5
+    ignore:
+      # Updated by hand together with the npm package, see above.
+      - dependency-name: "fallow-rs/fallow"

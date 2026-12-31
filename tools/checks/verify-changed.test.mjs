@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { GROWTH_ALLOWLISTS } from '../allowlist-growth-lib.mjs'
+import { checkGenerated } from './check-generated.mjs'
 import { REPO_ROOT } from './check-catalog.mjs'
 import { planVerify, splitSources } from './plan-verify.mjs'
-import { FOLDER_READERS_WITHOUT_RULE, RULES, WIDELY_USED } from './verify-rules.mjs'
+import { FOLDER_READERS_WITHOUT_RULE, NOT_ON_WINDOWS, RATCHETS, RULES, WIDELY_USED } from './verify-rules.mjs'
 
 const WORKSPACES = { api: 'apps/core-api', web: 'apps/core-web' }
 /** Reading a folder, or calling one of the shared scanners. */
@@ -33,7 +36,7 @@ test('the rules name existing tests, scripts and files', () => {
     const { scripts } = readJson(workspace ? `apps/${workspace}/package.json` : 'package.json')
     assert.ok(Object.hasOwn(scripts, name), script)
   }
-  for (const file of RULES.flatMap((rule) => rule.node ?? [])) assert.ok(existsSync(inRepo(file)), file)
+  for (const file of [...RATCHETS, ...RULES.flatMap((rule) => [...(rule.node ?? []), ...(rule.tools ?? [])])]) assert.ok(existsSync(inRepo(file)), file)
 })
 
 test('every test that scans folders has a rule', () => {
@@ -84,7 +87,7 @@ test('Prisma: tenant isolation, raw SQL and the generated client', () => {
 test('controllers, DTOs and MCP: route guards and the API contract', () => {
   const controller = ['apps/core-api/src/customer/customer.controller.ts']
   assertPlanned(controller, 'api-test', ['src/customer/customer.controller.ts', 'src/permissions/permission-coverage.spec.ts'])
-  for (const name of ['openapi:check@core-api', 'api:types:check@core-web']) assert.ok(namesOf(controller).includes(name), name)
+  for (const name of ['openapi', 'api-types-of-web']) assert.ok(namesOf(controller).includes(name), name)
   assertPlanned(['apps/core-api/src/mcp/mcp.controller.ts'], 'api-test', [
     'src/mcp/mcp-docs-coverage.contract.spec.ts',
     'src/permissions/mcp-tool-role-parity.spec.ts',
@@ -124,4 +127,65 @@ test('cheap checks come first, --quick leaves out the slow ones, no change means
   assert.ok(quick.includes('api-test') && quick.includes('api-lint-fast'))
   for (const slow of ['api-lint', 'api-types', 'fallow']) assert.ok(!quick.includes(slow), slow)
   assert.deepEqual(planVerify([]), { groups: [], leftToCi: [] })
+})
+
+test('the allowlists are compared with the merge base for every change', () => {
+  const plan = planVerify(['README.md'], { base: 'abc' }).groups.flat()
+  for (const name of ['check-allowlist-growth', 'check-interaction-baselines', 'check-spec-quality']) {
+    assert.deepEqual(plan.find((command) => command.name === name).args.slice(-2), ['--base', 'abc'])
+  }
+  for (const { file } of GROWTH_ALLOWLISTS) assert.ok(existsSync(inRepo(file)), file)
+})
+
+test('Windows leaves out the tests that need bash and says so', () => {
+  const needsShell = execFileSync('git', ['grep', '-lE', "'bash'|#!/usr/bin/env", '--', '*.test.mjs'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    .split('\n')
+    .filter((file) => file && file !== 'tools/checks/verify-changed.test.mjs')
+  assert.deepEqual(needsShell.sort(), [...NOT_ON_WINDOWS].sort())
+  const schema = ['apps/core-api/prisma/schema.prisma']
+  const testsOn = (platform) => flatPlan(schema, { platform }).find((command) => command.name === 'node-tests').args
+  assert.ok(testsOn('linux').includes('tools/tenant-restore/recovery.test.mjs'))
+  assert.ok(!testsOn('win32').includes('tools/tenant-restore/recovery.test.mjs'))
+  assert.ok(testsOn('win32').includes('tools/tenant-restore/tenant-schema.test.mjs'))
+  assert.match(planVerify(schema, { platform: 'win32' }).leftToCi.join(), /recovery\.test\.mjs/)
+  for (const file of readJson('package.json').scripts['tenant-restore:verify'].match(/\S+\.test\.mjs/g)) {
+    assert.ok(testsOn('linux').includes(file), file)
+  }
+})
+
+test('error catalog, texts, templates and test helpers select their specs', () => {
+  assert.ok(namesOf(['apps/core-api/src/common/errors/catalog/workshop.json']).includes('error-codes:check'))
+  const locale = ['locales/de/pdf.json']
+  assertPlanned(locale, 'api-test', ['src/vehicle-stock/kaufvertrag/kaufvertrag-pdf.document.spec.ts'])
+  assert.match(planVerify(locale).leftToCi.join(), /locales\/de\/pdf\.json/)
+  assertPlanned(['apps/core-api/src/pdf-typst/assets/templates/standard-v1/brand.typ'], 'api-test', ['src/pdf-typst/typst-compile.spec.ts'])
+  const helper = argumentsOf(['apps/core-api/test/support/supplier-e-invoice-samples.ts'], 'api-test')
+  assert.ok(helper.some((file) => file.startsWith('src/e-invoice/inbound/')), helper.join())
+  assert.match(planVerify(['apps/core-api/test/jest-esm-setup.ts']).leftToCi.join(), /jest-esm-setup/)
+})
+
+test('packages and compiler options start the type checks, unknown files are named', () => {
+  const types = ['api-types', 'api-types-spec', 'web-types']
+  const planned = (file) => namesOf([file]).filter((name) => types.includes(name))
+  assert.deepEqual(planned('package-lock.json'), types)
+  assert.deepEqual(planned('apps/core-web/tsconfig.app.json'), ['web-types'])
+  assert.deepEqual(planned('apps/core-api/tsconfig.spec.json'), ['api-types', 'api-types-spec'])
+  assert.match(planVerify(['.firebaserc']).leftToCi.join(), /no local test knows \.firebaserc/)
+})
+
+test('a generated file is compared with the file on disk', () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'generated-'))
+  const file = path.join(folder, 'openapi.json')
+  const generate = (content) => () => {
+    writeFileSync(file, content)
+    return 0
+  }
+  try {
+    writeFileSync(file, 'a\r\n')
+    assert.equal(checkGenerated(file, generate('a\n')), 0)
+    assert.equal(checkGenerated(file, generate('b\n')), 1)
+    assert.equal(checkGenerated(file, () => 7), 7)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
 })

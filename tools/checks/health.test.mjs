@@ -84,6 +84,27 @@ test('nothing is kept when the tree changed during the run', () => {
   assert.equal(existsSync(file), false)
 })
 
+test('the plain audit is reused, one with arguments of the caller runs every time', async () => {
+  const { repoRoot } = createRepo()
+  const folder = mkdtempSync(path.join(temp, 'reuse-'))
+  const count = path.join(folder, 'runs')
+  const command = {
+    name: 'demo',
+    reusePass: true,
+    extraArgs: [],
+    cwd: temp,
+    memoryMb: 1,
+    args: ['-e', `require('fs').appendFileSync(${JSON.stringify(count)}, 'x')`],
+  }
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name !== 'CI' && !/^fallow_/i.test(name)))
+  const options = { repoRoot, env, metricsFile: path.join(folder, 'metrics.jsonl'), passesFile: path.join(folder, 'passes.json') }
+  await runCommand(command, options)
+  assert.deepEqual(await runCommand(command, options), { name: 'demo', exitCode: 0, reused: true })
+  assert.equal(readFileSync(count, 'utf8'), 'x')
+  await runCommand({ ...command, extraArgs: ['--coverage', 'x.json'] }, options)
+  assert.equal(readFileSync(count, 'utf8'), 'xx')
+})
+
 test('CI always runs the audit', async () => {
   const marker = path.join(temp, 'runs')
   const command = {

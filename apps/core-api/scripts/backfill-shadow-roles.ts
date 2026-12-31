@@ -22,18 +22,21 @@ export function parseShadowBackfillArgv(argv: string[]): { tenantId?: string } {
       `Unknown argument ${unknown}. Usage: --tenant=<tenant-id> (optional)`,
     );
   }
-  const tenantId = flags[0]?.slice('--tenant='.length);
-  return tenantId ? { tenantId } : {};
+  if (flags.length === 0) return {};
+  const tenantId = flags[0].slice('--tenant='.length).trim();
+  // An empty value (an unset shell variable) must not widen the run to all tenants.
+  if (flags.length > 1 || !tenantId) {
+    throw new Error('Name exactly one tenant: --tenant=<tenant-id>');
+  }
+  return { tenantId };
 }
 
 async function main(): Promise<void> {
+  const options = parseShadowBackfillArgv(process.argv);
   const db = new SystemPrismaService();
   await db.onModuleInit();
   try {
-    const summary = await backfillShadowRoles(
-      db,
-      parseShadowBackfillArgv(process.argv),
-    );
+    const summary = await backfillShadowRoles(db, options);
     console.log(JSON.stringify(summary));
   } finally {
     await db.onModuleDestroy();

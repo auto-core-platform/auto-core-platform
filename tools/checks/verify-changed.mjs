@@ -4,7 +4,7 @@
  * Usage: npm run verify:changed [-- --plan | --quick]
  */
 import { parseCliArgs } from '../parse-cli-options.mjs'
-import { listChangedFiles } from './changed-files.mjs'
+import { findMergeBase, listChangedFiles } from './changed-files.mjs'
 import { isMain } from './is-main.mjs'
 import { planVerify } from './plan-verify.mjs'
 import { runSteps } from './run-steps.mjs'
@@ -26,7 +26,7 @@ function describePlan({ groups, leftToCi }, fileCount) {
 async function main(argv) {
   const options = parseCliArgs(argv, SPEC, USAGE)
   const files = listChangedFiles({ base: options.base })
-  const plan = planVerify(files, options)
+  const plan = planVerify(files, { ...options, base: findMergeBase(options.base) })
   console.error(describePlan(plan, files.length))
   return options.plan || runSteps(plan.groups)
 }

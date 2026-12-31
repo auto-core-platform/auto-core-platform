@@ -158,10 +158,15 @@ export function buildCheckCommand(name, extraArgs = []) {
 /** An npm script, `name` in the root or `name@workspace`. */
 export function buildScriptCommand(script, env = process.env) {
   const [name, workspace] = script.split('@')
-  return lazyArgs({ name: script, cwd: REPO_ROOT, memoryMb: name === 'openapi:check' ? 5632 : 768 }, () => {
+  return lazyArgs({ name: script, cwd: REPO_ROOT, memoryMb: 768 }, () => {
     if (!env.npm_execpath) throw new Error('Start this check through npm: npm run verify:changed')
     return [env.npm_execpath, 'run', '--silent', name, ...(workspace ? [`--workspace=${workspace}`] : [])]
   })
+}
+
+/** A script of this repository, started with Node. */
+export function buildToolCommand(file, args = [], memoryMb = 512) {
+  return { name: path.basename(file, '.mjs'), cwd: REPO_ROOT, memoryMb, args: [file, ...args] }
 }
 
 export function buildNodeTestCommand(files) {

@@ -93,12 +93,17 @@ async function runMeasured(command, { env = process.env, metricsFile = METRICS_F
   }
 }
 
-/** Runs the check, unless it is marked with `reusePass` and already passed for exactly this state. */
+/**
+ * Runs the check, unless it is marked with `reusePass` and already passed for exactly this state. With arguments of the
+ * caller it always runs: they can name files or commits that the state does not contain.
+ */
 export async function runCommand(command, options = {}) {
-  const key = command.reusePass ? passKey(command, options) : null
-  if (isKnownPass(command, key, PASSES_FILE)) return { name: command.name, exitCode: 0, reused: true }
+  const { passesFile = PASSES_FILE } = options
+  const reusable = command.reusePass && !command.extraArgs?.length
+  const key = reusable ? passKey(command, options) : null
+  if (isKnownPass(command, key, passesFile)) return { name: command.name, exitCode: 0, reused: true }
   const metrics = await runMeasured(command, options)
-  if (metrics.exitCode === 0) rememberPass(command, key, PASSES_FILE, options)
+  if (metrics.exitCode === 0) rememberPass(command, key, passesFile, options)
   return metrics
 }
 

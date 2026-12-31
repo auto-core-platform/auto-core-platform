@@ -12,13 +12,15 @@ const firebaseAuth = {
     .mockResolvedValue(undefined),
 };
 
+type AsyncFn = (...args: any[]) => Promise<any>;
+
 type FakePrisma = {
-  tenant: { findFirst: jest.Mock<any> };
-  user: { findFirst: jest.Mock<any>; create: jest.Mock<any>; update: jest.Mock<any> };
-  tenantMember: { upsert: jest.Mock<any> };
-  site: { findMany: jest.Mock<any> };
-  $transaction: jest.Mock<any>;
-  $disconnect: jest.Mock<any>;
+  tenant: { findFirst: jest.Mock<AsyncFn> };
+  user: { findFirst: jest.Mock<AsyncFn>; create: jest.Mock<AsyncFn>; update: jest.Mock<AsyncFn> };
+  tenantMember: { upsert: jest.Mock<AsyncFn> };
+  site: { findMany: jest.Mock<AsyncFn> };
+  $transaction: jest.Mock<AsyncFn>;
+  $disconnect: jest.Mock<AsyncFn>;
 };
 
 let fakePrisma: FakePrisma;
@@ -49,7 +51,7 @@ jest.unstable_mockModule('../src/auth/firebase-admin.js', () => ({
 }));
 jest.unstable_mockModule('../src/auth/scope-epoch-access-writes.js', () => ({
   upsertActiveTenantMemberWithMemberEpoch: upsertMember,
-  ensureActiveSiteMembershipWithMemberEpoch: jest.fn<any>(),
+  ensureActiveSiteMembershipWithMemberEpoch: jest.fn<AsyncFn>(),
 }));
 
 const { runSeedTenantMemberCli } = await import('./seed-tenant-member.js');
@@ -58,11 +60,11 @@ function createFakePrisma(): FakePrisma {
   const prisma: FakePrisma = {
     tenant: {
       findFirst: jest
-        .fn<any>()
+        .fn<AsyncFn>()
         .mockResolvedValue({ id: 'tenant-1', slug: 'uitz', is_active: true }),
     },
     user: {
-      findFirst: jest.fn<any>().mockImplementation(async (args: any) =>
+      findFirst: jest.fn<AsyncFn>().mockImplementation(async (args: any) =>
         args?.include
           ? {
               id: 'user-1',
@@ -82,14 +84,14 @@ function createFakePrisma(): FakePrisma {
           : null,
       ),
       create: jest
-        .fn<any>()
+        .fn<AsyncFn>()
         .mockResolvedValue({ id: 'user-1', active_tenant_id: 'tenant-1' }),
-      update: jest.fn<any>(),
+      update: jest.fn<AsyncFn>(),
     },
-    tenantMember: { upsert: jest.fn<any>() },
-    site: { findMany: jest.fn<any>().mockResolvedValue([]) },
-    $transaction: jest.fn<any>(async (cb: (tx: unknown) => unknown) => cb(txMarker)),
-    $disconnect: jest.fn<any>().mockResolvedValue(undefined),
+    tenantMember: { upsert: jest.fn<AsyncFn>() },
+    site: { findMany: jest.fn<AsyncFn>().mockResolvedValue([]) },
+    $transaction: jest.fn<AsyncFn>(async (cb: (tx: unknown) => unknown) => cb(txMarker)),
+    $disconnect: jest.fn<AsyncFn>().mockResolvedValue(undefined),
   };
   return prisma;
 }

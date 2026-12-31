@@ -14,6 +14,12 @@ const GUARD_SPECS = [
   'src/permissions/legacy-role-comparisons.spec.ts',
 ]
 
+const ESLINT_SPECS = [
+  'scripts/eslint-architecture.spec.ts',
+  'scripts/eslint-fast-config.spec.ts',
+  'scripts/eslint-production-files.spec.ts',
+]
+
 const FIVE_FILES = [
   'src/permissions/authorization-lock.ts',
   'src/health.controller.ts',
@@ -27,7 +33,7 @@ export const SCENARIOS = Object.freeze({
   'lint-one-file': ['api-lint', 'src/permissions/authorization-lock.ts'],
   'lint-five-files': ['api-lint', ...FIVE_FILES],
   'lint-fast-five-files': ['api-lint-fast', ...FIVE_FILES],
-  'lint-fast-all': ['api-lint-fast', '{src,test}/**/*.ts'],
+  'lint-fast-all': ['api-lint-fast', '{src,test,scripts}/**/*.ts'],
   'format-all': ['api-format', 'src/**/*.ts', '!src/**/*.spec.ts', '!src/**/*.spec.support.ts'],
   'types-api': ['api-types'],
   'types-api-four-checkers': ['api-types', '--checkers', '4'],
@@ -35,6 +41,7 @@ export const SCENARIOS = Object.freeze({
   'types-spec-four-checkers': ['api-types-spec', '--checkers', '4'],
   'types-web': ['web-types', '--force'],
   'test-api-guards': ['api-test', ...GUARD_SPECS],
+  'test-api-eslint': ['api-test', ...ESLINT_SPECS],
   'test-web-one-file': ['web-test', 'src/agents-md.test.ts'],
   'fallow-audit': ['fallow'],
 })
@@ -70,7 +77,8 @@ export function parseArguments([scenario, runCount = '3']) {
 async function measureRuns(command, runCount) {
   const runs = []
   while (runs.length < runCount) {
-    const run = await runCommand(command)
+    // A reused result has no time and no memory.
+    const run = await runCommand({ ...command, reusePass: false })
     if (run.interrupted) throw new Error('Interrupted, no result.')
     runs.push(run)
   }

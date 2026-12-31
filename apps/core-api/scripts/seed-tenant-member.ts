@@ -198,7 +198,9 @@ export function parseSeedTenantMemberArgs(
     throw new Error('Tenant slug must not be empty.');
   }
 
-  if (!TENANT_MEMBER_ROLES.includes(normalizedRole as TenantMemberRole)) {
+  if (
+    !(TENANT_MEMBER_ROLES as readonly string[]).includes(normalizedRole)
+  ) {
     throw new Error(
       `Invalid --role value "${roleInput}". Allowed: ${TENANT_MEMBER_ROLES.join(', ')}.`,
     );
@@ -409,7 +411,7 @@ export async function runSeedTenantMemberCli(
 
   const pool = new Pool({ connectionString });
   const adapter = new PrismaPg(pool);
-  const prisma = new PrismaClient({ adapter } as never);
+  const prisma: PrismaClient = new PrismaClient({ adapter });
 
   const dependencies: SeedTenantMemberDependencies = {
     prisma: {

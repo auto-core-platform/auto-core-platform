@@ -4,6 +4,18 @@ import { ESLint, Linter } from 'eslint';
 const CORE_API_ROOT = path.resolve(import.meta.dirname, '..');
 const RULE = 'no-restricted-syntax';
 
+const ERROR = 2;
+const TENANT_MODELS = [
+  'customer',
+  'vehicle',
+  'employee',
+  'workshopOrder',
+  'invoice',
+  'salesOrder',
+  'catalogItem',
+  'inventoryStock',
+];
+
 /** One line each. Every line must be reported in application code. */
 const FORBIDDEN = [
   'tx.$queryRaw`SELECT 1`',
@@ -11,8 +23,10 @@ const FORBIDDEN = [
   'prisma.$queryRawUnsafe(sql)',
   'this.prisma.$executeRaw`SELECT 1`',
   'prisma.$executeRawUnsafe(sql)',
-  'systemPrisma.customer.findMany()',
-  'this.systemPrisma.invoice.findMany()',
+  ...TENANT_MODELS.flatMap((model) => [
+    `systemPrisma.${model}.findMany()`,
+    `this.systemPrisma.${model}.findMany()`,
+  ]),
   'this.prisma.client.$transaction(run)',
 ];
 const ALLOWED = [
@@ -31,14 +45,18 @@ describe('backend ESLint restrictions', () => {
     return config.rules?.[RULE] ?? 0;
   }
 
-  /** The lines of the code that the rule reports. It runs alone, so nothing else can add a message. */
+  /** Severity and line of what the rule reports. It runs alone, so nothing else can add a message. */
   async function reportedLines(file: string, lines: string[]) {
     const rules = { [RULE]: await resolveRule(file) };
     const messages = linter.verify(lines.join(';\n'), { rules });
-    return messages.map((message) => [message.ruleId, message.line]);
+    return messages.map(({ ruleId, severity, line }) => [
+      ruleId,
+      severity,
+      line,
+    ]);
   }
 
-  beforeAll(() => resolveRule('src/customer/customer.service.ts'), 60_000);
+  beforeAll(() => resolveRule('src/customer/customer.service.ts'), 30_000);
 
   it.each([
     'src/customer/customer.service.ts',
@@ -48,7 +66,7 @@ describe('backend ESLint restrictions', () => {
     'bans raw SQL, tenant models on SystemPrisma and .client.$transaction (AUT-65, AUT-135, AUT-817) in %s',
     async (file) => {
       expect(await reportedLines(file, [...FORBIDDEN, ...ALLOWED])).toEqual(
-        FORBIDDEN.map((_, index) => [RULE, index + 1]),
+        FORBIDDEN.map((_, index) => [RULE, ERROR, index + 1]),
       );
     },
   );
