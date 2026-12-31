@@ -135,7 +135,7 @@
     "socket.io-client": "^4.8.3",
     "supertest": "^7.3.1",
     "ts-jest": "^29.4.10",
-    "ts-loader": "^9.6.2",
+    "ts-loader": "^10.0.0",
     "tsx": "^4.23.15",
     "typescript-eslint": "8.68.0"
   },
