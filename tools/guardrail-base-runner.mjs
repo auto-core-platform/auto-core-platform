@@ -95,7 +95,7 @@ function linkRepoNodeModules(tempRoot, repoRoot) {
   const repoNodeModules = path.join(repoRoot, 'node_modules')
   if (!fs.existsSync(repoNodeModules)) return
   const linkTarget = path.join(tempRoot, 'node_modules')
-  fs.symlinkSync(repoNodeModules, linkTarget, 'dir')
+  fs.symlinkSync(repoNodeModules, linkTarget, 'junction')
 }
 
 function materializeBundle(repoRoot, base, bundle) {

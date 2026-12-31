@@ -195,7 +195,7 @@ test('lists committed, changed, new and deleted files once', () => {
 
 test('splits long file lists without losing a file', () => {
   const files = Array.from({ length: 10 }, (_, index) => `file-${index}.ts`)
-  const parts = splitForCommandLine(files, 40)
+  const parts = splitForCommandLine(files, (file) => file.length + 3, 40)
   assert.ok(parts.length > 1)
   assert.ok(parts.every((part) => part.join('   ').length <= 40))
   assert.deepEqual(parts.flat(), files)

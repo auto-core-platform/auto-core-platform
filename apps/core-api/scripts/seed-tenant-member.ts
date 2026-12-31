@@ -415,9 +415,9 @@ export async function runSeedTenantMemberCli(
 
   const dependencies: SeedTenantMemberDependencies = {
     prisma: {
-      tenant: prisma.tenant as never,
-      user: prisma.user as never,
-      tenantMember: prisma.tenantMember as never,
+      tenant: prisma.tenant,
+      user: prisma.user,
+      tenantMember: prisma.tenantMember,
       userAccessProjection: (userId: string) =>
         prisma.user.findFirst({
           where: { id: userId },

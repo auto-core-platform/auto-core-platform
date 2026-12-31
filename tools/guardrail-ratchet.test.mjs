@@ -157,7 +157,7 @@ describe('AUT-924 guardrail ratchets', () => {
   function linkWorkspaceNodeModules(dir) {
     const target = path.join(dir, 'node_modules')
     if (!fs.existsSync(target)) {
-      fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), target, 'dir')
+      fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), target, 'junction')
     }
   }
 

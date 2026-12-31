@@ -116,10 +116,11 @@ export const RULES = [
   { when: /^package-lock\.json$/, node: ['.github/scripts/check-firebase-duplicates.test.mjs'] },
 ]
 
-/** They start bash or a program with a `#!` line, which Windows cannot do. */
+/** They start bash, python3 or a program with a `#!` line, which Windows cannot do. */
 export const NOT_ON_WINDOWS = new Set([
   '.github/scripts/aggregate-gates.test.mjs',
   '.github/scripts/run-ui-smoke.test.mjs',
+  'tools/flaky-report.test.mjs',
   'tools/tenant-restore/recovery.test.mjs',
   'tools/tenant-restore/restore-guards.test.mjs',
 ])
@@ -131,6 +132,9 @@ export const RATCHETS = [
   'tools/check-spec-quality.mjs',
 ]
 
+/** Starts a complete build. */
+export const CI_ONLY = 'scripts/runtime-flags.production-build.test.ts'
+
 /** Tests that read folders which belong to their own module, or that only write to a temporary folder. */
 export const FOLDER_READERS_WITHOUT_RULE = {
   api: [
@@ -138,8 +142,7 @@ export const FOLDER_READERS_WITHOUT_RULE = {
     'src/audit/audit-anchor.store.spec.ts',
     'src/pdf-typst/typst-renderer.spec.ts',
   ],
-  // The production build test starts a complete build: CI only.
-  web: ['scripts/e2e-shell-api-defaults.test.ts', 'scripts/runtime-flags.production-build.test.ts'],
+  web: ['scripts/e2e-shell-api-defaults.test.ts', CI_ONLY],
 }
 
 /** Changed files here are used by most of the app. Their related tests are nearly the whole suite, which CI runs. */

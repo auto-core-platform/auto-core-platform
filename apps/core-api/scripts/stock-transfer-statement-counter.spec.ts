@@ -150,7 +150,7 @@ describe('statement capture through the pg Client spy', () => {
   beforeEach(() => {
     jest
       .spyOn(Client.prototype, 'query')
-      .mockReturnValue(Promise.resolve({ rows: [] }) as never);
+      .mockReturnValue(Promise.resolve({ rows: [] }));
   });
 
   afterEach(() => {
