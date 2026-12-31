@@ -44,6 +44,7 @@ type Notice = {
   customerId: string;
   level: number;
   feeTotal: string;
+  feeWithheldCount: number;
   outstandingTotal: string;
   hasCredit: boolean;
   positions: Position[];
@@ -423,6 +424,27 @@ describe('Dunning proposal (e2e)', () => {
       level: 2,
       fee: '0.00',
     });
+  });
+
+  it('leaves out the flat fee of a German company until day 31 and says so (AUT-4872)', async () => {
+    const where = { id: fixture.ownership.legal_entity_id };
+    const early = await invoice({ overdue: 25, customerId: companyId });
+    const late = await invoice({ overdue: 31, customerId: companyId });
+    const both = async () => {
+      const proposal = await body();
+      const notice = proposal.notices.find((n) => n.customerId === companyId)!;
+      return {
+        fees: [early, late].map((row) => positionOf(proposal, row.id)!.fee),
+        withheld: notice.feeWithheldCount > 0,
+      };
+    };
+    expect(await both()).toEqual({ fees: ['40.00', '40.00'], withheld: false });
+    await prisma.legalEntity.update({ where, data: { country_iso: 'DE' } });
+    try {
+      expect(await both()).toEqual({ fees: ['0.00', '40.00'], withheld: true });
+    } finally {
+      await prisma.legalEntity.update({ where, data: { country_iso: 'AT' } });
+    }
   });
 
   it('proposes only 0 EUR or postage to a private customer without AGB confirmation', async () => {

@@ -1,4 +1,4 @@
-import { CustomerType, Prisma } from '@prisma/client';
+import { CustomerType, LegalEntityCountry, Prisma } from '@prisma/client';
 import { calendarDateInTimeZone } from '../../../sales/helpers/invoice-number.helpers.js';
 import { computeInvoiceBalance } from '../../receivables/invoice-balance.js';
 import {
@@ -9,6 +9,7 @@ import {
 import { daysOverdue } from '../../receivables/receivables-bucket.js';
 import {
   awaitsEarlierNotice,
+  isInDefaultDe,
   type NoticedPosition,
 } from './dunning-proposal.history.js';
 import {
@@ -52,6 +53,10 @@ export type ProposalPosition = {
   level: number;
   outstanding: Prisma.Decimal;
   fee: Prisma.Decimal;
+  /** Fees are allowed: always in Austria, in Germany only once the customer is in default (AUT-4872). */
+  feeAllowed: boolean;
+  /** The flat fee was left out because it is not allowed yet. */
+  feeWithheld: boolean;
 };
 
 export type ProposalNotice = {
@@ -60,6 +65,8 @@ export type ProposalNotice = {
   level: number;
   outstandingTotal: Prisma.Decimal;
   feeTotal: Prisma.Decimal;
+  /** Positions whose fee is left out because the customer is not in default yet. */
+  feeWithheldCount: number;
   positions: ProposalPosition[];
 };
 
@@ -73,6 +80,8 @@ export type ProposalContext = {
   today: string;
   levels: readonly ProposalLevelConfig[];
   flatFeeEnabled: boolean;
+  /** Country of the legal entity that sends the notices. */
+  countryIso: LegalEntityCountry;
 };
 
 type Evaluation =
@@ -105,14 +114,28 @@ function toMissing(row: ProposalInvoiceRow): Evaluation {
 function positionFee(
   row: ProposalInvoiceRow,
   level: number,
+  overdueDays: number,
   ctx: ProposalContext,
-): Prisma.Decimal {
-  if (row.customer.type !== CustomerType.COMPANY) return new Prisma.Decimal(0);
-  return companyPositionFee({
+): Pick<ProposalPosition, 'fee' | 'feeAllowed' | 'feeWithheld'> {
+  const history = row.dunningPositions ?? [];
+  const isCompany = row.customer.type === CustomerType.COMPANY;
+  const isGerman = ctx.countryIso === LegalEntityCountry.DE;
+  const feeAllowed =
+    !isGerman ||
+    isInDefaultDe({ history, today: ctx.today, overdueDays, isCompany });
+  const none = new Prisma.Decimal(0);
+  if (!isCompany) return { fee: none, feeAllowed, feeWithheld: false };
+  const fee = companyPositionFee({
     level,
-    currentLevel: row.dunning_state?.current_level ?? 0,
+    // A German level-1 letter can go out without the fee, so there the level does not say whether it was charged.
+    alreadyCharged: isGerman
+      ? history.some((entry) => entry.holds_b2b_flat_fee)
+      : (row.dunning_state?.current_level ?? 0) >= 1,
     flatFeeEnabled: ctx.flatFeeEnabled,
   });
+  return feeAllowed
+    ? { fee, feeAllowed, feeWithheld: false }
+    : { fee: none, feeAllowed, feeWithheld: fee.gt(0) };
 }
 
 function toPosition(
@@ -150,7 +173,7 @@ function toPosition(
       daysOverdue: overdue,
       level: level.level,
       outstanding: balance.outstanding,
-      fee: positionFee(row, level.level, ctx),
+      ...positionFee(row, level.level, overdue, ctx),
     },
   };
 }
@@ -208,6 +231,21 @@ export function evaluateInvoices(
   return { positions, missing };
 }
 
+/** Adds postage and consumer fee, or counts the invoices they are left out for. */
+function addPrivateFee(
+  notice: ProposalNotice,
+  config: ProposalLevelConfig,
+): void {
+  const fee = privateNoticeFee(config);
+  if (!fee.gt(0)) return;
+  const reminders = notice.positions.filter((position) => position.level >= 1);
+  if (reminders.some((position) => position.feeAllowed)) {
+    notice.feeTotal = notice.feeTotal.plus(fee);
+  } else {
+    notice.feeWithheldCount = reminders.length;
+  }
+}
+
 /** One notice per customer: level = highest position level, fees shown apart from the outstanding. */
 export function groupNotices(
   entries: ReadonlyArray<{
@@ -225,6 +263,7 @@ export function groupNotices(
       level: 0,
       outstandingTotal: new Prisma.Decimal(0),
       feeTotal: new Prisma.Decimal(0),
+      feeWithheldCount: 0,
       positions: [],
     };
     notice.positions.push(position);
@@ -233,12 +272,13 @@ export function groupNotices(
       position.outstanding,
     );
     notice.feeTotal = notice.feeTotal.plus(position.fee);
+    if (position.feeWithheld) notice.feeWithheldCount += 1;
     byCustomer.set(customerId, notice);
   }
   for (const notice of byCustomer.values()) {
     const config = levels.find((entry) => entry.level === notice.level);
     if (notice.customerType === CustomerType.PRIVATE && config) {
-      notice.feeTotal = notice.feeTotal.plus(privateNoticeFee(config));
+      addPrivateFee(notice, config);
     }
     notice.positions.sort(
       (a, b) =>

@@ -125,8 +125,18 @@ Fees and interest appear only on the dunning letter. **Never booked, never in th
 | Level 0 (payment reminder) | 0 EUR, always fee-free |
 | AT B2C, any level | 0 EUR (optional postage amount only) |
 | AT B2B | One-time 40 EUR flat amount per invoice; other levels fee-free |
+| DE, any customer | As AT, but only once the customer is in default (AUT-4872, below) |
 | Fee ladder per level | None |
 | Default interest | Not in MVP |
+
+### Germany: no fee before default (AUT-4872)
+
+For a legal entity in Germany a fee needs default of payment (§ 286 BGB; the 40 EUR: § 288 (5) BGB, companies only). The level is proposed as in Austria, only the fee is left out. An invoice counts as in default when
+
+- an earlier notice for it is marked sent, is not cancelled, and its `new_deadline` has passed, or
+- the customer is a company and the due day is more than 30 days ago. Consumers do not get this rule, because the invoice does not tell them about it.
+
+The flat fee is charged once per invoice, on the first letter that may carry it; `holds_b2b_flat_fee` of the earlier notices decides, not the level. Postage and consumer fee belong to the letter: one invoice in default is enough. The proposal returns `feeWithheldCount`, the invoices whose fee was left out for this reason. A letter that is already approved keeps its fee when the level-0 reminder it rests on is cancelled later; cancel that letter too.
 
 ## Binding rules (Vorgaben 1–9)
 
@@ -145,6 +155,7 @@ Fees and interest appear only on the dunning letter. **Never booked, never in th
 ## Open items for the tax advisor (before go-live, not blocking build)
 
 - [ ] Interest day-count method
+- [ ] DE: when a fee may be charged (AUT-4872 rule above; assumption for the legal check in AUT-4493)
 - [ ] RKSV treatment when a fee is paid in cash/card (§ 131b BAO)
 - [ ] RZL/DATEV accounts for any later booking of fees/interest
 

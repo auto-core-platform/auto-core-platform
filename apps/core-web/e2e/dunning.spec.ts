@@ -16,6 +16,7 @@ const notice = {
   level: 1,
   outstandingTotal: '700.00',
   feeTotal: '40.00',
+  feeWithheldCount: 0,
   hasCredit: false,
   positions: [
     {

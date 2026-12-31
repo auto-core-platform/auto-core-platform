@@ -531,6 +531,64 @@ describe('Dunning approval (e2e)', () => {
     ).toHaveLength(0);
   });
 
+  it('DE: charges the fee only after a sent notice whose deadline passed; a cancelled one does not count (AUT-4872)', async () => {
+    const entityWhere = { id: fixture.ownership.legal_entity_id };
+    const approveOn = (invoiceId: string, level: number, inDays: number) =>
+      runWithTenantContext(
+        tenantId,
+        () =>
+          app.get(DunningApprovalService).approve(
+            {
+              legalEntityId: fixture.ownership.legal_entity_id,
+              positions: [{ invoiceId, level }],
+            },
+            randomUUID(),
+            new Date(`${addDays(today, inDays)}T12:00:00.000Z`),
+          ),
+        { userId: `e2e-user-${tenantId}` },
+      );
+    const change = (noticeId: string, action: string, body: object) =>
+      request(app.getHttpServer())
+        .post(`/api/finance/dunning/notices/${noticeId}/${action}`)
+        .set('Authorization', admin)
+        .send(body)
+        .expect(200);
+    const send = (noticeId: string) =>
+      change(noticeId, 'send', { channel: 'POST' });
+
+    const reminded = await invoice(await customer('COMPANY'), 14);
+    const cancelled = await invoice(await customer('COMPANY'), 14);
+    await prisma.legalEntity.update({
+      where: entityWhere,
+      data: { country_iso: 'DE' },
+    });
+    try {
+      // Payment reminder today, deadline in 7 days; on day 8 the invoices are 22 days overdue.
+      for (const row of [reminded, cancelled]) {
+        const [reminder] = (await approveOn(row.id, 0, 0)).notices;
+        await send(reminder.id);
+        if (row === cancelled) {
+          await change(reminder.id, 'cancel', { reason: 'Falsch adressiert' });
+        }
+      }
+
+      const [charged] = (await approveOn(reminded.id, 1, 8)).notices;
+      expect(charged).toMatchObject({ fee: '40.00', total: '140.00' });
+      const [free] = (await approveOn(cancelled.id, 1, 8)).notices;
+      expect(free).toMatchObject({ fee: null, total: '100.00' });
+
+      // The letter without the fee does not use it up: level 2 carries it.
+      await send(free.id);
+      const [second] = (await approveOn(cancelled.id, 2, 22)).notices;
+      expect(second).toMatchObject({ fee: '40.00', total: '140.00' });
+    } finally {
+      await prisma.legalEntity.update({
+        where: entityWhere,
+        data: { country_iso: 'AT' },
+      });
+    }
+  });
+
   it('refuses to delete or change a retained notice; a cancelled one stays stored', async () => {
     const row = await invoice(await customer());
     const notice = (await approved([{ invoiceId: row.id, level: 1 }]))

@@ -80,17 +80,14 @@ export function hasValidDueDay(
   return dueDay !== null && dueDay >= invoiceDay;
 }
 
-/**
- * B2B flat fee (§ 458 UGB): proposed on the first fee-bearing level (>= 1) only, and never again once an
- * earlier fee-bearing notice exists for the invoice (`currentLevel >= 1`). Level 0 is always fee-free.
- */
+/** B2B flat fee (§ 458 UGB, § 288 (5) BGB): once per invoice. Level 0 is always fee-free. */
 export function companyPositionFee(input: {
   level: number;
-  currentLevel: number;
+  alreadyCharged: boolean;
   flatFeeEnabled: boolean;
 }): Prisma.Decimal {
   const bearsFee =
-    input.flatFeeEnabled && input.level >= 1 && input.currentLevel < 1;
+    input.flatFeeEnabled && input.level >= 1 && !input.alreadyCharged;
   return bearsFee ? new Prisma.Decimal(B2B_FLAT_FEE_AMOUNT) : ZERO;
 }
 

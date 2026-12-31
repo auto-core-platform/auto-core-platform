@@ -56,7 +56,7 @@ export class DunningProposalService {
     }
     const legalEntity = await this.prisma.legalEntity.findFirst({
       where: { tenant_id: tenantId, id: query.legalEntityId },
-      select: { id: true },
+      select: { id: true, country_iso: true },
     });
     if (!legalEntity) throw new NotFoundException();
 
@@ -72,7 +72,10 @@ export class DunningProposalService {
       today,
       siteIds,
     });
-    const { positions, missing } = evaluateInvoices(rows, ctx);
+    const { positions, missing } = evaluateInvoices(rows, {
+      ...ctx,
+      countryIso: legalEntity.country_iso,
+    });
     const excludedInvoices = new Set(query.excludeInvoiceIds ?? []);
     const excludedCustomers = new Set(query.excludeCustomerIds ?? []);
     const notices = groupNotices(
@@ -98,6 +101,7 @@ export class DunningProposalService {
         level: notice.level,
         outstandingTotal: money(notice.outstandingTotal),
         feeTotal: money(notice.feeTotal),
+        feeWithheldCount: notice.feeWithheldCount,
         hasCredit: credit.has(notice.customerId),
         positions: notice.positions.map((position) => ({
           invoiceId: position.invoiceId,
@@ -129,17 +133,20 @@ export class DunningProposalService {
     const ctx = await loadDunningContext(this.prisma, tenantId, today);
     const legalEntities = await this.prisma.legalEntity.findMany({
       where: { tenant_id: tenantId },
-      select: { id: true },
+      select: { id: true, country_iso: true },
     });
     const notices: ProposalNotice[] = [];
-    for (const { id } of legalEntities) {
+    for (const { id, country_iso } of legalEntities) {
       const rows = await loadCandidateRows(this.prisma, {
         tenantId,
         legalEntityId: id,
         today,
         siteIds,
       });
-      const { positions } = evaluateInvoices(rows, ctx);
+      const { positions } = evaluateInvoices(rows, {
+        ...ctx,
+        countryIso: country_iso,
+      });
       notices.push(...groupNotices(positions, ctx.levels));
     }
     return {

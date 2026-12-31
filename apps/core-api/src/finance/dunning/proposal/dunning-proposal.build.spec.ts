@@ -1,4 +1,4 @@
-import { CustomerType, Prisma } from '@prisma/client';
+import { CustomerType, LegalEntityCountry, Prisma } from '@prisma/client';
 import { viennaToday } from '../../receivables/receivables-bucket.js';
 import {
   evaluateInvoices,
@@ -35,6 +35,7 @@ const ctx = (
   today,
   levels: LEVELS,
   flatFeeEnabled: true,
+  countryIso: LegalEntityCountry.AT,
   ...extra,
 });
 
@@ -289,6 +290,109 @@ describe('dunning proposal build', () => {
         levels,
       );
       expect(notice.feeTotal.toFixed(2)).toBe('5.00');
+    });
+  });
+
+  describe('fees in Germany need default of payment (AUT-4872)', () => {
+    const today = '2026-06-29';
+    const levels = [
+      level(0, 7),
+      level(1, 21, {
+        postage_amount_private: dec(1.2),
+        fee_amount_private: dec(5),
+        consumer_fee_agb_confirmed: true,
+      }),
+      level(2, 35),
+    ];
+    const company = { type: CustomerType.COMPANY, dunning_block: null };
+    const consumer = { type: CustomerType.PRIVATE, dunning_block: null };
+    /** An earlier notice that was sent; its deadline is over unless told otherwise. */
+    const sent = (index: number, deadline = '2026-06-20', holds = false) => ({
+      level: index,
+      holds_b2b_flat_fee: holds,
+      notice: {
+        sent_at: new Date('2026-06-13T10:00:00.000Z'),
+        snapshot: { new_deadline: deadline },
+      },
+    });
+    /** Level, fees and left-out fees of the one notice, for a German or an Austrian company. */
+    const result = (
+      countryIso: LegalEntityCountry,
+      ...rows: ProposalInvoiceRow[]
+    ) => {
+      const context = ctx(today, { levels, countryIso });
+      const [notice] = groupNotices(
+        evaluateInvoices(rows, context).positions,
+        levels,
+      );
+      return [
+        notice.level,
+        notice.feeTotal.toFixed(2),
+        notice.feeWithheldCount,
+      ];
+    };
+
+    it.each([
+      ['company, 25 days, no notice', '2026-06-04', company, [], '0.00', 1],
+      ['company, 30 days, no notice', '2026-05-30', company, [], '0.00', 1],
+      ['company, 31 days, no notice', '2026-05-29', company, [], '40.00', 0],
+      ['company, 25 days, reminded', '2026-06-04', company, [0], '40.00', 0],
+      ['consumer, 25 days, no notice', '2026-06-04', consumer, [], '0.00', 1],
+      ['consumer, 179 days, no notice', '2026-01-01', consumer, [], '0.00', 1],
+      ['consumer, 25 days, reminded', '2026-06-04', consumer, [0], '6.20', 0],
+    ])('DE %s', (_name, due, customer, notices, fee, withheld) => {
+      const row = invoice('a', due, {
+        customer,
+        dunningPositions: notices.map((index) => sent(index)),
+      });
+      expect(result('DE', row)).toEqual([1, fee, withheld]);
+    });
+
+    it('AT charges the same first letters at once', () => {
+      expect(result('AT', invoice('a', '2026-06-04'))).toEqual([1, '40.00', 0]);
+      expect(
+        result('AT', invoice('p', '2026-06-04', { customer: consumer })),
+      ).toEqual([1, '6.20', 0]);
+    });
+
+    it('charges the 40 EUR on level 2 when the first letter had none, and never twice', () => {
+      const later = (country: LegalEntityCountry, holds: boolean) =>
+        result(
+          country,
+          invoice('a', '2026-05-20', {
+            dunning_state: {
+              current_level: 1,
+              blocked: false,
+              block_until: null,
+            },
+            dunningPositions: [sent(1, '2026-06-20', holds)],
+          }),
+        );
+      expect(later('DE', false)).toEqual([2, '40.00', 0]);
+      expect(later('DE', true)).toEqual([2, '0.00', 0]);
+      expect(later('AT', false)).toEqual([2, '0.00', 0]);
+    });
+
+    it('decides per company invoice, and per letter for a consumer', () => {
+      const rows = (customer: ProposalInvoiceRow['customer']) => [
+        invoice('new', '2026-06-04', { customer }),
+        invoice('reminded', '2026-06-04', {
+          customer,
+          dunningPositions: [sent(0)],
+        }),
+      ];
+      expect(result('DE', ...rows(company))).toEqual([1, '40.00', 1]);
+      expect(result('DE', ...rows(consumer))).toEqual([1, '6.20', 0]);
+    });
+
+    it('names no left-out fee when none would be charged', () => {
+      const reminder = invoice('a', '2026-06-18');
+      expect(result('DE', reminder)).toEqual([0, '0.00', 0]);
+      const [position] = proposed(
+        [invoice('a', '2026-06-04')],
+        ctx(today, { flatFeeEnabled: false, countryIso: 'DE' }),
+      );
+      expect(position.feeWithheld).toBe(false);
     });
   });
 });

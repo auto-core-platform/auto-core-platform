@@ -3747,6 +3747,8 @@
       "selectCustomer": "Select all invoices of {{name}}",
       "selectInvoice": "Select invoice {{number}}",
       "sum": "Open {{open}} · Fees {{fee}}",
+      "feeWithheld_one": "{{count}} invoice without a fee: customer not in default yet",
+      "feeWithheld_other": "{{count}} invoices without a fee: customer not in default yet",
       "hasCredit": "Customer has credit",
       "position": "due {{due}} · {{days}} days overdue · level {{level}}",
       "termMissing_one": "{{count}} invoice without a payment term is not in the proposal.",

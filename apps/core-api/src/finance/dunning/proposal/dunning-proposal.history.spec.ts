@@ -3,6 +3,7 @@ import { proposedLevel } from './dunning-proposal.rules.js';
 
 const position = (sent: boolean, deadline = '2026-03-10') => ({
   level: 1,
+  holds_b2b_flat_fee: false,
   notice: {
     sent_at: sent ? new Date('2026-03-01T10:00:00.000Z') : null,
     snapshot: { new_deadline: deadline },

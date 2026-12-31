@@ -24935,6 +24935,8 @@ export interface components {
             outstandingTotal: string;
             /** @description Position fees plus the notice fee; shown apart. */
             feeTotal: string;
+            /** @description Invoices without a fee because the customer is not in default yet (German companies only). */
+            feeWithheldCount: number;
             /** @description Customer has an overpayment (no offsetting). */
             hasCredit: boolean;
             positions: components["schemas"]["DunningProposalPositionDto"][];
