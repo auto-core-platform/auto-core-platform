@@ -1,38 +1,17 @@
-import { motion } from 'framer-motion'
 import { useTranslation } from 'react-i18next'
 
+/** Part of the startup bundle: animated with CSS, so no page has to load framer-motion first (AUT-4927). */
 export function PageLoader() {
   const { t } = useTranslation('common')
   return (
     <div className="flex min-h-[50vh] w-full flex-col items-center justify-center space-y-4">
-      <motion.div
-        initial={{ opacity: 0.5, scale: 0.95 }}
-        animate={{ 
-          opacity: [0.5, 1, 0.5],
-          scale: [0.95, 1, 0.95]
-        }}
-        transition={{
-          duration: 2,
-          repeat: Infinity,
-          ease: "easeInOut"
-        }}
-        className="flex h-16 w-16 items-center justify-center rounded-2xl bg-foreground text-xl font-bold tracking-tighter text-background shadow-xl"
-      >
+      <div className="flex h-16 w-16 animate-page-loader-mark items-center justify-center rounded-2xl bg-foreground text-xl font-bold tracking-tighter text-background shadow-xl motion-reduce:animate-none">
         ACP
-      </motion.div>
+      </div>
       <div className="flex flex-col items-center space-y-1">
         <p className="text-sm font-medium text-muted-foreground">{t('pageLoader.loading')}</p>
         <div className="h-1 w-24 overflow-hidden rounded-full bg-border">
-          <motion.div
-            initial={{ x: "-100%" }}
-            animate={{ x: "100%" }}
-            transition={{
-              duration: 1.5,
-              repeat: Infinity,
-              ease: "linear"
-            }}
-            className="h-full w-1/2 bg-foreground"
-          />
+          <div className="h-full w-1/2 animate-page-loader-bar bg-foreground motion-reduce:animate-none" />
         </div>
       </div>
     </div>
