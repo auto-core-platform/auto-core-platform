@@ -17,7 +17,7 @@ Work in this repository. Implement only the requested change.
 
 ## Local checks before pushing
 
-`npm run verify:changed` runs lint, type checks, related unit tests, the guards for the changed area and Fallow, and stops at the first failure (`-- --plan` only lists them, `-- --quick` leaves out the slow ones). Add only new or changed e2e specs; full e2e suites run in CI only. Single checks, from the repo root, with paths relative to the workspace:
+Run `npm run verify:changed` before every push and fix what it reports; do not replace it with single checks of your choice. Only when the user leaves the checks to CI, skip it and say so in the PR under "Tests". It runs lint, type checks, related unit tests, the guards for the changed area and Fallow, and stops at the first failure (`-- --plan` only lists them, `-- --quick` leaves out the slow ones). Add only new or changed e2e specs; full e2e suites run in CI only. Single checks, from the repo root, with paths relative to the workspace:
 
 - First, after `npm ci` or a change in `prisma/schema.prisma`: `npm exec --workspace=core-api -- prisma generate`
 - Start heavy checks only with `npm run check -- <name> [arguments]`: it waits until their memory fits next to checks of other worktrees and prints time and peak memory (`docs/internal/05-Runbooks/local-checks.md`). `npm run check -- --help` lists them.

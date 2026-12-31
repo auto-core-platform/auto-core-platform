@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code SessionStart hook (cloud sessions only, see agents.md "Local checks before pushing").
+# Claude Code SessionStart hook (cloud sessions only, see AGENTS.md "Local checks before pushing").
 # Installs npm deps when missing or stale and a Chromium that matches @playwright/test
 # (plus its system libraries when running as root with apt).
 # If the browser download fails, points Playwright at an existing Chromium via
@@ -64,5 +64,5 @@ else
 fi
 
 printf 'Session setup: %s\n' "${summary[@]}"
-printf 'Local checks policy: lint, typecheck/build, related unit tests and only new/changed e2e specs; full e2e suites run in CI only (agents.md).\n'
+printf 'Before every push run: npm run verify:changed (lint, types, related unit tests, guards, Fallow). Add only new/changed e2e specs; full e2e suites run in CI only (AGENTS.md).\n'
 exit 0

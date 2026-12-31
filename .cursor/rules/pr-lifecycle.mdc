@@ -4,4 +4,6 @@ alwaysApply: true
 
 # Cursor Cloud Agent PR subscriptions
 
+Before every push, run `npm run verify:changed` and fix what it reports. The project rules and the single checks are in [AGENTS.md](../../AGENTS.md).
+
 After pushing a PR, subscribe to both `subscribe_github_ci` for its branch and `subscribe_github_pr` with scope `pr`. End the turn so wake notifications can arrive. On wake, read the current checks and review comments, address them, then renew both subscriptions after each push or when `expiresAt` passes. Unsubscribe after the PR merges or closes.

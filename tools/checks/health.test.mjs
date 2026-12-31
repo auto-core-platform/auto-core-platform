@@ -43,7 +43,7 @@ test('package.json, lockfile, CI and the config name one Fallow version', () => 
 test('the local audit has the gate of CI and never downloads a tool', () => {
   assert.deepEqual(CHECKS.fallow.args, ['audit', '--base', 'origin/main', '--gate', 'new-only'])
   assert.match(read('.github/workflows/build.yaml'), /uses: fallow-rs\/fallow@[\s\S]*?\bgate: new-only/)
-  for (const file of ['agents.md', 'package.json', 'tools/checks/check-catalog.mjs']) assert.doesNotMatch(read(file), /fallow@\d/, file)
+  for (const file of ['AGENTS.md', 'package.json', 'tools/checks/check-catalog.mjs']) assert.doesNotMatch(read(file), /fallow@\d/, file)
 })
 
 test('a pass is known only for the same commit, base, arguments and a clean tree', () => {

@@ -32,7 +32,6 @@
 /apps/core-api/prisma/migrations/ @vandean25
 
 # Agent instructions.
-/agents.md @vandean25
 /AGENTS.md @vandean25
 /CLAUDE.md @vandean25
 /.cursor/ @vandean25
