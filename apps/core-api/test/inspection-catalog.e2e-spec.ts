@@ -529,6 +529,13 @@ describe('Inspection catalogue (e2e)', () => {
   });
 
   it('returns 403 for API key on session-only catalogue routes', async () => {
+    // Creating a key needs access to every active site; the isolated site is not the creator's.
+    await runWithTenantContext(tenantId, () =>
+      prisma.site.updateMany({
+        where: { tenant_id: tenantId, code: { startsWith: 'CAT-ISO-' } },
+        data: { is_active: false },
+      }),
+    );
     const keyResponse = await request(app.getHttpServer())
       .post('/api/tenant-api-keys')
       .set('Authorization', `Bearer ${token}`)
