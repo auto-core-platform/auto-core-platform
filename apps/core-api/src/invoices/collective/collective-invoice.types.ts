@@ -1,4 +1,9 @@
-import type { Customer, DiscountType, Prisma } from '@prisma/client';
+import type {
+  Customer,
+  DiscountType,
+  InvoiceLineKind,
+  Prisma,
+} from '@prisma/client';
 import type { InvoiceSnapshotOrderingCustomer } from '../invoice-snapshot-v2.js';
 
 /** One delivery note of a collective invoice (AUT-4537). */
@@ -32,6 +37,10 @@ export interface CollectiveInvoiceLine {
   taxRate: Prisma.Decimal;
   revenueGroupId: number | null;
   revenueGroupName: string | null;
+  /** AUT-4908: exchange part, core charge or deposit; absent on an ordinary line. */
+  lineKind?: InvoiceLineKind;
+  /** AUT-4908: invoice item id of the part a core line belongs to. */
+  linkedItemId?: string;
 }
 
 export interface CollectiveInvoiceInput {

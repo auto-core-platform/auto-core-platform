@@ -595,8 +595,10 @@
           "quantity": "Quantity",
           "price": "Price",
           "tax": "VAT",
-          "discount": "Discount"
-        }
+          "discount": "Discount",
+          "core": "Core charge / deposit"
+        },
+        "otherAnswer": "different"
       },
       "leave": {
         "title": "Changes not saved",
@@ -737,7 +739,8 @@
         "descriptionRequired": "Description required",
         "quantityPositive": "Quantity must be greater than 0",
         "priceNegative": "Price must not be negative",
-        "discountInvalid": "Invalid discount (0–100 % or at most the line value)"
+        "discountInvalid": "Invalid discount (0–100 % or at most the line value)",
+        "depositInvalid": "Deposit must be greater than 0"
       },
       "customerRequired": "Please select a customer",
       "leave": {
@@ -828,6 +831,15 @@
       "cashReceiptInfoAria": "About the cash receipt",
       "companyInvoice": "Invoice with company data",
       "failed": "Walk-in sale not available"
+    },
+    "coreLines": {
+      "batteryQuestion": "Old battery returned?",
+      "yes": "Yes",
+      "no": "No",
+      "returnedCount": "Returned",
+      "depositAmount": "Battery deposit net per unit (optional)",
+      "oldPartAtOnce": "Old part returned at once",
+      "linkedLine": "{{description}} · {{quantity}} × {{price}}"
     }
   },
   "invoiceEditor": {

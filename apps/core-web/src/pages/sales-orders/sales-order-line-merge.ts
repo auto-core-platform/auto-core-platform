@@ -1,6 +1,6 @@
 import { lineDiscountPayload, type SalesOrderItemForm } from './sales-order-form'
 
-export type SalesOrderLineField = 'description' | 'article' | 'quantity' | 'price' | 'tax' | 'discount'
+export type SalesOrderLineField = 'description' | 'article' | 'quantity' | 'price' | 'tax' | 'discount' | 'core'
 
 /** What the user has to look at before saving a merged order. `theirs` holds the other person's value. */
 export type SalesOrderLineNote =
@@ -14,6 +14,7 @@ const READERS: Record<SalesOrderLineField, (item: SalesOrderItemForm) => unknown
   price: (item) => Number(item.unit_price),
   tax: (item) => (item.tax_rate === undefined ? '' : Number(item.tax_rate)),
   discount: (item) => JSON.stringify(lineDiscountPayload(item)),
+  core: (item) => JSON.stringify([item.returned_core_quantity ?? null, item.core_charge_removed === true, item.deposit_unit_net ?? '']),
 }
 
 /** Form keys that belong to one compared field (a discount is type and value together). */
@@ -24,6 +25,7 @@ const KEYS: Record<SalesOrderLineField, Array<keyof SalesOrderItemForm>> = {
   price: ['unit_price'],
   tax: ['tax_rate'],
   discount: ['line_discount_type', 'line_discount_value'],
+  core: ['returned_core_quantity', 'core_charge_removed', 'deposit_unit_net'],
 }
 
 const FIELDS = Object.keys(READERS) as SalesOrderLineField[]

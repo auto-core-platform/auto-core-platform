@@ -1,6 +1,11 @@
 import { PriceSource } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DiscountType, InvoiceStatus, SalesOrderStatus } from '@prisma/client';
+import {
+  DiscountType,
+  InvoiceLineKind,
+  InvoiceStatus,
+  SalesOrderStatus,
+} from '@prisma/client';
 import { ListCursorPageMetaDto } from '../../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../../common/dto/paginated-response.dto.js';
 import { CatalogItemResponseDto } from '../../../inventory/dto/inventory-response.dto.js';
@@ -128,6 +133,43 @@ export class SalesOrderItemResponseDto {
     description: 'AUT-3363: held on a bin for this line, not yet set aside',
   })
   reserved_quantity?: string;
+
+  @ApiPropertyOptional({
+    enum: InvoiceLineKind,
+    enumName: 'InvoiceLineKind',
+    nullable: true,
+    description: 'AUT-4908: exchange part, core charge or battery deposit.',
+  })
+  line_kind?: InvoiceLineKind | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back.',
+  })
+  linked_line_id?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'AUT-4908: the part is a starter battery.',
+  })
+  starter_battery?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  core_charge_unit_net?: string | null;
+
+  @ApiPropertyOptional()
+  core_charge_removed?: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  deposit_unit_net?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'AUT-4908: old batteries returned; null = not answered.',
+  })
+  returned_core_quantity?: string | null;
 }
 
 export class ReleaseSalesOrderPicksResponseDto {
@@ -171,6 +213,13 @@ export class SalesOrderResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty({ type: String, example: '100.00' })
   total_amount!: string;
+
+  @ApiPropertyOptional({
+    enum: ['AT', 'DE'],
+    description:
+      'AUT-4908: country of the legal entity, set when the order has a starter battery.',
+  })
+  core_line_country?: 'AT' | 'DE';
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;

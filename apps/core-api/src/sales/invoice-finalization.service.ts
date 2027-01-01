@@ -43,6 +43,7 @@ import {
   assertUnbilledQuantityConfirmed,
   recordDroppedQuantity,
 } from './helpers/invoice-unbilled-quantity.helpers.js';
+import { assertOrderBatteriesAnswered } from './helpers/sales-core-lines.js';
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
 type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
@@ -164,6 +165,12 @@ export class InvoiceFinalizationService {
           });
 
           assertInvoiceDatesIssuable(fullInvoice, blockContext);
+          // AUT-4908: a draft from before the battery question is not issued without its answer either.
+          await assertOrderBatteriesAnswered(tx, {
+            tenantId,
+            orderId: invoice.sales_order_id,
+            siteId: fullInvoice.site_id,
+          });
           span.setAttribute('step', 'compare_quantities');
           const unbilledLines = await assertUnbilledQuantityConfirmed(tx, {
             tenantId,

@@ -19,6 +19,9 @@ invoice, never the customer's.
 | Workshop line, invoice item | `line_kind` | `STANDARD` (null), `PART_EXCHANGE`, `CORE_CHARGE`, `CORE_REFUND`, `BATTERY_DEPOSIT`, `ALTTEIL_VAT`, `CORE_VALUE_AT` |
 | Workshop line, invoice item | `linked_line_id` | the part line a core or deposit line belongs to |
 | Workshop line, invoice item | `core_value_net` | taxable value of an old part; its VAT is charged, the value is not |
+| Sales order line | `line_kind`, `linked_line_id` | as above; the linked line has no article |
+| Sales order line | `core_charge_unit_net`, `core_charge_removed` | core charge per unit fixed when the part is added; true once the old part came back at once |
+| Sales order line | `returned_core_quantity`, `deposit_unit_net` | DE: old batteries returned (null = not answered); AT: typed deposit per unit |
 | Catalog item | `is_exchange_part`, `core_charge_net`, `is_starter_battery` | what makes a part propose a line |
 | Legal entity | `at_core_value_taxation` | AT only, default off |
 | Customer | `vat_flat_rate_farmer` | DE § 24 UStG: no automatic Altteil VAT |
@@ -59,6 +62,27 @@ invoice, never the customer's.
   adds it because no old battery came back. A battery that stays at the workshop, or is handed over inside a
   vehicle, gets none.
 
+## Sales orders and counter sales (AUT-4908)
+
+Same rules, texts and amounts, taken from `invoices/core-lines.ts`. The part line holds the answers; the server
+derives the linked lines after every change, and a client cannot write them. They follow the part in quantity,
+removal, partial delivery, delivery return and replacement by another article. A linked line is not picked,
+reserved, ordered or discounted and counts no cost.
+
+- The core charge is proposed when the part is added; **Altteil sofort zurück** removes it.
+- DE battery: the line asks **Alte Batterie zurück?**. No adds the deposit for each battery without an old one,
+  Yes (with the number when more than one is sold) leaves those out. Without an answer no invoice draft, checkout,
+  finalization or handover is possible (`SALES_BATTERY_ANSWER_MISSING`).
+- AT battery: no question; a deposit can be typed on the line.
+- DE `ALTTEIL_VAT` lines are added with the invoice draft. Checkout and down payments include that VAT already;
+  the order, quote, confirmation and credit limit check do not.
+- DE orders with an exchange part at 19 % (payer not a flat-rate farmer) are not offered for handover on a
+  delivery note, because the collective invoice adds no `ALTTEIL_VAT` line.
+- An old part brought back after invoicing is refunded with the correction document above. Credit notes do not
+  pick up linked lines by themselves.
+- Lines typed directly into an invoice draft and free invoices get no question and no core charge.
+- Billing the Altteil VAT on a sale without fitting is an assumption the tax adviser has to confirm (AUT-4493).
+
 ## Accounting export
 
 Mapping categories `core_charge`, `core_refund` and (DE) `altteil_vat` are required for export readiness once the
@@ -67,7 +91,7 @@ the country, because a core charge can be put on any part line. Invoices without
 
 ## Not covered
 
-- Sales orders, counter sales and vehicle sales create no core lines.
+- Vehicle sales create no core lines.
 - Estimates show the core charge lines but not the German Altteil VAT, which is added with the invoice draft.
 - Open-order import creates no core lines.
 

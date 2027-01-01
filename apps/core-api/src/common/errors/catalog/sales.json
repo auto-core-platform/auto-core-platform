@@ -139,6 +139,14 @@
     "de": "Der Rabatt der Position ist ungültig (0–100 % bzw. höchstens Positionswert).",
     "public": true
   },
+  "SALES_BATTERY_ANSWER_MISSING": {
+    "en": "Line \"{{line}}\": was the old battery returned? Answer on the order line.",
+    "de": "Position „{{line}}“: Alte Batterie zurück? Bitte an der Position beantworten.",
+    "public": true,
+    "params": [
+      "line"
+    ]
+  },
   "SALES_ORDER_NO_ITEMS": {
     "en": "Order has no items",
     "de": "Der Auftrag hat keine Positionen. Bitte erfassen Sie zuerst Positionen.",

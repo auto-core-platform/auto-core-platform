@@ -180,6 +180,8 @@ function invoiceItemRow(
     invoice_id: input.invoiceId,
     // Gross profit, the dashboard and the item number on the page decide by it.
     catalog_item_id: line.catalogItemId,
+    ...(line.lineKind ? { line_kind: line.lineKind } : {}),
+    ...(line.linkedItemId ? { linked_line_id: line.linkedItemId } : {}),
     position,
     description: line.description,
     quantity: line.quantity,

@@ -1,4 +1,5 @@
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
+import { withStoredCoreLines } from './helpers/sales-core-draft-lines.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -131,7 +132,7 @@ export class SalesService {
     );
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
-      const pricedItems = await repriceDraftItems(
+      const repricedItems = await repriceDraftItems(
         tx,
         tenantId,
         {
@@ -140,6 +141,17 @@ export class SalesService {
         },
         items,
         draft.items,
+      );
+      const pricedItems = await withStoredCoreLines(
+        repricedItems,
+        draft.items,
+        async (ids) => {
+          const parts = await tx.catalogItem.findMany({
+            where: { tenant_id: tenantId, id: { in: ids } },
+            select: { id: true, retail_price: true },
+          });
+          return new Map(parts.map((part) => [part.id, part.retail_price]));
+        },
       );
       const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =

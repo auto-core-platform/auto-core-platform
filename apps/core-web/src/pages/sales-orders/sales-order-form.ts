@@ -1,6 +1,7 @@
 import { calculateDiscountAmount, parseDiscountValue } from '@/lib/discount'
 import type { DiscountType } from '@/api/types'
 import type { components } from '@/api/generated/openapi'
+import { coreInputsToForm, isInvalidDeposit } from './sales-order-core-lines'
 
 type PriceSource = components['schemas']['PriceSource']
 
@@ -20,6 +21,12 @@ export interface SalesOrderItemForm {
   line_discount_value?: number | string | null
   /** AUT-4354: set on picked parts so the server prices them; `MANUAL` once price or discount is typed over. */
   price_source?: PriceSource
+  /** AUT-4908, DE battery: old batteries returned; unset while not answered. */
+  returned_core_quantity?: number
+  /** AUT-4908, exchange part: the old part came back at once. */
+  core_charge_removed?: boolean
+  /** AUT-4908, AT battery: typed deposit per unit, net; '' removes it. */
+  deposit_unit_net?: number | ''
 }
 
 export interface SalesOrderForm {
@@ -49,8 +56,19 @@ export type SalesOrderPayload = {
     line_discount_type?: DiscountType
     line_discount_value?: number
     price_source?: PriceSource
+    returned_core_quantity?: number
+    core_charge_removed?: boolean
+    deposit_unit_net?: number | null
   }>
 }
+
+/** Sent rows read back as form rows: a removed deposit is an empty field again. */
+export const sentRowsToForm = (rows: SalesOrderPayload['items']) =>
+  rows.map(({ id, deposit_unit_net, ...row }): SalesOrderItemForm => ({
+    ...row,
+    ...(deposit_unit_net === undefined ? {} : { deposit_unit_net: deposit_unit_net ?? '' }),
+    order_item_id: id,
+  }))
 
 /** A line without a discount: the type the select shows ("%"), so typing a value is enough. */
 export const EMPTY_LINE_DISCOUNT = { line_discount_type: 'PERCENTAGE', line_discount_value: '' } as const
@@ -107,12 +125,14 @@ export type SalesOrderLineErrorKey =
   | 'quantityPositive'
   | 'priceNegative'
   | 'discountInvalid'
+  | 'depositInvalid'
 
 export interface SalesOrderLineErrors {
   description?: SalesOrderLineErrorKey
   quantity?: SalesOrderLineErrorKey
   unit_price?: SalesOrderLineErrorKey
   discount?: SalesOrderLineErrorKey
+  deposit?: SalesOrderLineErrorKey
 }
 
 /** Mirrors the API: value above 0; percent up to 100; flat amount up to the line value. */
@@ -134,6 +154,7 @@ export function getLineErrors(item: SalesOrderItemForm): SalesOrderLineErrors {
   const price = Number(item.unit_price)
   if (!Number.isFinite(price) || price < 0) errors.unit_price = 'priceNegative'
   if (hasInvalidDiscount(item)) errors.discount = 'discountInvalid'
+  if (isInvalidDeposit(item)) errors.deposit = 'depositInvalid'
   return errors
 }
 
@@ -153,9 +174,14 @@ export function orderItemsToForm(
     tax_rate?: number | string | null
     line_discount_type?: DiscountType | null
     line_discount_value?: number | string | null
+    linked_line_id?: string | null
+    returned_core_quantity?: number | string | null
+    core_charge_removed?: boolean
+    deposit_unit_net?: number | string | null
   }>,
 ): SalesOrderItemForm[] {
-  return items.map((item) => ({
+  // Linked lines are the server's own: they are shown below their part, never edited as rows.
+  return items.filter((item) => !item.linked_line_id).map((item) => ({
     order_item_id: item.id,
     ...(item.catalog_item_id ? { catalog_item_id: item.catalog_item_id } : {}),
     ...(item.is_labor ? { is_labor: true } : {}),
@@ -167,6 +193,7 @@ export function orderItemsToForm(
     ...(item.line_discount_type && item.line_discount_value != null && String(item.line_discount_value).trim() !== ''
       ? { line_discount_type: item.line_discount_type, line_discount_value: item.line_discount_value }
       : EMPTY_LINE_DISCOUNT),
+    ...coreInputsToForm(item),
   }))
 }
 

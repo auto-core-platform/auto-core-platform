@@ -100,6 +100,29 @@ function toDelivery(
   };
 }
 
+/** AUT-4908: core lines keep their kind (own account, refund as Altteilrückgabe) and their part. */
+function toLines(part: CollectivePart): CollectiveInvoiceLine[] {
+  const rows = part.deliveries.flatMap((delivery) =>
+    delivery.lines.map((line) => ({
+      source: line,
+      line: toLine(delivery, line),
+    })),
+  );
+  const itemIds = new Map(
+    rows.map(({ source, line }) => [source.sales_order_item_id, line.itemId]),
+  );
+  return rows.map(({ source, line }) => {
+    const { line_kind: kind, linked_line_id: parent } =
+      source.sales_order_item ?? {};
+    const linkedItemId = parent ? itemIds.get(parent) : undefined;
+    return {
+      ...line,
+      ...(kind ? { lineKind: kind } : {}),
+      ...(linkedItemId ? { linkedItemId } : {}),
+    };
+  });
+}
+
 /** One part as the snapshot functions take it, for the preview and for the invoice. */
 export function toCollectiveInput(
   source: CollectiveSource,
@@ -119,8 +142,6 @@ export function toCollectiveInput(
     committedAt: new Date(),
     sourceFingerprint: part.fingerprint,
     deliveries: part.deliveries.map((row) => toDelivery(row, recipient.id)),
-    lines: part.deliveries.flatMap((delivery) =>
-      delivery.lines.map((line) => toLine(delivery, line)),
-    ),
+    lines: toLines(part),
   };
 }

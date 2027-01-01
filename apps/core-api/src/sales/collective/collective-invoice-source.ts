@@ -68,6 +68,8 @@ export const DELIVERY_SELECT = {
       line_discount_value: true,
       revenue_group_id: true,
       revenue_group_name: true,
+      sales_order_item_id: true,
+      sales_order_item: { select: { line_kind: true, linked_line_id: true } },
     },
   },
 } satisfies Prisma.SalesDeliverySelect;

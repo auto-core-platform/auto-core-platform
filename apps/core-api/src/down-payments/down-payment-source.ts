@@ -35,6 +35,7 @@ import {
 import { loadShopSuppliesSettings } from '../invoices/shop-supplies.helpers.js';
 import { DOCUMENT_LINE_ORDER } from '../sales/helpers/document-line-order.js';
 import { salesOrderBilledLines } from '../sales/helpers/sales-order-invoice.helpers.js';
+import { loadSalesAltteilContext } from '../sales/helpers/sales-core-lines.js';
 import {
   loadDefaultRevenueGroups,
   revenueGroupColumns,
@@ -98,7 +99,10 @@ async function salesOrder(
   const order = await tx.salesOrder.findFirst({
     where: { id, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: {
+        orderBy: [...DOCUMENT_LINE_ORDER],
+        include: { catalog_item: { select: { retail_price: true } } },
+      },
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
       customer: true,
       bill_to_customer: true,
@@ -124,6 +128,7 @@ async function salesOrder(
       salesOrderBilledLines(
         order.items,
         order.loaner_fee_booking?.fee_unit_price_cents,
+        await loadSalesAltteilContext(tx, tenantId, order),
       ),
     ),
     deposit: null,

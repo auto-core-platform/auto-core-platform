@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   DiscountType,
+  InvoiceLineKind,
   PriceSource,
   Prisma,
   type CatalogItem,
@@ -22,6 +23,13 @@ import {
 export const DEFAULT_INVOICE_DUE_DAYS = 14;
 
 export type InvoiceLineInput = {
+  /** AUT-4908: core line columns the server keeps across a draft save; never taken from the request. */
+  core?: {
+    id?: string;
+    line_kind?: InvoiceLineKind | null;
+    linked_line_id?: string | null;
+    core_value_net?: Prisma.Decimal | null;
+  };
   catalogItemId?: string;
   workshopTaskLineItemId?: string;
   description: string;
@@ -37,6 +45,11 @@ export type InvoiceLineInput = {
 };
 
 export type ExistingDraftItemDiscountSource = {
+  id?: string;
+  quantity?: Prisma.Decimal;
+  line_kind?: InvoiceLineKind | null;
+  linked_line_id?: string | null;
+  core_value_net?: Prisma.Decimal | null;
   unit_price?: Prisma.Decimal;
   tax_rate?: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
@@ -470,6 +483,7 @@ export async function buildFormattedInvoiceItems(
       ...revenueGroupColumns(revenueGroup),
       is_shop_supplies: isShopSupplies,
       position: index,
+      ...item.core,
     });
 
     return {
@@ -480,6 +494,7 @@ export async function buildFormattedInvoiceItems(
       taxRate,
       lineDiscountType,
       lineDiscountValue,
+      coreValueNet: item.core?.core_value_net,
     };
   });
 
