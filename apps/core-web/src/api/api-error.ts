@@ -216,13 +216,18 @@ function appendSupportReference(
     : message
 }
 
+/** AUT-2907: lock codes name the lock date when the API sends it, a month in closing its month; the plain text has no placeholder. */
+function lockedOnText(code: string, params: Record<string, string> = {}): string {
+  const named = code === 'FISCAL_PERIOD_IN_CLOSING' ? params.month : params.lockDay
+  return named ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
+}
+
 function translateErrorCode(
   code: string,
   params?: Record<string, string>,
   interpolate?: Record<string, string | undefined>,
 ): string {
-  // AUT-2907: lock codes name the lock date when the API sends it; the plain text has no placeholder.
-  const dated = (code === 'FISCAL_PERIOD_IN_CLOSING' ? params?.month : params?.lockDay) ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
+  const dated = lockedOnText(code, params)
   if (dated) return dated
   // AUT-4866: a tax-free invoice names its tax case; "0 %" alone does not say which row is missing.
   const taxCase = code === 'ACCOUNTING_MAPPING_INCOMPLETE' && params?.taxCase

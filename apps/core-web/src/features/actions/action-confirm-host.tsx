@@ -17,6 +17,22 @@ import { cn } from '@/lib/utils'
 /** This host is part of the startup bundle; the few confirmations with a required reason load the line on demand. */
 const DisabledReason = lazy(() => import('@/components/ui/disabled-reason').then((module) => ({ default: module.DisabledReason })))
 
+const MISSING_REASON_ID = 'entity-action-confirm-missing'
+
+function MissingReasonLine({ reason }: { reason: string | undefined }) {
+  if (!reason) return null
+  return (
+    <Suspense fallback={null}>
+      <DisabledReason id={MISSING_REASON_ID} reason={reason} className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right" />
+    </Suspense>
+  )
+}
+
+/** What the disabled confirm button waits for, when the action names it. */
+function missingReasonOf(pending: EntityActionConfirmRequest | null, reason: string): string | undefined {
+  return pending?.reason?.required && !reason.trim() ? pending.reason.missing : undefined
+}
+
 export type EntityActionConfirmRequest = {
   title: string
   description: string
@@ -67,7 +83,7 @@ export function EntityActionConfirmHost() {
     setReason('')
   }, [pending])
 
-  const missingReason = pending?.reason?.required && !reason.trim() ? pending.reason.missing : undefined
+  const missingReason = missingReasonOf(pending, reason)
 
   const handleConfirm = () => {
     const callback = pending?.onConfirm
@@ -119,7 +135,7 @@ export function EntityActionConfirmHost() {
               />
             </div>
           ) : null}
-          <AlertDialogFooter className={missingReason ? 'sm:flex-wrap' : undefined}>
+          <AlertDialogFooter className="sm:flex-wrap">
             <AlertDialogCancel
               className="max-sm:min-h-11"
               onClick={() => {
@@ -130,22 +146,14 @@ export function EntityActionConfirmHost() {
               {pending.cancelLabel ?? t('actions.cancel')}
             </AlertDialogCancel>
             {/* Stacked on a phone it stands between both buttons, else in a row of its own below them. */}
-            {missingReason ? (
-              <Suspense fallback={null}>
-                <DisabledReason
-                  id="entity-action-confirm-missing"
-                  reason={missingReason}
-                  className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right"
-                />
-              </Suspense>
-            ) : null}
+            <MissingReasonLine reason={missingReason} />
             <AlertDialogAction
               className={cn(
                 'max-sm:min-h-11',
                 pending.destructive && buttonVariants({ variant: 'destructive' }),
               )}
               disabled={Boolean(pending.reason?.required) && !reason.trim()}
-              aria-describedby={missingReason ? 'entity-action-confirm-missing' : undefined}
+              aria-describedby={missingReason && MISSING_REASON_ID}
               onClick={handleConfirm}
             >
               {pending.confirmLabel ?? t('actions.confirm')}
