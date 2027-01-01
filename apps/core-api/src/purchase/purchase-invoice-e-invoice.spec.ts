@@ -390,6 +390,8 @@ describe('PurchaseInvoiceService: bill with an e-invoice (AUT-4302)', () => {
       total_amount: new Prisma.Decimal('120.00'),
       vendor: { iban: KNOWN },
       vendorCreditNotes: [],
+      reversals: [],
+      holds: [],
       payments: [],
       lines: [],
       supplier_e_invoice_receipt: {

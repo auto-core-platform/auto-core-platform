@@ -1,6 +1,7 @@
 import type { PurchaseInvoiceHoldInput, PurchaseInvoiceHoldReason } from '@/api/purchase-invoice-hold'
 import type { PurchaseInvoice } from '@/api/types'
 import { amountToText, readAmount } from '@/lib/amount-input'
+import { roundMoney } from '@/lib/money'
 
 export const HOLD_REASONS = [
   'GOODS_DAMAGED',
@@ -32,23 +33,21 @@ export function initialHoldValues(invoice: PurchaseInvoice): HoldFormValues {
   }
 }
 
-const toCents = (value: number) => Math.round(value * 100)
-
 /** First reason the form cannot be saved yet, or null. */
 export function holdBlocker(values: HoldFormValues, openAmount: number, today: string): HoldFormError | null {
   if (!values.reason) return 'reasonRequired'
   if (values.reason === 'OTHER' && !values.note.trim()) return 'noteRequired'
   const amount = readAmount(values.amount)
   if (amount === undefined || (amount !== null && amount <= 0)) return 'amountInvalid'
-  if (amount !== null && toCents(amount) > toCents(openAmount)) return 'amountTooHigh'
+  if (amount !== null && roundMoney(amount) > roundMoney(openAmount)) return 'amountTooHigh'
   return values.until && values.until < today ? 'untilPast' : null
 }
 
 /** What stays payable while the form is typed; null when nothing or an unreadable amount is typed. */
 export function payableRest(values: HoldFormValues, openAmount: number): number | null {
   const amount = readAmount(values.amount)
-  if (amount == null || amount <= 0 || toCents(amount) >= toCents(openAmount)) return null
-  return (toCents(openAmount) - toCents(amount)) / 100
+  if (amount == null || amount <= 0 || roundMoney(amount) >= roundMoney(openAmount)) return null
+  return roundMoney(openAmount - amount)
 }
 
 /** Only for values without a blocker. */

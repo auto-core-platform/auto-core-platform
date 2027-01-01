@@ -1409,6 +1409,9 @@ describe('PurchaseInvoiceService', () => {
         total_amount: '10.00',
         lines: [],
         payments: [],
+        reversals: [],
+        holds: [],
+        vendorCreditNotes: [],
       });
 
       const result = await service.findOne('inv-1');

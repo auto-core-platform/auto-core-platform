@@ -148,7 +148,7 @@ describe('PayablesPage (AUT-2587)', () => {
     expect(held).toHaveTextContent(/350,00.*\(2\)/)
     fireEvent.click(held)
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('filter_hold=active'))
-    expect(screen.getByTestId('payables-held')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(screen.getByTestId('payables-held')).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(screen.getByTestId('payables-held'))
     await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filter_hold'))
   })
