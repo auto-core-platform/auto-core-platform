@@ -12,10 +12,11 @@ import {
   type PartSiteSettingPlanContext,
 } from './part-site-setting-import.logic.js';
 
-async function loadContext(
+/** All parts and the active sites of the tenant, by the keys the files use. */
+export async function loadPartsAndSites(
   prisma: PrismaService,
   tenantId: string,
-): Promise<PartSiteSettingPlanContext> {
+) {
   const [parts, sites] = await Promise.all([
     prisma.catalogItem.findMany({
       where: { tenant_id: tenantId },
@@ -23,9 +24,24 @@ async function loadContext(
     }),
     prisma.site.findMany({
       where: { tenant_id: tenantId, is_active: true },
-      select: { id: true, code: true },
+      select: { id: true, code: true, timezone: true },
     }),
   ]);
+  return {
+    partBySku: new Map(parts.map((part) => [skuKey(part.sku), part])),
+    siteIdByCode: new Map(sites.map((site) => [site.code, site.id])),
+    sites,
+  };
+}
+
+async function loadContext(
+  prisma: PrismaService,
+  tenantId: string,
+): Promise<PartSiteSettingPlanContext> {
+  const { partBySku, siteIdByCode, sites } = await loadPartsAndSites(
+    prisma,
+    tenantId,
+  );
   const levels = await prisma.catalogItemStockLevel.findMany({
     where: {
       tenant_id: tenantId,
@@ -39,8 +55,8 @@ async function loadContext(
     },
   });
   return {
-    partBySku: new Map(parts.map((part) => [skuKey(part.sku), part])),
-    siteIdByCode: new Map(sites.map((site) => [site.code, site.id])),
+    partBySku,
+    siteIdByCode,
     levelByKey: new Map(
       levels.map((level) => [
         partSiteKey(level.catalog_item_id, level.site_id),

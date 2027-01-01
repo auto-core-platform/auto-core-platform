@@ -5,6 +5,10 @@ import { getImportTemplate } from './import-entity-type.registry.js';
 import { buildTemplateCsv } from './import.templates.js';
 import { planOpenItemRows } from './legacy-open-item-import.logic.js';
 import { normalizeLaborOperationRow } from './labor-operation-import.logic.js';
+import {
+  planPartMonthlyQuantityRow,
+  planPartSiteHistoryRow,
+} from './part-history-import.logic.js';
 import { normalizePartRow } from './part-import.logic.js';
 import { planPartSiteSettingRow } from './part-site-setting-import.logic.js';
 import { normalizeSupplierPriceListRow } from './supplier-price-list-import.logic.js';
@@ -124,6 +128,61 @@ describe('import templates (AUT-3481)', () => {
     expect(planned.map((row) => row.normalized)).toMatchObject([
       { min_stock: 4, refill_to: 10 },
       { min_stock: null, refill_to: null },
+    ]);
+  });
+
+  it('gives a part history example with German days (AUT-4904)', () => {
+    const { record, mapping } = example(ImportEntityType.PART_SITE_HISTORY);
+    const planned = planPartSiteHistoryRow(2, record, mapping, {
+      partBySku: new Map([
+        ['MU-100', { id: 'part-1', unit: 'pcs', deactivated_at: null }],
+      ]),
+      siteIdByCode: new Map([['MAIN', 'site-1']]),
+      cutoverDayBySite: new Map([['site-1', '2026-12-31']]),
+      seenInFile: new Map(),
+      datesByKey: new Map(),
+    });
+    expect(planned.errors).toEqual([]);
+    expect(planned.normalized).toMatchObject({
+      last_issue_date: '2021-03-14',
+      last_receipt_date: '2020-11-02',
+      first_receipt_date: '2018-06-05',
+    });
+  });
+
+  it('gives two month examples: a quantity and the word that removes it (AUT-4904)', () => {
+    const template = getImportTemplate(
+      ImportEntityType.PART_SITE_MONTHLY_QUANTITY,
+    );
+    const { headers, rows } = parseCsvFile(
+      Buffer.from(buildTemplateCsv(template), 'utf8'),
+    );
+    expect(headers).toEqual(template.fields.map((field) => field.label_de));
+    const mapping = Object.fromEntries(
+      template.fields.map((field) => [field.key, field.label_de]),
+    );
+    const ctx = {
+      partBySku: new Map([
+        ['MU-100', { id: 'part-1', unit: 'pcs', deactivated_at: null }],
+        ['MU-101', { id: 'part-2', unit: 'pcs', deactivated_at: null }],
+      ]),
+      siteIdByCode: new Map([['MAIN', 'site-1']]),
+      cutoverDayBySite: new Map([['site-1', '2026-12-31']]),
+      seenInFile: new Map<string, number>(),
+      quantityByKey: new Map([['part-2|site-1|2026-11', 5]]),
+    };
+    const planned = rows.map((row, index) =>
+      planPartMonthlyQuantityRow(
+        index + 2,
+        rowToRecord(headers, row),
+        mapping,
+        ctx,
+      ),
+    );
+    expect(planned.map((row) => row.errors)).toEqual([[], []]);
+    expect(planned.map((row) => row.normalized)).toMatchObject([
+      { month: '2026-11', quantity: 12 },
+      { month: '2026-11', quantity: null, existing_quantity: 5 },
     ]);
   });
 

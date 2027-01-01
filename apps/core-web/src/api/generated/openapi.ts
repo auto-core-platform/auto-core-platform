@@ -19629,6 +19629,42 @@ export interface components {
             stock_value: string | null;
             last_purchase: components["schemas"]["InventoryLastPurchaseDto"] | null;
         };
+        InventoryMovementDateDto: {
+            /**
+             * @description Day (YYYY-MM-DD) of the movement booked in ACP
+             * @example 2026-11-20
+             */
+            acp: string | null;
+            /**
+             * @description Day (YYYY-MM-DD) taken over from before ACP
+             * @example 2021-03-14
+             */
+            before_acp: string | null;
+        };
+        InventoryMovementMonthDto: {
+            /**
+             * @description Month (YYYY-MM)
+             * @example 2026-11
+             */
+            month: string;
+            /**
+             * @description Quantity sold or used in ACP, net of returns before billing
+             * @example 4.000
+             */
+            acp: string;
+            /**
+             * @description Quantity taken over from before ACP, net of returns; may be negative
+             * @example 12.000
+             */
+            before_acp: string | null;
+        };
+        InventoryMovementSummaryDto: {
+            last_issue: components["schemas"]["InventoryMovementDateDto"];
+            last_receipt: components["schemas"]["InventoryMovementDateDto"];
+            first_receipt: components["schemas"]["InventoryMovementDateDto"];
+            /** @description Newest first; only months with a value on either side */
+            months: components["schemas"]["InventoryMovementMonthDto"][];
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             /** @description Deactivated part */
@@ -19686,6 +19722,8 @@ export interface components {
             unit_locked: boolean;
             /** @description Purchase figures of the active legal entity; only with vehicle_stock.cost.read */
             cost_summary?: components["schemas"]["InventoryCostSummaryDto"];
+            /** @description Issues and receipts at the active site beside the figures from before ACP; only when such figures were taken over */
+            movement_summary?: components["schemas"]["InventoryMovementSummaryDto"];
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
@@ -30547,8 +30585,12 @@ export interface components {
             name: string;
             quantity_on_hand: string;
             stock_value: string | null;
+            /** @description Null when the part was never issued, or when last_issue_unknown is true. */
             days_since_last_issue: number | null;
-            last_receipt_date: string;
+            /** @description True when no issue is known but the part was already there before ACP. */
+            last_issue_unknown: boolean;
+            /** @description Last receipt (YYYY-MM-DD) in ACP or taken over; opening stock is no receipt. Null when unknown. */
+            last_receipt_date: string | null;
         };
         WorkshopKpiPartsTurnoverDto: {
             issued_cost: string;
@@ -39958,7 +40000,7 @@ export interface components {
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "PART_SITE_SETTING";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -40234,7 +40276,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -40400,6 +40442,24 @@ export interface components {
              *         "required_fields": [
              *           "part_number",
              *           "site_code"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_HISTORY",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_MONTHLY_QUANTITY",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code",
+             *           "month",
+             *           "quantity"
              *         ]
              *       },
              *       {
@@ -72329,7 +72389,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -72364,7 +72424,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -72436,7 +72496,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

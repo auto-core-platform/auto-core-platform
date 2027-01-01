@@ -57,12 +57,19 @@ function ImportOptionCheckbox(props: ImportOptionCheckboxProps) {
   )
 }
 
-/** How rows treat existing records; stock limits per site always write what the file holds. */
+/** These types always write what the file holds, so the options for existing records have no effect. */
+const TYPES_WITHOUT_RECORD_OPTIONS: ReadonlySet<ImportEntityTypeUi> = new Set<ImportEntityTypeUi>([
+  'PART_SITE_SETTING',
+  'PART_SITE_HISTORY',
+  'PART_SITE_MONTHLY_QUANTITY',
+])
+
+/** How rows treat existing records. */
 function ExistingRecordOptions(
   props: Pick<DataImportMappingStepProps, 'entityType' | 'options' | 'onOptionsChange'>,
 ) {
   const { t } = useTranslation('settings')
-  if (props.entityType === 'PART_SITE_SETTING') return null
+  if (TYPES_WITHOUT_RECORD_OPTIONS.has(props.entityType)) return null
   return (
     <>
       <ImportOptionCheckbox

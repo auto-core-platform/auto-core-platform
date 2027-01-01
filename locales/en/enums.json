@@ -244,6 +244,8 @@
     "VENDOR": "Vendor",
     "PART": "Parts",
     "PART_SITE_SETTING": "Stock limits per site",
+    "PART_SITE_HISTORY": "Parts: last movements before ACP",
+    "PART_SITE_MONTHLY_QUANTITY": "Parts: issues per month before ACP",
     "LABOR_STANDARD_TIME": "Labor standard times",
     "LABOR_PACKAGE": "Labor packages",
     "LABOR_PRICE_GROUP": "Labor price groups",
@@ -409,6 +411,19 @@
       "site_code": "Site code",
       "min_stock": "Minimum stock",
       "refill_to": "Refill up to"
+    },
+    "partSiteHistory": {
+      "part_number": "Part number",
+      "site_code": "Site code",
+      "last_issue_date": "Last issue",
+      "last_receipt_date": "Last receipt",
+      "first_receipt_date": "First receipt"
+    },
+    "partSiteMonthlyQuantity": {
+      "part_number": "Part number",
+      "site_code": "Site code",
+      "month": "Month",
+      "quantity": "Issued"
     },
     "vehicleStockOpening": {
       "external_id": "Stock row ID",

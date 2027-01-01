@@ -57,6 +57,7 @@ function openStagingReadStream(request: object): NodeJS.ReadableStream {
 export async function assessImportUpload(
   file: Express.Multer.File,
   request?: object,
+  { syncMaxRows }: { syncMaxRows?: number } = {},
 ): Promise<ImportUploadStats> {
   if (!file?.buffer && !request) {
     throw new BadRequestException({
@@ -94,6 +95,8 @@ export async function assessImportUpload(
     assertImportCsvContentUsable(headerStats.headers, headerStats.dataRowCount);
     const useBackground = isBackgroundImportCandidate({
       fileBytes: file.size,
+      rowCount: headerStats.dataRowCount,
+      syncMaxRows,
     });
     if (useBackground) {
       return {
@@ -119,6 +122,8 @@ export async function assessImportUpload(
 
   const useBackground = isBackgroundImportCandidate({
     fileBytes: file.size,
+    rowCount: headerStats.dataRowCount,
+    syncMaxRows,
   });
   if (useBackground) {
     return {

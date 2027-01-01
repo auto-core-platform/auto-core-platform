@@ -26,6 +26,8 @@ import {
   LABOR_PRICE_GROUP_TEMPLATE,
   LABOR_STANDARD_TIME_TEMPLATE,
   OPEN_WORKSHOP_ORDER_TEMPLATE,
+  PART_SITE_HISTORY_TEMPLATE,
+  PART_SITE_MONTHLY_QUANTITY_TEMPLATE,
   PART_SITE_SETTING_TEMPLATE,
   PART_TEMPLATE,
   STOCK_OPENING_TEMPLATE,
@@ -51,6 +53,10 @@ import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler
 import { LaborStandardTimeImportHandler } from './labor-standard-time-import.handler.js';
 import { OpenWorkshopOrderImportHandler } from './open-workshop-order-import.handler.js';
 import { StockOpeningImportHandler } from './stock-opening-import.handler.js';
+import {
+  PartMonthlyQuantityImportHandler,
+  PartSiteHistoryImportHandler,
+} from './part-history-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import { PartSiteSettingImportHandler } from './part-site-setting-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
@@ -84,8 +90,13 @@ type ImportEntityTypeRegistration = {
   applyOrder: ImportApplySequenceOrderKey;
   /** Offered in the settings import wizard; otherwise API-only. */
   wizard: boolean;
+  /** Files with more rows run in the background, below the byte limit too. */
+  syncMaxRows?: number;
   createHandler: (deps: ImportHandlerDeps) => ImportTypeHandler;
 };
+
+/** Small rows: a file far below the byte limit can hold 100,000 of them. */
+const PART_HISTORY_SYNC_MAX_ROWS = 20_000;
 
 /** The only list of import entity types that have a CSV handler. */
 export const IMPORT_ENTITY_TYPE_REGISTRY = {
@@ -224,6 +235,26 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new PartSiteSettingImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
+  [ImportEntityType.PART_SITE_HISTORY]: {
+    template: PART_SITE_HISTORY_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    syncMaxRows: PART_HISTORY_SYNC_MAX_ROWS,
+    createHandler: (deps) =>
+      new PartSiteHistoryImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.PART_SITE_MONTHLY_QUANTITY]: {
+    template: PART_SITE_MONTHLY_QUANTITY_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    syncMaxRows: PART_HISTORY_SYNC_MAX_ROWS,
+    createHandler: (deps) =>
+      new PartMonthlyQuantityImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
+  },
   [ImportEntityType.STOCK_OPENING_BALANCE]: {
     template: STOCK_OPENING_TEMPLATE,
     applyOrder: 'row_no',
@@ -327,6 +358,15 @@ export function getImportTemplate(
   entityType: ImplementedImportEntityType,
 ): ImportTemplateDefinition {
   return IMPORT_ENTITY_TYPE_REGISTRY[entityType].template;
+}
+
+/** Rows a type still handles in the upload request; undefined means no row limit. */
+export function importSyncMaxRows(
+  entityType: ImplementedImportEntityType,
+): number | undefined {
+  const registration: ImportEntityTypeRegistration =
+    IMPORT_ENTITY_TYPE_REGISTRY[entityType];
+  return registration.syncMaxRows;
 }
 
 export function listImportEntityTypes(): ImportEntityTypeSummary[] {

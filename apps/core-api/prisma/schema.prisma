@@ -313,6 +313,8 @@ model Tenant {
   scannerStorageMappings           ScannerStorageMapping[]
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   catalogItemStockLevels           CatalogItemStockLevel[]
+  catalogItemSiteHistory           CatalogItemSiteHistory[]
+  catalogItemMonthlyHistory        CatalogItemMonthlyHistory[]
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
@@ -2225,6 +2227,8 @@ model Site {
   scannerStorageMappings         ScannerStorageMapping[]
   catalogItemDefaultLocations    CatalogItemDefaultLocation[]
   catalogItemStockLevels         CatalogItemStockLevel[]
+  catalogItemSiteHistory         CatalogItemSiteHistory[]
+  catalogItemMonthlyHistory      CatalogItemMonthlyHistory[]
   scannerRequestLogs             ScannerRequestLog[]
   workshopOrders                 WorkshopOrder[]
   registrationDocumentIntakes    RegistrationDocumentIntake[]
@@ -2761,6 +2765,8 @@ model CatalogItem {
   stocks                   InventoryStock[]
   defaultLocations         CatalogItemDefaultLocation[]
   stockLevels              CatalogItemStockLevel[]
+  siteHistory              CatalogItemSiteHistory[]
+  monthlyHistory           CatalogItemMonthlyHistory[]
   transactions             InventoryTransaction[]
   purchase_order_items     PurchaseOrderItem[]
   invoice_items            InvoiceItem[]
@@ -2939,6 +2945,46 @@ model CatalogItemStockLevel {
   @@unique([tenant_id, site_id, catalog_item_id])
   @@index([tenant_id, catalog_item_id])
   @@map("catalog_item_stock_levels")
+}
+
+/// AUT-4904: last movements of an article at one site before ACP. No stock movement.
+model CatalogItemSiteHistory {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  site_id            String
+  site               Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id    String
+  catalog_item       CatalogItem @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  last_issue_date    DateTime?   @db.Date
+  last_receipt_date  DateTime?   @db.Date
+  first_receipt_date DateTime?   @db.Date
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([tenant_id, site_id, catalog_item_id])
+  @@index([tenant_id, catalog_item_id])
+  @@map("catalog_item_site_history")
+}
+
+/// AUT-4904: quantity sold or used per month before ACP, net of returns; may be negative.
+model CatalogItemMonthlyHistory {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  site            Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  catalog_item    CatalogItem @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  /// First day of the month.
+  month           DateTime    @db.Date
+  quantity        Decimal     @db.Decimal(10, 3)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([tenant_id, site_id, catalog_item_id, month])
+  @@index([tenant_id, catalog_item_id])
+  @@map("catalog_item_monthly_history")
 }
 
 enum TransactionType {
@@ -10658,6 +10704,8 @@ enum ImportEntityType {
   VEHICLE_STOCK_OPENING
   VEHICLE_STOCK_OPENING_COST
   PART_SITE_SETTING
+  PART_SITE_HISTORY
+  PART_SITE_MONTHLY_QUANTITY
 }
 
 enum ShopSuppliesBase {

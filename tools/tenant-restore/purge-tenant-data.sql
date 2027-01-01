@@ -143,6 +143,8 @@ VALUES
   ('bank_transactions'),
   ('bays'),
   ('cash_registers'),
+  ('catalog_item_monthly_history'),
+  ('catalog_item_site_history'),
   ('catalog_item_stock_levels'),
   ('cost_bearer_payers'),
   ('customer_collection_contacts'),
@@ -470,6 +472,12 @@ VALUES
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
   ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,warehouse_root_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
   ('catalog_item_default_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_monthly_history', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_monthly_history', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_monthly_history', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_site_history', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_site_history', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('catalog_item_site_history', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_item_stock_levels', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('catalog_item_stock_levels', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('catalog_item_stock_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -2121,6 +2129,10 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cost_bearer_payers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_item_stock_levels"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."catalog_item_site_history"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."catalog_item_monthly_history"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."cash_registers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

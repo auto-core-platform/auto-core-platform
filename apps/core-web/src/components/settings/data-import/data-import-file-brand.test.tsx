@@ -50,9 +50,13 @@ const brandSelect = () => screen.queryByRole('combobox', { name: options.fileBra
 describe('options for existing records', () => {
   afterEach(cleanup)
 
-  it('WHEN stock limits per site are imported THEN the two options without effect are not offered', async () => {
+  it.each([
+    'PART_SITE_SETTING',
+    'PART_SITE_HISTORY',
+    'PART_SITE_MONTHLY_QUANTITY',
+  ] as const)('WHEN %s is imported THEN the two options without effect are not offered', async (entityType) => {
     await changeUiLanguage('de')
-    renderStep({ entityType: 'PART_SITE_SETTING' })
+    renderStep({ entityType })
 
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
   })

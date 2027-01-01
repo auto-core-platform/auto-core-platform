@@ -331,6 +331,16 @@
     "requestAria": "Request transfer from {{site}}",
     "failed": "Stock at other sites could not be loaded"
   },
+  "movementHistory": {
+    "title": "Issues and receipts",
+    "acp": "ACP",
+    "beforeAcp": "before ACP",
+    "lastIssue": "Last issue",
+    "lastReceipt": "Last receipt",
+    "firstReceipt": "First receipt",
+    "issuedPerMonth": "Issued per month",
+    "month": "Month"
+  },
   "moveStock": {
     "action": "Move",
     "paletteDescription": "Move stock",

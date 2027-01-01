@@ -11,6 +11,7 @@ import { AdjustInventoryStockDialog } from '@/components/inventory/AdjustInvento
 import { EditInventoryItemDialog } from '@/components/inventory/EditInventoryItemDialog'
 import { MoveInventoryStockDialog } from '@/components/inventory/MoveInventoryStockDialog'
 import { ReceiveInventoryStockDialog } from '@/components/inventory/ReceiveInventoryStockDialog'
+import { InventoryMovementHistoryCard } from '@/components/inventory/InventoryMovementHistoryCard'
 import { InventoryOtherSitesCard } from '@/components/inventory/InventoryOtherSitesCard'
 import { InventoryStockByLocationCard } from '@/components/inventory/InventoryStockByLocationCard'
 import { InventoryItemInfoCard } from '@/components/inventory/InventoryItemInfoCard'
@@ -274,12 +275,14 @@ function useLabelRequest() {
 
 function InventoryLocationCards({
   item,
+  detailItem,
   canMove,
   canRequest,
   moveOpen,
   onMoveOpenChange,
 }: {
   item: LedgerItem | null
+  detailItem: ReturnType<typeof useInventoryItem>['data']
   canMove: boolean
   canRequest: boolean
   moveOpen: boolean
@@ -290,6 +293,7 @@ function InventoryLocationCards({
     <>
       <InventoryStockByLocationCard item={item} canMove={canMove} />
       <InventoryOtherSitesCard item={item} canRequest={canRequest} />
+      {detailItem ? <InventoryMovementHistoryCard item={detailItem} /> : null}
       {canMove && moveOpen ? (
         <MoveInventoryStockDialog item={item} open onOpenChange={onMoveOpenChange} onDone={() => onMoveOpenChange(false)} />
       ) : null}
@@ -363,6 +367,7 @@ export default function InventoryLedgerPage() {
 
       <InventoryLocationCards
         item={item}
+        detailItem={detailItem}
         canMove={canMove}
         canRequest={canCreateStockTransfer(access)}
         moveOpen={moveOpen}

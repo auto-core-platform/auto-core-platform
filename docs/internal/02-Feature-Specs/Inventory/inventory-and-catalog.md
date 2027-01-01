@@ -37,6 +37,8 @@ tags:
 | `StorageLocation` | Physical or logical place where items live. | Supports a hierarchy (`parent_id`). |
 | `InventoryStock` | Materialized cache of stock levels. | Unique constraint on `[catalog_item_id, location_id]`. |
 | `CatalogItemStockLevel` | Minimum stock and refill quantity of a part at one site. | Unique constraint on `[tenant_id, site_id, catalog_item_id]`. No row without a minimum. |
+| `CatalogItemSiteHistory` | Last issue, last receipt and first receipt of a part at one site from before ACP. | Unique constraint on `[tenant_id, site_id, catalog_item_id]`. Written only by the import; no stock movement. |
+| `CatalogItemMonthlyHistory` | Quantity sold or used per month from before ACP, net of returns; may be negative. | Unique constraint on `[tenant_id, site_id, catalog_item_id, month]`. `month` is the first day of the month. Written only by the import; no stock movement. |
 | `InventoryTransaction` | Immutable append-only ledger of stock movements. | The true source of stock levels. Tied to `TransactionType`. `cost_basis` is stored with 4 decimal places (`Decimal(12, 4)`). Manual `ADJUSTMENT` bookings require `reason` (`StockAdjustmentReason`), `value_source` (`AVG` \| `LAST_EK` \| `MANUAL`), `created_by_user_id`, and are reversed only via `reversal_of_transaction_id` (Gegenbuchung). A manual goods receipt without an entered price stores `value_source` (`AVG` \| `LAST_EK`); it does not count as last purchase price. |
 | `InventoryValuation` | Per-legal-entity moving-average unit cost (`gleitender Durchschnitt`) and valued quantity per article. | Unique constraint on `[tenant_id, legal_entity_id, catalog_item_id]`. Updated in the same DB transaction as `InventoryTransaction` with row locking. |
 
@@ -48,6 +50,18 @@ tags:
 - **Bulk API:** `POST /api/inventory/stock-levels/bulk` (permission `stock.item.update`, OWNER/ADMIN) with `siteId`, 1 to 500 `itemIds`, `min_stock`, `refill_to` and `dryRun`. The user must be a member of the active site `siteId`; other sites are not touched. The answer counts `created`, `changed`, `removed` and `unchanged` parts and lists refused ones in `failed` with an error code; one refused part does not stop the others. `dryRun` writes nothing and feeds the preview. All changes of one request are written in one transaction.
 - **Revision:** bulk change and import also raise `CatalogItem.revision` of each changed part, so an edit page opened before gets `409 CATALOG_ITEM_CHANGED` instead of overwriting the values. `updatedAt` stays as it was. Unchanged parts keep their revision.
 - **Audit:** one `CATALOG_ITEM` entry per changed part with site, old and new values.
+
+### Last movement (AUT-4904)
+
+`summarizePartMovements` in `inventory/part-last-movement.ts` is the single rule for "last movement of a part at a site". It joins the ledger with the dates taken over from the old system (`CatalogItemSiteHistory`) and returns last issue, last receipt (the later one of both) and first receipt (the earlier one) as days of the site's time zone. It only reads the ledger.
+
+- **Issue:** `SALE_ISSUE` or `WORKSHOP_CONSUMPTION` below zero. An undone issue keeps its date.
+- **Receipt:** `PURCHASE_RECEIPT` above zero and a transfer from another site. Opening stock, moves within the site, corrections and reversals are no receipt.
+- **`beforeAcp`:** opening stock is booked or a history row exists. Without a known issue the last issue is then "unknown", not "never".
+- **Slow movers** (`workshop/workshop-kpi-slow-movers.ts`): stock without an issue and without a receipt in the last 90 days. The list shows up to 10 parts with a known last issue or none at all, then up to 10 unknown ones, each by stock value. Months without a dates row also make a part older than ACP.
+- **Part page:** `GET /api/inventory/:id` returns `movement_summary` for the active site when a history row exists there, with ACP figures and figures from before ACP side by side. Either history table is enough. It has no prices and needs only `stock.read`.
+- **ACP quantity per month:** issues minus undone issues and counter returns, in the month they are booked.
+- **Known limit:** returns from a credit note are booked as `PURCHASE_RECEIPT`. They count as a receipt and are not deducted from the ACP month.
 
 ### Legacy unvalued corrections (AUT-1050, nachbewertet)
 

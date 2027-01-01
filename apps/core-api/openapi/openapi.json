@@ -46628,6 +46628,8 @@
                       "VENDOR",
                       "PART",
                       "PART_SITE_SETTING",
+                      "PART_SITE_HISTORY",
+                      "PART_SITE_MONTHLY_QUANTITY",
                       "STOCK_OPENING_BALANCE",
                       "VEHICLE_STOCK_OPENING",
                       "VEHICLE_STOCK_OPENING_COST",
@@ -46694,6 +46696,8 @@
                 "VENDOR",
                 "PART",
                 "PART_SITE_SETTING",
+                "PART_SITE_HISTORY",
+                "PART_SITE_MONTHLY_QUANTITY",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -46863,6 +46867,8 @@
                 "VENDOR",
                 "PART",
                 "PART_SITE_SETTING",
+                "PART_SITE_HISTORY",
+                "PART_SITE_MONTHLY_QUANTITY",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -59492,6 +59498,80 @@
           "last_purchase"
         ]
       },
+      "InventoryMovementDateDto": {
+        "type": "object",
+        "properties": {
+          "acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-20",
+            "description": "Day (YYYY-MM-DD) of the movement booked in ACP"
+          },
+          "before_acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "2021-03-14",
+            "description": "Day (YYYY-MM-DD) taken over from before ACP"
+          }
+        },
+        "required": [
+          "acp",
+          "before_acp"
+        ]
+      },
+      "InventoryMovementMonthDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "Month (YYYY-MM)"
+          },
+          "acp": {
+            "type": "string",
+            "example": "4.000",
+            "description": "Quantity sold or used in ACP, net of returns before billing"
+          },
+          "before_acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.000",
+            "description": "Quantity taken over from before ACP, net of returns; may be negative"
+          }
+        },
+        "required": [
+          "month",
+          "acp",
+          "before_acp"
+        ]
+      },
+      "InventoryMovementSummaryDto": {
+        "type": "object",
+        "properties": {
+          "last_issue": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "last_receipt": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "first_receipt": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "months": {
+            "description": "Newest first; only months with a value on either side",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryMovementMonthDto"
+            }
+          }
+        },
+        "required": [
+          "last_issue",
+          "last_receipt",
+          "first_receipt",
+          "months"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -59671,6 +59751,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InventoryCostSummaryDto"
+              }
+            ]
+          },
+          "movement_summary": {
+            "description": "Issues and receipts at the active site beside the figures from before ACP; only when such figures were taken over",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryMovementSummaryDto"
               }
             ]
           }
@@ -94802,10 +94890,17 @@
           },
           "days_since_last_issue": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Null when the part was never issued, or when last_issue_unknown is true."
+          },
+          "last_issue_unknown": {
+            "type": "boolean",
+            "description": "True when no issue is known but the part was already there before ACP."
           },
           "last_receipt_date": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Last receipt (YYYY-MM-DD) in ACP or taken over; opening stock is no receipt. Null when unknown."
           }
         },
         "required": [
@@ -94815,6 +94910,7 @@
           "quantity_on_hand",
           "stock_value",
           "days_since_last_issue",
+          "last_issue_unknown",
           "last_receipt_date"
         ]
       },
@@ -126823,7 +126919,9 @@
           "LABOR_PACKAGE",
           "VEHICLE_STOCK_OPENING",
           "VEHICLE_STOCK_OPENING_COST",
-          "PART_SITE_SETTING"
+          "PART_SITE_SETTING",
+          "PART_SITE_HISTORY",
+          "PART_SITE_MONTHLY_QUANTITY"
         ]
       },
       "ImportJobStatus": {
@@ -127757,6 +127855,8 @@
           "VENDOR",
           "PART",
           "PART_SITE_SETTING",
+          "PART_SITE_HISTORY",
+          "PART_SITE_MONTHLY_QUANTITY",
           "STOCK_OPENING_BALANCE",
           "VEHICLE_STOCK_OPENING",
           "VEHICLE_STOCK_OPENING_COST",
@@ -127952,6 +128052,24 @@
                 "required_fields": [
                   "part_number",
                   "site_code"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_HISTORY",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_MONTHLY_QUANTITY",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code",
+                  "month",
+                  "quantity"
                 ]
               },
               {

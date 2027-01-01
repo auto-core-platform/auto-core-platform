@@ -2948,6 +2948,8 @@
         "VENDOR": "Land: Name oder Code, z. B. Österreich oder AT. Marken mit Komma: VW, Audi.",
         "PART": "Beträge: 12,50, 1.200 oder 1.234,56. Einheit: Stk, l, m, kg, Set. Pfandteil: Ja/Nein.",
         "PART_SITE_SETTING": "Eine Zeile je Teil und Standort. Leere Zelle = unverändert. „löschen“ entfernt den Wert; beim Mindestbestand auch „Auffüllen auf“.",
+        "PART_SITE_HISTORY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil und Standort, Datum TT.MM.JJJJ. Leere Zelle löscht das Datum, eine fehlende Spalte ändert nichts.",
+        "PART_SITE_MONTHLY_QUANTITY": "Zuerst den Anfangsbestand importieren. Eine Zeile je Teil, Standort und Monat, z. B. 11/2026, höchstens 36 Monate. Rücknahmen abziehen; Minus ist erlaubt. Monate, die in der Datei fehlen, bleiben; „löschen“ entfernt einen Monat.",
         "TYRE_SET": "Saison: Sommer, Winter, Ganzjahr. Felgentyp: Alu, Stahl, ohne. Lagerstatus: Eingelagert, Ausgegeben. Profiltiefe: z. B. 6,5. DOT: 4 Ziffern (WWJJ).",
         "VEHICLE_STOCK_OPENING": "Art: USED, NEW, DEMO. Steuer: PRIVATE_SELLER, VAT_SHOWN (Bruttopreis), DEALER_MARGIN, EXEMPT_NO_VAT, EU_TAX_FREE. Preis 0 = noch unbekannt.",
         "VEHICLE_STOCK_OPENING_COST": "Kostenart: PAINT, TRANSPORT, INSPECTION, REPAIR, OTHER, DEPRECIATION, BONUS. Betrag netto, bei Abzügen negativ."

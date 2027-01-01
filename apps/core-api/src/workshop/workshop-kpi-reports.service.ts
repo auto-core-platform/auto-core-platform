@@ -75,11 +75,8 @@ import {
 } from './workshop-kpi-credit-notes.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
-import {
-  collectInternalTransferKeys,
-  isRealReceipt,
-  summarizeIssues,
-} from './workshop-kpi-parts-turnover.helpers.js';
+import { summarizeIssues } from './workshop-kpi-parts-turnover.helpers.js';
+import { listSlowMovers } from './workshop-kpi-slow-movers.js';
 import {
   collectOpenEntries,
   openEntriesQuery,
@@ -102,8 +99,6 @@ import type {
 } from './dto/workshop-kpi-reports.dto.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
 
-const DEFAULT_SLOW_MOVER_DAYS = 90;
-const SLOW_MOVER_LIMIT = 10;
 const MAX_REPORT_DAYS = 366;
 const FINAL_INVOICE_STATUSES = [
   InvoiceStatus.FINALIZED,
@@ -1328,25 +1323,35 @@ export class WorkshopKpiReportsService {
     const itemIds = [
       ...new Set(transactions.map((transaction) => transaction.item_id)),
     ];
-    const catalogItems = await this.prisma.catalogItem.findMany({
-      where: { tenant_id: tenantId, id: { in: itemIds } },
-      select: { id: true, sku: true, name: true },
-    });
+    const [catalogItems, historyRows, monthlyParts] = await Promise.all([
+      this.prisma.catalogItem.findMany({
+        where: { tenant_id: tenantId, id: { in: itemIds } },
+        select: { id: true, sku: true, name: true },
+      }),
+      this.prisma.catalogItemSiteHistory.findMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        select: {
+          catalog_item_id: true,
+          last_issue_date: true,
+          last_receipt_date: true,
+          first_receipt_date: true,
+        },
+      }),
+      this.prisma.catalogItemMonthlyHistory.groupBy({
+        by: ['catalog_item_id'],
+        where: { tenant_id: tenantId, site_id: siteId },
+      }),
+    ]);
     const catalogById = new Map(catalogItems.map((item) => [item.id, item]));
     // Historical valuation uses ledger cost snapshots, not today's catalog cost.
     const dates = enumerateDates(from, to);
     const balances = new Map<string, InventoryBalance>();
     let transactionIndex = 0;
-    const { workshopIssuedCost, counterIssuedCost, issuesByItem } =
-      summarizeIssues(transactions, rangeStart, rangeEnd);
-    const lastReceiptByItem = new Map<string, Date>();
-    const internalTransferKeys = collectInternalTransferKeys(transactions);
-    for (const transaction of transactions) {
-      if (isRealReceipt(transaction, internalTransferKeys)) {
-        // Transactions are ordered ascending, so the last write is the latest receipt.
-        lastReceiptByItem.set(transaction.item_id, transaction.createdAt);
-      }
-    }
+    const { workshopIssuedCost, counterIssuedCost } = summarizeIssues(
+      transactions,
+      rangeStart,
+      rangeEnd,
+    );
 
     const dailyValues: Prisma.Decimal[] = [];
     let closingUnvaluedItemCount = 0;
@@ -1418,55 +1423,6 @@ export class WorkshopKpiReportsService {
       value.stockValue = value.stockValue.plus(balance.stockValue);
       stockByItem.set(itemId, value);
     }
-    const cutoffDate = dateOnly(to);
-    cutoffDate.setUTCDate(cutoffDate.getUTCDate() - DEFAULT_SLOW_MOVER_DAYS);
-    const cutoff = localDateStartUtc(toIsoDate(cutoffDate), timeZone);
-    const slowMovers = [...stockByItem.entries()]
-      .filter(([itemId]) => {
-        const lastIssue = issuesByItem.get(itemId);
-        const lastReceipt = lastReceiptByItem.get(itemId);
-        // Only stock that has been on hand longer than the threshold counts.
-        if (!lastReceipt || lastReceipt >= cutoff) return false;
-        return !lastIssue || lastIssue < cutoff;
-      })
-      .map(([catalogItemId, stock]) => {
-        const catalogItem = catalogById.get(catalogItemId);
-        const lastReceipt = lastReceiptByItem.get(catalogItemId);
-        if (!catalogItem || !lastReceipt) return null;
-        const lastIssue = issuesByItem.get(catalogItemId);
-        const age = lastIssue
-          ? Math.floor(
-              (dateOnly(to).getTime() -
-                dateOnly(localDateForInstant(lastIssue, timeZone)).getTime()) /
-                86_400_000,
-            )
-          : null;
-        return {
-          catalog_item_id: catalogItemId,
-          sku: catalogItem.sku,
-          name: catalogItem.name,
-          quantity_on_hand: stock.quantity.toFixed(3),
-          stock_value: stock.unvalued ? null : stock.stockValue.toFixed(2),
-          days_since_last_issue: age,
-          last_receipt_date: localDateForInstant(lastReceipt, timeZone),
-          sort_value: stock.unvalued
-            ? new Prisma.Decimal(-1)
-            : stock.stockValue,
-        };
-      })
-      .filter((row): row is NonNullable<typeof row> => row !== null)
-      .sort((left, right) => right.sort_value.comparedTo(left.sort_value))
-      .slice(0, SLOW_MOVER_LIMIT)
-      .map((row) => ({
-        catalog_item_id: row.catalog_item_id,
-        sku: row.sku,
-        name: row.name,
-        quantity_on_hand: row.quantity_on_hand,
-        stock_value: row.stock_value,
-        days_since_last_issue: row.days_since_last_issue,
-        last_receipt_date: row.last_receipt_date,
-      }));
-
     const issuedCost = workshopIssuedCost.plus(counterIssuedCost);
     return {
       issued_cost: issuedCost.toFixed(2),
@@ -1478,7 +1434,15 @@ export class WorkshopKpiReportsService {
           null)
         : null,
       unvalued_stock_item_count: closingUnvaluedItemCount,
-      slow_movers: slowMovers,
+      slow_movers: listSlowMovers({
+        stockByItem,
+        catalogById,
+        ledgerRows: transactions,
+        historyRows,
+        monthlyPartIds: monthlyParts.map((row) => row.catalog_item_id),
+        to,
+        timeZone,
+      }),
     };
   }
 

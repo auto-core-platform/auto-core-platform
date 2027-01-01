@@ -52,6 +52,12 @@ export function partSiteKey(partId: string, siteId: string): string {
   return `${partId}|${siteId}`;
 }
 
+/** The cell says that the stored value goes away. */
+export function isRemoveMark(raw: string): boolean {
+  // Files from macOS can hold "ö" as two characters.
+  return REMOVE_MARKS.has(raw.normalize('NFC').toLowerCase());
+}
+
 function isStorableQuantity(value: number): boolean {
   return (
     value >= 0 &&
@@ -67,8 +73,7 @@ function parseQuantityCell(
   issues: ImportRowIssue[],
 ): number | null | undefined {
   if (raw === '') return undefined;
-  // Files from macOS can hold "ö" as two characters.
-  if (REMOVE_MARKS.has(raw.normalize('NFC').toLowerCase())) return null;
+  if (isRemoveMark(raw)) return null;
   const value = parseGermanNumber(raw);
   if (value === null || !isStorableQuantity(value)) {
     issues.push(
@@ -82,9 +87,9 @@ function parseQuantityCell(
   return value;
 }
 
-function findPart(
+export function findPart(
   partNumber: string,
-  ctx: PartSiteSettingPlanContext,
+  ctx: Pick<PartSiteSettingPlanContext, 'partBySku'>,
   issues: ImportRowIssue[],
 ): PartSiteSettingPart | undefined {
   if (!partNumber) {
@@ -102,9 +107,9 @@ function findPart(
   return part;
 }
 
-function findSiteId(
+export function findSiteId(
   siteCode: string,
-  ctx: PartSiteSettingPlanContext,
+  ctx: Pick<PartSiteSettingPlanContext, 'siteIdByCode'>,
   issues: ImportRowIssue[],
 ): string | undefined {
   if (!siteCode) {
@@ -122,21 +127,25 @@ function findSiteId(
   return siteId;
 }
 
-function duplicateIssue(
+/** What a repeated part and site is reported as; the row number follows the message. */
+export const PART_SITE_DUPLICATE = {
+  code: IMPORT_ERROR_CODES.PART_SITE_DUPLICATE,
+  message: 'Part and site repeat row',
+};
+
+/** Remembers the first row of a key; a later row with the same key gets the issue. */
+export function duplicateIssue(
   key: string,
   rowNo: number,
-  ctx: PartSiteSettingPlanContext,
+  seenInFile: Map<string, number>,
+  { code, message }: Pick<ImportRowIssue, 'code' | 'message'>,
 ): ImportRowIssue | null {
-  const first = ctx.seenInFile.get(key);
+  const first = seenInFile.get(key);
   if (first === undefined) {
-    ctx.seenInFile.set(key, rowNo);
+    seenInFile.set(key, rowNo);
     return null;
   }
-  return {
-    code: IMPORT_ERROR_CODES.PART_SITE_DUPLICATE,
-    message: `Part and site repeat row ${first}`,
-    field: 'part_number',
-  };
+  return { code, message: `${message} ${first}`, field: 'part_number' };
 }
 
 /** The target values, or the rule of the part page that refuses them. */
@@ -195,7 +204,12 @@ export function planPartSiteSettingRow(
     return errorRow(rowNo, externalId, issues);
   }
   const key = partSiteKey(part.id, siteId);
-  const duplicate = duplicateIssue(key, rowNo, ctx);
+  const duplicate = duplicateIssue(
+    key,
+    rowNo,
+    ctx.seenInFile,
+    PART_SITE_DUPLICATE,
+  );
   if (duplicate) issues.push(duplicate);
   if (issues.length > 0) return errorRow(rowNo, externalId, issues);
 

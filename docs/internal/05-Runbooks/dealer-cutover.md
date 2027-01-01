@@ -46,7 +46,7 @@ How a dealership moves from an old dealer system to ACP. Strategy: [ADR-0031](..
 
 Suggested: about six and three weeks before the switch.
 
-1. Extract, validate files and manifest, dry run, apply in the order of ADR-0031 section 4. Opening stock of cars follows parts stock.
+1. Extract, validate files and manifest, dry run, apply in the order of ADR-0031 section 4. Opening stock of cars follows parts stock. The [part history](../02-Feature-Specs/Platform/legacy-import.md#part-history-before-acp-aut-4904) (last issue and receipt, quantities per month) comes after parts and opening stock: the opening date sets the cutover of the site, and later values are refused. It changes no stock, so it may also run after go-live, while the extract of the old system still exists. Allow more than an hour for 100,000 month rows; this is an estimate, so measure it in the rehearsal.
 2. Fill the reconciliation sheet (section 3).
 3. Run the sample check: at least 20 parts per site, chosen by sales, compare sales price, cost and quantity. Include parts whose price differs between sites.
 4. Let staff of each role work through one normal day.

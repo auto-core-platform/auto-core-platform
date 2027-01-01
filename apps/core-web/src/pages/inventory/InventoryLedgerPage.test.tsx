@@ -12,6 +12,7 @@ import InventoryLedgerPage from './InventoryLedgerPage'
 registerGermanUiForTests()
 
 const role = vi.hoisted(() => ({ current: 'ADMIN' as 'ADMIN' | 'SALES' }))
+const movementSummary = vi.hoisted(() => ({ current: undefined as unknown }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(role.current) }))
 
 vi.mock('@/api/inventory', () => ({
@@ -24,6 +25,7 @@ vi.mock('@/api/inventory', () => ({
       price: 12,
       cost_price: 5,
       cost_summary: { average_unit_cost: '7.0000', valued_quantity: '2.000', stock_value: '14.00', last_purchase: null },
+      movement_summary: movementSummary.current,
       status: 'OUT_OF_STOCK',
       quantity_available: 0,
       warehouse_location: null,
@@ -125,6 +127,24 @@ describe('InventoryLedgerPage', () => {
     renderPage('?sku=DEMO-SKU&receive=1&quantity=2')
     expect(screen.getByRole('dialog')).toBeVisible()
     expect(screen.getByLabelText(deInventory.dialogs.receiveStock.quantity)).toHaveValue('2')
+  })
+
+  it('WHEN figures from before ACP were taken over THEN their card shows, otherwise not', () => {
+    const { unmount } = renderPage()
+    expect(screen.queryByTestId('inventory-movement-history')).not.toBeInTheDocument()
+    unmount()
+
+    movementSummary.current = {
+      last_issue: { acp: null, before_acp: '2021-03-14' },
+      last_receipt: { acp: null, before_acp: null },
+      first_receipt: { acp: null, before_acp: null },
+      months: [],
+    }
+    onTestFinished(() => {
+      movementSummary.current = undefined
+    })
+    renderPage()
+    expect(screen.getByTestId('inventory-movement-history')).toHaveTextContent('14.03.2021')
   })
 
   it('removes the link params once the dialog is closed, so going back does not reopen it', async () => {

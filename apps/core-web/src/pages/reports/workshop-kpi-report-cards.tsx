@@ -331,6 +331,14 @@ export function LaborPerformanceCard({
   )
 }
 
+type SlowMover = NonNullable<WorkshopKpiReport['parts_turnover']>['slow_movers'][number]
+
+/** Days since the last issue; "Unbekannt" when the time before ACP is not known, "Nie" when there was none. */
+export function slowMoverIssueText(part: SlowMover, t: TFunction<'reports'>): string {
+  if (part.days_since_last_issue !== null) return String(part.days_since_last_issue)
+  return part.last_issue_unknown ? t('workshopKpi.unknown') : t('workshopKpi.never')
+}
+
 function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefined; missing: string }) {
   const { t } = useTranslation(['reports', 'common'])
   const movers = report?.parts_turnover?.slow_movers ?? []
@@ -344,8 +352,8 @@ function SlowMoverRows({ report, missing }: { report: WorkshopKpiReport | undefi
         {formatNumber(Number(part.quantity_on_hand), { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
       </TableCell>
       <TableCell>{money(part.stock_value, missing)}</TableCell>
-      <TableCell>{formatIsoDateOnly(part.last_receipt_date)}</TableCell>
-      <TableCell>{part.days_since_last_issue ?? t('workshopKpi.never')}</TableCell>
+      <TableCell>{part.last_receipt_date ? formatIsoDateOnly(part.last_receipt_date) : t('workshopKpi.unknown')}</TableCell>
+      <TableCell>{slowMoverIssueText(part, t)}</TableCell>
     </TableRow>
   ))
 }
@@ -383,7 +391,12 @@ export function PartsTurnoverCard({ report, missing }: { report: WorkshopKpiRepo
             {t('workshopKpi.partsTurnover.unvaluedStock', { count: turnover?.unvalued_stock_item_count ?? 0 })}
           </p>
         )}
-        <h3 className="mb-2 mt-5 text-sm font-semibold">{t('workshopKpi.partsTurnover.slowMoversTitle')}</h3>
+        <div className="mb-2 mt-5 flex items-center gap-1">
+          <h3 className="text-sm font-semibold">{t('workshopKpi.partsTurnover.slowMoversTitle')}</h3>
+          <InfoHint label={t('workshopKpi.partsTurnover.slowMoversHintLabel')} data-testid="kpi-hint-slow-movers">
+            {t('workshopKpi.partsTurnover.slowMoversHint')}
+          </InfoHint>
+        </div>
         <div className="[contain:inline-size]">
           <Table className="max-sm:min-w-max max-sm:whitespace-nowrap">
             <TableHeader>

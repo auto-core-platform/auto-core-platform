@@ -29,6 +29,7 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
 import { InventoryValueController } from './inventory-value.controller.js';
 import { InventoryValueService } from './inventory-value.service.js';
 import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
+import { InventoryMovementSummaryService } from './inventory-movement-summary.service.js';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { InventoryCostSummaryService } from './inventory-cost-summary.service.js
     PermissionResolver,
     InventoryValueService,
     InventoryCostSummaryService,
+    InventoryMovementSummaryService,
   ],
   exports: [
     InventoryItemMutationsService,
