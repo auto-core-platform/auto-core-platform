@@ -20,6 +20,7 @@ const EXPORTS = '/api/finance/accounting-exports';
 
 type Booking = {
   account: string;
+  contra: string;
   side: string;
   amount: string;
   reference: string;
@@ -264,6 +265,7 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
         const at = (index: number) => unquote(fields[index]);
         return {
           account: at(DATEV_DATA_COLUMN_INDEX.KONTO),
+          contra: at(DATEV_DATA_COLUMN_INDEX.GEGENKONTO),
           side: at(DATEV_DATA_COLUMN_INDEX.SOLL_HABEN),
           amount: at(DATEV_DATA_COLUMN_INDEX.UMSATZ).replace(',', '.'),
           reference: at(DATEV_DATA_COLUMN_INDEX.BELEGFELD_1),
@@ -350,7 +352,7 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
     expect(references((await exportNow()).bookings)).toEqual(['RE-2 S']);
   });
 
-  it('books back a supplier bill cancelled after its export', async () => {
+  it('books a supplier bill back on the accounts of its file after both accounts changed (AUT-4888)', async () => {
     const vendor = await prisma.vendor.create({
       data: {
         tenant_id: tenantId,
@@ -389,11 +391,23 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
       .set('Authorization', admin)
       .send({ reason: 'Entered twice' })
       .expect(200);
+    await prisma.vendor.update({
+      where: { id: vendor.id },
+      data: { account_number: '70011' },
+    });
+    await prisma.legalEntityAccountingProfile.updateMany({
+      where: { tenant_id: tenantId, legal_entity_id: entityId },
+      data: { serializer_params: { purchaseExpenseAccount: '3200' } },
+    });
 
     const file2 = await exportNow();
 
     expect(file1.bookings).toEqual([
-      expect.objectContaining({ account: '70000', side: 'H' }),
+      expect.objectContaining({
+        account: '70000',
+        contra: '3400',
+        side: 'H',
+      }),
     ]);
     expect(file2.bookings).toEqual([{ ...file1.bookings[0], side: 'S' }]);
   });

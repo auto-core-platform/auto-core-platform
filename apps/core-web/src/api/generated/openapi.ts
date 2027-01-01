@@ -25701,6 +25701,8 @@ export interface components {
             assumedTaxRateBillNumbers?: string[];
             /** @description Supplier numbers with characters the file cannot carry, and what the file holds instead. */
             rewrittenNumbers?: components["schemas"]["AccountingExportRewrittenNumberDto"][];
+            /** @description Documents booked back on the accounts of today, because their rows were not found in the delivered file. */
+            counterBookingsOnCurrentSettings?: string[];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];

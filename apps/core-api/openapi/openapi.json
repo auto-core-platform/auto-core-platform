@@ -79405,6 +79405,13 @@
               "$ref": "#/components/schemas/AccountingExportRewrittenNumberDto"
             }
           },
+          "counterBookingsOnCurrentSettings": {
+            "description": "Documents booked back on the accounts of today, because their rows were not found in the delivered file.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rowCount": {
             "type": "number"
           },

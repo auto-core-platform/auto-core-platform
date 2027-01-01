@@ -28,6 +28,11 @@ import {
   buildExportDocumentDateFilter,
   buildExportInstantFilter,
 } from './accounting-export-period.js';
+import {
+  counterBooking,
+  withReadableAccount,
+  type CounterCandidate,
+} from './accounting-export-mirror.js';
 import { buildPurchaseInvoiceCandidate } from './accounting-export-purchase-invoices.js';
 import {
   plainRow,
@@ -541,16 +546,44 @@ function atBookedPrice(purchase: ExportVehiclePurchase): PricedPurchase {
   };
 }
 
+/** The purchase as its run booked it: the file names the seller's account, so a missing one does not matter. */
+const deliveredPurchase = <T extends ExportVehiclePurchase>(
+  purchase: T,
+  isDelivered: boolean,
+): T =>
+  isDelivered && purchase.vendor
+    ? { ...purchase, vendor: withReadableAccount(purchase.vendor) }
+    : purchase;
+
 export function buildVehiclePurchaseCandidate(
   purchase: ExportVehiclePurchase,
   isReversal: boolean,
   rules: AccountingExportAllocationRules,
+): CounterCandidate {
+  if (isReversal) {
+    return counterBooking(rules, {
+      amountsFrom: 'document',
+      original: (purchaseRules, isDelivered) =>
+        bookedPurchase(
+          deliveredPurchase(purchase, isDelivered),
+          purchase.payable_cancelled_at!,
+          purchaseRules,
+        ),
+      reverse: asReversal,
+      isBooked: (purchaseRules) => booksPurchase(purchase, purchaseRules),
+    });
+  }
+  return bookedPurchase(purchase, purchase.received_at!, rules);
+}
+
+function bookedPurchase(
+  purchase: ExportVehiclePurchase,
+  day: Date,
+  rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
-  const date = calendarDateInTimeZone(
-    isReversal ? purchase.payable_cancelled_at! : purchase.received_at!,
-  );
+  const date = calendarDateInTimeZone(day);
   const bookable = toBookable(purchase, rules);
-  const candidate = isTaxed(purchase)
+  return isTaxed(purchase)
     ? withBankShare(
         taxedPurchaseCandidate(bookable, date, rules),
         purchase,
@@ -558,12 +591,41 @@ export function buildVehiclePurchaseCandidate(
         rules,
       )
     : untaxedPurchaseCandidate(bookable, date, rules);
-  return isReversal ? asReversal(candidate) : candidate;
 }
 
 export function buildVehicleOffsetCandidate(
   offset: ExportVehicleOffset,
   isReversal: boolean,
+  rules: AccountingExportAllocationRules,
+): CounterCandidate {
+  if (!isReversal) {
+    return bookedOffset(
+      offset,
+      offset.paid_at.toISOString().slice(0, 10),
+      rules,
+    );
+  }
+  return counterBooking(rules, {
+    amountsFrom: 'document',
+    original: (offsetRules, isDelivered) =>
+      bookedOffset(
+        {
+          ...offset,
+          vehicle_purchase: deliveredPurchase(
+            offset.vehicle_purchase,
+            isDelivered,
+          ),
+        },
+        calendarDateInTimeZone(offset.cancelled_at!),
+        offsetRules,
+      ),
+    reverse: asReversal,
+  });
+}
+
+function bookedOffset(
+  offset: ExportVehicleOffset,
+  date: string,
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
   const purchase = offset.vehicle_purchase;
@@ -572,9 +634,6 @@ export function buildVehicleOffsetCandidate(
     invoice?.items
       .map((item) => parseAllocation(item.accounting_snapshot)?.debtorAccount)
       .find(Boolean) ?? '';
-  const date = isReversal
-    ? calendarDateInTimeZone(offset.cancelled_at!)
-    : offset.paid_at.toISOString().slice(0, 10);
   const head = {
     id: offset.id,
     kind: 'VEHICLE_PURCHASE_OFFSET' as const,
@@ -588,7 +647,7 @@ export function buildVehicleOffsetCandidate(
     });
   }
   const blockers = toBlockers(issues, head);
-  const candidate: AccountingExportCandidate = {
+  return {
     ...head,
     date,
     siteId: purchase.site_id ?? '',
@@ -617,7 +676,6 @@ export function buildVehicleOffsetCandidate(
     vendorId: purchase.vendor?.id,
     grossTotal: offset.amount.toFixed(2),
   };
-  return isReversal ? asReversal(candidate) : candidate;
 }
 
 /** Marks the id of a bill difference, whose booked row is a ledger entry and not the purchase. */
@@ -632,13 +690,9 @@ export function buildVehicleBillCandidate(
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
   const purchase = correction.vehicle_purchase!;
-  const built = buildVehiclePurchaseCandidate(
-    {
-      ...purchase,
-      purchase_price: correction.amount.abs(),
-      received_at: correction.posting_date,
-    },
-    false,
+  const built = bookedPurchase(
+    { ...purchase, purchase_price: correction.amount.abs() },
+    correction.posting_date,
     rules,
   );
   const candidate = correction.amount.isNegative() ? asReversal(built) : built;
@@ -789,7 +843,8 @@ export async function loadVehiclePurchaseCandidates(
   dateFrom: Date,
   dateTo: Date,
   rules: AccountingExportAllocationRules,
-): Promise<AccountingExportCandidate[]> {
+  delivered: ReadonlySet<string> = new Set(),
+): Promise<CounterCandidate[]> {
   const { purchases, offsets, differences, corrections, returns } =
     await findVehicleBookings(
       prisma,
@@ -798,7 +853,7 @@ export async function loadVehiclePurchaseCandidates(
       dateFrom,
       dateTo,
     );
-  const written = (candidate: AccountingExportCandidate, at: Date | null) =>
+  const written = (candidate: CounterCandidate, at: Date | null) =>
     at ? { ...candidate, alreadyExported: true } : candidate;
   const books = (row: ExportVehiclePurchase) => booksPurchase(row, rules);
   return [
@@ -811,14 +866,13 @@ export async function loadVehiclePurchaseCandidates(
           row.export_booked_at,
         ),
       ),
-    ...purchases.reversed
-      .filter(books)
-      .map((row) =>
-        written(
-          buildVehiclePurchaseCandidate(row, true, rules),
-          row.export_reversed_at,
-        ),
+    // Whether the purchase was booked at all is up to the run that wrote it (`isBooked`).
+    ...purchases.reversed.map((row) =>
+      written(
+        buildVehiclePurchaseCandidate(row, true, rules),
+        row.export_reversed_at,
       ),
+    ),
     ...offsets.booked.map((row) =>
       written(
         buildVehicleOffsetCandidate(row, false, rules),
@@ -837,6 +891,7 @@ export async function loadVehiclePurchaseCandidates(
       { tenantId, legalEntityId },
       returns,
       rules,
+      delivered,
     )),
     ...differences.map((row) =>
       written(buildVehicleBillCandidate(row, rules), row.export_booked_at),

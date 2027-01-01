@@ -125,6 +125,7 @@ export type AccountingExportBookingRow = {
   debtorAccount: string;
   revenueAccount: string;
   buKey: string | null;
+  /** RZL and BMD: the Steuercode to write instead of the one of the rate; empty writes none. */
   roundingSteuercode?: string;
   /** A negative document line booked with positive amounts on the opposite side (AUT-2942). */
   lineReversed?: boolean;
@@ -217,6 +218,8 @@ export type AccountingExportCandidate = {
   vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
+  /** AUT-4888: takes back a delivered document whose rows were not found in its file, so today's accounts are used. */
+  onCurrentSettings?: boolean;
   /** AUT-4417/4528: a vehicle booking an earlier run wrote; kept for readiness and changes, never written again. */
   alreadyExported?: boolean;
 };
