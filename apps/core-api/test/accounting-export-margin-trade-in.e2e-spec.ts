@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -344,5 +345,87 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
       .set('Authorization', bearer())
       .expect(200);
     expect(settlement.body.outstanding).toBe('12000.00');
+  });
+
+  it('AUT-4882: WHEN a file holds a credited down payment on the trade-in account THEN the reversal takes back that row', async () => {
+    await seedTenantLockDate(prisma, tenantId, null);
+    const profile = await prisma.legalEntityAccountingProfile.findFirstOrThrow({
+      where: { legal_entity_id: entityId },
+    });
+    await prisma.legalEntityAccountingProfile.updateMany({
+      where: { legal_entity_id: entityId },
+      data: {
+        serializer_params: {
+          ...(profile.serializer_params as object),
+          // The transfer itself comes from the bank statement and is not in the file.
+          customerPaymentSource: 'BANK_STATEMENT',
+        },
+      },
+    });
+    const saleId = await createDraftSale(
+      `WVWAUT4882${randomUUID().slice(0, 7).toUpperCase()}`,
+    );
+    const downPayment = await post('/down-payments', {
+      vehicleSaleId: saleId,
+      amount: 1000,
+    }).expect(201);
+    await post(`/invoices/${downPayment.body.invoiceId}/transfer-payments`, {
+      amount: '1000.00',
+      bookingDate: day,
+      reference: 'Down payment',
+      idempotencyKey: randomUUID(),
+    }).expect(201);
+    const sale = await post(`/vehicle-sales/${saleId}/finalize`).expect(201);
+    const draft = await post(`/invoices/${sale.body.invoice.id}/credit-notes`, {
+      date: day,
+      reason: 'Customer return',
+      mode: 'FULL',
+    }).expect(201);
+    const credit = await post(`/credit-notes/${draft.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut4882-${draft.body.id}`,
+    }).expect(201);
+    await closeFinancePeriod(basePrisma, tenantId, day);
+
+    const ready = await preview();
+
+    expect(ready.blockers).toEqual([]);
+    const lines = await exportedLines(ready.previewHash, ready.profileVersion);
+    expect(lines).toEqual(
+      expect.arrayContaining(['1000,00 "H" 8600', '1000,00 "S" 8600']),
+    );
+    expect(lines.filter((line) => line.endsWith(' 3980'))).toEqual([]);
+
+    // The file as it was written before the fix: the credited down payment on the trade-in account.
+    const run = await prisma.accountingExport.findFirstOrThrow({
+      where: {
+        document_manifest: { array_contains: [{ id: credit.body.id }] },
+      },
+    });
+    const before = Buffer.from(run.file_bytes).toString('latin1');
+    const after = before
+      .split('\r\n')
+      .map((line) =>
+        line.startsWith('1000,00;"S"') && line.includes('"Gutschrift ')
+          ? line.replace(';8600;', ';3980;')
+          : line,
+      )
+      .join('\r\n');
+    expect(after).not.toBe(before);
+    await prisma.accountingExport.update({
+      where: { id: run.id },
+      data: { file_bytes: new Uint8Array(Buffer.from(after, 'latin1')) },
+    });
+    await seedTenantLockDate(prisma, tenantId, null);
+    await post(`/credit-notes/${credit.body.id}/reversal`, {
+      expectedVersion: credit.body.version,
+    }).expect(201);
+    await closeFinancePeriod(basePrisma, tenantId, day);
+
+    const next = await preview();
+    expect(next.blockers).toEqual([]);
+    const reversal = await exportedLines(next.previewHash, next.profileVersion);
+    expect(reversal).toContain('1000,00 "H" 3980');
+    expect(reversal).not.toContain('1000,00 "H" 8600');
   });
 });
