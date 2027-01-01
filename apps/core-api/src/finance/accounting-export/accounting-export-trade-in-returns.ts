@@ -124,6 +124,7 @@ function invoicedOffset(invoice: Invoice): Prisma.Decimal {
 /**
  * What the exported rows still hold on the trade-in account: the value frozen on the invoice less the corrections
  * booked since (AUT-4602). Not the part payment: a loan changed later moves that without a row in any file.
+ * Negative when the loan was removed before a correction, which then took back more than the invoice had credited.
  */
 function openValue(sale: ExportTradeInReturn, invoice: Invoice) {
   const loan = sale.trade_in_purchase?.loan ?? null;
@@ -242,6 +243,9 @@ function returnCandidate(
     head,
   );
   const { customer } = invoice;
+  const [account, counterAccount] = amount.gt(0)
+    ? [debtorAccount, tradeInAccount]
+    : [tradeInAccount, debtorAccount];
   return {
     ...head,
     date,
@@ -260,9 +264,9 @@ function returnCandidate(
             plainRow({
               ...head,
               date,
-              amount,
-              account: debtorAccount,
-              counterAccount: tradeInAccount,
+              amount: amount.abs(),
+              account,
+              counterAccount,
               text: `Storno Inzahlungnahme ${number}`,
             }),
           ],
@@ -286,13 +290,15 @@ export async function buildTradeInReturnCandidates(
     const { invoice } = sale;
     if (!invoice) return [];
     const amount = openValue(sale, invoice);
-    return amount.gt(0) ? [{ sale, invoice, amount }] : [];
+    return amount.isZero() ? [] : [{ sale, invoice, amount }];
   });
   const current = rules.marginScheme.tradeInAccount ?? '';
   const written = await loadWrittenAccounts(
     client,
     scope,
-    open.map(({ invoice }) => invoice),
+    open.flatMap(({ invoice }) =>
+      invoicedOffset(invoice).gt(0) ? [invoice] : [],
+    ),
     current,
   );
   return open.map(({ sale, invoice, amount }) =>

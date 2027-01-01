@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import { loadAccountingExportCandidates } from './accounting-export-candidates.js';
 import { groupBookingRows } from './accounting-export-row-grouping.js';
+import { withdrawAccountingExport } from './accounting-export-withdraw.js';
 import { serializeDatevBuchungsstapel } from './datev-serializer.js';
 
 const DEBTOR = '10000';
@@ -69,6 +70,9 @@ type Options = {
   accounts?: { stock: string; tradeIn?: string };
   debtor?: boolean;
   revaluations?: [oldValue: number, newValue: number][];
+  /** The trade-in value the invoice credited. */
+  offset?: string;
+  loan?: number;
 };
 
 /**
@@ -81,6 +85,8 @@ function takenBackSale({
   accounts = { stock: STOCK, tradeIn: TRADE_IN },
   debtor = true,
   revaluations = [],
+  offset = '3600.00',
+  loan,
 }: Options = {}) {
   const profile = { ...accounts };
   let returned = false;
@@ -104,7 +110,7 @@ function takenBackSale({
       ...documentFacts,
       document_kind: 'INVOICE',
       date: '2027-02-10',
-      in_kind_offset: { description: 'Trade-in', amount: '3600.00' },
+      in_kind_offset: { description: 'Trade-in', amount: offset },
       items: [debtor ? line : { ...line, accounting_allocation: null }],
     },
     items,
@@ -153,7 +159,9 @@ function takenBackSale({
       old_value: new Prisma.Decimal(oldValue),
       new_value: new Prisma.Decimal(newValue),
     })),
-    trade_in_purchase: { loan: null },
+    trade_in_purchase: {
+      loan: loan ? { amount: new Prisma.Decimal(loan) } : null,
+    },
     invoice,
   };
   const tables: Record<string, (where: any) => unknown[]> = {
@@ -329,12 +337,28 @@ describe('traded-in car returned with the take-back of its sale (AUT-4883)', () 
     ]);
   });
 
-  it('takes back only what a value agreed anew after the invoice has left', async () => {
-    const books = takenBackSale({ revaluations: [[3600, 3000]] });
+  it.each<[string, Options, string]>([
+    [
+      'less a value agreed anew',
+      { revaluations: [[3600, 3000]] },
+      `S 3000.00 ${DEBTOR} ${TRADE_IN}`,
+    ],
+    [
+      'only the part a loan left the seller',
+      { offset: '1600.00', loan: 2000, revaluations: [[3600, 3000]] },
+      `S 1000.00 ${DEBTOR} ${TRADE_IN}`,
+    ],
+    [
+      'the excess of a correction after the loan was removed',
+      { offset: '100.00', revaluations: [[3600, 3000]] },
+      `S 500.00 ${TRADE_IN} ${DEBTOR}`,
+    ],
+  ])('takes back %s', async (_name, options, row) => {
+    const books = takenBackSale(options);
     books.takeBack();
 
     expect(returnRows(await books.run(...MARCH))).toEqual([
-      `2027-03-05 S 3000.00 ${DEBTOR} ${TRADE_IN}`,
+      `2027-03-05 ${row}`,
     ]);
   });
 
@@ -366,4 +390,53 @@ describe('traded-in car returned with the take-back of its sale (AUT-4883)', () 
       });
     },
   );
+
+  it('keeps the run of the invoice in place while a later file holds the return', async () => {
+    const run = (id: string, kind: string, documentId: string) => ({
+      id,
+      legal_entity_id: 'le-1',
+      file_name: `${id}.csv`,
+      withdrawn_at: null,
+      createdAt: at('2027-03-01'),
+      document_manifest: [{ id: documentId, kind }],
+    });
+    const tables: Record<string, unknown> = {
+      $queryRaw: async () => [],
+      accountingExport: {
+        findFirstOrThrow: async () => run('february', 'INVOICE', 'inv-1'),
+        findMany: async () => [
+          run('march', 'VEHICLE_TRADE_IN_RETURN', 'sale-1'),
+        ],
+      },
+      invoice: {
+        findMany: async (args: {
+          where: { vehicle_sale_id: { in: string[] } };
+        }) =>
+          args.where.vehicle_sale_id.in.includes('sale-1')
+            ? [{ id: 'inv-1' }]
+            : [],
+      },
+    };
+    const tx = new Proxy(tables, {
+      get: (target, model: string) =>
+        target[model] ?? { findMany: async () => [] },
+    });
+    const prisma = {
+      $transaction: (work: (db: unknown) => unknown) => work(tx),
+    };
+
+    await expect(
+      withdrawAccountingExport(prisma as never, {} as never, {
+        tenantId: 'tenant-1',
+        userId: 'user-1',
+        exportId: 'february',
+        reason: 'NOT_IMPORTED',
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'EXPORT_WITHDRAW_LATER_RUN_FIRST',
+        params: { filename: 'march.csv' },
+      },
+    });
+  });
 });
