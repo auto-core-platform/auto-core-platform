@@ -146,6 +146,26 @@ describe('who gets the claim reminder (AUT-4906)', () => {
       assignee_member_id: 'm-actor',
     });
   });
+
+  it.each([
+    [
+      'the advisor of an order someone else recorded',
+      'e-advisor',
+      'u-actor',
+      ['m-advisor'],
+    ],
+    [
+      'nobody when the advisor recorded the return',
+      'e-advisor',
+      'u-advisor',
+      [],
+    ],
+    ['nobody when the task stays with who recorded it', null, 'u-actor', []],
+  ])('gives the notice to %s', async (_who, advisorId, actor, unread) => {
+    const claim = fakeClaimTx(advisorId);
+    await claim.sync(actor);
+    expect(claim.tasks[0]?.unread_member_ids).toEqual(unread);
+  });
 });
 
 describe('claim reminder after a return correction (AUT-3992)', () => {

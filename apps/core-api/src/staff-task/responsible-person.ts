@@ -26,6 +26,8 @@ type ResponsibleMember = {
   role: TenantMemberRole;
 };
 
+type TaskAssignee = Pick<ResponsibleMember, 'memberId' | 'userId'>;
+
 /**
  * The login of the person responsible for a record, when that person can take care of it today (AUT-4906). Null for
  * nobody, no login, someone who left, has no access to the site or is on booked leave for the whole day there.
@@ -60,16 +62,17 @@ export async function resolveResponsibleMember(
 
 /**
  * Who gets a task about a record: the responsible person when tasks can be given to their role, else the member behind
- * `fallbackUserId`. Null means nobody, then the caller names a role.
+ * `fallbackUserId`. Null means nobody, then the caller names a role. The login tells the caller whether the person who
+ * causes the task gets it, because nobody needs a notice about their own task.
  */
-export async function resolveTaskAssigneeId(
+export async function resolveTaskAssignee(
   db: PeopleDb,
   person: ResponsiblePerson & { fallbackUserId: string | null },
-): Promise<string | null> {
+): Promise<TaskAssignee | null> {
   const responsible = await resolveResponsibleMember(db, person);
   const assignable: readonly TenantMemberRole[] = ASSIGNABLE_ROLES;
   if (responsible && assignable.includes(responsible.role)) {
-    return responsible.memberId;
+    return { memberId: responsible.memberId, userId: responsible.userId };
   }
   if (!person.fallbackUserId) return null;
   const member = await db.tenantMember.findFirst({
@@ -80,5 +83,5 @@ export async function resolveTaskAssigneeId(
     },
     select: { id: true },
   });
-  return member?.id ?? null;
+  return member ? { memberId: member.id, userId: person.fallbackUserId } : null;
 }

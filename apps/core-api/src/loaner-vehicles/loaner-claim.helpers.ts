@@ -7,7 +7,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { loadTenantDefaultLocale } from '../common/i18n/customer-document-language.js';
-import { resolveTaskAssigneeId } from '../staff-task/responsible-person.js';
+import { resolveTaskAssignee } from '../staff-task/responsible-person.js';
 import {
   fromDayString,
   siteClock,
@@ -142,7 +142,7 @@ async function createReminder(
   claim: Claim,
 ): Promise<void> {
   const loaner = booking.loaner_vehicle;
-  const assigneeId = await resolveTaskAssigneeId(tx, {
+  const assignee = await resolveTaskAssignee(tx, {
     tenantId: input.tenantId,
     siteId: loaner.site_id,
     timeZone: loaner.site.timezone,
@@ -157,8 +157,12 @@ async function createReminder(
       customer_id: booking.customer_id,
       workshop_order_id: booking.workshop_order_id,
       ...(await reminderContent(tx, input.tenantId, booking, claim)),
-      ...(assigneeId
-        ? { assignee_member_id: assigneeId }
+      ...(assignee
+        ? {
+            assignee_member_id: assignee.memberId,
+            unread_member_ids:
+              assignee.userId === input.actorUserId ? [] : [assignee.memberId],
+          }
         : { assignee_role: TenantMemberRole.OWNER }),
     },
   });

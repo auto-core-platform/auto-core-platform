@@ -1,6 +1,6 @@
 import {
   resolveResponsibleMember,
-  resolveTaskAssigneeId,
+  resolveTaskAssignee,
 } from './responsible-person.js';
 
 const DAY = new Date('2027-02-10T00:00:00.000Z');
@@ -133,23 +133,25 @@ describe('resolveResponsibleMember (AUT-4906)', () => {
   });
 });
 
-describe('resolveTaskAssigneeId (AUT-4906)', () => {
+describe('resolveTaskAssignee (AUT-4906)', () => {
   const assignee = (
     db: ReturnType<typeof peopleDb>,
     fallbackUserId: string | null = 'user-sender',
-  ) => resolveTaskAssigneeId(db as never, { ...person, fallbackUserId });
+  ) => resolveTaskAssignee(db as never, { ...person, fallbackUserId });
 
   it('gives the task to the responsible person first', async () => {
-    await expect(assignee(peopleDb())).resolves.toBe('member-advisor');
+    await expect(assignee(peopleDb())).resolves.toEqual({
+      memberId: 'member-advisor',
+      userId: 'user-advisor',
+    });
   });
 
   it('falls back to the other member for a role without tasks and for an absent person', async () => {
-    await expect(assignee(peopleDb({ role: 'TECH' }))).resolves.toBe(
-      'member-sender',
-    );
+    const sender = { memberId: 'member-sender', userId: 'user-sender' };
+    await expect(assignee(peopleDb({ role: 'TECH' }))).resolves.toEqual(sender);
     await expect(
       assignee(peopleDb({ leave: { day_part: 'FULL' } })),
-    ).resolves.toBe('member-sender');
+    ).resolves.toEqual(sender);
   });
 
   it('names nobody when the fallback is missing too', async () => {

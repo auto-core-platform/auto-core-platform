@@ -7,7 +7,7 @@ import {
 } from '@prisma/client';
 import type { AuditService } from '../../audit/audit.service.js';
 import { loadTenantDefaultLocale } from '../../common/i18n/customer-document-language.js';
-import { resolveTaskAssigneeId } from '../../staff-task/responsible-person.js';
+import { resolveTaskAssignee } from '../../staff-task/responsible-person.js';
 import { fromDayString, siteClock } from '../../staff-task/staff-task.time.js';
 import { ESTIMATE_APPROVAL_ERRORS } from './public-estimate-approval.constants.js';
 
@@ -57,7 +57,7 @@ export async function createEstimateQuestionTask(
     );
   }
   const { estimate } = version;
-  const assigneeId = await resolveTaskAssigneeId(tx, {
+  const assignee = await resolveTaskAssignee(tx, {
     tenantId,
     siteId: estimate.site_id,
     timeZone: estimate.site.timezone,
@@ -75,8 +75,11 @@ export async function createEstimateQuestionTask(
       customer_id: estimate.workshop_order.customer_id,
       text: `${TASK_PREFIX[locale]} ${estimate.estimate_number}: ${input.question}`,
       due_on: fromDayString(siteClock(estimate.site.timezone, input.now).day),
-      ...(assigneeId
-        ? { assignee_member_id: assigneeId, unread_member_ids: [assigneeId] }
+      ...(assignee
+        ? {
+            assignee_member_id: assignee.memberId,
+            unread_member_ids: [assignee.memberId],
+          }
         : { assignee_role: TenantMemberRole.OWNER }),
     },
   });
