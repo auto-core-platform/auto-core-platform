@@ -1380,6 +1380,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WarrantyClaimController.refile': op(
+    'warranty_claim.create',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimController.revertDecision': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WarrantyClaimController.delete': op(
     'warranty_claim.update',
     BACK_OFFICE,

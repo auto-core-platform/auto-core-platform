@@ -15,6 +15,8 @@ import { WarrantyClaimPdfRenderer } from './warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from './warranty-claim-pdf.service.js';
 import { WarrantyClaimService } from './warranty-claim.service.js';
 import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service.js';
+import { WarrantyClaimStore } from './warranty-claim.store.js';
+import { WarrantyClaimDecisionService } from './warranty-claim-decision.service.js';
 
 @Module({
   imports: [PrismaModule, AuditModule, CommonModule, DocumentBrandingModule],
@@ -26,7 +28,9 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
   providers: [
     CustomerCreateIdempotencyService,
     WarrantyApprovalService,
+    WarrantyClaimStore,
     WarrantyClaimService,
+    WarrantyClaimDecisionService,
     WarrantyClaimSiteListService,
     WarrantyClaimPdfService,
     WarrantyClaimPdfRenderer,

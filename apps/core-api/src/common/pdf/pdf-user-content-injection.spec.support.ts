@@ -211,6 +211,7 @@ export function buildWarrantyClaimInjectionDocument(): TypstDocument {
       createdAt: '2026-11-11T12:00:00.000Z',
       updatedAt: '2026-11-11T12:00:00.000Z',
       pdfGenerationError: null,
+      refiledFromClaimId: null,
       lines: [
         {
           id: 'line-1',

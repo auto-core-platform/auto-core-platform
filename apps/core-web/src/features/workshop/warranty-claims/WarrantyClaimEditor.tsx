@@ -53,6 +53,9 @@ import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
 import { ClaimInvoices } from "./ClaimInvoices";
+import { ClaimAftercareDialogs } from "./ClaimAftercareDialogs";
+import { ClaimRefileLinks } from "./ClaimRefileLinks";
+import { useClaimAftercare } from "./use-claim-aftercare";
 import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
 import { dropFieldAmountsFor, usePromisedAmountSync } from "./use-promised-amount-sync";
 import { CloseWarrantyClaimDialog } from "./CloseWarrantyClaimDialog";
@@ -70,6 +73,8 @@ type WarrantyClaimEditorProps = {
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** The member's access: the claim actions are gated like their Cmd+K entries. */
   access: Access;
+  /** All claims of the order, to link a claim and the one filed again from it. */
+  claims?: WarrantyClaim[];
 };
 
 export function WarrantyClaimEditor({
@@ -80,6 +85,7 @@ export function WarrantyClaimEditor({
   order = {},
   lineClaimedElsewhere,
   access,
+  claims = [],
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
   const updateClaim = useUpdateWarrantyClaim();
@@ -118,7 +124,8 @@ export function WarrantyClaimEditor({
     (row) => row.cancelledOnOrder && draft.lineItemIds.includes(row.id),
   );
   const deletion = useDeleteWarrantyClaimDraft(orderId, claim.id);
-  const isBusy = busyAction !== null || deletion.isDeleting;
+  const aftercare = useClaimAftercare(orderId, claim.id);
+  const isBusy = busyAction !== null || deletion.isDeleting || aftercare.isPending;
   const isSavingDecision = decisionOutcome !== null && busyAction === decisionOutcome;
   // Locked while a status change or a decision is in flight, so an edit cannot be sent to a claim that is about to lock.
   const contentLocked = !contentEditable || isBusy;
@@ -307,6 +314,7 @@ export function WarrantyClaimEditor({
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
       delete: () => deletion.setOpen(true),
+      ...aftercare.handlers,
       useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
       ...claimBrand.handlers,
       ...payer.handlers,
@@ -337,6 +345,7 @@ export function WarrantyClaimEditor({
             {claim.closedAt ? t("warranty.editor.closed", { date: formatDate(claim.closedAt) }) : ""}
           </p>
           <ClaimDifference claim={claim} />
+          <ClaimRefileLinks claim={claim} claims={claims} />
         </div>
         <div className="flex flex-col items-end gap-1.5">
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -560,6 +569,8 @@ export function WarrantyClaimEditor({
         }}
         onConfirm={(values) => void handleDecision(values)}
       />
+
+      <ClaimAftercareDialogs aftercare={aftercare} claimType={claim.type} save={flushPendingChanges} />
 
       <DeleteWarrantyClaimDialog
         open={deletion.open}

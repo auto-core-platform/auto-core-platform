@@ -444,6 +444,75 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     })
   }
 
+  test('records a rejection and files the claim again as goodwill (DE 375px)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, 'Order')
+    await page.setViewportSize({ width: 375, height: 812 })
+    const claim = createMockClaim({ id: 'claim-garantie-1', type: 'GARANTIE', lines: [] })
+    const store = await mockClaimStore(page, [claim])
+    await page.route(
+      (url) => url.pathname.endsWith(`/warranty-claims/${claim.id}`),
+      async (route) => {
+        if (route.request().method() === 'PATCH') {
+          Object.assign(store.claims[0], route.request().postDataJSON())
+        }
+        await route.fulfill({ json: store.claims[0] })
+      },
+    )
+    const refiles: unknown[] = []
+    await page.route(
+      (url) => url.pathname.endsWith(`/warranty-claims/${claim.id}/refile`),
+      async (route) => {
+        const body = route.request().postDataJSON()
+        refiles.push(body)
+        store.claims[0].status = 'CLOSED'
+        const copy = {
+          ...claim,
+          ...body,
+          id: 'claim-new-1',
+          status: 'DRAFT' as const,
+          externalReference: null,
+          submittedAt: null,
+          refiledFromClaimId: claim.id,
+        }
+        store.claims.push(copy)
+        await route.fulfill({ status: 201, json: copy })
+      },
+    )
+    const errors = collectErrors(page)
+    const D = deWorkshop.warranty.decisionDialog
+
+    await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+    await page.getByRole('button', { name: W.editor.recordRejection }).click()
+    const rejection = page.getByRole('dialog')
+    await rejection.getByLabel(D.date).fill('10.10.2026')
+    await rejection.getByRole('button', { name: D.reject }).click()
+    await expect(rejection).toBeHidden()
+
+    // Two clicks to the new draft: "file again", then "create draft".
+    await page.getByRole('button', { name: W.editor.refile }).click()
+    const confirmation = page.getByRole('alertdialog', { name: W.editor.refileTitle })
+    await expect(confirmation.getByRole('combobox')).toHaveText(W.type.KULANZ)
+    await expectNoCriticalA11yViolations(page)
+    await testInfo.attach('aut-4234-refile-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await confirmation.getByRole('button', { name: W.editor.refileConfirm }).click()
+
+    await expect(
+      page.getByRole('heading', { name: W.editor.heading.replace('{{type}}', W.type.KULANZ) }),
+    ).toBeVisible()
+    await expect(page.getByLabel(W.editor.complaint)).toBeEnabled()
+    await expect(page.getByRole('link', { name: new RegExp(W.editor.refiledFrom.split(':')[0]) })).toBeVisible()
+    expect(refiles).toEqual([{ type: 'KULANZ' }])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(errors).toEqual([])
+    await testInfo.attach('aut-4234-refiled-draft-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
   const brandFields = {
     fields: [
       { key: 'vin', required: true },

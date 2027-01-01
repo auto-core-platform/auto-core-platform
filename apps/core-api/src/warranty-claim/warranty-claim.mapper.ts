@@ -54,6 +54,7 @@ export type WarrantyClaimResponse = {
   submittedAt: string | null;
   closedAt: string | null;
   pdfGenerationError: string | null;
+  refiledFromClaimId: string | null;
   createdAt: string;
   updatedAt: string;
   lines: WarrantyClaimLineResponse[];
@@ -119,6 +120,7 @@ export function toWarrantyClaimResponse(
     submittedAt: row.submitted_at?.toISOString() ?? null,
     closedAt: row.closed_at?.toISOString() ?? null,
     pdfGenerationError: row.pdf_generation_error ?? null,
+    refiledFromClaimId: row.refiled_from_claim_id ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     lines: row.lines.map((line) => ({

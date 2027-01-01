@@ -113,10 +113,11 @@ const approvedRawSql: Record<string, string[]> = {
   'vehicle/listing-export/autoscout24-dms/autoscout24-dms-sync-lock.ts': [
     'lockVehicleListingChannelDmsSyncRow:$queryRaw',
   ],
-  'warranty-claim/warranty-claim.service.ts': [
-    'lockClaimRow:$queryRaw',
-    'lockLineItems:$queryRaw',
+  'warranty-claim/warranty-claim-decision.service.ts': [
+    'lockOrderTasks:$queryRaw',
   ],
+  'warranty-claim/warranty-claim.service.ts': ['lockLineItems:$queryRaw'],
+  'warranty-claim/warranty-claim.store.ts': ['lockClaimRow:$queryRaw'],
   'workshop/workshop-catalog-line.service.ts': ['lockEditableOrder:$queryRaw'],
   'workshop/workshop-check-in-lock.helpers.ts': [
     'lockWorkshopCheckInForUpdate:$queryRaw',
