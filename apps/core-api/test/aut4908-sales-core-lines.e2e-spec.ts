@@ -202,6 +202,11 @@ describe.each([
       });
       expect(Number(deposit.quantity)).toBe(2);
       expect(Number(deposit.unit_price)).toBe(6.3);
+      // No article: the deposit is no goods sold without cost, so margin and below-cost warnings skip it.
+      expect(deposit).toMatchObject({
+        catalog_item_id: null,
+        below_cost: false,
+      });
 
       const issued = await invoice(order.id);
       // 300 parts + 12.60 deposit, all at 19 %.
