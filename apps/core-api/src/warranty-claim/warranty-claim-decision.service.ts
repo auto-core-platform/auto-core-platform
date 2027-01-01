@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { lockAllTasksOfOrder } from '../workshop/workshop-order-tasks-lock.js';
 import { BILLING_INVOICE_STATUS } from '../workshop/workshop-billed-line.guard.js';
 import {
   toWarrantyClaimResponse,
@@ -129,7 +130,7 @@ export class WarrantyClaimDecisionService {
 
     return this.prisma.$transaction(async (tx) => {
       // Tasks first, as invoicing does, so no invoice is issued between the check and the write.
-      await this.lockOrderTasks(tx, tenantId, orderId);
+      await lockAllTasksOfOrder(tx, { tenantId, orderId });
       await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.load(tx, ids);
       if (
@@ -301,22 +302,6 @@ export class WarrantyClaimDecisionService {
       select: { id: true },
     });
     return invoice === null;
-  }
-
-  private async lockOrderTasks(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    orderId: string,
-  ): Promise<void> {
-    // eslint-disable-next-line no-restricted-syntax -- the task-first lock that invoice creation and issue take.
-    await tx.$queryRaw`
-      SELECT id
-      FROM workshop_tasks
-      WHERE tenant_id = ${tenantId}
-        AND workshop_order_id = ${orderId}
-      ORDER BY id
-      FOR UPDATE
-    `;
   }
 }
 
