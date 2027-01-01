@@ -23,7 +23,9 @@ export class PurchaseInvoiceHoldController {
 
   @Put()
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Mark a draft or open bill "do not pay" (AUT-4911)' })
+  @ApiOperation({
+    summary: 'Mark a draft or open bill "do not pay" (AUT-4911)',
+  })
   @ApiNoContentResponse()
   set(
     @Param('id') id: string,
