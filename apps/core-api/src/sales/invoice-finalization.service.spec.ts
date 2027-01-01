@@ -744,9 +744,20 @@ describe('InvoiceFinalizationService', () => {
       id: 'inv-1',
       status: InvoiceStatus.DRAFT,
       items: [],
+      customer_id: 'company-1',
       customer: { id: 'company-1', requires_order_number: true },
       vehicle: null,
     };
+
+    const order = (
+      payer_order_number: string | null,
+      bill_to_customer_id = 'company-1',
+    ) => ({
+      id: 'so-1',
+      customer_id: 'private-1',
+      bill_to_customer_id,
+      payer_order_number,
+    });
 
     beforeEach(() => {
       tx.invoice.findFirst.mockReset();
@@ -758,9 +769,7 @@ describe('InvoiceFinalizationService', () => {
         status: SalesOrderStatus.COMPLETED,
       });
       tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
-      tx.salesOrder.findMany.mockResolvedValue([
-        { id: 'so-1', payer_order_number: null },
-      ]);
+      tx.salesOrder.findMany.mockResolvedValue([order(null)]);
     });
 
     afterEach(() => {
@@ -777,10 +786,24 @@ describe('InvoiceFinalizationService', () => {
       });
       expect(tx.salesOrder.findMany).toHaveBeenCalledWith({
         where: { id: 'so-1', tenant_id: 'tenant-1' },
-        select: { id: true, payer_order_number: true },
+        select: {
+          id: true,
+          customer_id: true,
+          bill_to_customer_id: true,
+          payer_order_number: true,
+        },
       });
       expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
       expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not count the number of an order that another recipient gave', async () => {
+      tx.salesOrder.findMany.mockResolvedValue([order('PO-1', 'company-2')]);
+
+      await expect(finalize()).rejects.toMatchObject({
+        response: { code: 'SALES_ORDER_NUMBER_MISSING' },
+      });
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
     });
 
     it('refuses the reason of another role with 403', async () => {
@@ -814,9 +837,7 @@ describe('InvoiceFinalizationService', () => {
     });
 
     it('issues when the order has the number', async () => {
-      tx.salesOrder.findMany.mockResolvedValue([
-        { id: 'so-1', payer_order_number: 'PO-1' },
-      ]);
+      tx.salesOrder.findMany.mockResolvedValue([order('PO-1')]);
 
       await expect(finalize()).resolves.toMatchObject({
         status: InvoiceStatus.FINALIZED,

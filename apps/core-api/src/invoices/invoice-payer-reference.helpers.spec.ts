@@ -3,9 +3,11 @@ import { CostBearer, Prisma } from '@prisma/client';
 import {
   assertPayerReferencesPresent,
   assertSalesOrderNumbersPresent,
+  draftSalesOrderRef,
   missingPayerReferences,
   PAYER_REFERENCE_OVERRIDE_AUDIT_SOURCE,
   payerReferenceOf,
+  salesOrderNumberFor,
   SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE,
   salesOrdersMissingNumber,
 } from './invoice-payer-reference.helpers.js';
@@ -207,5 +209,44 @@ describe('order number on a sales invoice (AUT-4910)', () => {
     await expect(check({ requires: false }).result).resolves.toBeUndefined();
     await expect(check({ list: [orders[1]] }).result).resolves.toBeUndefined();
     expect(salesOrdersMissingNumber(null, orders)).toEqual([]);
+  });
+});
+
+describe('whose order number it is (AUT-4910)', () => {
+  const order = {
+    customer_id: 'customer-a',
+    bill_to_customer_id: 'customer-b',
+    payer_order_number: 'PO-B',
+  };
+
+  it("is the bill-to's, else the ordering customer's", () => {
+    expect(salesOrderNumberFor(order, 'customer-b')).toBe('PO-B');
+    expect(salesOrderNumberFor(order, 'customer-a')).toBeNull();
+    expect(
+      salesOrderNumberFor(
+        { ...order, bill_to_customer_id: null },
+        'customer-a',
+      ),
+    ).toBe('PO-B');
+  });
+
+  it('survives B -> C -> B on a draft: a real order is not modified', () => {
+    const real = Object.freeze({ ...order });
+
+    expect(
+      ['customer-b', 'customer-c', 'customer-b'].map((recipient) =>
+        draftSalesOrderRef(real, recipient),
+      ),
+    ).toMatchObject([
+      { payer_order_number: 'PO-B', order_number_applies: true },
+      { payer_order_number: null, order_number_applies: false },
+      { payer_order_number: 'PO-B', order_number_applies: true },
+    ]);
+    expect(real).toStrictEqual(order);
+  });
+
+  it('keeps a missing order as it is', () => {
+    expect(draftSalesOrderRef(null, 'customer-b')).toBeNull();
+    expect(draftSalesOrderRef(undefined, 'customer-b')).toBeUndefined();
   });
 });

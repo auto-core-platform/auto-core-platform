@@ -1,5 +1,8 @@
 import type { CostBearer, DiscountType, Prisma } from '@prisma/client';
-import { payerReferenceOf } from '../invoices/invoice-payer-reference.helpers.js';
+import {
+  payerReferenceOf,
+  salesOrderNumberFor,
+} from '../invoices/invoice-payer-reference.helpers.js';
 import type {
   EInvoiceFrozenFacts,
   EInvoiceSnapshot,
@@ -123,9 +126,13 @@ async function salesOrderReference(
       tenant_id: tenantId,
       site_id: invoice.site_id ?? undefined,
     },
-    select: { payer_order_number: true },
+    select: {
+      payer_order_number: true,
+      customer_id: true,
+      bill_to_customer_id: true,
+    },
   });
-  return order?.payer_order_number ?? null;
+  return order ? salesOrderNumberFor(order, invoice.customer_id) : null;
 }
 
 /** AUT-4588: the payer's order number, or else the approval number, of the workshop order. */

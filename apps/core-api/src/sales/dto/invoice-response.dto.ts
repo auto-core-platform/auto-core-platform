@@ -221,6 +221,12 @@ export class InvoiceSalesOrderRefDto extends InvoiceOrderRefDto {
     description: "AUT-4910: the customer's order number (detail only).",
   })
   payer_order_number?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only).",
+  })
+  order_number_applies?: boolean;
 }
 
 export class InvoiceSiteRefDto {

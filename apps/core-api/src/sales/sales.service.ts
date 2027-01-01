@@ -1,3 +1,4 @@
+import { draftSalesOrderRef } from '../invoices/invoice-payer-reference.helpers.js';
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
@@ -161,15 +162,14 @@ export class SalesService {
             tenant_id: tenantId,
             invoice_only: true,
           },
-          data: { customer_id: invoiceData.customerId },
+          data: {
+            customer_id: invoiceData.customerId,
+            // AUT-4910: the number belongs to the recipient. A real order keeps its own.
+            ...(invoiceData.customerId !== draft.customer_id
+              ? { payer_order_number: null }
+              : {}),
+          },
         });
-        // AUT-4910: the number belongs to the recipient, so another one starts without it.
-        if (invoiceData.customerId !== draft.customer_id) {
-          await tx.salesOrder.updateMany({
-            where: { id: draft.sales_order_id, tenant_id: tenantId },
-            data: { payer_order_number: null },
-          });
-        }
       }
 
       return reconcileDraftInvoiceItems(tx, {
@@ -332,6 +332,8 @@ export class SalesService {
             order_number: true,
             invoice_only: true,
             payer_order_number: true,
+            customer_id: true,
+            bill_to_customer_id: true,
             customer: {
               select: {
                 id: true,
@@ -376,6 +378,7 @@ export class SalesService {
     return omitInvoiceSnapshot({
       ...ordered,
       ...warrantyClaimsSnapshot(warrantyClaims),
+      sales_order: draftSalesOrderRef(invoice.sales_order, invoice.customer_id),
       // AUT-4300: only a structured document has an e-invoice to show.
       has_e_invoice: Boolean(eInvoiceDocument),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).

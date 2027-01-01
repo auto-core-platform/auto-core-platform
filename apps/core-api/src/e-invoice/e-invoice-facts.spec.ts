@@ -171,10 +171,15 @@ describe('e-invoice order reference of a sales order (AUT-4910)', () => {
     workshop_order_id: null,
     sales_order_id: 'so-1',
   };
-  const load = async (override: object | null = null) => {
-    const findFirst = jest
-      .fn()
-      .mockResolvedValue({ payer_order_number: 'PO-4910' });
+  const load = async (
+    override: object | null = null,
+    billTo: string | null = null,
+  ) => {
+    const findFirst = jest.fn().mockResolvedValue({
+      payer_order_number: 'PO-4910',
+      customer_id: 'leasing',
+      bill_to_customer_id: billTo,
+    });
     const tx = Object.assign(buildTx(null, override), {
       salesOrder: { findFirst },
     });
@@ -196,6 +201,12 @@ describe('e-invoice order reference of a sales order (AUT-4910)', () => {
         where: { id: 'so-1', tenant_id: 'tenant-1', site_id: 'site-1' },
       }),
     );
+  });
+
+  it('is empty when the invoice goes to somebody else than the order recipient', async () => {
+    const { reference } = await load(null, 'other-company');
+
+    expect(reference).toBeNull();
   });
 
   it('gives way to the value typed on the draft', async () => {

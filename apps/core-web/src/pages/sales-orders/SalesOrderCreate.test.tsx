@@ -67,6 +67,14 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
       >
         {deSales.orders.create.selectCustomer}
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          onChange({ id: 'cust-2', type: 'PRIVATE', first_name: 'Grace', last_name: 'Hopper', block_level: 'NONE' })
+        }
+      >
+        Select Grace
+      </button>
     </div>
   ),
 }))
@@ -178,6 +186,22 @@ describe('SalesOrderCreate autosave', () => {
       () => expect(updateMutation).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ payerOrderNumber: 'PO-78' }) })),
       { timeout: 2000 },
     )
+  })
+
+  it("AUT-4910: WHEN another customer is chosen THEN the typed order number is cleared, but not on the first pick", () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+    const number = screen.getByLabelText(deSales.orders.customerNumber.label)
+    const pickAda = screen.getByRole('button', { name: deSales.orders.create.selectCustomer })
+
+    fireEvent.change(number, { target: { value: 'PO-77' } })
+    fireEvent.click(pickAda)
+    expect(number).toHaveValue('PO-77')
+    fireEvent.click(pickAda)
+    expect(number).toHaveValue('PO-77')
+    fireEvent.click(screen.getByRole('button', { name: 'Select Grace' }))
+    expect(screen.getByTestId('customer-search-value')).toHaveTextContent('Grace Hopper')
+    expect(number).toHaveValue('')
   })
 
   it('adds a picked part with the name as description and the part number once, separately', async () => {

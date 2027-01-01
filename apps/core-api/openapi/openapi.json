@@ -71151,6 +71151,10 @@
             "type": "string",
             "nullable": true,
             "description": "AUT-4910: the customer's order number (detail only)."
+          },
+          "order_number_applies": {
+            "type": "boolean",
+            "description": "AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only)."
           }
         },
         "required": [

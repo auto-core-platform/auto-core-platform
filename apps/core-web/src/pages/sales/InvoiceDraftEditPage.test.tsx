@@ -665,6 +665,13 @@ describe('InvoiceDraftEditPage', () => {
   })
   const finalizeButton = () => within(screen.getByRole('alertdialog')).getByRole('button', { name: invoiceEditor.finalizeDialog.confirm })
 
+  it('AUT-4910: WHEN that other recipient asks for a number THEN the draft says to change it on the order', () => {
+    invoiceRef.current = fleetInvoice({ payer_order_number: null, order_number_applies: false }) as typeof mockInvoice
+    renderPage()
+    expect(screen.getByText(numberCopy.otherRecipient)).toBeInTheDocument()
+    expect(screen.queryByTestId('customer-order-number')).toBeNull()
+  })
+
   it('AUT-4910: WHEN the recipient asks for a number and the order has none THEN issuing needs the reason and sends it', async () => {
     invoiceRef.current = fleetInvoice() as typeof mockInvoice
     const finalizeMutation = vi.fn().mockResolvedValue({ ...mockInvoice, status: 'FINALIZED', invoice_number: 'RE-1' })
@@ -699,6 +706,15 @@ describe('InvoiceDraftEditPage', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { payerOrderNumber: 'PO-5' } }))
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: invoiceKeys.detail('inv-1') }))
+  })
+
+  it("AUT-4910: WHEN the draft goes to somebody else than the order's recipient THEN no order number card is shown", () => {
+    invoiceRef.current = {
+      ...mockInvoice,
+      sales_order: { order_number: 'SO-1', invoice_only: true, payer_order_number: null, order_number_applies: false },
+    } as typeof mockInvoice
+    renderPage()
+    expect(screen.queryByTestId('customer-order-number')).toBeNull()
   })
 
   it('labels the finalize action Finalize and offers no Print action', async () => {

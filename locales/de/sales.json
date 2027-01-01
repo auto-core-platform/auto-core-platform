@@ -835,6 +835,7 @@
       "label": "Bestellnummer des Kunden",
       "empty": "Nummer eintragen",
       "missing": "Bestellnummer des Kunden fehlt",
+      "otherRecipient": "Empfänger weicht vom Auftrag ab: dort ändern",
       "reasonNeeded": "Nummer fehlt: Grund eingeben",
       "short": "Best.-Nr. Kunde {{number}}"
     }

@@ -4,6 +4,7 @@ import {
   WorkshopLineItemType,
   type Prisma,
 } from '@prisma/client';
+import { salesOrderNumberFor } from './invoice-payer-reference.helpers.js';
 
 /**
  * AUT-4423: what lets a customer match the document to the work (order, mileage, units, part
@@ -25,6 +26,8 @@ export type InvoiceLineReferences = { unit?: string; part_number?: string };
 type SiteScope = { in: string[] };
 
 type ReferenceSource = {
+  /** The invoice recipient. */
+  customer_id: string;
   workshop_order_id: string | null;
   sales_order_id: string | null;
   vehicle_sale_id: string | null;
@@ -108,18 +111,21 @@ export async function loadInvoiceDocumentReferences(
     select: {
       order_number: true,
       invoice_only: true,
+      customer_id: true,
+      bill_to_customer_id: true,
       payer_order_number: true,
     },
   });
+  const customerNumber = order
+    ? salesOrderNumberFor(order, invoice.customer_id)
+    : null;
   return {
     // AUT-3333: the hidden order of an invoice without an order is not printed.
     ...(order?.order_number && !order.invoice_only
       ? { order_number: order.order_number }
       : {}),
     // AUT-4910: the customer's number is theirs, so the hidden order prints it too.
-    ...(order?.payer_order_number
-      ? { customer_order_number: order.payer_order_number }
-      : {}),
+    ...(customerNumber ? { customer_order_number: customerNumber } : {}),
   };
 }
 

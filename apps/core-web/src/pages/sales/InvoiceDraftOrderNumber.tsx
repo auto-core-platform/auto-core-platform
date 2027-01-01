@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { invoiceKeys } from '@/api/sales'
 import type { Customer, Invoice } from '@/api/types'
@@ -31,11 +32,21 @@ function OrderNumber({ invoice, orderId }: { invoice: Invoice; orderId: string }
   )
 }
 
+/** This recipient's number cannot be entered here: the order belongs to somebody else. */
+function OtherRecipientHint() {
+  const { t } = useTranslation('sales')
+  return <p role="alert" className="text-sm text-destructive">{t('orders.customerNumber.otherRecipient')}</p>
+}
+
 /** The number of the draft's order. A free invoice has no order page, so it always offers the field. */
 export function InvoiceDraftOrderNumber() {
   const { invoice, editor } = useInvoiceDraft()
   const orderId = invoice.sales_order_id
   if (!orderId) return null
+  // The order's number is its own recipient's, so a draft to somebody else does not edit it.
+  if (invoice.sales_order?.order_number_applies === false) {
+    return editor.customer?.requires_order_number ? <OtherRecipientHint /> : null
+  }
   const relevant = isFreeInvoice(invoice) || editor.customer?.requires_order_number || invoice.sales_order?.payer_order_number
   return relevant ? <OrderNumber invoice={invoice} orderId={orderId} /> : null
 }
