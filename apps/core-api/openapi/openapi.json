@@ -67712,6 +67712,16 @@
             "nullable": true,
             "description": "Account for NoVA on vehicle sales."
           },
+          "badDebtLossAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for the loss of a written-off bad debt. No default."
+          },
+          "badDebtTaxAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "Account for the VAT correction of a bad debt. No default."
+          },
           "roundingSteuercode": {
             "type": "string",
             "nullable": true,

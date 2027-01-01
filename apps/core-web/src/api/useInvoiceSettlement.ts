@@ -112,12 +112,17 @@ export type SettlementResponse = {
   invoiceCredit?: string
   payment: SettlementPaymentSummary | null
   bankPayments?: BankPaymentHistoryItem[]
+  /** Part of the invoice written off as bad debt; money for it may still come in (AUT-4237). GET only. */
+  badDebtOpen?: string
+  badDebts?: components['schemas']['BadDebtEntryDto'][]
   /** Set by the client when the reply was lost and the server confirmed the booking (AUT-3340). */
   confirmedAfterLostReply?: boolean
 }
 
 export const invoiceSettlementKeys = {
   detail: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement'] as const,
+  badDebtPreview: (invoiceId: string, amount: string | undefined) =>
+    [...invoiceKeys.detail(invoiceId), 'bad-debt-preview', amount ?? ''] as const,
   creditPayoutOptions: (invoiceId: string) => [...invoiceKeys.detail(invoiceId), 'settlement', 'payout-options'] as const,
   creditOffsetCandidates: (invoiceId: string) =>
     [...invoiceKeys.detail(invoiceId), 'settlement', 'credit-offset-candidates'] as const,

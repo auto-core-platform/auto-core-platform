@@ -2472,6 +2472,13 @@
         "countryRzl": "RZL nur für Rechtsträger in Österreich verfügbar ist",
         "unknown": "dieses Buchhaltungssystem nicht unterstützt wird. Wählen Sie DATEV, RZL oder BMD"
       },
+      "badDebt": {
+        "title": "Forderungsverluste",
+        "infoAria": "Hinweis zu den Konten für Forderungsverluste",
+        "info": "Beim Ausbuchen einer uneinbringlichen Forderung schreibt der Export den Verlust (netto) und die Umsatzsteuer-Berichtigung getrennt auf diese Konten. Ohne Konto bleibt der Vorgang im Export gesperrt.",
+        "lossLabel": "Konto für Forderungsverluste",
+        "taxLabel": "Konto für die USt-Berichtigung"
+      },
       "rounding": {
         "title": "Rundung",
         "infoAria": "Hinweis zum Rundungskonto",

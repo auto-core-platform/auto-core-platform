@@ -18,6 +18,11 @@ function useVatLines(invoice: Invoice): DocumentTotalLine[] {
   return breakdown.map(({ rate, net, tax }) => line(`tax-${rate}`, labelOf(formatPercent(toNumber(rate)), formatCurrency(toNumber(net))), toNumber(tax)))
 }
 
+/** Paid in full with money, not given up (AUT-4237). */
+function isPaidUp({ payment_state }: Invoice, credited: number, paid: number, open: number) {
+  return payment_state !== 'WRITTEN_OFF' && credited <= 0 && paid > 0 && open <= 0
+}
+
 /**
  * What was credited and paid, and what is still open: gross − credited − paid = open. The open amount is left out where
  * gross says it all (nothing paid yet, or paid in full) and where too much was paid: the notice names that credit.
@@ -32,7 +37,7 @@ function useDue(invoice: Invoice, gross: DocumentTotalLine): DocumentTotalsBarPr
     ...(credited > 0 ? [line('credited', t('invoices.detail.totals.credited'), -credited)] : []),
     ...(paid > 0 ? [line('paid', t('invoices.detail.totals.paid'), paid)] : []),
   ]
-  const isSettled = parseCustomerCredit(invoice.customer_credit_amount) > 0 || (credited <= 0 && paid > 0 && open <= 0)
+  const isSettled = parseCustomerCredit(invoice.customer_credit_amount) > 0 || isPaidUp(invoice, credited, paid, open)
   const isAllOpen = open === toNumber(invoice.total_gross)
   return { lines, total: isSettled || isAllOpen ? gross : line('outstanding', t('invoices.detail.totals.outstanding'), open) }
 }

@@ -81,6 +81,8 @@ function values(overrides: Record<string, unknown> = {}) {
     vehicleWorkAccount: '',
     passThroughAccount: '',
     novaAccount: '',
+    badDebtLossAccount: '',
+    badDebtTaxAccount: '',
     vehicleExternalCostAccount: '',
     vehicleCostOfSaleAccount: '',
     customerPaymentSource: '',

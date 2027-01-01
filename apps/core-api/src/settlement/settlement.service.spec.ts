@@ -127,6 +127,7 @@ describe('SettlementService', () => {
         site: {
           findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
         },
+        invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
       const { service } = createService(prisma);
       Object.assign(service, {

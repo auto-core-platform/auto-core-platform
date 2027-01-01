@@ -8,7 +8,6 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsEnum,
   IsIn,
   IsInt,
   IsNotEmpty,

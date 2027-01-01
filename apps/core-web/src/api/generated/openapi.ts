@@ -22231,6 +22231,10 @@ export interface components {
             passThroughAccount?: string | null;
             /** @description Account for NoVA on vehicle sales. */
             novaAccount?: string | null;
+            /** @description Account for the loss of a written-off bad debt. No default. */
+            badDebtLossAccount?: string | null;
+            /** @description Account for the VAT correction of a bad debt. No default. */
+            badDebtTaxAccount?: string | null;
             /** @description Non-VAT posting code for document rounding in RZL or BMD. */
             roundingSteuercode?: string | null;
             /** @description Optional ledger account for Bestandsveränderung (valued stock corrections). Unmapped by default. */

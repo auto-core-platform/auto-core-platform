@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { BadDebtAccountFields } from './legal-entities/bad-debt-account-fields'
 import { RoundingAccountFields } from '@/components/settings/rounding-account-fields'
 import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
@@ -404,6 +405,12 @@ export function LegalEntityAccountingProfileForm({
         steuercode={form.roundingSteuercode}
         passThroughAccount={form.passThroughAccount}
         novaAccount={form.novaAccount}
+        onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
+      />
+
+      <BadDebtAccountFields
+        profileCode={form.profileCode}
+        values={form}
         onChange={(patch) => updateForm((current) => ({ ...current, ...patch }))}
       />
 

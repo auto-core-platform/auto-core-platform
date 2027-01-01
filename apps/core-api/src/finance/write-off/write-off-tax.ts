@@ -115,7 +115,10 @@ function openBuckets(
 }
 
 /** Split by the gross share of each rate; the rounding rest goes to the largest amount. */
-export function splitByRate(amount: Prisma.Decimal, buckets: Bucket[]): Bucket[] {
+export function splitByRate(
+  amount: Prisma.Decimal,
+  buckets: Bucket[],
+): Bucket[] {
   const total = buckets.reduce((sum, { gross }) => sum.plus(gross), ZERO);
   const shares = [...buckets]
     .sort((left, right) => right.gross.comparedTo(left.gross))

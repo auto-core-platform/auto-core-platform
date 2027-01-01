@@ -3,6 +3,7 @@ import {
   AuditActorType,
   AuditLogAction,
   InvoiceStatus,
+  InvoiceWriteOffReason,
   LegalEntityCountry,
   Prisma,
 } from '@prisma/client';
@@ -258,7 +259,12 @@ export class BadDebtService {
       if (row.reversed_on) throw badDebtAlreadyReversed();
       // Read again under the lock: a payment may just have come in on it.
       const fresh = await this.load(tx, scope, invoiceId);
-      if (computeInvoiceBalance(fresh).badDebt.lt(row.amount)) {
+      // Its VAT split was frozen against what came in on it, so that payment has to be reversed first.
+      if (
+        fresh.write_offs.some(
+          ({ reason }) => reason === InvoiceWriteOffReason.RECOVERY,
+        )
+      ) {
         throw badDebtHasRecovery();
       }
       const reversedOn = resolveReversalDay(dto.reversalDate, [

@@ -104,8 +104,7 @@ function sumWriteOffs(
       (writeOff) =>
         !writeOff.reversed_on &&
         !(excludePaymentId && writeOff.payment_id === excludePaymentId) &&
-        (!reasons ||
-          (!!writeOff.reason && reasons.includes(writeOff.reason))),
+        (!reasons || (!!writeOff.reason && reasons.includes(writeOff.reason))),
     )
     .reduce(
       (sum, writeOff) => sum.plus(toMoneyDecimal(writeOff.amount)),

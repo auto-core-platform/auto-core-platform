@@ -8,7 +8,31 @@ import {
   refusedInClosing,
 } from '../finance/closing-permission.spec.support.js';
 
-function invoice(status: string, gross = '100.00', paid: string[] = []) {
+/** AUT-4237: a standing bad-debt write-off of this amount at 20 %. */
+function badDebt(amount: string) {
+  return {
+    reason: 'INSOLVENCY',
+    amount: new Prisma.Decimal(amount),
+    reversed_on: null,
+    tax_lines: [
+      {
+        rate: '20.00',
+        gross: amount,
+        net: new Prisma.Decimal(amount).div(1.2).toFixed(2),
+        tax: new Prisma.Decimal(amount).div(6).toFixed(2),
+        margin: false,
+        allocation: null,
+      },
+    ],
+  };
+}
+
+function invoice(
+  status: string,
+  gross = '100.00',
+  paid: string[] = [],
+  writeOffs: ReturnType<typeof badDebt>[] = [],
+) {
   return {
     id: 'inv-1',
     status,
@@ -18,6 +42,7 @@ function invoice(status: string, gross = '100.00', paid: string[] = []) {
     site_id: 'site-1',
     total_gross: new Prisma.Decimal(gross),
     credit_notes: [],
+    write_offs: writeOffs,
     payments: paid.map((amount, index) => ({
       id: `p${index}`,
       status: 'SETTLED',
@@ -31,6 +56,7 @@ function build(role: string, found: ReturnType<typeof invoice>) {
     payment: {
       create: jest.fn().mockResolvedValue({ id: 'pay-1' }),
       findFirst: jest.fn().mockResolvedValue(null),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     invoice: {
       findFirst: jest.fn().mockResolvedValue(found),
@@ -39,6 +65,11 @@ function build(role: string, found: ReturnType<typeof invoice>) {
     auditLog: { create: jest.fn() },
     legalEntityFinanceSettings: {
       findFirst: jest.fn().mockResolvedValue(null),
+    },
+    invoiceWriteOff: {
+      findMany: jest.fn().mockResolvedValue(found.write_offs),
+      create: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'site-1', is_active: true }]),
     $executeRaw: jest.fn(),
@@ -111,5 +142,86 @@ describe('TransferPaymentService (AUT-2640)', () => {
 
     await asMember('ACCOUNTING', () => service.record('inv-1', dto()));
     expect(tx.payment.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUT-4237: takes money for a written-off receivable and books its VAT again on the payment day', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('PAID', '120.00', [], [badDebt('120.00')]),
+    );
+    tx.payment.create.mockResolvedValue({
+      id: 'pay-1',
+      tenant_id: 't1',
+      invoice_id: 'inv-1',
+    });
+
+    await service.record('inv-1', dto());
+
+    const { data } = tx.invoiceWriteOff.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      reason: 'RECOVERY',
+      payment_id: 'pay-1',
+      booked_on: new Date(viennaToday()),
+    });
+    expect([data.amount, data.net, data.tax].map(String)).toEqual([
+      '-60',
+      '-50',
+      '-10',
+    ]);
+    // Already PAID: no second status transition.
+    expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: recovers only what exceeds the open amount', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('ISSUED', '120.00', [], [badDebt('72.00')]),
+    );
+    await service.record('inv-1', dto());
+    const { data } = tx.invoiceWriteOff.create.mock.calls[0][0];
+    expect(String(data.amount)).toBe('-12');
+  });
+
+  it('AUT-4237: refuses more than open and written off together', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('PAID', '50.00', [], [badDebt('50.00')]),
+    );
+    await expect(service.record('inv-1', dto())).rejects.toMatchObject({
+      response: { code: 'TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING' },
+    });
+    expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('AUT-4237: reversing a transfer takes back its recovery and reopens a paid invoice', async () => {
+    const { service, tx } = build(
+      'ACCOUNTING',
+      invoice('PAID', '60.00', [], [badDebt('60.00')]),
+    );
+    const day = viennaToday();
+    tx.payment.findFirst.mockResolvedValue({
+      id: 'pay-1',
+      status: 'SETTLED',
+      method: 'BANK_TRANSFER',
+      amount: new Prisma.Decimal('60.00'),
+      transfer_date: new Date(day),
+      bank_transaction_id: null,
+      bank_reopen_status: 'ISSUED',
+    });
+    const reverseWriteOff = tx.invoiceWriteOff.updateMany;
+
+    await service.reverse('inv-1', 'pay-1', { reason: 'Falsch gebucht' });
+
+    expect(reverseWriteOff).toHaveBeenCalledWith({
+      where: {
+        tenant_id: 't1',
+        payment_id: { in: ['pay-1'] },
+        reversed_on: null,
+      },
+      data: { reversed_on: new Date(day) },
+    });
+    expect(tx.invoice.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: 'ISSUED' } }),
+    );
   });
 });

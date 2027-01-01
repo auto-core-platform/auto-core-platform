@@ -299,7 +299,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "This profile cannot book it (e.g. margin scheme, 0 %). Missing from the file, please book manually.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Switch the export profile to the legal entity's country (DE: DATEV, AT: RZL or BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Check the document's country against the export profile country (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Add the revenue account for the category in the export profile. Issued invoice without account: “Add account” in the row. Margin scheme (DATEV): enable it in the export profile.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Add the revenue account for the category in the export profile. Issued invoice without account: “Add account” in the row. Margin scheme (DATEV): enable it in the export profile. Write-off: add the bad-debt loss and VAT correction accounts in the export profile.",
       "MISSING_OWNERSHIP_EVIDENCE": "Check and complete legal entity, site and number in the document.",
       "CANCELLED_DOCUMENT": "Cancelled invoice: missing from the file. Book manually only if needed.",
       "INACTIVE_SITE_BLOCKED": "Assign the document to an active site.",
@@ -554,7 +554,8 @@
       "lineGross": "Gross",
       "balanceHint": {
         "paid": "Invoice is already paid: the credit note increases the customer credit.",
-        "exceedsRest": "Credit exceeds the open rest: the excess becomes customer credit."
+        "exceedsRest": "Credit exceeds the open rest: the excess becomes customer credit.",
+        "writtenOff": "Written off: reverse the write-off before crediting."
       },
       "previewGross": "Credit note approx. {{amount}} gross",
       "lineItem": "Line",
@@ -4267,5 +4268,66 @@
     "paid": "Invoice {{number}} paid",
     "failed": "Taking the payment failed.",
     "rejected": "Payment rejected."
+  },
+  "badDebt": {
+    "action": "Write off",
+    "title": "Write off receivable",
+    "submit": "Write off",
+    "reason": "Reason",
+    "chooseReason": "Please choose",
+    "reasons": {
+      "INSOLVENCY": "Insolvency / inability to pay",
+      "SETTLEMENT_OR_JUDGEMENT": "Settlement or judgement",
+      "OWN_WAIVER": "Own waiver"
+    },
+    "date": "Uncollectable since",
+    "amount": "Amount (EUR)",
+    "fee": "Open dunning fees (optional, no VAT)",
+    "evidence": "Evidence (PDF, JPEG, PNG, max. 10 MB)",
+    "loss": "Loss (without VAT)",
+    "taxCorrection": "VAT correction",
+    "loading": "Calculating …",
+    "previewFailed": "The preview could not be loaded.",
+    "closedMonth": "Correct the VAT return of that month",
+    "marginScheme": "Margin scheme: only the VAT of the margin is corrected.",
+    "hintLabel": "About uncollectability",
+    "hint": {
+      "AT": "In an insolvency the receivable is usually uncollectable before the proceedings open. If a credit insurer pays, record that amount as a payment first.",
+      "DE": "In an insolvency, uncollectable at the latest when proceedings open. Money from a credit insurer is damages: do not record it here, the VAT correction stays in full."
+    },
+    "recorded": "Receivable written off.",
+    "failed": "The receivable could not be written off.",
+    "disabled": {
+      "reason": "Choose a reason",
+      "date": "Enter the date",
+      "dateFuture": "The date must not be in the future",
+      "dateBeforeInvoice": "The date is before the invoice date",
+      "amount": "Enter an amount",
+      "amountTooHigh": "Amount is higher than the open rest",
+      "fee": "Dunning fees: format e.g. 10,00",
+      "file": "Choose the evidence",
+      "fileType": "PDF, JPEG or PNG only",
+      "fileSize": "The file is larger than 10 MB",
+      "preview": "Wait for the preview"
+    },
+    "reverseAction": "Counter booking",
+    "reverseTitle": "Reverse write-off",
+    "reverseSubmit": "Book counter entry",
+    "reversed": "Counter entry recorded.",
+    "reverseFailed": "The counter entry could not be recorded.",
+    "reversalDateHint": "Booking day of the counter entry: not before the write-off and not in a locked period.",
+    "evidenceDownload": "Download evidence",
+    "evidenceFailed": "The evidence could not be loaded.",
+    "transferHint": "Written off: {{amount}}. Money received on it books the VAT again.",
+    "history": {
+      "title": "Write-offs",
+      "since": "Uncollectable since {{date}}",
+      "split": "Loss {{net}} · VAT {{tax}}",
+      "fee": "Dunning fees {{amount}} without VAT",
+      "booked": "Booked on {{date}}",
+      "reversedOn": "Counter-booked on {{date}}",
+      "reversedBadge": "Counter-booked",
+      "recovery": "Payment received: VAT booked again"
+    }
   }
 }

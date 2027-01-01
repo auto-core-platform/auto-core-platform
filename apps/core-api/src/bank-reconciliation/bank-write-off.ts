@@ -1,8 +1,4 @@
-import {
-  CreditNoteStatus,
-  Prisma,
-  type Payment,
-} from '@prisma/client';
+import { CreditNoteStatus, Prisma, type Payment } from '@prisma/client';
 import {
   computeWriteOffTax,
   standingTaxLines,

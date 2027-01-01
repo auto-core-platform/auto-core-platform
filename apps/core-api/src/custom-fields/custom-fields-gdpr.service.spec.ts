@@ -24,6 +24,7 @@ describe('CustomFieldsGdprService', () => {
         'legacyDocument',
         'creditNote',
         'payment',
+        'invoiceWriteOff',
         'tyreSet',
         'tyreSetEvent',
         'tyreSetDisposal',

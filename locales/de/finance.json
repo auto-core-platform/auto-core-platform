@@ -299,7 +299,7 @@
       "UNSUPPORTED_EXPORT_TAX_MODE": "Mit diesem Profil nicht buchbar (z. B. Differenzbesteuerung, 0 %). Fehlt in der Datei, bitte manuell buchen.",
       "EXPORT_PROFILE_COUNTRY_MISMATCH": "Exportprofil auf das Land des Rechtsträgers umstellen (DE: DATEV, AT: RZL oder BMD).",
       "UNSUPPORTED_EXPORT_COUNTRY": "Land des Belegs mit dem Land des Exportprofils abgleichen (DATEV: DE, RZL/BMD: AT).",
-      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Ausgestellte Rechnung ohne Konto: „Konto nachtragen“ in der Zeile. Differenzbesteuerung (DATEV): im Exportprofil einschalten.",
+      "ACCOUNTING_MAPPING_INCOMPLETE": "Erlöskonto für die Kategorie im Exportprofil hinterlegen. Ausgestellte Rechnung ohne Konto: „Konto nachtragen“ in der Zeile. Differenzbesteuerung (DATEV): im Exportprofil einschalten. Ausbuchung: Konten für Forderungsverlust und Steuerkorrektur im Exportprofil hinterlegen.",
       "MISSING_OWNERSHIP_EVIDENCE": "Im Beleg Rechtsträger, Standort und Nummer prüfen und ergänzen.",
       "CANCELLED_DOCUMENT": "Stornierte Rechnung: fehlt in der Datei. Nur bei Bedarf manuell buchen.",
       "INACTIVE_SITE_BLOCKED": "Beleg einem aktiven Standort zuordnen.",
@@ -554,7 +554,8 @@
       "lineGross": "Brutto",
       "balanceHint": {
         "paid": "Rechnung ist bereits bezahlt: Die Gutschrift erhöht das Kundenguthaben.",
-        "exceedsRest": "Gutschrift übersteigt den offenen Rest: Der Mehrbetrag wird Kundenguthaben."
+        "exceedsRest": "Gutschrift übersteigt den offenen Rest: Der Mehrbetrag wird Kundenguthaben.",
+        "writtenOff": "Ausgebucht: Vor einer Gutschrift die Ausbuchung zurücknehmen."
       },
       "previewGross": "Gutschrift ca. {{amount}} brutto",
       "lineItem": "Position",
@@ -4267,5 +4268,66 @@
     "paid": "Rechnung {{number}} bezahlt",
     "failed": "Kassieren fehlgeschlagen.",
     "rejected": "Zahlung abgelehnt."
+  },
+  "badDebt": {
+    "action": "Ausbuchen",
+    "title": "Forderung ausbuchen",
+    "submit": "Ausbuchen",
+    "reason": "Grund",
+    "chooseReason": "Bitte wählen",
+    "reasons": {
+      "INSOLVENCY": "Insolvenz / Zahlungsunfähigkeit",
+      "SETTLEMENT_OR_JUDGEMENT": "Vergleich oder Urteil",
+      "OWN_WAIVER": "Eigener Forderungsverzicht"
+    },
+    "date": "Uneinbringlich seit",
+    "amount": "Betrag (EUR)",
+    "fee": "Offene Mahnspesen (optional, ohne USt)",
+    "evidence": "Nachweis (PDF, JPEG, PNG, max. 10 MB)",
+    "loss": "Verlust (ohne USt)",
+    "taxCorrection": "USt-Berichtigung",
+    "loading": "Wird berechnet …",
+    "previewFailed": "Die Vorschau konnte nicht geladen werden.",
+    "closedMonth": "Voranmeldung dieses Monats berichtigen",
+    "marginScheme": "Differenzbesteuerung: Berichtigt wird nur die USt der Marge.",
+    "hintLabel": "Hinweis zur Uneinbringlichkeit",
+    "hint": {
+      "AT": "Bei Insolvenz ist die Forderung meist schon vor der Eröffnung uneinbringlich. Zahlt ein Kreditversicherer, diesen Betrag zuerst als Zahlung erfassen.",
+      "DE": "Bei Insolvenz spätestens mit der Eröffnung uneinbringlich. Geld vom Kreditversicherer ist Schadenersatz: nicht hier erfassen, die USt-Berichtigung bleibt voll."
+    },
+    "recorded": "Forderung ausgebucht.",
+    "failed": "Die Forderung konnte nicht ausgebucht werden.",
+    "disabled": {
+      "reason": "Grund wählen",
+      "date": "Datum eintragen",
+      "dateFuture": "Datum darf nicht in der Zukunft liegen",
+      "dateBeforeInvoice": "Datum liegt vor dem Rechnungsdatum",
+      "amount": "Betrag eingeben",
+      "amountTooHigh": "Betrag ist höher als der offene Rest",
+      "fee": "Mahnspesen: Format z. B. 10,00",
+      "file": "Nachweis auswählen",
+      "fileType": "Nur PDF, JPEG oder PNG",
+      "fileSize": "Datei ist größer als 10 MB",
+      "preview": "Vorschau abwarten"
+    },
+    "reverseAction": "Gegenbuchung",
+    "reverseTitle": "Ausbuchung gegenbuchen",
+    "reverseSubmit": "Gegenbuchen",
+    "reversed": "Gegenbuchung erfasst.",
+    "reverseFailed": "Die Gegenbuchung konnte nicht erfasst werden.",
+    "reversalDateHint": "Buchungstag der Gegenbuchung: nicht vor der Ausbuchung und nicht in einer gesperrten Periode.",
+    "evidenceDownload": "Nachweis laden",
+    "evidenceFailed": "Der Nachweis konnte nicht geladen werden.",
+    "transferHint": "Ausgebucht: {{amount}}. Geht darauf Geld ein, wird die USt wieder gebucht.",
+    "history": {
+      "title": "Ausbuchungen",
+      "since": "Uneinbringlich seit {{date}}",
+      "split": "Verlust {{net}} · USt {{tax}}",
+      "fee": "Mahnspesen {{amount}} ohne USt",
+      "booked": "Gebucht am {{date}}",
+      "reversedOn": "Gegengebucht am {{date}}",
+      "reversedBadge": "Gegengebucht",
+      "recovery": "Zahlungseingang: USt wieder gebucht"
+    }
   }
 }

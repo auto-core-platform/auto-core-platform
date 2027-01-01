@@ -77,7 +77,8 @@
     "paymentState": {
       "partiallyPaid": "Partially paid",
       "open": "Open",
-      "credited": "Credited"
+      "credited": "Credited",
+      "writtenOff": "Written off"
     },
     "picker": {
       "title": "New invoice",

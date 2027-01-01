@@ -344,6 +344,26 @@ export class AccountingProfileSerializerParamsDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
+    description: 'Account for the loss of a written-off bad debt. No default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  badDebtLossAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Account for the VAT correction of a bad debt. No default.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[0-9]{1,9}$/)
+  badDebtTaxAccount?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     description: 'Non-VAT posting code for document rounding in RZL or BMD.',
   })
   @IsOptional()

@@ -93,6 +93,9 @@ export type AccountingProfileSerializerParams = {
   passThroughAccount?: string;
   /** AUT-4555: account for NoVA. No default. */
   novaAccount?: string;
+  /** AUT-4237: accounts of the loss and of the VAT correction of a bad debt. No default. */
+  badDebtLossAccount?: string;
+  badDebtTaxAccount?: string;
   stockAdjustmentAccount?: string;
   stockAdjustmentStockAccount?: string;
   purchaseExpenseAccount?: string;
@@ -127,6 +130,8 @@ export type AccountingProfileSerializerParamsInput = {
   roundingSteuercode?: string | null;
   passThroughAccount?: string | null;
   novaAccount?: string | null;
+  badDebtLossAccount?: string | null;
+  badDebtTaxAccount?: string | null;
   stockAdjustmentAccount?: string | null;
   stockAdjustmentStockAccount?: string | null;
   purchaseExpenseAccount?: string | null;
@@ -166,6 +171,8 @@ export function parseRoundingSerializerParams(
   | 'roundingSteuercode'
   | 'passThroughAccount'
   | 'novaAccount'
+  | 'badDebtLossAccount'
+  | 'badDebtTaxAccount'
   | 'stockAdjustmentAccount'
   | 'stockAdjustmentStockAccount'
   | 'purchaseExpenseAccount'
@@ -234,6 +241,7 @@ export function parseRoundingSerializerParams(
     ...(steuercode === null ? {} : { roundingSteuercode: steuercode }),
     ...(passThroughAccount ? { passThroughAccount } : {}),
     ...(novaAccount ? { novaAccount } : {}),
+    ...parseBadDebtAccounts(value),
     ...(stockAdjustmentAccount ? { stockAdjustmentAccount } : {}),
     ...(stockAdjustmentStockAccount ? { stockAdjustmentStockAccount } : {}),
     ...(purchaseExpenseAccount ? { purchaseExpenseAccount } : {}),
@@ -245,6 +253,26 @@ export function parseRoundingSerializerParams(
     ...(vehicleCostOfSaleAccount ? { vehicleCostOfSaleAccount } : {}),
     ...parseCustomerPaymentParams(value),
     ...parseBookingRowsPerLineSwitch(value.bookingRowsPerLine),
+  };
+}
+
+function parseBadDebtAccounts(
+  value: Record<string, unknown>,
+): Pick<
+  AccountingProfileSerializerParams,
+  'badDebtLossAccount' | 'badDebtTaxAccount'
+> {
+  const loss = parseOptionalAccountDigitParam(
+    value.badDebtLossAccount,
+    'serializerParams.badDebtLossAccount',
+  );
+  const tax = parseOptionalAccountDigitParam(
+    value.badDebtTaxAccount,
+    'serializerParams.badDebtTaxAccount',
+  );
+  return {
+    ...(loss ? { badDebtLossAccount: loss } : {}),
+    ...(tax ? { badDebtTaxAccount: tax } : {}),
   };
 }
 
@@ -744,6 +772,8 @@ function mergeAccountAndRoundingFields(
     'roundingSteuercode',
     'passThroughAccount',
     'novaAccount',
+    'badDebtLossAccount',
+    'badDebtTaxAccount',
     'stockAdjustmentAccount',
     'stockAdjustmentStockAccount',
     'purchaseExpenseAccount',

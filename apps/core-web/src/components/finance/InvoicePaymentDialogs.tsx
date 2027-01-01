@@ -1,3 +1,4 @@
+import { BadDebtDialog } from './bad-debt/BadDebtDialog'
 import { OffsetCreditDialog, PayoutCreditDialog } from './CreditMovementDialogs'
 import { FinanceLocaleGate } from './FinanceLocaleGate'
 import { RegisterPaymentDialog } from './register-payment/RegisterPaymentDialog'
@@ -14,7 +15,8 @@ export function InvoicePaymentDialogs({ payments }: { payments: InvoicePayments 
   return (
     <FinanceLocaleGate>
       {dialog === 'register' && siteId ? <RegisterPaymentDialog siteId={siteId} invoiceId={invoice.id} onClose={closeDialog} /> : null}
-      {isMounted('transfer') ? <RecordTransferDialog {...bind('transfer')} outstanding={outstanding} /> : null}
+      {isMounted('transfer') ? <RecordTransferDialog {...bind('transfer')} outstanding={outstanding} badDebtOpen={Number(settlement?.badDebtOpen ?? 0)} /> : null}
+      {dialog === 'writeOff' ? <BadDebtDialog invoiceId={invoice.id} onClose={closeDialog} /> : null}
       {isMounted('payout') ? <PayoutCreditDialog {...bind('payout')} credit={credit} /> : null}
       {isMounted('offset') ? <OffsetCreditDialog {...bind('offset')} credit={credit} /> : null}
     </FinanceLocaleGate>

@@ -81,6 +81,8 @@ export type ProfileFormState = CustomerPaymentFormValues & {
   roundingSteuercode: string
   passThroughAccount: string
   novaAccount: string
+  badDebtLossAccount: string
+  badDebtTaxAccount: string
   /** Stored serializer keys this form does not edit; a save replaces the whole object, so they are sent back. */
   serializerParamsRest: AccountingSerializerParams
 }
@@ -98,6 +100,8 @@ const ACCOUNT_PARAM_KEYS = [
   'roundingSteuercode',
   'passThroughAccount',
   'novaAccount',
+  'badDebtLossAccount',
+  'badDebtTaxAccount',
   'customerPaymentSource',
   'customerPaymentAccount',
   'customerOffsetAccount',
@@ -123,6 +127,8 @@ function splitAccountParams(params: AccountingSerializerParams) {
     roundingSteuercode: '',
     passThroughAccount: '',
     novaAccount: '',
+    badDebtLossAccount: '',
+    badDebtTaxAccount: '',
     customerPaymentSource: '',
     customerPaymentAccount: '',
     customerOffsetAccount: '',
@@ -215,6 +221,8 @@ function buildSerializerParams(form: ProfileFormState, isRzl: boolean): Accounti
     roundingSteuercode: blankToNull(form.roundingSteuercode),
     passThroughAccount: blankToNull(form.passThroughAccount),
     novaAccount: blankToNull(form.novaAccount),
+    badDebtLossAccount: blankToNull(form.badDebtLossAccount),
+    badDebtTaxAccount: blankToNull(form.badDebtTaxAccount),
     customerPaymentSource: blankToNull(form.customerPaymentSource),
     customerPaymentAccount: blankToNull(form.customerPaymentAccount),
     customerOffsetAccount: blankToNull(form.customerOffsetAccount),

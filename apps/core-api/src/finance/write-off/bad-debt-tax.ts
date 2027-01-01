@@ -22,7 +22,11 @@ export type BadDebtInvoice = WriteOffInvoice & {
   standing: WriteOffTaxLine[];
 };
 
-type Open = { rate: Prisma.Decimal; gross: Prisma.Decimal; tax: Prisma.Decimal };
+type Open = {
+  rate: Prisma.Decimal;
+  gross: Prisma.Decimal;
+  tax: Prisma.Decimal;
+};
 
 type Line = { rate: string; gross: string; tax: string };
 
@@ -135,9 +139,7 @@ function recoveredMargin(
   const tax = standing.reduce((sum, line) => sum.plus(line.tax), ZERO);
   const rate = decimal(standing[0].rate);
   const kept = Prisma.Decimal.min(containedTax(gross.minus(amount), rate), tax);
-  return [
-    taxLine(amount, tax.minus(kept), rate, true, standing[0].allocation),
-  ];
+  return [taxLine(amount, tax.minus(kept), rate, true, standing[0].allocation)];
 }
 
 /**

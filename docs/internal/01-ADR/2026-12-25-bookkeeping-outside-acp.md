@@ -73,7 +73,7 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 | Customer credit notes and their reversal | Exported | kinds `CREDIT_NOTE`, `CREDIT_NOTE_REVERSAL` |
 | **Period of supply** when it differs from the invoice date | Exported for DATEV if switched on; **missing for RZL and BMD** | `accounting-export-supply-period.ts`; format findings in the three export specs (AUT-4535) |
 | Write-off of small amounts and cash discount | Exported | `accounting-export-write-offs.ts` |
-| Bad debts | Planned | AUT-4237: write-off with VAT correction. The export is not named there and must be added |
+| Bad debts, and money received on them later | Exported | `accounting-export-bad-debt.ts` (AUT-4237): loss and VAT correction as separate postings, with the month of uncollectability |
 | Core charges | Planned | AUT-644 |
 | Deposits | Planned | AUT-3338: deposit and final invoice, with their export. AUT-2925: bank payment without an invoice. AUT-4501 (register), AUT-4444 (vehicle). The bank payment itself is missing, see [Money](#money) |
 | Warranty and goodwill billed to a payer | Exported as an invoice | A partial approval is open in AUT-4229 |
@@ -224,7 +224,7 @@ In this order. Each step is its own issue.
 | 6 | Accounting export: preparation cost and cost at the sale for stock cars | AUT-4417 | AUT-4528; AUT-3589, AUT-4363 |
 | 7 | Month end: compare ACP with the ledger | 3 to 6 | AUT-4539; AUT-370 |
 | 8 | Accounting export: internal orders | 5, AUT-4379 | AUT-4536 |
-| 9 | Accounting export: bad debts with VAT correction | AUT-4237 | AUT-4237, to be extended |
+| 9 | Accounting export: bad debts with VAT correction (done) | AUT-4237 | AUT-4237 |
 | 10 | Manufacturer support as a receivable, with payment and export | 3, AUT-4487 | AUT-4557 |
 | 11 | Accounting export RZL and BMD: margin scheme; BMD also supplier invoices | approval by the tax office; when a dealership needs it | AUT-4529; AUT-3330 for 0 % |
 

@@ -57,13 +57,7 @@ export class BadDebtController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: [
-        'file',
-        'requestId',
-        'reason',
-        'uncollectibleOn',
-        'amount',
-      ],
+      required: ['file', 'requestId', 'reason', 'uncollectibleOn', 'amount'],
       properties: {
         file: { type: 'string', format: 'binary' },
         requestId: { type: 'string', format: 'uuid' },

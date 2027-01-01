@@ -1,4 +1,5 @@
 import { parseEuroToCents } from '@/lib/euro-input'
+import { roundMoney } from '@/lib/money'
 
 export const TRANSFER_REFERENCE_MAX_LENGTH = 140
 
@@ -24,6 +25,16 @@ export function parseTransferAmount(input: string): string | null {
 /** Prefill of the amount field: the open rest with a decimal comma, empty when it is unknown. */
 export function transferAmountPrefill(outstanding: number | undefined): string {
   return outstanding === undefined ? '' : outstanding.toFixed(2).replace('.', ',')
+}
+
+/**
+ * How much a transfer may bring in: the open rest plus what is written off as bad debt (AUT-4237). Prefilled with
+ * the open rest, or with the written-off part once nothing else is open.
+ */
+export function transferRange(outstanding: number | undefined, badDebtOpen: number) {
+  if (outstanding === undefined) return { limit: undefined, prefill: undefined }
+  const limit = roundMoney(outstanding + badDebtOpen)
+  return { limit, prefill: outstanding > 0 ? outstanding : badDebtOpen }
 }
 
 /** Why the typed amount cannot be booked: missing, unreadable or above the open rest. */

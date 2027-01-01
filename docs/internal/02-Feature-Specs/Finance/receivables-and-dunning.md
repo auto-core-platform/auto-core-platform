@@ -46,8 +46,10 @@ One function (AUT-1074, implemented in `finance/receivables/invoice-balance.ts`)
 | `credited` | Finalized credit notes |
 | `paid` | Active settled payments |
 | `pending` | PENDING/UNKNOWN payments (informational, not subtracted) |
-| `outstanding` | `max(gross - credited - paid, 0)` |
-| `signedBalance` | `gross - credited - paid`; negative = overpayment |
+| `writtenOff` | Standing write-offs (Skonto, small amount, bad debt less what came in later) |
+| `badDebt` | Part of `writtenOff` that is still a bad debt (AUT-4237) |
+| `outstanding` | `max(gross - credited - paid - writtenOff, 0)` |
+| `signedBalance` | `gross - credited - paid - writtenOff`; negative = overpayment |
 
 - Pending/UNKNOWN payments are not subtracted; the row shows "payment under review".
 - Overpayment is shown as negative `signedBalance`; no offsetting against other invoices.
@@ -61,6 +63,14 @@ One function (AUT-1074, implemented in `finance/receivables/invoice-balance.ts`)
 | `FINALIZED` (vehicle sale, sales orders) | Open-capable (decision 6). Bank already accepts it (AUT-1078). The cash desk (`settlement-snapshot.validation.ts`) still accepts only `ISSUED` workshop invoices. Both use the shared function |
 | `PAID` | Not open; shown as a hint only when balance != 0 |
 | DRAFT/VOID, legacy open items | Not in scope (legacy: ADR-0031) |
+
+## Bad debts (AUT-4237)
+
+- Write-off by hand on the invoice (`invoice.bad_debt.write`: OWNER, ADMIN, ACCOUNTING): reason (insolvency, settlement or judgement, own waiver), date uncollectable and evidence are mandatory; partial amounts; open dunning fees are a loss without VAT; under the margin scheme only the VAT of the margin is corrected.
+- The VAT correction belongs to the month of uncollectability. A date in a closed month is booked today, keeps that tax month and warns to correct that VAT return.
+- Money received later (manual transfer up to open amount plus bad debt) re-books the VAT in the payment month. A write-off is taken back by counter booking.
+- Payment state `WRITTEN_OFF` when nothing is open and a bad debt stands; written-off amounts are in neither the open total nor aging.
+- Credit insurance: AT the insurer's payment is consideration (record it as a payment first); DE it is damages (not recorded on the invoice).
 
 ## Due date (decision 8)
 

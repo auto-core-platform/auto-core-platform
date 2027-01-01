@@ -26,6 +26,7 @@ import {
   parseTransferAmount,
   transferAmountPrefill,
   transferBlocker,
+  transferRange,
 } from './transfer-payment-form'
 import { ReversalDateField } from './reversal-date-field'
 import { chosenReversalDate } from './reversal-date'
@@ -44,18 +45,21 @@ type RecordProps = {
   onOpenChange: (open: boolean) => void
   /** AUT-4600: the money comes from the bank that finances the sale, not from the customer. */
   fromFinancer?: boolean
+  /** AUT-4237: written off as bad debt; money for it may still come in. */
+  badDebtOpen?: number
 }
 
 /** "Überweisung erfassen": value date, amount up to the open rest and a short reference (AUT-2640). */
-export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer }: RecordProps) {
+export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChange, fromFinancer, badDebtOpen = 0 }: RecordProps) {
   const { t } = useTranslation('finance')
   const ids = { reason: useId(), dateError: useId() }
   const today = todayInputValue()
   const [date, setDate] = useState(today)
   const [typedAmount, setAmount] = useState<string | null>(null)
-  const amount = typedAmount ?? transferAmountPrefill(outstanding)
+  const { limit, prefill } = transferRange(outstanding, badDebtOpen)
+  const amount = typedAmount ?? transferAmountPrefill(prefill)
   const [reference, setReference] = useState('')
-  const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
+  const blocker = transferBlocker({ date, amount, reference }, today, limit)
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
   const dateError = date > today ? getFieldIssueMessage('TRANSFER_DATE_IN_FUTURE') : null
   const booking = useTransferBooking(invoiceId, () => {
@@ -81,6 +85,9 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
             <p className="text-sm text-muted-foreground">
               {t('settlement.transfer.outstanding', { amount: formatCurrency(outstanding) })}
             </p>
+          ) : null}
+          {badDebtOpen > 0 ? (
+            <p className="text-sm text-muted-foreground">{t('badDebt.transferHint', { amount: formatCurrency(badDebtOpen) })}</p>
           ) : null}
           <div className="space-y-1">
             <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>

@@ -28,6 +28,8 @@ type ProfileTextFields = {
   vehicleWorkAccount: string
   passThroughAccount: string
   novaAccount: string
+  badDebtLossAccount: string
+  badDebtTaxAccount: string
   vehicleExternalCostAccount: string
   vehicleCostOfSaleAccount: string
   customerPaymentSource: string
@@ -169,6 +171,8 @@ const FIELDS: readonly FieldSpec[] = [
   textField('vehiclePurchaseSellerAccount', { id: 'profile-vehicle-seller-account', path: 'serializerParams.vehiclePurchaseSellerAccount', labelKey: 'legalEntities.profile.vehicleAccounts.sellerLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('passThroughAccount', { id: 'profile-pass-through-account', path: 'serializerParams.passThroughAccount', labelKey: 'legalEntities.profile.rounding.passThroughLabel', rule: 'digits9' }),
   textField('novaAccount', { id: 'profile-nova-account', path: 'serializerParams.novaAccount', labelKey: 'legalEntities.profile.rounding.novaLabel', rule: 'digits9' }),
+  textField('badDebtLossAccount', { id: 'profile-bad-debt-loss-account', path: 'serializerParams.badDebtLossAccount', labelKey: 'legalEntities.profile.badDebt.lossLabel', rule: 'digits9' }),
+  textField('badDebtTaxAccount', { id: 'profile-bad-debt-tax-account', path: 'serializerParams.badDebtTaxAccount', labelKey: 'legalEntities.profile.badDebt.taxLabel', rule: 'digits9' }),
   textField('vehicleWorkAccount', { id: 'profile-vehicle-work-account', path: 'serializerParams.vehicleWorkAccount', labelKey: 'legalEntities.profile.vehicleAccounts.workLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleExternalCostAccount', { id: 'profile-vehicle-external-account', path: 'serializerParams.vehicleExternalCostAccount', labelKey: 'legalEntities.profile.vehicleAccounts.externalLabel', rule: 'digits9', shown: showsStockAccounts }),
   textField('vehicleCostOfSaleAccount', { id: 'profile-vehicle-cost-of-sale-account', path: 'serializerParams.vehicleCostOfSaleAccount', labelKey: 'legalEntities.profile.vehicleAccounts.costOfSaleLabel', rule: 'digits9', shown: showsStockAccounts }),
