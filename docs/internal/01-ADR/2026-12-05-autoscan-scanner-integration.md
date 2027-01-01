@@ -21,6 +21,8 @@ tags:
 
 **Amended — 2026-12-06 (AS-6a / AUT-1206):** Specifies P6 branch supply (`BranchOrder` picking onto `KOM` with auto-ship on full `FinishCustomerOrder`, shipped-transfer accepting & put-away), enables PO over-deliveries and costed unordered catalog articles in accepting, and adds web transfer slip printing while keeping SOAP `Create*PrintJob` out of scope. Full specification and AS-6b ticket cut: [scanner-branch-supply.md](../02-Feature-Specs/Inventory/scanner-branch-supply.md).
 
+**Amended — 2027-01-01 (AUT-4893):** A stocktake can be posted on its `effective_date` while that month is open. The ledger gets an optional `posting_date`; section 8 has the rules.
+
 **Amended — 2026-12-11.** Section 14 specifies autoscan home-screen discovery for the existing warehouse modules and adds daily tyre hotel picking lists of type `DepotOrder`. The [feature spec](../02-Feature-Specs/Inventory/scanner-task-lists.md) defines eligibility, the SOAP contract and acceptance cases.
 
 **Amends:**
@@ -253,7 +255,10 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - `FinishInventoryAcquisition` closes **this counter's** session only (several teams count in parallel). It does not change the count's status and never posts stock.
 - **Posting: always back-office review.** A user with `stock.adjust` (ADMINS) completes and then posts a count in the web app. Auto-posting on finish is rejected: count differences change inventory valuation, and the scanning parts staff do not hold `stock.adjust` anyway.
   - Posting writes one `ADJUSTMENT` row per differing line with reason `INVENTORY_COUNT` and `reference_id` = the count number. The difference is `counted − on_hand_at_count`, computed against the ledger position of the latest entry, so moves after the count are kept.
-  - `effective_date` is informational: it is printed on the count sheets and stored on the count. Ledger rows carry no posting date (only `createdAt`), so the adjustment is dated and valued at the moment of posting. A year-end count is therefore posted before any goods movement of the new year is booked, or the differences are corrected in accounting. A backdated stock posting would need a posting-date column on the ledger and is out of scope.
+  - **Posting date (amended AUT-4893).** The person who posts chooses between two days: `effective_date`, when it is in the past and the company's period is open, or today. The chosen day is stored as `posting_date` on the count and its ledger rows; `createdAt` and `seq` stay the real time and order. Nothing else is backdated: goods receipts, issues and transfers have no posting date, and a reversal is booked on its own day.
+    - **Quantity and value do not depend on the day.** The value is the average at the moment of posting; later movements are not valued again.
+    - **Lock date.** It is read in the posting transaction under the lock of the finance settings, held until the commit. Posting and setting a lock date therefore wait for each other, and one of them is refused.
+    - **Accounting day** = `posting_date`, else the day of `createdAt` (`inventory/ledger-posting-day.ts`). Accounting export, its control list and the stock value of a past day use it. Rows from before have no `posting_date` and keep their day.
   - A line whose posting would take on-hand below the reserved quantity is **blocked**, not just flagged: availability checks fail hard on such stock rows and would break invoicing and picking of that article. The reservations or picks must be released first.
 - **Blind counts.** With `blind_count` set, `TargetQuantity` is 0 on the scanner.
 - **Later:** rolling cycle counts with a per-tenant tolerance for auto-approval in the web app. Never auto-posting on a scanner finish.

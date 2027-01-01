@@ -136,13 +136,15 @@ export function useReadInventoryCountStatus(countId: string) {
 
 export type InventoryCountAction = 'open' | 'finish' | 'complete' | 'post' | 'cancel'
 
+export type PostInventoryCountInput = { recountLineIds: string[]; postingDay: 'COUNT_DATE' | 'TODAY' }
+
 /** An action, or completing with the user's decision to record uncounted lines as 0. */
-export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string } | { action: 'post'; recountLineIds: string[] }
+export type InventoryCountActionInput = InventoryCountAction | { action: 'complete'; uncountedAsZero: true } | { action: 'cancel'; reason: string } | ({ action: 'post' } & PostInventoryCountInput)
 
 function actionPayload(input: InventoryCountActionInput) {
   if (typeof input === 'string') return null
   if ('reason' in input) return { reason: input.reason }
-  if ('recountLineIds' in input) return { recountLineIds: input.recountLineIds }
+  if ('recountLineIds' in input) return { recountLineIds: input.recountLineIds, postingDay: input.postingDay }
   return { uncountedAsZero: input.uncountedAsZero }
 }
 

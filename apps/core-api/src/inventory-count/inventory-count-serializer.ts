@@ -251,6 +251,7 @@ export function serializeInventoryCount(
     openedAt: count.opened_at?.toISOString() ?? null,
     completedAt: count.completed_at?.toISOString() ?? null,
     postedAt: count.posted_at?.toISOString() ?? null,
+    postingDate: count.posting_date?.toISOString().slice(0, 10) ?? null,
     cancelledAt: count.cancelled_at?.toISOString() ?? null,
     createdByName: actorLabel(count.created_by, count.tenant_id),
     openedByName: actorLabel(count.opened_by, count.tenant_id),

@@ -1331,6 +1331,106 @@ describe('Inventory count (e2e)', () => {
     expect(second.countNumber).toBe(`IV-${year}-0002`);
   });
 
+  /** A count for the 1st of last month with the difference -2, ready to be posted. */
+  async function pastCount() {
+    const now = new Date();
+    const day = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1),
+    );
+    await receive(10);
+    const created = await createCount({
+      effectiveDate: day.toISOString().slice(0, 10),
+    });
+    const opened = await act(created.id, 'open', 200);
+    await enter(created.id, opened.lines[0].id, 8);
+    await act(created.id, 'complete', 200);
+    return { id: created.id, day };
+  }
+
+  const postOnCountDate = (id: string) =>
+    http()
+      .post(`/api/inventory-counts/${id}/post`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ postingDay: 'COUNT_DATE' });
+
+  it('AUT-4893: books on the count date, keeps real time and order, and a reversal has its own day', async () => {
+    const { id, day } = await pastCount();
+    const isoDay = day.toISOString().slice(0, 10);
+    const before = Date.now();
+    await receive(3);
+
+    const posted = await postOnCountDate(id).expect(200);
+
+    expect(posted.body.postingDate).toBe(isoDay);
+    await expectSingleMinusTwoPosting('11');
+    const [row] = await countAdjustments();
+    expect(row.posting_date).toEqual(day);
+    expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(before - 5000);
+    const history = await http()
+      .get(`/api/inventory/${itemId}/history`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(JSON.stringify(history.body)).toContain(
+      `"posting_date":"${isoDay}"`,
+    );
+
+    await http()
+      .post(`/api/inventory/transactions/${row.id}/reverse`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({})
+      .expect((response) => expect(response.status).toBeLessThan(300));
+    expect((await countAdjustments())[1].posting_date).toBeNull();
+  });
+
+  it('AUT-4893: a lock date set while posting refuses the count date; today still works', async () => {
+    const { id, day } = await pastCount();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const locking = runWithTenantContext(tenantId, () =>
+      prisma.$transaction(
+        async (tx) => {
+          await tx.financeSettings.updateMany({
+            where: { tenant_id: tenantId },
+            data: { lock_date: day },
+          });
+          await tx.legalEntityFinanceSettings.updateMany({
+            where: { tenant_id: tenantId },
+            data: { lock_date: day },
+          });
+          held();
+          await gate;
+        },
+        { timeout: 20_000 },
+      ),
+    );
+    await holding;
+    const posting = postOnCountDate(id).then((response) => response);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    release();
+    await locking;
+
+    const refused = await posting;
+    expect(refused.status).toBe(422);
+    expect(refused.body.code).toBe('FISCAL_PERIOD_LOCKED');
+    expect(await countAdjustments()).toHaveLength(0);
+    const preview = await http()
+      .get(`/api/inventory-counts/${id}/posting-preview`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(preview.body).toMatchObject({
+      countDateBookable: false,
+      countDateLockedUntil: day.toISOString().slice(0, 10),
+    });
+    await act(id, 'post', 200);
+    await expectSingleMinusTwoPosting('8');
+  });
+
   it('anti-criterion: posted ledger rows are dated now, not by the effective date', async () => {
     await receive(10);
     const pastDay = isoDaysFromNow(-300);

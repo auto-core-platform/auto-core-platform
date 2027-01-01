@@ -65,6 +65,22 @@ describe('InventoryLedgerCard load more (AUT-1454)', () => {
   })
 })
 
+describe('InventoryLedgerCard posting date (AUT-4893)', () => {
+  it.each([
+    ['another day', '2026-12-31', 1],
+    ['the day of the booking', '2027-01-05', 0],
+    ['no day of its own', null, 0],
+  ])('with %s', (_name, postingDate, shown) => {
+    const tx = { ...makeTransaction(1), createdAt: '2027-01-04T23:30:00.000Z', posting_date: postingDate } as InventoryTransaction
+    renderCard({ transactions: [tx] })
+    const dates = screen.queryAllByTestId('ledger-posting-date')
+    // Phone list and table.
+    expect(dates).toHaveLength(shown * 2)
+    dates.forEach((date) => expect(date).toHaveTextContent('Buchungsdatum 31.12.2026'))
+    expect(document.body.textContent).toContain('05.01.2027')
+  })
+})
+
 describe('InventoryLedgerCard currency format (AUT-1453)', () => {
   it('shows cost and value in the same currency format, negatives included', () => {
     const tx = {

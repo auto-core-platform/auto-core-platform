@@ -423,6 +423,15 @@ export class InventoryTransactionResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   reversed_by_transaction_id?: string | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Accounting day (YYYY-MM-DD) of a stocktake difference; null = the day of createdAt.',
+  })
+  posting_date?: string | null;
+
   @ApiProperty()
   createdAt!: Date;
 

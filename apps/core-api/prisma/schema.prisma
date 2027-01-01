@@ -3052,6 +3052,8 @@ model InventoryTransaction {
   movement_group_id          String? // Pairs transfer ledger movements (ship/receive/return)
   stock_transfer_id          String?
   stock_transfer             StockTransfer?              @relation(fields: [tenant_id, stock_transfer_id], references: [tenant_id, id])
+  /// AUT-4893: accounting day of a stocktake difference; null = the day of createdAt. Never the order of bookings.
+  posting_date               DateTime?                   @db.Date
   createdAt                  DateTime                    @default(now())
   sales_delivery_booking     SalesDeliveryStockBooking?
 
@@ -3067,6 +3069,7 @@ model InventoryTransaction {
   @@index([movement_group_id])
   @@index([created_by_user_id])
   @@index([tenant_id, location_id])
+  @@index([tenant_id, posting_date])
   @@map("inventory_transactions")
 }
 
@@ -11880,6 +11883,8 @@ model InventoryCount {
   completed_by_user_id String?
   completed_by         User?                @relation("InventoryCountCompletedBy", fields: [completed_by_user_id], references: [id])
   posted_at            DateTime?
+  /// AUT-4893: day the differences are booked on: the count date or the day of posting.
+  posting_date         DateTime?            @db.Date
   posted_by_user_id    String?
   posted_by            User?                @relation("InventoryCountPostedBy", fields: [posted_by_user_id], references: [id])
   cancelled_at         DateTime?

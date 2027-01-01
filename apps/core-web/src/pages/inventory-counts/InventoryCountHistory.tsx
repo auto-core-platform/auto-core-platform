@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { InventoryCount } from '@/api/inventory-counts'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 
 type Step = 'created' | 'opened' | 'completed' | 'posted' | 'cancelled'
 
@@ -35,6 +35,7 @@ export function InventoryCountHistory({ count }: { count: InventoryCount }) {
               {[
                 t('inventoryCounts.detail.history.by', { name: row.name ?? t('ledger.systemUser') }),
                 t('inventoryCounts.detail.history.at', { date: formatDateTime(row.at) }),
+                row.step === 'posted' && count.postingDate ? t('inventoryCounts.detail.history.postingDate', { date: formatIsoDateOnly(count.postingDate) }) : null,
               ]
                 .filter(Boolean)
                 .join(' ')}

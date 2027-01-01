@@ -8,6 +8,7 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsISO8601,
   IsNotEmpty,
   IsNumber,
@@ -18,6 +19,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import {
+  COUNT_POSTING_DAYS,
+  type CountPostingDay,
+} from '../inventory-count-posting-date.js';
 import { MAX_STOCK_QUANTITY_PER_BOOKING } from '../../inventory/stock-quantity-limit.js';
 
 export class CreateInventoryCountDto {
@@ -52,7 +57,7 @@ export class CreateInventoryCountDto {
   @ApiProperty({
     example: '2027-01-31',
     description:
-      'Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.',
+      'Stocktake date (YYYY-MM-DD); posting can book on it, see postingDay. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.',
   })
   @IsISO8601({ strict: true })
   effectiveDate!: string;
@@ -160,6 +165,16 @@ export class PostInventoryCountDto {
   @ArrayMaxSize(10_000)
   @IsUUID(undefined, { each: true })
   recountLineIds?: string[];
+
+  @ApiPropertyOptional({
+    enum: COUNT_POSTING_DAYS,
+    default: 'TODAY',
+    description:
+      'Day the differences are booked on: the count date (today if it lies ahead) or today. A day in a locked period answers 422 FISCAL_PERIOD_LOCKED.',
+  })
+  @IsOptional()
+  @IsIn(COUNT_POSTING_DAYS)
+  postingDay?: CountPostingDay;
 }
 
 export class CancelInventoryCountDto {

@@ -110,6 +110,38 @@ export function buildValueLines(
   return lines;
 }
 
+/**
+ * AUT-4893: adds the differences booked on a past day to its lines. They enter with their booked value, as in the
+ * accounting export, not with the average of that day; the average of the line follows.
+ */
+export function addBackdatedRows(
+  lines: readonly ValueLine[],
+  rows: readonly (LateDifferenceRow & { item_id: string })[],
+): ValueLine[] {
+  const byItem = new Map(lines.map((line) => [line.itemId, line]));
+  for (const row of rows) {
+    const line = byItem.get(row.item_id);
+    const isValued = line?.value != null;
+    const quantity = (isValued ? line.quantity : ZERO).add(row.quantity);
+    const value = (line?.value ?? ZERO).add(
+      computeExtendedValue(row.quantity, row.cost_basis ?? ZERO),
+    );
+    byItem.set(row.item_id, {
+      itemId: row.item_id,
+      quantity,
+      value,
+      averageUnitCost: quantity.isZero()
+        ? (line?.averageUnitCost ?? row.cost_basis)
+        : value.div(quantity).toDecimalPlaces(4),
+      stockQuantity: (line?.stockQuantity ?? ZERO).add(row.quantity),
+    });
+  }
+  return [...byItem.values()].filter(
+    ({ quantity, stockQuantity, value }) =>
+      !quantity.isZero() || !stockQuantity.isZero() || !value?.isZero(),
+  );
+}
+
 export function sumValues(
   values: ReadonlyArray<Prisma.Decimal | null>,
 ): Prisma.Decimal {

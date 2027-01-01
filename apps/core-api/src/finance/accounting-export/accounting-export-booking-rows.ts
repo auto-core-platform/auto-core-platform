@@ -439,6 +439,8 @@ export type StockAdjustmentCandidateTx = {
   reversed_by: { id: string }[];
   item: { sku: string; name: string };
   createdAt: Date;
+  /** AUT-4893: date of the stocktake that booked the row. */
+  countDate?: Date;
 };
 
 function sanitizeStockAdjustmentText(value: string): string {
@@ -466,7 +468,9 @@ function stockAdjustmentReasonLabel(reason: string | null): string {
 function buildStockAdjustmentBookingText(
   tx: StockAdjustmentCandidateTx,
 ): string {
-  const reasonLabel = stockAdjustmentReasonLabel(tx.reason);
+  const reasonLabel = tx.countDate
+    ? `Inventur per ${tx.countDate.toISOString().slice(0, 10).split('-').reverse().join('.')}`
+    : stockAdjustmentReasonLabel(tx.reason);
   const reversalLabel = tx.reversal_of_transaction_id
     ? ' (Storno)'
     : tx.reversed_by.length > 0

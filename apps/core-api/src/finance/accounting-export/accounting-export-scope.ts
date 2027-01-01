@@ -2,10 +2,8 @@ import { listDownPaymentSiteIds } from './accounting-export-down-payments.js';
 import { ForbiddenException } from '@nestjs/common';
 import { InvoiceStatus, TransactionType } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  buildExportDocumentDateFilter,
-  buildExportInstantFilter,
-} from './accounting-export-period.js';
+import { buildExportDocumentDateFilter } from './accounting-export-period.js';
+import { ledgerPostedIn } from '../../inventory/ledger-posting-day.js';
 import { listVehicleCostSiteIds } from './accounting-export-vehicle-costs.js';
 import { listVehiclePurchaseSiteIds } from './accounting-export-vehicle-purchases.js';
 import { listPurchaseInvoiceSiteIds } from './accounting-export-purchase-invoices.js';
@@ -80,7 +78,7 @@ export async function listAccountingExportSites(
             site_id: { in: entitySiteIds },
             type: TransactionType.ADJUSTMENT,
             cost_basis: { not: null },
-            createdAt: buildExportInstantFilter(dateFrom, dateTo),
+            ...ledgerPostedIn(dateFrom, dateTo),
           },
           select: { site_id: true },
           distinct: ['site_id'],

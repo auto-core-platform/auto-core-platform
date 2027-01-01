@@ -59149,6 +59149,11 @@
             "type": "string",
             "nullable": true
           },
+          "posting_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "Accounting day (YYYY-MM-DD) of a stocktake difference; null = the day of createdAt."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -124899,6 +124904,11 @@
             "type": "string",
             "nullable": true
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the differences are booked on (YYYY-MM-DD)."
+          },
           "cancelledAt": {
             "type": "string",
             "nullable": true
@@ -125008,7 +125018,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
+            "description": "Stocktake date (YYYY-MM-DD); posting can book on it, see postingDay. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",
@@ -125240,9 +125250,18 @@
             "type": "string",
             "description": "Stichtag of the count (YYYY-MM-DD)."
           },
+          "countDateBookable": {
+            "type": "boolean",
+            "description": "The count date lies in the past and its period is open, so the differences can be booked on it."
+          },
+          "countDateLockedUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lock date (YYYY-MM-DD) that keeps the differences from being booked on the count date."
+          },
           "movementsSinceEffectiveDate": {
             "type": "number",
-            "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+            "description": "Stock movements of the site after the Stichtag day. They are kept, whatever day posting books on."
           },
           "surplusCount": {
             "type": "number",
@@ -125290,6 +125309,8 @@
           "positionCount",
           "totalValue",
           "effectiveDate",
+          "countDateBookable",
+          "countDateLockedUntil",
           "movementsSinceEffectiveDate",
           "surplusCount",
           "surplusValue",
@@ -125477,6 +125498,10 @@
             "type": "string",
             "nullable": true
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true
+          },
           "postedByName": {
             "type": "string",
             "nullable": true
@@ -125558,6 +125583,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "postingDay": {
+            "type": "string",
+            "enum": [
+              "COUNT_DATE",
+              "TODAY"
+            ],
+            "default": "TODAY",
+            "description": "Day the differences are booked on: the count date (today if it lies ahead) or today. A day in a locked period answers 422 FISCAL_PERIOD_LOCKED."
           }
         }
       },
@@ -125652,6 +125686,11 @@
           "postedAt": {
             "type": "string",
             "nullable": true
+          },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the differences are booked on (YYYY-MM-DD)."
           },
           "cancelledAt": {
             "type": "string",
