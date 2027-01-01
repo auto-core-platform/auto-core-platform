@@ -74,6 +74,16 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
   </Step>
 </Steps>
 
+## Repair order
+
+With the **Repair order** the customer confirms at drop-off what you are to do. It opens after [vehicle check-in](/en/workflows/workshop-check-in) and at any time under **⋯ → Repair order**, also without a check-in. It needs the same rights as check-in and access to customer data. Internal orders (own stock cars) and cancelled orders have none.
+
+- **Price information:** **As listed** (only with entered prices), **Upper limit incl. VAT** or **By effort**. Without prices and without an approval limit, nothing is pre-chosen. A signed upper limit becomes the approval limit of the order; there is no second limit.
+- **On paper:** **Print for paper**, have it signed, then in the **Repair orders** card choose **Upload scan** (PDF, JPG or PNG, 10 MB at most) and enter the name under **Signed by**. Only then does it count as signed, and only then is an upper limit taken over.
+- **Frozen:** content, version of the terms, name, time and PDF are kept. Later changes to the order do not change the document. Tasks that no signed repair order contains are marked **Not signed**. **Sign new** takes a new signature; the old one stays. Extra work is approved with the estimate as before.
+- **Approved estimate:** it counts as the order; ACP does not ask again.
+- **Remind or require:** set this on the [legal entity](/en/settings/legal-entities#repair-order). With **Remind** the order shows a notice. With **Required before work starts**, work starts only with a signed repair order or an approved estimate. Without a signature (for example ordered by phone, or key box), record the reason with **Continue without signature**; it shows in the history. Mechanics cannot do this themselves. Orders already in work are not affected.
+
 ## Change the payer of a task
 
 With **Split invoicing** you choose the **Cost bearer** or the **Payer** on the task. If a price would change, ACP first shows the old and new price per line and the new total. **Use new prices** sets the prices of the new payer, **Keep prices** leaves them, **Cancel** changes nothing. Prices entered by hand stay unless you tick **Recalculate these too**. ACP never changes fixed prices, packages, deductions, deposits, lines with their own cost bearer or invoiced lines. Back to the customer, the price of the approved estimate applies. After the change, **Undo** restores payer, prices and discounts. The change history lists payer and prices.

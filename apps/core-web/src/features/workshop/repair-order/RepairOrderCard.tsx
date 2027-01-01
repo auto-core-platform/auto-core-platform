@@ -114,7 +114,7 @@ export function RepairOrderCard({ order }: { order: Pick<WorkshopOrder, 'id' | '
   const access = useAccess()
   const { data } = useOrderRepairOrder(order.id)
   const [uploadId, setUploadId] = useState<string | null>(null)
-  if (!data?.documents.length) return null
+  if (!data?.documents?.length) return null
   return (
     <Card data-testid="repair-order-card">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-1">
