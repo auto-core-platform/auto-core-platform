@@ -12,8 +12,10 @@ describe('receivables anti-criteria', () => {
   it('reuses the AUT-1074 balance helpers and never subtracts payments or credit notes itself', () => {
     const items = sources.find(([name]) => name === 'receivables-items.ts')![1];
     expect(items).toContain("from './invoice-balance.js'");
-    expect(items).toContain('invoiceBalanceSelect(context.tenantId)');
-    expect(items).toContain('computeInvoiceBalance(invoice)');
+    expect(items).toContain(
+      'loadInvoiceSettlements(prisma, context.tenantId, where)',
+    );
+    expect(items).toContain('computeInvoiceBalance({');
     const ownBalanceMath = /total_gross\s*-|SUM\(\s*(p\.)?amount|credit_notes/i;
     for (const [, text] of sources) {
       expect(text).not.toMatch(ownBalanceMath);

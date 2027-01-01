@@ -16,14 +16,17 @@ import { createTaskCostBearerAction } from '../task-cost-bearer-actions'
 import { createTaskMandatoryAction } from '../task-mandatory-actions'
 import { createTaskMechanicAction } from '../task-mechanic-actions'
 import { createLineMarkActions, createLineOrderActions, createTaskOrderActions } from '../task-order-actions'
+import { createBulkServiceAdvisorAction, createServiceAdvisorAction } from '../service-advisor-actions'
 import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
 import { createWarrantyClaimActions } from '../warranty-claim-actions'
+import { createClaimDocumentActions, createClaimDocumentRowActions } from '../warranty-claim-document-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
 import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
 import { createWorkOrderCheckoutPayAction } from '../work-order-checkout-pay-action'
+import { createWorkOrderCreditLimitActions } from '../work-order-credit-limit-actions'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
 import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
 import { createWorkOrderReadyEmailActions } from '../work-order-ready-email-actions'
@@ -55,6 +58,8 @@ export const registeredWorkshopActions = () => [
   createCoreLinesAction('Core / deposit'),
   createTaskCostBearerAction([], false, { action: 'Cost bearer', bearers: { CUSTOMER: 'c', WARRANTY: 'w', GOODWILL: 'g', INTERNAL: 'i' } }),
   createTaskMandatoryAction([], false, { action: 'Required task', require: (title) => title, release: (title) => title }),
+  createServiceAdvisorAction(null, false, [], { action: 'Service advisor', none: 'No service advisor' }),
+  createBulkServiceAdvisorAction(tWorkshop),
   createTaskMechanicAction([], false, [], { action: 'Task mechanic', likeOrder: 'Like order' }),
   ...createTaskOrderActions([], false, { action: 'Move task', up: 'Up', down: 'Down' }),
   ...createLineOrderActions([], false, { copy: 'Copy line', move: 'Move line', up: 'Up', down: 'Down' }),
@@ -63,6 +68,8 @@ export const registeredWorkshopActions = () => [
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),
   ...createWarrantyClaimActions(tWorkshop),
+  ...createClaimDocumentActions(tWorkshop, { open: true, hasFiles: true }),
+  ...createClaimDocumentRowActions(tWorkshop),
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
   ...createWorkOrderHandoverActions(tWorkshop),
@@ -70,6 +77,7 @@ export const registeredWorkshopActions = () => [
   ...createWorkOrderContactActions(tWorkshop),
   ...createWorkOrderContactStepActions(tWorkshop),
   ...createWorkOrderCarAwayActions(tWorkshop),
+  ...createWorkOrderCreditLimitActions(tWorkshop),
   ...createWorkOrderMeasurementActions(tWorkshop),
   ...createWorkOrderReadyEmailActions(tWorkshop),
   ...createWorkOrderRescheduleNoticeActions(tWorkshop),

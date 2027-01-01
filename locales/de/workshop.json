@@ -16,6 +16,7 @@
       "appointmentEnd": "Terminende auf {{value}} gesetzt",
       "pickupTime": "Abholung auf {{value}} gesetzt",
       "mechanic": "Mechaniker: {{value}}",
+      "serviceAdvisor": "Serviceberater: {{value}}",
       "reportedIssue": "Problem: „{{value}}“",
       "handover": "Fahrzeug übergeben"
     },
@@ -25,6 +26,7 @@
       "appointmentEnd": "Terminende entfernt",
       "pickupTime": "Abholzeit entfernt",
       "mechanic": "Mechaniker entfernt",
+      "serviceAdvisor": "Serviceberater entfernt",
       "reportedIssue": "Problem entfernt",
       "handover": "Übergabe zurückgenommen"
     }
@@ -1619,6 +1621,31 @@
     }
   },
   "warranty": {
+    "documents": {
+      "title": "Unterlagen",
+      "add": "Datei hinzufügen",
+      "downloadAll": "Alles herunterladen",
+      "download": "Herunterladen",
+      "delete": "Löschen",
+      "downloadFile": "Unterlage herunterladen",
+      "deleteFile": "Unterlage löschen",
+      "empty": "Noch keine Unterlagen",
+      "loading": "Lädt…",
+      "loadFailed": "Unterlagen nicht geladen",
+      "retry": "Erneut versuchen",
+      "uploading": "Wird hochgeladen…",
+      "uploadFailed": "Hochladen fehlgeschlagen",
+      "tooLarge": "Größer als 20 MB",
+      "openFailed": "Datei nicht geladen",
+      "deleteFailed": "Löschen fehlgeschlagen",
+      "photos": "Fotos des Auftrags",
+      "noPhotos": "Keine Fotos am Auftrag",
+      "photosFailed": "Fotos nicht geladen",
+      "photoFailed": "Foto nicht übernommen",
+      "photoCheckIn": "Annahme",
+      "photoTask": "Aufgabe",
+      "submitted": "Eingereicht"
+    },
     "list": {
       "empty": "Für diesen Auftrag gibt es noch keine Garantie- oder Kulanzanträge.",
       "aria": "Garantieanträge",
@@ -1647,7 +1674,8 @@
       "rejectPlaceholder": "Vom Hersteller genannte Begründung",
       "cancel": "Abbrechen",
       "approve": "Als freigegeben markieren",
-      "reject": "Als abgelehnt markieren"
+      "reject": "Als abgelehnt markieren",
+      "dateMissing": "Entscheidungsdatum fehlt"
     },
     "editor": {
       "invoices": "Rechnungen",
@@ -1678,6 +1706,7 @@
       "missingLine": "eine Position",
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
+      "closeNeedsBearer": "Zuerst wählen, wer die Differenz trägt.",
       "closeClaim": "Antrag schließen",
       "deleteDraft": "Entwurf löschen",
       "deleteTitle": "Diesen Entwurf löschen?",
@@ -1708,7 +1737,8 @@
       "decisionSaving": "Entscheidung wird noch gespeichert.",
       "closeTitle": "Diesen Antrag schließen?",
       "closeDescription": "Ein geschlossener Antrag kann nur gelesen werden. Legen Sie für weitere Ansprüche einen neuen Antrag an.",
-      "cancel": "Abbrechen"
+      "cancel": "Abbrechen",
+      "statusPartlyApproved": "teilweise genehmigt"
     },
     "billing": {
       "approvedTitle": "Kostenträger anpassen",
@@ -1772,7 +1802,6 @@
       "heading": "Herstellerfelder",
       "missing": "Für den Garantieantrag fehlt: {{fields}}",
       "choose": "Wählen",
-      "approvedAmount": "Genehmigter Betrag (netto)",
       "portalHeading": "Fürs Portal",
       "copy": "{{name}} kopieren",
       "copied": "{{name}} kopiert",
@@ -1795,7 +1824,8 @@
         "AMBIGUOUS": "Nummer mehrfach vergeben",
         "NOT_OPEN": "Schon anders entschieden",
         "BAD_AMOUNT": "Betrag nicht lesbar",
-        "CONFLICTING_ROWS": "Zeilen widersprechen sich"
+        "CONFLICTING_ROWS": "Zeilen widersprechen sich",
+        "AMOUNT_NOT_POSSIBLE": "Zusage passt nicht zum Antrag"
       },
       "warning": {
         "parts": "Teile über dem Höchstbetrag: {{amount}} statt {{limit}}",
@@ -1871,6 +1901,27 @@
         "needValidUntil": "Gültigkeit eingeben.",
         "needShares": "Anteile 0 bis 100 eingeben.",
         "badMaximum": "Höchstbetrag korrigieren."
+      }
+    },
+    "difference": {
+      "promisedLabel": "Zugesagter Betrag (netto)",
+      "amounts": "Zugesagt {{approved}} von {{claimed}}",
+      "amount": "Differenz {{amount}}",
+      "borneBy": "Differenz {{amount}}: {{bearer}}",
+      "bearerOpen": "Träger offen",
+      "bearerLabel": "Wer trägt die Differenz?",
+      "bearerMissing": "Wählen, wer die Differenz trägt",
+      "notSplit": "Rechnung teilt die Differenz nicht auf",
+      "bearer": {
+        "CUSTOMER": "Kunde",
+        "GOODWILL": "Kulanz",
+        "INTERNAL": "Betrieb"
+      },
+      "issue": {
+        "unreadable": "Betrag nicht lesbar",
+        "missing": "Zugesagten Betrag eingeben",
+        "zero": "Bei 0 € Ablehnung erfassen",
+        "above": "Höchstens {{amount}}"
       }
     }
   },
@@ -5971,6 +6022,13 @@
     "closeFailed": "Abschluss fehlgeschlagen"
   },
   "orderPage": {
+    "creditLimit": {
+      "notice": "Kreditlimit überschritten",
+      "confirm": "Begründen",
+      "action": "Kreditlimit bestätigen",
+      "none": "Kein Kreditlimit zu bestätigen.",
+      "failed": "Bestätigen fehlgeschlagen."
+    },
     "appointmentSaved": "Termin gespeichert",
     "back": "Zurück zu den Werkstattaufträgen",
     "changeStatus": "Status: {{status}}, ändern",
@@ -6272,5 +6330,50 @@
     "running": "läuft",
     "apply": "Übernehmen",
     "applyFor": "Zeit übernehmen: {{task}}"
+  },
+  "serviceAdvisor": {
+    "label": "Serviceberater",
+    "action": "Serviceberater ändern",
+    "none": "Kein Serviceberater",
+    "inactive": "{{name}} (inaktiv)",
+    "saved": "Serviceberater geändert",
+    "saveFailed": "Serviceberater nicht geändert.",
+    "mine": "Meine",
+    "without": "Ohne Berater",
+    "filterMark": "Serviceberater: {{value}}",
+    "emptyMine": "Keine Aufträge, bei denen Sie Serviceberater sind. Dafür muss Ihr Benutzer mit einem Mitarbeiter verknüpft sein.",
+    "bulk": {
+      "heading": "Ausgewählte Aufträge",
+      "action": "Serviceberater ändern",
+      "title": "Serviceberater ändern",
+      "limit": "Serviceberater ändern: höchstens {{max}} Aufträge.",
+      "selected_one": "{{count}} Auftrag ausgewählt",
+      "selected_other": "{{count}} Aufträge ausgewählt",
+      "person": "Neuer Serviceberater",
+      "choose": "Mitarbeiter wählen",
+      "submit": "Übergeben",
+      "close": "Schließen",
+      "success_one": "{{count}} Auftrag übergeben",
+      "success_other": "{{count}} Aufträge übergeben",
+      "refused_one": "{{count}} Auftrag bleibt unverändert:",
+      "refused_other": "{{count}} Aufträge bleiben unverändert:",
+      "failedGroup": "{{orders}}: {{reason}}",
+      "stale": "Inzwischen geändert. Bitte mit dem neuen Stand erneut übergeben.",
+      "ordersMore": "{{orders}} und {{rest}} weitere",
+      "reasons": {
+        "personMissing": "Bitte einen Mitarbeiter wählen.",
+        "loading": "Mitarbeiter werden geladen.",
+        "loadFailed": "Mitarbeiter nicht geladen. Bitte neu öffnen.",
+        "nobody": "Kein aktiver Mitarbeiter vorhanden."
+      }
+    },
+    "planner": {
+      "all": "Alle Serviceberater",
+      "matches_one": "{{count}} passender Termin",
+      "matches_other": "{{count}} passende Termine",
+      "noMatch": "Keine Termine für diese Auswahl",
+      "mineHint": "Ihr Benutzer muss dafür mit einem Mitarbeiter verknüpft sein.",
+      "reset": "Filter zurücksetzen"
+    }
   }
 }

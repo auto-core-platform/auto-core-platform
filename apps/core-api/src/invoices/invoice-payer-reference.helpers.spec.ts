@@ -2,9 +2,14 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { CostBearer, Prisma } from '@prisma/client';
 import {
   assertPayerReferencesPresent,
+  assertSalesOrderNumbersPresent,
+  draftSalesOrderRef,
   missingPayerReferences,
   PAYER_REFERENCE_OVERRIDE_AUDIT_SOURCE,
   payerReferenceOf,
+  salesOrderNumberFor,
+  SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE,
+  salesOrdersMissingNumber,
 } from './invoice-payer-reference.helpers.js';
 
 const bare = {
@@ -119,5 +124,129 @@ describe('payer references on an invoice (AUT-4588)', () => {
       approval_name: 'Herr Leasing',
     });
     expect(payerReferenceOf({ workshop_order: bare })).toBeNull();
+  });
+});
+
+describe('order number on a sales invoice (AUT-4910)', () => {
+  const orders = [
+    { id: 'order-1', payer_order_number: null },
+    { id: 'order-2', payer_order_number: 'PO-2' },
+    { id: 'order-3' },
+  ];
+  const check = (params: {
+    requires?: boolean;
+    overrideReason?: string;
+    role?: string;
+    list?: typeof orders;
+  }) => {
+    const createMany = jest.fn().mockResolvedValue({});
+    const tx = {
+      auditLog: { createMany },
+    } as unknown as Prisma.TransactionClient;
+    const result = assertSalesOrderNumbersPresent(tx, {
+      tenantId: 'tenant-1',
+      recipient: { requires_order_number: params.requires ?? true },
+      orders: params.list ?? orders,
+      overrideReason: params.overrideReason,
+      userId: 'user-1',
+      role: params.role,
+    });
+    return { result, createMany };
+  };
+
+  it('refuses with 409 without the number when the recipient has the mark', async () => {
+    const { result, createMany } = check({ overrideReason: '  ' });
+
+    await expect(result).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SALES_ORDER_NUMBER_MISSING' },
+    });
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it.each(['OWNER', 'ADMIN'])(
+    'lets %s issue with a reason, audited on every order without a number',
+    async (role) => {
+      const { result, createMany } = check({
+        role,
+        overrideReason: ' Fax folgt ',
+      });
+
+      await expect(result).resolves.toBeUndefined();
+      const rows = createMany.mock.calls[0][0].data;
+      expect(rows.map((row: { entity_id: string }) => row.entity_id)).toEqual([
+        'order-1',
+        'order-3',
+      ]);
+      expect(rows[0]).toMatchObject({
+        tenant_id: 'tenant-1',
+        entity_type: 'SalesOrder',
+        actor_user_id: 'user-1',
+        actor_role: role,
+        source: SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE,
+        after: { reason: 'Fax folgt', missingOrderNumber: true },
+      });
+    },
+  );
+
+  it.each(['ACCOUNTING', 'SALES', 'TECH', undefined])(
+    'refuses the reason of %s with 403',
+    async (role) => {
+      const { result, createMany } = check({
+        role,
+        overrideReason: 'Fax folgt',
+      });
+
+      await expect(result).rejects.toMatchObject({
+        status: 403,
+        response: { code: 'SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN' },
+      });
+      expect(createMany).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks nothing without the mark or when every order has its number', async () => {
+    await expect(check({ requires: false }).result).resolves.toBeUndefined();
+    await expect(check({ list: [orders[1]] }).result).resolves.toBeUndefined();
+    expect(salesOrdersMissingNumber(null, orders)).toEqual([]);
+  });
+});
+
+describe('whose order number it is (AUT-4910)', () => {
+  const order = {
+    customer_id: 'customer-a',
+    bill_to_customer_id: 'customer-b',
+    payer_order_number: 'PO-B',
+  };
+
+  it("is the bill-to's, else the ordering customer's", () => {
+    expect(salesOrderNumberFor(order, 'customer-b')).toBe('PO-B');
+    expect(salesOrderNumberFor(order, 'customer-a')).toBeNull();
+    expect(
+      salesOrderNumberFor(
+        { ...order, bill_to_customer_id: null },
+        'customer-a',
+      ),
+    ).toBe('PO-B');
+  });
+
+  it('survives B -> C -> B on a draft: a real order is not modified', () => {
+    const real = Object.freeze({ ...order });
+
+    expect(
+      ['customer-b', 'customer-c', 'customer-b'].map((recipient) =>
+        draftSalesOrderRef(real, recipient),
+      ),
+    ).toMatchObject([
+      { payer_order_number: 'PO-B', order_number_applies: true },
+      { payer_order_number: null, order_number_applies: false },
+      { payer_order_number: 'PO-B', order_number_applies: true },
+    ]);
+    expect(real).toStrictEqual(order);
+  });
+
+  it('keeps a missing order as it is', () => {
+    expect(draftSalesOrderRef(null, 'customer-b')).toBeNull();
+    expect(draftSalesOrderRef(undefined, 'customer-b')).toBeUndefined();
   });
 });

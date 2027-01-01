@@ -70,11 +70,18 @@ import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
-import type { Prisma, TenantMemberRole } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import type { AuditActorContext } from '../prisma/prisma-audit.extension.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncMemberShadowFromLegacy } from '../permissions/shadow-roles.js';
+import {
+  MEMBER_ROLE_SELECT,
+  memberRoleWhere,
+  primaryRoleOf,
+  type MemberRoleState,
+} from '../permissions/member-roles.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
 
@@ -83,10 +90,9 @@ type MembershipGuardClient = Pick<
   'tenant' | 'tenantMember'
 >;
 
-type GuardedMembership = {
+type GuardedMembership = MemberRoleState & {
   id: string;
   user_id: string;
-  role: TenantMemberRole;
   is_active: boolean;
   user: { firebaseUid: string | null };
 };
@@ -113,7 +119,10 @@ async function readMembershipOrThrow(
 ) {
   const membership = await client.tenantMember.findFirst({
     where: { id, tenant_id: tenantId },
-    include: { user: true },
+    include: {
+      user: true,
+      roleAssignments: MEMBER_ROLE_SELECT.roleAssignments,
+    },
   });
   if (!membership) {
     throw new BadRequestException(`Tenant member ${id} not found.`);
@@ -292,7 +301,7 @@ export class TenantMemberService {
       tenantId,
       userId: membership.user_id,
       email: membership.user.email,
-      role: membership.role,
+      role: primaryRoleOf(membership) ?? 'TECH',
       inviterEmail,
       idempotencyKey: `tenant-invite:${membership.id}:${randomUUID()}`,
     });
@@ -539,9 +548,11 @@ export class TenantMemberService {
       { role: dto.role, isActive: dto.isActive },
       caller,
     );
+    // The role the member holds by flags and assignments, not the stored column (AUT-869).
+    const currentRole = primaryRoleOf(existingMembership);
     const row = await tx.tenantMember.update({
       where: { id, tenant_id: tenantId },
-      data: buildMembershipUpdateData(dto, existingMembership.role),
+      data: buildMembershipUpdateData(dto, currentRole ?? 'TECH'),
       include: { user: true },
     });
     await advanceScopeEpoch(tx, {
@@ -568,10 +579,7 @@ export class TenantMemberService {
     return {
       existingMembership,
       updatedMembership,
-      securitySensitive: isSecuritySensitiveChange(
-        existingMembership.role,
-        dto,
-      ),
+      securitySensitive: isSecuritySensitiveChange(currentRole, dto),
       deactivated: dto.isActive === false,
     };
   }
@@ -694,12 +702,12 @@ export class TenantMemberService {
     change: MembershipChangeRequest,
     caller: TenantMemberCaller = this.getCaller(),
   ): Promise<void> {
-    const countOthers = (roles: TenantMemberRole[]) => () =>
+    const countOthers = (roles: LegacyRole[]) => () =>
       client.tenantMember.count({
         where: {
           tenant_id: tenantId,
           is_active: true,
-          role: { in: roles },
+          ...memberRoleWhere(roles),
           id: { not: membership.id },
         },
       });
@@ -708,7 +716,7 @@ export class TenantMemberService {
       {
         // The caller is identified by Firebase UID, so compare the member's Firebase UID.
         userId: membership.user.firebaseUid ?? `user:${membership.user_id}`,
-        role: membership.role,
+        role: primaryRoleOf(membership),
         isActive: membership.is_active,
       },
       change,
@@ -775,6 +783,7 @@ export class TenantMemberService {
             tenant: { is_active: true },
           },
           orderBy: [{ createdAt: 'asc' }],
+          include: { roleAssignments: MEMBER_ROLE_SELECT.roleAssignments },
         },
       },
     });

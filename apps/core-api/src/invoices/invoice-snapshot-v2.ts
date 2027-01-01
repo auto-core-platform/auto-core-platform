@@ -262,6 +262,8 @@ export type InvoiceSnapshotV2 = {
   warranty_claims?: InvoiceWarrantyClaim[];
   /** AUT-4423: absent without a value and on older snapshots. */
   order_number?: string;
+  /** AUT-4910: the customer's order number of the sales order; absent without one. */
+  customer_order_number?: string;
   mileage?: number;
   first_registration_date?: string;
   date: string;

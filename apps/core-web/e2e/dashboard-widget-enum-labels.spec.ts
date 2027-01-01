@@ -80,7 +80,7 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
 
   test('clicking a donut segment still filters the list with the status code', async ({ page }, testInfo) => {
     const errors = await openDashboardWithOrders(page)
-    await page.locator('.recharts-pie-sector').first().click()
+    await page.getByTestId('widget-donut-slice').first().click()
     await expect(page).toHaveURL(/\/workshop\/orders\?.*filter_status=INTAKE/)
     await expect(page.getByText('WO-2026-0001')).toBeVisible()
     await expect(page.getByText('WO-2026-0002')).toBeVisible()
@@ -108,7 +108,7 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     await expect(page.getByText('W-PK06 · Audi A4 · Unbekannt')).toBeVisible()
     await expect(page.getByText('tenant-secret')).toHaveCount(0)
     await expect(page.getByText('"id"')).toHaveCount(0)
-    await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
+    await expect(page.getByTestId('widget-donut-slice')).toHaveCount(2)
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-pickerl-widget-list-and-donut-de', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   })
@@ -124,8 +124,8 @@ test.describe('AUT-1254 dashboard widgets show status labels, not codes', () => 
     }
     const donut = { ...PICKERL_WIDGET, id: 'a4', name: 'Pickerl nach Status', displayType: 'donut', groupByField: 'status' }
     const errors = await openDashboardWithOrders(page, { widgets: [donut], pickerlRows })
-    await expect(page.locator('.recharts-pie-sector')).toHaveCount(1)
-    await page.locator('.recharts-pie-sector').first().click()
+    await expect(page.getByTestId('widget-donut-slice')).toHaveCount(1)
+    await page.getByTestId('widget-donut-slice').first().click()
     await expect(page).toHaveURL(/\/vehicles\/pickerl-due\?.*filter_status=DUE_SOON/)
     await expect(page.getByText('W-PK05')).toBeVisible()
     await expect(page.getByText('W-PK06')).toHaveCount(0)
@@ -258,11 +258,11 @@ test.describe('AUT-2858 list widgets name customers like the lists (390px)', () 
       widgets: [{ ...listWidget('n5', 'Aufträge je Kunde', 'workshop-orders', '/workshop/orders'), displayType: 'donut', groupByField: 'customer.last_name' }],
       orderRows,
     })
-    await expect(page.locator('.recharts-pie-sector')).toHaveCount(2)
+    await expect(page.getByTestId('widget-donut-slice')).toHaveCount(2)
     await expect(page.getByText('Johanna Huber')).toBeVisible()
     await expect(page.getByText('Karl Huber')).toBeVisible()
-    // The pie grows from a sliver: wait until the two halves fill the circle (each 170 wide at radius 85) before the screenshot.
-    await expect.poll(async () => (await page.locator('.recharts-pie-sector').first().boundingBox())?.width ?? 0).toBeGreaterThan(160)
+    // Two halves of the circle, each 170 wide at radius 85.
+    await expect.poll(async () => (await page.getByTestId('widget-donut-slice').first().boundingBox())?.width ?? 0).toBeGreaterThan(160)
     expect(await noHorizontalOverflow(page)).toBeLessThanOrEqual(0)
     expect(errors).toEqual([])
     await testInfo.attach('dashboard-customer-donut-same-last-name-de-390', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })

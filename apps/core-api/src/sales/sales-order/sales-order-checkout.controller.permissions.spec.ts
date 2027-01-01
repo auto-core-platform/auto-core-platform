@@ -4,13 +4,15 @@ import { OPERATION_TABLE } from '../../permissions/operation-table.js';
 import { PermissionGuard } from '../../permissions/permission.guard.js';
 import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { SalesOrderCheckoutController } from './sales-order-checkout.controller.js';
+import type { LegacyRole } from '../../permissions/operation-types.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 function canActivate(role: string): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

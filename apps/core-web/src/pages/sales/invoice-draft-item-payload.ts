@@ -30,6 +30,14 @@ export function invoiceEditorLineToPayloadItem(
   }
 }
 
+/** AUT-4908: names the stored line each one continues, so it keeps its order line and its core answers. */
+export function draftPayloadItem(
+  item: Parameters<typeof invoiceEditorLineToPayloadItem>[0] & Pick<InvoiceEditorItem, 'id'>,
+): CreateInvoicePayload['items'][number] {
+  const payload = invoiceEditorLineToPayloadItem(item)
+  return item.id ? { id: item.id, ...payload } : payload
+}
+
 /** The server stores the discount shown here, also "none"; a line that never had one keeps the stored one. */
 function lineDiscountPayload(item: Pick<InvoiceEditorItem, 'price_source' | 'line_discount_type' | 'line_discount_value'>) {
   if (!item.price_source && !item.line_discount_type) return {}

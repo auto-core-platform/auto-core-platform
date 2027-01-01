@@ -97,6 +97,22 @@ A vehicle may have more than one open order, for example an accident repair that
 - **Bill clocked time only:** the order becomes `COMPLETED` and is invoiced as usual. Labor and fee lines are replaced by one line per task with its clocked hours at the entered net rate, and parts without a catalog article are cancelled; loaner, tyre storage, warranty claim and vehicle sale lines stay. Tasks are not reported as done, and a mechanic cannot complete one. Adding work later (a new task, or a task set back to open) reopens the order and removes the stopped marker (reason and billing stay in the audit log); a note, a deletion or a finished task leaves the order stopped. While the filled box waits for return, adding work answers `409` `WORKSHOP_ORDER_BOX_WAITING`.
 - **Refused:** issued (consumed) parts, also partly issued ones (`WORKSHOP_ORDER_PARTS_ISSUED`, undo the issue first), no clocked time when billing time (`WORKSHOP_ABORT_NO_TIME`), an invoice, an open loaner booking or a stock preparation order.
 
+### Service advisor (AUT-4906)
+
+`service_advisor_id` names the employee who looks after the customer of the order. It is no permission and hides no order from anybody.
+
+- **Who.** Any active employee can be set; the pickers list those with the function `SERVICE_ADVISOR` first. A new order takes the active employee linked to the user who creates it, whatever the function; for a booking package this is the user who approves it. Without a linked employee, and for imports and online bookings, it stays empty. Older orders are not filled in.
+- **Receiving the car.** Taking over an appointment (`SCHEDULED` to `INTAKE`) or completing the vehicle check-in fills an empty advisor with the user's employee, but only if that employee has the function `SERVICE_ADVISOR`. Taking the intake back removes only the person filled in this way; somebody chosen later stays.
+- **Change.** `PATCH /workshop/orders/:id` with `serviceAdvisorId` (`null` removes) and `expectedServiceAdvisorId`, the person the user saw. A different stored one answers `409` `WORKSHOP_ORDER_FIELD_STALE`, a person who is not active `422` `WORKSHOP_ORDER_SERVICE_ADVISOR_INVALID`. Invoiced and cancelled orders and a finished stock preparation keep their advisor.
+- **Former employees** stay on their orders with the mark "(inaktiv)" and can still be filtered, but are not offered again.
+- **Handover.** `POST /workshop/orders/service-advisor/bulk` changes up to 100 orders and compares the expected advisor per order. Refused orders come back in `failed` with a code, the others are changed. It needs `workshop.order.update`; the web app also needs `employee.read` to offer the people. Removing the advisor is only possible on the single order.
+- **Filter.** `serviceAdvisorIds` of the order list takes employee ids, `none` and `me`, separated by commas. `me` is the employee linked to the user; without a link nothing matches, and the empty list says so.
+- **Planner.** With the same filter the planner only highlights (`serviceAdvisorOrderIds`) and never hides an appointment, because a hidden one would look like a free time. Only the list of orders without a bay is narrowed. A line above the board names the number of matches, also when there is none.
+- **Notices.** Push messages that go to the service advisors (estimate decided, waiting for customer, part requested, parts ready, transfer received) go only to the advisor of the order, if that person can be reached: active login, access to the site, no full-day leave, event switched on and a registered device. Otherwise the whole role gets them. Parts clerks and assigned mechanics keep theirs. Every function can switch these events on, because any employee can be the advisor.
+- **Tasks.** A customer question about an estimate and the damage reminder of a loaner with a workshop order go to the advisor first, otherwise to the same person as without an advisor. Open tasks do not move when the order is handed over.
+- **Warranty claim.** The advisor is the suggested name; without one it is the signed-in user. Typed values and submitted claims stay.
+- **Print.** `LegalEntity.print_service_advisor` (default off) prints an active advisor on the job card and as contact on new estimates. Estimates already sent keep their snapshot.
+
 ### Workshop Task Status (`WorkshopTaskStatus`)
 1. **`NOT_STARTED`**: Default state.
 2. **`IN_PROGRESS`**: Mechanic is actively working on it.

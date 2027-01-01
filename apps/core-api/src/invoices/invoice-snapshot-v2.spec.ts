@@ -96,6 +96,7 @@ describe('buildInvoiceSnapshotV2', () => {
     vat_taxation: null,
     at_core_value_taxation: false,
     freight_in_inventory_cost: true,
+    print_service_advisor: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

@@ -57,11 +57,6 @@
     },
     {
       "file": "apps/core-api/src/dashboard-realtime/dashboard.gateway.spec.ts",
-      "rule": "bare-spy-assertion",
-      "key": "cleans up Redis clients on module destroy"
-    },
-    {
-      "file": "apps/core-api/src/dashboard-realtime/dashboard.gateway.spec.ts",
       "rule": "private-access",
       "key": "logger"
     },

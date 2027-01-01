@@ -16,6 +16,8 @@ export type InvoiceSnapshotV3Delivery = {
   date: string;
   sales_order_id: string;
   order_number: string;
+  /** AUT-4910: the customer's order number. */
+  customer_order_number?: string;
   /** Absent when it is the recipient. */
   ordering_customer?: InvoiceSnapshotOrderingCustomer;
 };

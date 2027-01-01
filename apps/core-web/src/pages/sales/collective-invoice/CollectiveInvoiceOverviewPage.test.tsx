@@ -35,6 +35,7 @@ const row = (number: number, overrides: Partial<CollectiveInvoiceOverviewRow> = 
   total_gross: '120.00',
   vat: [{ rate: '20.00', net: '100.00', tax: '20.00' }],
   blocked_customers: [],
+  missing_order_number: false,
   problems: [],
   recipient: { id: `cust-${number}`, name: `Kunde ${number}` },
   site: { id: 'site-1', name: 'Wien' },
@@ -412,5 +413,16 @@ describe('CollectiveInvoiceOverviewPage (AUT-4540)', () => {
     fireEvent.click(screen.getByRole('button', { name: T.reload }))
     expect(await screen.findByText('Kunde 1')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe("CollectiveInvoiceOverviewPage customer's order number (AUT-4910)", () => {
+  it('WHEN a number is missing THEN the row cannot be ticked and says to issue it on its own', async () => {
+    server.overview = () => json(overview([row(1, { missing_order_number: true }), row(2)]))
+    await show()
+    expect(screen.getByText(T.orderNumberMissing)).toBeInTheDocument()
+    const [first, second] = screen.getAllByTestId('collective-overview-row')
+    expect(within(first!).getByRole('checkbox')).toBeDisabled()
+    expect(within(second!).getByRole('checkbox')).not.toBeDisabled()
   })
 })

@@ -216,9 +216,14 @@ function supplyRows(parts: Parts): TypstField[] {
 }
 
 function orderNumberRows({ snapshot, copy }: Parts): TypstField[] {
-  return snapshot.order_number
-    ? [field(copy.t('invoice.orderNumberLabel'), snapshot.order_number)]
-    : [];
+  const { order_number: order, customer_order_number: customerOrder } =
+    snapshot;
+  return [
+    ...(order ? [field(copy.t('invoice.orderNumberLabel'), order)] : []),
+    ...(customerOrder
+      ? [field(copy.t('invoice.customerOrderNumberLabel'), customerOrder)]
+      : []),
+  ];
 }
 
 /** AUT-4588: without these numbers many payers send the invoice back. */

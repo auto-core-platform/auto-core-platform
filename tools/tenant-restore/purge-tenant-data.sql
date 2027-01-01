@@ -306,6 +306,7 @@ VALUES
   ('signature_requests'),
   ('staff_tasks'),
   ('vehicle_listing_channel_dms_syncs'),
+  ('warranty_claim_documents'),
   ('workshop_estimate_approval_tokens'),
   ('workshop_estimate_brand_asset_references'),
   ('workshop_estimate_overruns'),
@@ -1035,6 +1036,7 @@ VALUES
   ('sales_order_item_reservations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'CASCADE', 'CASCADE'),
   ('sales_order_item_reservations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_order_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('sales_order_items', 'sales_order_items', 'tenant_id,linked_line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'sales_orders', 'sales_order_id', 'id', 'CASCADE', 'CASCADE'),
   ('sales_order_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('sales_orders', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1356,6 +1358,9 @@ VALUES
   ('warranty_approval_requests', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('warranty_brand_settings', 'brands', 'tenant_id,brand_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_brand_settings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_claim_documents', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('warranty_claim_documents', 'users', 'uploaded_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('warranty_claim_documents', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_claim_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claim_lines', 'warranty_claims', 'tenant_id,warranty_claim_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1434,6 +1439,7 @@ VALUES
   ('workshop_orders', 'customers', 'tenant_id,approver_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'customers', 'tenant_id,bill_to_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'employees', 'mechanic_id', 'id', 'SET NULL', 'CASCADE'),
+  ('workshop_orders', 'employees', 'tenant_id,service_advisor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'storage_locations', 'staging_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1665,6 +1671,9 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."sales_orders"
 SET "follow_up_of_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+UPDATE public."sales_order_items"
+SET "linked_line_id" = NULL
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 UPDATE public."invoices"
 SET "discount_source_invoice_id" = NULL
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1807,6 +1816,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_brand_asset_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_estimate_approval_tokens"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."warranty_claim_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_listing_channel_dms_syncs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

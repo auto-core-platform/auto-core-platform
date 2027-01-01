@@ -1,15 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type TenantMemberRole } from '@prisma/client';
+import {
+  openReadOnlyDatabase,
+  runReconcileShadowRolesCli,
+  type ReconciliationReport,
+} from '../scripts/reconcile-shadow-roles.js';
+import { ApiRootModule } from '../src/api-root.module.js';
 import {
   AUTHORIZATION_ADVISORY_LOCK_NAMESPACE,
   acquireTenantAuthorizationLock,
 } from '../src/permissions/authorization-lock.js';
 import { backfillShadowRoles } from '../src/permissions/shadow-backfill.js';
 import { legacyAccess } from '../src/permissions/permission-resolver.js';
-import { resolveShadowAccess } from '../src/permissions/shadow-roles.js';
+import { listRegisteredRoutes } from '../src/permissions/route-inventory.js';
+import {
+  resolveShadowAccess,
+  syncActivatedMemberShadow,
+} from '../src/permissions/shadow-roles.js';
+import {
+  operationChecks,
+  reconcileShadowRoles,
+} from '../src/permissions/shadow-reconciliation.js';
 import { getSharedRuntimePool } from '../src/prisma/shared-pg-pool.js';
+import { closeSystemPrismaConnections } from '../src/prisma/system-prisma-shutdown.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { dropMemberRoleMirror } from './support/e2e-member-role-mirror.js';
 
 /** AUT-867 / ADR-0034 rollout 2: schema, advisory lock protocol and idempotent shadow backfill on a real database. */
 describe('roles shadow data (AUT-867)', () => {
@@ -47,6 +66,8 @@ describe('roles shadow data (AUT-867)', () => {
   }
 
   beforeAll(async () => {
+    // This spec proves the application writers and the backfill themselves.
+    await dropMemberRoleMirror();
     await system.onModuleInit();
   });
 
@@ -62,6 +83,7 @@ describe('roles shadow data (AUT-867)', () => {
     await db.tenantMember.deleteMany({ where: { tenant_id: { in: ids } } });
     await db.tenantRole.deleteMany({ where: { tenant_id: { in: ids } } });
     await db.customer.deleteMany({ where: { tenant_id: { in: ids } } });
+    await db.employee.deleteMany({ where: { tenant_id: { in: ids } } });
     await db.user.deleteMany({
       where: { id: { in: members.map((m) => m.user_id) } },
     });
@@ -69,7 +91,7 @@ describe('roles shadow data (AUT-867)', () => {
   });
 
   afterAll(async () => {
-    await system.onModuleDestroy();
+    await closeSystemPrismaConnections();
     await db.$disconnect();
   });
 
@@ -85,11 +107,13 @@ describe('roles shadow data (AUT-867)', () => {
     expect(first).toEqual({
       tenantsCompleted: 1,
       membersSeeded: 5,
+      accountingAssigned: 0,
     });
     const roles = await db.tenantRole.findMany({
       where: { tenant_id: tenantId },
     });
     expect(roles.map((r) => r.system_key).sort()).toEqual([
+      'ACCOUNTING',
       'ADMIN',
       'SALES',
       'TECH',
@@ -98,7 +122,7 @@ describe('roles shadow data (AUT-867)', () => {
       await db.tenantMemberRoleAssignment.count({
         where: { tenant_id: tenantId },
       }),
-    ).toBe(2);
+    ).toBe(3);
     expect(
       (await db.tenantMember.findUniqueOrThrow({ where: { id: owner.id } }))
         .is_owner,
@@ -126,6 +150,7 @@ describe('roles shadow data (AUT-867)', () => {
     expect(second).toEqual({
       tenantsCompleted: 0,
       membersSeeded: 0,
+      accountingAssigned: 0,
     });
     expect(
       await db.tenantMemberRoleAssignment.count({
@@ -146,9 +171,98 @@ describe('roles shadow data (AUT-867)', () => {
     ).toEqual([...roles].sort((a, b) => a.id.localeCompare(b.id)));
   });
 
+  it('adds the missing assignment of existing accounting members once and never restores a removed one (AUT-4916)', async () => {
+    const tenantId = await createTenant();
+    const admin = await createMember(tenantId, 'ADMIN');
+    const first = await createMember(tenantId, 'ACCOUNTING');
+    const second = await createMember(tenantId, 'ACCOUNTING');
+    await backfillShadowRoles(system, { tenantId });
+    // The state before AUT-4916: backfill completed, accounting members seeded without role or assignment.
+    await db.tenantMemberRoleAssignment.deleteMany({
+      where: { member_id: { in: [first.id, second.id] } },
+    });
+    await db.tenantRole.deleteMany({
+      where: { tenant_id: tenantId, system_key: 'ACCOUNTING' },
+    });
+    await db.tenantMember.update({
+      where: { id: second.id },
+      data: { is_active: false },
+    });
+    await db.tenant.update({
+      where: { id: tenantId },
+      data: { roles_accounting_done_at: null },
+    });
+    const snapshot = () =>
+      db.tenantMember.findMany({
+        where: { tenant_id: tenantId },
+        include: { roleAssignments: { include: { role: true } } },
+        orderBy: { id: 'asc' },
+      });
+
+    expect(
+      await backfillShadowRoles(system, { tenantId, memberBatchSize: 1 }),
+    ).toEqual({ tenantsCompleted: 1, membersSeeded: 0, accountingAssigned: 2 });
+
+    const after = await snapshot();
+    const stateOf = (id: string) => {
+      const member = after.find((row) => row.id === id)!;
+      return {
+        version: member.authorization_version,
+        roles: member.roleAssignments.map(({ role }) => role.system_key),
+      };
+    };
+    expect(stateOf(first.id)).toEqual({ version: 2, roles: ['ACCOUNTING'] });
+    expect(stateOf(second.id)).toEqual({ version: 2, roles: ['ACCOUNTING'] });
+    expect(stateOf(admin.id)).toEqual({ version: 1, roles: ['ADMIN'] });
+
+    const rerun = {
+      tenantsCompleted: 0,
+      membersSeeded: 0,
+      accountingAssigned: 0,
+    };
+    expect(await backfillShadowRoles(system, { tenantId })).toEqual(rerun);
+    expect(await snapshot()).toEqual(after);
+
+    await db.tenantMemberRoleAssignment.deleteMany({
+      where: { member_id: first.id },
+    });
+    expect(await backfillShadowRoles(system, { tenantId })).toEqual(rerun);
+    expect(
+      await db.tenantMemberRoleAssignment.count({
+        where: { member_id: first.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('gives a new accounting member the system role without a backfill (AUT-4916)', async () => {
+    const tenantId = await createTenant();
+    const member = await createMember(tenantId, 'ACCOUNTING');
+
+    await db.$transaction((tx) =>
+      syncActivatedMemberShadow(tx, tenantId, member.user_id),
+    );
+
+    const shadow = await resolveShadowAccess(db, tenantId, member.id);
+    expect(shadow?.roleKeys).toEqual(['ACCOUNTING']);
+    expect([...shadow!.permissions].sort()).toEqual(
+      [...legacyAccess('ACCOUNTING').permissions].sort(),
+    );
+    const tenant = await db.tenant.findUniqueOrThrow({
+      where: { id: tenantId },
+    });
+    expect(tenant.roles_accounting_done_at).not.toBeNull();
+  });
+
   it('resolves the same permissions from the shadow as the legacy adapter for every backfilled role', async () => {
     const tenantId = await createTenant();
-    const roles = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO'] as const;
+    const roles = [
+      'OWNER',
+      'ADMIN',
+      'TECH',
+      'SALES',
+      'DEMO',
+      'ACCOUNTING',
+    ] as const;
     const members = await Promise.all(
       roles.map((role) => createMember(tenantId, role)),
     );
@@ -256,5 +370,171 @@ describe('roles shadow data (AUT-867)', () => {
       }),
     ).rejects.toThrow('rollback');
     expect(await lockIsFree(tenantId)).toBe(true);
+  });
+
+  describe('reconciliation report (AUT-868)', () => {
+    const operations = operationChecks(listRegisteredRoutes(ApiRootModule));
+    const outDir = mkdtempSync(path.join(tmpdir(), 'roles-reconcile-'));
+
+    afterAll(() => rmSync(outDir, { recursive: true, force: true }));
+
+    async function runCli() {
+      const out = path.join(outDir, `${randomUUID()}.json`);
+      const exitCode = await runReconcileShadowRolesCli([
+        'node',
+        'script',
+        `--out=${out}`,
+      ]);
+      const report = JSON.parse(
+        readFileSync(out, 'utf8'),
+      ) as ReconciliationReport;
+      return { exitCode, report };
+    }
+
+    it('matches every row of a full tenant, and the total is the member count', async () => {
+      const tenantId = await createTenant();
+      await createMember(tenantId, 'OWNER');
+      await createMember(tenantId, 'ADMIN');
+      await createMember(tenantId, 'TECH');
+      await createMember(tenantId, 'DEMO');
+      const sales = await createMember(tenantId, 'SALES');
+      const accounting = await createMember(tenantId, 'ACCOUNTING');
+      // The member's own grants widen both sides.
+      await db.tenantMember.update({
+        where: { id: sales.id },
+        data: { can_collect_payment: true },
+      });
+      await db.employee.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: sales.user_id,
+          name: 'Parts Clerk',
+          role: 'PARTS_CLERK',
+        },
+      });
+      await db.tenantMember.update({
+        where: { id: accounting.id },
+        data: { can_approve_dunning: true },
+      });
+      // A member who holds nothing: the legacy role column cannot be empty, so a deactivated one.
+      const inactive = await createMember(tenantId, 'SALES');
+      await db.tenantMember.update({
+        where: { id: inactive.id },
+        data: { is_active: false },
+      });
+      await backfillShadowRoles(system, { tenantId });
+
+      const result = await reconcileShadowRoles(db, {
+        operations,
+        tenantId,
+        batchSize: 2,
+      });
+
+      expect(result.discrepancies).toEqual([]);
+      expect(result.skipped).toEqual([]);
+      const total = await db.tenantMember.count({
+        where: { tenant_id: tenantId },
+      });
+      expect(result.counts).toMatchObject({
+        tenants: 1,
+        members: total,
+        compared: total,
+        inactive: 1,
+        noAccess: 1,
+        byRole: {
+          OWNER: 1,
+          ADMIN: 1,
+          TECH: 1,
+          SALES: 2,
+          DEMO: 1,
+          ACCOUNTING: 1,
+        },
+        operations: operations.length,
+      });
+    });
+
+    it('includes an expired demo member, and both sides deny it', async () => {
+      const tenantId = await createTenant();
+      const demo = await createMember(tenantId, 'DEMO');
+      await db.tenantMember.update({
+        where: { id: demo.id },
+        data: { demo_access_expires_at: new Date(Date.now() - 60_000) },
+      });
+      await backfillShadowRoles(system, { tenantId });
+
+      const result = await reconcileShadowRoles(db, { operations, tenantId });
+
+      expect(result.discrepancies).toEqual([]);
+      expect(result.counts).toMatchObject({
+        members: 1,
+        compared: 1,
+        expired: 1,
+        noAccess: 1,
+      });
+    });
+
+    it('lists a shadow assignment that deviates from the legacy role and exits non-zero', async () => {
+      const tenantId = await createTenant();
+      const admin = await createMember(tenantId, 'ADMIN');
+      await backfillShadowRoles(system, { tenantId });
+      const tech = await db.tenantRole.findFirstOrThrow({
+        where: { tenant_id: tenantId, system_key: 'TECH' },
+      });
+      await db.tenantMemberRoleAssignment.updateMany({
+        where: { tenant_id: tenantId, member_id: admin.id },
+        data: { role_id: tech.id },
+      });
+
+      const { exitCode, report } = await runCli();
+
+      expect(exitCode).toBe(1);
+      expect(report.incompleteReasons).toEqual([]);
+      const found = report.discrepancies.find((d) => d.memberId === admin.id);
+      expect(found).toMatchObject({
+        tenantId,
+        role: 'ADMIN',
+        assignments: { legacy: ['ADMIN'], shadow: ['TECH'] },
+      });
+      const techPermissions = legacyAccess('TECH').permissions;
+      expect(found!.permissions!.legacyOnly).toEqual(
+        [...legacyAccess('ADMIN').permissions]
+          .filter((id) => !techPermissions.has(id))
+          .sort(),
+      );
+      expect(found!.operations!.length).toBeGreaterThan(0);
+      expect(report.counts.compared).toBe(report.counts.members);
+      expect(report.revisions.code).toMatch(/^[0-9a-f]{40}(-dirty)?$/);
+    });
+
+    it('writes no authorization row and runs on a connection that refuses writes', async () => {
+      const tenantId = await createTenant();
+      await createMember(tenantId, 'OWNER');
+      // Without a backfill the report finds differences and must still leave them unrepaired.
+      await createMember(tenantId, 'ADMIN');
+      const snapshot = async () => ({
+        tenants: await db.tenant.findMany({ orderBy: { id: 'asc' } }),
+        members: await db.tenantMember.findMany({ orderBy: { id: 'asc' } }),
+        roles: await db.tenantRole.findMany({ orderBy: { id: 'asc' } }),
+        assignments: await db.tenantMemberRoleAssignment.findMany({
+          orderBy: { id: 'asc' },
+        }),
+      });
+      const before = await snapshot();
+
+      await runCli();
+
+      expect(await snapshot()).toEqual(before);
+      const readOnly = await openReadOnlyDatabase(process.env.DATABASE_URL!);
+      try {
+        await expect(
+          readOnly.db.tenantMember.updateMany({
+            where: { tenant_id: tenantId },
+            data: { is_owner: true },
+          }),
+        ).rejects.toThrow(/read-only/);
+      } finally {
+        await readOnly.close();
+      }
+    });
   });
 });

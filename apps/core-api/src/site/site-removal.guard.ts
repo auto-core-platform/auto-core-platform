@@ -51,11 +51,11 @@ export async function assertSiteRemovalAllowed(
   if (request.removedSiteIds.length === 0) return;
   const target = await db.tenantMember.findFirst({
     where: { tenant_id: request.tenantId, user_id: request.userId },
-    select: { role: true, user: { select: { firebaseUid: true } } },
+    select: { is_owner: true, user: { select: { firebaseUid: true } } },
   });
   if (!target) return;
 
-  if (target.role === 'OWNER' && request.caller.role !== 'OWNER') {
+  if (target.is_owner && request.caller.role !== 'OWNER') {
     throw new ForbiddenException({
       code: SITE_MEMBERSHIP_ERROR_CODES.OWNER_ONLY,
       message: 'Only an owner can remove sites from an owner.',

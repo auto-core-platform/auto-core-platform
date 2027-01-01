@@ -10,6 +10,7 @@ import type { BankTransaction } from '@prisma/client';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
+import { memberRoleWhere } from '../permissions/member-roles.js';
 
 type Access = {
   tenantId: string;
@@ -38,7 +39,7 @@ export async function loadBankAccess(
     where: {
       tenant_id: tenantId,
       is_active: true,
-      role: { in: BANK_RECONCILIATION_ROLES },
+      ...memberRoleWhere(BANK_RECONCILIATION_ROLES),
       user: { firebaseUid: auth?.userId ?? '' },
     },
     select: { user_id: true },

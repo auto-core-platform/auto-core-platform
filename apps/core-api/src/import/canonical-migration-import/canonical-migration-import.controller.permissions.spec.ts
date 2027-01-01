@@ -8,6 +8,8 @@ import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CanonicalMigrationBundleService } from './canonical-migration-bundle.service.js';
 import { CanonicalMigrationImportController } from './canonical-migration-import.controller.js';
+import type { LegacyRole } from '../../permissions/operation-types.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 it('denies SALES before Multer reads a migration bundle and lets ADMIN reach validation', async () => {
   const handler =
@@ -20,7 +22,7 @@ it('denies SALES before Multer reads a migration bundle and lets ADMIN reach val
     upload.prototype as NestInterceptor,
     'intercept',
   );
-  let role = 'SALES';
+  let role: LegacyRole = 'SALES';
   const validateBundle = jest.fn();
   const moduleRef = await Test.createTestingModule({
     controllers: [CanonicalMigrationImportController],
@@ -30,7 +32,7 @@ it('denies SALES before Multer reads a migration bundle and lets ADMIN reach val
         provide: PrismaService,
         useValue: {
           tenantMember: {
-            findFirst: async () => ({ role, demo_access_expires_at: null }),
+            findFirst: async () => memberRow(role),
           },
         },
       },

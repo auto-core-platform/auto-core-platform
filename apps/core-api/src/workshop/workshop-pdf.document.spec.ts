@@ -352,6 +352,22 @@ describe('job card planning block and task boxes (AUT-4034)', () => {
     );
   });
 
+  it.each([
+    ['de', 'Serviceberater'],
+    ['en', 'Service advisor'],
+  ] as const)(
+    'AUT-4906: WHEN the %s card gets the service advisor THEN the name is printed as %s',
+    async (locale, label) => {
+      const order = planned({ service_advisor_name: 'Eva Berger' });
+
+      expect(await fieldRows(order, locale)).toContainEqual({
+        label,
+        value: 'Eva Berger',
+      });
+      expect(await textOf(planned(), locale)).not.toContain(label);
+    },
+  );
+
   it('WHEN the card is English THEN labels and urgency are English', async () => {
     const blocks = await blocksOf(planned(), 'en');
 

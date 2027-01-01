@@ -12,7 +12,8 @@ jest.unstable_mockModule('./cron-job-lock-pool.js', () => ({
   getCronJobLockPool: mockGetCronJobLockPool,
 }));
 
-const { withCronJobLock } = await import('./cron-job-advisory-lock.js');
+const { waitForRunningCronJobs, withCronJobLock } =
+  await import('./cron-job-advisory-lock.js');
 
 const INT32_MIN = -2_147_483_648;
 const INT32_MAX = 2_147_483_647;
@@ -82,6 +83,31 @@ describe('withCronJobLock in-process guard', () => {
     expect(ran).toBe(true);
     expect(nestedRan).toBe(false);
     expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the shutdown wait for a running job, also when the job fails (AUT-4950)', async () => {
+    mockLockPool();
+    let failJob!: (error: Error) => void;
+    const job = withCronJobLock(
+      'shutdown-test',
+      () =>
+        new Promise((_, reject) => {
+          failJob = reject;
+        }),
+    );
+    job.catch(() => undefined);
+    let waited = false;
+    const waiting = waitForRunningCronJobs().then(() => {
+      waited = true;
+    });
+
+    await new Promise(setImmediate);
+    expect(waited).toBe(false);
+    failJob(new Error('failed'));
+
+    await expect(job).rejects.toThrow('failed');
+    await waiting;
+    await waitForRunningCronJobs();
   });
 
   it('allows only one concurrent connect for the same job name', async () => {

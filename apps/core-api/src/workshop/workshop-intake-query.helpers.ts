@@ -55,7 +55,7 @@ import {
 } from './workshop-order-blocker-sort.js';
 import {
   assertWorkshopOrderSortField,
-  buildMechanicWhere,
+  buildPersonWhere,
   emptyLastSort,
   findEmptyLastPage,
 } from './workshop-order-list-sort.js';
@@ -95,9 +95,15 @@ export const ORDER_WITH_RELATIONS = {
   },
 } as const;
 
+/** AUT-4906: name and state come with the order, so nobody needs the employee list to show them. */
+export const SERVICE_ADVISOR_INCLUDE = {
+  service_advisor: { select: { name: true, is_active: true } },
+} as const;
+
 /** List rows also carry the KVA-Stand of the newest estimate version (AUT-1927). */
 export const ORDER_LIST_INCLUDE = {
   ...ORDER_WITH_RELATIONS,
+  ...SERVICE_ADVISOR_INCLUDE,
   mechanic: { select: { name: true } },
   safety_defects: OPEN_SAFETY_DEFECTS_INCLUDE,
   // AUT-4022: check-in and estimate dates carry the reason an order hangs on.
@@ -177,6 +183,7 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
+  ...SERVICE_ADVISOR_INCLUDE,
   // AUT-4905: the order page offers every number of the customer; lists load the preferred one only.
   customer: { omit: { further_phones: false } },
   site: {
@@ -326,6 +333,8 @@ export interface FindAllWorkshopOrdersParams {
   estimateStates?: string;
   /** AUT-4025: comma-separated mechanic ids; `none` keeps orders without a mechanic. */
   mechanicIds?: string;
+  /** AUT-4906: comma-separated service adviser ids; `none` keeps orders without one. `me` is resolved before. */
+  serviceAdvisorIds?: string;
   /** AUT-2034, AUT-4022: `true` keeps orders with a waiting task or a sent, unanswered estimate. */
   waitingTasks?: string;
   /** AUT-4022: `true` adds to `workshopDay` earlier appointments and pickups promised up to that day. */
@@ -415,7 +424,11 @@ function buildCombinedWhere(
   scope: { tenantId: string; siteId: string },
   params: Pick<
     FindAllWorkshopOrdersParams,
-    'waitingTasks' | 'includeDue' | 'readyForPickup' | 'mechanicIds'
+    | 'waitingTasks'
+    | 'includeDue'
+    | 'readyForPickup'
+    | 'mechanicIds'
+    | 'serviceAdvisorIds'
   >,
   dayWindow: WorkshopDayWindow | undefined,
 ): Prisma.WorkshopOrderWhereInput {
@@ -425,7 +438,12 @@ function buildCombinedWhere(
     ...(dayWindow ? [dayWhere(dayWindow)] : []),
     ...(params.readyForPickup === 'true' ? [boardPickupWhere()] : []),
     ...(params.waitingTasks === 'true' ? [buildWaitingWhere(scope)] : []),
-    ...(params.mechanicIds ? [buildMechanicWhere(params.mechanicIds)] : []),
+    ...(params.mechanicIds
+      ? [buildPersonWhere('mechanic_id', params.mechanicIds)]
+      : []),
+    ...(params.serviceAdvisorIds
+      ? [buildPersonWhere('service_advisor_id', params.serviceAdvisorIds)]
+      : []),
   ];
   return conditions.length > 0 ? { AND: conditions } : {};
 }

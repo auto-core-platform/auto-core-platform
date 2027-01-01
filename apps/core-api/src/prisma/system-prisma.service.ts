@@ -2,16 +2,12 @@ import {
   Injectable,
   Logger,
   type LoggerService,
-  OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
-import {
-  getSharedRuntimePool,
-  releaseSharedRuntimePool,
-} from './shared-pg-pool.js';
+import { getSharedRuntimePool } from './shared-pg-pool.js';
 import {
   createSystemPrismaTransactionClient,
   type AssertSystemPrismaOmitsTenantModels,
@@ -19,10 +15,7 @@ import {
   type SystemPrismaTransactionClient,
 } from './system-prisma.types.js';
 import { withCronJobLock } from '../scheduler/cron-job-advisory-lock.js';
-import {
-  retainCronJobLockPool,
-  releaseCronJobLockPool,
-} from '../scheduler/cron-job-lock-pool.js';
+import { retainCronJobLockPool } from '../scheduler/cron-job-lock-pool.js';
 
 /**
  * Unextended Prisma client for global identity and three documented exceptions.
@@ -42,9 +35,7 @@ import {
  * See docs/internal/05-Runbooks/system-prisma-allowlist.md.
  */
 @Injectable()
-export class SystemPrismaService
-  implements OnModuleInit, OnModuleDestroy, SystemPrismaClient
-{
+export class SystemPrismaService implements OnModuleInit, SystemPrismaClient {
   private readonly logger = new Logger(SystemPrismaService.name);
   private readonly pool: Pool;
   private readonly prisma: PrismaClient;
@@ -180,12 +171,6 @@ export class SystemPrismaService
     }
 
     await this.connectWithRetry();
-  }
-
-  async onModuleDestroy() {
-    await this.prisma.$disconnect();
-    await releaseSharedRuntimePool();
-    await releaseCronJobLockPool();
   }
 
   private async connectWithRetry(retries = 5, delay = 2000) {

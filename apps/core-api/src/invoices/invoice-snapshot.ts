@@ -72,6 +72,8 @@ export type InvoiceSnapshot = {
   warranty_claims?: InvoiceWarrantyClaim[];
   /** AUT-4423 */
   order_number?: string;
+  /** AUT-4910 */
+  customer_order_number?: string;
   mileage?: number;
   first_registration_date?: string;
 

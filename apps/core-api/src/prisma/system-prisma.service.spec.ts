@@ -7,6 +7,7 @@ import {
   createSystemPrismaTransactionClient,
   SYSTEM_PRISMA_MODEL_DELEGATES,
 } from './system-prisma.types.js';
+import { closeSystemPrismaConnections } from './system-prisma-shutdown.js';
 import { resetSharedRuntimePool } from './shared-pg-pool.js';
 
 const TENANT_MODEL_DELEGATES = [
@@ -49,7 +50,7 @@ describe('SystemPrismaService', () => {
       ).toBeDefined();
     }
 
-    await service.onModuleDestroy();
+    await closeSystemPrismaConnections();
   });
 
   it('does not expose tenant-scoped model delegates', async () => {
@@ -65,7 +66,7 @@ describe('SystemPrismaService', () => {
       ).toBeUndefined();
     }
 
-    await service.onModuleDestroy();
+    await closeSystemPrismaConnections();
   });
 
   it('does not expose a full Prisma client escape hatch', () => {
@@ -88,7 +89,7 @@ describe('SystemPrismaService', () => {
       ).pool.options.connectionString,
     ).toBe('postgresql://pooled:5432/core');
 
-    await service.onModuleDestroy();
+    await closeSystemPrismaConnections();
   });
 });
 

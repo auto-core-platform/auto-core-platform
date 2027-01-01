@@ -5,7 +5,7 @@ import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import { getApiErrorBody } from '@/api/api-error'
 import type { SalesOrder } from '@/api/types'
 import { getErrorCode, getHttpErrorStatus } from '@/lib/error-utils'
-import { orderItemsToForm, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
+import { orderItemsToForm, sentRowsToForm as sentLines, type SalesOrderForm, type SalesOrderPayload } from './sales-order-form'
 import { applySalesOrderLines, type SalesOrderLineRows } from './sales-order-apply-lines'
 import { adoptLostSave, mergeSalesOrderLines, sameSalesOrderLines, type SalesOrderLineNote } from './sales-order-line-merge'
 import { useSalesOrderDraft, type SalesOrderUpdate } from './useSalesOrderDraft'
@@ -19,9 +19,6 @@ const versionOf = (order: { updatedAt?: string; items: unknown }): Version => ({
   updatedAt: order.updatedAt,
   lines: orderItemsToForm(order.items as Parameters<typeof orderItemsToForm>[0]),
 })
-
-const sentLines = (rows: SalesOrderPayload['items']): SalesOrderForm['items'] =>
-  rows.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
 
 /** Remembers the stored lines that the save about to be sent leaves out. */
 function noteDroppedLines(dropped: Set<string>, stored: SalesOrderForm['items'], sent: SalesOrderPayload['items']) {

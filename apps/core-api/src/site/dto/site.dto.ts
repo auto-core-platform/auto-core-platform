@@ -206,6 +206,14 @@ export class UpdateLegalEntityDto {
   freightInInventoryCost?: boolean;
 
   @ApiPropertyOptional({
+    description:
+      'Print the service advisor of the order on the job card and as contact on new estimates. Default off.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  printServiceAdvisor?: boolean;
+
+  @ApiPropertyOptional({
     description: 'Automatic shop supplies surcharge on drafts.',
   })
   @IsOptional()
@@ -339,6 +347,9 @@ export class LegalEntityResponseDto {
 
   @ApiProperty()
   freight_in_inventory_cost!: boolean;
+
+  @ApiProperty()
+  print_service_advisor!: boolean;
 
   @ApiProperty()
   shop_supplies_enabled!: boolean;

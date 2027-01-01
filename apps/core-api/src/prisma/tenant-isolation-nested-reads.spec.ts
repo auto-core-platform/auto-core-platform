@@ -28,29 +28,54 @@ async function scopedArgs(
   return query.mock.calls[0][0] as Record<string, unknown>;
 }
 
-function toOneRelationsInSchema(): string[] {
-  const schema = readFileSync(
-    join(process.cwd(), 'prisma', 'schema.prisma'),
-    'utf8',
-  );
-  const bodies = new Map(
-    [...schema.matchAll(/^model (\w+) \{\n([\s\S]*?)^\}/gm)].map((match) => [
-      match[1],
-      match[2],
-    ]),
-  );
-  return [...GLOBAL_MODELS].flatMap((model) =>
-    [...bodies.get(model)!.matchAll(/^\s+(\w+)\s+(\w+)(\[\])?/gm)]
-      .filter(([, , type, list]) => bodies.has(type) && !list)
-      .map(([, field]) => `${model}.${field}`),
-  );
-}
+const schema = readFileSync(
+  join(process.cwd(), 'prisma', 'schema.prisma'),
+  'utf8',
+);
+const modelBodies = new Map(
+  [...schema.matchAll(/^model (\w+) \{\n([\s\S]*?)^\}/gm)].map((match) => [
+    match[1],
+    match[2],
+  ]),
+);
+
+const globalModelRelations = [...GLOBAL_MODELS].flatMap((model) =>
+  [...modelBodies.get(model)!.matchAll(/^\s+(\w+)\s+(\w+)(\[\])?/gm)]
+    .filter(([, , target]) => modelBodies.has(target))
+    .map(([, field, target, list]) => ({
+      name: `${model}.${field}`,
+      target,
+      isList: Boolean(list),
+    })),
+);
+
+/** Lists that stay unlimited because their target has no tenant_id. Add one only on purpose. */
+const LISTS_WITHOUT_TENANT_ID = [
+  'MasterPart.fitments',
+  'Tenant.activeUsers',
+  'User.landingDemoSignInGrants',
+];
 
 describe('tenant isolation of nested reads below global models (AUT-4930)', () => {
   it('knows every to-one relation of the global models in schema.prisma', () => {
     expect([...GLOBAL_MODEL_TO_ONE_RELATIONS].sort()).toEqual(
-      toOneRelationsInSchema().sort(),
+      globalModelRelations
+        .filter((relation) => !relation.isList)
+        .map((relation) => relation.name)
+        .sort(),
     );
+  });
+
+  it('knows every list of the global models that cannot be limited by tenant_id', () => {
+    expect(
+      globalModelRelations
+        .filter(
+          ({ isList, target }) =>
+            isList && !/^\s+tenant_id\s/m.test(modelBodies.get(target)!),
+        )
+        .map((relation) => relation.name)
+        .sort(),
+    ).toEqual(LISTS_WITHOUT_TENANT_ID);
   });
 
   it('limits lists below include and select to the active tenant', async () => {

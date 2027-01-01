@@ -131,9 +131,49 @@ steps:
           -t ${_REGION}-docker.pkg.dev/${_BACKEND_PROJECT}/${_AR_REPO}/${_PDF_WORKER_SERVICE}:${TAG_NAME} \
           .
 
-  - id: migrate-db
-    # Migrate after both images build, so a failed build leaves the DB untouched.
+  - id: build-frontend
+    # Build and check the web app before migrate-db (AUT-4936): a broken web build must not leave
+    # a migrated database and a new API behind the old web app. It needs no deploy output.
+    # Runs after the image builds, not beside them, to stay within the memory of the build machine.
     waitFor: [build-api-image, build-pdf-worker-image]
+    name: node:26.15.1
+    entrypoint: bash
+    secretEnv:
+      - VITE_FIREBASE_API_KEY
+      - VITE_SENTRY_DSN
+      - SENTRY_AUTH_TOKEN
+      - SENTRY_ORG
+      - SENTRY_PROJECT
+    args:
+      - -lc
+      - |
+        set -euo pipefail
+        export VITE_FIREBASE_API_KEY="$$VITE_FIREBASE_API_KEY"
+        export VITE_FIREBASE_AUTH_DOMAIN="${_VITE_FIREBASE_AUTH_DOMAIN}"
+        export VITE_FIREBASE_PROJECT_ID="${_VITE_FIREBASE_PROJECT_ID}"
+        export VITE_FIREBASE_APP_ID="${_VITE_FIREBASE_APP_ID}"
+        export VITE_FIREBASE_MESSAGING_SENDER_ID="${_VITE_FIREBASE_MESSAGING_SENDER_ID}"
+        export VITE_FIREBASE_VAPID_PUBLIC_KEY="${_VITE_FIREBASE_VAPID_PUBLIC_KEY}"
+        export VITE_SENTRY_DSN="$$VITE_SENTRY_DSN"
+        export SENTRY_AUTH_TOKEN="$$SENTRY_AUTH_TOKEN"
+        export SENTRY_ORG="$$SENTRY_ORG"
+        export SENTRY_PROJECT="$$SENTRY_PROJECT"
+        # Tagged production builds use the git tag as the shared Sentry release ID.
+        export SENTRY_RELEASE="${TAG_NAME}"
+        export VITE_APP_VERSION="${TAG_NAME}"
+        export VITE_SENTRY_ENVIRONMENT="${_SENTRY_ENVIRONMENT}"
+        export VITE_SENTRY_TRACES_SAMPLE_RATE="${_VITE_SENTRY_TRACES_SAMPLE_RATE}"
+        export VITE_FEATURE_AGENT_SUPERVISION="${_VITE_FEATURE_AGENT_SUPERVISION}"
+        export VITE_SOCKET_BASE_URL="${_VITE_SOCKET_BASE_URL}"
+        # Firebase Hosting buffers rewritten responses. Search streams use the same direct API origin as sockets.
+        export VITE_SEARCH_API_BASE_URL="${_VITE_SOCKET_BASE_URL}"
+        npm ci
+        npm run build --workspace=core-web
+        node tools/verify-build-chunks.mjs --dist apps/core-web/dist
+
+  - id: migrate-db
+    # Migrate after both images and the web app build, so a failed build leaves the DB untouched.
+    waitFor: [build-api-image, build-pdf-worker-image, build-frontend]
     name: node:26.15.1
     entrypoint: bash
     secretEnv:
@@ -145,8 +185,9 @@ steps:
         # non-zero exit, including Prisma P3005 (schema not empty / not baselined).
         # Baselining is a manual one-shot: `npm run db:baseline -- --applied <migration>`.
         # Do not skip P3005 here.
+        # No `npm ci` here: build-frontend installed the same lockfile into /workspace with
+        # the same Node image, and the web build does not change the installed packages.
         set -euo pipefail
-        npm ci
         npm exec --workspace=core-api -- tsx scripts/prisma-migrate-deploy-exit.ts
 
   - id: deploy-pdf-worker
@@ -226,45 +267,10 @@ steps:
           --concurrency 40 \
           --min-instances 0 \
           --cpu-throttling \
-          --startup-probe "httpGet.path=/api/health,httpGet.port=8080,initialDelaySeconds=10,timeoutSeconds=5,periodSeconds=10,failureThreshold=12" \
+          --cpu-boost \
+          --startup-probe "httpGet.path=/api/health,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=2,periodSeconds=2,failureThreshold=60" \
           --max-instances 5 \
           --quiet
-
-  - id: build-frontend
-    name: node:26.15.1
-    entrypoint: bash
-    secretEnv:
-      - VITE_FIREBASE_API_KEY
-      - VITE_SENTRY_DSN
-      - SENTRY_AUTH_TOKEN
-      - SENTRY_ORG
-      - SENTRY_PROJECT
-    args:
-      - -lc
-      - |
-        set -euo pipefail
-        export VITE_FIREBASE_API_KEY="$$VITE_FIREBASE_API_KEY"
-        export VITE_FIREBASE_AUTH_DOMAIN="${_VITE_FIREBASE_AUTH_DOMAIN}"
-        export VITE_FIREBASE_PROJECT_ID="${_VITE_FIREBASE_PROJECT_ID}"
-        export VITE_FIREBASE_APP_ID="${_VITE_FIREBASE_APP_ID}"
-        export VITE_FIREBASE_MESSAGING_SENDER_ID="${_VITE_FIREBASE_MESSAGING_SENDER_ID}"
-        export VITE_FIREBASE_VAPID_PUBLIC_KEY="${_VITE_FIREBASE_VAPID_PUBLIC_KEY}"
-        export VITE_SENTRY_DSN="$$VITE_SENTRY_DSN"
-        export SENTRY_AUTH_TOKEN="$$SENTRY_AUTH_TOKEN"
-        export SENTRY_ORG="$$SENTRY_ORG"
-        export SENTRY_PROJECT="$$SENTRY_PROJECT"
-        # Tagged production builds use the git tag as the shared Sentry release ID.
-        export SENTRY_RELEASE="${TAG_NAME}"
-        export VITE_APP_VERSION="${TAG_NAME}"
-        export VITE_SENTRY_ENVIRONMENT="${_SENTRY_ENVIRONMENT}"
-        export VITE_SENTRY_TRACES_SAMPLE_RATE="${_VITE_SENTRY_TRACES_SAMPLE_RATE}"
-        export VITE_FEATURE_AGENT_SUPERVISION="${_VITE_FEATURE_AGENT_SUPERVISION}"
-        export VITE_SOCKET_BASE_URL="${_VITE_SOCKET_BASE_URL}"
-        # Firebase Hosting buffers rewritten responses. Search streams use the same direct API origin as sockets.
-        export VITE_SEARCH_API_BASE_URL="${_VITE_SOCKET_BASE_URL}"
-        npm ci
-        npm run build --workspace=core-web
-        node tools/verify-build-chunks.mjs --dist apps/core-web/dist
 
   - id: deploy-firebase-hosting
     waitFor: [deploy-cloud-run, build-frontend]

@@ -4,6 +4,7 @@ import {
   WorkshopLineItemType,
   type Prisma,
 } from '@prisma/client';
+import { salesOrderNumberFor } from './invoice-payer-reference.helpers.js';
 
 /**
  * AUT-4423: what lets a customer match the document to the work (order, mileage, units, part
@@ -11,6 +12,8 @@ import {
  */
 export type InvoiceDocumentReferences = {
   order_number?: string;
+  /** AUT-4910: the customer's order number of a sales order. */
+  customer_order_number?: string;
   /** Mileage in km; 0 is a value. */
   mileage?: number;
   /** Calendar day, YYYY-MM-DD; vehicle sales only. */
@@ -23,6 +26,8 @@ export type InvoiceLineReferences = { unit?: string; part_number?: string };
 type SiteScope = { in: string[] };
 
 type ReferenceSource = {
+  /** The invoice recipient. */
+  customer_id: string;
   workshop_order_id: string | null;
   sales_order_id: string | null;
   vehicle_sale_id: string | null;
@@ -103,12 +108,25 @@ export async function loadInvoiceDocumentReferences(
       tenant_id: tenantId,
       site_id: siteScope,
     },
-    select: { order_number: true, invoice_only: true },
+    select: {
+      order_number: true,
+      invoice_only: true,
+      customer_id: true,
+      bill_to_customer_id: true,
+      payer_order_number: true,
+    },
   });
-  // AUT-3333: the hidden order of an invoice without an order is not printed.
-  return order?.order_number && !order.invoice_only
-    ? { order_number: order.order_number }
-    : {};
+  const customerNumber = order
+    ? salesOrderNumberFor(order, invoice.customer_id)
+    : null;
+  return {
+    // AUT-3333: the hidden order of an invoice without an order is not printed.
+    ...(order?.order_number && !order.invoice_only
+      ? { order_number: order.order_number }
+      : {}),
+    // AUT-4910: the customer's number is theirs, so the hidden order prints it too.
+    ...(customerNumber ? { customer_order_number: customerNumber } : {}),
+  };
 }
 
 type ReferenceArticle = { sku?: string | null; unit?: string | null };
@@ -240,11 +258,13 @@ export function invoiceLineReferences(
 /** Copies the frozen header references of a snapshot; nothing for a value it does not have. */
 export function pickDocumentReferences({
   order_number,
+  customer_order_number,
   mileage,
   first_registration_date,
 }: InvoiceDocumentReferences): InvoiceDocumentReferences {
   return {
     ...(order_number ? { order_number } : {}),
+    ...(customer_order_number ? { customer_order_number } : {}),
     ...(mileage != null ? { mileage } : {}),
     ...(first_registration_date ? { first_registration_date } : {}),
   };

@@ -131,13 +131,16 @@ describe('web app manifest and icons', () => {
   })
 })
 
+// --bypass-lock: each build writes its own temp folder and may run next to `npm run build`.
+const BUILD_ARGS = ['build', '--mode', 'production', '--emptyOutDir', '--bypass-lock']
+
 describe('production build output', () => {
   it('emits sw.js, the manifest and offline.html at the dist root, never under /assets', () => {
     const outDir = mkdtempSync(join(tmpdir(), 'core-web-pwa-build-'))
     const viteBin = resolve(repoRoot, 'node_modules/vite/bin/vite.js')
 
     try {
-      const build = spawnSync(process.execPath, [viteBin, 'build', '--mode', 'production', '--outDir', outDir, '--emptyOutDir'], {
+      const build = spawnSync(process.execPath, [viteBin, ...BUILD_ARGS, '--outDir', outDir], {
         cwd: webRoot,
         env: { ...process.env, VITE_APP_VERSION: 'v9.9.9-pwa', VITE_E2E_TEST_TOKEN: '', VITE_E2E_SKIP_AUTH: '', PWA_KILL_SWITCH: '' },
         stdio: 'pipe',
@@ -172,7 +175,7 @@ describe('production build output', () => {
     const viteBin = resolve(repoRoot, 'node_modules/vite/bin/vite.js')
 
     try {
-      const build = spawnSync(process.execPath, [viteBin, 'build', '--mode', 'production', '--outDir', outDir, '--emptyOutDir'], {
+      const build = spawnSync(process.execPath, [viteBin, ...BUILD_ARGS, '--outDir', outDir], {
         cwd: webRoot,
         env: { ...process.env, VITE_APP_VERSION: 'v9.9.9-pwa', VITE_E2E_TEST_TOKEN: '', VITE_E2E_SKIP_AUTH: '', PWA_KILL_SWITCH: 'true' },
         stdio: 'pipe',

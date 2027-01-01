@@ -11,7 +11,9 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
 } from 'class-validator';
+import { PERSON_IDS_PATTERN } from '../../employee/responsible-employee.js';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
 export class PlannerRangeDto {
@@ -410,6 +412,14 @@ export class PlannerGridResponseDto {
     description: 'Number of all matching unassigned orders (not limited).',
   })
   unassignedTotal!: number;
+
+  @ApiPropertyOptional({
+    type: [String],
+    format: 'uuid',
+    description:
+      'Orders of `bookings` that match serviceAdvisorIds (AUT-4906); absent without that filter.',
+  })
+  serviceAdvisorOrderIds?: string[];
 }
 
 export class PlannerQueryDto {
@@ -438,4 +448,12 @@ export class PlannerGridQueryDto extends PlannerQueryDto {
   @IsOptional()
   @IsIn(['true'])
   allDatedUnassigned?: 'true';
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4906: comma-separated service advisor ids, `none` or `me`. Narrows the unassigned orders and fills serviceAdvisorOrderIds; bookings stay complete.',
+  })
+  @IsOptional()
+  @Matches(PERSON_IDS_PATTERN)
+  serviceAdvisorIds?: string;
 }

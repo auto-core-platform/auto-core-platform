@@ -102,7 +102,11 @@ import { WorkshopSiteCopyService } from './workshop-site-copy.service.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
 import { WorkshopController } from './workshop.controller.js';
+import { WorkshopOrderServiceAdvisorController } from './workshop-order-service-advisor.controller.js';
+import { WorkshopOrderServiceAdvisorService } from './workshop-order-service-advisor.service.js';
 import { WorkshopOrdersController } from './workshop-orders.controller.js';
+import { WorkshopCreditLimitController } from './workshop-credit-limit.controller.js';
+import { WorkshopCreditLimitService } from './workshop-credit-limit.service.js';
 import { WorkshopOrderPdfController } from './workshop-order-pdf.controller.js';
 import { WorkshopOrderTasksController } from './workshop-order-tasks.controller.js';
 import { WorkshopHolidayController } from './workshop-holidays.controller.js';
@@ -167,6 +171,8 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCapacityController,
     WorkshopController,
     WorkshopOrdersController,
+    WorkshopCreditLimitController,
+    WorkshopOrderServiceAdvisorController,
     WorkshopOrderTasksController,
     WorkshopOrderPdfController,
     WorkshopKpiReportsController,
@@ -240,7 +246,9 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,
     WorkshopIntakeService,
+    WorkshopCreditLimitService,
     WorkshopOrderListService,
+    WorkshopOrderServiceAdvisorService,
     WorkshopTaskService,
     WorkshopInspectionService,
     WorkshopCatalogLineService,

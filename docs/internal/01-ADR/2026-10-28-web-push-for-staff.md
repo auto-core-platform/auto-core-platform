@@ -51,6 +51,8 @@ ADR-0025 already provides what delivery needs: a transactional `NotificationOutb
 
 Recipients are resolved at write time (active tenant membership with the role, active site membership for the order's site, push enabled for that event) and the membership is checked again at send time. "Part arrived" is out of v1 because no domain event exists for it.
 
+Changed by AUT-4906: a push for the advisors goes only to the service advisor of the order when it can reach that person (present, event switched on, registered device), otherwise to all advisors of the site as above.
+
 ### 4. Data model (expand-only, `tenant_id` on every row)
 
 - `push_devices`: id, tenant, user, FCM token (unique per tenant), coarse platform (ios, android or desktop plus browser family, never the full user agent), installed flag, created and last-seen timestamps, revoked timestamp and reason.

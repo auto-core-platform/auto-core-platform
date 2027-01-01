@@ -11,6 +11,7 @@ import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
 import { WORKSHOP_API, parseErrorResponse } from './request'
 import { withBringQuestions } from '@/features/workshop/bring-time/bring-questions'
+import { withCreditLimitReason } from '@/features/workshop/credit-limit'
 
 /**
  * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
@@ -48,16 +49,21 @@ function updateStoredOrderDetail(queryClient: QueryClient, order: WorkshopOrder)
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateWorkshopOrderPayload) =>
-      withBringQuestions(async (answer) => {
-        const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, ...answer }),
-        })
-        if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
-        return normalizeOrder(await response.json())
-      }),
+    mutationFn: (payload: CreateWorkshopOrderPayload) => {
+      // AUT-4907: a given reason stays when the step is sent again for another question.
+      const held = {}
+      return withBringQuestions((answer) =>
+        withCreditLimitReason(async (credit) => {
+          const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, ...answer, ...credit }),
+          })
+          if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
+          return normalizeOrder(await response.json())
+        }, held),
+      )
+    },
     onSuccess: (order) => {
       updateStoredOrderDetail(queryClient, order)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
@@ -72,6 +78,12 @@ export const useCreateWorkshopOrder = () => {
       if (order.vehicle_id) queryClient.invalidateQueries({ queryKey: workshopKeys.lastOdometer(order.vehicle_id) })
     },
   })
+}
+
+/** AUT-4906: lists and counts filtered by the service advisor; the infinite list only offers "Liste aktualisieren". */
+function refreshAdvisorLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCappedCounts() })
 }
 
 /** Someone else changed the appointment: show the current one at once (AUT-4121). */
@@ -114,6 +126,9 @@ export const useUpdateWorkshopOrder = () => {
       expectedPickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
+      /** AUT-4906: null removes the service advisor; the expected one is what the user saw (409 when it changed). */
+      serviceAdvisorId?: string | null
+      expectedServiceAdvisorId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
       /** AUT-4030: corrects customer or vehicle; refused once signed, sent or invoiced. */
@@ -145,8 +160,10 @@ export const useUpdateWorkshopOrder = () => {
       restoreBringManual?: boolean
       /** Undo of a move whose earlier start has passed meanwhile. */
       allowPastStart?: boolean
-    }) =>
-      withBringQuestions(async (answer) => {
+    }) => {
+      const held = {}
+      return withBringQuestions((answer) =>
+        withCreditLimitReason(async (credit) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -165,6 +182,7 @@ export const useUpdateWorkshopOrder = () => {
           expectedPickupPromisedAt,
           ...intakeValues,
           ...answer,
+          ...credit,
         }),
       })
       if (!response.ok) {
@@ -172,9 +190,12 @@ export const useUpdateWorkshopOrder = () => {
       }
       const json = await response.json()
       return normalizeOrder(json)
-      }),
-    onSuccess: (order) => {
+        }, held),
+      )
+    },
+    onSuccess: (order, { serviceAdvisorId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      if (serviceAdvisorId !== undefined) refreshAdvisorLists(queryClient)
       // The user may be back on the board before the save answers.
       void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
@@ -193,6 +214,33 @@ export const useUpdateWorkshopOrder = () => {
     onError: (error, { id }) => {
       void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) })
       return refreshAfterScheduleConflict(queryClient, error)
+    },
+  })
+}
+
+type BulkServiceAdvisorInput = components['schemas']['BulkServiceAdvisorDto']
+export type BulkServiceAdvisorResult = components['schemas']['BulkServiceAdvisorResponseDto']
+
+/** AUT-4906: hands the selected orders over to one service advisor. Refused orders come back in `failed`, the others are changed. */
+export function useBulkServiceAdvisor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'bulk-service-advisor'],
+    mutationFn: async (input: BulkServiceAdvisorInput): Promise<BulkServiceAdvisorResult> => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/service-advisor/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to change the service advisor')
+      return response.json()
+    },
+    // Also after an error: a lost answer may have changed orders.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.details() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      refreshAdvisorLists(queryClient)
     },
   })
 }

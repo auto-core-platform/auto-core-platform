@@ -253,6 +253,24 @@ async function restoreVehicleMileage(
   });
 }
 
+/** AUT-4906: clears the adviser the intake filled in; a person chosen later stays. */
+async function clearFilledAdvisor(
+  tx: Prisma.TransactionClient,
+  target: { tenantId: string; siteId: string; orderId: string },
+  { filledServiceAdvisorId }: IntakeSnapshot,
+): Promise<void> {
+  if (!filledServiceAdvisorId) return;
+  await tx.workshopOrder.updateMany({
+    where: {
+      id: target.orderId,
+      tenant_id: target.tenantId,
+      site_id: target.siteId,
+      service_advisor_id: filledServiceAdvisorId,
+    },
+    data: { service_advisor_id: null },
+  });
+}
+
 /**
  * AUT-3915: puts an accepted appointment back to SCHEDULED with its time, bay, mechanic and texts. It locks
  * the tasks first, as billing and goods receipts do. The status update comes next and holds the row lock, so a
@@ -292,6 +310,7 @@ export async function executeUndoIntake(
     if (updated.count === 0) throw unavailable();
     const block = await findBlock(tx, tenantId, order, snapshot);
     if (block) throw new ConflictException(BLOCK_ERRORS[block]);
+    await clearFilledAdvisor(tx, { tenantId, siteId, orderId: id }, snapshot);
 
     const result = await tx.workshopOrder.findFirstOrThrow({
       where: { id, tenant_id: tenantId, site_id: siteId },

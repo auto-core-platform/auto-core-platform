@@ -1,11 +1,17 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import {
   CreditNoteStatus,
   InvoiceStatus,
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
-import { aggregateInvoices } from './invoice-list-aggregate.js';
+import {
+  aggregateInvoices,
+  loadInvoiceAggregateRows,
+} from './invoice-list-aggregate.js';
+import { InvoiceListService } from './invoice-list.service.js';
+import type { InvoiceReadScopeService } from './invoice-read-scope.service.js';
+import type { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
 
 const gross = (value: string) => new Prisma.Decimal(value);
 
@@ -66,5 +72,73 @@ describe('aggregateInvoices (AUT-2850)', () => {
       outstanding_amount: '0.00',
       groups: [],
     });
+  });
+});
+
+describe('loadInvoiceAggregateRows (AUT-4935)', () => {
+  it('counts an invoice once when several filters or partial queries return it', async () => {
+    const row = (id: string) => ({
+      id,
+      status: InvoiceStatus.ISSUED,
+      total_gross: gross('10.00'),
+    });
+    const noSums = { groupBy: jest.fn(() => Promise.resolve([])) };
+    const tx = {
+      invoice: {
+        findMany: () => Promise.resolve([row('a'), row('b'), row('a')]),
+      },
+      payment: noSums,
+      creditNote: noSums,
+      invoiceWriteOff: noSums,
+    } as unknown as Parameters<typeof loadInvoiceAggregateRows>[0];
+
+    const rows = await loadInvoiceAggregateRows(tx, 'tenant-1', [{}, {}]);
+
+    expect(rows).toHaveLength(2);
+    expect(aggregateInvoices(rows).total_gross).toBe('20.00');
+  });
+});
+
+describe('InvoiceListService.aggregate (AUT-4935)', () => {
+  it('binds the number hits of a search in blocks and still counts all of them', async () => {
+    const hits = Array.from({ length: 20_001 }, (_, index) => ({
+      id: `id-${index}`,
+      invoice_number: `RE-26-${index}`,
+      draft_number: null,
+      status: InvoiceStatus.ISSUED,
+      total_gross: gross('1.00'),
+    }));
+    const blockSizes: number[] = [];
+    const findMany = jest.fn(({ where }: { where: unknown }) => {
+      const ids = /"in":(\["id-[^\]]*\])/.exec(JSON.stringify(where))?.[1];
+      if (!ids) return Promise.resolve(hits);
+      const block = new Set(JSON.parse(ids) as string[]);
+      blockSizes.push(block.size);
+      return Promise.resolve(hits.filter((hit) => block.has(hit.id)));
+    });
+    const noSums = { groupBy: () => Promise.resolve([]) };
+    const tx = {
+      invoice: { findMany },
+      payment: noSums,
+      creditNote: noSums,
+      invoiceWriteOff: noSums,
+    };
+    const service = new InvoiceListService(
+      {
+        read: (
+          _header: unknown,
+          _operation: unknown,
+          read: (snapshot: unknown) => unknown,
+        ) => read({ tx, tenantId: 'tenant-1' }),
+      } as unknown as ScopeContextSnapshotService,
+      {
+        siteWhere: () => Promise.resolve({}),
+      } as unknown as InvoiceReadScopeService,
+    );
+
+    const totals = await service.aggregate({ search: 're26' });
+
+    expect(blockSizes).toEqual([10_000, 10_000, 1]);
+    expect(totals).toMatchObject({ count: 20_001, total_gross: '20001.00' });
   });
 });

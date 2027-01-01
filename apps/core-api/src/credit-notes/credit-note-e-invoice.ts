@@ -181,8 +181,11 @@ function withFrozenDeliveries(
     ...creditedFlatDiscount(item),
   }));
   const credited = new Set(items.map((item) => item.delivery_id));
+  // AUT-4910: the delivery headings print the numbers, so the header does not repeat them.
+  const header = { ...snapshot };
+  delete header.customer_order_number;
   return {
-    ...snapshot,
+    ...header,
     items,
     deliveries: original.deliveries.filter(({ id }) => credited.has(id)),
   };

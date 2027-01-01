@@ -3,7 +3,14 @@ import { isPermissionId, type PermissionId } from './permission-catalogue.js';
 import { legacyAccess } from './permission-resolver.js';
 import { acquireTenantAuthorizationLock } from './authorization-lock.js';
 
-export type SystemRoleKey = 'ADMIN' | 'TECH' | 'SALES';
+export const SYSTEM_ROLE_KEYS = [
+  'ADMIN',
+  'TECH',
+  'SALES',
+  'ACCOUNTING',
+] as const;
+
+export type SystemRoleKey = (typeof SYSTEM_ROLE_KEYS)[number];
 
 export type SystemRoleDefinition = {
   key: SystemRoleKey;
@@ -54,6 +61,13 @@ export function systemRoleDefinitions(): readonly SystemRoleDefinition[] {
       nameEn: 'Sales',
       uiProfile: 'STANDARD',
       permissions: permissionsOf('SALES'),
+    },
+    {
+      key: 'ACCOUNTING',
+      nameDe: 'Buchhaltung',
+      nameEn: 'Accounting',
+      uiProfile: 'STANDARD',
+      permissions: permissionsOf('ACCOUNTING'),
     },
   ];
 }

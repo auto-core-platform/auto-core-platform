@@ -143,6 +143,35 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
     });
   });
 
+  it('removes only the service adviser the intake filled in (AUT-4906)', async () => {
+    const { db, services } = build({
+      intake_snapshot: { ...SNAPSHOT, filledServiceAdvisorId: 'emp-1' },
+    });
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    // A person chosen later does not match the where and stays.
+    expect(db.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: {
+        id: 'wo-1',
+        tenant_id: 't-1',
+        site_id: 's-1',
+        service_advisor_id: 'emp-1',
+      },
+      data: { service_advisor_id: null },
+    });
+  });
+
+  it('leaves the service adviser alone when the intake filled none', async () => {
+    const { db, services } = build();
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(
+      JSON.stringify(db.workshopOrder.updateMany.mock.calls),
+    ).not.toContain('service_advisor_id');
+  });
+
   it('takes a new time and keeps the old one for the customer notice', async () => {
     const { db, services } = build();
 

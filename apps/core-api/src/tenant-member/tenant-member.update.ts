@@ -53,7 +53,7 @@ export function buildMembershipUpdateData(
 }
 
 export function isSecuritySensitiveChange(
-  currentRole: TenantMemberRole,
+  currentRole: TenantMemberRole | null,
   dto: UpdateTenantMemberDto,
 ): boolean {
   return (

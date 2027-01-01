@@ -35,12 +35,16 @@ function WholeInvoiceDiscount() {
 
 /** The lines of the draft; what they add up to goes to the bar of the page while typing. */
 export function InvoiceDraftLines() {
+  const { t } = useTranslation('sales')
   const { invoice, editor, readOnly, onRemoveLine, onOpenPartSearch } = useInvoiceDraft()
   useReportTotals(useInvoiceDraftTotals(invoice, editor))
   const isMargin = invoice.tax_mode === 'MARGIN_SCHEME'
   return (
     <InvoiceLineItemsTable
       items={editor.items}
+      linkedLines={editor.linkedLines}
+      // A workshop draft is changed in the workshop, so only a sales draft says where.
+      linkedHint={readOnly || invoice.workshop_order_id ? undefined : t('invoiceEditor.lineItemsTable.linkedHint')}
       allowedTaxRates={editor.allowedTaxRates}
       globalDiscount={editor.globalDiscount}
       onUpdateItem={editor.updateItem}

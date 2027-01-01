@@ -170,7 +170,8 @@
     "DISPOSAL_REVERTED": "Wieder aufgenommen",
     "QUOTE": "Angebot",
     "QUOTE_EXPIRED": "Abgelaufen",
-    "QUOTE_REJECTED": "Abgelehnt"
+    "QUOTE_REJECTED": "Abgelehnt",
+    "PARTIALLY_APPROVED": "Teilweise genehmigt"
   },
   "tyreSetStatus": {
     "NEW": "Nicht eingelagert"
@@ -919,6 +920,7 @@
       "bill_to_customer_id": "Rechnungsempfänger",
       "staging_location_id": "Bereitstellungsplatz",
       "mechanic_id": "Mechaniker",
+      "service_advisor_id": "Serviceberater",
       "bay_id": "Bühne",
       "online_booking_request_id": "Online-Terminanfrage",
       "odometer": "Kilometerstand",

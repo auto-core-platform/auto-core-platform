@@ -10,9 +10,13 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { formatCurrency, formatDateTime } from '@/lib/format'
 import { NO_MECHANIC_FILTER_VALUE } from '@/api/workshop-order-filters'
+import { ResponsibleEmployeeText } from '@/components/employees/ResponsibleEmployeePicker'
 import { isWorkshopOrderOverdue, isWorkshopPickupOverdue } from './workshop-order-list-fields'
 import { WorkshopOrderBlockerCell } from './WorkshopOrderBlockerCell'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
+import type { ServiceAdvisorOption } from './use-service-advisor-options'
+
+const NO_ADVISOR_OPTIONS: ServiceAdvisorOption[] = []
 
 /** The order number with its key tag (AUT-4041), marked while the order has an open safety defect (AUT-3197). */
 function OrderNumberCell({ row, t }: { row: WorkshopOrderListRow; t: TFunction<'workshop'> }) {
@@ -51,6 +55,7 @@ export function useWorkshopOrderListColumns(
   t: TFunction<'workshop'>,
   tCommon: TFunction<'common'>,
   mechanicNameById: ReadonlyMap<string, string> | null,
+  advisorOptions: ServiceAdvisorOption[] = NO_ADVISOR_OPTIONS,
 ): ColumnDef<WorkshopOrderListRow>[] {
   const estimateText = useEstimateStateText()
   const isMobile = useIsMobile()
@@ -142,6 +147,25 @@ export function useWorkshopOrderListColumns(
           ]
         : []),
       {
+        // AUT-4906: the filter is there for everybody; the column is switched on by those who need it.
+        id: 'serviceAdvisorId',
+        accessorFn: (row) => row.serviceAdvisorName ?? '',
+        meta: {
+          defaultHidden: true,
+          mobile: 'additional',
+          label: t('serviceAdvisor.label'),
+          filter: { type: 'faceted', title: t('serviceAdvisor.label'), options: advisorOptions },
+        },
+        header: ({ column }) => <DataTableColumnHeader column={column} title={t('serviceAdvisor.label')} compact="wide" />,
+        enableSorting: false,
+        cell: ({ row: { original } }) => (
+          <ResponsibleEmployeeText
+            person={{ id: original.serviceAdvisorId, name: original.serviceAdvisorName, active: original.serviceAdvisorActive }}
+            emptyText="–"
+          />
+        ),
+      },
+      {
         accessorKey: 'customer',
         meta: { mobile: 'title', label: t('orders.list.columns.customer') },
         header: ({ column }) => (
@@ -228,6 +252,6 @@ export function useWorkshopOrderListColumns(
           isDataTablePendingRow(row.original) || row.original.total == null ? '–' : formatCurrency(row.original.total),
       },
     ],
-    [t, tCommon, estimateText, mechanicNameById, isMobile],
+    [t, tCommon, estimateText, mechanicNameById, advisorOptions, isMobile],
   )
 }

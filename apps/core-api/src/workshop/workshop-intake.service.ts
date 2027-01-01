@@ -32,6 +32,7 @@ import { ImportEntityType, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { resolveOwnPersonFilter } from '../employee/responsible-employee.js';
 import {
   attachLegacyIds,
   type LegacyId,
@@ -228,12 +229,18 @@ export class WorkshopIntakeService {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();
     const siteId = await services.siteContext.getSiteId();
-    return executeFindAllWorkshopOrders(
-      services.prisma,
-      tenantId,
-      siteId,
-      params,
-    );
+    const serviceAdvisorIds =
+      params.serviceAdvisorIds &&
+      (await resolveOwnPersonFilter(
+        services.prisma,
+        services.tenantContext.getAuthenticatedUser(),
+        tenantId,
+        params.serviceAdvisorIds,
+      ));
+    return executeFindAllWorkshopOrders(services.prisma, tenantId, siteId, {
+      ...params,
+      serviceAdvisorIds,
+    });
   }
 
   /** AUT-2051: pick-eligible orders only, filtered, sorted and paged in the database. */

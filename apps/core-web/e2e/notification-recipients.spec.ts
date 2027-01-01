@@ -110,18 +110,19 @@ test.describe('Notification recipients (AUT-2213)', () => {
     await testInfo.attach('notification-recipients-accounting-de', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
-  test('parts clerk: the waiting-customer event is locked, at phone width', async ({ page }, testInfo) => {
+  test('mechanic: the order events are open and the cancelled transfer is locked, at phone width', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await mockPush(page, ['WORKSHOP_PART_REQUESTED', 'CUSTOMER_ESTIMATE_DECIDED', 'WORKSHOP_PARTS_READY', 'WORKSHOP_FINDING_DECIDED']);
+    // AUT-4906: anyone can be the service advisor of an order, so every function can switch these on.
+    await mockPush(page, [...EVENTS, 'STOCK_TRANSFER_RECEIVED']);
     await new AutoCorePage(page, '').navigate('/settings/notifications');
 
     const t = deSettings.notifications;
-    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_PART_REQUESTED.label) })).toBeEnabled();
-    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.WORKSHOP_TASK_WAITING_CUSTOMER.label) })).toBeEnabled();
+    await expect(page.getByRole('checkbox', { name: new RegExp(t.events.STOCK_TRANSFER_CANCELLED.label) })).toBeDisabled();
     await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await expectNoOverflow(page);
     await expectTapTargets(page);
-    await testInfo.attach('notification-recipients-parts-clerk-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('notification-recipients-mechanic-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
   test('english copy names the recipients and the reason', async ({ page }, testInfo) => {
@@ -131,7 +132,7 @@ test.describe('Notification recipients (AUT-2213)', () => {
 
     const t = enSettings.notifications;
     await expect(page.getByText(t.events.notRecipient).first()).toBeVisible();
-    await expect(page.getByText('To: Service advisors and parts clerks at the order site')).toBeVisible();
+    await expect(page.getByText('To: Parts clerks and service advisor of the order, otherwise all service advisors at the order site')).toBeVisible();
     await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await testInfo.attach('notification-recipients-accounting-en', { body: await page.screenshot(), contentType: 'image/png' });
   });

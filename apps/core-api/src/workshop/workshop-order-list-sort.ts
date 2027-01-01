@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { parsePersonFilter } from '../employee/responsible-employee.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { BLOCKER_SORT_FIELD } from './workshop-order-blocker-sort.js';
 
@@ -103,25 +104,16 @@ export async function findEmptyLastPage<T extends Prisma.WorkshopOrderInclude>(
   return [...filled, ...empty];
 }
 
-/** Marks "orders without a mechanic" in `mechanicIds`. */
-const NO_MECHANIC = 'none';
-
-const MECHANIC_VALUE =
-  '(none|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})';
-
-export const MECHANIC_IDS_PATTERN = new RegExp(
-  `^${MECHANIC_VALUE}(,${MECHANIC_VALUE})*$`,
-);
-
-/** The "Mechaniker" filter on the order's mechanic; `none` keeps the orders without one. */
-export function buildMechanicWhere(
-  mechanicIds: string,
+/** A person filter on one of the order's employee columns; `none` keeps the orders without one. */
+export function buildPersonWhere(
+  column: 'mechanic_id' | 'service_advisor_id',
+  value: string,
 ): Prisma.WorkshopOrderWhereInput {
-  const values = mechanicIds.split(',');
-  const ids = values.filter((value) => value !== NO_MECHANIC);
+  const { ids, none } = parsePersonFilter(value);
   const conditions: Prisma.WorkshopOrderWhereInput[] = [
-    ...(ids.length > 0 ? [{ mechanic_id: { in: ids } }] : []),
-    ...(ids.length < values.length ? [{ mechanic_id: null }] : []),
+    ...(ids.length > 0 ? [{ [column]: { in: ids } }] : []),
+    ...(none ? [{ [column]: null }] : []),
   ];
-  return { OR: conditions };
+  // "Mine" of a user without an employee: nothing, never everything.
+  return conditions.length > 0 ? { OR: conditions } : { id: { in: [] } };
 }

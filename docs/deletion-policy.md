@@ -135,7 +135,8 @@ This document defines when deletion is allowed in Auto Core Platform.
 | PublicRateLimitCounter | Ephemeral | Fixed-window abuse counters for public endpoints. Rows expire by `expires_at`; daily cleanup deletes expired windows. |
 | WorkshopTask | Conditional | Allow only when parent `WorkshopOrder` is not `INVOICED`, no non-draft invoice exists on the order (a draft does not block; it counts as stale afterwards), no `LaborEntry` records exist for the task, and **no child line has a `PartsReservation` or inventory activity**. |
 | WorkshopTaskLineItem | Soft-cancel after operational history | Hard delete forbidden once any `PartsReservation` or `InventoryTransaction` exists. Consumed > 0: leftover-release shrinks `quantity` to consumed, status `CONSUMED` (still billable). Consumed = 0: status `CANCELLED`. Keep the row so reservations retain `workshop_task_line_item_id`. `replaceTaskLineItems` must not `deleteMany` operational lines. A line referenced by a `WarrantyClaimLine` cannot be hard-deleted either: the database foreign key (`RESTRICT`) refuses the delete, so the line replacement and the task delete fail with 422 and the generic related-record message. While the claim is `DRAFT`, remove the line from the claim first; once a claim has left `DRAFT` its lines stay on the order for the audit trail. |
-| WarrantyClaim | No (close instead) | Retained for the audit trail and the OEM reference; no delete API. Status runs `DRAFT` → `SUBMITTED_EXTERNALLY` → `APPROVED` or `REJECTED` → `CLOSED`. `CLOSED` can be reached from every status, and it is terminal. Type, complaint, cause/correction, lines and claimed amount are editable only in `DRAFT`; external reference and decision fields stay editable until `CLOSED`. Every change is written to the audit log. |
+| WarrantyClaim | No (close instead) | Retained for the audit trail and the OEM reference. Only a `DRAFT` claim can be deleted (AUT-4228), with its documents. Status runs `DRAFT` → `SUBMITTED_EXTERNALLY` → `APPROVED` or `REJECTED` → `CLOSED`. `CLOSED` can be reached from every status, and it is terminal. Type, complaint, cause/correction, lines and claimed amount are editable only in `DRAFT`; external reference and decision fields stay editable until `CLOSED`. Every change is written to the audit log. |
+| WarrantyClaimDocument | Conditional (AUT-4232) | Files of a claim, each its own copy of the file. Can be added and removed until the claim is `CLOSED`; a file that was there when the claim was submitted cannot be removed. Deleting a draft claim removes its rows and stored objects; tenant and vehicle media purges cover the objects. |
 | WarrantyClaimLine | Owned by claim | Added and removed only while its claim is `DRAFT`; cascades with the claim, never deleted after submission. Each line snapshots the order line (type, item number, description, quantity, unit price, net amount) when it is attached; lines that stay on the claim keep their snapshot. References `WorkshopTaskLineItem` with `RESTRICT`. A line may belong to one claim that is not `CLOSED` at a time. Cancelled part lines cannot be attached or submitted. |
 | InspectionTemplate | Conditional | Cannot delete if any `WorkshopInspection` references it; deactivate or supersede it instead. |
 | InspectionTemplateItem | Conditional | Cannot delete if any `WorkshopInspectionItem` references it; change future template versions instead. |
@@ -302,17 +303,17 @@ These rules are defined by [ADR-0039](internal/01-ADR/2026-11-09-server-side-sav
 | `saved_views` | Tenant purge | Cascade delete all rows with the tenant. |
 | `saved_view_imports` | No | One marker per `(tenant_id, user_id)`; retained across membership removal so rejoin cannot re-import. Removed only on tenant purge (cascade). |
 
-## ADR-0034 — Custom tenant roles (proposed)
+## ADR-0034 — Custom tenant roles
 
-These rules are proposed by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). This documentation change creates no tables or endpoints; the rules become enforced requirements with the corresponding implementation.
+These rules are defined by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). The tables hold the authorization data (ADR-0034 phase 3), the management endpoints do not exist yet; the rules become enforced requirements with the corresponding implementation.
 
-| Entity | Delete | Proposed rule |
+| Entity | Delete | Rule |
 |---|---|---|
 | `TenantRole` | Archive only | Set `is_active = false` under a version check. Block while assignments exist; protected system roles cannot be archived. Retain the row for audit/proposal history. No ordinary hard-delete endpoint. |
 | `TenantMemberRoleAssignment` | Authorized revocation | Remove only through the versioned member-assignment operation, with current management authorization and immutable before/after audit. No independent delete endpoint. Archived roles cannot be assigned. |
 | `TenantMember` owner protection | Extends existing rule | Disable/delete and ownership transfer must preserve at least one active, non-demo owner with protected administration rights. Serialize concurrent authorization changes with the shared per-tenant `pg_advisory_xact_lock` on the same transaction connection, released automatically on commit/rollback; do not lock the tenant row for authorization serialization. Role edits cannot remove the OWNER flag. |
 
-Pending role proposals become non-applicable when their expected role or member authorization versions change. Archive/revocation must not delete retained audit or proposal evidence. Tenant purge follows the existing authorized purge and retention rules; this proposal grants no exception.
+Pending role proposals become non-applicable when their expected role or member authorization versions change. Archive/revocation must not delete retained audit or proposal evidence. Tenant purge follows the existing authorized purge and retention rules; this ADR grants no exception.
 
 ## UI Contract
 

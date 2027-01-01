@@ -29,6 +29,7 @@ export type WorkshopOrderCursorQuery = {
   pickupBefore?: string;
   estimateStates?: string;
   mechanicIds?: string;
+  serviceAdvisorIds?: string;
   waitingTasks?: string;
   includeDue?: string;
   readyForPickup?: string;
@@ -74,24 +75,29 @@ export function resolveWorkshopOrderCursorLimit(limit?: string): number {
 }
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
+const FILTER_CONTEXT_KEYS = [
+  'search',
+  'customerId',
+  'vehicleId',
+  'statuses',
+  'scheduledFrom',
+  'scheduledBefore',
+  'workshopDay',
+  'pickupFrom',
+  'pickupBefore',
+  'estimateStates',
+  'mechanicIds',
+  'serviceAdvisorIds',
+  'waitingTasks',
+  'includeDue',
+  'readyForPickup',
+  'matchExactNumber',
+] as const satisfies readonly (keyof WorkshopOrderCursorQuery)[];
+
 export function workshopOrderListFilterContext(
   query: WorkshopOrderCursorQuery,
 ) {
-  return {
-    search: query.search ?? '',
-    customerId: query.customerId ?? '',
-    vehicleId: query.vehicleId ?? '',
-    statuses: query.statuses ?? '',
-    scheduledFrom: query.scheduledFrom ?? '',
-    scheduledBefore: query.scheduledBefore ?? '',
-    workshopDay: query.workshopDay ?? '',
-    pickupFrom: query.pickupFrom ?? '',
-    pickupBefore: query.pickupBefore ?? '',
-    estimateStates: query.estimateStates ?? '',
-    mechanicIds: query.mechanicIds ?? '',
-    waitingTasks: query.waitingTasks ?? '',
-    includeDue: query.includeDue ?? '',
-    readyForPickup: query.readyForPickup ?? '',
-    matchExactNumber: query.matchExactNumber ?? '',
-  };
+  return Object.fromEntries(
+    FILTER_CONTEXT_KEYS.map((key) => [key, query[key] ?? '']),
+  );
 }

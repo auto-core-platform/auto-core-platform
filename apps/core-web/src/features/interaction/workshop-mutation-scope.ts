@@ -4,6 +4,7 @@ export const WORKSHOP_MUTATION_SOURCE_FILES = [
   'apps/core-web/src/api/workshop/board.ts',
   'apps/core-web/src/api/workshop/car-away.ts',
   'apps/core-web/src/api/workshop/checklist.ts',
+  'apps/core-web/src/api/workshop/credit-limit.ts',
   'apps/core-web/src/api/workshop/documents.ts',
   'apps/core-web/src/api/workshop/fee-costs.ts',
   'apps/core-web/src/api/workshop/keys.ts',

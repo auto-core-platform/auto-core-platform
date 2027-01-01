@@ -1,12 +1,14 @@
 import { TenantMemberRole } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
 import { assertNoLineMissingOnIssuedInvoices } from '../src/workshop/workshop-billed-lines.js';
 import {
   setupAccountingInvoiceSuite,
   type AccountingInvoiceSuite,
 } from './helpers/accounting-invoice-suite.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { createTestAuthToken, createTestTenant } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(120000);
@@ -31,7 +33,7 @@ describe.each([
 ] as const)('Core charge lines (%s, e2e, AUT-644)', (country, rate) => {
   let suite: AccountingInvoiceSuite;
   let techToken: string;
-  let foreign: AccountingInvoiceSuite;
+  let foreignToken: string;
   let orderId: string;
   let taskId: string;
   let partLine: Line;
@@ -54,7 +56,11 @@ describe.each([
 
   beforeAll(async () => {
     suite = await setupAccountingInvoiceSuite(`aut644-${country}`, country);
-    foreign = await setupAccountingInvoiceSuite(`aut644-x-${country}`, country);
+    // A second tenant in the same app: another app for it brought the process to its memory limit (AUT-4947).
+    foreignToken = createTestAuthToken(
+      suite.app.get(AuthService),
+      await createTestTenant(suite.prisma, `aut644-x-${country}`),
+    );
     const profile =
       await suite.tenantPrisma.legalEntityAccountingProfile.findFirstOrThrow({
         where: { tenant_id: suite.tenant.tenantId },
@@ -84,7 +90,6 @@ describe.each([
   });
 
   afterAll(async () => {
-    await teardownTestApp(foreign.app);
     await teardownTestApp(suite.app);
   });
 
@@ -218,9 +223,9 @@ describe.each([
   it('WHEN another tenant or a technician edits core lines THEN it is refused', async () => {
     const path = `${taskPath()}/line-items/${partLine.id}/core-lines`;
 
-    await request(foreign.app.getHttpServer())
+    await server()
       .post(path)
-      .set({ Authorization: `Bearer ${foreign.authToken}` })
+      .set({ Authorization: `Bearer ${foreignToken}` })
       .send({ kind: 'CORE_CHARGE' })
       .expect(404);
     await server()
@@ -234,9 +239,9 @@ describe.each([
       .set({ Authorization: `Bearer ${techToken}` })
       .send({ coreValueNet: 80 })
       .expect(403);
-    await request(foreign.app.getHttpServer())
+    await server()
       .patch(valuePath)
-      .set({ Authorization: `Bearer ${foreign.authToken}` })
+      .set({ Authorization: `Bearer ${foreignToken}` })
       .send({ coreValueNet: 80 })
       .expect(404);
   });

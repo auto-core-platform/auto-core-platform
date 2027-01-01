@@ -19472,6 +19472,15 @@
             }
           },
           {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids, `none` or `me`. Narrows the unassigned orders and fills serviceAdvisorOrderIds; bookings stay complete.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "to",
             "required": true,
             "in": "query",
@@ -20223,6 +20232,15 @@
             }
           },
           {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortDirection",
             "required": false,
             "in": "query",
@@ -20484,6 +20502,15 @@
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user.",
             "schema": {
               "type": "string"
             }
@@ -20877,7 +20904,7 @@
             }
           }
         },
-        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, problem and handover",
+        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, service advisor, problem and handover",
         "tags": [
           "Workshop"
         ]
@@ -21316,6 +21343,110 @@
           }
         },
         "summary": "Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/credit-limit": {
+      "get": {
+        "operationId": "WorkshopCreditLimitController_check",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCreditLimitCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payers this order takes above their credit limit",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/credit-limit/confirm": {
+      "post": {
+        "operationId": "WorkshopCreditLimitController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWorkshopCreditLimitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCreditLimitCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Go on above the credit limit, with a logged reason",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/service-advisor/bulk": {
+      "post": {
+        "operationId": "WorkshopOrderServiceAdvisorController_assign",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkServiceAdvisorDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkServiceAdvisorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Give several workshop orders to another service advisor",
         "tags": [
           "Workshop"
         ]
@@ -33259,6 +33390,278 @@
                 }
               }
             }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_list",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WarrantyClaimDocumentController_upload",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/photos": {
+      "post": {
+        "operationId": "WarrantyClaimDocumentController_attachPhoto",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachWarrantyClaimPhotoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/archive": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_downloadArchive",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All files of the claim as one ZIP",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_content",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}": {
+      "delete": {
+        "operationId": "WarrantyClaimDocumentController_remove",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
           }
         },
         "tags": [
@@ -57914,6 +58317,7 @@
             "type": "string"
           },
           "role": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -57981,6 +58385,7 @@
             "$ref": "#/components/schemas/AuthSessionTenantDto"
           },
           "activeRole": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -66805,6 +67210,9 @@
           "freight_in_inventory_cost": {
             "type": "boolean"
           },
+          "print_service_advisor": {
+            "type": "boolean"
+          },
           "shop_supplies_enabled": {
             "type": "boolean"
           },
@@ -66863,6 +67271,7 @@
           "payment_terms_days",
           "at_core_value_taxation",
           "freight_in_inventory_cost",
+          "print_service_advisor",
           "shop_supplies_enabled",
           "shop_supplies_base",
           "seller_readiness",
@@ -67619,6 +68028,10 @@
           "freightInInventoryCost": {
             "type": "boolean",
             "description": "Freight and packaging billed with goods are part of their stock value. Default on."
+          },
+          "printServiceAdvisor": {
+            "type": "boolean",
+            "description": "Print the service advisor of the order on the job card and as contact on new estimates. Default off."
           },
           "shopSuppliesEnabled": {
             "type": "boolean",
@@ -69698,6 +70111,11 @@
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id."
+          },
           "catalogItemId": {
             "type": "string",
             "format": "uuid"
@@ -71079,6 +71497,15 @@
                 "$ref": "#/components/schemas/InvoiceOrderingCustomerDto"
               }
             ]
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number (detail only)."
+          },
+          "order_number_applies": {
+            "type": "boolean",
+            "description": "AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only)."
           }
         },
         "required": [
@@ -71157,6 +71584,10 @@
           "order_number": {
             "type": "string",
             "example": "SO-2026-1001"
+          },
+          "customer_order_number": {
+            "type": "string",
+            "description": "AUT-4910: the customer's order number of that order."
           },
           "ordering_customer": {
             "description": "Set when it is not the invoice recipient.",
@@ -71360,6 +71791,18 @@
           "taken_over"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71373,6 +71816,24 @@
           "workshop_task_line_item_id": {
             "type": "string",
             "nullable": true
+          },
+          "line_kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line this core charge, deposit or old-part VAT belongs to."
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taxable value of the old part; only its VAT is added."
           },
           "sku": {
             "type": "string",
@@ -71877,6 +72338,11 @@
           "confirmUnusualDates": {
             "type": "boolean",
             "description": "Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         }
       },
@@ -83494,6 +83960,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           }
         },
         "required": [
@@ -83525,6 +84005,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
           },
           "notes": {
             "type": "string"
@@ -83656,6 +84142,40 @@
           "reserved_quantity": {
             "type": "string",
             "description": "AUT-3363: held on a bin for this line, not yet set aside"
+          },
+          "line_kind": {
+            "nullable": true,
+            "description": "AUT-4908: exchange part, core charge or battery deposit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back."
+          },
+          "starter_battery": {
+            "type": "boolean",
+            "description": "AUT-4908: the part is a starter battery."
+          },
+          "core_charge_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_charge_removed": {
+            "type": "boolean"
+          },
+          "deposit_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "returned_core_quantity": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: old batteries returned; null = not answered."
           }
         },
         "required": [
@@ -83950,9 +84470,22 @@
             "type": "string",
             "example": "100.00"
           },
+          "core_line_country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "description": "AUT-4908: country of the legal entity, set when the order has a starter battery."
+          },
           "notes": {
             "type": "string",
             "nullable": true
+          },
+          "payer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number."
           },
           "cancel_reason": {
             "type": "string",
@@ -84162,6 +84695,20 @@
               }
             ]
           },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -84197,6 +84744,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays."
+          },
+          "payerOrderNumber": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "AUT-4910: the customer's order number. It can be changed until the invoice is issued."
           },
           "notes": {
             "type": "string"
@@ -86934,6 +87487,14 @@
           "unassignedTotal": {
             "type": "number",
             "description": "Number of all matching unassigned orders (not limited)."
+          },
+          "serviceAdvisorOrderIds": {
+            "description": "Orders of `bookings` that match serviceAdvisorIds (AUT-4906); absent without that filter.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -89852,6 +90413,11 @@
             "type": "string",
             "description": "Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
             "nullable": true
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         },
         "required": [
@@ -90174,6 +90740,11 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         },
         "required": [
@@ -90475,18 +91046,6 @@
           "make",
           "model",
           "year"
-        ]
-      },
-      "InvoiceLineKind": {
-        "type": "string",
-        "enum": [
-          "STANDARD",
-          "PART_EXCHANGE",
-          "CORE_CHARGE",
-          "CORE_REFUND",
-          "BATTERY_DEPOSIT",
-          "ALTTEIL_VAT",
-          "CORE_VALUE_AT"
         ]
       },
       "WorkshopTaskLineItemResponseDto": {
@@ -91439,6 +91998,20 @@
             "nullable": true,
             "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
+          "service_advisor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "service_advisor_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Service advisor name (AUT-4906), null without one; absent when it was not loaded (create answer)."
+          },
+          "service_advisor_active": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "False once the service advisor has left; same presence as service_advisor_name."
+          },
           "pick_stage": {
             "type": "string",
             "enum": [
@@ -92229,6 +92802,7 @@
               "appointmentEnd",
               "pickupTime",
               "mechanic",
+              "serviceAdvisor",
               "reportedIssue",
               "handover"
             ]
@@ -92236,7 +92810,7 @@
           "before": {
             "type": "string",
             "nullable": true,
-            "description": "Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists."
+            "description": "Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists."
           },
           "after": {
             "type": "string",
@@ -92429,6 +93003,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "serviceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4906: service advisor, an active employee; null clears."
+          },
           "scheduledStartAt": {
             "type": "string"
           },
@@ -92532,6 +93112,16 @@
           "expectedPickupPromisedAt": {
             "type": "string",
             "nullable": true
+          },
+          "expectedServiceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },
@@ -93213,6 +93803,152 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "WorkshopCreditExcessDto": {
+        "type": "object",
+        "properties": {
+          "payerId": {
+            "type": "string"
+          },
+          "payerName": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "string",
+            "description": "Gross, EUR"
+          },
+          "used": {
+            "type": "string",
+            "description": "Gross, EUR, without this order"
+          },
+          "documentAmount": {
+            "type": "string",
+            "description": "Gross, EUR, this order"
+          }
+        },
+        "required": [
+          "payerId",
+          "payerName",
+          "limit",
+          "used",
+          "documentAmount"
+        ]
+      },
+      "WorkshopCreditLimitCheckDto": {
+        "type": "object",
+        "properties": {
+          "payers": {
+            "description": "Payers above their limit whom nobody confirmed yet",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCreditExcessDto"
+            }
+          }
+        },
+        "required": [
+          "payers"
+        ]
+      },
+      "ConfirmWorkshopCreditLimitDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "BulkServiceAdvisorOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedServiceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Service advisor the caller saw; null when it saw none."
+          }
+        },
+        "required": [
+          "id",
+          "expectedServiceAdvisorId"
+        ]
+      },
+      "BulkServiceAdvisorDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Orders of the active site, each id once",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkServiceAdvisorOrderDto"
+            }
+          },
+          "serviceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new service advisor, an active employee"
+          }
+        },
+        "required": [
+          "orders",
+          "serviceAdvisorId"
+        ]
+      },
+      "BulkServiceAdvisorFailureDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "null when the order is not at this site"
+          },
+          "code": {
+            "type": "string",
+            "description": "WORKSHOP_ORDER_NOT_FOUND, WORKSHOP_ORDER_FIELD_STALE, WORKSHOP_ORDER_ALREADY_INVOICED, WORKSHOP_ORDER_CANCELLED or WORKSHOP_STOCK_PREP_COMPLETED"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "code"
+        ]
+      },
+      "BulkServiceAdvisorResponseDto": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number",
+            "description": "Orders that already had this advisor"
+          },
+          "failed": {
+            "description": "Orders that were left as they are; the others are changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkServiceAdvisorFailureDto"
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged",
+          "failed"
         ]
       },
       "WorkshopDeductionAccountDto": {
@@ -94504,6 +95240,11 @@
           "endOpenLabor": {
             "type": "boolean",
             "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },
@@ -107614,6 +108355,11 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },
@@ -107975,6 +108721,16 @@
             "nullable": true,
             "description": "EUR, net"
           },
+          "differenceBearer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "Who bears the part the manufacturer does not pay"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -108051,6 +108807,7 @@
           "causingPartLineItemId",
           "mainLabourLineItemId",
           "approvedAmountNet",
+          "differenceBearer",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -108184,6 +108941,16 @@
             "nullable": true,
             "description": "Amount the manufacturer approved, EUR net."
           },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -108212,6 +108979,76 @@
             "maxLength": 2000
           }
         }
+      },
+      "WarrantyClaimDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceMediaId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The order photo this file was copied from."
+          },
+          "removable": {
+            "type": "boolean",
+            "description": "False for files sent with the submission and on a closed claim."
+          }
+        },
+        "required": [
+          "id",
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "uploadedAt",
+          "uploadedBy",
+          "sourceMediaId",
+          "removable"
+        ]
+      },
+      "WarrantyClaimDocumentListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AttachWarrantyClaimPhotoDto": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "description": "A photo of the claim’s workshop order."
+          }
+        },
+        "required": [
+          "mediaId"
+        ]
       },
       "WarrantyApprovalLineResponseDto": {
         "type": "object",
@@ -108956,6 +109793,7 @@
               "AMBIGUOUS",
               "NOT_OPEN",
               "BAD_AMOUNT",
+              "AMOUNT_NOT_POSSIBLE",
               "CONFLICTING_ROWS"
             ]
           }
@@ -135347,6 +136185,10 @@
             ],
             "nullable": true
           },
+          "orderNumberMissing": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then."
+          },
           "invoice": {
             "nullable": true,
             "type": "object",
@@ -135366,6 +136208,7 @@
           "paymentWay",
           "registers",
           "blocker",
+          "orderNumberMissing",
           "invoice"
         ]
       },
@@ -135590,6 +136433,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -135636,6 +136483,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "recipient",
           "site",
@@ -135764,6 +136612,11 @@
           "order_number": {
             "type": "string"
           },
+          "customer_order_number": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4910: the customer's order number of that order."
+          },
           "ordering_customer_name": {
             "type": "string",
             "nullable": true,
@@ -135791,6 +136644,7 @@
           "delivery_date",
           "sales_order_id",
           "order_number",
+          "customer_order_number",
           "ordering_customer_name",
           "picked_up_by",
           "net",
@@ -135835,6 +136689,10 @@
               "$ref": "#/components/schemas/CollectivePreviewBlockedCustomerDto"
             }
           },
+          "missing_order_number": {
+            "type": "boolean",
+            "description": "AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then."
+          },
           "problems": {
             "description": "Empty when the invoice can be issued.",
             "type": "array",
@@ -135859,6 +136717,7 @@
           "total_gross",
           "vat",
           "blocked_customers",
+          "missing_order_number",
           "problems",
           "deliveries"
         ]
@@ -135928,6 +136787,11 @@
           "fingerprint": {
             "type": "string",
             "description": "Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE."
+          },
+          "payerReferenceOverrideReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4910: owner and admin issue without the customer's order number, with this reason."
           }
         },
         "required": [

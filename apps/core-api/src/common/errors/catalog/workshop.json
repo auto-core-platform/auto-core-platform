@@ -722,6 +722,11 @@
     "de": "Die Abhol-E-Mail kann nur gesendet werden, wenn der Auftrag abgeschlossen ist.",
     "public": true
   },
+  "WORKSHOP_ORDER_NOT_FOUND": {
+    "en": "The workshop order was not found at this site.",
+    "de": "Der Werkstattauftrag wurde an diesem Standort nicht gefunden.",
+    "public": true
+  },
   "WORKSHOP_ORDER_NOT_INVOICED": {
     "en": "Only an invoiced order can be billed additionally.",
     "de": "Nachberechnen geht nur bei einem verrechneten Auftrag.",
@@ -764,6 +769,11 @@
   "WORKSHOP_ORDER_PARTY_STOCK_PREP": {
     "en": "A stock preparation order keeps its vehicle.",
     "de": "Beim Aufbereitungsauftrag bleibt das Fahrzeug.",
+    "public": true
+  },
+  "WORKSHOP_ORDER_SERVICE_ADVISOR_INVALID": {
+    "en": "Choose an active employee as service advisor.",
+    "de": "Bitte einen aktiven Mitarbeiter als Serviceberater wählen.",
     "public": true
   },
   "WORKSHOP_ORDER_VEHICLE_HAS_RECORDS": {

@@ -6,6 +6,7 @@ export const WORKSHOP_ORDER_HISTORY_FIELDS = [
   'appointmentEnd',
   'pickupTime',
   'mechanic',
+  'serviceAdvisor',
   'reportedIssue',
   'handover',
 ] as const;
@@ -21,7 +22,7 @@ export class WorkshopOrderHistoryChangeDto {
     type: String,
     nullable: true,
     description:
-      'Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists.',
+      'Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists.',
   })
   before!: string | null;
 

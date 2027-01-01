@@ -1,4 +1,5 @@
 import { Loader2 } from "lucide-react"
+import { useId, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from "@/components/ui/button"
@@ -11,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { DisabledReason, disabledReasonDescribedBy } from "@/components/ui/disabled-reason"
 import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
 import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 import { InvoiceNumberSettingsLink } from "./InvoiceNumberSettingsLink"
@@ -44,6 +46,9 @@ interface InvoiceFinalizeDialogProps {
   onOverrideEnabledChange?: (enabled: boolean) => void
   overrideReason?: string
   onOverrideReasonChange?: (reason: string) => void
+  /** What else the invoice lacks, and why it cannot be confirmed then (AUT-4910). */
+  notice?: ReactNode
+  blockedReason?: string | null
 }
 
 function isFinalizeConfirmBlocked(props: {
@@ -77,9 +82,12 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
     onOverrideEnabledChange,
     overrideReason = "",
     onOverrideReasonChange,
+    notice,
+    blockedReason = null,
   } = props
   const { t } = useTranslation(['sales', 'common'])
-  const confirmBlocked = isFinalizeConfirmBlocked(props)
+  const confirmBlocked = isFinalizeConfirmBlocked(props) || Boolean(blockedReason)
+  const reasonId = useId()
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -100,6 +108,7 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
               onOverrideReasonChange={(v) => onOverrideReasonChange?.(v)}
             />
           ) : null}
+          {notice}
           {unbilledLines ? <UnbilledQuantityNotice lines={unbilledLines} /> : null}
           <UnusualDatesNotice dates={unusualDates} />
           {errorMessage ? (
@@ -113,12 +122,14 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isFinalizing}>{t('common:actions.cancel')}</AlertDialogCancel>
+          <div className="flex flex-col gap-1 sm:items-end">
           <Button
             type="button"
             variant="destructive"
             className="max-sm:min-h-11"
             disabled={isFinalizing || confirmBlocked}
             aria-busy={isFinalizing}
+            aria-describedby={disabledReasonDescribedBy(reasonId, blockedReason)}
             onClick={onConfirm}
           >
             {isFinalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -129,6 +140,8 @@ export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
               <span className="sr-only">{t('sales:invoiceEditor.finalizeDialog.finalizing')}</span>
             ) : null}
           </Button>
+          <DisabledReason id={reasonId} reason={blockedReason} />
+          </div>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

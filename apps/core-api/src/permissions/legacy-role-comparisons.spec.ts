@@ -233,3 +233,189 @@ describe('backend legacy tenant role comparisons', () => {
     expect(violations).toEqual([]);
   });
 });
+
+/**
+ * AUT-869: the legacy `TenantMember.role` column is no source of authorization. No query may select or filter
+ * it: not on `tenantMember`, not through a `memberships` or `tenantMember` relation, not in a member select.
+ */
+const LEGACY_COLUMN_READERS: Readonly<Record<string, string>> = {
+  'auth/scope-epoch-access-writes.ts': 'returns the row it has just written',
+  'permissions/shadow-backfill.ts': 'maps the column to assignments once',
+  'permissions/shadow-reconciliation.ts': 'parity report',
+  'permissions/shadow-roles.ts': 'mirrors a writer input into assignments',
+  'platform-admin/platform-admin.service.ts': 'lists the stored role',
+  'prisma/ui-audit-seed/ui-audit-context.ts': 'seed tooling, no request path',
+  'site/site-membership.service.ts': 'shows the stored role in a response',
+};
+
+const MEMBER_RELATIONS = new Set(['memberships', 'tenantMember']);
+/** Keys below a member query that write, or that lead to another table with its own `role`. */
+const NOT_THE_MEMBER_ROW = new Set([
+  'create',
+  'data',
+  'employee',
+  'employees',
+  'platformAdmin',
+  'roleAssignments',
+  'update',
+  'user',
+]);
+
+function propertyName(node: ts.ObjectLiteralElementLike): string | null {
+  const name = node.name;
+  return name && (ts.isIdentifier(name) || ts.isStringLiteral(name))
+    ? name.text
+    : null;
+}
+
+function isMemberQuery(node: ts.Node): node is ts.CallExpression {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    ts.isPropertyAccessExpression(node.expression.expression) &&
+    node.expression.expression.name.text === 'tenantMember'
+  );
+}
+
+/** Lines that read `.role` from a variable holding a `tenantMember` query result of the same file. */
+function rowPropertyReads(tree: ts.SourceFile): ts.Node[] {
+  const rows = new Set<string>();
+  const reads: ts.Node[] = [];
+  visitTree(tree, (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.initializer &&
+      ts.isAwaitExpression(node.initializer) &&
+      isMemberQuery(node.initializer.expression)
+    ) {
+      rows.add(node.name.getText(tree));
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === 'role' &&
+      rows.has(node.expression.getText(tree))
+    ) {
+      reads.push(node);
+    }
+  });
+  return reads;
+}
+
+/**
+ * The roots of a member read: a `tenantMember` query, a member relation, or a member select constant, with the
+ * same-file constants they use as `select` or `include`. A syntax scan: a row handed to another function is
+ * not followed.
+ */
+function memberReadRoots(tree: ts.SourceFile): ts.Node[] {
+  const roots: ts.Node[] = [];
+  visitTree(tree, (node) => {
+    if (isMemberQuery(node)) {
+      roots.push(...node.arguments);
+    } else if (
+      ts.isPropertyAssignment(node) &&
+      MEMBER_RELATIONS.has(propertyName(node) ?? '') &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      roots.push(node.initializer);
+    } else if (
+      (ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) &&
+      /member(ship)?\w*select/i.test(node.name?.getText(tree) ?? '')
+    ) {
+      roots.push(node);
+    }
+  });
+  const constants = new Map<string, ts.Node>();
+  visitTree(tree, (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      constants.set(node.name.getText(tree), node.initializer);
+    }
+  });
+  const used = new Set<ts.Node>();
+  const follow = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      /^(select|include)$/.test(propertyName(node) ?? '') &&
+      ts.isIdentifier(node.initializer)
+    ) {
+      const constant = constants.get(node.initializer.text);
+      if (constant) used.add(constant);
+    }
+    node.forEachChild(follow);
+  };
+  roots.forEach(follow);
+  return [...roots, ...used];
+}
+
+function findLegacyColumnReads(source: string): number[] {
+  const tree = ts.createSourceFile(
+    'source.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const lines = new Set<number>();
+  const addLine = (node: ts.Node): void => {
+    lines.add(tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1);
+  };
+  const search = (node: ts.Node): void => {
+    if (
+      (ts.isPropertyAssignment(node) ||
+        ts.isShorthandPropertyAssignment(node)) &&
+      ts.isObjectLiteralExpression(node.parent)
+    ) {
+      const name = propertyName(node);
+      if (name && NOT_THE_MEMBER_ROW.has(name)) return;
+      if (name === 'role') addLine(node);
+    }
+    node.forEachChild(search);
+  };
+  memberReadRoots(tree).forEach(search);
+  rowPropertyReads(tree).forEach(addLine);
+  return [...lines].sort((a, b) => a - b);
+}
+
+describe('legacy role column (AUT-869)', () => {
+  it('flags selecting or filtering the column, and no write of it', () => {
+    expect(
+      findLegacyColumnReads(
+        [
+          'db.tenantMember.findFirst({ select: { role: true } });',
+          "tx.tenantMember.count({ where: { role: 'OWNER' } });",
+          'db.user.findFirst({ select: { memberships: { select: { role: true } } } });',
+          'db.siteMembership.findMany({ where: { tenantMember: { role } } });',
+          'const memberSelect = { id: true, role: true };',
+          'db.tenantMember.create({ data: { role } });',
+          'db.tenantMember.upsert({ where, update: {}, create: { role } });',
+          'db.tenantMember.findMany({ select: { user: { select: { employees: { where: { role: 1 } } } } } });',
+          'db.employee.findMany({ where: { role: 1 } });',
+          'const COLUMNS = { role: true }; db.tenantMember.findMany({ select: COLUMNS });',
+          'const row = await db.tenantMember.findFirst({ where }); row.role;',
+        ].join('\n'),
+      ),
+    ).toEqual([1, 2, 3, 4, 5, 10, 11]);
+  });
+
+  it('fails CI on a production read of the column outside the listed readers', () => {
+    const root = join(import.meta.dirname, '..');
+    const readers = sourceFiles(root).flatMap((file) =>
+      findLegacyColumnReads(readFileSync(file, 'utf8')).map((line) => ({
+        file: relative(root, file),
+        line,
+      })),
+    );
+
+    expect(
+      readers
+        .filter(({ file }) => !Object.hasOwn(LEGACY_COLUMN_READERS, file))
+        .map(
+          ({ file, line }) =>
+            `${file}:${line} — read roles from flags and assignments (member-roles.ts)`,
+        ),
+    ).toEqual([]);
+    // Drop an entry once its file no longer reads the column.
+    expect(
+      Object.keys(LEGACY_COLUMN_READERS).filter(
+        (file) => !readers.some((reader) => reader.file === file),
+      ),
+    ).toEqual([]);
+  });
+});

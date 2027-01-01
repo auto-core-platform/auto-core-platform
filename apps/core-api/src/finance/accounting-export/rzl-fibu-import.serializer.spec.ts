@@ -146,11 +146,14 @@ describe('rzl-fibu-import serializer', () => {
     expect(serialize([row()]).sha256).toBe(serialize([row()]).sha256);
   });
 
-  it('rejects characters outside Windows-1252 instead of replacing them', () => {
-    expect(() => serialize([row({ bookingText: 'Test 😀' })])).toThrow(
-      'cannot be written to a Windows-1252 import file',
-    );
-  });
+  it.each(['Test 😀', 'Test \uFFFD'])(
+    'rejects %s with a character outside Windows-1252 instead of replacing it',
+    (bookingText) => {
+      expect(() => serialize([row({ bookingText })])).toThrow(
+        'cannot be written to a Windows-1252 import file',
+      );
+    },
+  );
 
   it('rejects separators, quotes and formula-leading text', () => {
     expect(() => serialize([row({ bookingText: 'A;B' })])).toThrow(

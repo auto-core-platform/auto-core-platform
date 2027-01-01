@@ -417,7 +417,7 @@ describe('WorkshopCheckInService', () => {
     });
   });
 
-  it('completes without check-in photos when the user has no linked employee', async () => {
+  it('completes without check-in photos and without a service adviser when the user has no linked employee', async () => {
     mockPrisma.employee.findFirst.mockReset();
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: ORDER_ID,
@@ -481,7 +481,11 @@ describe('WorkshopCheckInService', () => {
     const result = await service.complete(ORDER_ID, completePayload(2));
 
     expect(result.status).toBe(WorkshopCheckInStatus.COMPLETED);
-    expect(mockPrisma.employee.findFirst).not.toHaveBeenCalled();
+    expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ service_advisor_id: null }),
+      }),
+    );
   });
 
   it('completes a draft atomically and leaves pdf_sha256 unset', async () => {
@@ -548,9 +552,26 @@ describe('WorkshopCheckInService', () => {
       });
     mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
     mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.employee.findFirst.mockResolvedValueOnce({ id: 'emp-1' });
 
     const result = await service.complete(ORDER_ID, completePayload(2));
 
+    // AUT-4906: the receiving service adviser fills an order without one.
+    expect(mockPrisma.employee.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ role: 'SERVICE_ADVISOR' }),
+      }),
+    );
+    expect(mockPrisma.workshopOrder.updateMany).toHaveBeenLastCalledWith({
+      where: {
+        id: ORDER_ID,
+        tenant_id: TENANT_ID,
+        site_id: SITE_ID,
+        service_advisor_id: null,
+      },
+      data: { service_advisor_id: 'emp-1' },
+    });
     expect(result.status).toBe(WorkshopCheckInStatus.COMPLETED);
     expect(result.revision).toBe(3);
     expect(result.content_sha256).toHaveLength(64);
@@ -651,9 +672,12 @@ describe('WorkshopCheckInService', () => {
       });
     mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
     mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 0 });
+    mockPrisma.employee.findFirst.mockResolvedValueOnce({ id: 'emp-1' });
 
     const result = await service.complete(ORDER_ID, completePayload(2));
 
+    // The winner filled the service adviser; the loser writes nothing.
+    expect(mockPrisma.workshopOrder.updateMany).not.toHaveBeenCalled();
     expect(result.status).toBe(WorkshopCheckInStatus.COMPLETED);
     expect(result.content_sha256).toBe('d'.repeat(64));
     expect(mockPrisma.workshopCheckIn.updateMany).toHaveBeenCalledTimes(1);

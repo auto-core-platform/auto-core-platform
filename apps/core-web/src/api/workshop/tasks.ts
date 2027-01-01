@@ -3,6 +3,7 @@ import { isWorkshopTaskStatusUpdateOptimisticEligible } from '@/features/interac
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
+import { withCreditLimitReason } from '@/features/workshop/credit-limit'
 import { fetchWithAuth } from '../client'
 import type { CostBearer, WorkshopLineItemType, WorkshopOrder, WorkshopTaskStatus } from '../types'
 import type { components } from '../generated/openapi'
@@ -94,28 +95,29 @@ export const useUpdateWorkshopTask = () => {
   const queryClient = useQueryClient()
   return useMutation({
     ...updateWorkshopTaskOptimistic,
-    mutationFn: async (variables: UpdateWorkshopTaskVariables) => {
-      const { orderId, taskId, ...body } = variables
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      })
-      if (!response.ok) {
-        // AUT-4382: a refused notes save means the page shows old notes; reload them.
-        if (response.status === 409 && variables.expectedMechanicNotes !== undefined) {
-          void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-          void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+    mutationFn: (variables: UpdateWorkshopTaskVariables) =>
+      withCreditLimitReason(async (credit) => {
+        const { orderId, taskId, ...body } = variables
+        const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/tasks/${taskId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...body, ...credit }),
+        })
+        if (!response.ok) {
+          // AUT-4382: a refused notes save means the page shows old notes; reload them.
+          if (response.status === 409 && variables.expectedMechanicNotes !== undefined) {
+            void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+            void queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+          }
+          // AUT-4067: the task is gone; show the order as it is now.
+          if (response.status === 404) void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
+          // AUT-4749: the task moved on since the prices were shown; show its current state.
+          if (response.status === 409 && variables.priceDecision) void reloadAfterPayerChange(queryClient, orderId)
+          throw await parseErrorResponse(response, 'Failed to update task')
         }
-        // AUT-4067: the task is gone; show the order as it is now.
-        if (response.status === 404) void queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
-        // AUT-4749: the task moved on since the prices were shown; show its current state.
-        if (response.status === 409 && variables.priceDecision) void reloadAfterPayerChange(queryClient, orderId)
-        throw await parseErrorResponse(response, 'Failed to update task')
-      }
-      const json = await response.json()
-      return normalizeOrder(json)
-    },
+        const json = await response.json()
+        return normalizeOrder(json)
+      }),
     onSuccess: (_order, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       // Finishing the last task finishes the order; the user may be back on the board before the save answers.

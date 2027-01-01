@@ -1,5 +1,4 @@
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
-import { TenantMemberRole } from '@prisma/client';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 
@@ -89,7 +88,7 @@ describe('LandingDemoAccessCleanupService', () => {
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ role: TenantMemberRole.DEMO }),
+        where: expect.objectContaining({ is_demo: true }),
       }),
     );
     expect($transaction).toHaveBeenCalledTimes(3);

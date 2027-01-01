@@ -50,17 +50,33 @@ type Scope = {
   payerId: string;
   /** The order the current step is about: it is shown as "this document", not as part of the used amount. */
   excludeSalesOrderId?: string;
+  excludeWorkshopOrderId?: string;
 };
+
+/** Every invoice but this order's down payments; a null order id must not drop the other down payments. */
+function notDownPaymentOf(workshopOrderId: string): Prisma.InvoiceWhereInput {
+  return {
+    OR: [
+      { down_payment: { is: null } },
+      { down_payment: { is: { workshop_order_id: null } } },
+      { down_payment: { is: { workshop_order_id: { not: workshopOrderId } } } },
+    ],
+  };
+}
 
 async function openInvoices(
   db: Prisma.TransactionClient,
-  { tenantId, payerId }: Scope,
+  { tenantId, payerId, excludeWorkshopOrderId }: Scope,
 ): Promise<Prisma.Decimal> {
   const invoices = await db.invoice.findMany({
     where: {
       tenant_id: tenantId,
       customer_id: payerId,
       status: { in: ISSUED_INVOICES },
+      // An unpaid down payment of the left-out order is part of that order's amount, not on top of it.
+      ...(excludeWorkshopOrderId
+        ? notDownPaymentOf(excludeWorkshopOrderId)
+        : {}),
     },
     select: invoiceBalanceSelect(tenantId),
   });
@@ -112,9 +128,22 @@ async function openSalesOrders(
   );
 }
 
+/** Gross of the order lines the payer of the order is billed for: no internal or warranty work (AUT-4907). */
+export function workshopCustomerGross(
+  tasks: Parameters<typeof collectEstimateSourceLines>[0],
+  pricing: EstimatePricing,
+): Prisma.Decimal {
+  const sources = collectEstimateSourceLines(tasks);
+  if (sources.length === 0) return new Prisma.Decimal(0);
+  return new Prisma.Decimal(
+    buildWorkshopEstimateTotals(buildWorkshopEstimateLines(sources, pricing))
+      .total_gross,
+  );
+}
+
 async function openWorkshopOrders(
   db: Prisma.TransactionClient,
-  { tenantId, payerId }: Scope,
+  { tenantId, payerId, excludeWorkshopOrderId }: Scope,
 ): Promise<Prisma.Decimal> {
   // site-scope-exempt: the credit limit counts the orders of every site (AUT-4520)
   const orders = await db.workshopOrder.findMany({
@@ -122,6 +151,9 @@ async function openWorkshopOrders(
       tenant_id: tenantId,
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       status: { in: CONFIRMED_WORKSHOP_ORDERS },
+      ...(excludeWorkshopOrderId
+        ? { id: { not: excludeWorkshopOrderId } }
+        : {}),
       // The payer counts, not the driver or owner of the car.
       ...ordersPaidByWhere(payerId),
       invoices: {
@@ -138,12 +170,7 @@ async function openWorkshopOrders(
       pricingBySite.get(order.site_id) ??
       (await loadEstimatePricing(db, tenantId, order.site_id));
     pricingBySite.set(order.site_id, pricing);
-    const sources = collectEstimateSourceLines(order.tasks);
-    if (sources.length === 0) continue;
-    total = total.plus(
-      buildWorkshopEstimateTotals(buildWorkshopEstimateLines(sources, pricing))
-        .total_gross,
-    );
+    total = total.plus(workshopCustomerGross(order.tasks, pricing));
   }
   return total;
 }

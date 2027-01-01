@@ -190,10 +190,6 @@ function resolveVehicleDelegate(
   return rootClient.vehicle;
 }
 
-type InteractiveTransactionFn = (
-  client: Prisma.TransactionClient,
-) => Promise<unknown>;
-
 const skipVehicleMediaPurgeDeferral = Symbol('skipVehicleMediaPurgeDeferral');
 
 type TransactionRunner = (arg: unknown, options?: unknown) => Promise<unknown>;
@@ -230,7 +226,7 @@ export function createVehicleMediaPurgeTransactionExtension() {
           }
           if (typeof arg === 'function') {
             return runWithDeferredVehicleMediaPurges(() =>
-              runParentTransaction(arg as InteractiveTransactionFn, options),
+              runParentTransaction(arg, options),
             );
           }
           if (Array.isArray(arg)) {

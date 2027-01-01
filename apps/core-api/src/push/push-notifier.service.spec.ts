@@ -18,6 +18,13 @@ function txWithRecipients(userIds: string[]) {
     pushRoleDefault: { findMany: jest.fn().mockResolvedValue([]) },
     employee: { findMany: jest.fn().mockResolvedValue(users) },
     siteMembership: { findMany: jest.fn().mockResolvedValue(users) },
+    workshopOrder: {
+      findFirst: jest.fn().mockResolvedValue({
+        service_advisor_id: null,
+        site: { timezone: 'Europe/Vienna' },
+      }),
+    },
+    pushDevice: { findFirst: jest.fn().mockResolvedValue(null) },
   } as never;
 }
 
@@ -92,7 +99,21 @@ describe('PushNotifierService', () => {
         where: {
           tenant_id: 'tenant-1',
           is_active: true,
-          role: { in: ['OWNER', 'ADMIN'] },
+          AND: [
+            {
+              OR: [
+                { is_owner: true },
+                {
+                  roleAssignments: {
+                    some: {
+                      role: { system_key: { in: ['ADMIN'] }, is_active: true },
+                    },
+                  },
+                },
+              ],
+            },
+            { is_demo: false },
+          ],
         },
       }),
     );

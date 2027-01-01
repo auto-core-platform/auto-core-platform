@@ -55,6 +55,9 @@ export function CollectiveInvoiceDelivery({ delivery }: { delivery: Delivery }) 
           <ChevronDown className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
           <span className="font-medium">{delivery.delivery_number}</span>
           <span className="text-muted-foreground">{formatIsoDateOnlyLocalized(delivery.delivery_date, i18n.language)}</span>
+          {delivery.customer_order_number ? (
+            <span className="min-w-0 break-all">{t('orders.customerNumber.short', { number: delivery.customer_order_number })}</span>
+          ) : null}
           <span className="ml-auto tabular-nums">{t('invoices.list.delivered.net', { amount: formatCurrency(delivery.net) })}</span>
         </summary>
         <div className="space-y-2 break-words pb-3 text-sm">

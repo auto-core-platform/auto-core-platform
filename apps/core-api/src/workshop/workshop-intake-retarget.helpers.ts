@@ -237,6 +237,7 @@ export function buildWorkshopOrderRetargetData(
         : existing.reported_issue,
     notes: dto.notes !== undefined ? dto.notes : existing.notes,
     workshop_note: dto.workshopNote,
+    service_advisor_id: dto.serviceAdvisorId,
     ...payerUpdateData(dto),
     mechanic_id:
       dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id,

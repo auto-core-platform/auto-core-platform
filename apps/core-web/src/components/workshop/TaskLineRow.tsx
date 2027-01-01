@@ -1,7 +1,6 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
 import { ArrowDown, ArrowUp, Copy, Gift, Package, Receipt, SlidersHorizontal, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PartLineStock } from '@/api/part-supply'
@@ -38,7 +37,7 @@ import { partBlockerAction, partBlockerLabel } from '@/features/workshop/part-bl
 import { runUndoIssue } from '@/features/workshop/run-part-line-action'
 import { formatNumber } from '@/lib/format'
 import { useUnitLabel } from '@/lib/inventory-unit'
-import { motionDurationClass, motionDurationMs } from '@/lib/motion-tokens'
+import { motionDurationClass } from '@/lib/motion-tokens'
 import { stripLeadingNoBrand } from '@/lib/part-line-text'
 import { cn, formatCurrency } from '@/lib/utils'
 import { CoreLineControls } from './CoreLineControls'
@@ -241,11 +240,7 @@ function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps 
     )
   }
   return (
-    <motion.div
-      animate={merged ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={{ duration: motionDurationMs.overlay / 1000, ease: 'easeOut' }}
-      className="flex origin-center items-center gap-1"
-    >
+    <div className={cn('flex origin-center items-center gap-1', merged && 'animate-quantity-pop-slow motion-reduce:animate-none')}>
       <div className="min-w-0 flex-1">
         <LineNumberInput
           key={`${item.id}-${item.qty}`}
@@ -260,7 +255,7 @@ function QuantityCell({ item, readOnly, lineError, updates, merged }: CellProps 
         />
       </div>
       <LineUnit>{unit}</LineUnit>
-    </motion.div>
+    </div>
   )
 }
 

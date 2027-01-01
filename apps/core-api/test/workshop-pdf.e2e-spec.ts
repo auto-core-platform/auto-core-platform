@@ -31,16 +31,17 @@ describe('Workshop PDF endpoints (e2e)', () => {
     generateNow: jest.fn(),
   };
 
-  beforeAll(() => {});
-
-  beforeEach(async () => {
-    jest.clearAllMocks();
+  beforeAll(async () => {
     process.env.CLOUD_TASKS_WORKER_SECRET = WORKER_SECRET;
 
     app = await createE2eApp((builder) =>
       builder.overrideProvider(WorkshopPdfService).useValue(mockPdfService),
     );
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
     const testTenant = await createTestTenant(prisma, 'workshop-pdf');
     tenantId = testTenant.tenantId;
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -51,6 +52,9 @@ describe('Workshop PDF endpoints (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

@@ -62,6 +62,8 @@ function matchWhere(
   // Numbers typed without separators (`so20260001`, AUT-3365).
   const compact = compactOrderNumber(query.text);
   if (compact) or.push({ order_number_search: tierFilter(tier, compact) });
+  // AUT-4910: the customer's own order number.
+  or.push({ payer_order_number: tierFilter(tier, query.text) });
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
   const customer = customerMatchWhere(query, tier, false);

@@ -65,7 +65,7 @@ describe('extractSystemPrismaGetters', () => {
 
   it('matches the committed system-prisma.service.ts member inventory', () => {
     const members = extractSystemPrismaGetters(fs.readFileSync(SERVICE_FILE, 'utf8'))
-    assert.deepEqual(members?.length, 29)
+    assert.deepEqual(members?.length, 28)
     assert.ok(members?.includes('tenant'))
     assert.ok(members?.includes('$transaction'))
   })

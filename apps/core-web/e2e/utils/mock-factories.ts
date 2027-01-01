@@ -466,6 +466,10 @@ type MockWorkshopOrder = {
   scheduled_start_at?: string | null;
   mechanic_id?: string | null;
   mechanic_name?: string | null;
+  /** AUT-4906: who looks after the customer. */
+  service_advisor_id?: string | null;
+  service_advisor_name?: string | null;
+  service_advisor_active?: boolean | null;
   customer: MockCustomer;
   vehicle: MockVehicle;
   tasks: MockWorkshopTask[];
@@ -798,6 +802,7 @@ type MockLegalEntity = {
   payment_terms_days: number | null;
   payment_terms_text: string | null;
   freight_in_inventory_cost: boolean;
+  print_service_advisor: boolean;
   shop_supplies_enabled: boolean;
   shop_supplies_percent: string | null;
   shop_supplies_base: 'LABOR' | 'PARTS' | 'BOTH';
@@ -945,6 +950,7 @@ export const createMockLegalEntity = (
   payment_terms_days: 14,
   payment_terms_text: null,
   freight_in_inventory_cost: true,
+  print_service_advisor: false,
   shop_supplies_enabled: false,
   shop_supplies_percent: null,
   shop_supplies_base: 'BOTH',

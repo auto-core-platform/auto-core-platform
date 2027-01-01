@@ -123,7 +123,7 @@ variable "max_instance_request_concurrency" {
 variable "min_instance_count" {
   description = "Minimum Cloud Run instance count."
   type        = number
-  default     = 1
+  default     = 0
 }
 
 variable "max_instance_count" {
@@ -135,7 +135,7 @@ variable "max_instance_count" {
 variable "cpu_idle" {
   description = "Whether Cloud Run may throttle CPU when the instance is idle."
   type        = bool
-  default     = false
+  default     = true
 }
 
 variable "database_secret_name" {

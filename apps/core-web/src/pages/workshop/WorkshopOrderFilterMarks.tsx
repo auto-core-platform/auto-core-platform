@@ -2,7 +2,12 @@ import type { TFunction } from 'i18next'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { NO_MECHANIC_FILTER_VALUE, unpressedWorkshopOrderFilters } from '@/api/workshop-order-filters'
+import {
+  MY_ORDERS_ADVISOR_FILTER_VALUE,
+  NO_ADVISOR_FILTER_VALUE,
+  NO_MECHANIC_FILTER_VALUE,
+  unpressedWorkshopOrderFilters,
+} from '@/api/workshop-order-filters'
 import { Button } from '@/components/ui/button'
 import { useEstimateStateText, type EstimateState } from '@/components/workshop/EstimateStateBadge'
 import type { FilterParam } from '@/hooks/useDataTableQuery'
@@ -23,19 +28,19 @@ function dayText(t: TFunction<'workshop'>, value: string): string {
   return formatDate(value)
 }
 
-type MechanicNames = ReadonlyMap<string, string> | null | undefined
+type Names = ReadonlyMap<string, string> | null | undefined
 type Describe = (
   value: string,
   t: TFunction<'workshop'>,
   estimateLabels: Record<EstimateState, string>,
-  mechanicNames: MechanicNames,
+  names: { mechanics: Names; advisors: Names },
 ) => string
 
 /** Names where the user may read them, else a neutral word: never a raw id. */
-function mechanicText(t: TFunction<'workshop'>, value: string, names: MechanicNames): string {
+function peopleText(t: TFunction<'workshop'>, value: string, names: Names, words: Record<string, string>): string {
   return value
     .split(',')
-    .map((id) => (id === NO_MECHANIC_FILTER_VALUE ? t('orders.list.noMechanic') : (names?.get(id) ?? t('orders.list.filterMarks.oneMechanic'))))
+    .map((id) => words[id] ?? names?.get(id) ?? t('orders.list.filterMarks.oneMechanic'))
     .join(', ')
 }
 
@@ -53,7 +58,17 @@ const DESCRIPTIONS: Partial<Record<string, Describe>> = {
     t('orders.list.filterMarks.estimate', {
       value: value.split(',').map((state) => labels[state as EstimateState] ?? state).join(', '),
     }),
-  mechanicId: (value, t, _labels, names) => t('orders.list.filterMarks.mechanic', { value: mechanicText(t, value, names) }),
+  mechanicId: (value, t, _labels, { mechanics }) =>
+    t('orders.list.filterMarks.mechanic', {
+      value: peopleText(t, value, mechanics, { [NO_MECHANIC_FILTER_VALUE]: t('orders.list.noMechanic') }),
+    }),
+  serviceAdvisorId: (value, t, _labels, { advisors }) =>
+    t('serviceAdvisor.filterMark', {
+      value: peopleText(t, value, advisors, {
+        [MY_ORDERS_ADVISOR_FILTER_VALUE]: t('serviceAdvisor.mine'),
+        [NO_ADVISOR_FILTER_VALUE]: t('serviceAdvisor.without'),
+      }),
+    }),
   customer_id: (_value, t) => t('orders.list.filterMarks.customer'),
   vehicle_id: (_value, t) => t('orders.list.filterMarks.vehicle'),
 }
@@ -63,10 +78,12 @@ export function WorkshopOrderFilterMarks({
   filters,
   onRemove,
   mechanicNames,
+  advisorNames,
 }: {
   filters: FilterParam[]
   onRemove: (field: string) => void
-  mechanicNames?: MechanicNames
+  mechanicNames?: Names
+  advisorNames?: Names
 }) {
   const { t } = useTranslation('workshop')
   const { shortLabels } = useEstimateStateText()
@@ -75,7 +92,7 @@ export function WorkshopOrderFilterMarks({
   return (
     <div className="flex flex-wrap gap-2" data-testid="workshop-order-filter-marks">
       {marks.map(({ field, value }) => {
-        const label = DESCRIPTIONS[field]?.(value, t, shortLabels, mechanicNames) ?? t('orders.list.filterMarks.other', { value })
+        const label = DESCRIPTIONS[field]?.(value, t, shortLabels, { mechanics: mechanicNames, advisors: advisorNames }) ?? t('orders.list.filterMarks.other', { value })
         return (
           <Button
             key={field}

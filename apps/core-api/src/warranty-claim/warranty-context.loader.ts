@@ -44,6 +44,7 @@ export function warrantyContextInclude(tenantId: string) {
         order_number: true,
         odometer: true,
         mechanic: { select: { name: true } },
+        service_advisor: { select: { name: true } },
         check_in: { select: { completed_at: true } },
         vehicle: {
           select: {
@@ -134,7 +135,8 @@ function knownValues(row: WarrantyContextRow, advisor: string) {
     orderNumber: order.order_number,
     mileage: order.odometer?.toString() ?? '',
     technician: [...new Set(names)].join(', '),
-    advisor,
+    // AUT-4906: the advisor of the order, else the signed-in user.
+    advisor: order.service_advisor?.name ?? advisor,
     repairStart: day(repairStart(row)),
     repairEnd: finished.length ? day(new Date(Math.max(...finished))) : '',
   };

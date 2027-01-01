@@ -22,6 +22,7 @@ import {
   createTestTenant,
   resolveTestMainSiteId,
   runWithTenantContext,
+  seedTestEmployee,
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
@@ -957,8 +958,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   });
 
   /** Accepts the held request and reads the order it created. */
-  const acceptedOrder = async (requestId: string) => {
-    const res = await post(salesToken, `${requestId}/accept`).expect(200);
+  const acceptedOrder = async (requestId: string, token = salesToken) => {
+    const res = await post(token, `${requestId}/accept`).expect(200);
     return prisma.workshopOrder.findFirstOrThrow({
       where: {
         id: (res.body as { orderId: string }).orderId,
@@ -988,6 +989,24 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         customer_id: customerId,
       },
     });
+
+  it('AUT-4906: WHEN a service adviser accepts a request THEN the order starts without an adviser', async () => {
+    const user = await basePrisma.user.findUniqueOrThrow({
+      where: { firebaseUid: tenant.firebaseUid },
+    });
+    // Without an employee for this user an empty advisor would prove nothing.
+    await seedTestEmployee(prisma, {
+      tenantId,
+      name: 'Eva Berger',
+      role: 'SERVICE_ADVISOR',
+      userId: user.id,
+    });
+    const { id } = await heldRequest();
+
+    const order = await acceptedOrder(id, adminToken);
+
+    expect(order.service_advisor_id).toBeNull();
+  });
 
   it('AUT-4623: WHEN the car of the request has a leasing company as payer THEN the accepted order bills it and the answer says so', async () => {
     const plate = 'WLEASE4623';

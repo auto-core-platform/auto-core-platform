@@ -3,12 +3,12 @@ import type { TenantMemberRole } from '@prisma/client';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VoiceTranslationController } from './voice-translation.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 function authorizeTest(user: unknown, role?: TenantMemberRole) {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: async () =>
-        role ? { role, demo_access_expires_at: null } : null,
+      findFirst: async () => (role ? memberRow(role) : null),
     },
   } as never);
   const context = {
@@ -28,8 +28,7 @@ function authorizeTest(user: unknown, role?: TenantMemberRole) {
 function authorizeUpload(user: unknown, role?: TenantMemberRole) {
   const resolver = new PermissionResolver({
     tenantMember: {
-      findFirst: async () =>
-        role ? { role, demo_access_expires_at: null } : null,
+      findFirst: async () => (role ? memberRow(role) : null),
     },
   } as never);
   const context = {

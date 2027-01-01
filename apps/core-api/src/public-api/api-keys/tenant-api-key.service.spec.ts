@@ -15,6 +15,8 @@ import {
   parseApiKeyToken,
   verifyApiKeySecret,
 } from './api-key-token.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../../permissions/operation-types.js';
 
 const PEPPER = Buffer.alloc(32, 9);
 const NOW = new Date('2026-10-09T10:00:00.000Z');
@@ -80,9 +82,7 @@ function createHarness(
       findFirst: jest
         .fn()
         .mockResolvedValue(
-          effectiveRole
-            ? { role: effectiveRole, demo_access_expires_at: null }
-            : null,
+          effectiveRole ? memberRow(effectiveRole as LegacyRole) : null,
         ),
     },
     user: { findFirst: jest.fn().mockResolvedValue({ id: DB_USER_ID }) },

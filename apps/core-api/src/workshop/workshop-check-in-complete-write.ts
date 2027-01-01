@@ -13,6 +13,7 @@ import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { assertCheckInOrderStatusAllowed } from './workshop-check-in-order.helpers.js';
 import { loadCheckInProtocolFacts } from './workshop-check-in-protocol-facts.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
+import { fillEmptyServiceAdvisor } from './workshop-service-advisor.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
 
@@ -254,6 +255,8 @@ export async function freezeCheckInDraft<T>(
     completedByUserId: string | null;
     signature: Parameters<typeof buildFrozenSnapshot>[1]['signature'];
     customerAbsent?: CheckInCustomerAbsentEvidence;
+    /** AUT-4906: the adviser who receives the car; fills an order without one. */
+    receivingAdvisorId: string | null;
     data: Prisma.WorkshopCheckInUpdateManyMutationInput;
     replay: (completed: FrozenCheckInRow) => Promise<T>;
   },
@@ -322,6 +325,11 @@ export async function freezeCheckInDraft<T>(
     vehicleId: order.vehicle_id,
     signed: existing,
   });
+  await fillEmptyServiceAdvisor(
+    tx,
+    { tenantId, siteId, orderId },
+    params.receivingAdvisorId,
+  );
 
   return { completed: result.completed };
 }

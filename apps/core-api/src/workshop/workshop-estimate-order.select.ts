@@ -15,6 +15,7 @@ export const ORDER_FOR_ESTIMATE_SELECT = {
   bill_to_customer: true,
   approver_kind: true,
   approver_customer: true,
+  service_advisor: { select: { name: true, is_active: true } },
   vehicle: {
     select: { make: true, model: true, year: true, vin: true, plate: true },
   },

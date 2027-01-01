@@ -1,8 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockEmployee, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { openListMenu } from './utils/list-menu'
 
@@ -148,6 +149,56 @@ test.describe('AUT-2033: workshop order list columns', () => {
       await expect(page.locator('li[data-table-row="true"]').filter({ hasText: 'WO-COL-2' }).first()).not.toContainText('–')
       expect(problems).toEqual([])
       await testInfo.attach('order-list-columns-phone-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test('AUT-4906: WHEN two orders are handed over and one is refused THEN the reason shows and only that order stays selected', async ({ page }, testInfo) => {
+      const problems = watchForErrors(page)
+      const copy = deWorkshop.serviceAdvisor.bulk
+      const posts: unknown[] = []
+      const employees = [createMockEmployee({ id: 'advisor-eva', name: 'Eva Berger', role: 'SERVICE_ADVISOR' })]
+      await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
+        route.fulfill({ json: { data: employees, meta: { total: 1, page: 1, limit: 100, totalPages: 1 } } }),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/service-advisor/bulk'), (route) => {
+        posts.push(route.request().postDataJSON())
+        const failed = [{ orderId: 'order-upcoming', orderNumber: 'WO-COL-2', code: 'WORKSHOP_ORDER_FIELD_STALE' }]
+        return route.fulfill({ json: { changed: 1, unchanged: 0, failed } })
+      })
+      const [overdue, upcoming] = orders()
+      await setup(page, [{ ...overdue, service_advisor_id: 'advisor-old', service_advisor_name: 'Karl Frueher' }, upcoming])
+
+      const boxOf = (orderNo: string) =>
+        page.locator('li[data-table-row="true"]').filter({ hasText: orderNo }).getByRole('checkbox', { name: deCommon.dataTable.selectRow })
+      await boxOf('WO-COL-1').click()
+      await boxOf('WO-COL-2').click()
+      await page.getByRole('toolbar', { name: deCommon.dataTable.actionBar.label }).getByRole('button', { name: copy.action }).click()
+
+      const dialog = page.getByRole('dialog', { name: copy.title })
+      await dialog.getByRole('combobox', { name: copy.person }).click()
+      await page.getByRole('option', { name: 'Eva Berger' }).click()
+      await expect(dialog.getByRole('button', { name: copy.submit })).toBeEnabled()
+      await testInfo.attach('order-list-advisor-handover-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: copy.submit }).click()
+
+      await expect(dialog.getByRole('alert')).toContainText('WO-COL-2')
+      await expect(dialog).toContainText(copy.success_one.replace('{{count}}', '1'))
+      expect(posts).toEqual([
+        {
+          orders: [
+            { id: 'order-overdue', expectedServiceAdvisorId: 'advisor-old' },
+            { id: 'order-upcoming', expectedServiceAdvisorId: null },
+          ],
+          serviceAdvisorId: 'advisor-eva',
+        },
+      ])
+      expect(await pageOverflow(page)).toBe(0)
+      await testInfo.attach('order-list-advisor-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+
+      // The cross in the corner has the same name and comes after it.
+      await dialog.getByRole('button', { name: copy.close }).first().click()
+      await expect(boxOf('WO-COL-2')).toBeChecked()
+      await expect(boxOf('WO-COL-1')).not.toBeChecked()
+      expect(problems).toEqual([])
     })
   })
 })

@@ -20,7 +20,10 @@ import {
 import { EmailProviderResolver } from '../notifications/email/email-provider.resolver.js';
 import { decideEmailDelivery } from '../notifications/notification-decision.js';
 import { readNotificationDeliveryConfig } from '../notifications/notification-delivery.config.js';
-import { legacyAccess } from '../permissions/permission-resolver.js';
+import {
+  accessOfMember,
+  memberAccessSelect,
+} from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import {
@@ -379,7 +382,7 @@ export class EInvoiceDeliveryService {
     const userId = row.requested_by ?? '';
     const member = await this.prisma.tenantMember.findFirst({
       where: { tenant_id: row.tenant_id, user_id: userId, is_active: true },
-      select: { role: true },
+      select: memberAccessSelect(row.tenant_id),
     });
     const site = await this.prisma.siteMembership.findFirst({
       where: {
@@ -394,7 +397,7 @@ export class EInvoiceDeliveryService {
     return Boolean(
       site &&
       member &&
-      legacyAccess(member.role).permissions.has(permissionFor(document)),
+      accessOfMember(member).permissions.has(permissionFor(document)),
     );
   }
 

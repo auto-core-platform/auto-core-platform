@@ -525,7 +525,7 @@ describe('PlatformAdminService', () => {
           where: {
             tenant_id: { in: ['admin-only', 'owned'] },
             is_active: true,
-            role: 'OWNER',
+            is_owner: true,
           },
         }),
       );
@@ -628,6 +628,10 @@ describe('PlatformAdminService', () => {
       expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'ADMIN' }),
       expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'TECH' }),
       expect.objectContaining({ tenant_id: 'tenant-2', system_key: 'SALES' }),
+      expect.objectContaining({
+        tenant_id: 'tenant-2',
+        system_key: 'ACCOUNTING',
+      }),
     ]);
     expect(financeSettingsCreate).toHaveBeenCalledWith({
       data: expect.objectContaining({

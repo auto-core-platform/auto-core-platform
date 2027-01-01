@@ -1,4 +1,5 @@
 import {
+  BeforeApplicationShutdown,
   Inject,
   Injectable,
   Logger,
@@ -51,7 +52,9 @@ type McpSessionRecord = {
 };
 
 @Injectable()
-export class McpSessionService implements OnModuleInit, OnModuleDestroy {
+export class McpSessionService
+  implements OnModuleInit, OnModuleDestroy, BeforeApplicationShutdown
+{
   private readonly logger: Logger;
   private readonly sessions = new Map<string, McpSessionRecord>();
   private sweepTimer: ReturnType<typeof setInterval> | undefined;
@@ -75,6 +78,16 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
     if (this.sweepTimer) {
       clearInterval(this.sweepTimer);
       this.sweepTimer = undefined;
+    }
+  }
+
+  /**
+   * The event stream of a session (GET) never ends by itself, and the HTTP server waits for it. Only this stream is
+   * closed: a tool call in progress still gets its answer on its own request.
+   */
+  beforeApplicationShutdown(): void {
+    for (const { transport } of this.sessions.values()) {
+      transport.closeStandaloneSSEStream();
     }
   }
 

@@ -1,4 +1,8 @@
 import type { VehicleDocumentService } from '../vehicle-document/vehicle-document.service.js';
+import {
+  checkWorkshopCreditAcknowledged,
+  CREDIT_LIMIT_OPEN_STATUSES,
+} from './workshop-credit-limit.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import type { OnlineBookingNotificationService } from '../online-booking/online-booking-notification.service.js';
 import {
@@ -31,6 +35,7 @@ import {
   type RescheduleNoticeSubject,
 } from './workshop-reschedule-notice.helpers.js';
 import { assertAssignableBoardResources } from './workshop-board-assign.helpers.js';
+import { assertServiceAdvisor } from './workshop-service-advisor.js';
 import { planBringTime, type BringExisting } from './workshop-bring-plan.js';
 import {
   assertHandoverConfirmed,
@@ -145,6 +150,7 @@ function basicOrderUpdateData(dto: UpdateWorkshopOrderDto) {
     priority: dto.priority,
     notes: dto.notes,
     workshop_note: dto.workshopNote,
+    service_advisor_id: dto.serviceAdvisorId,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
   };
@@ -167,6 +173,7 @@ export function buildWorkshopOrderScheduleUpdateData(
     priority: dto.priority,
     notes: dto.notes,
     workshop_note: dto.workshopNote,
+    service_advisor_id: dto.serviceAdvisorId,
     ...pickupPromisedData(dto),
     ...payerUpdateData(dto),
     bay_id: scheduleData.bayId,
@@ -424,6 +431,24 @@ function assertPartyRequestAlone(dto: UpdateWorkshopOrderDto): void {
   }
 }
 
+/** AUT-4906: the same person again is no change, so an order with a former employee can still be saved. */
+async function checkNewServiceAdvisor(
+  prisma: PrismaService,
+  tenantId: string,
+  currentId: string | null,
+  dto: UpdateWorkshopOrderDto,
+): Promise<void> {
+  if (dto.serviceAdvisorId === undefined) return;
+  if (dto.serviceAdvisorId === currentId) {
+    delete dto.serviceAdvisorId;
+    // A repeated request must not fail because its first try already worked.
+    delete dto.expectedServiceAdvisorId;
+    return;
+  }
+  if (!dto.serviceAdvisorId) return;
+  await assertServiceAdvisor(prisma, tenantId, dto.serviceAdvisorId);
+}
+
 export async function executeUpdateOrder(
   services: WorkshopIntakeServices,
   id: string,
@@ -449,6 +474,12 @@ export async function executeUpdateOrder(
     if (!customerId) continue;
     await assertBillToCustomerInTenant(services.prisma, tenantId, customerId);
   }
+  await checkNewServiceAdvisor(
+    services.prisma,
+    tenantId,
+    existing.service_advisor_id,
+    dto,
+  );
   const persistedSiteId = assertPersistedSiteId(
     existing.site_id,
     'Workshop order site ownership is required',
@@ -486,6 +517,14 @@ export async function executeUpdateOrder(
     override: dto,
     getUser: () => services.tenantContext.getAuthenticatedUser(),
   });
+  const recordCreditException = await checkCreditRelease({
+    services,
+    tenantId,
+    id,
+    dto,
+    existing,
+    persistedSiteId,
+  });
   const updated = await applyOrderUpdate({
     services,
     tenantId,
@@ -499,7 +538,38 @@ export async function executeUpdateOrder(
     orderId: id,
     auditService: services.auditService,
   });
+  // Only now: an update that failed must not count as confirmed.
+  await services.prisma.$transaction(recordCreditException);
   return updated;
+}
+
+/** AUT-4907: giving a released order a mechanic releases its work, paid by whoever pays after the change. */
+async function checkCreditRelease(params: {
+  services: WorkshopIntakeServices;
+  tenantId: string;
+  id: string;
+  dto: UpdateWorkshopOrderDto;
+  existing: { status: WorkshopOrderStatus; mechanic_id: string | null };
+  persistedSiteId: string;
+}) {
+  const { services, tenantId, id, dto, existing, persistedSiteId } = params;
+  const releases =
+    dto.mechanicId &&
+    dto.mechanicId !== existing.mechanic_id &&
+    CREDIT_LIMIT_OPEN_STATUSES.includes(existing.status);
+  if (!releases) return () => Promise.resolve();
+  return services.prisma.$transaction((tx) =>
+    checkWorkshopCreditAcknowledged({
+      tx,
+      tenantId,
+      siteId: persistedSiteId,
+      orderId: id,
+      reason: dto.creditLimitReason,
+      firebaseUid: services.tenantContext.getAuthenticatedUser()?.userId,
+      auditService: services.auditService,
+      billToCustomerId: dto.billToCustomerId,
+    }),
+  );
 }
 
 async function applyOrderUpdate(params: {

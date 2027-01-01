@@ -468,7 +468,7 @@ test.describe('Dashboard widget edit and order (AUT-1258)', () => {
     ]);
     const grid = page.locator('.dashboard-widgets-grid');
     await expect(grid.getByText(DE_COMMON.dashboard.summedValue)).toBeVisible();
-    await expect(grid.locator('.recharts-wrapper')).toBeVisible();
+    await expect(grid.getByTestId('widget-donut-chart')).toBeVisible();
     expectNoErrors(errors);
     await grid.scrollIntoViewIfNeeded();
     await testInfo.attach('aut-1258-widget-display-edited-de-1280', {

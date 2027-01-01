@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from 'react'
+import { useState, useEffect, useRef, type MouseEvent, type ReactNode, type RefObject, Fragment } from 'react'
 import type { UseFieldArrayReturn, UseFormReturn } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +10,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { LineDecimalInput } from '@/components/sales/LineDecimalInput'
+import { SalesOrderCoreLine } from './SalesOrderCoreLine'
+import { coreInputsPayload, linkedLinesOf, type CoreOrder } from './sales-order-core-lines'
 import { useCustomer } from '@/api/customers'
 import { ArrowLeft } from 'lucide-react'
 import { cn, formatCurrency } from '@/lib/utils'
@@ -479,7 +481,7 @@ function LineRow({
 }
 
 /** Subtotal and discount above the totals, only while a line has a discount. */
-function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
+function DiscountSummary({ items, linkedNet }: { items: SalesOrderForm['items']; linkedNet: number }) {
   const { t } = useTranslation('sales')
   const discountTotal = calculateOrderDiscount(items)
   if (discountTotal <= 0) return null
@@ -487,7 +489,7 @@ function DiscountSummary({ items }: { items: SalesOrderForm['items'] }) {
     <dl className="px-4 pt-3 space-y-1 text-sm text-muted-foreground border-t bg-muted/50 md:flex md:flex-auto md:items-center md:justify-end md:gap-x-6 md:space-y-0 md:py-2">
       <div className="flex justify-end gap-4">
         <dt>{t('orders.create.subtotal')}</dt>
-        <dd>{formatCurrency(calculateOrderSubtotal(items))}</dd>
+        <dd>{formatCurrency(calculateOrderSubtotal(items) + linkedNet)}</dd>
       </div>
       <div className="flex justify-end gap-4" data-testid="sales-order-discount-total">
         <dt>{t('orders.create.discountTotal')}</dt>
@@ -529,25 +531,30 @@ function useAllowedRates(items: SalesOrderForm['items']): readonly number[] {
 /** Net of every line after its discount, so the totals match what the API stores; in the bar of the page or in the card. */
 function LinesTotals({
   items,
+  linked,
   stored,
   storedItems,
   renderTotals,
 }: {
   items: SalesOrderForm['items']
+  /** Core charge and deposit lines, which are no form rows. */
+  linked: ReturnType<typeof linkedLinesOf>
   stored: boolean
   /** The lines as the server has them; a gross price of a loaner fee stands only there. */
   storedItems: Parameters<typeof lineAtGross>[1]
   renderTotals?: (totals: SalesOrderTotals) => ReactNode
 }) {
-  const summary = summarizeTax(
-    items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate, atGross: lineAtGross(item, storedItems) })),
-  )
+  const summary = summarizeTax([
+    ...items.map((item) => ({ net: lineNetAmount(item), rate: item?.tax_rate, atGross: lineAtGross(item, storedItems) })),
+    ...linked.map((line) => ({ net: Number(line.total), rate: Number(line.tax_rate) })),
+  ])
+  const linkedNet = linked.reduce((sum, line) => sum + Number(line.total), 0)
   if (renderTotals) {
-    return renderTotals({ summary, subtotal: calculateOrderSubtotal(items), discount: calculateOrderDiscount(items) })
+    return renderTotals({ summary, subtotal: calculateOrderSubtotal(items) + linkedNet, discount: calculateOrderDiscount(items) })
   }
   return (
     <StickyTotals>
-      <DiscountSummary items={items} />
+      <DiscountSummary items={items} linkedNet={linkedNet} />
       <OrderTotalsFooter summary={summary} stored={stored} />
     </StickyTotals>
   )
@@ -584,6 +591,7 @@ export function SalesOrderLinesCard({
   searchRef,
   headerAction,
   renderTotals,
+  coreOrder,
 }: {
   form: UseFormReturn<SalesOrderForm>
   lines: Lines
@@ -603,6 +611,8 @@ export function SalesOrderLinesCard({
   headerAction?: ReactNode
   /** Totals outside the card, e.g. in the bar of the page; without it they stick to the end of the card. */
   renderTotals?: (totals: SalesOrderTotals) => ReactNode
+  /** The order as last answered by the server: battery and core lines (AUT-4908). */
+  coreOrder?: CoreOrder
 }) {
   const { t } = useTranslation('sales')
   const { fields, append } = lines
@@ -648,8 +658,8 @@ export function SalesOrderLinesCard({
           <LineHeaderRow columns={columns} state={showState} tax={mixedRates} editable />
           {fields.length === 0 ? <NoLinesRow /> : null}
           {fields.map((item, index) => (
+            <Fragment key={item.id}>
             <LineRow
-              key={item.id}
               form={form}
               index={index}
               removal={{ ...removal, lineKey: item.id }}
@@ -661,6 +671,8 @@ export function SalesOrderLinesCard({
               {...linePriceProps(items[index], prices, storedReasons, checkedLines)}
               onNextPart={openNext}
             />
+            <SalesOrderCoreLine form={form} index={index} order={coreOrder} />
+            </Fragment>
           ))}
         </div>
         <div {...(renderTotals ? STICKY_ENTRY : PLAIN_ENTRY)}>
@@ -671,6 +683,7 @@ export function SalesOrderLinesCard({
           items={items}
           stored={Boolean(orderId)}
           storedItems={Object.values(picks?.storedItems ?? {})}
+          linked={linkedLinesOf(coreOrder, items)}
           renderTotals={renderTotals}
         />
       </CardContent>
@@ -685,14 +698,17 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
     customer_id: data.customer_id,
     vehicle_id: data.vehicle_id || null,
     notes: data.notes,
+    ...(data.payer_order_number === undefined ? {} : { payerOrderNumber: data.payer_order_number.trim() || null }),
     ...(data.quote_valid_until ? { quote_valid_until: data.quote_valid_until } : {}),
-    items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
+    items: data.items.map(
+      ({ order_item_id, line_discount_type, line_discount_value, returned_core_quantity, core_charge_removed, deposit_unit_net, ...item }) => ({
       ...item,
       ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
       ...(item.tax_rate === undefined ? {} : { tax_rate: Number(item.tax_rate) }),
       ...lineDiscountPayload({ ...item, line_discount_type, line_discount_value }),
+      ...coreInputsPayload({ returned_core_quantity, core_charge_removed, deposit_unit_net }, Number(item.quantity)),
     })),
   }
 }
@@ -732,6 +748,7 @@ export default function SalesOrderCreate() {
       customer_id: '',
       vehicle_id: '',
       notes: initialNotes(t, searchParams),
+      payer_order_number: '',
       items: [],
       quote_valid_until: initialQuoteValidUntil(searchParams),
     },
@@ -741,7 +758,7 @@ export default function SalesOrderCreate() {
   const hold = useSalesOrderCreateHold(selectedCustomer, form, toSalesOrderPayload)
   const { block, payer } = hold
   const quote = useSalesQuoteDraft(form, searchParams.get('quote') === '1', hold.isHeld)
-  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines } = useSalesOrderDraft(
+  const { saveStatus, finish, flush, hasUnsavedEntries, discardEmptyDraft, savedLines, savedOrder } = useSalesOrderDraft(
     form,
     hold.toPayload,
     undefined,
@@ -756,7 +773,7 @@ export default function SalesOrderCreate() {
     discardEmptyDraft,
   )
 
-  const recipient = useSalesOrderRecipient(form, hold, selectedCustomer, setSelectedCustomer, preselectedCustomer)
+  const recipient = useSalesOrderRecipient(form, hold, selectedCustomer, setSelectedCustomer, preselectedCustomer, savedOrder)
   const { chooseCustomer, discountDialog, isAskingDiscounts, walkIn } = recipient
   const doneReason = quote.doneReasonAfter(recipient.doneReason)
 
@@ -799,6 +816,18 @@ export default function SalesOrderCreate() {
                 onCustomerSelected={(customer) => startPartSearch(customer, isAskingDiscounts, partSearch.current)}
               />
               <SalesQuoteValidityField form={form} quote={quote} />
+              <FormField
+                control={form.control}
+                name="payer_order_number"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>{t('orders.customerNumber.label')}</FormLabel>
+                    <FormControl>
+                      <Input {...field} maxLength={100} className="max-sm:min-h-11" />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
               <div>
                 <FormField
                   control={form.control}
@@ -817,7 +846,7 @@ export default function SalesOrderCreate() {
             </CardContent>
           </Card>
 
-          <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} />
+          <SalesOrderLinesCard form={form} lines={lines} checkedLines={savedLines} searchRef={partSearch} coreOrder={savedOrder} />
           {discountDialog}
 
           <div className="flex justify-end gap-4">

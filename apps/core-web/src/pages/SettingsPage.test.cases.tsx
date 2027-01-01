@@ -4,8 +4,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
+import deCommon from '../../../../locales/de/common.json'
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
+// Loaded here, so the first test does not spend its time limit on the import.
+import '@/components/settings/StorageLocationsSection'
 import { accessState, authSessionResult, createLocationResult, locationTreeResult } from './SettingsPage.test.support.test'
 
 vi.mock('sonner', async (importOriginal) => ({
@@ -77,7 +80,7 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings/hours')
     })
-    expect(screen.getByText('Hours tab content')).toBeVisible()
+    expect(await screen.findByText('Hours tab content')).toBeVisible()
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(breadcrumb).toHaveTextContent(deSettings.page.title)
     expect(breadcrumb).toHaveTextContent(deSettings.tabs.hours)
@@ -86,13 +89,29 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
     expect(screen.queryByTestId('settings-section-select')).not.toBeInTheDocument()
   })
 
+  it('WHEN the code of a section is still loading THEN header and a loading card show first, for every new section (AUT-4944)', async () => {
+    // React keeps loaded code for the whole file, so these two sections are opened nowhere else in it.
+    renderSettingsRouter('/settings/bays')
+
+    expect(screen.getByRole('heading', { level: 1, name: deSettings.tabs.bays })).toBeVisible()
+    expect(screen.getByTestId('settings-section-loading')).toHaveTextContent(deCommon.shell.loading)
+    expect(await screen.findByText('Bays tab content')).toBeVisible()
+    expect(screen.queryByTestId('settings-section-loading')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: deSettings.page.backToOverview }))
+    fireEvent.click(screen.getByRole('link', { name: new RegExp(deSettings.tabs.team) }))
+    expect(screen.queryByText('Bays tab content')).not.toBeInTheDocument()
+    expect(screen.getByTestId('settings-section-loading')).toBeVisible()
+    expect(await screen.findByText('Team tab content')).toBeVisible()
+  })
+
   it('redirects /settings?tab=hours to /settings/hours', async () => {
     renderSettingsRouter('/settings?tab=hours')
 
     await waitFor(() => {
       expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings/hours')
     })
-    expect(screen.getByText('Hours tab content')).toBeVisible()
+    expect(await screen.findByText('Hours tab content')).toBeVisible()
   })
 
   it('redirects /settings?tab=data-import&entity=SUPPLIER_PRICE_LIST&vendorId=v-1 preserving extra params and hash', async () => {
@@ -103,7 +122,7 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
     })
     expect(screen.getByTestId('location-search')).toHaveTextContent('?entity=SUPPLIER_PRICE_LIST&vendorId=v-1')
     expect(screen.getByTestId('location-hash')).toHaveTextContent('#step-2')
-    expect(screen.getByText('Data import tab content')).toBeVisible()
+    expect(await screen.findByText('Data import tab content')).toBeVisible()
   })
 
   it.each(['/settings?tab=does-not-exist', '/settings/does-not-exist'])(

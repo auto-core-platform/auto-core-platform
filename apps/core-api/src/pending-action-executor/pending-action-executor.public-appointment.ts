@@ -207,6 +207,8 @@ export async function applyPublicAppointment(
     context,
     // A public request brings no address.
     false,
+    // An online request starts without a service adviser.
+    'none',
   );
   return result;
 }

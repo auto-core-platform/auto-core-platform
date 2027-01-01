@@ -259,6 +259,27 @@ describe('SalesOrderDocumentService (AUT-3371)', () => {
     expect(findLocation).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['order-confirmation', true],
+    ['delivery-note', true],
+    ['pick-list', false],
+  ] as const)(
+    "the %s shows the customer's order number: %s (AUT-4910)",
+    async (kind, shown) => {
+      const { service, findFirst } = setup(
+        order({ payer_order_number: 'PO-4910' }),
+      );
+
+      const text = await textOf((await service.render('order-1', kind)).pdf);
+
+      expect(text.includes('PO-4910')).toBe(shown);
+      expect(text.includes('Ihre Bestellnummer')).toBe(shown);
+      expect(findFirst.mock.calls[0]?.[0]).toMatchObject({
+        select: { payer_order_number: true },
+      });
+    },
+  );
+
   it('prints the delivery note without prices or labor', async () => {
     const { service, findStock } = setup(order());
     const text = await textOf(

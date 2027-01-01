@@ -297,6 +297,41 @@ describe('EmployeeLifecycleService', () => {
     expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [false, 'EMPLOYEE_HAS_WORK_RECORDS'],
+    [true, null],
+  ])(
+    'AUT-4906: orders of a service adviser (active: %s) give %s',
+    async (isActive, code) => {
+      setupInactive();
+      mockPrisma.employee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        name: 'Lukas Hofer',
+        is_active: isActive,
+      });
+      mockPrisma.attendanceEvent.findFirst.mockResolvedValue(null);
+      mockPrisma.employee.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.workshopOrder.count.mockImplementation(
+        (args: { where: Record<string, string> }) =>
+          Promise.resolve('service_advisor_id' in args.where ? 2 : 0),
+      );
+
+      const removed = service.remove('tenant-1', 'emp-1');
+
+      if (code) {
+        await expect(removed).rejects.toMatchObject({
+          response: { code, count: '2' },
+        });
+      } else {
+        await expect(removed).resolves.toEqual({
+          id: 'emp-1',
+          isActive: false,
+        });
+      }
+      expect(mockPrisma.employee.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+
   it('runs checks and delete in one serializable transaction', async () => {
     setupInactive();
     mockPrisma.employee.deleteMany.mockResolvedValue({ count: 1 });

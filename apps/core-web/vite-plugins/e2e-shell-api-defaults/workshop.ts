@@ -34,6 +34,9 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
   // The order page asks for the invoice surcharge (AUT-4048).
   '/api/workshop/orders/:id/billing-preview': { shop_supplies: null },
 
+  // AUT-4907: a released order asks whether a payer is above the credit limit; nobody is.
+  '/api/workshop/orders/:id/credit-limit': { payers: [] },
+
   // AUT-4038: the order page lists the files of the order; there are none.
   '/api/workshop/orders/:id/documents': { documents: [], photos: [] },
 

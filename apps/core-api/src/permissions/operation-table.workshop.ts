@@ -190,6 +190,24 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopCreditLimitController.check': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
+  'WorkshopCreditLimitController.confirm': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WorkshopOrderServiceAdvisorController.assign': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopPayerApprovalController.record': op(
     'workshop.order.update',
     BACK_OFFICE,
@@ -1333,6 +1351,42 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'WarrantyFieldsController.importAnswers': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimDocumentController.list': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyClaimDocumentController.content': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyClaimDocumentController.downloadArchive': op(
+    'warranty_claim.read',
+    BACK_OFFICE,
+    'site',
+    ['document_site'],
+  ),
+  'WarrantyClaimDocumentController.upload': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimDocumentController.attachPhoto': op(
+    'warranty_claim.update',
+    BACK_OFFICE,
+    'site',
+    ['document_site', 'business_state'],
+  ),
+  'WarrantyClaimDocumentController.remove': op(
     'warranty_claim.update',
     BACK_OFFICE,
     'site',

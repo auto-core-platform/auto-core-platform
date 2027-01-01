@@ -76,6 +76,8 @@ test.describe('AUT-4033: workshop order list layout', () => {
     const errors = await open(page, 390, 844)
     const bar = page.getByRole('navigation').last()
     await expect.poll(async () => rowsAbove(page, (await bar.boundingBox())?.y ?? 0)).toBeGreaterThanOrEqual(2)
+    // AUT-4906: selecting an order costs no height.
+    await expect(rows(page).first().getByRole('checkbox', { name: deCommon.dataTable.selectRow })).toBeInViewport({ ratio: 1 })
     expect(errors).toEqual([])
     await testInfo.attach('order-list-layout-phone-de-390', { body: await page.screenshot(), contentType: 'image/png' })
   })

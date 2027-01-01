@@ -452,6 +452,32 @@ describe('counter booking of a delivered supplier bill (AUT-4888)', () => {
     );
   });
 
+  it('finds a number with U+FFFD in an RZL file written before AUT-4949', async () => {
+    const vendor = vendorOf('70001');
+    const cancelled = bill({
+      vendor,
+      number: 'R\uFFFD77',
+      lines: [{ net: 100, rate: 20 }],
+    });
+    const entity = books(
+      RZL,
+      { purchaseExpenseAccount: '5200', rzl: { steuercodes: AT_CODES } },
+      { purchaseInvoice: [cancelled] },
+    );
+    await entity.deliver(MARCH);
+    const [run] = entity.runs;
+    // Such a file holds the character as byte 0x9D.
+    run.file_bytes = Buffer.from(
+      run.file_bytes.toString('latin1').replaceAll('R-77', 'R\x9D77'),
+      'latin1',
+    );
+    expect(run.file_bytes.includes(0x9d)).toBe(true);
+    vendor.account_number = '70011';
+    cancelled.status = 'CANCELLED';
+
+    expect(await entity.deliver(MARCH)).toEqual(['S 120.00 70001 5200 20']);
+  });
+
   it('keeps the settings of today when the file has another format', async () => {
     const cancelled = bill({
       vendor: vendorOf('70001'),

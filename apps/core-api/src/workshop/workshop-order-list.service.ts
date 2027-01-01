@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ScopeContextSnapshotService } from '../auth/scope-context/scope-context-snapshot.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { resolveOwnPersonFilter } from '../employee/responsible-employee.js';
 import {
   cappedWorkshopOrderListCount,
   fetchKeysetListPage,
@@ -31,12 +33,28 @@ export class WorkshopOrderListService {
   constructor(
     private readonly scopeContext: ScopeContextSnapshotService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
+  /** `me` becomes the caller's employee before the snapshot read, which has no employee table. */
+  private async withOwnAdvisor<
+    Q extends Pick<WorkshopOrderCursorQuery, 'serviceAdvisorIds'>,
+  >(query: Q): Promise<Q> {
+    if (!query.serviceAdvisorIds) return query;
+    const serviceAdvisorIds = await resolveOwnPersonFilter(
+      this.prisma,
+      this.tenantContext.getAuthenticatedUser(),
+      await this.tenantContext.getTenantId(),
+      query.serviceAdvisorIds,
+    );
+    return { ...query, serviceAdvisorIds };
+  }
+
   async findAllWithCursor(
-    query: WorkshopOrderCursorQuery,
+    request: WorkshopOrderCursorQuery,
     scopeContextHeader: string | undefined,
   ) {
+    const query = await this.withOwnAdvisor(request);
     let scope = { tenantId: '', siteId: '' };
     const page = await this.scopeContext.read(
       scopeContextHeader,
@@ -106,7 +124,7 @@ export class WorkshopOrderListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<
+    request: Pick<
       WorkshopOrderCursorQuery,
       | 'search'
       | 'customerId'
@@ -118,6 +136,7 @@ export class WorkshopOrderListService {
       | 'pickupBefore'
       | 'estimateStates'
       | 'mechanicIds'
+      | 'serviceAdvisorIds'
       | 'waitingTasks'
       | 'includeDue'
       | 'readyForPickup'
@@ -126,6 +145,7 @@ export class WorkshopOrderListService {
     >,
     scopeContextHeader: string | undefined,
   ) {
+    const query = await this.withOwnAdvisor(request);
     return this.scopeContext.read(
       scopeContextHeader,
       { id: 'WorkshopOrdersController.cappedCount' },

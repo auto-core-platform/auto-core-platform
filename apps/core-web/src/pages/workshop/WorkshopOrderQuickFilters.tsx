@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import {
   DEFAULT_WORKSHOP_ORDER_QUICK_FILTER,
   activeWorkshopOrderQuickFilter,
+  isOnlyMyOrdersFilter,
   WORKSHOP_ORDER_STATUS_SCOPE_FIELDS,
   WORKSHOP_ORDER_QUICK_FILTERS,
   type WorkshopOrderQuickFilter,
@@ -145,8 +146,12 @@ export function useWorkshopOrderQuickFilter(
   /** No empty state while the list failed: the table shows its error instead. */
   const emptyState = (isError: boolean, createAction: ReactNode) => {
     if (isError) return undefined
-    if (active === 'all') return { message: t('orders.list.empty'), action: createAction }
     const all = isEmptyView ? counts.all : undefined
+    // AUT-4906: nothing of this user anywhere, perhaps because the user has no linked employee.
+    if (isOnlyMyOrdersFilter(queryParams) && (active === 'all' || all?.count === 0)) {
+      return { message: t('serviceAdvisor.emptyMine'), whenFiltered: true }
+    }
+    if (active === 'all') return { message: t('orders.list.empty'), action: createAction }
     if (all?.count) return elsewhereEmptyState(t, active, all, () => select('all'))
     return { message: t('orders.list.emptyFiltered') }
   }

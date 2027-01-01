@@ -118,6 +118,7 @@ export class EmployeeLifecycleService {
       laborEntries,
       licenceChecks,
       tyreEvents,
+      advisedOrders,
     ] = await Promise.all([
       db.workshopTask.count({
         where: { tenant_id: tenantId, mechanic_id: id },
@@ -140,6 +141,10 @@ export class EmployeeLifecycleService {
       db.tyreSetEvent.count({
         where: { tenant_id: tenantId, employee_id: id },
       }),
+      // site-scope-exempt: orders of every site keep their service adviser (AUT-4906)
+      db.workshopOrder.count({
+        where: { tenant_id: tenantId, service_advisor_id: id },
+      }),
     ]);
     const total =
       tasks +
@@ -148,7 +153,8 @@ export class EmployeeLifecycleService {
       acceptedVoiceNotes +
       laborEntries +
       licenceChecks +
-      tyreEvents;
+      tyreEvents +
+      advisedOrders;
     if (total > 0) {
       throw deleteConflict(
         EMPLOYEE_HAS_WORK_RECORDS_CODE,

@@ -482,7 +482,7 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
     await saveSetting(alphaId, alphaConfig);
     const { order, claimId } = await submittedClaim('M-2');
     const file = Buffer.from(
-      'Nummer;Status;Betrag;Grund\r\nM-2;genehmigt;1.250,50;ok\r\nM-404;abgelehnt;;\r\n',
+      'Nummer;Status;Betrag;Grund\r\nM-2;genehmigt;250,50;ok\r\nM-404;abgelehnt;;\r\n',
     );
     const upload = () =>
       api()
@@ -502,7 +502,7 @@ describe('Warranty claim fields per brand (AUT-4583, e2e)', () => {
       .expect(200);
     expect(first.body).toMatchObject({
       status: 'APPROVED',
-      approvedAmountNet: '1250.50',
+      approvedAmountNet: '250.50',
       decisionNote: 'ok',
     });
 

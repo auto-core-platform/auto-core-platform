@@ -1,14 +1,59 @@
 import { InvoiceStatus, Prisma } from '@prisma/client';
+import { chunkArray } from '../common/utils/promise.util.js';
 import {
   computeInvoiceBalance,
   type InvoiceBalanceInput,
 } from '../finance/receivables/invoice-balance.js';
+import {
+  loadInvoiceSettlements,
+  type InvoiceSettlementReader,
+} from '../finance/receivables/invoice-settlements.js';
 import { isReceivableStatus } from '../invoices/invoice-response.mapper.js';
+import { INVOICE_ID_CHUNK } from './invoice-list-cursor.js';
 
 export type InvoiceAggregateRow = InvoiceBalanceInput & {
   status: InvoiceStatus;
   total_gross: Prisma.Decimal;
 };
+
+/**
+ * Every invoice that matches one of `wheres`, once, with its settlements. They are read by id, not with the filter as
+ * relation filter: it can hold a long id list, which Prisma splits in `findMany` but not in `groupBy` (AUT-4935).
+ */
+export async function loadInvoiceAggregateRows(
+  tx: InvoiceSettlementReader & {
+    invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'>;
+  },
+  tenantId: string,
+  wheres: readonly Prisma.InvoiceWhereInput[],
+): Promise<InvoiceAggregateRow[]> {
+  // By id: a row can match several filters, and Prisma splits a long id list into several queries, so a row that
+  // matches another OR branch comes back repeatedly.
+  const invoices = new Map<
+    string,
+    Pick<InvoiceAggregateRow, 'status' | 'total_gross'>
+  >();
+  for (const where of wheres) {
+    const found = await tx.invoice.findMany({
+      where,
+      select: { id: true, status: true, total_gross: true },
+    });
+    for (const { id, ...invoice } of found) {
+      invoices.set(id, invoice);
+    }
+  }
+  const rows: InvoiceAggregateRow[] = [];
+  for (const ids of chunkArray([...invoices.keys()], INVOICE_ID_CHUNK)) {
+    const settlementsOf = await loadInvoiceSettlements(tx, tenantId, {
+      tenant_id: tenantId,
+      id: { in: ids },
+    });
+    for (const id of ids) {
+      rows.push({ ...invoices.get(id)!, ...settlementsOf(id) });
+    }
+  }
+  return rows;
+}
 
 type Totals = {
   count: number;

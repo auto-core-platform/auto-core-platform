@@ -48,6 +48,10 @@ export function buildLegalEntityProfileUpdateData(
     data.freight_in_inventory_cost = dto.freightInInventoryCost;
   }
 
+  if (dto.printServiceAdvisor !== undefined) {
+    data.print_service_advisor = dto.printServiceAdvisor;
+  }
+
   if (dto.loanerDriverRetentionMonths !== undefined) {
     data.loaner_driver_retention_months = dto.loanerDriverRetentionMonths;
   }

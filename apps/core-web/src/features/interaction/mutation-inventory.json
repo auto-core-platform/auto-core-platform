@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.credit-limit-confirm",
+      "owningHook": "useCreditLimitNotice",
+      "sourceFile": "pages/workshop/components/use-credit-limit-notice.tsx",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server calculates the used amount and logs who confirmed which amount; the hint goes only once it has."
+    },
+    {
       "operationId": "workshop.pick-line.not-found",
       "owningHook": "useReportPickNotFound",
       "sourceFile": "api/workshop-pick-not-found.ts",
@@ -2404,6 +2411,27 @@
       "sourceFile": "api/agent-policy.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "A rule decides what the assistant may do; the server checks the permission and the platform floor and writes an audited version, so the new choice shows only after it answers."
+    },
+    {
+      "operationId": "workshop.warranty-claim-document.upload",
+      "owningHook": "useUploadClaimDocument",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file by its bytes, the limits and whether the claim still takes files."
+    },
+    {
+      "operationId": "workshop.warranty-claim-document.attach-photo",
+      "owningHook": "useAttachClaimPhoto",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server copies the order photo into the claim; the row and its lock state exist only once it answers."
+    },
+    {
+      "operationId": "workshop.warranty-claim-document.delete",
+      "owningHook": "useDeleteClaimDocument",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting removes the stored file for good and the server alone decides whether it was submitted."
     },
     {
       "operationId": "workshop.warranty-claim.delete",

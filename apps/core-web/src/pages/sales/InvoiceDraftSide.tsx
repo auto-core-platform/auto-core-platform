@@ -6,6 +6,7 @@ import { TaxCaseCard } from '@/components/tax-case/TaxCaseCard'
 import { mayNeedTaxCase } from '@/components/tax-case/tax-case-state'
 import { isFreeInvoice } from './free-invoice'
 import { useInvoiceDraft } from './invoice-draft-context'
+import { InvoiceDraftOrderNumber } from './InvoiceDraftOrderNumber'
 import { InvoiceInternalNote, invoiceCustomerNote, invoiceInternalNote } from './InvoiceInternalNote'
 
 /** AUT-3338: the paid down payments of the order are deducted when the draft is issued. */
@@ -37,6 +38,7 @@ export function InvoiceDraftSide() {
   return (
     <>
       <RecipientUidHint invoice={invoice} customer={editor.customer} totals={editor.totals} />
+      <InvoiceDraftOrderNumber />
       <DraftDownPayments invoice={invoice} />
       <TaxCaseCard
         target={{ kind: 'invoice', id: invoice.id }}
