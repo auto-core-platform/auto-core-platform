@@ -5,6 +5,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { ApiRootModule } from '../api-root.module.js';
+import { TenantMemberRole } from '@prisma/client';
 import { AppController } from '../app.controller.js';
 import { AppService } from '../app.service.js';
 import { CustomerController } from '../customer/customer.controller.js';
@@ -53,6 +54,12 @@ describe('legacy/new decision matrix', () => {
     expect(result.summary.compared).toBeGreaterThan(3000);
     expect(result.summary.allows).toBeGreaterThan(0);
     expect(result.summary.denies).toBeGreaterThan(0);
+    // Every legacy role, including ACCOUNTING (AUT-4916), is compared on every route and tool.
+    for (const role of Object.values(TenantMemberRole)) {
+      expect(result.rows.filter((row) => row.principal === role)).toHaveLength(
+        result.summary.routes + result.summary.mcpTools,
+      );
+    }
   });
 
   // Scenario 2
