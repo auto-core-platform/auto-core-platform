@@ -47,6 +47,7 @@ const READS: ReadonlyArray<[Controller, string]> = [
 function guardFor(role: string): PermissionGuard {
   const resolver = {
     resolveUser: () => Promise.resolve(legacyAccessOfRole(role)),
+    resolveSiteAccess: () => Promise.resolve(new Map()),
   } as unknown as PermissionResolver;
   return new PermissionGuard(resolver);
 }

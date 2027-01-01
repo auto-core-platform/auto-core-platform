@@ -12,6 +12,14 @@ export class MePermissionsResponseDto {
   memberId!: string;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Active site the answer holds for; null without one. Ask again after a site change.',
+  })
+  siteId!: string | null;
+
+  @ApiProperty({
     type: [String],
     description: 'Effective permission identifiers, sorted.',
   })

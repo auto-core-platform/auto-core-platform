@@ -106,6 +106,7 @@ describe('PushNotifierService', () => {
                 {
                   roleAssignments: {
                     some: {
+                      site_id: null,
                       role: { system_key: { in: ['ADMIN'] }, is_active: true },
                     },
                   },
