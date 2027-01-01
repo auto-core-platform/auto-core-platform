@@ -201,6 +201,52 @@ function accessDifferences(
   return differences;
 }
 
+type AccessPair = {
+  isExpired: boolean;
+  legacy: EffectiveAccess | null;
+  shadow: EffectiveAccess | null;
+};
+
+/** Both sides in the same context: an expired membership holds nothing, and legacy gives an inactive one nothing. */
+function accessPair(member: Member, resolved: ShadowAccess): AccessPair {
+  if (!isMembershipCurrentlyValid(member)) {
+    return { isExpired: true, legacy: null, shadow: null };
+  }
+  const shadow = {
+    role: shadowRoleOf(resolved),
+    permissions: resolved.permissions,
+  };
+  if (member.is_active) {
+    const legacy = memberAccess({
+      ...member,
+      is_parts_clerk: isPartsClerk(member),
+    });
+    return { isExpired: false, legacy, shadow };
+  }
+  // The resolver drops an inactive member's access itself, so keep whatever it still returns.
+  return {
+    isExpired: false,
+    legacy: null,
+    shadow: shadow.permissions.size > 0 ? shadow : null,
+  };
+}
+
+function holdsNothing(access: EffectiveAccess | null): boolean {
+  return !access || access.permissions.size === 0;
+}
+
+function countMember(
+  counts: ReconciliationCounts,
+  member: Member,
+  { isExpired, legacy, shadow }: AccessPair,
+): void {
+  counts.compared += 1;
+  counts.byRole[member.role] = (counts.byRole[member.role] ?? 0) + 1;
+  counts.inactive += Number(!member.is_active);
+  counts.expired += Number(isExpired);
+  counts.noAccess += Number(holdsNothing(legacy) && holdsNothing(shadow));
+}
+
 async function compareMember(
   db: ReconciliationDb,
   tenantId: string,
@@ -213,31 +259,12 @@ async function compareMember(
     result.skipped.push(member.id);
     return;
   }
-  // Same context for both sides: an expired membership holds nothing, and legacy gives an inactive one nothing.
-  const isExpired = !isMembershipCurrentlyValid(member);
-  const usable = member.is_active && !isExpired;
-  const legacy = usable
-    ? memberAccess({ ...member, is_parts_clerk: isPartsClerk(member) })
-    : null;
-  // The resolver drops an inactive member's access itself, so keep whatever it still returns; expiry is ours.
-  const shadow =
-    !isExpired && (member.is_active || resolved.permissions.size > 0)
-      ? { role: shadowRoleOf(resolved), permissions: resolved.permissions }
-      : null;
-
-  const { counts } = result;
-  counts.compared += 1;
-  counts.byRole[member.role] = (counts.byRole[member.role] ?? 0) + 1;
-  counts.inactive += member.is_active ? 0 : 1;
-  counts.expired += isExpired ? 1 : 0;
-  counts.noAccess +=
-    (legacy?.permissions.size ?? 0) + (shadow?.permissions.size ?? 0) === 0
-      ? 1
-      : 0;
+  const pair = accessPair(member, resolved);
+  countMember(result.counts, member, pair);
 
   const differences = {
     ...storedStateDifferences(member),
-    ...accessDifferences(legacy, shadow, operations),
+    ...accessDifferences(pair.legacy, pair.shadow, operations),
   };
   if (Object.keys(differences).length > 0) {
     result.discrepancies.push({
@@ -245,7 +272,7 @@ async function compareMember(
       memberId: member.id,
       role: member.role,
       isActive: member.is_active,
-      isExpired,
+      isExpired: pair.isExpired,
       ...differences,
     });
   }

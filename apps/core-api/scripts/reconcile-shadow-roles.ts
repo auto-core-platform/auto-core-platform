@@ -13,6 +13,7 @@
 import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
 import { readdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
@@ -45,13 +46,13 @@ export type ReconciliationReport = Reconciliation & {
   incompleteReasons: string[];
 };
 
-export function parseReconcileArgv(argv: string[]): { out: string } {
-  const flags = argv.slice(2);
-  const out = flags[0]?.startsWith('--out=') ? flags[0].slice(6) : undefined;
-  if (flags.length > 1 || (flags.length === 1 && !out)) {
-    throw new Error('Usage: [--out=<file>]. The report covers all tenants.');
-  }
-  return { out: out ?? DEFAULT_REPORT_FILE };
+/** Only `--out` exists: the report always covers all tenants, so any other argument is refused. */
+function reportFile(argv: string[]): string {
+  const { values } = parseArgs({
+    args: argv.slice(2),
+    options: { out: { type: 'string' } },
+  });
+  return values.out || DEFAULT_REPORT_FILE;
 }
 
 /** A connection on which the database itself refuses every write. */
@@ -170,7 +171,7 @@ export async function buildReconciliationReport(
 export async function runReconcileShadowRolesCli(
   argv: string[] = process.argv,
 ): Promise<number> {
-  const { out } = parseReconcileArgv(argv);
+  const out = reportFile(argv);
   const connectionString = resolveDirectDatabaseUrl();
   if (!connectionString) {
     throw new Error('DATABASE_URL environment variable is not set.');
