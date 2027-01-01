@@ -72,6 +72,10 @@ Haben Sie eine Datei nicht importiert oder wurde sie beim Steuerberater gelösch
 
 Rechnungen und Gutschriften stehen mit einer Zeile je Beleg, Konto, Steuercode und Buchungsseite in der Datei; die Beträge der Positionen sind addiert. Das gilt für DATEV, RZL und BMD, Vorschau und Datei zählen gleich. Wer jede Position einzeln braucht, schaltet im Profil des Rechtsträgers **Je Position buchen** ein.
 
+## Belegnummern von Lieferanten
+
+Enthält die Nummer eines Lieferanten Zeichen, die in der Datei nicht möglich sind (zum Beispiel `;`, `"` oder ein Emoji), ersetzt der Export sie durch `-`. Ein `=`, `+`, `-` oder `@` am Anfang entfällt. Die Vorschau nennt die Nummer und die Schreibweise in der Datei; in ACP bleibt die Nummer, wie sie auf dem Beleg steht.
+
 ## Leistungsdatum (DATEV)
 
 In Deutschland zählt für die Umsatzsteuer der Monat der Leistung. Der Schalter **Leistungsdatum exportieren** im DATEV-Profil des Rechtsträgers ist zunächst aus. Stimmen Sie ihn mit dem Steuerbüro ab und machen Sie einen Testimport.

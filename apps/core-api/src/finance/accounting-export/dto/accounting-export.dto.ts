@@ -205,6 +205,14 @@ export class AccountingExportLeftOutDto {
   documents!: AccountingExportLeftOutDocumentDto[];
 }
 
+export class AccountingExportRewrittenNumberDto {
+  @ApiProperty({ example: 'M;1' })
+  number!: string;
+
+  @ApiProperty({ example: 'M-1' })
+  numberInFile!: string;
+}
+
 export class AccountingExportPreviewResponseDto {
   @ApiProperty()
   legalEntityId!: string;
@@ -239,6 +247,13 @@ export class AccountingExportPreviewResponseDto {
       'Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.',
   })
   assumedTaxRateBillNumbers?: string[];
+
+  @ApiPropertyOptional({
+    type: [AccountingExportRewrittenNumberDto],
+    description:
+      'Supplier numbers with characters the file cannot carry, and what the file holds instead.',
+  })
+  rewrittenNumbers?: AccountingExportRewrittenNumberDto[];
 
   @ApiProperty()
   rowCount!: number;

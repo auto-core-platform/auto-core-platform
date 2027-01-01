@@ -104,6 +104,10 @@ export class AccountingExportService {
             candidate.exportTaxRateAssumed && !isLeftOutOfExport(candidate),
         )
         .map((candidate) => candidate.number ?? candidate.id),
+      rewrittenNumbers: context.candidates.flatMap(
+        ({ number, numberInFile }) =>
+          number && numberInFile ? [{ number, numberInFile }] : [],
+      ),
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,

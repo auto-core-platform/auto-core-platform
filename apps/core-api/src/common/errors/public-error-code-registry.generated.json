@@ -5604,10 +5604,6 @@
         "purchaseNumber"
       ]
     },
-    "PURCHASE_NUMBER_UNWRITABLE": {
-      "public": false,
-      "params": []
-    },
     "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
       "public": true,
       "params": [

@@ -2753,6 +2753,7 @@
       "title": "Preview results",
       "summary": "Profile v{{version}} · {{documents}} documents · {{rows}} booking rows",
       "blockers": "Blocking issues",
+      "rewrittenNumbers": "{{count}} document number(s) contain characters the file cannot hold. They appear in the file as: {{numbers}}. The number in ACP stays unchanged.",
       "assumedTaxRate": "No export tax rate is stored for {{count}} IG/§ 13b bill(s), 19% was assumed: {{numbers}}. Agree the tax keys with your tax advisor. If a bill is actually 7%: cancel the bill, copy it as a draft, choose 7% there and post it again.",
       "reasonCount_one": "{{reason}}: {{count}} document",
       "reasonCount_other": "{{reason}}: {{count}} documents",

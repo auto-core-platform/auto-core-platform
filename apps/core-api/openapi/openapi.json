@@ -14126,7 +14126,6 @@
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
                 "MISSING_LEGAL_ENTITY",
-                "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
                 "PURCHASE_TAX_RATE_UNSUPPORTED",
@@ -78746,6 +78745,23 @@
           "documents"
         ]
       },
+      "AccountingExportRewrittenNumberDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "M;1"
+          },
+          "numberInFile": {
+            "type": "string",
+            "example": "M-1"
+          }
+        },
+        "required": [
+          "number",
+          "numberInFile"
+        ]
+      },
       "AccountingExportTotalsBucketDto": {
         "type": "object",
         "properties": {
@@ -78993,6 +79009,13 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "rewrittenNumbers": {
+            "description": "Supplier numbers with characters the file cannot carry, and what the file holds instead.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportRewrittenNumberDto"
             }
           },
           "rowCount": {
@@ -79557,7 +79580,6 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "MISSING_LEGAL_ENTITY",
-              "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED",
@@ -79670,7 +79692,6 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "MISSING_LEGAL_ENTITY",
-              "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED",

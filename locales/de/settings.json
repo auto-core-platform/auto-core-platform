@@ -2753,6 +2753,7 @@
       "title": "Vorschauergebnisse",
       "summary": "Profil v{{version}} · {{documents}} Belege · {{rows}} Buchungszeilen",
       "blockers": "Blockierende Probleme",
+      "rewrittenNumbers": "{{count}} Belegnummer(n) enthalten Zeichen, die in der Datei nicht möglich sind. So stehen sie in der Datei: {{numbers}}. In ACP bleibt die Nummer unverändert.",
       "assumedTaxRate": "Für {{count}} IG-/§ 13b-Rechnung(en) ist kein Export-Steuersatz gespeichert, 19 % wurde angenommen: {{numbers}}. Steuerschlüssel mit der Kanzlei abstimmen. Ist für eine Rechnung 7 % richtig: Rechnung stornieren, als Entwurf kopieren, dort 7 % wählen und neu buchen.",
       "reasonCount_one": "{{reason}}: {{count}} Beleg",
       "reasonCount_other": "{{reason}}: {{count}} Belege",

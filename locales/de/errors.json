@@ -1306,7 +1306,6 @@
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": "Der Preis darf höchstens 4 Nachkommastellen haben.",
     "PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE": "Das verknüpfte Fahrzeug passt nicht zur Rechnung: anderer Lieferant, andere Firma, nicht im Bestand eingegangen, schon abgerechnet oder doppelt verknüpft.",
     "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": "Diese Rechnung ist der Fahrzeugankauf {{purchaseNumber}} und bereits bezahlt oder exportiert. Nicht erneut buchen.",
-    "PURCHASE_NUMBER_UNWRITABLE": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
     "PURCHASE_ORDER_BILLED_NOT_RECEIVED": "{{quantity}} Stk. sind berechnet, aber nicht geliefert. Reklamation wählen.",
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": "Diese Bestellung ist storniert und kann nicht mehr geändert werden. Legen Sie stattdessen eine neue Bestellung an.",
     "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": "Nur gesendete Bestellungen lassen sich stornieren. Einen Entwurf löschen Sie.",

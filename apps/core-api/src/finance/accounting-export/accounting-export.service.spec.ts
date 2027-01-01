@@ -556,4 +556,18 @@ describe('AUT-2885: preview names the bills with an assumed export tax rate', ()
     expect(result.assumedTaxRateBillNumbers).toEqual(['ER-1', '2']);
     expect(result.leftOut.documentCount).toBe(1);
   });
+
+  it('AUT-4884: lists each number the file holds differently', async () => {
+    mockLoadCandidates.mockResolvedValue([
+      bill('1', { number: 'M;1', numberInFile: 'M-1' }),
+      bill('2', {}),
+    ]);
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.rewrittenNumbers).toEqual([
+      { number: 'M;1', numberInFile: 'M-1' },
+    ]);
+  });
 });
