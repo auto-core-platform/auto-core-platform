@@ -1501,6 +1501,15 @@ describe('HrLeaveService', () => {
   // ── patchLeaveBalance ─────────────────────────────────────────────────────
 
   describe('patchLeaveBalance', () => {
+    // 2026 is the current year of these cases.
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     const arrange = (allowance: number, booked: number | null) => {
       mockIdentityService.assertOwnerAdmin.mockReturnValue(undefined);
       mockPrisma.employee.findFirst.mockResolvedValue({

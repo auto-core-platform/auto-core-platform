@@ -102,6 +102,10 @@ describe('EmployeeService', () => {
     updatedAt: new Date('2026-01-01T00:00:00Z'),
   };
 
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   beforeEach(() => {
     jest.clearAllMocks();
     mockTenantContext.getAuthenticatedUser.mockReturnValue({
@@ -335,6 +339,8 @@ describe('EmployeeService', () => {
   });
 
   it('maps hiredOn, annualLeaveMinutes, and remainingLeaveMinutes', async () => {
+    // 2026 is the current year here.
+    jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);
     mockPrisma.employeeLeaveBalance.findMany.mockResolvedValue([
@@ -458,6 +464,8 @@ describe('EmployeeService', () => {
   });
 
   it('returns annual allowance when no current-year balance exists', async () => {
+    // 2026 is the current year here.
+    jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
     mockPrisma.employee.findMany.mockResolvedValue([baseEmployee]);
     mockPrisma.employee.count.mockResolvedValue(1);
 

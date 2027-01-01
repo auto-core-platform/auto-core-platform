@@ -2,7 +2,7 @@ import { expect, test, type Page } from './fixtures/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
-import { ME_ID, isoDaysFromNow, json, mockHrLeave, trackErrors } from './fixtures/hr-leave'
+import { ME_ID, isoDaysFromNow, json, mockHrLeave, trackErrors, viennaYear } from './fixtures/hr-leave'
 
 /** AUT-2388: ACCOUNTING opens /hr/leave without any 403 (no employee list, no work schedule request). */
 async function open(page: Page) {
@@ -28,7 +28,7 @@ for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     const { errors, forbidden } = await open(page)
     await expect(page.getByRole('button', { name: deHr.leave.bookLeave })).toBeVisible()
-    await expect(page.getByText(/^Rest 2026:/)).toBeVisible()
+    await expect(page.getByText(new RegExp(`^Rest ${viennaYear()}:`))).toBeVisible()
     await testInfo.attach(`hr-leave-accounting-no-403-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
     expect(forbidden).toEqual([])
     expect(errors).toEqual([])

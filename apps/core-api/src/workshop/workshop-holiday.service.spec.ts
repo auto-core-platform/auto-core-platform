@@ -191,7 +191,8 @@ describe('WorkshopHolidayService', () => {
       expect(leaveRecalc.notify).not.toHaveBeenCalled();
     });
 
-    const yearStart = [`${new Date().getUTCFullYear()}-01-01`];
+    // The year of the fixed clock above, not of the day the tests run.
+    const yearStart = ['2026-01-01'];
     const oneOff = ['2026-12-24', '2026-12-24'];
 
     it.each([

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { formatLocalDateInZone } from '../../src/lib/format/timezone'
 import { AutoCorePage } from '../pom/AutoCorePage'
 
 /** Shared HR leave mocks for the /hr/leave specs (own bookings in "Mein Urlaub", foreign ones in the team calendar). */
@@ -38,6 +39,11 @@ export type HrLeaveMockKind = 'own' | 'team'
 
 export function addIsoDays(iso: string, days: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** The year of the leave pages: Vienna starts a new year before UTC does. */
+export function viennaYear(): number {
+  return Number(formatLocalDateInZone(new Date(), 'Europe/Vienna').slice(0, 4))
 }
 
 export function isoDaysFromNow(days: number): string {

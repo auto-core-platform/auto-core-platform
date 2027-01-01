@@ -33,6 +33,8 @@ describe('Inspection measurement (e2e)', () => {
   let deviceSourceId: string;
   let vehicleId: string;
   const orderNumber = `SYNTH-ORDER-${Date.now()}`;
+  // From the clock: the measurements are taken now, so a fixed end date would run out.
+  const evidenceValidUntil = new Date(Date.now() + 365 * 86_400_000);
 
   function preview(reference = 'SYNTH-NATIVE-RESULT-1') {
     return request(app.getHttpServer())
@@ -162,7 +164,7 @@ describe('Inspection measurement (e2e)', () => {
           evidence_ref: 'SYNTH-DEVICE-EVIDENCE-1',
           evidence_revision: 1,
           effective_from: new Date('2026-01-01T00:00:00.000Z'),
-          effective_until_exclusive: new Date('2027-01-01T00:00:00.000Z'),
+          effective_until_exclusive: evidenceValidUntil,
           applicability_reviewed: true,
         },
       });
@@ -285,7 +287,7 @@ describe('Inspection measurement (e2e)', () => {
     await prisma.inspectionDeviceEvidence.updateMany({
       where: { tenant_id: tenantId, evidence_ref: 'SYNTH-DEVICE-EVIDENCE-1' },
       data: {
-        effective_until_exclusive: new Date('2027-01-01T00:00:00.000Z'),
+        effective_until_exclusive: evidenceValidUntil,
       },
     });
   });
