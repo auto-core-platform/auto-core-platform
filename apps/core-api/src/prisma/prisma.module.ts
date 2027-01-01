@@ -6,6 +6,7 @@ import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtim
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from './prisma.service.js';
+import { ReadDbService } from './read-db/read-db.service.js';
 import { SystemPrismaService } from './system-prisma.service.js';
 
 @Global()
@@ -20,6 +21,7 @@ import { SystemPrismaService } from './system-prisma.service.js';
       inject: [DashboardRealtimeService],
     },
     SystemPrismaService,
+    ReadDbService,
     TenantContextService,
     RequestContextService,
     SiteContextService,
@@ -28,6 +30,7 @@ import { SystemPrismaService } from './system-prisma.service.js';
   exports: [
     PrismaService,
     SystemPrismaService,
+    ReadDbService,
     TenantContextService,
     RequestContextService,
     SiteContextService,

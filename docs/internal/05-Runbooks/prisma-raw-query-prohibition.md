@@ -119,6 +119,19 @@ This category covers **reads only**. It is not an alternative to the cross-tenan
 
 ---
 
+## Approved exception: read-only reports with Kysely (ADR-0060)
+
+[ADR-0060](../01-ADR/2027-01-01-read-only-sql-reports-with-kysely.md) says when a report may use SQL and when to stop. Today only the parts turnover report does.
+
+- Write the queries in a file `*.read-sql.ts` next to the report and run them with `ReadDbService.rows`. No other file may import `kysely`.
+- `ReadDbService` adds `tenant_id` from the tenant context to every table. **Write the site filter yourself.**
+- A new table or column goes into `src/prisma/read-db/read-db.types.ts`. Use the database names and check `@map` in the schema.
+- When the guard refuses a function or a `sql` template, first look for a Kysely method. Extend the lists in `tenant-read-guard.ts` only with functions that have no side effects and run no SQL text, and with templates that are a single expression.
+- `rows` is the only approved use of `$queryRawUnsafe` for application data. Its SQL text comes from the Kysely compiler after the guard, and values are parameters.
+- Every new file that builds or runs such a query needs an entry in `approvedReadDbFiles` in `tenant-isolation-raw-sql.spec.ts` and in the access inventory, a database test with two tenants and a comparison with the old result.
+
+---
+
 ## Approved exception for transaction advisory locks
 
 Use the functions in `src/prisma/locks/advisory-lock.ts` on the caller's open transaction. They bind every key and access no tables. The domain owns the key format, tenant and site scope, and acquisition order. Preserve the hash function and key space when changing a caller so concurrent versions still contend for the same lock.
