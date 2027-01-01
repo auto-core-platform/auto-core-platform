@@ -117,7 +117,7 @@ export function EntityActionConfirmHost() {
               />
             </div>
           ) : null}
-          <AlertDialogFooter>
+          <AlertDialogFooter className={missingReason ? 'sm:flex-wrap' : undefined}>
             <AlertDialogCancel
               className="max-sm:min-h-11"
               onClick={() => {
@@ -127,6 +127,12 @@ export function EntityActionConfirmHost() {
             >
               {pending.cancelLabel ?? t('actions.cancel')}
             </AlertDialogCancel>
+            {/* Stacked on a phone it stands between both buttons, else in a row of its own below them. */}
+            <DisabledReason
+              id="entity-action-confirm-missing"
+              reason={missingReason}
+              className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right"
+            />
             <AlertDialogAction
               className={cn(
                 'max-sm:min-h-11',
@@ -139,7 +145,6 @@ export function EntityActionConfirmHost() {
               {pending.confirmLabel ?? t('actions.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
-          <DisabledReason id="entity-action-confirm-missing" reason={missingReason} className="text-right" />
         </AlertDialogContent>
       ) : null}
     </AlertDialog>

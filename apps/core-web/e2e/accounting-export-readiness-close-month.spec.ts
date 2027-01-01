@@ -162,6 +162,10 @@ test('AUT-4901: WHEN the closing is taken back in dark mode and English THEN the
   await expect(dialog).toContainText('November 2026 – December 2026');
   await expect(dialog.getByRole('button', { name: en.reopen.confirmButton })).toBeDisabled();
   await expect(dialog.getByTestId('disabled-reason')).toHaveText(en.reopen.reasonMissing);
+  const reasonTop = async () => (await dialog.getByTestId('disabled-reason').boundingBox())?.y ?? 0;
+  const cancelTop = async () => (await dialog.getByRole('button', { name: enFinance.actions.cancel }).boundingBox())?.y ?? 0;
+  // The reason belongs to the primary button: above "Cancel", not below it.
+  await expect.poll(async () => (await cancelTop()) - (await reasonTop())).toBeGreaterThan(0);
   await attach(page, 'month-end-reopen-dark-en-375');
 });
 
