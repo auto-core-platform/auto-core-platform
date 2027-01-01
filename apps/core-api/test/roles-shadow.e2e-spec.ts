@@ -27,6 +27,7 @@ import {
 } from '../src/permissions/shadow-reconciliation.js';
 import { getSharedRuntimePool } from '../src/prisma/shared-pg-pool.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
+import { dropMemberRoleMirror } from './support/e2e-member-role-mirror.js';
 
 /** AUT-867 / ADR-0034 rollout 2: schema, advisory lock protocol and idempotent shadow backfill on a real database. */
 describe('roles shadow data (AUT-867)', () => {
@@ -64,6 +65,8 @@ describe('roles shadow data (AUT-867)', () => {
   }
 
   beforeAll(async () => {
+    // This spec proves the application writers and the backfill themselves.
+    await dropMemberRoleMirror();
     await system.onModuleInit();
   });
 

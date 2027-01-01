@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { TenantMemberRole } from '@prisma/client';
 import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
@@ -38,7 +37,7 @@ export class LandingDemoAccessCleanupService {
     const now = new Date();
     const expired = await this.systemPrisma.tenantMember.findMany({
       where: {
-        role: TenantMemberRole.DEMO,
+        is_demo: true,
         is_active: true,
         demo_access_expires_at: { lte: now },
       },

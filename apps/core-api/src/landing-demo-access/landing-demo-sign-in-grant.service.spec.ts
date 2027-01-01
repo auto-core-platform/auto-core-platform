@@ -4,7 +4,6 @@ import {
   LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE,
   LANDING_DEMO_SIGN_IN_GRANT_INVALID_MESSAGE,
 } from './landing-demo-sign-in-grant.errors.js';
-import { TenantMemberRole } from '@prisma/client';
 import { LandingDemoSignInGrantService } from './landing-demo-sign-in-grant.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
@@ -93,13 +92,13 @@ describe('LandingDemoSignInGrantService', () => {
     } as unknown as SystemPrismaService;
 
     const service = new LandingDemoSignInGrantService(systemPrisma);
-    await expect(service.userHasNonDemoActiveMembership('user-1')).resolves.toBe(
-      true,
-    );
+    await expect(
+      service.userHasNonDemoActiveMembership('user-1'),
+    ).resolves.toBe(true);
     expect(count).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          role: { not: TenantMemberRole.DEMO },
+          is_demo: false,
         }),
       }),
     );
@@ -145,11 +144,13 @@ describe('LandingDemoSignInGrantService', () => {
     } as unknown as SystemPrismaService;
     const service = new LandingDemoSignInGrantService(systemPrisma);
 
-    await expect(service.wasDisabledByDemoCleanup('user-1')).resolves.toBe(true);
+    await expect(service.wasDisabledByDemoCleanup('user-1')).resolves.toBe(
+      true,
+    );
     expect(count).toHaveBeenCalledWith({
       where: {
         user_id: 'user-1',
-        role: TenantMemberRole.DEMO,
+        is_demo: true,
         demo_cleanup_disabled_at: { not: null },
       },
     });

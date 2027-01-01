@@ -1,5 +1,6 @@
 import { buildMePermissions } from './me-permissions.js';
-import { legacyAccess } from './permission-resolver.js';
+import { accessOfMember, legacyAccess } from './permission-resolver.js';
+import { memberRow } from './member-row.spec.support.js';
 
 const principal = { tenantId: 'tenant-1', userId: 'user-1' };
 
@@ -32,5 +33,34 @@ describe('buildMePermissions', () => {
     expect(
       buildMePermissions(legacyAccess('SALES'), principal).permissionsVersion,
     ).not.toBe(owner.permissionsVersion);
+  });
+
+  it('derives the version from the authorization version, the flags and the role versions (AUT-869)', () => {
+    const versionOf = (member: object) =>
+      buildMePermissions(accessOfMember(member as never), principal)
+        .permissionsVersion;
+    const admin = memberRow('ADMIN');
+    const before = versionOf(admin);
+
+    expect(versionOf(memberRow('ADMIN'))).toBe(before);
+    expect(versionOf({ ...admin, authorization_version: 2 })).not.toBe(before);
+    // The flags count on their own, with the same role and permissions.
+    const access = accessOfMember(admin);
+    for (const flag of ['isOwner', 'isDemo'] as const) {
+      expect(
+        buildMePermissions(
+          { ...access, fence: { ...access.fence!, [flag]: true } },
+          principal,
+        ).permissionsVersion,
+      ).not.toBe(before);
+    }
+    expect(
+      versionOf({
+        ...admin,
+        roleAssignments: admin.roleAssignments.map(({ role }) => ({
+          role: { ...role, version: 2 },
+        })),
+      }),
+    ).not.toBe(before);
   });
 });

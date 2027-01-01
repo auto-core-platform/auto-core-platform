@@ -97,7 +97,7 @@ export class McpCapabilitiesService {
     ]);
     return {
       caller,
-      role: user.role ?? null,
+      role: user.role || null,
       tenant,
       site,
       mode,

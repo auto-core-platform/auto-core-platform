@@ -32,7 +32,7 @@ export async function loadTenantOnboarding(
   const result = new Map<string, PlatformTenantSetup>();
   if (tenantIds.length === 0) return result;
   const owners = await systemPrisma.tenantMember.findMany({
-    where: { tenant_id: { in: tenantIds }, is_active: true, role: 'OWNER' },
+    where: { tenant_id: { in: tenantIds }, is_active: true, is_owner: true },
     distinct: ['tenant_id'],
     select: { tenant_id: true },
   });

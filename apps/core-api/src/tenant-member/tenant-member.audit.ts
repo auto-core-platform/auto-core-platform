@@ -41,10 +41,12 @@ export function platformMembershipAuditActor(
   };
 }
 
-/** Membership columns only. The API include of `user` is not part of the history row. */
+/** Membership columns only. The `user` and `roleAssignments` includes are not part of the history row. */
 export function membershipAuditSnapshot(row: object): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(row).filter(([key]) => key !== 'user'),
+    Object.entries(row).filter(
+      ([key]) => key !== 'user' && key !== 'roleAssignments',
+    ),
   );
 }
 

@@ -14,6 +14,7 @@ import { InvoiceStatus } from '@prisma/client';
 import type { PdfStreamResult } from './invoice-pdf-archive.helpers.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 const mockCaptureException = jest.fn();
 jest.unstable_mockModule('@sentry/node', () => ({
@@ -172,7 +173,7 @@ describe('InvoicesController', () => {
         tenantMember: {
           findFirst: jest
             .fn<() => Promise<object | null>>()
-            .mockResolvedValue({ role: 'TECH', demo_access_expires_at: null }),
+            .mockResolvedValue(memberRow('TECH')),
         },
       } as never);
       const guard = new PermissionGuard(resolver);
@@ -204,10 +205,7 @@ describe('InvoicesController', () => {
           tenantMember: {
             findFirst: jest
               .fn<() => Promise<object | null>>()
-              .mockResolvedValue({
-                role: 'TECH',
-                demo_access_expires_at: null,
-              }),
+              .mockResolvedValue(memberRow('TECH')),
           },
         } as never);
         const context = {

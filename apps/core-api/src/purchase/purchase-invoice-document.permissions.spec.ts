@@ -5,6 +5,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { listRegisteredRoutes } from '../permissions/route-inventory.js';
 import { PurchaseInvoiceController } from './purchase-invoice.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -26,7 +28,7 @@ function canActivate(role: string, handler: HandlerName): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

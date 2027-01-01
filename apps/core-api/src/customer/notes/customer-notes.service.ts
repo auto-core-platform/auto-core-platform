@@ -24,6 +24,10 @@ import type {
   CustomerNoteResponseDto,
   UpdateCustomerNoteDto,
 } from './dto/customer-note.dto.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../../permissions/member-roles.js';
 
 const NOTE_SELECT = {
   id: true,
@@ -119,7 +123,7 @@ export class CustomerNotesService {
     const member = actorUserId
       ? await this.prisma.tenantMember.findFirst({
           where: { tenant_id: tenantId, user_id: actorUserId, is_active: true },
-          select: { id: true, role: true },
+          select: { id: true, ...MEMBER_ROLE_SELECT },
         })
       : null;
 
@@ -132,7 +136,7 @@ export class CustomerNotesService {
     );
     const bodyHash = hashCustomerNoteBody(trimmedBody);
     const authorRole =
-      member?.role ??
+      (member && primaryRoleOf(member)) ??
       (authUser && 'role' in authUser
         ? (authUser.role as TenantMemberRole)
         : null);

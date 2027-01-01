@@ -19262,7 +19262,7 @@ export interface components {
             tenantId: string;
             tenantName: string;
             tenantSlug: string;
-            role: components["schemas"]["TenantMemberRole"];
+            role: components["schemas"]["TenantMemberRole"] | null;
             isActive: boolean;
         };
         /** @enum {string} */
@@ -19279,7 +19279,7 @@ export interface components {
             userId: string;
             email: string;
             activeTenant: components["schemas"]["AuthSessionTenantDto"];
-            activeRole: components["schemas"]["TenantMemberRole"];
+            activeRole: components["schemas"]["TenantMemberRole"] | null;
             /** Format: uuid */
             activeSiteId: string | null;
             memberships: components["schemas"]["AuthSessionMembershipDto"][];

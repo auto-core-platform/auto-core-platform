@@ -1,22 +1,22 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 import { assertSiteRemovalAllowed } from './site-removal.guard.js';
 
 type Db = Parameters<typeof assertSiteRemovalAllowed>[0];
 
 function makeDb(
-  target: { role: string; firebaseUid: string } | null,
+  target: { role: LegacyRole; firebaseUid: string } | null,
   usable: string[] = [],
 ) {
   return {
     tenantMember: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue(
-          target && {
-            role: target.role,
+      findFirst: jest.fn().mockResolvedValue(
+        target &&
+          memberRow(target.role, {
             user: { firebaseUid: target.firebaseUid },
-          },
-        ),
+          }),
+      ),
     },
     siteMembership: {
       findMany: jest
@@ -38,7 +38,7 @@ const check = (
     removedSiteIds,
   });
 
-const admin = { role: 'ADMIN', firebaseUid: 'fb-caller' };
+const admin = { role: 'ADMIN', firebaseUid: 'fb-caller' } as const;
 
 describe('assertSiteRemovalAllowed', () => {
   it('rejects removing the own last usable site and scopes both reads to the tenant', async () => {
@@ -62,7 +62,9 @@ describe('assertSiteRemovalAllowed', () => {
     ['another usable site remains', ['a', 'b'], ['a']],
     ['the member has no usable site', [], ['archived']],
   ])('allows an own removal when %s', async (_case, usable, removed) => {
-    await expect(check(makeDb(admin, usable), removed)).resolves.toBeUndefined();
+    await expect(
+      check(makeDb(admin, usable), removed),
+    ).resolves.toBeUndefined();
   });
 
   it('allows removing a colleague’s last site', async () => {
@@ -72,7 +74,7 @@ describe('assertSiteRemovalAllowed', () => {
   });
 
   it('lets only an owner take a site from an owner', async () => {
-    const owner = { role: 'OWNER', firebaseUid: 'fb-owner' };
+    const owner = { role: 'OWNER', firebaseUid: 'fb-owner' } as const;
 
     await expect(check(makeDb(owner), ['a'])).rejects.toBeInstanceOf(
       ForbiddenException,

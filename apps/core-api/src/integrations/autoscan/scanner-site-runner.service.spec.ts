@@ -9,6 +9,7 @@ import {
   type ScannerPrincipal,
 } from './scanner-principal.js';
 import { ScannerSiteRunner } from './scanner-site-runner.service.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 type Finder = jest.Mock<(args: unknown) => Promise<unknown>>;
 
@@ -43,7 +44,7 @@ function setup() {
     receiving_bin_id: null,
   });
   user.mockResolvedValue({ firebaseUid: 'fb-1', email: 'u@example.com' });
-  membership.mockResolvedValue({ tenantMember: { role: 'TECH' } });
+  membership.mockResolvedValue({ tenantMember: memberRow('TECH') });
   return {
     runner: new ScannerSiteRunner(prisma, tenantContext),
     principal,

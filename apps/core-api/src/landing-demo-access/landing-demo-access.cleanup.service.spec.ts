@@ -1,5 +1,4 @@
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
-import { TenantMemberRole } from '@prisma/client';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { cronJobLockTestStub } from '../scheduler/cron-job-lock.test-helpers.js';
 
@@ -11,9 +10,8 @@ jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 
-const { LandingDemoAccessCleanupService } = await import(
-  './landing-demo-access.cleanup.service.js'
-);
+const { LandingDemoAccessCleanupService } =
+  await import('./landing-demo-access.cleanup.service.js');
 
 describe('LandingDemoAccessCleanupService', () => {
   beforeEach(() => {
@@ -85,7 +83,7 @@ describe('LandingDemoAccessCleanupService', () => {
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ role: TenantMemberRole.DEMO }),
+        where: expect.objectContaining({ is_demo: true }),
       }),
     );
     expect($transaction).toHaveBeenCalledTimes(3);
