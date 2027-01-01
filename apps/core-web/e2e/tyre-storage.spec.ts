@@ -270,7 +270,7 @@ function storageCard(page: Page): Locator {
     .filter({ hasText: DE_INVENTORY.tyreStorage.detail.storageTitle })
 }
 
-/** Waits out the 200 ms framer-motion route fade so screenshots capture the final state, not a transition. */
+/** Waits out the 200 ms route fade so screenshots capture the final state, not a transition. */
 async function waitForRouteFade(page: import('@playwright/test').Page) {
   await expect(async () => {
     const opacity = await page.evaluate(() => {
