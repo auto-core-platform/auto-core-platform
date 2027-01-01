@@ -5,6 +5,7 @@ import {
   financeSettingsResult,
   locationTreeResult,
   revenueGroupsResult,
+  sectionLoaded,
   updateFinanceSettingsResult,
 } from './SettingsPage.test.support.test'
 
@@ -21,6 +22,9 @@ import deCommon from '../../../../locales/de/common.json'
 import deInventory from '../../../../locales/de/inventory.json'
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
+// Loaded here, so the first test of a section does not spend its time limit on the import.
+import '@/components/settings/FinanceSection'
+import '@/components/settings/StorageLocationsSection'
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
@@ -38,8 +42,8 @@ function LocationProbe() {
   )
 }
 
-function renderSettings(path = '') {
-  return render(
+async function renderSettings(path = '') {
+  const view = render(
     <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[`/settings${path}`]}>
       <Routes>
@@ -65,6 +69,8 @@ function renderSettings(path = '') {
     </MemoryRouter>
     </QueryClientProvider>,
   )
+  await sectionLoaded()
+  return view
 }
 
 const tabNames = deSettings.tabs
@@ -122,17 +128,17 @@ afterEach(() => {
 })
 
 describe('SettingsPage characterization: session and header', () => {
-  it('shows only the page loader while the auth session is loading', () => {
+  it('shows only the page loader while the auth session is loading', async () => {
     authSessionResult.isLoading = true
-    renderSettings()
+    await renderSettings()
 
     expect(screen.getByText(deCommon.pageLoader.loading)).toBeVisible()
     expect(screen.queryByRole('heading', { name: deSettings.page.title })).not.toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
   })
 
-  it('renders the page title without explanatory subtitle or lock-date helper once the session is loaded', () => {
-    renderSettings()
+  it('renders the page title without explanatory subtitle or lock-date helper once the session is loaded', async () => {
+    await renderSettings()
 
     expect(screen.getByRole('heading', { level: 1, name: deSettings.page.title })).toBeVisible()
     expect(screen.queryByText(deSettings.page.description)).not.toBeInTheDocument()
@@ -141,9 +147,9 @@ describe('SettingsPage characterization: session and header', () => {
 })
 
 describe('SettingsPage characterization: overview visibility by role', () => {
-  it.each(['ADMIN', 'OWNER'] as const)('shows every section tile to %s in the documented groups', (role) => {
+  it.each(['ADMIN', 'OWNER'] as const)('shows every section tile to %s in the documented groups', async (role) => {
     setRole(role)
-    renderSettings()
+    await renderSettings()
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
@@ -175,9 +181,9 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s); permission-gated tiles follow the read permission (AUT-2142, AUT-2189: voice translation)', (role, tyreTile) => {
+  it.each([['SALES', true], ['TECH', false]] as const)('hides the admin-only tiles from %s (tyre tile: %s); permission-gated tiles follow the read permission (AUT-2142, AUT-2189: voice translation)', async (role, tyreTile) => {
     setRole(role)
-    renderSettings()
+    await renderSettings()
 
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'))
     expect(hrefs).toEqual([
@@ -189,42 +195,42 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it('treats a member without a role like a non-admin', () => {
+  it('treats a member without a role like a non-admin', async () => {
     setRole(null)
-    renderSettings()
+    await renderSettings()
 
     expect(screen.queryByRole('link', { name: new RegExp(tabNames.team) })).not.toBeInTheDocument()
   })
 })
 
 describe('SettingsPage scope note (AUT-2155)', () => {
-  it.each(['hours', 'bays', 'locations'])('names the active site on /settings/%s', (value) => {
+  it.each(['hours', 'bays', 'locations'])('names the active site on /settings/%s', async (value) => {
     setRole('ADMIN')
-    renderSettings(`/${value}`)
+    await renderSettings(`/${value}`)
 
     const note = screen.getByTestId('settings-scope-note')
     expect(note).toHaveTextContent(deSettings.scopeNote.site)
     expect(within(note).getByLabelText(deSettings.scopeNote.switchAria)).toBeInTheDocument()
   })
 
-  it.each(['brands', 'labor'])('says /settings/%s applies to all sites', (value) => {
+  it.each(['brands', 'labor'])('says /settings/%s applies to all sites', async (value) => {
     setRole('ADMIN')
-    renderSettings(`/${value}`)
+    await renderSettings(`/${value}`)
 
     expect(screen.getByTestId('settings-scope-note')).toHaveTextContent(deSettings.scopeNote.tenant)
   })
 
-  it('shows no scope note on tenant-neutral sections', () => {
+  it('shows no scope note on tenant-neutral sections', async () => {
     setRole('ADMIN')
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(screen.queryByTestId('settings-scope-note')).not.toBeInTheDocument()
   })
 })
 
 describe('SettingsPage characterization: section resolution and redirects', () => {
-  it('renders the overview on /settings without opening finance', () => {
-    renderSettings()
+  it('renders the overview on /settings without opening finance', async () => {
+    await renderSettings()
 
     expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
     expect(screen.queryByLabelText(deSettings.finance.invoicing.prefix)).not.toBeInTheDocument()
@@ -233,7 +239,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
   it.each(['?tab=does-not-exist', '/does-not-exist'])(
     'redirects unknown %s to the overview without opening finance',
     async (entry) => {
-      renderSettings(entry)
+      await renderSettings(entry)
 
       await waitFor(() => {
         expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings')
@@ -243,15 +249,15 @@ describe('SettingsPage characterization: section resolution and redirects', () =
     },
   )
 
-  it.each(openTabs)('opens %s from /settings/%s for an admin', (label, value, content) => {
-    renderSettings(`/${value}`)
+  it.each(openTabs)('opens %s from /settings/%s for an admin', async (label, value, content) => {
+    await renderSettings(`/${value}`)
 
     expect(screen.getByRole('heading', { level: 1, name: label })).toBeVisible()
     expect(screen.getByText(content)).toBeVisible()
   })
 
-  it.each(privilegedTabs)('opens %s from /settings/%s for an admin', (label, value, content) => {
-    renderSettings(`/${value}`)
+  it.each(privilegedTabs)('opens %s from /settings/%s for an admin', async (label, value, content) => {
+    await renderSettings(`/${value}`)
 
     expect(screen.getByRole('heading', { level: 1, name: label })).toBeVisible()
     expect(screen.getByText(content)).toBeVisible()
@@ -261,7 +267,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
     'redirects /settings/%s to the overview when the role is not admin or owner',
     async (_label, value, content) => {
       setRole('SALES')
-      renderSettings(`/${value}`)
+      await renderSettings(`/${value}`)
 
       await waitFor(() => {
         expect(screen.getByTestId('location-pathname')).toHaveTextContent('/settings')
@@ -272,8 +278,8 @@ describe('SettingsPage characterization: section resolution and redirects', () =
     },
   )
 
-  it('opens the storage locations section', () => {
-    renderSettings('/locations')
+  it('opens the storage locations section', async () => {
+    await renderSettings('/locations')
 
     expect(screen.getByRole('heading', { level: 1, name: tabNames.locations })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 2, name: tabNames.locations })).not.toBeInTheDocument()
@@ -282,9 +288,9 @@ describe('SettingsPage characterization: section resolution and redirects', () =
 })
 
 describe('SettingsPage characterization: revenue groups and brands tabs', () => {
-  it('shows the revenue groups add dialog trigger and the table with the loaded groups', () => {
+  it('shows the revenue groups add dialog trigger and the table with the loaded groups', async () => {
     revenueGroupsResult.data = [{ id: 'g1' }, { id: 'g2' }] as never
-    renderSettings('/revenue-groups')
+    await renderSettings('/revenue-groups')
 
     expect(screen.getByRole('heading', { level: 1, name: tabNames.revenueGroups })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 2, name: tabNames.revenueGroups })).not.toBeInTheDocument()
@@ -293,36 +299,36 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(screen.getByText('Revenue groups table (2)')).toBeVisible()
   })
 
-  it('WHEN the role lacks finance.revenue_group.create THEN the add button is hidden and the table stays', () => {
+  it('WHEN the role lacks finance.revenue_group.create THEN the add button is hidden and the table stays', async () => {
     setRole('DEMO')
     revenueGroupsResult.data = [{ id: 'g1' }] as never
-    renderSettings('/revenue-groups')
+    await renderSettings('/revenue-groups')
 
     expect(screen.queryByRole('button', { name: '+ Group' })).not.toBeInTheDocument()
     expect(screen.getByText('Revenue groups table (1)')).toBeVisible()
   })
 
-  it('WHEN the role is ACCOUNTING THEN the add button is shown (AUT-2174)', () => {
+  it('WHEN the role is ACCOUNTING THEN the add button is shown (AUT-2174)', async () => {
     setRole('ACCOUNTING')
     revenueGroupsResult.data = [{ id: 'g1' }] as never
-    renderSettings('/revenue-groups')
+    await renderSettings('/revenue-groups')
 
     expect(screen.getByRole('button', { name: '+ Group' })).toBeVisible()
   })
 
-  it('WHEN the role is SALES THEN the groups are read-only: no add button (AUT-3473)', () => {
+  it('WHEN the role is SALES THEN the groups are read-only: no add button (AUT-3473)', async () => {
     setRole('SALES')
     revenueGroupsResult.data = [{ id: 'g1' }] as never
-    renderSettings('/revenue-groups')
+    await renderSettings('/revenue-groups')
 
     expect(screen.queryByRole('button', { name: '+ Group' })).not.toBeInTheDocument()
     expect(screen.getByText('Revenue groups table (1)')).toBeVisible()
   })
 
-  it('WHEN the revenue groups load THEN a Skeleton is shown instead of the table and a spinner', () => {
+  it('WHEN the revenue groups load THEN a Skeleton is shown instead of the table and a spinner', async () => {
     revenueGroupsResult.isLoading = true
     revenueGroupsResult.data = undefined as never
-    const { container } = renderSettings('/revenue-groups')
+    const { container } = await renderSettings('/revenue-groups')
 
     expect(screen.queryByText(/Revenue groups table/)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeInTheDocument()
@@ -330,16 +336,16 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(container.querySelector('svg.animate-spin')).toBeNull()
   })
 
-  it('passes an empty list to the revenue groups table when no data is available', () => {
+  it('passes an empty list to the revenue groups table when no data is available', async () => {
     revenueGroupsResult.data = undefined as never
-    renderSettings('/revenue-groups')
+    await renderSettings('/revenue-groups')
 
     expect(screen.getByText('Revenue groups table (0)')).toBeVisible()
   })
 
-  it('shows the brands table with the loaded brands under the single shell heading', () => {
+  it('shows the brands table with the loaded brands under the single shell heading', async () => {
     brandsResult.data = [{ name: 'Audi' }] as never
-    renderSettings('/brands')
+    await renderSettings('/brands')
 
     expect(screen.getByRole('heading', { level: 1, name: tabNames.brands })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 2, name: tabNames.brands })).not.toBeInTheDocument()
@@ -347,10 +353,10 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(screen.getByText('Brands table (1)')).toBeVisible()
   })
 
-  it('WHEN the brands load THEN a Skeleton is shown instead of the table, and an empty list without data', () => {
+  it('WHEN the brands load THEN a Skeleton is shown instead of the table, and an empty list without data', async () => {
     brandsResult.isLoading = true
     brandsResult.data = undefined as never
-    const { container, unmount } = renderSettings('/brands')
+    const { container, unmount } = await renderSettings('/brands')
 
     expect(screen.queryByText(/Brands table/)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeInTheDocument()
@@ -359,13 +365,13 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     unmount()
 
     brandsResult.isLoading = false
-    renderSettings('/brands')
+    await renderSettings('/brands')
     expect(screen.getByText('Brands table (0)')).toBeVisible()
   })
 
-  it('hands the brand picked for editing to the dialog and clears it on close', () => {
+  it('hands the brand picked for editing to the dialog and clears it on close', async () => {
     brandsResult.data = [{ name: 'Audi' }] as never
-    renderSettings('?tab=brands')
+    await renderSettings('?tab=brands')
 
     expect(screen.getByText('Editing brand: none')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Edit Audi' }))
@@ -377,24 +383,24 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
 })
 
 describe('SettingsPage characterization: finance export tab by role (AUT-2297)', () => {
-  it.each(['ACCOUNTING', 'ADMIN'] as const)('WHEN role %s opens finance THEN the export tab is visible', (role) => {
+  it.each(['ACCOUNTING', 'ADMIN'] as const)('WHEN role %s opens finance THEN the export tab is visible', async (role) => {
     setRole(role)
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).toBeInTheDocument()
   })
 
-  it('WHEN ACCOUNTING opens the export deep link THEN the export panel is shown, not the fiscal tab', () => {
+  it('WHEN ACCOUNTING opens the export deep link THEN the export panel is shown, not the fiscal tab', async () => {
     setRole('ACCOUNTING')
-    renderSettings('/finance?subtab=accounting-export&preview=1')
+    await renderSettings('/finance?subtab=accounting-export&preview=1')
 
     expect(screen.getByText('Accounting export tab content')).toBeInTheDocument()
     expect(screen.queryByLabelText(deSettings.finance.fiscal.lockDate)).not.toBeInTheDocument()
   })
 
-  it.each(['TECH', 'SALES'] as const)('WHEN role %s has no accounting_export rights THEN no export tab is offered', (role) => {
+  it.each(['TECH', 'SALES'] as const)('WHEN role %s has no accounting_export rights THEN no export tab is offered', async (role) => {
     setRole(role)
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(screen.queryByRole('tab', { name: deSettings.finance.subTabs.accountingExport })).not.toBeInTheDocument()
     expect(screen.queryByText('Accounting export tab content')).not.toBeInTheDocument()
@@ -402,10 +408,10 @@ describe('SettingsPage characterization: finance export tab by role (AUT-2297)',
 })
 
 describe('SettingsPage characterization: finance tab', () => {
-  it('WHEN the finance settings load THEN a Skeleton is shown instead of the form and a spinner', () => {
+  it('WHEN the finance settings load THEN a Skeleton is shown instead of the form and a spinner', async () => {
     financeSettingsResult.isLoading = true
     financeSettingsResult.data = undefined as never
-    const { container } = renderSettings('/finance')
+    const { container } = await renderSettings('/finance')
 
     expect(screen.queryByLabelText(deSettings.finance.invoicing.prefix)).not.toBeInTheDocument()
     expect(screen.getByRole('status')).toBeInTheDocument()
@@ -413,35 +419,35 @@ describe('SettingsPage characterization: finance tab', () => {
     expect(container.querySelector('svg.animate-spin')).toBeNull()
   })
 
-  it('fills the form from the loaded settings and shows the lock date as TT.MM.JJJJ', () => {
+  it('fills the form from the loaded settings and shows the lock date as TT.MM.JJJJ', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'INV', next_invoice_number: 42 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(lockDateInput()).toHaveValue('31.03.2026')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('INV')
     expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('42')
   })
 
-  it('shows an empty lock date when none is set', () => {
-    renderSettings('/finance')
+  it('shows an empty lock date when none is set', async () => {
+    await renderSettings('/finance')
 
     expect(lockDateInput()).toHaveValue('')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('RE')
     expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('1')
   })
 
-  it('starts with an empty form while no settings are loaded', () => {
+  it('starts with an empty form while no settings are loaded', async () => {
     financeSettingsResult.data = undefined as never
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(lockDateInput()).toHaveValue('')
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toHaveValue('')
     expect(screen.getByLabelText(deSettings.finance.invoicing.nextNumber)).toHaveValue('0')
   })
 
-  it('renders finance settings fields as read-only and hides the save button for SALES role', () => {
+  it('renders finance settings fields as read-only and hides the save button for SALES role', async () => {
     setRole('SALES')
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(lockDateInput()).toBeDisabled()
     expect(screen.getByLabelText(deSettings.finance.invoicing.prefix)).toBeDisabled()
@@ -449,22 +455,22 @@ describe('SettingsPage characterization: finance tab', () => {
     expect(screen.queryByRole('button', { name: deSettings.finance.saveChanges })).not.toBeInTheDocument()
   })
 
-  it('WHEN ACCOUNTING opens finance THEN the locked fiscal fields say who may change them', () => {
+  it('WHEN ACCOUNTING opens finance THEN the locked fiscal fields say who may change them', async () => {
     setRole('ACCOUNTING')
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(lockDateInput()).toBeDisabled()
     expect(screen.getByTestId('finance-admin-only-hint')).toHaveTextContent(deSettings.finance.fiscal.adminOnlyHint)
   })
 
-  it('WHEN an admin opens finance THEN no admin-only hint is shown', () => {
-    renderSettings('/finance')
+  it('WHEN an admin opens finance THEN no admin-only hint is shown', async () => {
+    await renderSettings('/finance')
 
     expect(screen.queryByTestId('finance-admin-only-hint')).not.toBeInTheDocument()
   })
 
   it('saves edited values after confirming the lock dialog when setting a lock date for the first time', async () => {
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '01.05.2026' } })
     fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.prefix), { target: { value: 'AR' } })
@@ -488,7 +494,7 @@ describe('SettingsPage characterization: finance tab', () => {
   })
 
   it('blocks saving an empty invoice number and shows the field error (AUT-1652)', async () => {
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(screen.getByLabelText(deSettings.finance.invoicing.nextNumber), { target: { value: '' } })
     submitFinanceForm()
@@ -499,7 +505,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
   it('shows an error toast when saving fails', async () => {
     updateFinanceSettingsResult.mutateAsync.mockRejectedValueOnce(new Error('boom'))
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     submitFinanceForm()
 
@@ -509,16 +515,16 @@ describe('SettingsPage characterization: finance tab', () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it('disables the submit button while the update is pending', () => {
+  it('disables the submit button while the update is pending', async () => {
     updateFinanceSettingsResult.isPending = true
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     expect(screen.getByRole('button', { name: deSettings.finance.saveChanges })).toBeDisabled()
   })
 
   it('blocks saving an earlier lock date when one is already set', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'RE', next_invoice_number: 1 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '01.02.2026' } })
     submitFinanceForm()
@@ -529,7 +535,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
   it('blocks clearing the lock date when one is already set', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'RE', next_invoice_number: 1 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '' } })
     submitFinanceForm()
@@ -540,7 +546,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
   it('asks for confirmation on first lock date set and saves only after confirming', async () => {
     financeSettingsResult.data = { lock_date: null, invoice_prefix: 'RE', next_invoice_number: 1 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '30.06.2026' } })
     submitFinanceForm()
@@ -560,7 +566,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
   it('asks for confirmation before moving the lock date later and saves only after confirming', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'RE', next_invoice_number: 1 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '30.06.2026' } })
     submitFinanceForm()
@@ -585,7 +591,7 @@ describe('SettingsPage characterization: finance tab', () => {
 
   it('does not save when the lock date confirmation is cancelled', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'RE', next_invoice_number: 1 }
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '30.06.2026' } })
     submitFinanceForm()
@@ -602,7 +608,7 @@ describe('SettingsPage characterization: finance tab', () => {
   it('keeps the confirmation dialog open and shows an error toast when the confirmed save fails', async () => {
     financeSettingsResult.data = { lock_date: '2026-03-31T12:00:00.000Z', invoice_prefix: 'RE', next_invoice_number: 1 }
     updateFinanceSettingsResult.mutateAsync.mockRejectedValueOnce(new Error('boom'))
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     fireEvent.change(lockDateInput(), { target: { value: '30.06.2026' } })
     submitFinanceForm()
@@ -619,17 +625,17 @@ describe('SettingsPage characterization: finance tab', () => {
 })
 
 describe('SettingsPage characterization: finance sub tabs', () => {
-  it('shows the fiscal form first and the accounting export sub tab for admins', () => {
-    renderSettings('/finance')
+  it('shows the fiscal form first and the accounting export sub tab for admins', async () => {
+    await renderSettings('/finance')
 
     const subTabList = screen.getAllByRole('tablist')[0]
     const labels = within(subTabList).getAllByRole('tab').map((tab) => tab.textContent)
     expect(labels).toEqual([deSettings.finance.subTabs.fiscal, deSettings.finance.subTabs.accountingExport])
   })
 
-  it('hides the accounting export sub tab for non-admins', () => {
+  it('hides the accounting export sub tab for non-admins', async () => {
     setRole('SALES')
-    renderSettings('/finance')
+    await renderSettings('/finance')
 
     const subTabList = screen.getAllByRole('tablist')[0]
     const labels = within(subTabList).getAllByRole('tab').map((tab) => tab.textContent)
@@ -638,8 +644,8 @@ describe('SettingsPage characterization: finance sub tabs', () => {
 })
 
 describe('SettingsPage characterization: accounting export sub tab', () => {
-  it('switches to the accounting export panel inside the finance tab', () => {
-    renderSettings('/finance')
+  it('switches to the accounting export panel inside the finance tab', async () => {
+    await renderSettings('/finance')
 
     fireEvent.click(screen.getByRole('tab', { name: deSettings.finance.subTabs.accountingExport }))
 
@@ -648,7 +654,7 @@ describe('SettingsPage characterization: accounting export sub tab', () => {
   })
 
   it('opens the accounting export panel on the export profile deep link (AUT-852)', async () => {
-    renderSettings('?tab=finance&subtab=accounting-export')
+    await renderSettings('?tab=finance&subtab=accounting-export')
 
     expect(await screen.findByText('Accounting export tab content')).toBeVisible()
     expect(screen.queryByLabelText(deSettings.finance.invoicing.prefix)).not.toBeInTheDocument()
@@ -658,11 +664,11 @@ describe('SettingsPage characterization: accounting export sub tab', () => {
 describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142)', () => {
   const location = { id: 'loc-1', name: 'Hauptlager', code: 'HL', type: 'warehouse', children: [] as never[] }
 
-  it('WHEN the member reads but cannot manage locations THEN no create card, no delete button, read-only hint', () => {
+  it('WHEN the member reads but cannot manage locations THEN no create card, no delete button, read-only hint', async () => {
     setRole('SALES')
     accessState.without = ['stock.location.manage']
     Object.assign(locationTreeResult, { data: [location] })
-    renderSettings('/locations')
+    await renderSettings('/locations')
 
     expect(screen.getByText('Hauptlager')).toBeVisible()
     expect(screen.queryByText(deSettings.storageLocations.add.title)).not.toBeInTheDocument()
@@ -671,10 +677,10 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
     expect(screen.getByTestId('settings-read-only-hint')).toHaveTextContent(deSettings.page.readOnly)
   })
 
-  it('WHEN the member can manage locations THEN create card and delete button show without hint', () => {
+  it('WHEN the member can manage locations THEN create card and delete button show without hint', async () => {
     setRole('SALES')
     Object.assign(locationTreeResult, { data: [location] })
-    renderSettings('/locations')
+    await renderSettings('/locations')
 
     expect(screen.getAllByText(deSettings.storageLocations.add.title).length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /Lagerort Hauptlager .* löschen/ })).toBeVisible()
@@ -682,10 +688,10 @@ describe('SettingsPage: storage locations follow stock.location.manage (AUT-2142
     expect(screen.queryByTestId('settings-read-only-hint')).not.toBeInTheDocument()
   })
 
-  it('WHEN edit is clicked THEN the edit dialog opens (AUT-2163)', () => {
+  it('WHEN edit is clicked THEN the edit dialog opens (AUT-2163)', async () => {
     setRole('SALES')
     Object.assign(locationTreeResult, { data: [location] })
-    renderSettings('/locations')
+    await renderSettings('/locations')
 
     fireEvent.click(screen.getByRole('button', { name: /Lagerort Hauptlager .* bearbeiten/ }))
     expect(screen.getByRole('dialog', { name: deSettings.storageLocations.edit.title })).toBeVisible()
@@ -696,11 +702,11 @@ describe('SettingsPage: bin labels (AUT-3144)', () => {
   const bin = { id: 'bin-1', name: 'Regal A, Fach 1', code: 'R1-1', type: 'bin', children: [] as never[] }
   const warehouse = { id: 'loc-1', name: 'Hauptlager', code: 'HL', type: 'warehouse', children: [bin] }
 
-  const openLocations = (canManage: boolean) => {
+  const openLocations = async (canManage: boolean) => {
     setRole('SALES')
     if (!canManage) accessState.without = ['stock.location.manage']
     Object.assign(locationTreeResult, { data: [warehouse] })
-    renderSettings('/locations')
+    await renderSettings('/locations')
   }
 
   const expectBinLabel = () => {
@@ -712,14 +718,14 @@ describe('SettingsPage: bin labels (AUT-3144)', () => {
     expect(within(sheet).getByTestId('stock-label-barcode')).toHaveAttribute('data-code', 'R1-1')
   }
 
-  it.each([true, false])('WHEN the print button of a bin is clicked (manage: %s) THEN its label opens', (canManage) => {
-    openLocations(canManage)
+  it.each([true, false])('WHEN the print button of a bin is clicked (manage: %s) THEN its label opens', async (canManage) => {
+    await openLocations(canManage)
     fireEvent.click(screen.getByRole('button', { name: 'Etikett für Regal A, Fach 1 (R1-1) drucken' }))
     expectBinLabel()
   })
 
-  it.each([true, false])('WHEN the bin is picked in Cmd+K (manage: %s) THEN its label opens', (canManage) => {
-    openLocations(canManage)
+  it.each([true, false])('WHEN the bin is picked in Cmd+K (manage: %s) THEN its label opens', async (canManage) => {
+    await openLocations(canManage)
     const [entry] = getSelectionPaletteSection()!.items
     expect(entry.label).toBe(deSettings.storageLocations.printLabel)
     expect(filterPaletteContextActions([entry], 'r1-1')).toHaveLength(1)
