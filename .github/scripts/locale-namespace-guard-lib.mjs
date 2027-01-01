@@ -127,7 +127,7 @@ function relativeImports(source, fileName) {
 
 function resolveSource(file, sources) {
   const base = file.replace(/\.([mc]?)js$/, '')
-  return [file, `${base}.ts`, `${base}.mts`, `${base}.cts`, `${file}.ts`, `${file}/index.ts`].find((name) => sources.has(name))
+  return [file, `${base}.ts`, `${base}.mts`, `${base}.cts`, `${file}.ts`, path.join(file, 'index.ts')].find((name) => sources.has(name))
 }
 
 /** Parses on demand: most core-api files never mention locales. */
@@ -169,7 +169,7 @@ function importedConstants(source, fileName, sources, parse) {
 }
 
 /**
- * @param {Map<string, string>} sources  absolute file name -> source text
+ * @param {Map<string, string>} sources  absolute file name as `path.resolve` returns it -> source text
  * @param {readonly string[]} namespaces
  * @returns {{ file: string, line: number, reason: string }[]}
  */
@@ -184,8 +184,10 @@ export function findLocaleNamespaceReads(sources, namespaces) {
 
   const report = (node, reason) => {
     const source = node.getSourceFile()
+    // TypeScript stores file names with forward slashes; the keys of `sources` use the separator of the platform.
+    const file = path.normalize(source.fileName)
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1
-    findings.set(`${source.fileName}:${line}:${reason}`, { file: source.fileName, line, reason })
+    findings.set(`${file}:${line}:${reason}`, { file, line, reason })
   }
   const reportFileNames = (fileName) => {
     const constants = constInitializers(parse(fileName))

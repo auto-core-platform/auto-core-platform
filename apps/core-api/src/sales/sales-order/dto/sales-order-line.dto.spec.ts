@@ -119,3 +119,18 @@ describe('sales order line validation', () => {
     });
   });
 });
+
+describe("customer's order number validation (AUT-4910)", () => {
+  const withNumber = (payerOrderNumber: string) =>
+    pipe.transform(
+      { customer_id, items: [line], payerOrderNumber },
+      { type: 'body', metatype: CreateSalesOrderDto },
+    );
+
+  it('takes 100 characters and refuses 101', async () => {
+    await expect(withNumber('1'.repeat(100))).resolves.toBeDefined();
+    await expect(withNumber('1'.repeat(101))).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});

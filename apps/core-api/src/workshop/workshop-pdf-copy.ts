@@ -8,6 +8,7 @@ export type WorkshopPdfCopy = {
   priorityLabel: string;
   priorityLabels: Record<'NORMAL' | 'HIGH' | 'URGENT', string>;
   mechanicLabel: string;
+  serviceAdvisorLabel: string;
   bayLabel: string;
   internalDocumentBadge: string;
   orderLabel: string;
@@ -43,6 +44,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     priorityLabel: 'Priorität',
     priorityLabels: { NORMAL: 'Normal', HIGH: 'Hoch', URGENT: 'DRINGEND' },
     mechanicLabel: 'Mechaniker',
+    serviceAdvisorLabel: 'Serviceberater',
     bayLabel: 'Arbeitsplatz',
     internalDocumentBadge: 'Internes Dokument',
     orderLabel: 'Auftrag',
@@ -76,6 +78,7 @@ const WORKSHOP_PDF_COPY: Record<DisplayLanguage, WorkshopPdfCopy> = {
     priorityLabel: 'Priority',
     priorityLabels: { NORMAL: 'Normal', HIGH: 'High', URGENT: 'URGENT' },
     mechanicLabel: 'Mechanic',
+    serviceAdvisorLabel: 'Service advisor',
     bayLabel: 'Bay',
     internalDocumentBadge: 'Internal Document',
     orderLabel: 'Order',

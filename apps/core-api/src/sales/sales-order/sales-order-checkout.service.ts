@@ -11,6 +11,10 @@ import {
   payerName,
   upcomingAmounts,
 } from '../../invoices/checkout/checkout-preview.helpers.js';
+import {
+  salesOrderNumberFor,
+  salesOrdersMissingNumber,
+} from '../../invoices/invoice-payer-reference.helpers.js';
 import { orderPayerRecordOf } from '../../invoices/payer/order-payer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
@@ -33,6 +37,9 @@ function orderSelect(tenantId: string) {
   return {
     status: true,
     site_id: true,
+    payer_order_number: true,
+    customer_id: true,
+    bill_to_customer_id: true,
     items: {
       include: { catalog_item: { select: { retail_price: true } } },
     },
@@ -96,6 +103,11 @@ export class SalesOrderCheckoutService {
       paymentWay: way,
       registers,
       blocker: money.blocker ?? blocker,
+      orderNumberMissing:
+        !issued &&
+        salesOrdersMissingNumber(payer, [
+          { payer_order_number: salesOrderNumberFor(order, payer.id) },
+        ]).length > 0,
       invoice: invoice
         ? {
             id: invoice.id,

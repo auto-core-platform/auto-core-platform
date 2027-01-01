@@ -2665,6 +2665,13 @@
       "saved": "Saved",
       "saveFailed": "Could not save"
     },
+    "printServiceAdvisor": {
+      "enabled": "Print the service advisor on job card and estimate",
+      "infoLabel": "About the printed service advisor",
+      "info": "The name appears on the job card and as contact on new estimates. Estimates already sent do not change.",
+      "saved": "Saved",
+      "saveFailed": "Could not save"
+    },
     "loanerTerms": {
       "title": "Loan terms",
       "info": "Every approval stores a new version. Handed-over records keep their text. Sample without legal review: please check before approving. Placeholders such as {drivers} are filled in on the record.",
@@ -3657,14 +3664,14 @@
         "label": "Finding answered"
       },
       "recipients": {
-        "CUSTOMER_ESTIMATE_DECIDED": "Service advisors and the assigned mechanic",
-        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisors",
-        "WORKSHOP_PART_REQUESTED": "Service advisors and parts clerks",
-        "WORKSHOP_PARTS_READY": "Service advisors and the assigned mechanic",
+        "CUSTOMER_ESTIMATE_DECIDED": "Assigned mechanic and service advisor of the order, otherwise all service advisors",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisor of the order, otherwise all service advisors",
+        "WORKSHOP_PART_REQUESTED": "Parts clerks and service advisor of the order, otherwise all service advisors",
+        "WORKSHOP_PARTS_READY": "Assigned mechanic and service advisor of the order, otherwise all service advisors",
         "WORKSHOP_FINDING_DECIDED": "The mechanic who sent the finding",
         "STOCK_TRANSFER_CANCELLED": "Parts clerks",
         "STOCK_TRANSFER_DISCREPANCY": "Parts clerks",
-        "STOCK_TRANSFER_RECEIVED": "Service advisors"
+        "STOCK_TRANSFER_RECEIVED": "Service advisor of the order, otherwise all service advisors"
       },
       "recipientsLine": "To: {{who}} at the order site",
       "notRecipient": "Greyed-out events do not reach your employee role.",

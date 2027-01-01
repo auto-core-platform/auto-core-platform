@@ -8,7 +8,6 @@ import {
   type CollectiveInvoiceSelection,
   type IssueCollectiveInvoiceRequest,
 } from '@/api/collective-invoice'
-import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isUnclearAnswer } from '@/lib/unclear-answer'
@@ -16,6 +15,7 @@ import { isUnclearAnswer } from '@/lib/unclear-answer'
 /** `partsLeft`: further invoices of the same month when this one is issued. */
 type OpenedPart = { part: CollectivePreviewPart; partsLeft: number }
 type SentPart = OpenedPart & { request: IssueCollectiveInvoiceRequest }
+type IssueOverrides = Pick<IssueCollectiveInvoiceRequest, 'overrideCustomerBlock' | 'blockOverrideReason' | 'payerReferenceOverrideReason'>
 
 /**
  * Confirms and issues one part at a time. The page keeps a request without a clear answer, also while the dialog is closed
@@ -48,7 +48,7 @@ export function useCollectiveInvoiceIssue(selection: CollectiveInvoiceSelection)
     }
   }
 
-  const submit = async (override?: CustomerBlockOverridePayload) => {
+  const submit = async (override?: IssueOverrides) => {
     if (!opened || sendingRef.current) return
     sendingRef.current = true
     try {

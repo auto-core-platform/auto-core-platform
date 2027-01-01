@@ -7,7 +7,9 @@
       "limit",
       "used",
       "documentAmount",
-      "currency"
+      "currency",
+      "payerName",
+      "orderId"
     ],
     "note": "Warning, not a block: repeat the step with creditLimitReason."
   },
@@ -96,6 +98,21 @@
   "SALES_ORDER_INVOICED_LOCKED": {
     "en": "Sales order invoiced locked.",
     "de": "Fakturierter Kundenauftrag: Positionen, Kunde und Fahrzeug sind gesperrt.",
+    "public": true
+  },
+  "SALES_ORDER_NUMBER_LOCKED": {
+    "en": "The invoice is issued. The customer's order number can no longer be changed.",
+    "de": "Die Rechnung ist ausgestellt. Die Bestellnummer des Kunden lässt sich nicht mehr ändern.",
+    "public": true
+  },
+  "SALES_ORDER_NUMBER_MISSING": {
+    "en": "The invoice recipient requires an order number. It is missing on the order.",
+    "de": "Der Rechnungsempfänger verlangt eine Bestellnummer. Im Auftrag fehlt sie.",
+    "public": true
+  },
+  "SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN": {
+    "en": "Only owner or admin can issue without the customer's order number.",
+    "de": "Ohne Bestellnummer des Kunden kann nur Inhaber oder Admin ausstellen.",
     "public": true
   },
   "SALES_ORDER_INVOICED_MEANWHILE": {

@@ -1,3 +1,4 @@
+import { TenantMemberRole } from '@prisma/client';
 import type { PermissionId } from './permission-catalogue.js';
 import { describe, expect, it, jest } from '@jest/globals';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
@@ -10,6 +11,12 @@ import {
   legacyAccess,
   memberAccess,
 } from './permission-resolver.js';
+import {
+  resolveShadowAccess,
+  shadowStateOfLegacyRole,
+  type ShadowState,
+} from './shadow-roles.js';
+import { systemRoleDefinitions } from './system-roles.js';
 
 const PRINCIPAL = { userId: 'firebase-uid-1', tenantId: 'tenant-1' };
 
@@ -280,4 +287,107 @@ describe('member dunning approval grant (AUT-1085)', () => {
     expect(holds('SALES', true)).toBe(false);
     expect(holds('TECH', true)).toBe(false);
   });
+});
+
+describe('shadow of the legacy roles (AUT-4916)', () => {
+  const roles = Object.values(TenantMemberRole);
+  const NO_GRANTS = { can_collect_payment: false, can_approve_dunning: false };
+
+  /** Resolves a member whose shadow was written from the legacy role, the way the sync and the backfill write it. */
+  async function shadowAccessOf(
+    role: TenantMemberRole,
+    grants = NO_GRANTS,
+    employees: object[] = [],
+  ) {
+    const state = shadowStateOfLegacyRole(role);
+    const shadow = await resolveShadowAccess(
+      {
+        tenantMember: {
+          findFirst: () =>
+            Promise.resolve({
+              is_active: true,
+              is_owner: state.isOwner,
+              is_demo: state.isDemo,
+              ...grants,
+              user: { employees },
+              roleAssignments: systemRoleDefinitions()
+                .filter(({ key }) => state.roleKeys.includes(key))
+                .map(({ key, permissions }) => ({
+                  role: {
+                    is_active: true,
+                    system_key: key,
+                    permission_ids: [...permissions],
+                  },
+                })),
+            }),
+        },
+      } as never,
+      'tenant-1',
+      'member-1',
+    );
+    const flag = shadow!.isOwner ? 'OWNER' : shadow!.isDemo ? 'DEMO' : null;
+    return {
+      role: flag ?? (shadow!.roleKeys[0] as LegacyRole),
+      permissions: shadow!.permissions,
+    };
+  }
+
+  /** Legacy roles that lead to no flag and to no defined system role. */
+  function unmappedRoles(values: readonly string[]): string[] {
+    const defined = systemRoleDefinitions().map(({ key }) => key);
+    return values.filter((value) => {
+      const state = shadowStateOfLegacyRole(value as TenantMemberRole) as
+        ShadowState | undefined;
+      return !(
+        state?.isOwner ||
+        state?.isDemo ||
+        state?.roleKeys.some((key) => defined.includes(key))
+      );
+    });
+  }
+
+  it('maps every legacy role to a flag or a system role, and reports one that is added without a mapping', () => {
+    expect(unmappedRoles(roles)).toEqual([]);
+    expect(unmappedRoles([...roles, 'NEW_ROLE'])).toEqual(['NEW_ROLE']);
+  });
+
+  it.each(roles)(
+    'decides every operation and MCP tool for %s from the shadow as from the legacy role',
+    async (role) => {
+      const legacy = legacyAccess(role);
+      const shadow = await shadowAccessOf(role);
+      const request = { method: 'POST', path: '/api/sample' };
+      const decisions = (access: typeof legacy) => ({
+        operations: Object.entries(OPERATION_TABLE)
+          .filter(([, operation]) =>
+            isMemberAllowed(operation, access, request),
+          )
+          .map(([id]) => id),
+        tools: Object.keys(MCP_TOOL_TABLE).filter((tool) =>
+          isMcpToolAllowed(tool, access),
+        ),
+      });
+
+      expect([...shadow.permissions].sort()).toEqual(
+        [...legacy.permissions].sort(),
+      );
+      expect(shadow.role).toBe(legacy.role);
+      expect(decisions(shadow)).toEqual(decisions(legacy));
+    },
+  );
+
+  it.each(roles)(
+    'keeps the personal grants of a %s member in the shadow',
+    async (role) => {
+      const grants = { can_collect_payment: true, can_approve_dunning: true };
+      const shadow = await shadowAccessOf(role, grants, [{ id: 'employee-1' }]);
+
+      expect([...shadow.permissions].sort()).toEqual(
+        [
+          ...memberAccess({ role, ...grants, is_parts_clerk: true })
+            .permissions,
+        ].sort(),
+      );
+    },
+  );
 });

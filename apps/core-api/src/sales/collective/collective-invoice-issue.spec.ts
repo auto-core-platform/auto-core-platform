@@ -110,6 +110,7 @@ function fakeTx(
     invoiceItem: { createMany: data() },
     invoiceDeliveryLine: { createMany: data() },
     invoiceBrandAssetReference: { create: data() },
+    auditLog: { createMany: data() },
   };
 }
 
@@ -140,6 +141,7 @@ function prepared(input: Input, total = ['194.00', '38.80', '232.80']) {
       total_tax: total[1],
       total_gross: total[2],
       items: input.lines.map((line) => ({ id: line.itemId })),
+      deliveries: [],
     },
     invoiceDate: new Date('2026-12-31T12:00:00.000Z'),
     dueDate: new Date('2027-01-14T12:00:00.000Z'),
@@ -332,5 +334,50 @@ describe('issue of a collective invoice (AUT-4537)', () => {
 
     await expect(issue()).rejects.toThrow('differs from its deliveries');
     expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("customer's order number on a collective invoice (AUT-4910)", () => {
+  const demanding = recipientRow({ requires_order_number: true });
+
+  beforeEach(() => {
+    prepareCollectiveInvoice.mockReset();
+    prepareCollectiveInvoice.mockImplementation(async (_tx, input) =>
+      prepared(input),
+    );
+  });
+
+  it('refuses without the number, before a number is taken', async () => {
+    const { tx, issue } = await setup({ recipient: demanding });
+
+    await expect(issue()).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_NUMBER_MISSING' },
+    });
+    expect(prepareCollectiveInvoice).not.toHaveBeenCalled();
+    expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses the reason of another role with 403', async () => {
+    const { issue } = await setup({
+      recipient: demanding,
+      dto: { payerReferenceOverrideReason: 'Fax folgt' },
+    });
+
+    await expect(issue()).rejects.toMatchObject({
+      response: { code: 'SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN' },
+    });
+  });
+
+  it('issues with the reason of an admin and audits each order', async () => {
+    const { tx, issue } = await setup({
+      recipient: demanding,
+      role: 'ADMIN',
+      dto: { payerReferenceOverrideReason: 'Fax folgt' },
+    });
+
+    await issue();
+
+    const rows = tx.auditLog.createMany.mock.calls[0][0].data as Row[];
+    expect(rows.map((row) => row.entity_id)).toEqual(['order-1', 'order-2']);
   });
 });

@@ -11,6 +11,7 @@ import deCommon from '../../../../../locales/de/common.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { deSales } from '@/test/de-sales'
+import deWorkshop from '../../../../../locales/de/workshop.json'
 import { withCheckout, type SalesOrderMainActionKind } from './sales-order-main-action'
 import { summarizeTax } from './sales-order-tax'
 import { SalesOrderCheckoutDialog } from './SalesOrderCheckoutDialog'
@@ -19,9 +20,13 @@ import { useSalesOrderSteps } from './use-sales-order-steps'
 import { useSalesOrderCheckout } from './use-sales-order-checkout'
 import { useSalesOrderHandOver } from './useSalesOrderHandOver'
 
-const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' | 'ACCOUNTING' }))
+const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' | 'ACCOUNTING', session: 'ADMIN' }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(auth.role) }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
+vi.mock('@/api/auth-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/auth-session')>()),
+  useAuthSession: () => ({ data: { activeRole: auth.session } }),
+}))
 vi.mock('@/lib/open-document', () => ({
   openDocumentInNewTab: vi.fn(async (load: () => Promise<Blob>) => void (await load())),
 }))
@@ -49,6 +54,7 @@ const baseSummary = {
   paymentWay: 'EXTERNAL_KASSE' as string | null,
   registers: [] as object[],
   blocker: null as string | null,
+  orderNumberMissing: false,
   invoice: null as null | { id: string; number: string; status: string },
 }
 
@@ -106,6 +112,7 @@ function answer(url: string, method: string): Response {
 
 beforeEach(() => {
   auth.role = 'ADMIN'
+  auth.session = 'ADMIN'
   calls = []
   server = { summary: structuredClone(baseSummary), stock: 5, invoice: null, failures: 0 }
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
@@ -212,6 +219,33 @@ describe('Kassieren on the sales order (AUT-4731)', () => {
     expect(written).toEqual(['create-invoice', 'finalize', 'settlement'])
     expect(callsTo('/settlement')[0]!.body).toMatchObject({ method: 'CASH', amount: '43.20', externalReceiptNumber: 'K-100' })
     expect(within(dialog).getByRole('link', { name: text.openInvoice }).getAttribute('href')).toBe('/sales/invoices/inv-1')
+  })
+
+  it("AUT-4910: WHEN the order number is missing THEN an admin confirms only with a reason, which goes with the invoice", async () => {
+    server.summary = { ...server.summary, orderNumberMissing: true }
+    renderPage()
+    const dialog = await openDialog()
+    fillReceipt(dialog)
+    const button = within(dialog).getByRole('button', { name: deFinance.register.take })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(deSales.orders.customerNumber.reasonNeeded)
+    fireEvent.change(await within(dialog).findByLabelText(deWorkshop.payerApproval.overrideReason), { target: { value: 'Folgt per Mail' } })
+    confirm(dialog)
+    await waitFor(() => expect(callsTo('/finalize', 'PUT')).toHaveLength(1))
+    expect(callsTo('/finalize', 'PUT')[0]!.body).toEqual({ payerReferenceOverrideReason: 'Folgt per Mail' })
+  })
+
+  it("AUT-4910: WHEN the order number is missing THEN without owner or admin it cannot be confirmed", async () => {
+    // May take payments, but is neither owner nor admin.
+    auth.session = 'SALES'
+    server.summary = { ...server.summary, orderNumberMissing: true }
+    renderPage()
+    const dialog = await openDialog()
+    fillReceipt(dialog)
+    expect(await within(dialog).findByText(deWorkshop.payerApproval.ownerAdminOnly)).toBeTruthy()
+    const button = within(dialog).getByRole('button', { name: deFinance.register.take })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription(deSales.orders.customerNumber.missing)
   })
 
   it('shows the deducted down payment and takes only the rest', async () => {

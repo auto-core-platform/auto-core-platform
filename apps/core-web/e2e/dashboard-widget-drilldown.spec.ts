@@ -66,7 +66,7 @@ test.describe('AUT-2847 donut segment opens the filtered list', () => {
   test('brand segment shows only its parts, with a removable brand filter', async ({ page }, testInfo) => {
     const errors = await openDashboard(page)
     // Segment order follows the fetched rows: Porsche (4) comes first.
-    await page.locator('.recharts-pie-sector').first().click()
+    await page.getByTestId('widget-donut-slice').first().click()
     await expect(page).toHaveURL(/\/inventory\?.*filter_brand=Porsche/)
     await expect(page.getByText('Porsche Teil 4')).toBeVisible()
     await expect(page.getByText('Bosch Teil 1')).toHaveCount(0)
@@ -84,7 +84,7 @@ test.describe('AUT-2847 donut segment opens the filtered list', () => {
   test('brand filter chip fits a 375px screen', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 800 })
     await openDashboard(page)
-    await page.locator('.recharts-pie-sector').first().click()
+    await page.getByTestId('widget-donut-slice').first().click()
     const chip = page.getByTestId('inventory-brand-filter-chip')
     await expect(chip).toBeVisible()
     const box = await chip.boundingBox()

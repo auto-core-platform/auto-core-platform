@@ -182,7 +182,7 @@ describe('AccountingExportService.generate (characterisation)', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(existingRow);
 
-    await expect(service.generate(dto as never)).resolves.toEqual({
+    await expect(service.generate(dto)).resolves.toEqual({
       id: 'run-1',
       filename: 'new-run.csv',
       dateFrom: '2025-01-01',
@@ -205,14 +205,10 @@ describe('AccountingExportService.generate (characterisation)', () => {
       request_hash: 'different-hash',
     });
 
-    await expect(service.generate(dto as never)).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(service.generate(dto)).rejects.toThrow(ForbiddenException);
 
     accountingExport.findFirst.mockResolvedValueOnce(existingRow);
-    await expect(service.generate(dto as never)).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(service.generate(dto)).rejects.toThrow(ForbiddenException);
   });
 
   it('writes the calculated period into the generated audit row (AUT-2594)', async () => {
@@ -262,7 +258,7 @@ describe('AccountingExportService.generate (characterisation)', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ ...existingRow, request_hash: 'other' });
 
-    const error = await service.generate(dto as never).catch((e) => e);
+    const error = await service.generate(dto).catch((e) => e);
     expect(error).toBeInstanceOf(ConflictException);
     expect((error as ConflictException).getResponse()).toMatchObject({
       code: 'EXPORT_IDEMPOTENCY_CONFLICT',
@@ -276,7 +272,7 @@ describe('AccountingExportService.generate (characterisation)', () => {
     });
     accountingExport.findFirst.mockResolvedValue(null);
 
-    await expect(service.generate(dto as never)).rejects.toBe(error);
+    await expect(service.generate(dto)).rejects.toBe(error);
   });
 
   it.each([
@@ -310,7 +306,7 @@ describe('AccountingExportService.generate (characterisation)', () => {
       accountingExport.findFirst.mockResolvedValue(null);
       arrange();
 
-      const error = await service.generate(dto as never).catch((e) => e);
+      const error = await service.generate(dto).catch((e) => e);
       expect((error as { getResponse(): unknown }).getResponse()).toEqual({
         code: 'EXPORT_RANGE_TOO_LARGE',
         message,
@@ -508,7 +504,7 @@ describe('AUT-2226: unwritable booking text blocks preview and generate', () => 
     const { service, accountingExport, tx } = buildService();
     accountingExport.findFirst.mockResolvedValue(null);
 
-    const error = await service.generate(dto as never).catch((e) => e);
+    const error = await service.generate(dto).catch((e) => e);
 
     expect(error).toBeInstanceOf(UnprocessableEntityException);
     expect((error as UnprocessableEntityException).getResponse()).toMatchObject(

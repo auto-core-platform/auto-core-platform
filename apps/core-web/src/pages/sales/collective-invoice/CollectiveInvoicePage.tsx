@@ -2,7 +2,9 @@ import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { can } from '@/access/access'
+import { canOverridePayerReferences } from '@/access/legacy-roles'
 import { useAccess } from '@/access/use-access'
+import { useAuthSession } from '@/api/auth-session'
 import {
   useCollectiveInvoicePreview,
   type CollectivePreviewPart as Part,
@@ -130,8 +132,9 @@ function useFacts({ recipient, site, month }: CollectiveInvoicePreview): PageFac
 function useIssuableParts(parts: readonly Part[], issue: CollectiveInvoiceIssue) {
   const { t } = useTranslation('sales')
   const { isOwner } = useCustomerBlockOverrideDraft()
+  const canOverrideNumber = canOverridePayerReferences(useAuthSession().data?.activeRole)
   return parts.map((part) => {
-    const reason = issueReasonOf(part, { isOwner, isUnclear: issue.isUnclear })
+    const reason = issueReasonOf(part, { isOwner, canOverrideNumber, isUnclear: issue.isUnclear })
     return { part, reason: reason && t(`invoices.collective.reasons.${reason}`), onOpen: () => issue.open(part, parts.length - 1) }
   })
 }

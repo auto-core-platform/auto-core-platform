@@ -497,6 +497,7 @@ describe('invoice document sections', () => {
         vat_taxation: null,
         at_core_value_taxation: false,
         freight_in_inventory_cost: true,
+        print_service_advisor: false,
         private_owner: false,
         createdAt: new Date(),
         updatedAt: new Date(),

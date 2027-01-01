@@ -14,6 +14,8 @@ export interface CollectiveInvoiceDelivery {
   date: string;
   salesOrderId: string;
   orderNumber: string;
+  /** AUT-4910: the customer's order number of that order. */
+  customerOrderNumber?: string;
   /** Only set when it is not the recipient. */
   orderingCustomer: InvoiceSnapshotOrderingCustomer | null;
 }

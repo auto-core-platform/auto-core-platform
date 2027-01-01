@@ -34,6 +34,8 @@ export interface SalesOrderForm {
   /** Optional vehicle of the customer; empty string means none. */
   vehicle_id: string
   notes: string
+  /** AUT-4910: only on the new-order page; the stored order saves its number on its own. */
+  payer_order_number?: string
   items: SalesOrderItemForm[]
   /** Set only for a new quote (`YYYY-MM-DD`). */
   quote_valid_until?: string
@@ -44,6 +46,7 @@ export type SalesOrderPayload = {
   customer_id?: string
   vehicle_id?: string | null
   notes?: string
+  payerOrderNumber?: string | null
   quote_valid_until?: string
   items: Array<{
     id?: string

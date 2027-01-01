@@ -44,6 +44,10 @@ import {
   recordDroppedQuantity,
 } from './helpers/invoice-unbilled-quantity.helpers.js';
 import { assertOrderBatteriesAnswered } from './helpers/sales-core-lines.js';
+import {
+  assertSalesOrderNumbersPresent,
+  salesOrderNumberFor,
+} from '../invoices/invoice-payer-reference.helpers.js';
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
 type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
@@ -56,6 +60,8 @@ export interface FinalizeBlockContext {
   dropUnbilledQuantity?: boolean;
   /** AUT-3328: the user confirmed unusual supply or due dates. */
   confirmUnusualDates?: boolean;
+  /** AUT-4910: why owner or admin issue without the customer's order number. */
+  payerReferenceOverrideReason?: string;
 }
 
 /** The request principal's internal user id (the ledger's `created_by_user_id`), or null without a user. */
@@ -162,6 +168,34 @@ export class InvoiceFinalizationService {
             tx,
             targetEntityType: 'Invoice',
             targetEntityId: invoice.id,
+          });
+
+          const orders = await tx.salesOrder.findMany({
+            where: {
+              id: invoice.sales_order_id,
+              tenant_id: tenantId,
+              site_id: fullInvoice.site_id ?? undefined,
+            },
+            select: {
+              id: true,
+              customer_id: true,
+              bill_to_customer_id: true,
+              payer_order_number: true,
+            },
+          });
+          await assertSalesOrderNumbersPresent(tx, {
+            tenantId,
+            recipient: fullInvoice.customer,
+            orders: orders.map((order) => ({
+              id: order.id,
+              payer_order_number: salesOrderNumberFor(
+                order,
+                fullInvoice.customer_id,
+              ),
+            })),
+            overrideReason: blockContext?.payerReferenceOverrideReason,
+            userId: blockContext?.userId,
+            role: blockContext?.userRole,
           });
 
           assertInvoiceDatesIssuable(fullInvoice, blockContext);

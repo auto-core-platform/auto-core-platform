@@ -38,7 +38,7 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
     In the **Notes** card, use **Note to the workshop** for what the mechanic needs to know (e.g. where the wheel lock is): it shows on the mechanic task and the job card, not on customer documents. **Internal notes** are visible to the office only and are not printed on the job card. Notes and the customer request save when you leave the field, until the job is **Invoiced**. After editing internal notes, **Undo** appears briefly — also in **Ctrl+K** on the open order.
   </Step>
   <Step title="Documents: job card and check-in record">
-    **Documents → Job card (PDF)** creates and downloads the card. The card shows pickup time, appointment, priority, mechanic and bay where they are set, and has a box to tick per task. Toast: **Creating job card (PDF)…** After a completed vehicle check-in the **Check-in record** can be printed or mailed to the customer from there too. If the confirmed email address is missing, the entry says so.
+    **Documents → Job card (PDF)** creates and downloads the card. The card shows pickup time, appointment, priority, mechanic and bay where they are set, and has a box to tick per task. It prints the **service advisor** if this is switched on for the [legal entity](/en/settings/legal-entities). Toast: **Creating job card (PDF)…** After a completed vehicle check-in the **Check-in record** can be printed or mailed to the customer from there too. If the confirmed email address is missing, the entry says so.
   </Step>
   <Step title="Discount">
     Every line has a **Discount** field in % or € (net) under **Show details**. More than 100 % or more than the line amount is refused. **Discount on all lines** with **Apply** replaces the discounts of all lines the customer pays; an amount in € is split by net value. Lines added later do not get it. The estimate, the PDF, the customer page and the invoice show the discount. After approval a change counts as a deviation only if it gets more expensive.
@@ -77,6 +77,10 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 ## Change the payer of a task
 
 With **Split invoicing** you choose the **Cost bearer** or the **Payer** on the task. If a price would change, ACP first shows the old and new price per line and the new total. **Use new prices** sets the prices of the new payer, **Keep prices** leaves them, **Cancel** changes nothing. Prices entered by hand stay unless you tick **Recalculate these too**. ACP never changes fixed prices, packages, deductions, deposits, lines with their own cost bearer or invoiced lines. Back to the customer, the price of the approved estimate applies. After the change, **Undo** restores payer, prices and discounts. The change history lists payer and prices.
+
+## Credit limit
+
+If a payer has a **Credit limit**, Auto-Core checks it when work is released to the workshop: taking in the car, assigning a mechanic, starting a task. The approved estimate counts, or the sum of the lines if that is higher, gross. The dialog shows the limit, the open amount and this order; with a **Reason** you can go on, and it is written to the audit log. When the order grows above the confirmed amount, the page shows **Credit limit exceeded** with **Give reason**. Internal and warranty work do not count for the customer. Mechanics see none of this and are never stopped; the invoice is never blocked.
 
 ## Invoice and take payment
 

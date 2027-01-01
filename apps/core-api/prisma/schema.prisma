@@ -41,6 +41,8 @@ model Tenant {
   authorization_epoch       BigInt                       @default(0)
   /// ADR-0034 rollout 2: set once the shadow-role backfill finished for this tenant; later runs skip the tenant.
   roles_shadow_done_at      DateTime?
+  /// AUT-4916: null until the backfill gave existing ACCOUNTING members their assignment; new tenants need no backfill.
+  roles_accounting_done_at  DateTime?                    @default(now())
   /// AUT-3782: null while retention of booking requests only counts (tenants with data from before the job).
   booking_retention_approved_at DateTime?                @default(now())
   roles                     TenantRole[]
@@ -1004,6 +1006,8 @@ model LegalEntity {
   small_amount_invoice_limit       Decimal?                              @db.Decimal(10, 2)
   /// AUT-3275: freight and packaging billed with goods are part of their stock value.
   freight_in_inventory_cost        Boolean                               @default(true)
+  /// AUT-4906: print the service advisor of the order on the job card and on new estimates.
+  print_service_advisor            Boolean                               @default(false)
   cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]
@@ -6625,6 +6629,8 @@ model SalesOrder {
   /// AUT-3337: invoice recipient when it is not the ordering customer (leasing company, firm).
   bill_to_customer_id String?
   bill_to_customer    Customer? @relation("SalesOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4910: the customer's order number; belongs to the invoice recipient.
+  payer_order_number String? @db.VarChar(100)
   vehicle_id   String?
   vehicle      Vehicle? @relation(fields: [vehicle_id], references: [id])
 
@@ -6670,6 +6676,7 @@ model SalesOrder {
   @@index([tenant_id, follow_up_of_id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_trgm_idx")
   @@index([order_number_search(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_order_number_search_trgm_idx")
+  @@index([payer_order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "sales_orders_payer_order_number_trgm_idx")
   @@index([vehicle_id, tenant_id])
   @@map("sales_orders")
 }

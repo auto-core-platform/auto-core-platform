@@ -37,6 +37,7 @@ function foundSalesOrder(
     customer_id: 'cust-1',
     bill_to_customer_id: null,
     bill_to_customer: null,
+    payer_order_number: null,
     vehicle_id: null,
     status: SalesOrderStatus.DRAFT,
     show_parts_discount: null,
@@ -306,6 +307,40 @@ describe('SalesOrderService', () => {
     expect(result.vehicle).not.toHaveProperty('identity_resolution_generation');
     expect(result.vehicle).not.toHaveProperty('identity_resolution_token');
   });
+
+  it.each([
+    [' PO-4910 ', 'PO-4910'],
+    ['   ', null],
+  ])(
+    "creates an order with the customer's order number %j as %j (AUT-4910)",
+    async (sent, stored) => {
+      mockPrisma.customer.findFirst.mockResolvedValue({ id: 'customer-1' });
+      transactionContext.financeSettings.upsert.mockResolvedValue({});
+      transactionContext.financeSettings.update.mockResolvedValue({
+        sales_order_prefix: 'SO-2026-',
+        next_sales_order_number: 1002,
+      });
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      transactionContext.salesOrder.create.mockResolvedValue({
+        id: 'so-1',
+        items: [],
+      });
+
+      await service.create({
+        customer_id: 'customer-1',
+        items: [],
+        payerOrderNumber: sent,
+      });
+
+      expect(transactionContext.salesOrder.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ payer_order_number: stored }),
+        }),
+      );
+    },
+  );
 
   it.each([
     ['SO-2026-', 3, '2026-06-15T12:00:00.000Z', 'SO-2026-0002'],
@@ -1854,6 +1889,84 @@ describe('SalesOrderService', () => {
           expectedSiteId: 'site-other',
         }),
       ).rejects.toBeInstanceOf(ConflictException);
+    });
+  });
+
+  describe("customer's order number (AUT-4910)", () => {
+    const save = async (
+      stored: Partial<FoundSalesOrder>,
+      dto: Parameters<SalesOrderService['update']>[1],
+    ) => {
+      const order = foundSalesOrder(stored);
+      jest.spyOn(service, 'findOne').mockResolvedValue(order);
+      mockPrisma.customer.findFirst.mockImplementation(async ({ where }) => ({
+        id: where.id,
+        block_level: 'NONE',
+        block_reason: null,
+      }));
+      transactionContext.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+      transactionContext.salesOrder.findFirst.mockResolvedValue(order);
+      mockPrisma.$transaction.mockImplementation(async (callback: any) =>
+        callback(transactionContext),
+      );
+      await service.update('so-1', dto);
+      return transactionContext.salesOrder.updateMany.mock.calls.map(
+        ([args]) => args.data,
+      );
+    };
+
+    it('is stored trimmed after delivery', async () => {
+      const writes = await save(
+        { status: SalesOrderStatus.DELIVERED },
+        { payerOrderNumber: '  PO-1 ' },
+      );
+
+      expect(writes).toContainEqual(
+        expect.objectContaining({ payer_order_number: 'PO-1' }),
+      );
+    });
+
+    it.each([
+      ['the order is invoiced', { status: SalesOrderStatus.INVOICED }],
+      [
+        'its invoice is issued',
+        {
+          status: SalesOrderStatus.DELIVERED,
+          invoice: {
+            id: 'inv-1',
+            invoice_number: 'RE-1',
+            draft_number: 'E-2026-1',
+            status: InvoiceStatus.FINALIZED,
+          },
+        },
+      ],
+    ])('is refused with 409 once %s', async (_name, stored) => {
+      await expect(
+        save(stored, { payerOrderNumber: 'PO-2' }),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SALES_ORDER_NUMBER_LOCKED' },
+      });
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'is cleared when another recipient gets the bill',
+        { billToCustomerId: 'company-1' },
+        null,
+      ],
+      [
+        'takes the one sent with the new recipient',
+        { billToCustomerId: 'company-1', payerOrderNumber: 'PO-9' },
+        'PO-9',
+      ],
+      ['stays on a notes edit', { notes: 'Hinweis' }, undefined],
+    ])('%s', async (_name, dto, stored) => {
+      const writes = await save({ payer_order_number: 'PO-1' }, dto);
+
+      const fields = writes.find((data) => 'payer_order_number' in data);
+      expect(fields?.payer_order_number).toBe(stored);
     });
   });
 

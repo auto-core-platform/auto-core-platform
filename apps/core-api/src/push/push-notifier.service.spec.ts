@@ -18,6 +18,13 @@ function txWithRecipients(userIds: string[]) {
     pushRoleDefault: { findMany: jest.fn().mockResolvedValue([]) },
     employee: { findMany: jest.fn().mockResolvedValue(users) },
     siteMembership: { findMany: jest.fn().mockResolvedValue(users) },
+    workshopOrder: {
+      findFirst: jest.fn().mockResolvedValue({
+        service_advisor_id: null,
+        site: { timezone: 'Europe/Vienna' },
+      }),
+    },
+    pushDevice: { findFirst: jest.fn().mockResolvedValue(null) },
   } as never;
 }
 

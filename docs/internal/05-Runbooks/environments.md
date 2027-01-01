@@ -67,15 +67,19 @@ validation target, not the environment for realtime acceptance testing.
 `cloudbuild.yaml` remains the canonical release deployment source for the
 current `core-api` service. It builds and deploys images, the PDF worker, and
 the frontend, and currently applies the UAT/live settings from its
-substitutions. Its `_DATABASE_SECRET: DATABASE_URL_UAT` declaration is
-intentional and explicit; it must not be described as a production database.
+substitutions. The steps run in this order: both images, web app build with the
+chunk check, `migrate-db`, PDF worker, `core-api`, Firebase Hosting. So a broken
+image or web build stops the release before the database changes. `migrate-db`
+uses the packages that `build-frontend` installed in `/workspace`. The
+`_DATABASE_SECRET: DATABASE_URL_UAT` declaration of the pipeline is intentional
+and explicit; it must not be described as a production database.
 
 `infra/` is the checked-in Terraform recovery/reference definition for the
 Cloud Run `core-api` service. It captures the service settings
 passed by `gcloud run deploy`: 1 CPU, 2 GiB, concurrency 40, five maximum
 instances, public invocation, runtime environment variables, and GSM secret
-references. Zero minimum instances and CPU throttling come from the tfvars
-examples; the variable defaults are one instance and continuous CPU. Change
+references. The variable defaults and the tfvars examples both set zero minimum
+instances and CPU throttling. Change
 the memory in `cloudbuild.yaml`, `cloudbuild.staging.yaml` and
 `infra/main.tf` together. Use the environment
 tfvars examples to diff or recreate a service without console clickops.
@@ -86,14 +90,20 @@ startup probe on `GET /api/health:8080`:
 
 | Setting | Value | Notes |
 |---|---|---|
-| `initialDelaySeconds` | 10 | Wait before the first probe |
-| `timeoutSeconds` | 5 | Per-probe HTTP timeout |
-| `periodSeconds` | 10 | Interval between probes |
-| `failureThreshold` | 12 | Up to 120s of failed probes before shutdown |
+| `initialDelaySeconds` | 0 | Probe from the start of the container |
+| `timeoutSeconds` | 2 | Per-probe HTTP timeout |
+| `periodSeconds` | 2 | Interval between probes; traffic starts at most about 2s after the API is ready |
+| `failureThreshold` | 60 | Up to 120s of failed probes before shutdown |
 
 The canonical values live in `CORE_API_STARTUP_PROBE` in
 `apps/core-api/scripts/check-cloudrun-env-contract.ts`; CI asserts
 `cloudbuild.yaml`, `cloudbuild.staging.yaml`, and Terraform stay aligned.
+
+**CPU boost (core-api):** both Cloud Build files pass `--cpu-boost` and
+`infra/main.tf` sets `startup_cpu_boost = true`, so the container gets extra CPU
+while it starts. It is set explicitly because `gcloud run deploy` enables it by
+default only for new services. The `listeningMs` field of the `runtime_start`
+log line shows the effect.
 
 For branded invoice issuance, **Cloud Build remains the deploy-time source of
 truth** for `INVOICE_BRANDING_WRITER_ENABLED` on the services it deploys. The

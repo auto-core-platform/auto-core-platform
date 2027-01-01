@@ -9,7 +9,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage, getErrorCode } from '@/lib/error-utils'
 import { describePendingCreateError, useListPendingCreate, useReopenedCreate } from '@/features/interaction/use-list-pending-create'
-import { openCreditLimitWarning } from '@/pages/sales-orders/credit-limit-warning-store'
+import { openCreditLimitWarning } from '@/features/credit-limit/credit-limit-warning-store'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
 export type InvoiceDraftCreateRequest = {

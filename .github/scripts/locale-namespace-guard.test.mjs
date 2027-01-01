@@ -36,7 +36,7 @@ test('the guard still sees the real core-api readers', () => {
 })
 
 function readsOf(files) {
-  const sources = new Map(Object.entries(files).map(([name, text]) => [path.join('/repo', name), text]))
+  const sources = new Map(Object.entries(files).map(([name, text]) => [path.resolve('/repo', name), text]))
   return findLocaleNamespaceReads(sources, ['common', 'sales']).map(({ file, line }) => `${path.relative('/repo', file)}:${line}`)
 }
 

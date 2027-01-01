@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deSales } from '@/test/de-sales'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { CreditLimitDialog } from './CreditLimitDialog'
-import { openCreditLimitWarning, setCreditLimitWarning } from './credit-limit-warning-store'
+import { openCreditLimitWarning, setCreditLimitWarning } from '@/features/credit-limit/credit-limit-warning-store'
 import { registerOrderFlush } from './sales-order-edit-flush'
 import { useSalesOrderAdvanceStatusHandler } from './use-sales-order-advance-status-handler'
 

@@ -209,7 +209,9 @@ const COLLECT_PAYMENT_PERMISSIONS: readonly PermissionId[] = [
 ];
 
 /** What the member holds on top of the role: payments and Teiledienst prices for sales, dunning approval for accounting. */
-function grantedPermissions(member: MemberGrants): readonly PermissionId[] {
+export function grantedPermissions(
+  member: MemberGrants,
+): readonly PermissionId[] {
   if (member.role === 'SALES') {
     return [
       ...(member.can_collect_payment ? COLLECT_PAYMENT_PERMISSIONS : []),
@@ -229,6 +231,33 @@ export type MemberGrants = {
   /** AUT-3137: an active employee of the tenant with the function Teiledienst. */
   is_parts_clerk?: boolean;
 };
+
+/** The columns behind `MemberGrants`, without the role. */
+export function memberGrantSelect(tenantId: string) {
+  return {
+    can_collect_payment: true,
+    can_approve_dunning: true,
+    user: {
+      select: {
+        employees: {
+          where: {
+            tenant_id: tenantId,
+            is_active: true,
+            role: 'PARTS_CLERK',
+          },
+          select: { id: true },
+        },
+      },
+    },
+  } as const;
+}
+
+/** AUT-3137: whether a member read with `memberGrantSelect` works at the Teiledienst. */
+export function isPartsClerk(member: {
+  user?: { employees: readonly unknown[] } | null;
+}): boolean {
+  return (member.user?.employees.length ?? 0) > 0;
+}
 
 /** The member's effective access: the role, plus the member's own grants. */
 export function memberAccess(member: MemberGrants): EffectiveAccess {
@@ -339,27 +368,14 @@ export class PermissionResolver {
       },
       select: {
         role: true,
-        can_collect_payment: true,
-        can_approve_dunning: true,
         demo_access_expires_at: true,
-        user: {
-          select: {
-            employees: {
-              where: {
-                tenant_id: principal.tenantId,
-                is_active: true,
-                role: 'PARTS_CLERK',
-              },
-              select: { id: true },
-            },
-          },
-        },
+        ...memberGrantSelect(principal.tenantId),
       },
     });
     return member && isMembershipCurrentlyValid(member)
       ? memberAccess({
           ...member,
-          is_parts_clerk: (member.user?.employees.length ?? 0) > 0,
+          is_parts_clerk: isPartsClerk(member),
         })
       : null;
   }

@@ -7,6 +7,7 @@ import {
 } from '@prisma/client';
 import type { AuditService } from '../../audit/audit.service.js';
 import { loadTenantDefaultLocale } from '../../common/i18n/customer-document-language.js';
+import { resolveTaskAssignee } from '../../staff-task/responsible-person.js';
 import { fromDayString, siteClock } from '../../staff-task/staff-task.time.js';
 import { ESTIMATE_APPROVAL_ERRORS } from './public-estimate-approval.constants.js';
 
@@ -19,9 +20,9 @@ const TASK_PREFIX = {
 };
 
 /**
- * Files a customer question as a task for the advisor who sent the version (AUT-3887): they get the in-app notice of
- * an assignment, and the estimate and order show the question. Without a sender the task goes to the owners. The
- * version keeps its status.
+ * Files a customer question as a task for the service advisor of the order, or for whoever sent the version when the
+ * advisor cannot take it today (AUT-3887, AUT-4906): they get the in-app notice of an assignment, and the estimate and
+ * order show the question. Without either the task goes to the owners. The version keeps its status.
  */
 export async function createEstimateQuestionTask(
   tx: Prisma.TransactionClient,
@@ -39,7 +40,9 @@ export async function createEstimateQuestionTask(
           site_id: true,
           site: { select: { timezone: true } },
           workshop_order_id: true,
-          workshop_order: { select: { customer_id: true } },
+          workshop_order: {
+            select: { customer_id: true, service_advisor_id: true },
+          },
         },
       },
     },
@@ -53,18 +56,16 @@ export async function createEstimateQuestionTask(
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
-  const sender = version.sent_by_user_id
-    ? await tx.tenantMember.findFirst({
-        where: {
-          tenant_id: tenantId,
-          user_id: version.sent_by_user_id,
-          is_active: true,
-        },
-        select: { id: true },
-      })
-    : null;
-  const locale = await loadTenantDefaultLocale(tx, tenantId);
   const { estimate } = version;
+  const assignee = await resolveTaskAssignee(tx, {
+    tenantId,
+    siteId: estimate.site_id,
+    timeZone: estimate.site.timezone,
+    employeeId: estimate.workshop_order.service_advisor_id,
+    now: input.now,
+    fallbackUserId: version.sent_by_user_id,
+  });
+  const locale = await loadTenantDefaultLocale(tx, tenantId);
   const task = await tx.staffTask.create({
     data: {
       tenant_id: tenantId,
@@ -74,8 +75,11 @@ export async function createEstimateQuestionTask(
       customer_id: estimate.workshop_order.customer_id,
       text: `${TASK_PREFIX[locale]} ${estimate.estimate_number}: ${input.question}`,
       due_on: fromDayString(siteClock(estimate.site.timezone, input.now).day),
-      ...(sender
-        ? { assignee_member_id: sender.id, unread_member_ids: [sender.id] }
+      ...(assignee
+        ? {
+            assignee_member_id: assignee.memberId,
+            unread_member_ids: [assignee.memberId],
+          }
         : { assignee_role: TenantMemberRole.OWNER }),
     },
   });

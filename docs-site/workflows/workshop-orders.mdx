@@ -38,7 +38,7 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
     In der Karte **Notizen** schreiben Sie unter **Hinweis an die Werkstatt**, was der Mechaniker wissen muss (z. B. wo das Radschloss liegt): Der Hinweis steht auf der Mechaniker-Aufgabe und auf der Werkstattkarte, nicht auf Kundendokumenten. **Interne Notizen** sind nur im Büro sichtbar und stehen nicht auf der Werkstattkarte. Notizen und Kundenwunsch speichern beim Verlassen des Felds, bis der Auftrag **Verrechnet** ist. Nach einer Änderung der internen Notizen erscheint kurz **Rückgängig** — auch in **Strg+K** unter Aktionen am Auftrag.
   </Step>
   <Step title="Belege: Werkstattkarte und Annahmeprotokoll">
-    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Die Karte zeigt, soweit erfasst, Abholzeit, Termin, Priorität, Mechaniker und Arbeitsplatz und hat je Aufgabe ein Kästchen zum Abhaken. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
+    **Belege → Werkstattkarte (PDF)** erstellt die Karte und lädt sie herunter. Die Karte zeigt, soweit erfasst, Abholzeit, Termin, Priorität, Mechaniker und Arbeitsplatz und hat je Aufgabe ein Kästchen zum Abhaken. Den **Serviceberater** druckt sie, wenn das beim [Rechtsträger](/settings/legal-entities) eingeschaltet ist. Toast: **Werkstattkarte (PDF) wird erstellt…** Nach einer abgeschlossenen Fahrzeugannahme stehen dort auch **Annahmeprotokoll: Protokoll drucken** und **Annahmeprotokoll: Per E-Mail senden**. Fehlt die bestätigte E-Mail-Adresse, nennt der Eintrag den Grund.
   </Step>
   <Step title="Rabatt">
     Jede Position hat unter **Einzelheiten zeigen** ein Feld **Rabatt** in % oder € (netto). Mehr als 100 % oder mehr als der Betrag der Position wird abgelehnt. **Rabatt auf alle Positionen** mit **Anwenden** ersetzt die Rabatte aller Positionen, die der Kunde zahlt; ein Betrag in € wird nach dem Nettowert verteilt. Später hinzugefügte Positionen bekommen ihn nicht. KVA, PDF, Kundenseite und Rechnung zeigen den Rabatt. Nach der Freigabe zählt eine Änderung nur dann als Abweichung, wenn es teurer wird.
@@ -77,6 +77,10 @@ Aufgabenstatus: **Nicht begonnen**, **In Bearbeitung**, **Wartet auf Teile**, **
 ## Zahler einer Aufgabe ändern
 
 Mit **Geteilte Rechnungen** wählen Sie an der Aufgabe den **Kostenträger** oder den **Zahler**. Würde sich dadurch ein Preis ändern, zeigt ACP vorher je Position den alten und neuen Preis und die neue Summe. **Neue Preise übernehmen** setzt die Preise des neuen Zahlers, **Preise behalten** lässt sie stehen, **Abbrechen** ändert nichts. Von Hand erfasste Preise bleiben, außer Sie haken **Auch neu berechnen** an. Fixpreise, Pakete, Abzüge, Pfand, Positionen mit eigenem Kostenträger und verrechnete Positionen ändert ACP nie. Zurück zum Kunden gilt der Preis aus dem freigegebenen Kostenvoranschlag. Nach der Änderung stellt **Rückgängig** Zahler, Preise und Rabatte wieder her. Der Änderungsverlauf nennt Zahler und Preise.
+
+## Kreditlimit
+
+Hat ein Zahler ein **Kreditlimit**, prüft Auto-Core es, wenn die Arbeit an die Werkstatt geht: Auto annehmen, Mechaniker zuteilen, Aufgabe starten. Es zählt die freigegebene Kostenschätzung oder, wenn höher, die Summe der Positionen, brutto. Der Dialog zeigt Limit, offenen Betrag und diesen Auftrag; mit einer **Begründung** geht es weiter, sie steht im Änderungsprotokoll. Wächst der Auftrag über den bestätigten Betrag, steht auf der Seite **Kreditlimit überschritten** mit **Begründen**. Interne Arbeit und Garantie zählen nicht für den Kunden. Mechaniker sehen davon nichts und werden nicht aufgehalten; die Rechnung wird nie blockiert.
 
 ## Abrechnen und kassieren
 

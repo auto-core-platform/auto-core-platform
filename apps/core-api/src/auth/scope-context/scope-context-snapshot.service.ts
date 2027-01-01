@@ -56,6 +56,12 @@ type CursorListTable =
   | 'workshopOrder';
 type CursorListReader = {
   [Table in CursorListTable]: Pick<Prisma.TransactionClient[Table], 'findMany'>;
+} & {
+  /** Sums behind the invoice totals and the open and overdue filter (AUT-4935). */
+  [Table in 'creditNote' | 'invoiceWriteOff' | 'payment']: Pick<
+    Prisma.TransactionClient[Table],
+    'groupBy'
+  >;
 };
 
 type ScopeContextSnapshot = {

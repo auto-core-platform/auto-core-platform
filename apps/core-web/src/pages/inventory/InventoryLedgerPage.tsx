@@ -3,7 +3,6 @@ import { useEffect } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { useInventoryHistory, useInventoryItem, useInventoryItemBySku } from '@/api/inventory'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -128,7 +127,7 @@ function InventoryItemInfoColumn({
   const { t } = useTranslation('inventory')
   if (item) {
     return (
-      <motion.div layoutId="item-info-card" className="min-w-0" transition={{ duration: 0.35, ease: 'easeInOut' }}>
+      <div className="min-w-0">
         <InventoryItemInfoCard
           item={item}
           variant="expanded"
@@ -136,7 +135,7 @@ function InventoryItemInfoColumn({
           contentClassName="flex-1"
           costInfo={<InventoryCostSummaryFields item={item} />}
         />
-      </motion.div>
+      </div>
     )
   }
 
@@ -339,11 +338,7 @@ export default function InventoryLedgerPage() {
 
   return (
     <div className="space-y-6">
-      <motion.div
-        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0, transition: { duration: 0.25 } }}
-      >
+      <div className="flex animate-ledger-header-in flex-col gap-3 motion-reduce:animate-none sm:flex-row sm:items-center sm:justify-between">
         <Button variant="ghost" size="sm" className="self-start max-sm:min-h-11" asChild>
           <Link to={listReturnTo}>
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -361,7 +356,7 @@ export default function InventoryLedgerPage() {
           onEdit={() => setEditOpen(true)}
           onPrintLabel={label.openFromArticle}
         />
-      </motion.div>
+      </div>
 
       <ArticleLifecycleRow canManage={canManage} item={item} listPath={listReturnTo} />
 
@@ -380,11 +375,7 @@ export default function InventoryLedgerPage() {
         </div>
 
         <div className="lg:col-span-5">
-          <motion.div
-            className="h-full"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0, transition: { duration: 0.3, delay: 0.35 } }}
-          >
+          <div className="h-full animate-ledger-postings-in motion-reduce:animate-none">
             <InventoryLedgerCard
               itemId={itemId}
               canManage={canManage}
@@ -398,7 +389,7 @@ export default function InventoryLedgerPage() {
               onLoadMore={() => void history.fetchNextPage()}
               highlightTransactionId={movementId}
             />
-          </motion.div>
+          </div>
         </div>
       </div>
 

@@ -46,6 +46,15 @@ export default defineConfig(({ mode }) => {
       sourcemap: 'hidden',
       chunkSizeWarningLimit: 750,
       manifest: true,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            // Libraries of the first load stay in one file. Without this, every new lazy screen can split
+            // them into more small startup files, and the startup bundle check fails (AUT-4944).
+            groups: [{ name: 'startup-vendor', tags: ['$initial'], test: /[\\/]node_modules[\\/]/ }],
+          },
+        },
+      },
     },
     resolve: {
       alias: {

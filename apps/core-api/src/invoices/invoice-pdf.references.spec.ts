@@ -150,6 +150,34 @@ describe('invoice references on the document (AUT-4423)', () => {
     for (const value of expected) expect(text).toContain(value);
   });
 
+  it.each([
+    ['de' as const, 'Ihre Bestellnummer'],
+    ['en' as const, 'Your order number'],
+  ])(
+    "prints the customer's order number in %s and copies it to the credit note (AUT-4910)",
+    (locale, label) => {
+      const original = snapshot(locale, { customer_order_number: 'PO-4910' });
+      const credit = buildCreditNoteSnapshot({
+        originalSnapshot: original,
+        originalInvoiceId: 'inv-1',
+        originalInvoiceNumber: 'RE-1',
+        originalInvoiceDate: new Date('2026-04-07T12:00:00.000Z'),
+        reason: 'Falscher Preis',
+        creditDate: new Date('2026-04-07T12:00:00.000Z'),
+        isFullCredit: true,
+        lineSnapshots: [],
+        committedAt: new Date('2026-04-07T12:00:00.000Z'),
+      });
+
+      expect(textOf(original)).toContain(`${label}: PO-4910`);
+      expect(credit.customer_order_number).toBe('PO-4910');
+      expect(
+        invoiceText(toRenderableCreditNoteSnapshot(credit, 'GS-1', 'cn-1')!),
+      ).toContain(`${label}: PO-4910`);
+      expect(textOf(snapshot(locale))).not.toContain(label);
+    },
+  );
+
   it('prints the first registration of a sold car', () => {
     expect(
       textOf(snapshot('de', { first_registration_date: '2019-03-01' })),

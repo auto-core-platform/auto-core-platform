@@ -201,6 +201,21 @@ export default defineConfig([
     plugins: { 'api-errors': { rules: { 'no-catch-message': catchErrorMessageRule } } },
     rules: { 'api-errors/no-catch-message': 'error' },
   },
+  // AUT-4934: iOS Safari below 17.4 has no AbortSignal.any. Only the helper with the fallback may call it.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/merge-abort-signals.ts'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'AbortSignal',
+          property: 'any',
+          message: 'Use mergeAbortSignals from @/api/merge-abort-signals: iOS Safari below 17.4 has no AbortSignal.any (AUT-4934).',
+        },
+      ],
+    },
+  },
   // AUT-578 / AUT-584: error on hard-coded UI strings everywhere (strict domain overrides below).
   {
     files: ['**/*.{ts,tsx}'],

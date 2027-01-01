@@ -11,6 +11,7 @@ import {
 import { billableCustomerName } from '../invoice-backlog.service.js';
 import { calendarDateInTimeZone } from '../helpers/invoice-number.helpers.js';
 import { blockedCustomersOf } from './collective-invoice-block.js';
+import { salesOrdersMissingNumber } from '../../invoices/invoice-payer-reference.helpers.js';
 import type {
   CollectivePart,
   CollectiveSource,
@@ -79,6 +80,7 @@ function toDelivery(
     delivery_date: dayOf(delivery.delivery_date),
     sales_order_id: delivery.sales_order_id,
     order_number: delivery.sales_order.order_number,
+    customer_order_number: delivery.sales_order.payer_order_number ?? null,
     ordering_customer_name:
       customer.id === recipientId ? null : billableCustomerName(customer),
     picked_up_by: delivery.picked_up_by,
@@ -128,6 +130,12 @@ function toPreviewSummary(
         block_reason: customer.block_reason,
       }),
     ),
+    // AUT-4910: owner and admin can issue with a reason, so this is no hard problem.
+    missing_order_number:
+      salesOrdersMissingNumber(
+        recipient,
+        part.deliveries.map((delivery) => delivery.sales_order),
+      ).length > 0,
     problems: problems.map(toProblem),
   };
 }

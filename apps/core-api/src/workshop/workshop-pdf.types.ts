@@ -35,6 +35,8 @@ export type WorkshopOrderForPdf = {
   scheduled_end_at?: Date | null;
   pickup_promised_at?: Date | null;
   mechanic?: { name: string } | null;
+  /** Set only when the company prints the service advisor (AUT-4906). */
+  service_advisor_name?: string | null;
   bay?: { name: string } | null;
   /** Time zone of the site, for appointment and pickup times. */
   time_zone?: string;

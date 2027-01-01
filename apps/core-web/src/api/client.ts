@@ -3,6 +3,7 @@ import { getE2ETestToken, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
 import { reportIfActiveSiteRequired } from './active-site-required'
 import { applyTenantContextHeader, reportIfTenantContextMismatch } from './tenant-write-context'
+import { mergeAbortSignals } from './merge-abort-signals'
 import { RequestTimeoutError, requestTimeoutMs } from './request-timeout'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '')
@@ -33,16 +34,6 @@ function throwIfAborted(signal?: AbortSignal | null): void {
     return
   }
   throw signal.reason ?? new DOMException('The operation was aborted.', 'AbortError')
-}
-
-function mergeAbortSignals(signals: AbortSignal[]): AbortSignal | undefined {
-  if (signals.length === 0) {
-    return undefined
-  }
-  if (signals.length === 1) {
-    return signals[0]
-  }
-  return AbortSignal.any(signals)
 }
 
 async function awaitWithAbortSignal<T>(promise: Promise<T>, signal?: AbortSignal | null): Promise<T> {
@@ -115,10 +106,11 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
   if (init?.signal) {
     signals.push(init.signal)
   }
-  const requestSignal = mergeAbortSignals(signals)
+  const { signal: requestSignal, release, releaseAfterBody } = mergeAbortSignals(signals)
 
   /** Only our own timeout becomes REQUEST_TIMEOUT; a cancel by the caller stays an abort. */
   const rethrowTimeout = (error: unknown): never => {
+    release()
     if (readTimeout?.aborted && !init?.signal?.aborted) throw new RequestTimeoutError({ cause: error })
     throw error
   }
@@ -146,6 +138,7 @@ export async function fetchWithAuth(input: RequestInfo | URL, init?: FetchWithAu
   }
 
   const response = await fetch(resolvedInput, config).catch(rethrowTimeout)
+  releaseAfterBody(response)
   void reportIfActiveSiteRequired(response, startedInGeneration)
   void reportIfTenantContextMismatch(response, startedInGeneration, requestInit.method)
   return response

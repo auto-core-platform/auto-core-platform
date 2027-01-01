@@ -67,6 +67,14 @@ vi.mock('@/components/sales/CustomerSearch', () => ({
       >
         {deSales.orders.create.selectCustomer}
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          onChange({ id: 'cust-2', type: 'PRIVATE', first_name: 'Grace', last_name: 'Hopper', block_level: 'NONE' })
+        }
+      >
+        Select Grace
+      </button>
     </div>
   ),
 }))
@@ -155,6 +163,45 @@ describe('SalesOrderCreate autosave', () => {
     )
 
     expect(await screen.findByText(deCommon.documentSave.saved)).toBeInTheDocument()
+  })
+
+  it("AUT-4910: WHEN the customer's order number is typed THEN the draft saves it, also after the order exists", async () => {
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] }, isLoading: false })
+    const createMutation = vi.fn().mockResolvedValue({ id: 'so-1', order_number: 'SO-2026-0001' })
+    const updateMutation = vi.fn().mockResolvedValue({ id: 'so-1', order_number: 'SO-2026-0001' })
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: createMutation, isPending: false })
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderPage()
+
+    const number = screen.getByLabelText(deSales.orders.customerNumber.label)
+    expect(number).toHaveAttribute('maxlength', '100')
+    fireEvent.change(number, { target: { value: ' PO-77 ' } })
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+    await waitFor(() => expect(createMutation).toHaveBeenCalledWith(expect.objectContaining({ payerOrderNumber: 'PO-77' })), { timeout: 2000 })
+
+    fireEvent.change(number, { target: { value: 'PO-78' } })
+    await waitFor(
+      () => expect(updateMutation).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ payerOrderNumber: 'PO-78' }) })),
+      { timeout: 2000 },
+    )
+  })
+
+  it("AUT-4910: WHEN another customer is chosen THEN the typed order number is cleared, but not on the first pick", () => {
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    renderPage()
+    const number = screen.getByLabelText(deSales.orders.customerNumber.label)
+    const pickAda = screen.getByRole('button', { name: deSales.orders.create.selectCustomer })
+
+    fireEvent.change(number, { target: { value: 'PO-77' } })
+    fireEvent.click(pickAda)
+    expect(number).toHaveValue('PO-77')
+    fireEvent.click(pickAda)
+    expect(number).toHaveValue('PO-77')
+    fireEvent.click(screen.getByRole('button', { name: 'Select Grace' }))
+    expect(screen.getByTestId('customer-search-value')).toHaveTextContent('Grace Hopper')
+    expect(number).toHaveValue('')
   })
 
   it('adds a picked part with the name as description and the part number once, separately', async () => {

@@ -18,7 +18,7 @@ import {
 } from './tenant-test-utils.js';
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
-import { ThrottlerStorageService } from './support/throttler.shim.js';
+import { resetRateLimits } from './support/reset-rate-limits.js';
 import { DOMAIN_EVENT_TYPES } from '../src/domain-event-store/domain-event.constants.js';
 import { WORKSHOP_ESTIMATE_DECIDED_INTERNAL_NOTICE_CONSUMER } from '../src/domain-event-consumer/domain-event-consumer.constants.js';
 import { WorkshopEstimateDecidedConsumerService } from '../src/workshop/workshop-estimate-decided-consumer.service.js';
@@ -456,7 +456,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
 
   it('WHEN an English customer accepts THEN the evidence names the shown language and both checksums', async () => {
     // These decisions must not use up the per-IP budget of the later tests.
-    app.get(ThrottlerStorageService).reset();
+    resetRateLimits(app);
     await prisma.customer.update({
       where: { id: customerId },
       data: { preferred_language: 'en' },
@@ -488,7 +488,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
 
   it('refuses an unknown legal language and consumes nothing', async () => {
     // These decisions must not use up the per-IP budget of the later tests.
-    app.get(ThrottlerStorageService).reset();
+    resetRateLimits(app);
     const { rawToken } = await estimateSentByEmail();
 
     await publicDecide(rawToken, { ...APPROVE, legal_language: 'it' }).expect(
@@ -498,7 +498,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
   });
 
   it('declines without confirmations and records the decision', async () => {
-    app.get(ThrottlerStorageService).reset();
+    resetRateLimits(app);
     const { versionId, rawToken } = await estimateSentByEmail();
 
     const declined = await publicDecide(rawToken, {
@@ -717,7 +717,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
 
   describe('contact, questions and decline reason (AUT-3887)', () => {
     // Its requests must not count against the per-IP budget the other tests of this file share.
-    const resetThrottle = () => app.get(ThrottlerStorageService).reset();
+    const resetThrottle = () => resetRateLimits(app);
     beforeAll(resetThrottle);
     afterAll(resetThrottle);
 
@@ -819,7 +819,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
   describe('closed orders (AUT-3873)', () => {
     // The public route allows 120 requests a minute per IP, and this whole file runs within one.
     beforeAll(() => {
-      app.get(ThrottlerStorageService).reset();
+      resetRateLimits(app);
     });
 
     const cancelOrder = (orderId: string) =>

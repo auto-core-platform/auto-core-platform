@@ -115,6 +115,19 @@ async function createIssuedInvoiceWithCachedPdf(
   return invoice.id;
 }
 
+/** The app without mocks, started once: a suite may start only a few apps (see `createE2eApp`). */
+let unmockedApp: ReturnType<typeof bootstrapE2eApp> | undefined;
+
+function startUnmockedApp() {
+  unmockedApp ??= bootstrapE2eApp();
+  return unmockedApp;
+}
+
+afterAll(async () => {
+  const boot = await unmockedApp;
+  if (boot) await teardownTestApp(boot.app, boot.basePrisma);
+});
+
 describe('Invoice PDF routes (e2e)', () => {
   describe('validation, auth, and worker guards', () => {
     let app: INestApplication;
@@ -250,7 +263,7 @@ describe('Invoice PDF routes (e2e)', () => {
 
     beforeAll(async () => {
       process.env.CLOUD_TASKS_WORKER_SECRET = WORKER_SECRET;
-      const boot = await bootstrapE2eApp();
+      const boot = await startUnmockedApp();
       app = boot.app;
       basePrisma = boot.basePrisma;
     });
@@ -278,10 +291,6 @@ describe('Invoice PDF routes (e2e)', () => {
         await cleanupTestTenantGraph(basePrisma, tenantId);
         tenantId = '';
       }
-    });
-
-    afterAll(async () => {
-      await teardownTestApp(app, basePrisma);
     });
 
     const auth = () => ({ Authorization: `Bearer ${authToken}` });
@@ -431,7 +440,7 @@ describe('Credit note PDF routes (e2e)', () => {
     let foreignInvoiceId: string;
 
     beforeAll(async () => {
-      const boot = await bootstrapE2eApp();
+      const boot = await startUnmockedApp();
       app = boot.app;
       basePrisma = boot.basePrisma;
     });
@@ -481,10 +490,6 @@ describe('Credit note PDF routes (e2e)', () => {
         await cleanupTestTenantGraph(basePrisma, tenantId);
         tenantId = '';
       }
-    });
-
-    afterAll(async () => {
-      await teardownTestApp(app, basePrisma);
     });
 
     it('returns 401 without a token', async () => {

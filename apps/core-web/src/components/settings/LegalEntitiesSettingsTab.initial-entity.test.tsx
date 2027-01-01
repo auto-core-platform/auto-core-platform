@@ -8,19 +8,20 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 
 import { LegalEntitiesSettingsTab } from './LegalEntitiesSettingsTab'
 
-const entity = (id: string, name: string) =>
+const entity = (id: string, name: string, printServiceAdvisor = false) =>
   ({
     id,
     tenant_id: 't1',
     name,
     country_iso: 'AT',
     is_active: true,
+    print_service_advisor: printServiceAdvisor,
     seller_readiness: { is_ready: false, missing_fields: [] },
   }) as unknown as LegalEntityRecord
 
 const created = entity('le-3', 'Dritte GmbH')
 const createAsync = vi.hoisted(() => vi.fn())
-const entities = [entity('le-1', 'Erste GmbH'), entity('le-2', 'Zweite GmbH')]
+const entities = [entity('le-1', 'Erste GmbH'), entity('le-2', 'Zweite GmbH', true)]
 
 vi.mock('@/api/site-admin', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/site-admin')>()
@@ -80,6 +81,15 @@ describe('LegalEntitiesSettingsTab initialEntityId (AUT-1660)', () => {
   it('keeps the entity and section of the URL', () => {
     renderTab(undefined, '/settings/legal-entities/le-2/branding')
     expect(selectedRowName()).toContain('Zweite GmbH')
+  })
+
+  it.each([
+    ['le-1', false],
+    ['le-2', true],
+  ])('shows the print switch of the service advisor for company %s (AUT-4906)', (id, checked) => {
+    renderTab(undefined, `/settings/legal-entities/${id}/invoice-data`)
+    const box = screen.getByRole('checkbox', { name: deSettings.legalEntities.printServiceAdvisor.enabled })
+    expect(box).toHaveAttribute('aria-checked', String(checked))
   })
 
   it('keeps a newly created entity selected while the list still holds the old data', async () => {
