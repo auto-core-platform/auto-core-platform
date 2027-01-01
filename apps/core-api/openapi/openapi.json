@@ -69837,6 +69837,11 @@
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id."
+          },
           "catalogItemId": {
             "type": "string",
             "format": "uuid"
@@ -71512,6 +71517,18 @@
           "taken_over"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71525,6 +71542,24 @@
           "workshop_task_line_item_id": {
             "type": "string",
             "nullable": true
+          },
+          "line_kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line this core charge, deposit or old-part VAT belongs to."
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taxable value of the old part; only its VAT is added."
           },
           "sku": {
             "type": "string",
@@ -83651,6 +83686,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           }
         },
         "required": [
@@ -83819,6 +83868,40 @@
           "reserved_quantity": {
             "type": "string",
             "description": "AUT-3363: held on a bin for this line, not yet set aside"
+          },
+          "line_kind": {
+            "nullable": true,
+            "description": "AUT-4908: exchange part, core charge or battery deposit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back."
+          },
+          "starter_battery": {
+            "type": "boolean",
+            "description": "AUT-4908: the part is a starter battery."
+          },
+          "core_charge_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_charge_removed": {
+            "type": "boolean"
+          },
+          "deposit_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "returned_core_quantity": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: old batteries returned; null = not answered."
           }
         },
         "required": [
@@ -84113,6 +84196,14 @@
             "type": "string",
             "example": "100.00"
           },
+          "core_line_country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "description": "AUT-4908: country of the legal entity, set when the order has a starter battery."
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -84329,6 +84420,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           },
           "id": {
             "type": "string",
@@ -90667,18 +90772,6 @@
           "make",
           "model",
           "year"
-        ]
-      },
-      "InvoiceLineKind": {
-        "type": "string",
-        "enum": [
-          "STANDARD",
-          "PART_EXCHANGE",
-          "CORE_CHARGE",
-          "CORE_REFUND",
-          "BATTERY_DEPOSIT",
-          "ALTTEIL_VAT",
-          "CORE_VALUE_AT"
         ]
       },
       "WorkshopTaskLineItemResponseDto": {

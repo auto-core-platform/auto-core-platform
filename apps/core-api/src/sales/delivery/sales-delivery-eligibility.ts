@@ -1,4 +1,5 @@
 import {
+  InvoiceLineKind,
   InvoiceTaxCase,
   InvoiceTaxMode,
   SalesOrderStatus,
@@ -22,6 +23,7 @@ const PAYER_SELECT = {
   type: true,
   vat_id: true,
   address_country: true,
+  vat_flat_rate_farmer: true,
 } as const;
 
 const ORDER_SELECT = {
@@ -29,6 +31,11 @@ const ORDER_SELECT = {
   invoice_only: true,
   invoice: { select: { id: true } },
   loaner_fee_booking: { select: { id: true } },
+  items: {
+    where: { line_kind: InvoiceLineKind.PART_EXCHANGE, tax_rate: 19 },
+    select: { id: true },
+    take: 1,
+  },
   _count: { select: { items: true } },
   // The global omit hides the setting, so it is selected by name.
   customer: { select: { ...PAYER_SELECT, counter_collective_billing: true } },
@@ -42,6 +49,15 @@ type HandoverOrder = Prisma.SalesOrderGetPayload<{
   select: typeof ORDER_SELECT;
 }>;
 
+/** AUT-4908: the collective invoice has no Altteil VAT line, so such a DE order keeps the normal invoice. */
+function needsAltteilVat(order: HandoverOrder): boolean {
+  return (
+    order.site?.legal_entity?.country_iso === 'DE' &&
+    !orderPayerRecordOf(order).vat_flat_rate_farmer &&
+    (order.items?.length ?? 0) > 0
+  );
+}
+
 /** What the order itself says; the setting of the ordering customer decides, not the one of the payer. */
 function allowsHandover(order: HandoverOrder): boolean {
   return (
@@ -51,7 +67,8 @@ function allowsHandover(order: HandoverOrder): boolean {
     order._count.items > 0 &&
     !order.invoice_only &&
     !order.loaner_fee_booking &&
-    !orderPayerRecordOf(order).is_walk_in
+    !orderPayerRecordOf(order).is_walk_in &&
+    !needsAltteilVat(order)
   );
 }
 

@@ -1001,6 +1001,74 @@ describe('supplier replaces a part number (e2e, AUT-4581)', () => {
     expect(bLine.sales_order_item_id).toBe(salesItem.id);
   });
 
+  it('gives a counter line the core charge of the new part and the old one back on undo (AUT-4908)', async () => {
+    const { a, b, sales, salesItem, order } = await orderForCounter();
+    const tp = world.tp();
+    for (const [part, charge] of [
+      [a, 30],
+      [b, 50],
+    ] as const) {
+      await tp.catalogItem.update({
+        where: { id: part.id },
+        data: { is_exchange_part: true, core_charge_net: charge },
+      });
+    }
+    await tp.salesOrderItem.update({
+      where: { id: salesItem.id },
+      data: { line_kind: 'PART_EXCHANGE', core_charge_unit_net: 30 },
+    });
+    await tp.salesOrderItem.create({
+      data: {
+        tenant_id: world.tenant.tenantId,
+        sales_order_id: sales.id,
+        line_kind: 'CORE_CHARGE',
+        linked_line_id: salesItem.id,
+        description: 'Altteilpfand',
+        quantity: 2,
+        unit_price: 30,
+        total: 60,
+        position: 1,
+      },
+    });
+    await tp.salesOrder.update({
+      where: { id: sales.id },
+      data: { total_amount: 100 },
+    });
+    const coreState = async () => {
+      const stored = await tp.salesOrder.findFirstOrThrow({
+        where: { id: sales.id },
+        include: { items: { where: { linked_line_id: { not: null } } } },
+      });
+      return {
+        total: stored.total_amount.toFixed(2),
+        charges: stored.items.map((item) => [
+          item.line_kind,
+          Number(item.quantity),
+          item.unit_price.toFixed(2),
+        ]),
+      };
+    };
+
+    await replace(order.id, {
+      oldLines: [oldLine(order.itemIds[0], 2)],
+      newParts: [{ catalogItemId: b.id, quantity: 2 }],
+    }).expect(201);
+
+    // The agreed 40.00 of the goods stays; the charge is that of B.
+    expect(await coreState()).toEqual({
+      total: '140.00',
+      charges: [['CORE_CHARGE', 2, '50.00']],
+    });
+
+    const { replacementId } = (await lineFor(order.id, b.id)).replaces[0];
+    await undo(order.id, replacementId).expect(204);
+
+    expect(await coreState()).toEqual({
+      total: '100.00',
+      charges: [['CORE_CHARGE', 2, '30.00']],
+    });
+  });
+
   describe('while the customer order is handed over (AUT-4530)', () => {
     /** The customer order with its lines. */
     const counterState = async (salesOrderId: string) => {

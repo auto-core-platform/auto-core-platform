@@ -33,6 +33,12 @@ import {
 } from '../workshop/workshop-core-lines.js';
 import { replaceCoreLines } from './purchase-replacement.core-lines.js';
 import {
+  proposeSalesCoreCharges,
+  RESET_CORE_INPUTS,
+  syncSalesCoreLines,
+} from '../sales/helpers/sales-core-lines.js';
+import { writeSalesOrderTotalFromLines } from '../sales/helpers/sales-order-update.helpers.js';
+import {
   lockOrderForStock,
   releaseOrderReservations,
   syncOrderReservations,
@@ -610,6 +616,20 @@ function salesValues(line: SalesLine): SalesLineValues {
     line_discount_value: line.line_discount_value?.toString() ?? null,
     replaces_item_no: line.replaces_item_no,
     replacement_list_price: line.replacement_list_price?.toString() ?? null,
+    // AUT-4908: the core inputs the undo has to bring back.
+    ...(line.line_kind
+      ? {
+          line_kind: line.line_kind,
+          core_charge_unit_net: line.core_charge_unit_net?.toString() ?? null,
+          core_charge_removed: line.core_charge_removed,
+        }
+      : {}),
+    ...(line.deposit_unit_net
+      ? { deposit_unit_net: line.deposit_unit_net.toString() }
+      : {}),
+    ...(line.returned_core_quantity
+      ? { returned_core_quantity: line.returned_core_quantity.toString() }
+      : {}),
   };
 }
 
@@ -722,7 +742,13 @@ async function sellNewPart(
     replacement_list_price: price.listPrice,
   };
   if (sale.takesLine) {
-    await updateSalesLine(params, source, data, part.article.id);
+    // AUT-4908: nothing said about the old article's core holds for the new one.
+    await updateSalesLine(
+      params,
+      source,
+      { ...data, ...RESET_CORE_INPUTS },
+      part.article.id,
+    );
     return { id: source.id, total };
   }
   const created = await params.tx.salesOrderItem.create({
@@ -760,6 +786,18 @@ async function readLockedCounterLine(params: DemandParams, line: ReplacedLine) {
   });
 }
 
+/** AUT-4908: the deposit of the old article goes, the new one gets its own. */
+async function replaceSalesCoreLines(
+  { tx, tenantId }: DemandParams,
+  orderId: string,
+  soldIds: readonly string[],
+): Promise<void> {
+  await proposeSalesCoreCharges(tx, tenantId, soldIds);
+  if (await syncSalesCoreLines(tx, { tenantId, orderId })) {
+    await writeSalesOrderTotalFromLines(tx, { id: orderId, tenantId });
+  }
+}
+
 /** Counter line: the new parts are sold on it (or next to it when only part of its units are replaced). */
 async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
   const planned = movableCounterLine(line);
@@ -790,6 +828,7 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
     .sub(source.total)
     .add(await keepRestOnLine(params, source, moved));
 
+  const soldIds: string[] = [];
   for (const [index, part] of params.parts.entries()) {
     const sold = await sellNewPart(params, source, {
       part,
@@ -800,6 +839,7 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
       takesLine: index === 0 && moved.gte(source.quantity),
     });
     total = total.add(sold.total);
+    soldIds.push(sold.id);
     // The receipt sets the goods aside for the counter line that now sells them.
     await params.tx.purchaseOrderItem.updateMany({
       where: { id: part.orderLineId, tenant_id: params.tenantId },
@@ -812,6 +852,7 @@ async function moveSalesLine(params: DemandParams, line: ReplacedLine) {
     where: { id: order.id, tenant_id: params.tenantId },
     data: { total_amount: total },
   });
+  await replaceSalesCoreLines(params, order.id, soldIds);
   await syncOrderReservations(params.tx, {
     tenantId: params.tenantId,
     siteId: params.siteId,

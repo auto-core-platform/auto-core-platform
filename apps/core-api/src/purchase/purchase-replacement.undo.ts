@@ -1,5 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 import {
+  RESET_CORE_INPUTS,
+  syncSalesCoreLines,
+} from '../sales/helpers/sales-core-lines.js';
+import {
   PartsReservationStatus,
   Prisma,
   SalesOrderStatus,
@@ -358,7 +362,7 @@ async function restoreJobAndCounterLines(
   for (const { id, before } of snapshot.salesLines) {
     await tx.salesOrderItem.updateMany({
       where: { id, tenant_id: tenantId },
-      data: before,
+      data: { ...RESET_CORE_INPUTS, ...before },
     });
   }
   await tx.salesOrderItem.deleteMany({
@@ -366,6 +370,8 @@ async function restoreJobAndCounterLines(
   });
   // From the stored lines: others may have been added or changed since the replacement.
   for (const id of snapshot.salesOrderIds) {
+    // AUT-4908: the linked lines follow the restored parts.
+    await syncSalesCoreLines(tx, { tenantId, orderId: id });
     await writeSalesOrderTotalFromLines(tx, { id, tenantId });
     await syncOrderReservations(tx, { tenantId, siteId, orderId: id });
   }

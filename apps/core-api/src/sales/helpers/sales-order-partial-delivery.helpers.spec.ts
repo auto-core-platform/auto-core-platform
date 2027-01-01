@@ -4,6 +4,7 @@ import {
   deliverableQuantities,
   splitOffMissingQuantities,
   splitSalesOrderLine,
+  withListPrices,
 } from './sales-order-partial-delivery.helpers.js';
 
 const d = (value: number | string) => new Prisma.Decimal(value);
@@ -272,4 +273,21 @@ describe('splitOffMissingQuantities with a reservation (AUT-3363)', () => {
       ]);
     },
   );
+});
+
+describe('withListPrices (AUT-4908)', () => {
+  it('gives each delivered part the list price of its article, which the old-part VAT counts from', async () => {
+    const findMany = jest.fn(() =>
+      Promise.resolve([{ id: 'starter', retail_price: d(1000) }]),
+    );
+    const listed = await withListPrices(
+      { catalogItem: { findMany } } as never,
+      'tenant-1',
+      [{ catalog_item_id: 'starter' }, { catalog_item_id: null }],
+    );
+
+    expect(
+      listed.map((part) => part.catalog_item?.retail_price.toString() ?? null),
+    ).toEqual(['1000', null]);
+  });
 });

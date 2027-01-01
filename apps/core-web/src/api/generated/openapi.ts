@@ -22792,6 +22792,11 @@ export interface components {
          */
         DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
+            /**
+             * Format: uuid
+             * @description AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id.
+             */
+            id?: string;
             /** Format: uuid */
             catalogItemId?: string;
             description: string;
@@ -23314,10 +23319,17 @@ export interface components {
             /** @description False: it did not fit, the draft has no discount. */
             taken_over: boolean;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line this core charge, deposit or old-part VAT belongs to. */
+            linked_line_id?: string | null;
+            /** @description Taxable value of the old part; only its VAT is added. */
+            core_value_net?: string | null;
             sku?: string | null;
             /** @description AUT-4656: warranty claim of this line. */
             warranty_claim_id?: string | null;
@@ -26984,6 +26996,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
         };
         CreateSalesOrderDto: {
             overrideCustomerBlock?: boolean;
@@ -27045,6 +27063,17 @@ export interface components {
             picked_quantity?: string;
             /** @description AUT-3363: held on a bin for this line, not yet set aside */
             reserved_quantity?: string;
+            /** @description AUT-4908: exchange part, core charge or battery deposit. */
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back. */
+            linked_line_id?: string | null;
+            /** @description AUT-4908: the part is a starter battery. */
+            starter_battery?: boolean;
+            core_charge_unit_net?: string | null;
+            core_charge_removed?: boolean;
+            deposit_unit_net?: string | null;
+            /** @description AUT-4908: old batteries returned; null = not answered. */
+            returned_core_quantity?: string | null;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -27143,6 +27172,11 @@ export interface components {
             status: components["schemas"]["SalesOrderStatus"];
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description AUT-4908: country of the legal entity, set when the order has a starter battery.
+             * @enum {string}
+             */
+            core_line_country?: "AT" | "DE";
             notes?: string | null;
             /** @description AUT-4910: the customer's order number. */
             payer_order_number?: string | null;
@@ -27216,6 +27250,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -29202,8 +29242,6 @@ export interface components {
             vin?: string | null;
             plate?: string | null;
         };
-        /** @enum {string} */
-        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         WorkshopTaskLineItemResponseDto: {
             id: string;
             /**

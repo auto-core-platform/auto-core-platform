@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import {
   DiscountType,
+  InvoiceLineKind,
   PriceSource,
   Prisma,
   type CatalogItem,
@@ -22,6 +23,16 @@ import {
 export const DEFAULT_INVOICE_DUE_DAYS = 14;
 
 export type InvoiceLineInput = {
+  /** AUT-4908: core line columns the server keeps across a draft save; never taken from the request. */
+  core?: {
+    id?: string;
+    line_kind?: InvoiceLineKind | null;
+    linked_line_id?: string | null;
+    core_value_net?: Prisma.Decimal | null;
+    sales_order_item_id?: string | null;
+  };
+  /** AUT-4908: id of the stored draft line this one continues, where the client knows it. */
+  id?: string;
   catalogItemId?: string;
   workshopTaskLineItemId?: string;
   description: string;
@@ -37,6 +48,12 @@ export type InvoiceLineInput = {
 };
 
 export type ExistingDraftItemDiscountSource = {
+  id?: string;
+  quantity?: Prisma.Decimal;
+  sales_order_item_id?: string | null;
+  line_kind?: InvoiceLineKind | null;
+  linked_line_id?: string | null;
+  core_value_net?: Prisma.Decimal | null;
   unit_price?: Prisma.Decimal;
   tax_rate?: Prisma.Decimal;
   gross_unit_price?: Prisma.Decimal | null;
@@ -164,6 +181,18 @@ export function takeStoredLine(
 ): ExistingDraftItemDiscountSource | null {
   const index = findMatchingExistingItemIndex(item, pool);
   return index === -1 ? null : pool.splice(index, 1)[0];
+}
+
+/** AUT-4908: lines named by id take theirs first, so a line without one cannot take another's. */
+export function takeStoredLines(
+  items: readonly InvoiceLineInput[],
+  pool: ExistingDraftItemDiscountSource[],
+): Array<ExistingDraftItemDiscountSource | null> {
+  const byId = items.map((item) => {
+    const index = indexOfSentId(item, pool);
+    return index === -1 ? null : pool.splice(index, 1)[0];
+  });
+  return items.map((item, index) => byId[index] ?? takeStoredLine(item, pool));
 }
 
 type DiscountPair = [
@@ -302,10 +331,25 @@ function keptGrossUnitPrice(
   return unchanged ? (matched?.gross_unit_price ?? null) : null;
 }
 
+/** AUT-4908: the sent id wins while the line still names the same part. */
+function indexOfSentId(
+  item: InvoiceLineInput,
+  pool: ExistingDraftItemDiscountSource[],
+): number {
+  if (!item.id) return -1;
+  return pool.findIndex(
+    (candidate) =>
+      candidate.id === item.id &&
+      (candidate.catalog_item_id ?? null) === (item.catalogItemId ?? null),
+  );
+}
+
 function findMatchingExistingItemIndex(
   item: InvoiceLineInput,
   pool: ExistingDraftItemDiscountSource[],
 ): number {
+  const byId = indexOfSentId(item, pool);
+  if (byId !== -1) return byId;
   if (item.workshopTaskLineItemId) {
     return pool.findIndex(
       (candidate) =>
@@ -470,6 +514,7 @@ export async function buildFormattedInvoiceItems(
       ...revenueGroupColumns(revenueGroup),
       is_shop_supplies: isShopSupplies,
       position: index,
+      ...item.core,
     });
 
     return {
@@ -480,6 +525,7 @@ export async function buildFormattedInvoiceItems(
       taxRate,
       lineDiscountType,
       lineDiscountValue,
+      coreValueNet: item.core?.core_value_net,
     };
   });
 

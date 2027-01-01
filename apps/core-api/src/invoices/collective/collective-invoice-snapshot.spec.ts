@@ -248,6 +248,33 @@ describe('collectCollectiveInvoiceProblems (AUT-4537)', () => {
     ]);
   });
 
+  it('refuses an exchange part whose old-part VAT this invoice cannot bill (AUT-4908)', async () => {
+    const lines = [
+      collectiveLine('1', '1', '100.00', {
+        taxRate: d('19'),
+        lineKind: 'PART_EXCHANGE',
+      }),
+    ];
+    const german = () =>
+      collectiveTx({ country_iso: 'DE', vat_id: 'DE123456789' });
+
+    await expect(problemsOf({ lines }, german())).resolves.toContainEqual({
+      code: 'COLLECTIVE_INVOICE_ALTTEIL_VAT',
+      lineNumber: '1',
+    });
+    await expect(
+      problemsOf(
+        {
+          lines,
+          recipient: { ...collectiveRecipient, vat_flat_rate_farmer: true },
+        },
+        german(),
+      ),
+    ).resolves.not.toContainEqual(
+      expect.objectContaining({ code: 'COLLECTIVE_INVOICE_ALTTEIL_VAT' }),
+    );
+  });
+
   it('names missing payment terms, not an incomplete seller', async () => {
     const tx = collectiveTx({ payment_terms_days: null });
 

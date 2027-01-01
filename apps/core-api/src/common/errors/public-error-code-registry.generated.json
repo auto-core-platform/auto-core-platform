@@ -1047,6 +1047,10 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_ALTTEIL_VAT": {
+      "public": true,
+      "params": []
+    },
     "COLLECTIVE_INVOICE_CONCURRENT": {
       "public": true,
       "params": []
@@ -6295,6 +6299,12 @@
     "RRP_MISSING_FOR_MARGIN_RULE": {
       "public": true,
       "params": []
+    },
+    "SALES_BATTERY_ANSWER_MISSING": {
+      "public": true,
+      "params": [
+        "line"
+      ]
     },
     "SALES_DELIVERY_FULLY_RETURNED": {
       "public": true,

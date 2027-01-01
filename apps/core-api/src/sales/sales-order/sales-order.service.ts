@@ -89,6 +89,11 @@ import {
 } from '../helpers/sales-order-cancel.helpers.js';
 import { isHandoverOffered } from '../delivery/sales-delivery-eligibility.js';
 import {
+  proposeSalesCoreCharges,
+  syncSalesCoreLines,
+} from '../helpers/sales-core-lines.js';
+import { resolveInvoiceTaxCountry } from '../helpers/invoice-item-validation.helpers.js';
+import {
   SALES_DELIVERY_DETAIL_SELECT,
   toSalesDeliveryDetail,
 } from '../delivery/sales-delivery-response.js';
@@ -279,9 +284,10 @@ export class SalesOrderService {
       id: randomUUID(),
       position,
     }));
-    const itemsData = lines.map(({ reason, ...data }) => ({
+    const itemsData = lines.map(({ reason, core, ...data }) => ({
       ...data,
       ...reason,
+      ...core,
     }));
     const printDiscount = await showPartsDiscount(
       this.prisma,
@@ -314,7 +320,13 @@ export class SalesOrderService {
         reason: 'NEW_INTERACTION',
       });
 
-      const created = await tx.salesOrder.create({
+      const include = {
+        items: { include: { catalog_item: LINE_COST_SELECT } },
+        customer: true,
+        bill_to_customer: true,
+        vehicle: true,
+      } as const;
+      let created = await tx.salesOrder.create({
         data: {
           tenant_id: tenantId,
           site_id: siteId,
@@ -331,13 +343,20 @@ export class SalesOrderService {
             create: itemsData,
           },
         },
-        include: {
-          items: { include: { catalog_item: LINE_COST_SELECT } },
-          customer: true,
-          bill_to_customer: true,
-          vehicle: true,
-        },
+        include,
       });
+      await proposeSalesCoreCharges(
+        tx,
+        tenantId,
+        itemsData.map((item) => item.id),
+      );
+      if (await syncSalesCoreLines(tx, { tenantId, orderId: created.id })) {
+        await writeSalesOrderTotalFromLines(tx, { id: created.id, tenantId });
+        created = await tx.salesOrder.findFirstOrThrow({
+          where: { id: created.id, tenant_id: tenantId },
+          include,
+        });
+      }
       await recordBlockOverride(tx, created.id);
       await recordPayerException({
         orderId: created.id,
@@ -354,8 +373,18 @@ export class SalesOrderService {
     );
     return {
       ...createdOrder,
+      ...(await this.coreLineCountry(
+        tenantId,
+        createdOrder.site_id,
+        createdOrder.items.some(
+          (item) => item.catalog_item?.is_starter_battery,
+        ),
+      )),
+      // Linked lines last, so the rows of the request keep their index.
       items: toFlaggedLines(createdOrder.items).sort(
-        (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
+        (a, b) =>
+          (position.get(a.id) ?? position.size) -
+          (position.get(b.id) ?? position.size),
       ),
       ...priceChangedFlag(priced.some((line) => line.price_changed)),
       vehicle: createdOrder.vehicle
@@ -449,6 +478,8 @@ export class SalesOrderService {
         gross_unit_price: grossPrices[index]?.toFixed(2) ?? null,
         // From the stored row: the mapper above turns the cost into a string.
         below_cost: flagBelowCost(order.items[index]).below_cost,
+        starter_battery:
+          order.items[index].catalog_item?.is_starter_battery === true,
         picked_quantity: (
           picked.get(item.id) ?? new Prisma.Decimal(0)
         ).toString(),
@@ -460,7 +491,25 @@ export class SalesOrderService {
         ? stripVehicleIdentityResolutionState(orderForResponse.vehicle)
         : orderForResponse.vehicle,
       delivery: delivery ? toSalesDeliveryDetail(delivery, order.status) : null,
+      // AUT-4908: the battery rules follow the legal entity; only read for orders with a battery.
+      ...(await this.coreLineCountry(
+        tenantId,
+        order.site_id,
+        order.items.some((item) => item.catalog_item?.is_starter_battery),
+      )),
     };
+  }
+
+  private async coreLineCountry(
+    tenantId: string,
+    siteId: string | null,
+    hasBattery: boolean,
+  ) {
+    if (!hasBattery) return {};
+    const country = await resolveInvoiceTaxCountry(this.prisma, tenantId, {
+      site_id: siteId,
+    });
+    return country ? { core_line_country: country } : {};
   }
 
   /** The order with what only its page needs: may it be handed over for the collective invoice (AUT-4530)? */
@@ -696,122 +745,141 @@ export class SalesOrderService {
       updateDto.creditLimitReason,
     );
 
-    return this.prisma.$transaction(async (tx) => {
-      // Sites before the order row, the order invoice finalization takes them in. Every edit takes
-      // the site lock: it writes the order row more than once, and each later write re-checks the
-      // site key, so an edit holding only the row would deadlock against a holder of the site.
-      await lockOrderSites(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
-      // An invoice created meanwhile is reported as such, before the version check below.
-      await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
-      if (touchesSalesOrderContent(order, updateDto)) {
-        await assertNotInvoicedMeanwhile(tx, tenantId, id);
-      }
-      const current = await lockSalesOrderForUpdate(tx, {
-        id,
-        tenantId,
-        siteId: persistedSiteId,
-        authorizedSiteIds,
-        expectedUpdatedAt: updateDto.expectedUpdatedAt,
-      });
-      assertDeliveredOrderUnchanged(current, updateDto);
-      assertSalesOrderContentEditable(current, updateDto);
-      assertSalesOrderNumberEditable(current, orderNumber);
-      // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
-      const resyncStock = statusChanging || replacement !== undefined;
-      if (resyncStock || isRetargeting) {
-        // All stock rows at once, with those of the articles the edit brings in.
-        await lockOrderForStock(
-          tx,
-          tenantId,
+    return this.prisma
+      .$transaction(async (tx) => {
+        // Sites before the order row, the order invoice finalization takes them in. Every edit takes
+        // the site lock: it writes the order row more than once, and each later write re-checks the
+        // site key, so an edit holding only the row would deadlock against a holder of the site.
+        await lockOrderSites(tx, tenantId, siteIds, 'FOR NO KEY UPDATE');
+        // An invoice created meanwhile is reported as such, before the version check below.
+        await lockSalesOrderRow(tx, tenantId, authorizedSiteIds, id);
+        if (touchesSalesOrderContent(order, updateDto)) {
+          await assertNotInvoicedMeanwhile(tx, tenantId, id);
+        }
+        const current = await lockSalesOrderForUpdate(tx, {
           id,
-          replacement?.items.flatMap((item) => item.catalog_item_id ?? []),
-        );
-      }
-      if (resyncStock) {
-        await releaseOrderReservations(tx, tenantId, id);
-      }
-
-      if (isRetargeting) {
-        // Picks sit on the old site's pick location, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id, pickScope);
-      }
-
-      await persistSalesOrderUpdate(tx, {
-        id,
-        tenantId,
-        currentStatus: order.status,
-        nextStatus,
-        fieldData,
-        currentSiteId: persistedSiteId,
-        isRetargeting,
-        touchesContent: touchesSalesOrderContent(current, updateDto),
-      });
-      await recordBlockOverride(tx, id);
-      await recordPayerException({
-        orderId: id,
-        auditService: this.auditService,
-        tx,
-      });
-
-      if (replacement) {
-        await reconcileSalesOrderItems(tx, {
-          salesOrderId: id,
           tenantId,
-          items: replacement.items,
-          releaseLines: (inner, reductions) =>
-            this.salesPicks.releaseForReductions(inner, reductions, pickScope),
+          siteId: persistedSiteId,
+          authorizedSiteIds,
+          expectedUpdatedAt: updateDto.expectedUpdatedAt,
         });
-        await writeSalesOrderTotalFromLines(tx, { id, tenantId });
-      }
+        assertDeliveredOrderUnchanged(current, updateDto);
+        assertSalesOrderContentEditable(current, updateDto);
+        assertSalesOrderNumberEditable(current, orderNumber);
+        // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
+        const resyncStock = statusChanging || replacement !== undefined;
+        if (resyncStock || isRetargeting) {
+          // All stock rows at once, with those of the articles the edit brings in.
+          await lockOrderForStock(
+            tx,
+            tenantId,
+            id,
+            replacement?.items.flatMap((item) => item.catalog_item_id ?? []),
+          );
+        }
+        if (resyncStock) {
+          await releaseOrderReservations(tx, tenantId, id);
+        }
 
-      const siteIdAfterWrite = isRetargeting
-        ? assertPersistedSiteId(
-            updateDto.siteId,
-            'Sales order target site is required',
-          )
-        : persistedSiteId;
-      const refreshed = await tx.salesOrder.findFirst({
-        where: { id, tenant_id: tenantId, site_id: siteIdAfterWrite },
-        include: {
-          items: {
-            include: { catalog_item: LINE_COST_SELECT },
-            orderBy: [...DOCUMENT_LINE_ORDER],
-          },
-        },
-      });
+        if (isRetargeting) {
+          // Picks sit on the old site's pick location, so they go back to their bins first.
+          await this.salesPicks.releaseForOrder(tx, id, pickScope);
+        }
 
-      if (!refreshed) {
-        throw new NotFoundException('Sales order not found');
-      }
-
-      if (resyncStock) {
-        await syncOrderReservations(tx, {
+        await persistSalesOrderUpdate(tx, {
+          id,
           tenantId,
-          siteId: siteIdAfterWrite,
-          orderId: id,
-        });
-      }
-
-      if (statusChanging) {
-        await assertSalesOrderCreditAcknowledged({
-          tx,
-          tenantId,
-          salesOrderId: id,
+          currentStatus: order.status,
           nextStatus,
-          reason: updateDto.creditLimitReason,
-          actorUserId,
-          auditService: this.auditService,
+          fieldData,
+          currentSiteId: persistedSiteId,
+          isRetargeting,
+          touchesContent: touchesSalesOrderContent(current, updateDto),
         });
-      }
+        await recordBlockOverride(tx, id);
+        await recordPayerException({
+          orderId: id,
+          auditService: this.auditService,
+          tx,
+        });
 
-      return {
-        ...sortItemsByRequest(
-          { ...refreshed, items: toFlaggedLines(refreshed.items) },
-          replacement?.items,
-        ),
-        price_changed: repriced?.priceChanged ?? false,
-      };
-    });
+        if (replacement) {
+          await reconcileSalesOrderItems(tx, {
+            salesOrderId: id,
+            tenantId,
+            items: replacement.items,
+            releaseLines: (inner, reductions) =>
+              this.salesPicks.releaseForReductions(
+                inner,
+                reductions,
+                pickScope,
+              ),
+          });
+          await writeSalesOrderTotalFromLines(tx, { id, tenantId });
+        } else if (
+          // AUT-4908: the new site's country decides deposit and rates.
+          isRetargeting &&
+          (await syncSalesCoreLines(tx, { tenantId, orderId: id }))
+        ) {
+          await writeSalesOrderTotalFromLines(tx, { id, tenantId });
+        }
+
+        const siteIdAfterWrite = isRetargeting
+          ? assertPersistedSiteId(
+              updateDto.siteId,
+              'Sales order target site is required',
+            )
+          : persistedSiteId;
+        const refreshed = await tx.salesOrder.findFirst({
+          where: { id, tenant_id: tenantId, site_id: siteIdAfterWrite },
+          include: {
+            items: {
+              include: { catalog_item: LINE_COST_SELECT },
+              orderBy: [...DOCUMENT_LINE_ORDER],
+            },
+          },
+        });
+
+        if (!refreshed) {
+          throw new NotFoundException('Sales order not found');
+        }
+
+        if (resyncStock) {
+          await syncOrderReservations(tx, {
+            tenantId,
+            siteId: siteIdAfterWrite,
+            orderId: id,
+          });
+        }
+
+        if (statusChanging) {
+          await assertSalesOrderCreditAcknowledged({
+            tx,
+            tenantId,
+            salesOrderId: id,
+            nextStatus,
+            reason: updateDto.creditLimitReason,
+            actorUserId,
+            auditService: this.auditService,
+          });
+        }
+
+        return {
+          ...sortItemsByRequest(
+            { ...refreshed, items: toFlaggedLines(refreshed.items) },
+            replacement?.items,
+          ),
+          price_changed: repriced?.priceChanged ?? false,
+        };
+      })
+      .then(async (saved) => ({
+        ...saved,
+        ...(await this.coreLineCountry(
+          tenantId,
+          saved.site_id,
+          Boolean(saved.items?.some((item) => 'starter_battery' in item)),
+        )),
+      }));
   }
 
   /** Only an override of the credit limit is logged with its actor (AUT-4520). */
