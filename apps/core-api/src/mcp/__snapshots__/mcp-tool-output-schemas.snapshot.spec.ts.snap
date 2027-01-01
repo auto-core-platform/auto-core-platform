@@ -6485,6 +6485,29 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         ]
       },
+      "service_advisor_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "service_advisor_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "service_advisor_active": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
       "bay_id": {
         "anyOf": [
           {
@@ -8664,6 +8687,29 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "service_advisor_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "service_advisor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "service_advisor_active": {
+              "type": [
+                "boolean",
+                "null"
               ]
             },
             "bay_id": {
@@ -17401,6 +17447,29 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           }
         ]
       },
+      "service_advisor_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "service_advisor_name": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "service_advisor_active": {
+        "type": [
+          "boolean",
+          "null"
+        ]
+      },
       "bay_id": {
         "anyOf": [
           {
@@ -20737,6 +20806,29 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 {
                   "type": "null"
                 }
+              ]
+            },
+            "service_advisor_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "service_advisor_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "service_advisor_active": {
+              "type": [
+                "boolean",
+                "null"
               ]
             },
             "bay_id": {

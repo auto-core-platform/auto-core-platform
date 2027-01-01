@@ -466,6 +466,10 @@ type MockWorkshopOrder = {
   scheduled_start_at?: string | null;
   mechanic_id?: string | null;
   mechanic_name?: string | null;
+  /** AUT-4906: who looks after the customer. */
+  service_advisor_id?: string | null;
+  service_advisor_name?: string | null;
+  service_advisor_active?: boolean | null;
   customer: MockCustomer;
   vehicle: MockVehicle;
   tasks: MockWorkshopTask[];

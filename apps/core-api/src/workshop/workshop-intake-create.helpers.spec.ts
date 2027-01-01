@@ -11,6 +11,7 @@ import {
   resolveCreateSiteId,
   validateCreateOrderInput,
 } from './workshop-intake-create.helpers.js';
+import { resolveCreateAdvisors } from './workshop-service-advisor.js';
 import {
   LIVE_ORDER_STATUSES,
   ORDER_WITH_RELATIONS,
@@ -56,6 +57,7 @@ function buildServices(role = 'ADMIN') {
         findFirst: jest.fn().mockResolvedValue(COMPLETE_CUSTOMER),
       },
       workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
+      employee: { findFirst: jest.fn().mockResolvedValue(null) },
       vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(),
     },
@@ -198,7 +200,54 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
       executeCreateWorkshopOrder(services, plainDto, jest.fn()),
     ).rejects.toThrow(ConflictException);
     expect(services.prisma.workshopOrder.findFirst).not.toHaveBeenCalled();
-    expect(services.tenantContext.getAuthenticatedUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('service adviser of a created order (AUT-4906)', () => {
+  /** The employee the caller is linked to; the lookup asks for a service adviser with `role`. */
+  function signedInAs(employeeRole: string) {
+    const services = buildServices();
+    services.tenantContext.getAuthenticatedUser.mockReturnValue({
+      role: 'ADMIN',
+      userId: 'u-1',
+      email: 'eva@example.com',
+    });
+    services.prisma.employee = {
+      findFirst: jest.fn(({ where }: { where: { role?: string } }) =>
+        Promise.resolve(
+          where.role === undefined || where.role === employeeRole
+            ? { id: 'emp-1' }
+            : null,
+        ),
+      ),
+    };
+    return services;
+  }
+
+  it.each([
+    ['a receiving service adviser', 'SERVICE_ADVISOR', false, 'emp-1'],
+    ['a receiving mechanic', 'MECHANIC', false, null],
+    ['an appointment', 'SERVICE_ADVISOR', true, null],
+  ])(
+    '%s: the creator is stored, a taken-over appointment gets %s/%s -> %s',
+    async (_case, employeeRole, isScheduled, receivingAdvisorId) => {
+      await expect(
+        resolveCreateAdvisors(
+          signedInAs(employeeRole),
+          'tenant-1',
+          isScheduled,
+        ),
+      ).resolves.toEqual({ serviceAdvisorId: 'emp-1', receivingAdvisorId });
+    },
+  );
+
+  it('stores nobody for a user without an employee', async () => {
+    const services = signedInAs('MECHANIC');
+    services.prisma.employee.findFirst.mockResolvedValue(null);
+
+    await expect(
+      resolveCreateAdvisors(services, 'tenant-1', false),
+    ).resolves.toEqual({ serviceAdvisorId: null, receivingAdvisorId: null });
   });
 });
 

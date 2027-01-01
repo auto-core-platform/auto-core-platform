@@ -14,6 +14,12 @@ const VEHICLE_A_ID = '00000000-0000-4000-8000-000000000021';
 const VEHICLE_B_ID = '00000000-0000-4000-8000-000000000022';
 
 describe('workshopOrderListFilterContext', () => {
+  it('differs for another service adviser (AUT-4906)', () => {
+    expect(
+      workshopOrderListFilterContext({ serviceAdvisorIds: 'none' }),
+    ).not.toEqual(workshopOrderListFilterContext({}));
+  });
+
   // Regression: cursor filter hash omitting vehicleId allows paging across vehicles (AUT-1127).
   it('rejects page 2 with 400 when cursor was issued for a different vehicleId', async () => {
     const sort = resolveWorkshopOrderCursorSort('createdAt', 'desc');

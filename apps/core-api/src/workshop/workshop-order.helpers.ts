@@ -160,6 +160,7 @@ export type WorkshopOrderWithRelations = WorkshopOrderWithTasks & {
   } | null;
   invoices?: WorkshopOrderInvoiceSummary[];
   stagingLocation?: { code: string | null } | null;
+  service_advisor?: { name: string; is_active: boolean } | null;
   loaner_bookings?: Prisma.LoanerBookingGetPayload<{
     include: {
       loaner_vehicle: {
@@ -423,6 +424,23 @@ function vehicleFields(vehicle: WorkshopOrderWithRelations['vehicle']) {
   };
 }
 
+/**
+ * AUT-4906: name and flag only when the relation was loaded; an order without an adviser answers null for both.
+ * The written return type keeps the inferred order type below the size limit of TypeScript (TS7056).
+ */
+function serviceAdvisorFields(
+  advisor: WorkshopOrderWithRelations['service_advisor'],
+): {
+  service_advisor_name?: string | null;
+  service_advisor_active?: boolean | null;
+} {
+  if (advisor === undefined) return {};
+  return {
+    service_advisor_name: advisor?.name ?? null,
+    service_advisor_active: advisor?.is_active ?? null,
+  };
+}
+
 export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
   const {
     loaner_bookings,
@@ -433,6 +451,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     cancel_snapshot,
     mileage_before_intake,
     stagingLocation,
+    service_advisor,
     ...rest
   } = order;
   void mileage_before_intake;
@@ -447,6 +466,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     ),
     // AUT-4106: the job tote is named where staged parts are shown (order detail).
     ...(stagingLocation ? { stagingToteCode: stagingLocation.code } : {}),
+    ...serviceAdvisorFields(service_advisor),
     intakeUndoOffered: Boolean(intake_snapshot),
     cancelReopenOffered: Boolean(cancel_snapshot),
     ...orderTaxRateFields(site),

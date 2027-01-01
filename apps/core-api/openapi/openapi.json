@@ -19472,6 +19472,15 @@
             }
           },
           {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids, `none` or `me`. Narrows the unassigned orders and fills serviceAdvisorOrderIds; bookings stay complete.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "to",
             "required": true,
             "in": "query",
@@ -20223,6 +20232,15 @@
             }
           },
           {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortDirection",
             "required": false,
             "in": "query",
@@ -20484,6 +20502,15 @@
             "required": false,
             "in": "query",
             "description": "Same search as the workshop order list",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "serviceAdvisorIds",
+            "required": false,
+            "in": "query",
+            "description": "AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user.",
             "schema": {
               "type": "string"
             }
@@ -20877,7 +20904,7 @@
             }
           }
         },
-        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, problem and handover",
+        "summary": "Who created the order and changed status, appointment, pickup time, mechanic, service advisor, problem and handover",
         "tags": [
           "Workshop"
         ]
@@ -21316,6 +21343,38 @@
           }
         },
         "summary": "Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049)",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/service-advisor/bulk": {
+      "post": {
+        "operationId": "WorkshopOrderServiceAdvisorController_assign",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkServiceAdvisorDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkServiceAdvisorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Give several workshop orders to another service advisor",
         "tags": [
           "Workshop"
         ]
@@ -86934,6 +86993,14 @@
           "unassignedTotal": {
             "type": "number",
             "description": "Number of all matching unassigned orders (not limited)."
+          },
+          "serviceAdvisorOrderIds": {
+            "description": "Orders of `bookings` that match serviceAdvisorIds (AUT-4906); absent without that filter.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -91439,6 +91506,20 @@
             "nullable": true,
             "description": "Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035)."
           },
+          "service_advisor_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "service_advisor_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Service advisor name (AUT-4906), null without one; absent when it was not loaded (create answer)."
+          },
+          "service_advisor_active": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "False once the service advisor has left; same presence as service_advisor_name."
+          },
           "pick_stage": {
             "type": "string",
             "enum": [
@@ -92229,6 +92310,7 @@
               "appointmentEnd",
               "pickupTime",
               "mechanic",
+              "serviceAdvisor",
               "reportedIssue",
               "handover"
             ]
@@ -92236,7 +92318,7 @@
           "before": {
             "type": "string",
             "nullable": true,
-            "description": "Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists."
+            "description": "Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists."
           },
           "after": {
             "type": "string",
@@ -92429,6 +92511,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "serviceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "AUT-4906: service advisor, an active employee; null clears."
+          },
           "scheduledStartAt": {
             "type": "string"
           },
@@ -92531,6 +92619,11 @@
           },
           "expectedPickupPromisedAt": {
             "type": "string",
+            "nullable": true
+          },
+          "expectedServiceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           }
         }
@@ -93213,6 +93306,95 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "BulkServiceAdvisorOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedServiceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Service advisor the caller saw; null when it saw none."
+          }
+        },
+        "required": [
+          "id",
+          "expectedServiceAdvisorId"
+        ]
+      },
+      "BulkServiceAdvisorDto": {
+        "type": "object",
+        "properties": {
+          "orders": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Orders of the active site, each id once",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkServiceAdvisorOrderDto"
+            }
+          },
+          "serviceAdvisorId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new service advisor, an active employee"
+          }
+        },
+        "required": [
+          "orders",
+          "serviceAdvisorId"
+        ]
+      },
+      "BulkServiceAdvisorFailureDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "null when the order is not at this site"
+          },
+          "code": {
+            "type": "string",
+            "description": "WORKSHOP_ORDER_NOT_FOUND, WORKSHOP_ORDER_FIELD_STALE, WORKSHOP_ORDER_ALREADY_INVOICED, WORKSHOP_ORDER_CANCELLED or WORKSHOP_STOCK_PREP_COMPLETED"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "code"
+        ]
+      },
+      "BulkServiceAdvisorResponseDto": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number",
+            "description": "Orders that already had this advisor"
+          },
+          "failed": {
+            "description": "Orders that were left as they are; the others are changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkServiceAdvisorFailureDto"
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "unchanged",
+          "failed"
         ]
       },
       "WorkshopDeductionAccountDto": {

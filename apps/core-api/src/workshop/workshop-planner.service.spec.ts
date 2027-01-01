@@ -338,6 +338,77 @@ describe('WorkshopPlannerService', () => {
     );
   });
 
+  describe('service adviser filter (AUT-4906)', () => {
+    const order = (id: string, advisorId: string | null) => ({
+      id,
+      order_number: id,
+      status: WorkshopOrderStatus.SCHEDULED,
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      mechanic: null,
+      service_advisor_id: advisorId,
+      scheduled_start_at: new Date('2026-10-26T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-10-26T09:00:00.000Z'),
+      customer: null,
+      vehicle: {
+        id: 'v-1',
+        make: 'Toyota',
+        model: 'Corolla',
+        year: 2020,
+        plate: 'W-1',
+      },
+    });
+    const load = (serviceAdvisorIds?: string) => {
+      mockPrisma.workshopOrder.findMany
+        .mockResolvedValueOnce([
+          order('wo-eva', 'e-1'),
+          order('wo-other', 'e-2'),
+          order('wo-nobody', null),
+        ])
+        .mockResolvedValueOnce([]);
+      return service.getPlanner({
+        from: '2026-10-26T00:00:00.000Z',
+        to: '2026-10-27T00:00:00.000Z',
+        serviceAdvisorIds,
+      });
+    };
+
+    it('keeps every booking, names the matching ones and narrows the unassigned orders', async () => {
+      const result = await load('e-1,none');
+
+      expect(result.bookings).toHaveLength(3);
+      expect(result.serviceAdvisorOrderIds).toEqual(['wo-eva', 'wo-nobody']);
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          bay_id: null,
+          AND: [
+            {
+              OR: [
+                { service_advisor_id: { in: ['e-1'] } },
+                { service_advisor_id: null },
+              ],
+            },
+          ],
+        }),
+      });
+    });
+
+    it('matches nothing for "me" without an employee', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
+
+      const result = await load('me');
+
+      expect(result.serviceAdvisorOrderIds).toEqual([]);
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({ AND: [{ id: { in: [] } }] }),
+      });
+    });
+
+    it('answers no list without the filter', async () => {
+      expect(await load()).not.toHaveProperty('serviceAdvisorOrderIds');
+    });
+  });
+
   it('AUT-4145: the day list gets every dated order without a bay, beyond the limit of 20', async () => {
     const orders = Array.from({ length: 25 }, (_, index) => ({
       id: `wo-${index}`,

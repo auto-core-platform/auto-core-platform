@@ -86,6 +86,8 @@ describe('public appointment executor', () => {
       }),
       { site_id: input.site_id },
       false,
+      // An online request starts without a service adviser (AUT-4906).
+      'none',
     );
   });
 

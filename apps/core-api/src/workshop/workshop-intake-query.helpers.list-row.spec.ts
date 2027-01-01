@@ -15,7 +15,9 @@ function listRow(mechanic: { name: string } | null) {
     customer: null,
     vehicle: null,
     tasks: [],
-  } as unknown as WorkshopOrderWithRelations & { mechanic: { name: string } | null };
+  } as unknown as WorkshopOrderWithRelations & {
+    mechanic: { name: string } | null;
+  };
 }
 
 describe('mapWorkshopOrderListRow mechanic', () => {
@@ -28,5 +30,28 @@ describe('mapWorkshopOrderListRow mechanic', () => {
 
   it('returns null when no mechanic is assigned', () => {
     expect(mapWorkshopOrderListRow(listRow(null)).mechanic_name).toBeNull();
+  });
+});
+
+describe('mapWorkshopOrderListRow service adviser (AUT-4906)', () => {
+  it.each([
+    [{ name: 'Eva Berger', is_active: false }, 'Eva Berger', false],
+    [null, null, null],
+  ])('answers %j as name and state', (relation, name, active) => {
+    const row = mapWorkshopOrderListRow({
+      ...listRow(null),
+      service_advisor: relation,
+    });
+    expect(row).toMatchObject({
+      service_advisor_name: name,
+      service_advisor_active: active,
+    });
+    expect(row).not.toHaveProperty('service_advisor');
+  });
+
+  it('leaves both keys out when the person was not loaded', () => {
+    const row = mapWorkshopOrderListRow(listRow(null));
+    expect(row).not.toHaveProperty('service_advisor_name');
+    expect(row).not.toHaveProperty('service_advisor_active');
   });
 });

@@ -22,9 +22,16 @@ const HISTORY_COLUMNS: Record<string, WorkshopOrderHistoryField> = {
   scheduled_end_at: 'appointmentEnd',
   pickup_promised_at: 'pickupTime',
   mechanic_id: 'mechanic',
+  service_advisor_id: 'serviceAdvisor',
   reported_issue: 'reportedIssue',
   vehicle_handed_over_at: 'handover',
 };
+
+/** Fields that hold an employee id; the history shows the name. */
+const EMPLOYEE_FIELDS: ReadonlySet<WorkshopOrderHistoryField> = new Set([
+  'mechanic',
+  'serviceAdvisor',
+]);
 
 const ROW_SELECT = {
   id: true,
@@ -109,13 +116,13 @@ async function loadHistoryRows(
   return [...updates, ...created];
 }
 
-async function mechanicNames(
+async function employeeNames(
   prisma: WorkshopIntakeServices['prisma'],
   tenantId: string,
   changes: RawChange[],
 ): Promise<Map<string, string>> {
   const ids = changes
-    .filter((change) => change.field === 'mechanic')
+    .filter((change) => EMPLOYEE_FIELDS.has(change.field))
     .flatMap((change) => [change.before, change.after])
     .filter((id): id is string => id !== null);
   if (ids.length === 0) return new Map();
@@ -152,21 +159,23 @@ export async function loadOrderHistory(
     ),
     ...creation.map((row) => ({ row, changes: [] as RawChange[] })),
   ];
-  const [actors, mechanics] = await Promise.all([
+  const [actors, employees] = await Promise.all([
     resolveAuditActors(
       prisma,
       tenantId,
       entries.map(({ row }) => row.actor_user_id),
     ),
-    mechanicNames(
+    employeeNames(
       prisma,
       tenantId,
       entries.flatMap(({ changes }) => changes),
     ),
   ]);
-  // An empty name is a deleted employee; null stays "no mechanic".
+  // An empty name is a deleted employee; null stays "nobody".
   const shown = (change: RawChange, value: string | null) =>
-    change.field === 'mechanic' && value ? (mechanics.get(value) ?? '') : value;
+    EMPLOYEE_FIELDS.has(change.field) && value
+      ? (employees.get(value) ?? '')
+      : value;
   return {
     data: entries.map(({ row, changes }) => ({
       id: row.id,

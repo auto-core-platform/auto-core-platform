@@ -6590,7 +6590,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Who created the order and changed status, appointment, pickup time, mechanic, problem and handover */
+        /** Who created the order and changed status, appointment, pickup time, mechanic, service advisor, problem and handover */
         get: operations["WorkshopController_history"];
         put?: never;
         post?: never;
@@ -6780,6 +6780,23 @@ export interface paths {
         put?: never;
         /** Reopen an invoiced order to bill new lines on an additional invoice (AUT-4049) */
         post: operations["WorkshopController_startSupplementaryBilling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/service-advisor/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give several workshop orders to another service advisor */
+        post: operations["WorkshopOrderServiceAdvisorController_assign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27998,6 +28015,8 @@ export interface components {
             unassignedOrders: components["schemas"]["PlannerUnassignedOrderDto"][];
             /** @description Number of all matching unassigned orders (not limited). */
             unassignedTotal: number;
+            /** @description Orders of `bookings` that match serviceAdvisorIds (AUT-4906); absent without that filter. */
+            serviceAdvisorOrderIds?: string[];
         };
         IntakeDayOrderDto: {
             orderId: string;
@@ -29442,6 +29461,11 @@ export interface components {
             mechanic_id?: string | null;
             /** @description Assigned mechanic name; set on list rows and the order detail (AUT-2049, AUT-2035). */
             mechanic_name?: string | null;
+            service_advisor_id?: string | null;
+            /** @description Service advisor name (AUT-4906), null without one; absent when it was not loaded (create answer). */
+            service_advisor_name?: string | null;
+            /** @description False once the service advisor has left; same presence as service_advisor_name. */
+            service_advisor_active?: boolean | null;
             /**
              * @description Pick list rows only (AUT-4079): planned ahead, or staged parts that must go back to stock.
              * @enum {string|null}
@@ -29643,8 +29667,8 @@ export interface components {
         };
         WorkshopOrderHistoryChangeDto: {
             /** @enum {string} */
-            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "reportedIssue" | "handover";
-            /** @description Status code, ISO time, mechanic name or text. Null: no value. Empty: a mechanic whose record no longer exists. */
+            field: "status" | "appointmentStart" | "appointmentEnd" | "pickupTime" | "mechanic" | "serviceAdvisor" | "reportedIssue" | "handover";
+            /** @description Status code, ISO time, employee name or text. Null: no value. Empty: an employee whose record no longer exists. */
             before: string | null;
             after: string | null;
         };
@@ -29723,6 +29747,11 @@ export interface components {
             bayId?: string;
             /** Format: uuid */
             mechanicId?: string | null;
+            /**
+             * Format: uuid
+             * @description AUT-4906: service advisor, an active employee; null clears.
+             */
+            serviceAdvisorId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
             /**
@@ -29771,6 +29800,8 @@ export interface components {
             expectedWorkshopNote?: string | null;
             expectedPriority?: components["schemas"]["WorkshopOrderPriority"] | null;
             expectedPickupPromisedAt?: string | null;
+            /** Format: uuid */
+            expectedServiceAdvisorId?: string | null;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */
@@ -29978,6 +30009,39 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "COMPLETED";
+        };
+        BulkServiceAdvisorOrderDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Service advisor the caller saw; null when it saw none.
+             */
+            expectedServiceAdvisorId: string | null;
+        };
+        BulkServiceAdvisorDto: {
+            /** @description Orders of the active site, each id once */
+            orders: components["schemas"]["BulkServiceAdvisorOrderDto"][];
+            /**
+             * Format: uuid
+             * @description The new service advisor, an active employee
+             */
+            serviceAdvisorId: string;
+        };
+        BulkServiceAdvisorFailureDto: {
+            /** Format: uuid */
+            orderId: string;
+            /** @description null when the order is not at this site */
+            orderNumber: string | null;
+            /** @description WORKSHOP_ORDER_NOT_FOUND, WORKSHOP_ORDER_FIELD_STALE, WORKSHOP_ORDER_ALREADY_INVOICED, WORKSHOP_ORDER_CANCELLED or WORKSHOP_STOCK_PREP_COMPLETED */
+            code: string;
+        };
+        BulkServiceAdvisorResponseDto: {
+            changed: number;
+            /** @description Orders that already had this advisor */
+            unchanged: number;
+            /** @description Orders that were left as they are; the others are changed */
+            failed: components["schemas"]["BulkServiceAdvisorFailureDto"][];
         };
         WorkshopDeductionAccountDto: {
             id: number;
@@ -56192,6 +56256,8 @@ export interface operations {
                 allDatedUnassigned?: "true";
                 bayId?: string;
                 from: string;
+                /** @description AUT-4906: comma-separated service advisor ids, `none` or `me`. Narrows the unassigned orders and fills serviceAdvisorOrderIds; bookings stay complete. */
+                serviceAdvisorIds?: string;
                 to: string;
             };
             header?: never;
@@ -56514,6 +56580,8 @@ export interface operations {
                 scheduledFrom?: string;
                 /** @description Free-text search: every word must match number, customer, vehicle, reported issue, task, mechanic or open part line */
                 search?: string;
+                /** @description AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user. */
+                serviceAdvisorIds?: string;
                 /** @description Sort direction */
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by; an unknown one answers 400 `LIST_SORT_UNSUPPORTED`. `scheduledStartAt`, `plate` and `mechanicId` list empty values last. */
@@ -56631,6 +56699,8 @@ export interface operations {
                 scheduledFrom?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user. */
+                serviceAdvisorIds?: string;
                 /** @description Comma-separated workshop order statuses (SCHEDULED, INTAKE, IN_PROGRESS, COMPLETED, INVOICED, CANCELLED). Explicit statuses always apply, also with customerId/vehicleId; without statuses those lists default to open statuses. */
                 statuses?: string;
                 /** @description Same vehicle restriction as the list (open workshop statuses unless statuses is set). */
@@ -57103,6 +57173,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopOrderServiceAdvisorController_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkServiceAdvisorDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkServiceAdvisorResponseDto"];
                 };
             };
         };

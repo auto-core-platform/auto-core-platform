@@ -21,6 +21,10 @@ vi.mock('@/api/client', async (importOriginal) => ({
   fetchWithAuth: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/api/employees', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/employees')>()),
+  useEmployees: () => ({ data: undefined }),
+}))
 
 let capturedOnDragEnd: ((event: { active: { id: string }; over: { id: string } | null }) => void) | null =
   null
@@ -248,6 +252,28 @@ describe('WorkshopPlannerPage', () => {
     expect(screen.queryByText(planner.page.noBaysTitle)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: deCommon.actions.retry }))
     expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('AUT-4906: WHEN the link names a service advisor filter THEN it is requested, counted and can be reset', () => {
+    vi.mocked(workshopApi.useWorkshopPlanner).mockReturnValue({
+      data: { ...mockPlanner, serviceAdvisorOrderIds: ['order-intake'] },
+      isLoading: false,
+    } as never)
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={['/workshop/planner?view=day&date=2026-08-21&advisor=none']}>
+          <WorkshopPlannerPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const requested = () => vi.mocked(workshopApi.useWorkshopPlanner).mock.lastCall?.[4]
+    expect(requested()).toBe('none')
+    expect(screen.getByTestId('planner-advisor-status')).toHaveTextContent('1 passender Termin')
+    expect(screen.getByTestId('planner-booking-order-scheduled')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deWorkshop.serviceAdvisor.planner.reset }))
+    expect(requested()).toBeUndefined()
+    expect(screen.queryByTestId('planner-advisor-status')).toBeNull()
   })
 
   it('persists day/week toggle in localStorage', () => {

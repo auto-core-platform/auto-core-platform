@@ -4,6 +4,7 @@ import {
   attachAppointmentTypeTaskIfRequested,
   attachPickerlTaskIfRequested,
   insertWorkshopOrder,
+  tryPromoteScheduledOrder,
 } from './workshop-intake-insert.helpers.js';
 import { ORDER_WITH_RELATIONS } from './workshop-intake-query.helpers.js';
 import { buildPlannerBookings } from './workshop-planner.bookings.js';
@@ -47,6 +48,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     const { data } = tx.workshopOrder.create.mock.calls[0][0];
@@ -70,6 +72,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     const { data } = tx.workshopOrder.create.mock.calls[0][0];
@@ -89,6 +92,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     const { data } = tx.workshopOrder.create.mock.calls[0][0];
@@ -113,6 +117,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     const { data } = tx.workshopOrder.create.mock.calls[0][0];
@@ -214,6 +219,7 @@ describe('insertWorkshopOrder', () => {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
         booked: null,
         orderNumber: 'WO-1',
+        serviceAdvisorId: null,
       }),
     ).rejects.toMatchObject({ response: { code } });
     expect(tx.workshopOrder.create).not.toHaveBeenCalled();
@@ -232,6 +238,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: { bayId: 'bay-1', mechanicId: 'm-1', start, end },
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     expect(tx.workshopOrder.create).toHaveBeenCalledWith({
@@ -257,6 +264,7 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.STOCK_PREP,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     expect(
@@ -275,11 +283,87 @@ describe('insertWorkshopOrder', () => {
       purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
       booked: null,
       orderNumber: 'WO-1',
+      serviceAdvisorId: null,
     });
 
     expect(tx.workshopOrder.create.mock.calls[0][0].data).toEqual(
       expect.objectContaining({ odometer: null, fuel_level: null }),
     );
+  });
+});
+
+describe('service adviser of an order (AUT-4906)', () => {
+  it.each(['emp-1', null])('stores %s on a new order', async (adviser) => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: baseDto,
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+      serviceAdvisorId: adviser,
+    });
+
+    expect(
+      tx.workshopOrder.create.mock.calls[0][0].data.service_advisor_id,
+    ).toBe(adviser);
+  });
+
+  async function takeOver(receivingAdvisorId: string | null) {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      vehicle: { findFirst: jest.fn().mockResolvedValue({ mileage: 100 }) },
+      workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        updateMany,
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'wo-1',
+            scheduled_start_at: new Date('2026-12-14T08:00:00Z'),
+          },
+        ]),
+        findFirst: jest.fn().mockResolvedValue({ id: 'wo-1' }),
+      },
+    } as any;
+    await tryPromoteScheduledOrder(
+      tx,
+      'tenant-1',
+      'site-1',
+      { vehicleId: 'v-1', scheduledOrderId: 'wo-1' },
+      { appendInTx: jest.fn() },
+      receivingAdvisorId,
+    );
+    return updateMany;
+  }
+
+  it('fills only an empty adviser of a taken-over appointment and marks it in the snapshot', async () => {
+    const updateMany = await takeOver('emp-1');
+
+    expect(updateMany).toHaveBeenCalledTimes(2);
+    expect(updateMany.mock.calls[0][0].data).not.toHaveProperty(
+      'service_advisor_id',
+    );
+    const snapshot = updateMany.mock.calls[0][0].data.intake_snapshot;
+    expect(snapshot).toEqual(expect.any(Object));
+    expect(updateMany.mock.calls[1][0]).toEqual({
+      where: {
+        id: 'wo-1',
+        tenant_id: 'tenant-1',
+        site_id: 'site-1',
+        service_advisor_id: null,
+      },
+      data: {
+        service_advisor_id: 'emp-1',
+        intake_snapshot: { ...snapshot, filledServiceAdvisorId: 'emp-1' },
+      },
+    });
+  });
+
+  it('leaves the adviser alone when the receiving person is none', async () => {
+    expect(await takeOver(null)).toHaveBeenCalledTimes(1);
   });
 });
 

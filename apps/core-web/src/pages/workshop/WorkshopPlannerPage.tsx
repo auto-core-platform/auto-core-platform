@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, useMemo, type ReactNode } from 'react'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
 import { Calendar, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -32,6 +32,9 @@ import { PlannerModeGrid } from '@/components/workshop/planner/PlannerModeGrid'
 import { PlannerDayListLink } from '@/components/workshop/planner/PlannerDayListLink'
 import { PlannerDateNav } from '@/components/workshop/planner/PlannerDateNav'
 import { PlannerViewToggle, type PlannerViewMode } from '@/components/workshop/planner/PlannerViewToggle'
+import { PlannerAdvisorSelect, PlannerAdvisorStatus } from '@/components/workshop/planner/PlannerAdvisorFilter'
+import { MY_ORDERS_ADVISOR_FILTER_VALUE } from '@/api/workshop-order-filters'
+import { countFocusedBookings, intersectFocus } from '@/features/workshop/planner/planner-advisor'
 import { PlannerRowModeToggle } from '@/components/workshop/planner/PlannerRowModeToggle'
 import type { PlannerRowMode } from '@/features/workshop/planner/planner-view-mode'
 import { PlannerCreateUrlOpener } from '@/components/workshop/planner/PlannerCreateUrlOpener'
@@ -40,6 +43,7 @@ import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
 import type { usePlannerRescheduleNotice } from './hooks/usePlannerRescheduleNotice'
 import { usePlannerAway } from './hooks/usePlannerAway'
+import { useServiceAdvisorOptions } from './use-service-advisor-options'
 import { PlannerMoveMechanicPrompt } from '@/components/workshop/planner/PlannerMoveMechanicPrompt'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
@@ -83,6 +87,9 @@ type WorkshopPlannerPageViewProps = {
   setViewMode: (mode: PlannerViewMode) => void
   rowMode: PlannerRowMode
   setRowMode: (mode: PlannerRowMode) => void
+  advisor: string | undefined
+  setAdvisor: (value: string | undefined) => void
+  advisorFocus: ReadonlySet<string> | null
   showDay: (date: string) => void
   anchorDate: string
   queryRange: { from: string; to: string }
@@ -129,6 +136,9 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     setViewMode,
     rowMode,
     setRowMode,
+    advisor,
+    setAdvisor,
+    advisorFocus,
     showDay,
     anchorDate,
     queryRange,
@@ -163,18 +173,17 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     setCreatePrefill(null)
     setCreateOpen(true)
   }, [setCreatePrefill, setCreateOpen])
-  const away = usePlannerAway(
-    bookings,
-    employeesAway,
-    visibleDatesFor(viewMode, anchorDate, weekDates),
-    plannerTimezone,
-  )
+  const visibleDates = visibleDatesFor(viewMode, anchorDate, weekDates)
+  const away = usePlannerAway(bookings, employeesAway, visibleDates, plannerTimezone)
+  const advisors = useServiceAdvisorOptions()
+  const awayFocus = away.focusedIds
+  const focusedOrderIds = useMemo(() => intersectFocus(advisorFocus, awayFocus), [advisorFocus, awayFocus])
   const search = usePlannerBookingSearch({ bookings, range: queryRange, anchorDate, timezone: plannerTimezone })
 
   return (
     <div className="space-y-6">
       <PageHeader
-        className="mb-0"
+        className="mb-3"
         title={t('planner.page.title')}
         description={subtitle}
         actions={
@@ -189,6 +198,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             />
             <PlannerViewToggle value={viewMode} onChange={setViewMode} />
             {viewMode === 'week' && <PlannerRowModeToggle value={rowMode} onChange={setRowMode} />}
+            <PlannerAdvisorSelect options={advisors.options} value={advisor} onChange={setAdvisor} />
             <PlannerDayListLink viewMode={viewMode} date={anchorDate} />
             <WorkOrderCreateButton
               openCreate={openCreate}
@@ -226,6 +236,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
             orders={unassignedOrders}
             total={unassignedTotal}
             timezone={plannerTimezone}
+            serviceAdvisor={advisor}
             onSchedule={(order) => {
               setCreatePrefill({
                 orderId: order.orderId,
@@ -235,6 +246,13 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
               setCreateOpen(true)
             }}
           />
+          {advisorFocus && focusedOrderIds ? (
+            <PlannerAdvisorStatus
+              count={countFocusedBookings(bookings, focusedOrderIds, visibleDates, plannerTimezone)}
+              missingLink={advisor === MY_ORDERS_ADVISOR_FILTER_VALUE && advisorFocus.size === 0}
+              onReset={() => setAdvisor(undefined)}
+            />
+          ) : null}
           <PlannerHighlightContext.Provider value={search.highlighted}>
             <PlannerMechanicContext.Provider
               value={{ bookings, employeesAway, mechanicDays, timezone: plannerTimezone }}
@@ -259,6 +277,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
                 createSheet={createSheet}
                 drag={drag}
                 away={away}
+                focusedOrderIds={focusedOrderIds}
               />
             </PlannerMechanicContext.Provider>
           </PlannerHighlightContext.Provider>
@@ -304,7 +323,7 @@ type WorkshopPlannerBoardProps = Pick<
   | 'dayHours'
   | 'createSheet'
   | 'drag'
-> & { away: ReturnType<typeof usePlannerAway> }
+> & { away: ReturnType<typeof usePlannerAway>; focusedOrderIds: ReadonlySet<string> | null }
 
 function PlannerBookingDragOverlay({
   drag,
@@ -382,13 +401,14 @@ function WorkshopPlannerBoard({
   createSheet,
   drag,
   away,
+  focusedOrderIds,
 }: WorkshopPlannerBoardProps) {
   return (
     <PlannerBoardProviders
       pendingMoves={pendingMoves}
       extendBooking={extendBooking}
       awayOrderIds={away.affectedDayKeys}
-      focusedOrderIds={away.focusedIds}
+      focusedOrderIds={focusedOrderIds}
     >
       <div className="space-y-6">
       <PlannerOnlineRequestBar

@@ -9580,6 +9580,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_NOT_INVOICED": {
       "public": true,
       "params": []
@@ -9635,6 +9639,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_REOPEN_UNAVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_ORDER_SERVICE_ADVISOR_INVALID": {
       "public": true,
       "params": []
     },

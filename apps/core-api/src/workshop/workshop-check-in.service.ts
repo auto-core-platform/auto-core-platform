@@ -59,6 +59,7 @@ import {
   signatureRequiredException,
 } from './workshop-check-in-signature.helpers.js';
 import { freezeCheckInDraft } from './workshop-check-in-complete-write.js';
+import { receivingAdvisorId } from './workshop-service-advisor.js';
 import {
   assertCompletedAbsenceMatches,
   requireCheckInRecorderName,
@@ -551,12 +552,21 @@ export class WorkshopCheckInService {
     scope: { tenantId: string; siteId: string; orderId: string },
     evidence: Omit<
       Parameters<typeof freezeCheckInDraft<WorkshopCheckInResponseDto>>[1],
-      keyof typeof scope
+      keyof typeof scope | 'receivingAdvisorId'
     >,
   ): Promise<WorkshopCheckInResponseDto> {
+    const advisorId = await receivingAdvisorId(
+      this.prisma,
+      this.tenantContext.getAuthenticatedUser(),
+      scope.tenantId,
+    );
     const { response, completedNow } = await this.prisma.$transaction(
       async (tx) => {
-        const result = await freezeCheckInDraft(tx, { ...scope, ...evidence });
+        const result = await freezeCheckInDraft(tx, {
+          ...scope,
+          ...evidence,
+          receivingAdvisorId: advisorId,
+        });
         if ('replayed' in result) {
           return { response: result.replayed, completedNow: false };
         }

@@ -74,6 +74,12 @@ export const useCreateWorkshopOrder = () => {
   })
 }
 
+/** AUT-4906: lists and counts filtered by the service advisor; the infinite list only offers "Liste aktualisieren". */
+function refreshAdvisorLists(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
+  void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCappedCounts() })
+}
+
 /** Someone else changed the appointment: show the current one at once (AUT-4121). */
 function refreshAfterScheduleConflict(queryClient: QueryClient, error: unknown) {
   if (getErrorCode(error) !== 'WORKSHOP_SCHEDULE_CHANGED') return
@@ -114,6 +120,9 @@ export const useUpdateWorkshopOrder = () => {
       expectedPickupPromisedAt?: string | null
       bayId?: string
       mechanicId?: string | null
+      /** AUT-4906: null removes the service advisor; the expected one is what the user saw (409 when it changed). */
+      serviceAdvisorId?: string | null
+      expectedServiceAdvisorId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
       /** AUT-4030: corrects customer or vehicle; refused once signed, sent or invoiced. */
@@ -173,8 +182,9 @@ export const useUpdateWorkshopOrder = () => {
       const json = await response.json()
       return normalizeOrder(json)
       }),
-    onSuccess: (order) => {
+    onSuccess: (order, { serviceAdvisorId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      if (serviceAdvisorId !== undefined) refreshAdvisorLists(queryClient)
       // The user may be back on the board before the save answers.
       void queryClient.invalidateQueries({ queryKey: workshopKeys.boardActive() })
       queryClient.invalidateQueries({ queryKey: vehicleKeys.pickerlDueAll() })
@@ -193,6 +203,33 @@ export const useUpdateWorkshopOrder = () => {
     onError: (error, { id }) => {
       void queryClient.invalidateQueries({ queryKey: workshopKeys.order(id) })
       return refreshAfterScheduleConflict(queryClient, error)
+    },
+  })
+}
+
+type BulkServiceAdvisorInput = components['schemas']['BulkServiceAdvisorDto']
+export type BulkServiceAdvisorResult = components['schemas']['BulkServiceAdvisorResponseDto']
+
+/** AUT-4906: hands the selected orders over to one service advisor. Refused orders come back in `failed`, the others are changed. */
+export function useBulkServiceAdvisor() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['workshop', 'order', 'bulk-service-advisor'],
+    mutationFn: async (input: BulkServiceAdvisorInput): Promise<BulkServiceAdvisorResult> => {
+      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/service-advisor/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      if (!response.ok) throw await parseErrorResponse(response, 'Failed to change the service advisor')
+      return response.json()
+    },
+    // Also after an error: a lost answer may have changed orders.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.details() })
+      void queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })
+      refreshAdvisorLists(queryClient)
     },
   })
 }

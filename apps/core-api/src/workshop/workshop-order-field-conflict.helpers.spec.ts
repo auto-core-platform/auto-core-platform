@@ -25,6 +25,20 @@ describe('expectedFieldsWhere', () => {
     });
   });
 
+  it('compares the service adviser and refuses a closed order only when the person changes (AUT-4906)', () => {
+    expect(
+      expectedFieldsWhere({
+        serviceAdvisorId: 'emp-2',
+        expectedServiceAdvisorId: null,
+      }),
+    ).toEqual({
+      AND: [
+        { service_advisor_id: null },
+        { status: { notIn: ['INVOICED', 'CANCELLED'] } },
+      ],
+    });
+  });
+
   it('matches NULL and empty text alike and compares only the sent fields', () => {
     expect(
       expectedFieldsWhere({

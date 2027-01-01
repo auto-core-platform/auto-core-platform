@@ -233,6 +233,75 @@ describe('executeUpdateOrder', () => {
     expect(services.scheduleService.rescheduleOrder).not.toHaveBeenCalled();
   });
 
+  describe('service adviser (AUT-4906)', () => {
+    const withAdvisor = { ...persistedOrder, service_advisor_id: 'emp-1' };
+    const build = (active: number) => {
+      const built = buildServices(withAdvisor);
+      const count = jest.fn().mockResolvedValue(active);
+      built.services.prisma.employee = { count };
+      return { ...built, count };
+    };
+
+    it('stores another active employee, and only on an open order', async () => {
+      const { services, prisma, count } = build(1);
+
+      await executeUpdateOrder(services, 'wo-1', {
+        serviceAdvisorId: 'emp-2',
+        expectedServiceAdvisorId: 'emp-1',
+      });
+
+      expect(count).toHaveBeenCalledWith({
+        where: { id: 'emp-2', tenant_id: 'tenant-1', is_active: true },
+      });
+      const write = prisma.workshopOrder.updateMany.mock.calls[0][0];
+      expect(write.data.service_advisor_id).toBe('emp-2');
+      expect(write.where.AND).toEqual([
+        { service_advisor_id: 'emp-1' },
+        { status: { notIn: ['INVOICED', 'CANCELLED'] } },
+      ]);
+    });
+
+    it('clears the adviser without a lookup', async () => {
+      const { services, prisma, count } = build(0);
+
+      await executeUpdateOrder(services, 'wo-1', { serviceAdvisorId: null });
+
+      expect(count).not.toHaveBeenCalled();
+      expect(
+        prisma.workshopOrder.updateMany.mock.calls[0][0].data
+          .service_advisor_id,
+      ).toBeNull();
+    });
+
+    it('refuses somebody who is no active employee and writes nothing', async () => {
+      const { services, prisma } = build(0);
+
+      await expect(
+        executeUpdateOrder(services, 'wo-1', { serviceAdvisorId: 'emp-2' }),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { code: 'WORKSHOP_ORDER_SERVICE_ADVISOR_INVALID' },
+      });
+      expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('saves an order whose adviser left the company when the person stays the same', async () => {
+      const { services, prisma, count } = build(0);
+
+      await executeUpdateOrder(services, 'wo-1', {
+        notes: 'x',
+        serviceAdvisorId: 'emp-1',
+        expectedServiceAdvisorId: null,
+      });
+
+      expect(count).not.toHaveBeenCalled();
+      expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        data: { reported_issue: undefined, notes: 'x' },
+      });
+    });
+  });
+
   it('sets and clears the order priority without touching the schedule (AUT-1938)', async () => {
     const { services, prisma } = buildServices(persistedOrder);
 

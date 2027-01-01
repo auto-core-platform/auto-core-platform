@@ -919,6 +919,7 @@
       "bill_to_customer_id": "Bill-to customer",
       "staging_location_id": "Staging location",
       "mechanic_id": "Mechanic",
+      "service_advisor_id": "Service advisor",
       "bay_id": "Bay",
       "online_booking_request_id": "Online booking request",
       "odometer": "Odometer",

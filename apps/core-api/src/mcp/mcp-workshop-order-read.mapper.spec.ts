@@ -5,9 +5,26 @@ import {
   nextIsoDate,
   siteLocalInclusiveDateRange,
   toMcpEstimateSummary,
+  toMcpWorkshopOrderListRow,
 } from './mcp-workshop-order-read.mapper.js';
 
 describe('mcp-workshop-order-read.mapper', () => {
+  it('names the service adviser of a listed order (AUT-4906)', () => {
+    const row = toMcpWorkshopOrderListRow(
+      {
+        invoices: [],
+        loaner_bookings: [],
+        online_booking_request: null,
+        service_advisor: { name: 'Eva Berger', is_active: true },
+      } as never,
+      null,
+    );
+    expect(row).toMatchObject({
+      service_advisor_name: 'Eva Berger',
+      service_advisor_active: true,
+    });
+  });
+
   it('builds an exclusive UTC end from inclusive site-local dates', () => {
     const range = siteLocalInclusiveDateRange(
       '2026-10-16',

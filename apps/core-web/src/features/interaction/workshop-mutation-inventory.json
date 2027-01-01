@@ -49,6 +49,12 @@
       "serverConfirmedReason": "Workshop order creation assigns authoritative document numbering and lifecycle state; no deduplication contract on the client."
     },
     {
+      "operationId": "workshop.order.update",
+      "owningHook": "useBulkServiceAdvisor",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server compares the service advisor of every order with what the user saw and answers per order which ones stay unchanged."
+    },
+    {
       "operationId": "workshop.order.notes.update",
       "owningHook": "useUpdateWorkshopOrderNotes",
       "classification": "optimistic"

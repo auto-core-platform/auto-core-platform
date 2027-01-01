@@ -78,7 +78,7 @@ let server: ReturnType<typeof createServer>
 let client: QueryClient
 
 const itemsOf = (index: number) => server.tasks[index].lineItems.map(({ itemNo, qty }) => `${qty} ${itemNo}`)
-const toggle = (title: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+const toggle = (title: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}\\b`) }))
 const field = () => screen.getByRole('combobox', { name: copy.searchPlaceholder })
 const scan = (number: string) => {
   fireEvent.change(field(), { target: { value: number } })
@@ -238,7 +238,7 @@ describe('scans on the order page (AUT-4056)', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deErrors.codes.HTTP_404))
     await waitFor(() => expect(screen.queryByRole('button', { name: /^Bremsen/ })).toBeNull())
-    expect(screen.getByRole('button', { name: /^Service/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Service\b/ })).toBeInTheDocument()
   })
 
   it('waits with the finish for a scan and leads to it when it needs the user', async () => {

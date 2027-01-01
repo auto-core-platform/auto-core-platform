@@ -22,6 +22,7 @@ import {
 import { validateStockPrepVehicle } from './workshop-intake-vehicle.helpers.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
+import { resolveCreateAdvisors } from './workshop-service-advisor.js';
 import {
   assertCanCreatePickerlOrder,
   pickerlOrderMatch,
@@ -350,6 +351,7 @@ export async function executeCreateWorkshopOrder(
   }
 
   await assertNoPickerlOrderAtOtherSite(services, tenantId, siteId, dto);
+  const advisors = await resolveCreateAdvisors(services, tenantId, isScheduled);
 
   // A take-over keeps the payer of the appointment unless the request names one.
   let tookOver = false;
@@ -370,6 +372,7 @@ export async function executeCreateWorkshopOrder(
         domainEventStore: services.domainEventStore,
         traceId,
         billToCustomerId: payer.billToCustomerId,
+        ...advisors,
         afterPromoteScheduledOrder: async (client, orderId) => {
           tookOver = true;
           await positionPlan?.fulfillDeferredReservationsOnIntake(

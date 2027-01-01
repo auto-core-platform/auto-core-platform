@@ -13,6 +13,8 @@ type PlannerUnassignedBarProps = {
   /** All matching orders; `orders` holds only the first rows. */
   total: number
   timezone: string
+  /** AUT-4906: the service advisor filter the rows were narrowed by; the order list opens with the same one. */
+  serviceAdvisor?: string
   onSchedule: (order: PlannerUnassignedOrder) => void
 }
 
@@ -23,7 +25,7 @@ function vehicleLabel(order: PlannerUnassignedOrder): string {
 }
 
 /** Active orders without a bay (AUT-2072): they have no grid row, so they are listed here and planned onto a bay. */
-export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: PlannerUnassignedBarProps) {
+export function PlannerUnassignedBar({ orders, total, timezone, serviceAdvisor, onSchedule }: PlannerUnassignedBarProps) {
   const { t } = useTranslation('workshop')
   if (orders.length === 0) return null
 
@@ -75,7 +77,7 @@ export function PlannerUnassignedBar({ orders, total, timezone, onSchedule }: Pl
       </ul>
       {total > orders.length && (
         <Link
-          to="/workshop/orders"
+          to={serviceAdvisor ? `/workshop/orders?filter_serviceAdvisorId=${encodeURIComponent(serviceAdvisor)}` : '/workshop/orders'}
           data-testid="planner-unassigned-show-all"
           className="mt-1 inline-flex min-h-11 items-center text-primary hover:underline md:min-h-0"
         >

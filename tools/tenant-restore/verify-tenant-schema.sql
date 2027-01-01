@@ -1434,6 +1434,7 @@ VALUES
   ('workshop_orders', 'customers', 'tenant_id,approver_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'customers', 'tenant_id,bill_to_customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'employees', 'mechanic_id', 'id', 'SET NULL', 'CASCADE'),
+  ('workshop_orders', 'employees', 'tenant_id,service_advisor_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'storage_locations', 'staging_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),

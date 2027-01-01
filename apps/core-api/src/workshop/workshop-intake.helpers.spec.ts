@@ -749,6 +749,7 @@ describe('workshop-intake.helpers', () => {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
         booked: null,
         orderNumber: 'WO-1',
+        serviceAdvisorId: null,
       });
 
       expect(tx.workshopOrder.create).toHaveBeenCalledWith(
@@ -793,6 +794,7 @@ describe('workshop-intake.helpers', () => {
       const domainEventStore = { appendInTx: jest.fn() };
       const result = await executeCreateOrder({
         tx,
+        serviceAdvisorId: null,
         tenantId: 'tenant-1',
         siteId: 'site-1',
         dto: { vehicleId: 'v-1', customerId: 'c-1' },
@@ -833,6 +835,7 @@ describe('workshop-intake.helpers', () => {
         const domainEventStore = { appendInTx: jest.fn() };
         const result = executeCreateOrder({
           tx,
+          serviceAdvisorId: null,
           tenantId: 'tenant-1',
           siteId: 'site-1',
           dto: {
@@ -915,6 +918,7 @@ describe('workshop-intake.helpers', () => {
 
       const result = await executeCreateOrder({
         tx,
+        serviceAdvisorId: null,
         tenantId: 'tenant-1',
         siteId: 'site-1',
         dto: { vehicleId: 'v-1', customerId: 'c-1' },
@@ -944,6 +948,7 @@ describe('workshop-intake.helpers', () => {
 
       const error = await executeCreateOrder({
         tx,
+        serviceAdvisorId: null,
         tenantId: 'tenant-1',
         siteId: 'site-1',
         dto: { vehicleId: 'v-1' },

@@ -11,6 +11,10 @@ import type {
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
+import {
+  parsePersonFilter,
+  resolveOwnPersonFilter,
+} from '../employee/responsible-employee.js';
 import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
@@ -69,6 +73,7 @@ import {
   findMultiDaySlots,
   longestWorkdayMinutes,
 } from './workshop-planner.multi-day-slots.js';
+import { buildPersonWhere } from './workshop-order-list-sort.js';
 import { MAX_SCHEDULE_DAYS } from './workshop-schedule-instant.js';
 import {
   findWorkshopSlots,
@@ -104,6 +109,25 @@ function plannerTasks(tenantId: string) {
         select: { quantity: true, is_fixed_price: true, standard_aw: true },
       },
     },
+  };
+}
+
+/** The shown orders that match the "Serviceberater" filter; absent without a filter. */
+function advisorOrderIds(
+  filter: string | undefined,
+  orders: Array<{ id: string; service_advisor_id: string | null }>,
+  bookings: PlannerGridResponseDto['bookings'],
+): Pick<PlannerGridResponseDto, 'serviceAdvisorOrderIds'> {
+  if (!filter) return {};
+  const { ids, none } = parsePersonFilter(filter);
+  const shown = new Set(bookings.map((booking) => booking.orderId));
+  return {
+    serviceAdvisorOrderIds: orders
+      .filter(({ service_advisor_id: advisorId }) =>
+        advisorId ? ids.includes(advisorId) : none,
+      )
+      .map((order) => order.id)
+      .filter((id) => shown.has(id)),
   };
 }
 
@@ -153,10 +177,22 @@ export class WorkshopPlannerService {
       allDated: query.allDatedUnassigned === 'true',
       limit: PLANNER_UNASSIGNED_LIMIT,
     });
+    const advisorFilter =
+      query.serviceAdvisorIds &&
+      (await resolveOwnPersonFilter(
+        this.prisma,
+        this.tenantContext.getAuthenticatedUser(),
+        tenantId,
+        query.serviceAdvisorIds,
+      ));
     const unassignedWhere = {
       tenant_id: tenantId,
       site_id: siteId,
       ...unassigned.filter,
+      // `AND`: the filter above brings its own `OR`.
+      ...(advisorFilter && {
+        AND: [buildPersonWhere('service_advisor_id', advisorFilter)],
+      }),
     };
     const [
       activeBays,
@@ -263,7 +299,7 @@ export class WorkshopPlannerService {
       timezone,
     );
 
-    return buildPlannerGrid({
+    const grid = buildPlannerGrid({
       mechanicDays,
       settings,
       range,
@@ -279,6 +315,10 @@ export class WorkshopPlannerService {
       appointmentTypes,
       now,
     });
+    return {
+      ...grid,
+      ...advisorOrderIds(advisorFilter, orders, grid.bookings),
+    };
   }
 
   /** AUT-4142: appointments of the active site matching the planner search, in and outside the shown range. */

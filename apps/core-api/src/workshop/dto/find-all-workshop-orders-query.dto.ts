@@ -13,7 +13,10 @@ import {
   ESTIMATE_STATES_PATTERN,
   WORKSHOP_ORDER_ESTIMATE_STATES,
 } from '../workshop-order-estimate-state.js';
-import { MECHANIC_IDS_PATTERN } from '../workshop-order-list-sort.js';
+import {
+  EMPLOYEE_IDS_PATTERN,
+  PERSON_IDS_PATTERN,
+} from '../../employee/responsible-employee.js';
 import { MAX_WORKSHOP_ORDER_SEARCH_LENGTH } from '../workshop-order-list-search.helpers.js';
 
 const WORKSHOP_ORDER_STATUSES_PATTERN =
@@ -78,8 +81,16 @@ export class WorkshopOrderStatusScheduleFilterDto {
       'AUT-4025: comma-separated mechanic ids of the order; `none` stands for orders without a mechanic.',
   })
   @IsOptional()
-  @Matches(MECHANIC_IDS_PATTERN)
+  @Matches(EMPLOYEE_IDS_PATTERN)
   mechanicIds?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4906: comma-separated service advisor ids of the order; `none` stands for orders without one, `me` for the signed-in user.',
+  })
+  @IsOptional()
+  @Matches(PERSON_IDS_PATTERN)
+  serviceAdvisorIds?: string;
 
   @ApiPropertyOptional({
     enum: ['true'],

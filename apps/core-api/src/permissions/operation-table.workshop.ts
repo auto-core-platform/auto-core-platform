@@ -190,6 +190,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site', 'business_state'],
   ),
+  'WorkshopOrderServiceAdvisorController.assign': op(
+    'workshop.order.update',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site', 'business_state'],
+  ),
   'WorkshopPayerApprovalController.record': op(
     'workshop.order.update',
     BACK_OFFICE,

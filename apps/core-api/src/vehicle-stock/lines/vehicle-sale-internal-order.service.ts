@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
+import { resolveActiveEmployeeIdForAuthUser } from '../../employee/resolve-active-employee-for-auth-user.js';
 import { AtpService } from '../../inventory/atp.service.js';
 import { convertGrossUnitPriceToNet } from '../../invoices/invoice-snapshot-v2.js';
 import {
@@ -64,6 +65,11 @@ export class VehicleSaleInternalOrderService {
   async create(saleId: string, dto: CreateVehicleSaleInternalOrderDto) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteIds = await this.siteContext.listAuthorizedSiteIds();
+    const serviceAdvisorId = await resolveActiveEmployeeIdForAuthUser(
+      this.prisma,
+      this.tenantContext.getAuthenticatedUser(),
+      tenantId,
+    );
     await this.prisma.$transaction(async (tx) => {
       // The sale row lock: a second click finds the lines already on the order.
       const draft = await lockSaleDraft(tx, tenantId, siteIds, saleId);
@@ -74,14 +80,17 @@ export class VehicleSaleInternalOrderService {
           message: 'No accessory or fitting position is waiting for the order.',
         });
       }
-      const orderId = await this.openOrderId(draft);
+      const orderId = await this.openOrderId(draft, serviceAdvisorId);
       await this.addTask(draft, orderId, dto.task_title, lines);
     });
     return this.sales.findOne(saleId);
   }
 
   /** The car's open internal order, or a new one; the new one puts the car into preparation. */
-  private async openOrderId(draft: LockedDraft): Promise<string> {
+  private async openOrderId(
+    draft: LockedDraft,
+    serviceAdvisorId: string | null,
+  ): Promise<string> {
     const { tx, tenantId, siteId, vehicle } = draft;
     const open = await tx.workshopOrder.findFirst({
       where: openStockPrepWhere({ tenantId, siteId, vehicleId: vehicle.id }),
@@ -102,6 +111,7 @@ export class VehicleSaleInternalOrderService {
       },
       booked: null,
       orderNumber: await generateNextWorkshopOrderNumber(tx, tenantId),
+      serviceAdvisorId,
     });
     return order.id;
   }

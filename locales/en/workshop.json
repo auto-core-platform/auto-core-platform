@@ -16,6 +16,7 @@
       "appointmentEnd": "Appointment end set to {{value}}",
       "pickupTime": "Pickup set to {{value}}",
       "mechanic": "Mechanic: {{value}}",
+      "serviceAdvisor": "Service advisor: {{value}}",
       "reportedIssue": "Problem: “{{value}}”",
       "handover": "Vehicle handed over"
     },
@@ -25,6 +26,7 @@
       "appointmentEnd": "Appointment end removed",
       "pickupTime": "Pickup time removed",
       "mechanic": "Mechanic removed",
+      "serviceAdvisor": "Service advisor removed",
       "reportedIssue": "Problem removed",
       "handover": "Handover taken back"
     }
@@ -6272,5 +6274,50 @@
     "running": "running",
     "apply": "Apply",
     "applyFor": "Apply clocked time: {{task}}"
+  },
+  "serviceAdvisor": {
+    "label": "Service advisor",
+    "action": "Change service advisor",
+    "none": "No service advisor",
+    "inactive": "{{name}} (inactive)",
+    "saved": "Service advisor changed",
+    "saveFailed": "Service advisor not changed.",
+    "mine": "Mine",
+    "without": "No advisor",
+    "filterMark": "Service advisor: {{value}}",
+    "emptyMine": "No orders with you as service advisor. Your user must be linked to an employee for this.",
+    "bulk": {
+      "heading": "Selected orders",
+      "action": "Change service advisor",
+      "title": "Change service advisor",
+      "limit": "Change service advisor: at most {{max}} orders.",
+      "selected_one": "{{count}} order selected",
+      "selected_other": "{{count}} orders selected",
+      "person": "New service advisor",
+      "choose": "Choose an employee",
+      "submit": "Hand over",
+      "close": "Close",
+      "success_one": "{{count}} order handed over",
+      "success_other": "{{count}} orders handed over",
+      "refused_one": "{{count}} order stays unchanged:",
+      "refused_other": "{{count}} orders stay unchanged:",
+      "failedGroup": "{{orders}}: {{reason}}",
+      "stale": "Changed meanwhile. Please hand over again with the new state.",
+      "ordersMore": "{{orders}} and {{rest}} more",
+      "reasons": {
+        "personMissing": "Choose an employee.",
+        "loading": "Loading employees.",
+        "loadFailed": "Employees not loaded. Please reopen.",
+        "nobody": "There is no active employee."
+      }
+    },
+    "planner": {
+      "all": "All service advisors",
+      "matches_one": "{{count}} matching appointment",
+      "matches_other": "{{count}} matching appointments",
+      "noMatch": "No appointments for this selection",
+      "mineHint": "Your user must be linked to an employee for this.",
+      "reset": "Reset filter"
+    }
   }
 }

@@ -31,6 +31,15 @@ describe('PlannerUnassignedBar', () => {
     expect(screen.getByTestId('planner-unassigned-show-all')).toHaveAttribute('href', '/workshop/orders')
   })
 
+  it('AUT-4906: WHEN a service advisor is chosen THEN the show-all link keeps that filter', () => {
+    render(
+      <MemoryRouter>
+        <PlannerUnassignedBar orders={[order]} total={45} timezone="Europe/Vienna" serviceAdvisor="me" onSchedule={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('planner-unassigned-show-all')).toHaveAttribute('href', '/workshop/orders?filter_serviceAdvisorId=me')
+  })
+
   it('WHEN every order is listed THEN there is no show-all link', () => {
     renderBar([order])
     expect(screen.queryByTestId('planner-unassigned-show-all')).toBeNull()

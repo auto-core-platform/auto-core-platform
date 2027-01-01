@@ -49,6 +49,7 @@ import { lockAllTasksOfOrder } from './workshop-order-tasks-lock.js';
 import { advanceVehicleMileage } from './workshop-odometer.helpers.js';
 import { planNewOrderBringTime } from './workshop-bring-plan.js';
 import { captureIntakeSnapshot } from './workshop-intake-snapshot.js';
+import { fillEmptyServiceAdvisor } from './workshop-service-advisor.js';
 import { randomUUID } from 'node:crypto';
 
 export interface ExecuteCreateOrderParams {
@@ -64,6 +65,10 @@ export interface ExecuteCreateOrderParams {
   domainEventStore: DomainEventStoreService;
   traceId?: string;
   billToCustomerId?: string | null;
+  /** AUT-4906: adviser of a new order; a taken-over appointment keeps its own. */
+  serviceAdvisorId: string | null;
+  /** AUT-4906: the adviser who receives the car; fills a taken-over appointment without one. */
+  receivingAdvisorId?: string | null;
   afterPromoteScheduledOrder?: (
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -85,6 +90,7 @@ export interface InsertWorkshopOrderParams {
     | null;
   orderNumber: string;
   billToCustomerId?: string | null;
+  serviceAdvisorId: string | null;
   bringColumns?: Awaited<ReturnType<typeof planNewOrderBringTime>>;
 }
 
@@ -173,6 +179,7 @@ export async function tryPromoteScheduledOrder(
   siteId: string,
   dto: CreateWorkshopOrderDto,
   domainEventStore: DomainEventStoreService,
+  receivingAdvisorId?: string | null,
 ): Promise<WorkshopOrderWithRelations | null> {
   const target = await resolveScheduledOrderTarget(tx, tenantId, siteId, dto);
   if (!target) {
@@ -231,6 +238,21 @@ export async function tryPromoteScheduledOrder(
     }
     return null;
   }
+
+  await fillEmptyServiceAdvisor(
+    tx,
+    { tenantId, siteId, orderId: target.id },
+    receivingAdvisorId,
+    // Marks the automatic person, so taking the intake back removes only that one.
+    snapshot
+      ? {
+          intake_snapshot: {
+            ...(snapshot as Prisma.InputJsonObject),
+            filledServiceAdvisorId: receivingAdvisorId,
+          },
+        }
+      : {},
+  );
 
   await appendWorkshopOrderStatusChangedDomainEvent(tx, domainEventStore, {
     tenantId,
@@ -401,6 +423,7 @@ export async function insertWorkshopOrder(
       ...(params.billToCustomerId
         ? { bill_to_customer_id: params.billToCustomerId }
         : {}),
+      service_advisor_id: params.serviceAdvisorId,
       vehicle_id: dto.vehicleId,
       ...defaultBearerData(dto),
       odometer: dto.odometer ?? null,
@@ -523,6 +546,8 @@ export async function executeCreateOrder(
     domainEventStore,
     traceId,
     billToCustomerId,
+    serviceAdvisorId,
+    receivingAdvisorId,
     afterPromoteScheduledOrder,
   } = params;
 
@@ -544,6 +569,7 @@ export async function executeCreateOrder(
       siteId,
       dto,
       domainEventStore,
+      receivingAdvisorId,
     );
     if (promoted) {
       await advanceVehicleMileage(tx, tenantId, dto.vehicleId, dto.odometer);
@@ -600,6 +626,7 @@ export async function executeCreateOrder(
     booked,
     orderNumber,
     billToCustomerId,
+    serviceAdvisorId,
     bringColumns,
   });
   if (!isScheduled) {

@@ -8,6 +8,7 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
   statuses: 'statuses',
   estimate_state: 'estimateStates',
   mechanicId: 'mechanicIds',
+  serviceAdvisorId: 'serviceAdvisorIds',
   scheduled_from: 'scheduledFrom',
   scheduled_before: 'scheduledBefore',
   workshop_day: 'workshopDay',
@@ -21,6 +22,18 @@ export const WORKSHOP_ORDER_EXACT_FILTER_MAP = {
 
 /** `filter_mechanicId` value for orders without a mechanic (AUT-4025). */
 export const NO_MECHANIC_FILTER_VALUE = 'none'
+
+/** AUT-4906: values of the service advisor filter (list and planner) next to an employee id. */
+export const MY_ORDERS_ADVISOR_FILTER_VALUE = 'me'
+export const NO_ADVISOR_FILTER_VALUE = 'none'
+
+/** Nothing but "my orders" narrows this view: then a missing employee link may be why it is empty. */
+export function isOnlyMyOrdersFilter(queryParams: DataTableQueryParams): boolean {
+  const { search, filters } = allViewWorkshopOrderQuery(queryParams)
+  return (
+    !search?.trim() && filters.length === 1 && filters[0].field === 'serviceAdvisorId' && filters[0].value === MY_ORDERS_ADVISOR_FILTER_VALUE
+  )
+}
 
 /**
  * The query with `today` / `tomorrow` in the schedule and pickup filters replaced by the instant of that Vienna

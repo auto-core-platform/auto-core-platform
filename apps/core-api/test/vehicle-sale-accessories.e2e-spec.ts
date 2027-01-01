@@ -3,6 +3,7 @@ import { useVehicleStockSuite, vin } from './helpers/vehicle-stock-suite.js';
 import { saleRequests } from './helpers/vehicle-sale-requests.js';
 import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { createRoleBearer } from './helpers/role-session.js';
+import { seedTestEmployee } from './tenant-test-utils.js';
 
 /** AUT-4551: accessories from the parts store on a vehicle sale, fitted through one internal order. */
 describe('Vehicle sale accessories and internal order (e2e)', () => {
@@ -13,6 +14,8 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
   let siteId = '';
   let binId = '';
   let toteId = '';
+  /** The employee of the suite's owner. */
+  let ownerEmployeeId = '';
 
   beforeAll(async () => {
     const { basePrisma, prisma, tenantId } = suite;
@@ -20,6 +23,14 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
       where: { firebaseUid: `e2e-user-${tenantId}` },
     });
     siteId = owner.active_site_id as string;
+    ownerEmployeeId = (
+      await seedTestEmployee(prisma, {
+        tenantId,
+        name: 'Eva Berger',
+        role: 'SERVICE_ADVISOR',
+        userId: owner.id,
+      })
+    ).id;
     binId = (
       await prisma.storageLocation.create({
         data: {
@@ -226,10 +237,12 @@ describe('Vehicle sale accessories and internal order (e2e)', () => {
       'PART',
       'LABOR',
     ]);
-    const orders = await suite.prisma.workshopOrder.count({
+    const orders = await suite.prisma.workshopOrder.findMany({
       where: { tenant_id: suite.tenantId, vehicle_id: vehicleId },
+      select: { service_advisor_id: true },
     });
-    expect(orders).toBe(1);
+    // AUT-4906: who creates the order is its service adviser.
+    expect(orders).toEqual([{ service_advisor_id: ownerEmployeeId }]);
   });
 
   it('adds later positions to the open order and refuses a second run with nothing to add', async () => {
