@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   sites: [] as { id: string; name: string }[],
   employees: [] as unknown[],
   create: vi.fn(),
+  schedule: {} as { data?: unknown; error?: { status: number } },
 }))
 
 vi.mock('@/api/employees', () => {
@@ -45,8 +46,9 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 vi.mock('@/api/tenant-members', () => ({ useTenantMembers: () => ({ data: { data: [] } }) }))
 vi.mock('@/api/hr', () => ({
   usePatchLeaveBalance: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useEmployeeWorkSchedule: () => ({ data: undefined }),
+  useEmployeeWorkSchedule: () => state.schedule,
 }))
+vi.mock('@/components/hr/WorkScheduleEditor', () => ({ WorkScheduleEditor: () => null }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/search', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/search')>()),
@@ -96,6 +98,7 @@ beforeEach(() => {
   state.sites = [GRAZ, WIEN]
   state.employees = [employee('e1', 'Gustav Grazer', GRAZ), employee('e2', 'Wilma Wiener', WIEN), employee('e3', 'Olga Ohne', null)]
   state.create = vi.fn().mockResolvedValue(employee('e4', 'Neu', GRAZ))
+  state.schedule = {}
 })
 
 afterEach(cleanup)
@@ -133,6 +136,17 @@ describe('EmployeeTable home site (AUT-3063)', () => {
     expect(screen.queryByText('Standort')).not.toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Standort' })).not.toBeInTheDocument()
     expect(await createNamed('Neu')).not.toHaveProperty('siteId')
+  })
+
+  it.each([
+    [404, true],
+    [500, false],
+  ])('treats a schedule answer %i as staff of another site: %s (AUT-4932)', async (status, otherSite) => {
+    state.schedule = { error: { status } }
+    renderTable({ url: '/hr/employees?employee=e1' })
+
+    expect(await screen.findByTestId('employee-detail-sheet')).toBeInTheDocument()
+    expect(screen.queryAllByTestId('employee-other-site')).toHaveLength(otherSite ? 1 : 0)
   })
 
   it('gives the colleague view no Standort column or filter', () => {

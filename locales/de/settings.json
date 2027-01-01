@@ -4350,7 +4350,7 @@
     "createFailed": "Kasse konnte nicht angelegt werden",
     "loadFailed": "Kassen konnten nicht geladen werden",
     "empty": "Noch keine Kasse.",
-    "noSites": "Noch kein Standort.",
+    "noSites": "Keinem Standort zugeordnet.",
     "serial": "Seriennummer",
     "blockedCountry": "Für dieses Land gibt es noch keine ACP-Kasse.",
     "blockedMode": "Betriebsart des Rechtsträgers ist nicht „ACP mit TSE“.",

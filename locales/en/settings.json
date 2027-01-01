@@ -4350,7 +4350,7 @@
     "createFailed": "Could not create the register",
     "loadFailed": "Could not load the registers",
     "empty": "No register yet.",
-    "noSites": "No site yet.",
+    "noSites": "Not assigned to any site.",
     "serial": "Serial number",
     "blockedCountry": "There is no ACP cash register for this country yet.",
     "blockedMode": "The legal entity's fiscal mode is not “ACP with TSE”.",
