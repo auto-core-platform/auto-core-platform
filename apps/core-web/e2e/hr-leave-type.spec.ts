@@ -3,18 +3,13 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { json, leaveBooking, mockBookablePreview, mockEmptyPlanner, mockHrLeave, openTeamLeave, OTHER_ID, trackErrors, type HrLeaveMockState } from './fixtures/hr-leave'
 
 /** AUT-1433: a booking has a type; only Urlaub reduces leave, the calendar shows the type, others see sick leave only as "Abwesend". */
-
-// tap() instead of click(): the confirmation slides in over the spot of the booking button, and a toast that meets a resting
-// mouse pointer stays open until the pointer moves.
-test.use({ hasTouch: true })
-
 const bookedCell = (page: Page, state: HrLeaveMockState) => page.getByTestId(`leave-cell-${OTHER_ID}-${state.from}`)
 
 async function showBookedWeek(page: Page, state: HrLeaveMockState) {
   await expect(page.getByTestId('team-leave-week-range')).toBeVisible()
   const previousWeek = page.getByRole('button', { name: 'Vorherige Woche' })
   while ((await previousWeek.count()) > 0 && (await previousWeek.isEnabled()) && !(await bookedCell(page, state).count())) {
-    await previousWeek.tap()
+    await previousWeek.click()
   }
 }
 
@@ -49,7 +44,7 @@ for (const width of [1280, 375]) {
     const { state, posted } = await setup(page, width, 'SICK')
     await openTeamLeave(page, state)
 
-    await page.getByRole('button', { name: '+ Urlaub' }).first().tap()
+    await page.getByRole('button', { name: '+ Urlaub' }).first().click()
     const dialog = page.getByRole('dialog')
     await dialog.getByLabel('Mitarbeiter').selectOption(OTHER_ID)
     await dialog.getByRole('textbox', { name: 'Beginn', exact: true }).fill('2027-01-11')
@@ -61,7 +56,7 @@ for (const width of [1280, 375]) {
     expect((await dialog.getByLabel('Art').boundingBox())!.height).toBeGreaterThanOrEqual(40)
     await testInfo.attach(`hr-leave-type-sick-form-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
-    await dialog.getByRole('button', { name: 'Buchen', exact: true }).tap()
+    await dialog.getByRole('button', { name: 'Buchen', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     expect(posted).toEqual([expect.objectContaining({ employeeId: OTHER_ID, leaveType: 'SICK', startOn: '2027-01-11' })])
 
@@ -90,7 +85,7 @@ test('AUT-1433: WHEN a role without HR rights opens a sick booking THEN the cale
   await expect(page.getByText('Krankenstand')).toHaveCount(0)
   await testInfo.attach('hr-leave-type-absent-calendar-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
-  await bookedCell(page, state).tap()
+  await bookedCell(page, state).click()
   const detail = page.getByTestId('leave-booking-details')
   await expect(detail.getByTestId('leave-booking-type')).toHaveText('Abwesend')
   await expect(detail.getByText('Verrechnet (Tage)')).toHaveCount(0)
