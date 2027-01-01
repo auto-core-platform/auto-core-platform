@@ -125,12 +125,9 @@ Use the functions in `src/prisma/locks/advisory-lock.ts` on the caller's open tr
 
 `lockAttendanceOfEvent` in `src/hr/hr-attendance-lock.ts` resolves the employee and locks it in one tenant-filtered statement. Keep its key identical to `lockEmployeeAttendance`. Cron jobs use separate session locks on a dedicated connection.
 
-## Approved exception: warranty claim row locks (AUT-4234)
+## Approved exception: warranty claim task lock (AUT-4234)
 
-Both are `SELECT ... FOR UPDATE` statements on the caller's open transaction that return ids only and write nothing.
-
-- `lockClaimRow` in `src/warranty-claim/warranty-claim.store.ts` (moved from `warranty-claim.service.ts`) locks one row of `warranty_claims`. The claim id, tenant id and order id are bound parameters.
-- `lockOrderTasks` in `src/warranty-claim/warranty-claim-decision.service.ts` locks the `workshop_tasks` of one order in id order, the same first lock that invoice creation and issue take, so no invoice is issued between the "nothing billed" check and the write. Tenant id and order id are bound parameters; the order was resolved through the active site before.
+`lockOrderTasks` in `src/warranty-claim/warranty-claim-decision.service.ts` is a `SELECT ... FOR UPDATE` on the caller's open transaction that returns ids only and writes nothing. It locks the `workshop_tasks` of one order in id order, the same first lock that invoice creation and issue take, so no invoice is issued between the "nothing billed" check and the write. Tenant id and order id are bound parameters; the order was resolved through the active site before.
 
 ## CI Pipeline
 

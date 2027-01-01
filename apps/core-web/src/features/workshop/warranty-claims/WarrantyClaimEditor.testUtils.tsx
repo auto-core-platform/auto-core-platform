@@ -13,6 +13,8 @@ import { claimFixture, jsonResponse } from "./claim-fixtures.testUtils";
 
 export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
 
+// The files of AUT-4232 have their own tests (ClaimDocuments.test.tsx).
+vi.mock("./ClaimDocuments", () => ({ ClaimDocuments: () => null }));
 const brandQuery = vi.hoisted(() => ({ current: { data: undefined as unknown } }));
 
 /** Makes the claim's brand ask for these values, until the test ends. */

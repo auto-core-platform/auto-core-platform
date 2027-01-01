@@ -56,6 +56,7 @@ import { ClaimInvoices } from "./ClaimInvoices";
 import { ClaimAftercareDialogs } from "./ClaimAftercareDialogs";
 import { ClaimRefileLinks } from "./ClaimRefileLinks";
 import { useClaimAftercare } from "./use-claim-aftercare";
+import { ClaimDocuments } from "./ClaimDocuments";
 import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
 import { dropFieldAmountsFor, usePromisedAmountSync } from "./use-promised-amount-sync";
 import { CloseWarrantyClaimDialog } from "./CloseWarrantyClaimDialog";
@@ -534,6 +535,8 @@ export function WarrantyClaimEditor({
           </div>
         </div>
       </div>
+
+      <ClaimDocuments orderId={orderId} orderNumber={orderNumber} claim={claim} access={access} />
 
       <ClaimInvoices invoices={claim.invoices} />
 

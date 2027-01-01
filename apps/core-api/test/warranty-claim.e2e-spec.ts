@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import {
   INestApplication,
@@ -1706,6 +1709,106 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(old.status).toBe('REJECTED');
       expect(old.closed_at).toBeNull();
       expect(await auditEntries(claimId)).toHaveLength(auditBefore);
+    });
+
+    describe('with files at the claim', () => {
+      const STORAGE_ENV = [
+        'STORAGE_DRIVER',
+        'STORAGE_LOCAL_ROOT',
+        'VEHICLE_MEDIA_BUCKET',
+      ] as const;
+      const previousEnv = STORAGE_ENV.map(
+        (key) => [key, process.env[key]] as const,
+      );
+      const REPORT = Buffer.from('%PDF-1.4 diagnostic report');
+      let storageRoot: string;
+
+      beforeAll(async () => {
+        storageRoot = await mkdtemp(path.join(os.tmpdir(), 'aut-4234-'));
+        process.env.STORAGE_DRIVER = 'local';
+        process.env.STORAGE_LOCAL_ROOT = storageRoot;
+        process.env.VEHICLE_MEDIA_BUCKET = 'e2e-vehicle-media';
+      });
+
+      afterAll(async () => {
+        for (const [key, value] of previousEnv) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+        await rm(storageRoot, { recursive: true, force: true });
+      });
+
+      const documentsPath = (orderId: string, claimId: string) =>
+        `${claimsPath(orderId, claimId)}/documents`;
+
+      async function uploadReport(orderId: string, claimId: string) {
+        await request(app.getHttpServer())
+          .post(documentsPath(orderId, claimId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .attach('file', REPORT, 'befund.pdf')
+          .expect(201);
+      }
+
+      async function documents(orderId: string, claimId: string) {
+        const response = await request(app.getHttpServer())
+          .get(documentsPath(orderId, claimId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        return response.body.data as Array<{ id: string; fileName: string }>;
+      }
+
+      const storedFiles = async () =>
+        (
+          await readdir(storageRoot, { recursive: true, withFileTypes: true })
+        ).filter((entry) => entry.isFile() && entry.name.includes('.pdf'))
+          .length;
+
+      it('gives the copy its own files, which outlive deleting the copy', async () => {
+        const fixture = await seedOrder();
+        const claimId = await decidedClaim(fixture);
+        await uploadReport(fixture.orderId, claimId);
+        const [original] = await documents(fixture.orderId, claimId);
+
+        const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+          .id as string;
+
+        const copied = await documents(fixture.orderId, copyId);
+        expect(copied).toEqual([
+          expect.objectContaining({ fileName: 'befund.pdf', removable: true }),
+        ]);
+        expect(copied[0].id).not.toBe(original.id);
+        await request(app.getHttpServer())
+          .delete(claimsPath(fixture.orderId, copyId))
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(204);
+        await request(app.getHttpServer())
+          .get(
+            `${documentsPath(fixture.orderId, claimId)}/${original.id}/content`,
+          )
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+      });
+
+      it('removes the copied files again when the copy cannot be created', async () => {
+        const fixture = await seedOrder();
+        const claimId = await decidedClaim(fixture);
+        await uploadReport(fixture.orderId, claimId);
+        await prisma.warrantyClaim.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            workshop_order_id: fixture.orderId,
+            type: 'KULANZ',
+            status: 'CLOSED',
+            refiled_from_claim_id: claimId,
+          },
+        });
+        const before = await storedFiles();
+
+        const response = await refile(fixture.orderId, claimId);
+
+        expect(response.status).toBeGreaterThanOrEqual(400);
+        expect(await storedFiles()).toBe(before);
+      });
     });
 
     it('creates one copy when a claim is filed again twice at the same time', async () => {

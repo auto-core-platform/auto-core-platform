@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -6,7 +6,9 @@ import {
   WarrantyClaimType,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
 import { BILLING_INVOICE_STATUS } from '../workshop/workshop-billed-line.guard.js';
 import {
   toWarrantyClaimResponse,
@@ -21,7 +23,15 @@ import {
 import {
   WarrantyClaimStore,
   toClaimAuditState,
+  type WarrantyClaimDb,
 } from './warranty-claim.store.js';
+import {
+  attachStagedClaimFiles,
+  stageClaimFileCopies,
+  type StagedClaimFiles,
+} from './warranty-claim-document.copy.js';
+import { removeStoredClaimFiles } from './warranty-claim.db.js';
+import { lockClaimRow } from './warranty-claim.service.js';
 
 type Claim = { tenantId: string; orderId: string; claimId: string };
 
@@ -31,9 +41,12 @@ type Claim = { tenantId: string; orderId: string; claimId: string };
  */
 @Injectable()
 export class WarrantyClaimDecisionService {
+  private readonly logger = new Logger(WarrantyClaimDecisionService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly store: WarrantyClaimStore,
+    private readonly documentStorage: VehicleDocumentStorage,
   ) {}
 
   /** Closes the rejected claim and creates its draft copy; both happen or neither does. */
@@ -43,19 +56,46 @@ export class WarrantyClaimDecisionService {
     type: WarrantyClaimType,
   ): Promise<WarrantyClaimResponse> {
     const { tenantId, siteId } = await this.store.resolveScope();
-    await this.store.findOrderInSite(tenantId, siteId, orderId);
+    const order = await this.store.findOrderInSite(tenantId, siteId, orderId);
     const ids = { tenantId, orderId, claimId };
+    // Refused here before any file is copied, and again under the lock.
+    assertRejected(await this.load(this.prisma, ids));
+    const copyId = randomUUID();
+    const files = await stageClaimFileCopies(
+      this.prisma,
+      this.documentStorage,
+      this.logger,
+      {
+        tenantId,
+        vehicleId: order.vehicle_id,
+        claimId,
+        copyClaimId: copyId,
+      },
+    );
+    try {
+      return await this.closeAndCopy(ids, copyId, type, files);
+    } catch (error) {
+      await removeStoredClaimFiles(
+        this.documentStorage,
+        files.rows,
+        this.logger,
+      );
+      throw error;
+    }
+  }
 
+  private closeAndCopy(
+    ids: Claim,
+    copyId: string,
+    type: WarrantyClaimType,
+    files: StagedClaimFiles,
+  ): Promise<WarrantyClaimResponse> {
+    const { tenantId, orderId, claimId } = ids;
     return this.prisma.$transaction(async (tx) => {
       // Locked first, so a second re-file of the same claim waits and then finds it closed.
-      await this.store.lockClaimRow(tx, tenantId, orderId, claimId);
+      await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.load(tx, ids);
-      if (current.status !== WarrantyClaimStatus.REJECTED) {
-        throw new ConflictException({
-          code: WARRANTY_CLAIM_ERROR_CODES.INVALID_TRANSITION,
-          message: 'Only a rejected warranty claim can be filed again.',
-        });
-      }
+      assertRejected(current);
       const actorUserId = await this.store.findAuditActorId(tx, tenantId);
 
       // Closed before the copy: a line belongs to one open claim at a time.
@@ -65,7 +105,8 @@ export class WarrantyClaimDecisionService {
       });
       await this.auditUpdate(tx, ids, actorUserId, current);
 
-      const copyId = await this.copyAsDraft(tx, ids, current, type);
+      await this.copyAsDraft(tx, ids, current, { id: copyId, type });
+      await attachStagedClaimFiles(tx, ids, files);
       const copy = await this.load(tx, { ...ids, claimId: copyId });
       await this.store.audit(tx, {
         entityId: copyId,
@@ -89,7 +130,7 @@ export class WarrantyClaimDecisionService {
     return this.prisma.$transaction(async (tx) => {
       // Tasks first, as invoicing does, so no invoice is issued between the check and the write.
       await this.lockOrderTasks(tx, tenantId, orderId);
-      await this.store.lockClaimRow(tx, tenantId, orderId, claimId);
+      await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.load(tx, ids);
       if (
         current.status !== WarrantyClaimStatus.APPROVED &&
@@ -119,7 +160,7 @@ export class WarrantyClaimDecisionService {
   }
 
   private load(
-    tx: Prisma.TransactionClient,
+    tx: WarrantyClaimDb,
     { tenantId, orderId, claimId }: Claim,
   ): Promise<WarrantyClaimRow> {
     return this.store.loadClaimRow(tx, tenantId, orderId, claimId);
@@ -176,10 +217,11 @@ export class WarrantyClaimDecisionService {
     tx: Prisma.TransactionClient,
     { tenantId, orderId, claimId }: Claim,
     source: WarrantyClaimRow,
-    type: WarrantyClaimType,
-  ): Promise<string> {
-    const copy = await tx.warrantyClaim.create({
+    { id, type }: { id: string; type: WarrantyClaimType },
+  ): Promise<void> {
+    await tx.warrantyClaim.create({
       data: {
+        id,
         tenant_id: tenantId,
         workshop_order_id: orderId,
         type,
@@ -193,12 +235,11 @@ export class WarrantyClaimDecisionService {
         approval_request_id: source.approval_request_id,
         refiled_from_claim_id: claimId,
       },
-      select: { id: true },
     });
     await tx.warrantyClaimLine.createMany({
       data: source.lines.map((line) => ({
         tenant_id: tenantId,
-        warranty_claim_id: copy.id,
+        warranty_claim_id: id,
         workshop_task_line_item_id: line.workshop_task_line_item_id,
         line_type: line.line_type,
         item_no: line.item_no,
@@ -208,7 +249,6 @@ export class WarrantyClaimDecisionService {
         net_amount: line.net_amount,
       })),
     });
-    return copy.id;
   }
 
   /** The decision stays once one of the claim's lines is billed, or the order was closed without an invoice. */
@@ -277,5 +317,14 @@ export class WarrantyClaimDecisionService {
       ORDER BY id
       FOR UPDATE
     `;
+  }
+}
+
+function assertRejected(claim: { status: WarrantyClaimStatus }): void {
+  if (claim.status !== WarrantyClaimStatus.REJECTED) {
+    throw new ConflictException({
+      code: WARRANTY_CLAIM_ERROR_CODES.INVALID_TRANSITION,
+      message: 'Only a rejected warranty claim can be filed again.',
+    });
   }
 }

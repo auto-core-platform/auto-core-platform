@@ -21,6 +21,7 @@ import { createTaskPayerAction } from '../task-payer-actions'
 import { createTaskLaborCorrectAction } from '../task-labor-correct-actions'
 import { createWarrantyApprovalActions } from '../warranty-approval-actions'
 import { createWarrantyClaimActions } from '../warranty-claim-actions'
+import { createClaimDocumentActions, createClaimDocumentRowActions } from '../warranty-claim-document-actions'
 import { createWorkOrderDetailActions } from '../work-order-detail-actions'
 import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
@@ -67,6 +68,8 @@ export const registeredWorkshopActions = () => [
   createTaskLaborCorrectAction([], { action: 'Correct task time', entry: () => '' }),
   ...createWarrantyApprovalActions(tWorkshop),
   ...createWarrantyClaimActions(tWorkshop),
+  ...createClaimDocumentActions(tWorkshop, { open: true, hasFiles: true }),
+  ...createClaimDocumentRowActions(tWorkshop),
   createWorkOrderCreateAction(tWorkshop),
   ...createWorkOrderDetailActions(tWorkshop),
   ...createWorkOrderHandoverActions(tWorkshop),

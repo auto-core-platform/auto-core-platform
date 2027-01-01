@@ -12,6 +12,7 @@ import {
   toWarrantyClaimResponse,
   type WarrantyClaimRow,
 } from './warranty-claim.mapper.js';
+import { findWarrantyAuditActorId } from './warranty-claim.db.js';
 import { assertWarrantyClaimAccess } from './warranty-claim.rules.js';
 
 const WARRANTY_CLAIM_ENTITY_TYPE = 'WarrantyClaim';
@@ -61,7 +62,7 @@ type ClaimAuditEntry = {
   diff?: Record<string, { from: unknown; to: unknown }>;
 };
 
-/** What every claim write needs: the caller's scope, the locked claim row and its audit entry. */
+/** What every claim write needs: the caller's scope, the claim row and its audit entry. */
 @Injectable()
 export class WarrantyClaimStore {
   constructor(
@@ -86,10 +87,10 @@ export class WarrantyClaimStore {
     tenantId: string,
     siteId: string,
     orderId: string,
-  ): Promise<{ id: string; status: WorkshopOrderStatus }> {
+  ): Promise<{ id: string; status: WorkshopOrderStatus; vehicle_id: string }> {
     const order = await this.prisma.workshopOrder.findFirst({
       where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, vehicle_id: true },
     });
     if (!order) {
       throw new NotFoundException(`Workshop order ${orderId} not found`);
@@ -113,41 +114,11 @@ export class WarrantyClaimStore {
     return row;
   }
 
-  /**
-   * Row-locks the claim until the transaction ends. Only a lock, so a save that changes nothing
-   * leaves updatedAt alone.
-   */
-  async lockClaimRow(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    orderId: string,
-    claimId: string,
-  ): Promise<void> {
-    // eslint-disable-next-line no-restricted-syntax -- row lock on the claim; a write here would bump updatedAt on every save.
-    const locked = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id
-      FROM warranty_claims
-      WHERE id = ${claimId}
-        AND tenant_id = ${tenantId}
-        AND workshop_order_id = ${orderId}
-      FOR UPDATE
-    `;
-    if (locked.length !== 1) {
-      throw new NotFoundException(`Warranty claim ${claimId} not found`);
-    }
-  }
-
-  async findAuditActorId(
+  findAuditActorId(
     db: WarrantyClaimDb,
     tenantId: string,
   ): Promise<string | undefined> {
-    const authUser = this.tenantContext.getAuthenticatedUser();
-    if (!authUser?.userId) return undefined;
-    const actor = await db.user.findFirst({
-      where: { firebaseUid: authUser.userId, active_tenant_id: tenantId },
-      select: { id: true },
-    });
-    return actor?.id;
+    return findWarrantyAuditActorId(db, this.tenantContext, tenantId);
   }
 
   async audit(
