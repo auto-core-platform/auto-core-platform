@@ -23,6 +23,13 @@ export const warrantyClaimKeys = {
   detail: (orderId: string, claimId: string) => [...warrantyClaimKeys.details(orderId), claimId] as const,
 }
 
+/** AUT-4231: the list over all orders. Outside `lists(orderId)`, so a write has to refresh it on its own. */
+export const warrantyClaimOverviewKey = [...warrantyClaimKeys.all, 'overview'] as const
+
+function invalidateOverview(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: warrantyClaimOverviewKey })
+}
+
 /** AUT-4228: a claim names its invoices, so billing an order makes its cached claims stale. */
 export function invalidateOrderWarrantyClaims(queryClient: QueryClient, orderId: string) {
   void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
@@ -188,6 +195,7 @@ export function useCreateWarrantyClaim() {
       idempotencyKey?: string
     }) => createWarrantyClaim(orderId, payload, idempotencyKey),
     onSuccess: (claim, { orderId }) => {
+      invalidateOverview(queryClient)
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), claim)
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       // The new draft joins the cached lists it belongs to at once, so the caller can select it without waiting
@@ -211,6 +219,7 @@ export function useCreateWarrantyClaim() {
     },
     // A create that failed on the way back may still have been applied, so the list is read again.
     onError: (_error, { orderId }) => {
+      invalidateOverview(queryClient)
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },
   })
@@ -229,6 +238,7 @@ export function useUpdateWarrantyClaim() {
       payload: UpdateWarrantyClaimPayload
     }) => updateWarrantyClaim(orderId, claimId, payload),
     onSuccess: (claim, { orderId, claimId }) => {
+      invalidateOverview(queryClient)
       // AUT-4228: the invoice shows the claim's manufacturer reference.
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claimId), claim)
@@ -238,6 +248,7 @@ export function useUpdateWarrantyClaim() {
     // A save that failed may still have been applied, and a timeout does not say whether it was. The
     // claim is read again instead of trusting the cache.
     onError: (_error, { orderId, claimId }) => {
+      invalidateOverview(queryClient)
       void queryClient.invalidateQueries({ queryKey: invoiceKeys.all })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
@@ -263,6 +274,7 @@ export function useDeleteWarrantyClaim() {
     mutationFn: ({ orderId, claimId }: { orderId: string; claimId: string }) =>
       deleteWarrantyClaim(orderId, claimId),
     onSuccess: (_result, { orderId, claimId }) => {
+      invalidateOverview(queryClient)
       // The draft leaves the cached lists at once, so the page moves on without waiting for a list read.
       queryClient.setQueriesData<WarrantyClaimListResponse>(
         { queryKey: warrantyClaimKeys.lists(orderId) },
@@ -278,6 +290,7 @@ export function useDeleteWarrantyClaim() {
     },
     // A refused or lost delete: read again what the server holds.
     onError: (_error, { orderId, claimId }) => {
+      invalidateOverview(queryClient)
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },

@@ -46,6 +46,11 @@ export class WarrantyClaimOverviewRowDto {
   @ApiProperty() orderNumber!: string;
   @ApiProperty() siteId!: string;
   @ApiProperty() siteName!: string;
+  @ApiProperty({
+    description:
+      "False when the order belongs to another of the caller's sites, which has to be switched to before it opens.",
+  })
+  isActiveSite!: boolean;
   @ApiProperty({ description: 'Make and model of the order vehicle' })
   vehicleName!: string;
   @ApiProperty({ nullable: true, type: String }) vehiclePlate!: string | null;

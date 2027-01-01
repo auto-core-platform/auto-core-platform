@@ -1157,9 +1157,13 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(admin.data.map((row) => row.id).sort()).toEqual(
         [westClaimId, mainClaim.claimId].sort(),
       );
-      expect(admin.data.find((row) => row.id === westClaimId)?.siteName).toBe(
-        'West site',
-      );
+      expect(admin.data.find((row) => row.id === westClaimId)).toMatchObject({
+        siteName: 'West site',
+        isActiveSite: false,
+      });
+      expect(
+        admin.data.find((row) => row.id === mainClaim.claimId),
+      ).toMatchObject({ isActiveSite: true });
 
       // The advisor is a member of the main site only.
       const advisorToken = await createMemberToken('SALES');

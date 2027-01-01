@@ -25,6 +25,8 @@ export function siteReachOfHref(href: string, readsAllInvoiceSites: boolean): Si
   if (pathname === '/finance/receivables') return 'own-sites'
   // Leave and its open requests are those of the user's sites (AUT-4928).
   if (pathname === '/hr/leave') return 'own-sites'
+  // Warranty claims are listed for every site of the user (AUT-4231).
+  if (pathname === '/workshop/warranty-claims') return 'own-sites'
   // Customer vehicles belong to the tenant; stock on a lot is read for the user's sites.
   if (pathname === '/vehicles') return parseVehicleKind(searchParams.get('kind')) === 'stock' ? 'own-sites' : 'tenant'
   return TENANT_WIDE_PATHS.has(pathname) ? 'tenant' : null

@@ -87,6 +87,9 @@ export type WarrantyClaimDraft = {
   externalReference: string
   decisionDate: string
   decisionNote: string
+  /** AUT-4231 */
+  submitByDate: string
+  followUpDate: string
   /** AUT-4583: values of the brand's claim fields. */
   data: Record<string, string>
   causingPartLineItemId: string
@@ -104,6 +107,8 @@ export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
     externalReference: claim.externalReference ?? '',
     decisionDate: claim.decisionDate ?? '',
     decisionNote: claim.decisionNote ?? '',
+    submitByDate: claim.submitByDate ?? '',
+    followUpDate: claim.followUpDate ?? '',
     data: claim.data ?? {},
     causingPartLineItemId: claim.causingPartLineItemId ?? '',
     mainLabourLineItemId: claim.mainLabourLineItemId ?? '',
@@ -206,6 +211,8 @@ export function buildClaimPatch(
     payload.externalReference = blankToNull(next.externalReference)
   }
   if (next.decisionDate !== saved.decisionDate) payload.decisionDate = next.decisionDate || null
+  if (next.submitByDate !== saved.submitByDate) payload.submitByDate = next.submitByDate || null
+  if (next.followUpDate !== saved.followUpDate) payload.followUpDate = next.followUpDate || null
   if (next.decisionNote !== saved.decisionNote) payload.decisionNote = blankToNull(next.decisionNote)
 
   return Object.keys(payload).length > 0 ? payload : null

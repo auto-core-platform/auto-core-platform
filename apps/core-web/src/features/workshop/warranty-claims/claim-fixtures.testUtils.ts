@@ -17,6 +17,8 @@ export function claimFixture(overrides: Partial<WarrantyClaim> = {}): WarrantyCl
     externalReference: null,
     decisionDate: null,
     decisionNote: null,
+    submitByDate: null,
+    followUpDate: null,
     decisionOutcome: null,
     submittedAt: null,
     closedAt: null,

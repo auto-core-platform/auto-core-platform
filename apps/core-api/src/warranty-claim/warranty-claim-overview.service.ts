@@ -38,7 +38,10 @@ function toDay(value: Date | null): string | null {
   return value?.toISOString().slice(0, 10) ?? null;
 }
 
-function toOverviewRow(row: OverviewRow): WarrantyClaimOverviewRowDto {
+function toOverviewRow(
+  row: OverviewRow,
+  activeSiteId: string | null,
+): WarrantyClaimOverviewRowDto {
   const { site, vehicle, order_number } = row.workshop_order;
   return {
     id: row.id,
@@ -47,6 +50,7 @@ function toOverviewRow(row: OverviewRow): WarrantyClaimOverviewRowDto {
     // The where clause only lets orders of an authorized site through, so the site is there.
     siteId: site!.id,
     siteName: site!.name,
+    isActiveSite: site!.id === activeSiteId,
     vehicleName: [vehicle.make, vehicle.model].filter(Boolean).join(' '),
     vehiclePlate: vehicle.plate,
     type: row.type,
@@ -71,9 +75,10 @@ export class WarrantyClaimOverviewService {
     query: ListWarrantyClaimOverviewQueryDto,
   ): Promise<WarrantyClaimOverviewResponseDto> {
     assertWarrantyClaimAccess(this.tenantContext);
-    const [tenantId, siteIds] = await Promise.all([
+    const [tenantId, siteIds, activeSiteId] = await Promise.all([
       this.tenantContext.getTenantId(),
       this.siteContext.listAuthorizedSiteIds(),
+      this.siteContext.resolveSiteId(),
     ]);
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? WARRANTY_CLAIM_OVERVIEW_PAGE_SIZE;
@@ -111,7 +116,7 @@ export class WarrantyClaimOverviewService {
     return {
       data: ids.flatMap((id) => {
         const row = byId.get(id);
-        return row ? [toOverviewRow(row)] : [];
+        return row ? [toOverviewRow(row, activeSiteId)] : [];
       }),
       meta: { total: keys.length, page, pageSize },
     };

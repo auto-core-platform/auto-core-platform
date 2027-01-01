@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react'
-import { ChevronRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { WorkshopOrder } from '@/api/types'
@@ -16,6 +16,7 @@ import { usePartSupplyState } from '@/features/part-supply/part-supply-context'
 import { supplyHeadline } from '@/features/part-supply/supply-headline'
 import { joinLabelParts } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { VehicleIncompleteNotice } from '@/features/vehicle-incomplete/VehicleIncompleteNotice'
+import { OrderWarrantyLink } from '@/features/workshop/warranty-claims/OrderWarrantyLink'
 import { nextStepText } from '@/features/workshop/next-step-text'
 import { countTaskParts } from '@/features/workshop/task-part-count'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -229,7 +230,6 @@ export function WorkshopOrderSide({
   /** Issued invoices with "Nachberechnen". */
   billing: ReactNode
 }) {
-  const { t } = useTranslation('workshop')
   return (
     <>
       <VehicleIncompleteNotice vehicle={order.vehicle} />
@@ -261,13 +261,7 @@ export function WorkshopOrderSide({
         {discount}
         <OrderCommunicationPanel order={order} />
         <MoreDetails order={order} schedule={schedule} />
-        <Link
-          to={`/workshop/orders/${order.id}/garantie-kulanz`}
-          className="flex min-h-11 items-center justify-between rounded-xl border bg-card px-4 text-sm font-semibold hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          {t('orderPage.warranty')}
-          <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-        </Link>
+        <OrderWarrantyLink orderId={order.id} />
       </SidePanel>
     </>
   )

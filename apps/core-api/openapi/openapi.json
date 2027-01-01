@@ -108696,6 +108696,10 @@
           "siteName": {
             "type": "string"
           },
+          "isActiveSite": {
+            "type": "boolean",
+            "description": "False when the order belongs to another of the caller's sites, which has to be switched to before it opens."
+          },
           "vehicleName": {
             "type": "string",
             "description": "Make and model of the order vehicle"
@@ -108748,6 +108752,7 @@
           "orderNumber",
           "siteId",
           "siteName",
+          "isActiveSite",
           "vehicleName",
           "vehiclePlate",
           "type",

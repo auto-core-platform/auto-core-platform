@@ -266,6 +266,7 @@ export function AppRoutes() {
               </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={APP_ROUTE_PATHS.workshopEstimates} element={<RequirePermission anyOf={['workshop.estimate.read']}><Lazy.WorkshopEstimateList /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.workshopWarrantyClaims} element={<RequirePermission anyOf={['warranty_claim.read']}><Lazy.WarrantyClaimOverview /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopIntake} element={<Lazy.IntakeDashboard />} />
                 <Route path={APP_ROUTE_PATHS.workshopOrders} element={<Lazy.WorkshopOrderList />} />
                 <Route

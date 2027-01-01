@@ -34609,6 +34609,8 @@ export interface components {
             orderNumber: string;
             siteId: string;
             siteName: string;
+            /** @description False when the order belongs to another of the caller's sites, which has to be switched to before it opens. */
+            isActiveSite: boolean;
             /** @description Make and model of the order vehicle */
             vehicleName: string;
             vehiclePlate: string | null;

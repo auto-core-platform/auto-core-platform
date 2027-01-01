@@ -6326,5 +6326,35 @@
       "mineHint": "Your user must be linked to an employee for this.",
       "reset": "Reset filter"
     }
+  },
+  "warrantyOverview": {
+    "title": "Warranty claims",
+    "filterOpen": "Open",
+    "overdue": "Overdue",
+    "empty": "No claims",
+    "loadError": "Could not load claims",
+    "retry": "Retry",
+    "loadMore": "Load more",
+    "rowAria": "Open claim of order {{orderNumber}}",
+    "ageDays_one": "{{count}} day",
+    "ageDays_other": "{{count}} days",
+    "columns": {
+      "order": "Order",
+      "vehicle": "Vehicle",
+      "status": "Status",
+      "amount": "Net amount",
+      "type": "Type",
+      "submitBy": "Submit by",
+      "followUp": "Follow up on",
+      "age": "Age",
+      "site": "Site"
+    },
+    "switchSite": {
+      "title": "Switch site?",
+      "message": "Order {{orderNumber}} belongs to {{site}}.",
+      "cancel": "Cancel",
+      "confirm": "Switch and open",
+      "failed": "Could not switch the site"
+    }
   }
 }
