@@ -88,9 +88,10 @@ function takenBackSale({
   offset = '3600.00',
   loan,
 }: Options = {}) {
-  const profile = { ...accounts };
+  const profile = { code: 'ACP-DATEV-DE-EUR-1', ...accounts };
   let returned = false;
-  const runs: Record<string, unknown>[] = [];
+  const runs: Record<string, any>[] = [];
+  const reads: string[] = [];
   const items = [
     { id: 'car', position: 1, accounting_snapshot: debtor ? allocation : null },
   ];
@@ -189,8 +190,13 @@ function takenBackSale({
     {},
     {
       get: (_target, model: string) => ({
-        findMany: async (args: { where?: unknown }) =>
-          tables[model]?.(args.where ?? {}) ?? [],
+        findMany: async (args: {
+          where?: unknown;
+          select?: { file_bytes?: boolean };
+        }) => {
+          if (args.select?.file_bytes) reads.push(model);
+          return tables[model]?.(args.where ?? {}) ?? [];
+        },
       }),
     },
   );
@@ -203,7 +209,7 @@ function takenBackSale({
         'le-1',
         new Date(from),
         new Date(to),
-        allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        allocationRulesForProfile(profile.code, {
           vehiclePurchaseStockAccount: profile.stock,
           vehiclePurchaseSellerAccount: '70000',
           marginScheme: { enabled: false, tradeInAccount: profile.tradeIn },
@@ -214,6 +220,8 @@ function takenBackSale({
   return {
     profile,
     load,
+    runs,
+    reads,
     takeBack() {
       returned = true;
       if (received) purchase.payable_cancelled_at = at(returnDay);
@@ -336,6 +344,46 @@ describe('traded-in car returned with the take-back of its sale (AUT-4883)', () 
       `2027-03-05 S 3600.00 ${DEBTOR} ${TRADE_IN}`,
     ]);
   });
+
+  it('reads no file again once the return is delivered (AUT-4888)', async () => {
+    const books = takenBackSale();
+    await books.run(...FEBRUARY);
+    books.takeBack();
+    await books.run(...MARCH);
+    const before = books.reads.length;
+
+    await books.load(...MARCH);
+
+    expect(before).toBeGreaterThan(0);
+    expect(books.reads).toHaveLength(before);
+  });
+
+  it('names the return when the file holds no trade-in row (AUT-4888)', async () => {
+    const books = takenBackSale();
+    await books.run(...FEBRUARY);
+    books.runs[0].file_bytes = Buffer.from('');
+    books.profile.tradeIn = '1595';
+    books.takeBack();
+    const candidate = (await books.load(...MARCH)).find(
+      ({ kind }) => kind === 'VEHICLE_TRADE_IN_RETURN',
+    );
+
+    expect(candidate?.onCurrentSettings).toBe(true);
+    expect(candidate?.rows[0].revenueAccount).toBe('1595');
+  });
+
+  it.each(['ACP-RZL-AT-EUR-1', 'ACP-BMD-AT-EUR-1'])(
+    'leaves the return to be booked by hand with %s',
+    async (code) => {
+      const books = takenBackSale();
+      books.profile.code = code;
+      books.takeBack();
+
+      const kinds = (await books.load(...MARCH)).map(({ kind }) => kind);
+
+      expect(kinds).not.toContain('VEHICLE_TRADE_IN_RETURN');
+    },
+  );
 
   it.each<[string, Options, string]>([
     [

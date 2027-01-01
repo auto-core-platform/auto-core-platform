@@ -108,6 +108,9 @@ export class AccountingExportService {
         ({ number, numberInFile }) =>
           number && numberInFile ? [{ number, numberInFile }] : [],
       ),
+      counterBookingsOnCurrentSettings: context.candidates
+        .filter((candidate) => candidate.onCurrentSettings)
+        .map((candidate) => candidate.number ?? candidate.id),
       rowCount: bookingRows.length,
       totals: computeSignedTotals(bookingRows),
       blockers,

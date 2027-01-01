@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
@@ -6,10 +5,6 @@ import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildBookingText } from './accounting-export-booking-rows.js';
 import { debtorAccountOf } from './accounting-export-customer-payments.js';
-import {
-  type DatevFileRecord,
-  readDatevRecords,
-} from './accounting-export-delivered-credits.js';
 import { computeSnapshotHash } from './accounting-export-hash.js';
 import { manifestKey, readManifest } from './accounting-export-manifest.js';
 import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
@@ -19,13 +14,17 @@ import {
   plainRow,
   toBlockers,
 } from './accounting-export-vehicle-booking-row.js';
+import {
+  exportFileFormat,
+  numberInFile,
+  readWrittenRows,
+  type WrittenRow,
+} from './accounting-export-written-rows.js';
 import type {
   AccountingExportBlockerCode,
   AccountingExportCandidate,
+  AccountingExportProfileSnapshot,
 } from './accounting-export.types.js';
-import { toDatevBelegfeld1 } from './datev-belegfeld.js';
-import { formatDatevMoney } from './datev-csv.util.js';
-import { DATEV_DATA_COLUMN_INDEX as COLUMN } from './datev-format.constants.js';
 
 /**
  * AUT-4883: a sale taken back with its traded-in car returned. The credit note takes back the sale only, so the
@@ -68,8 +67,6 @@ const RETURN_SELECT = {
 export type ExportTradeInReturn = Prisma.VehicleSaleGetPayload<{
   select: typeof RETURN_SELECT;
 }>;
-
-const logger = new Logger('AccountingExportTradeInReturns');
 
 /** A kept car leaves its part payment settled, a returned one has none left. */
 export async function findExportTradeInReturns(
@@ -139,38 +136,38 @@ function openValue(sale: ExportTradeInReturn, invoice: Invoice) {
 
 /** The account the invoice's trade-in row has in the file, or null when the file holds no such row. */
 function writtenAccount(
-  records: DatevFileRecord[],
+  written: WrittenRow[],
   invoice: Invoice,
   currentAccount: string,
 ): string | null {
   const number = invoice.invoice_number ?? '';
-  const amount = formatDatevMoney(invoicedOffset(invoice).toFixed(2));
+  const amount = invoicedOffset(invoice).toFixed(2);
   const text = buildBookingText({
     documentKind: 'INVOICE',
     documentNumber: number,
   });
-  const accounts = records
+  const accounts = written
     .filter(
-      (fields) =>
-        fields[COLUMN.UMSATZ] === amount &&
-        fields[COLUMN.SOLL_HABEN] === 'H' &&
-        fields[COLUMN.KONTO] === debtorAccountOf(invoice) &&
-        fields[COLUMN.BELEGFELD_1] === toDatevBelegfeld1(number) &&
-        fields[COLUMN.BUCHUNGSTEXT] === text,
+      (row) =>
+        row.gross === amount &&
+        row.side === 'H' &&
+        row.account === debtorAccountOf(invoice) &&
+        row.number === numberInFile('DATEV', number) &&
+        row.text === text,
     )
-    .map((fields) => fields[COLUMN.GEGENKONTO] ?? '');
+    .map((row) => row.counterAccount);
   if (accounts.includes(currentAccount)) return currentAccount;
   // The invoice appends its trade-in row last, after every other credited line.
   return accounts.at(-1) ?? null;
 }
 
-/** The trade-in account per invoice that is already in a file, read from that file. */
+/** The trade-in account per invoice that is already in a file, read from that file; null when it has no such row. */
 async function loadWrittenAccounts(
   client: Pick<Prisma.TransactionClient, 'accountingExport'>,
   scope: { tenantId: string; legalEntityId: string },
   invoices: readonly Invoice[],
   currentAccount: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, string | null>> {
   if (invoices.length === 0) return new Map();
   const runs = await client.accountingExport.findMany({
     where: {
@@ -181,24 +178,32 @@ async function loadWrittenAccounts(
         document_manifest: { array_contains: [{ id, kind: 'INVOICE' }] },
       })),
     },
-    select: { document_manifest: true, file_bytes: true },
+    select: {
+      document_manifest: true,
+      profile_snapshot: true,
+      file_bytes: true,
+    },
   });
   return new Map(
     runs.flatMap((run) => {
       const keys = new Set(
         readManifest(run.document_manifest).map(manifestKey),
       );
-      const records = readDatevRecords(run.file_bytes);
+      const profile =
+        run.profile_snapshot as AccountingExportProfileSnapshot | null;
+      const format = exportFileFormat(profile?.profileCode ?? null);
+      // Only DATEV files hold a trade-in row.
+      const written =
+        format === 'DATEV' ? readWrittenRows(format, run.file_bytes) : [];
       return invoices
         .filter(({ id }) => keys.has(manifestKey({ kind: 'INVOICE', id })))
-        .flatMap((invoice): [string, string][] => {
-          const account = writtenAccount(records, invoice, currentAccount);
-          if (account) return [[invoice.id, account]];
-          logger.warn(
-            `Invoice ${invoice.id} is delivered, but its trade-in row was not found in the file.`,
-          );
-          return [];
-        });
+        .map(
+          (invoice) =>
+            [
+              invoice.id,
+              writtenAccount(written, invoice, currentAccount),
+            ] as const,
+        );
     }),
   );
 }
@@ -284,6 +289,7 @@ export async function buildTradeInReturnCandidates(
   scope: { tenantId: string; legalEntityId: string },
   sales: readonly ExportTradeInReturn[],
   rules: AccountingExportAllocationRules,
+  delivered: ReadonlySet<string>,
 ): Promise<AccountingExportCandidate[]> {
   if (!rules.marginScheme.switchable) return [];
   const open = sales.flatMap((sale) => {
@@ -296,12 +302,22 @@ export async function buildTradeInReturnCandidates(
   const written = await loadWrittenAccounts(
     client,
     scope,
-    open.flatMap(({ invoice }) =>
-      invoicedOffset(invoice).gt(0) ? [invoice] : [],
+    // A return that is in a file itself is never written again.
+    open.flatMap(({ sale, invoice }) =>
+      invoicedOffset(invoice).gt(0) &&
+      !delivered.has(
+        manifestKey({ kind: 'VEHICLE_TRADE_IN_RETURN', id: sale.id }),
+      )
+        ? [invoice]
+        : [],
     ),
     current,
   );
-  return open.map(({ sale, invoice, amount }) =>
-    returnCandidate(sale, invoice, amount, written.get(invoice.id) ?? current),
-  );
+  return open.map(({ sale, invoice, amount }) => {
+    const account = written.get(invoice.id);
+    return {
+      ...returnCandidate(sale, invoice, amount, account ?? current),
+      ...(account === null ? { onCurrentSettings: true } : {}),
+    };
+  });
 }

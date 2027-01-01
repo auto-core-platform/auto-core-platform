@@ -27,6 +27,7 @@ import {
 import { BMD_STEUERCODE_KEY_BY_TAX_RATE } from './bmd-format.constants.js';
 import { RZL_STEUERCODE_KEY_BY_TAX_RATE } from './rzl-format.constants.js';
 import { withRzlFileIssues } from './rzl-fibu-import.checks.js';
+import type { ExportFileFormat } from './accounting-export-written-rows.js';
 import type { AccountingExportCandidate } from './accounting-export.types.js';
 import { DATEV_INPUT_TAX_KEY_BY_RATE } from './datev-format.constants.js';
 
@@ -54,6 +55,7 @@ export type AccountingExportMarginSchemeRules = {
  * (DATEV) rules keep the historical blocker messages unchanged.
  */
 export type AccountingExportAllocationRules = {
+  fileFormat: ExportFileFormat;
   countryIso: 'DE' | 'AT';
   unsupportedCountryMessage: string;
   allowManualBu: boolean;
@@ -121,6 +123,7 @@ export function buildDatevAllocationRules(
   marginScheme: MarginSchemeSerializerParams | null = null,
 ): AccountingExportAllocationRules {
   return {
+    fileFormat: 'DATEV',
     countryIso: 'DE',
     unsupportedCountryMessage:
       'Only DE domestic STANDARD VAT exports are enabled in slice 1.',
@@ -182,6 +185,7 @@ function buildAtStandardVatRules(
 ): AccountingExportAllocationRules {
   const profile = AT_STANDARD_VAT_PROFILES[name];
   return {
+    fileFormat: name,
     countryIso: 'AT',
     unsupportedCountryMessage: `Only AT STANDARD VAT allocations can be exported with the ${name} profile.`,
     allowManualBu: profile.manualBuPerAllocation,

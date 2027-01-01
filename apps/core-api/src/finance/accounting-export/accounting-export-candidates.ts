@@ -42,7 +42,11 @@ import {
   markDelivered,
   toCounterBooking,
 } from './accounting-export-delivery.js';
-import { reverseDownPaymentsAsDelivered } from './accounting-export-delivered-credits.js';
+import {
+  counterBooking,
+  mirrorDeliveredRows,
+  type CounterCandidate,
+} from './accounting-export-mirror.js';
 import {
   isCreditedDownPaymentLine,
   invoiceLineGrosses,
@@ -57,7 +61,7 @@ import {
 } from './accounting-export-period.js';
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 import {
-  loadCancelledPurchaseInvoiceCandidates,
+  loadCancelledPurchaseInvoiceCounters,
   loadPurchaseInvoiceCandidates,
 } from './accounting-export-purchase-invoices.js';
 import { loadVehicleCostCandidates } from './accounting-export-vehicle-costs.js';
@@ -822,35 +826,45 @@ function buildCreditNoteCandidates(
   rules: AccountingExportAllocationRules,
   /** AUT-3338: by credit note of a down payment, the part that is booked. */
   downPaymentShares: Map<string, CreditShare> = new Map(),
-): AccountingExportCandidate[] {
+): CounterCandidate[] {
   const { gte, lt } = buildExportDocumentDateFilter(dateFrom, dateTo);
   const inPeriod = (date: Date) => date >= gte && date < lt;
   return creditNotes.flatMap((creditNote) => {
     const share = downPaymentShares.get(creditNote.id);
-    const full = buildCreditCandidate(creditNote, rules);
-    const booked = (amount: Prisma.Decimal | undefined, sign: 1 | -1) =>
-      amount
+    const booked = (
+      amount: Prisma.Decimal | undefined,
+      creditRules: AccountingExportAllocationRules,
+    ) => {
+      const full = buildCreditCandidate(creditNote, creditRules);
+      return amount
         ? {
             ...full,
-            grossTotal: amount.mul(sign).toFixed(2),
-            bookedGross: amount.mul(sign).toFixed(2),
+            grossTotal: amount.neg().toFixed(2),
+            bookedGross: amount.neg().toFixed(2),
             rows: rowsForReceipt(full.rows, creditNote.total_gross, amount),
           }
         : full;
+    };
     const { reversal_date: reversalDate } = creditNote;
     return [
       // A down payment credit that books nothing is left out of the file.
       ...(inPeriod(creditNote.date) && !share?.taken.isZero()
-        ? [booked(share?.taken, -1)]
+        ? [booked(share?.taken, rules)]
         : []),
       ...(reversalDate && inPeriod(reversalDate) && !share?.restored.isZero()
         ? [
-            toReversalCandidate(
-              booked(share?.restored, -1),
-              creditNote,
-              reversalDate,
-              share?.restored,
-            ),
+            counterBooking(rules, {
+              // What is open today can differ from what the credit note of a down payment took back.
+              amountsFrom: share ? 'document' : 'file',
+              original: (creditRules) => booked(share?.restored, creditRules),
+              reverse: (credit) =>
+                toReversalCandidate(
+                  credit,
+                  creditNote,
+                  reversalDate,
+                  share?.restored,
+                ),
+            }),
           ]
         : []),
     ];
@@ -913,6 +927,8 @@ export async function loadAccountingExportCandidates(
   authorizedSiteIds?: Set<string>,
 ): Promise<AccountingExportCandidate[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
+  // AUT-4672: delivered once; a cancellation after the delivery gets one counter booking.
+  const delivered = await loadDeliveredKeys(prisma, tenantId, legalEntityId);
   const [
     invoices,
     creditNotes,
@@ -1009,6 +1025,7 @@ export async function loadAccountingExportCandidates(
       dateFrom,
       dateTo,
       rules,
+      delivered,
     ),
     loadVehicleCostCandidates(
       prisma,
@@ -1034,10 +1051,13 @@ export async function loadAccountingExportCandidates(
     documentDate: string,
     /** A down payment is taxed when the money arrives, not on its supply date. */
     taxDay?: string,
+    invoiceRules = rules,
   ): AccountingExportCandidate => {
-    const blockers = collectBlockersForInvoice(invoice, rules);
+    const blockers = collectBlockersForInvoice(invoice, invoiceRules);
     const rows =
-      blockers.length > 0 ? [] : buildInvoiceRows(invoice, documentDate, rules);
+      blockers.length > 0
+        ? []
+        : buildInvoiceRows(invoice, documentDate, invoiceRules);
 
     return withRowAmountBlocker(
       withRowTextBlocker(
@@ -1052,9 +1072,9 @@ export async function loadAccountingExportCandidates(
           blockers,
           ...documentFacts(invoice.snapshot, 1),
         },
-        rules,
+        invoiceRules,
       ),
-      rules,
+      invoiceRules,
     );
   };
 
@@ -1115,8 +1135,6 @@ export async function loadAccountingExportCandidates(
       ),
     );
 
-  // AUT-4672: delivered once; a cancellation after the delivery gets one counter booking.
-  const delivered = await loadDeliveredKeys(prisma, tenantId, legalEntityId);
   const deliveredInvoices = new Set(deliveredIds(delivered, 'INVOICE'));
   const invoiceCounters = invoices
     .filter(
@@ -1126,28 +1144,31 @@ export async function loadAccountingExportCandidates(
     )
     .map(orderItemsBySnapshot)
     .map((invoice) =>
-      toCounterBooking(
-        withDocumentRounding(
-          toCandidate(
-            { ...invoice, status: InvoiceStatus.ISSUED },
-            invoice.date.toISOString().slice(0, 10),
+      counterBooking(rules, {
+        amountsFrom: 'file',
+        original: (invoiceRules) =>
+          withDocumentRounding(
+            toCandidate(
+              { ...invoice, status: InvoiceStatus.ISSUED },
+              invoice.date.toISOString().slice(0, 10),
+              undefined,
+              invoiceRules,
+            ),
+            invoice.snapshot,
+            invoiceRules,
           ),
-          invoice.snapshot,
-          rules,
-        ),
-      ),
+        reverse: toCounterBooking,
+      }),
     );
-  const purchaseCounters = (
-    await loadCancelledPurchaseInvoiceCandidates(
-      prisma,
-      tenantId,
-      legalEntityId,
-      dateFrom,
-      dateTo,
-      rules,
-      deliveredIds(delivered, 'PURCHASE_INVOICE'),
-    )
-  ).map(toCounterBooking);
+  const purchaseCounters = await loadCancelledPurchaseInvoiceCounters(
+    prisma,
+    tenantId,
+    legalEntityId,
+    dateFrom,
+    dateTo,
+    rules,
+    deliveredIds(delivered, 'PURCHASE_INVOICE'),
+  );
 
   const creditShares = new Map(
     creditNotes
@@ -1157,18 +1178,12 @@ export async function loadAccountingExportCandidates(
         bookings.credits.get(note.id) ?? NOTHING_BOOKED,
       ]),
   );
-  const creditCandidates = await reverseDownPaymentsAsDelivered(
-    prisma,
-    { tenantId, legalEntityId },
-    buildCreditNoteCandidates(
-      creditNotes,
-      dateFrom,
-      dateTo,
-      rules,
-      creditShares,
-    ),
+  const creditCandidates = buildCreditNoteCandidates(
     creditNotes,
-    delivered,
+    dateFrom,
+    dateTo,
+    rules,
+    creditShares,
   );
 
   const stockAdjustmentCandidates = stockAdjustments
@@ -1228,18 +1243,32 @@ export async function loadAccountingExportCandidates(
     buildWriteOffCandidate(entry, rules),
   );
 
+  const asDelivered = (candidates: CounterCandidate[]) =>
+    mirrorDeliveredRows(
+      prisma,
+      { tenantId, legalEntityId },
+      candidates,
+      rules,
+      delivered,
+    );
+  const [customerDocuments, supplierDocuments] = await Promise.all([
+    asDelivered([...invoiceCounters, ...creditCandidates]),
+    asDelivered([
+      ...vehicleCandidates,
+      ...purchaseCandidates,
+      ...purchaseCounters,
+    ]),
+  ]);
+
   const all = [
     ...invoiceCandidates,
-    ...invoiceCounters,
+    ...customerDocuments,
     ...downPaymentCandidates,
-    ...creditCandidates,
     ...writeOffCandidates,
     ...[
       ...[
-        ...vehicleCandidates,
+        ...supplierDocuments,
         ...vehicleCostCandidates,
-        ...purchaseCandidates,
-        ...purchaseCounters,
         ...vendorCreditCandidates,
       ].map((candidate) => withWritableSupplierNumber(candidate, rules)),
       ...paymentCandidates,

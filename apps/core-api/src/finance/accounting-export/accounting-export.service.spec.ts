@@ -570,4 +570,16 @@ describe('AUT-2885: preview names the bills with an assumed export tax rate', ()
       { number: 'M;1', numberInFile: 'M-1' },
     ]);
   });
+
+  it('AUT-4888: lists the counter bookings that use the accounts of today', async () => {
+    mockLoadCandidates.mockResolvedValue([
+      bill('1', { onCurrentSettings: true }),
+      bill('2', {}),
+    ]);
+    const { service } = buildService();
+
+    const result = await service.preview(dto);
+
+    expect(result.counterBookingsOnCurrentSettings).toEqual(['ER-1']);
+  });
 });

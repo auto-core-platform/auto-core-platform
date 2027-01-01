@@ -13,7 +13,13 @@ import { computeSnapshotHash } from './accounting-export-hash.js';
 import {
   deliveredIds,
   loadDeliveredKeys,
+  toCounterBooking,
 } from './accounting-export-delivery.js';
+import {
+  counterBooking,
+  withReadableAccount,
+  type CounterCandidate,
+} from './accounting-export-mirror.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
 import {
@@ -66,6 +72,8 @@ export type ExportPurchaseInvoice = {
   lines: PurchaseInvoiceLineFacts[];
   /** Active counter-entries of the bill. */
   reversals?: { id: string }[];
+  /** The bill a counter-entry takes back. */
+  reverses_invoice?: ExportPurchaseInvoice | null;
 };
 
 export type OwnedPurchaseInvoice = {
@@ -113,6 +121,42 @@ export function resolvePurchaseInvoiceOwner(
   };
 }
 
+const BILL_SELECT = {
+  id: true,
+  vendor_invoice_number: true,
+  invoice_date: true,
+  posting_date: true,
+  total_amount: true,
+  legal_entity_id: true,
+  vendor: { select: { id: true, name: true, account_number: true } },
+  reversals: ACTIVE_REVERSAL_SELECT,
+  lines: {
+    select: {
+      id: true,
+      quantity: true,
+      unit_price: true,
+      tax_rate: true,
+      tax_code: true,
+      export_tax_rate: true,
+      line_total: true,
+      cost_type: true,
+      is_rounding: true,
+      ...VEHICLE_LINE_SELECT,
+      purchase_order_item: {
+        select: {
+          purchase_order: {
+            select: {
+              site_id: true,
+              site: { select: { legal_entity_id: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} satisfies Prisma.PurchaseInvoiceSelect;
+
 export async function loadOwnedPurchaseInvoices(
   prisma: PrismaService,
   tenantId: string,
@@ -130,41 +174,7 @@ export async function loadOwnedPurchaseInvoices(
         // AUT-4613: the posting date decides which run holds the bill.
         ...billsPostedIn(buildExportDocumentDateFilter(dateFrom, dateTo)),
       },
-      select: {
-        id: true,
-        vendor_invoice_number: true,
-        invoice_date: true,
-        posting_date: true,
-        total_amount: true,
-        legal_entity_id: true,
-        vendor: { select: { id: true, name: true, account_number: true } },
-        reversals: ACTIVE_REVERSAL_SELECT,
-        lines: {
-          select: {
-            id: true,
-            quantity: true,
-            unit_price: true,
-            tax_rate: true,
-            tax_code: true,
-            export_tax_rate: true,
-            line_total: true,
-            cost_type: true,
-            is_rounding: true,
-            ...VEHICLE_LINE_SELECT,
-            purchase_order_item: {
-              select: {
-                purchase_order: {
-                  select: {
-                    site_id: true,
-                    site: { select: { legal_entity_id: true } },
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { createdAt: 'asc' },
-        },
-      },
+      select: { ...BILL_SELECT, reverses_invoice: { select: BILL_SELECT } },
       orderBy: [{ invoice_date: 'asc' }, { id: 'asc' }],
     }),
     prisma.legalEntity.findMany({
@@ -689,6 +699,67 @@ export function buildPurchaseInvoiceCandidate(
   return withPostingDate(candidate, invoice.posting_date);
 }
 
+/** The bill as its run booked it: the file names the supplier account, so a missing one does not matter. */
+const deliveredBill = (
+  owned: OwnedPurchaseInvoice,
+  isDelivered: boolean,
+): OwnedPurchaseInvoice =>
+  isDelivered
+    ? {
+        ...owned,
+        invoice: {
+          ...owned.invoice,
+          vendor: withReadableAccount(owned.invoice.vendor),
+        },
+      }
+    : owned;
+
+/** AUT-4888: a counter-entry books the rows of its bill on the opposite side, as a document of its own. */
+function withReversedBill(
+  candidate: AccountingExportCandidate,
+  owned: OwnedPurchaseInvoice,
+): CounterCandidate {
+  const { invoice } = owned;
+  const bill = invoice.reverses_invoice;
+  if (!bill) return candidate;
+  return {
+    ...candidate,
+    takesBack: {
+      kind: 'PURCHASE_INVOICE',
+      id: bill.id,
+      amountsFrom: 'file',
+      original: (rules, isDelivered) =>
+        buildPurchaseInvoiceCandidate(
+          deliveredBill(
+            { ...owned, invoice: { ...bill, posting_date: null } },
+            isDelivered,
+          ),
+          rules,
+        ),
+      reverse: (original) =>
+        withPostingDate(
+          {
+            ...candidate,
+            rows: original.rows.map((row, index) => ({
+              ...row,
+              documentId: candidate.id,
+              documentNumber: invoice.vendor_invoice_number,
+              documentDate: candidate.date,
+              lineId: candidate.rows[index]?.lineId ?? row.lineId,
+              polarity: row.polarity === 'S' ? 'H' : 'S',
+              bookingText: purchaseBookingText(
+                invoice.vendor_invoice_number,
+                (row.taxCode as PurchaseTaxCode | undefined) ??
+                  PurchaseTaxCode.DOMESTIC,
+              ),
+            })),
+          },
+          invoice.posting_date,
+        ),
+    },
+  };
+}
+
 /** Bills of one legal entity, plus bills without a legal entity: those are listed as blocked, never dropped (AUT-2882). */
 async function loadEntityPurchaseInvoices(
   prisma: PrismaService,
@@ -719,7 +790,7 @@ export async function loadPurchaseInvoiceCandidates(
   dateFrom: Date,
   dateTo: Date,
   rules: AccountingExportAllocationRules,
-): Promise<AccountingExportCandidate[]> {
+): Promise<CounterCandidate[]> {
   const owned = await loadEntityPurchaseInvoices(
     prisma,
     tenantId,
@@ -736,7 +807,7 @@ export async function loadPurchaseInvoiceCandidates(
     const candidate = buildPurchaseInvoiceCandidate(entry, rules);
     return unlinked.has(entry.invoice.id)
       ? withUnlinkedVehicle(candidate, entry.invoice)
-      : candidate;
+      : withReversedBill(candidate, entry);
   });
 }
 
@@ -759,8 +830,8 @@ function withUnlinkedVehicle(
   };
 }
 
-/** AUT-4672: cancelled bills that are already in a file; the caller books them back. */
-export async function loadCancelledPurchaseInvoiceCandidates(
+/** AUT-4672: the counter bookings of cancelled bills that are already in a file. */
+export async function loadCancelledPurchaseInvoiceCounters(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
@@ -768,7 +839,7 @@ export async function loadCancelledPurchaseInvoiceCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
   cancelledIds: string[],
-): Promise<AccountingExportCandidate[]> {
+): Promise<CounterCandidate[]> {
   if (cancelledIds.length === 0) return [];
   const owned = await loadEntityPurchaseInvoices(
     prisma,
@@ -778,7 +849,17 @@ export async function loadCancelledPurchaseInvoiceCandidates(
     dateTo,
     { status: PurchaseInvoiceStatus.CANCELLED, id: { in: cancelledIds } },
   );
-  return owned.map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
+  return owned.map((entry) =>
+    counterBooking(rules, {
+      amountsFrom: 'file',
+      original: (billRules, isDelivered) =>
+        buildPurchaseInvoiceCandidate(
+          deliveredBill(entry, isDelivered),
+          billRules,
+        ),
+      reverse: toCounterBooking,
+    }),
+  );
 }
 
 /** Site ids of the entity's incoming bills in the period (export scope check). */

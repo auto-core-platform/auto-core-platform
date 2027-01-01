@@ -2,6 +2,7 @@ import { FileSpreadsheet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { AccountingExportPreviewResponseDto } from '@/api/useAccountingExports'
 import { AssumedTaxRateNotice } from '@/components/settings/accounting-export-assumed-tax-rate-notice'
+import { CounterBookingsNotice } from '@/components/settings/accounting-export-counter-bookings-notice'
 import { RewrittenNumbersNotice } from '@/components/settings/accounting-export-rewritten-numbers-notice'
 import { LeftOutNotice } from '@/components/settings/accounting-export-left-out'
 import { ExportPreviewBlockers, type OutsideSettings } from '@/components/settings/accounting-export-preview-blockers'
@@ -79,6 +80,8 @@ export function AccountingExportPreviewCard({
       <AssumedTaxRateNotice billNumbers={preview.assumedTaxRateBillNumbers} />
 
       <RewrittenNumbersNotice numbers={preview.rewrittenNumbers} />
+
+      <CounterBookingsNotice numbers={preview.counterBookingsOnCurrentSettings} />
 
       <LeftOutNotice
         count={preview.leftOut.documentCount}

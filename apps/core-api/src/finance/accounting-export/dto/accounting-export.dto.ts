@@ -255,6 +255,13 @@ export class AccountingExportPreviewResponseDto {
   })
   rewrittenNumbers?: AccountingExportRewrittenNumberDto[];
 
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Documents booked back on the accounts of today, because their rows were not found in the delivered file.',
+  })
+  counterBookingsOnCurrentSettings?: string[];
+
   @ApiProperty()
   rowCount!: number;
 
