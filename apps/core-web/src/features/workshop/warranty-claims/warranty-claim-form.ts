@@ -92,6 +92,8 @@ export type WarrantyClaimDraft = {
   causingPartLineItemId: string
   mainLabourLineItemId: string
   approvedAmount: string
+  /** AUT-4229: who bears the difference of a partial approval; empty while open. */
+  differenceBearer: NonNullable<WarrantyClaim['differenceBearer']> | ''
 }
 
 export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
@@ -108,7 +110,38 @@ export function draftFromClaim(claim: WarrantyClaim): WarrantyClaimDraft {
     causingPartLineItemId: claim.causingPartLineItemId ?? '',
     mainLabourLineItemId: claim.mainLabourLineItemId ?? '',
     approvedAmount: claim.approvedAmountNet ?? '',
+    differenceBearer: claim.differenceBearer ?? '',
   }
+}
+
+export type PromisedAmountIssue = 'unreadable' | 'missing' | 'zero' | 'above'
+
+/** AUT-4229: why an amount cannot be the promised one, or null. The server applies the same bounds. */
+export function promisedAmountIssue(
+  amount: number | null | undefined,
+  claimed: number | null,
+  required: boolean,
+): PromisedAmountIssue | null {
+  if (amount === undefined) return 'unreadable'
+  if (amount === null) return required ? 'missing' : null
+  if (required && amount === 0) return 'zero'
+  return claimed !== null && amount > claimed ? 'above' : null
+}
+
+/** The same for the editor's field: an approved claim keeps an amount once it has one. */
+export function draftPromisedAmountIssue(
+  claim: Pick<WarrantyClaim, 'status' | 'claimedAmountNet' | 'approvedAmountNet'>,
+  text: string,
+): PromisedAmountIssue | null {
+  if (claim.status !== 'APPROVED' && claim.status !== 'SUBMITTED_EXTERNALLY') return null
+  // An untouched field is never in the way: older claims may carry an amount above the claimed one.
+  if (text === (claim.approvedAmountNet ?? '')) return null
+  const parsed = parseClaimedAmount(text)
+  const claimed = claim.claimedAmountNet == null ? null : Number(claim.claimedAmountNet)
+  const required = claim.status === 'APPROVED' && claim.approvedAmountNet != null
+  const issue = promisedAmountIssue(parsed.valid ? parsed.value : undefined, claimed, required)
+  if (issue) return issue
+  return claim.status === 'APPROVED' && parsed.value === 0 ? 'zero' : null
 }
 
 export type ParsedAmount = { valid: boolean; value: number | null }
@@ -175,9 +208,20 @@ function brandFieldPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): U
   if (next.mainLabourLineItemId !== saved.mainLabourLineItemId) {
     payload.mainLabourLineItemId = next.mainLabourLineItemId || null
   }
+  return { ...payload, ...promisedAmountPatch(saved, next) }
+}
+
+/** AUT-4229: the promised amount and the bearer of a draft, as far as they differ from the saved ones. */
+function promisedAmountPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): UpdateWarrantyClaimPayload {
+  const payload: UpdateWarrantyClaimPayload = {}
   if (next.approvedAmount !== saved.approvedAmount) {
     const amount = parseClaimedAmount(next.approvedAmount)
     if (amount.valid) payload.approvedAmountNet = amount.value
+  }
+  // A new amount can bring the difference back, so the chosen bearer goes with it.
+  const resend = payload.approvedAmountNet != null && next.differenceBearer !== ''
+  if (resend || next.differenceBearer !== saved.differenceBearer) {
+    payload.differenceBearer = next.differenceBearer || null
   }
   return payload
 }

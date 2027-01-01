@@ -11313,6 +11313,8 @@ model WarrantyClaim {
   submitted_data             Json?
   /// Amount the manufacturer approved, EUR net.
   approved_amount_net        Decimal? @db.Decimal(12, 2)
+  /// AUT-4229: who bears the difference when less than claimed was approved.
+  difference_bearer          CostBearer?
 
   pdf_storage_bucket   String?
   pdf_storage_key      String?

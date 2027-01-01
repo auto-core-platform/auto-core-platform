@@ -108354,6 +108354,16 @@
             "nullable": true,
             "description": "EUR, net"
           },
+          "differenceBearer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "Who bears the part the manufacturer does not pay"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -108430,6 +108440,7 @@
           "causingPartLineItemId",
           "mainLabourLineItemId",
           "approvedAmountNet",
+          "differenceBearer",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -108562,6 +108573,16 @@
             "type": "number",
             "nullable": true,
             "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
           "status": {
             "type": "string",
@@ -109335,6 +109356,7 @@
               "AMBIGUOUS",
               "NOT_OPEN",
               "BAD_AMOUNT",
+              "AMOUNT_NOT_POSSIBLE",
               "CONFLICTING_ROWS"
             ]
           }

@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next'
 import type { WarrantyClaim } from "@/api/types";
-import { StatusBadge } from "@/components/status/StatusBadge";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatEur, warrantyClaimTypeLabel } from "./warranty-claim-form";
+import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
+import { partialApproval } from "./claim-billing";
 
 type WarrantyClaimListProps = {
   claims: WarrantyClaim[];
@@ -39,12 +40,13 @@ export function WarrantyClaimList({ claims, activeClaimId, onSelect }: WarrantyC
             >
               <span className="flex items-center justify-between gap-2">
                 <span className="font-medium text-foreground">{warrantyClaimTypeLabel(claim.type)}</span>
-                <StatusBadge status={claim.status} />
+                <ClaimStatusBadges claim={claim} />
               </span>
               <span className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-                <span className="tabular-nums">{formatEur(claim.claimedAmountNet)}</span>
+                {!partialApproval(claim) && <span className="tabular-nums">{formatEur(claim.claimedAmountNet)}</span>}
                 <span>{t('warranty.list.updated', { date: formatDay(claim.updatedAt) })}</span>
               </span>
+              <ClaimDifference claim={claim} />
             </button>
           </li>
         );

@@ -1,6 +1,7 @@
 import type { WorkshopLineItemType } from '@prisma/client';
 import { formatViennaDateTime } from '../common/i18n/vienna-date-time.js';
 import type { WarrantyClaimResponse } from './warranty-claim.mapper.js';
+import { isPartlyApproved } from './warranty-claim.partial.js';
 
 export const DEFAULT_PRIMARY = '#1d4ed8';
 export const DEFAULT_SECONDARY = '#0f172a';
@@ -12,13 +13,21 @@ export const TYPE_TITLES: Record<WarrantyClaimResponse['type'], string> = {
   GEWAEHRLEISTUNG: 'Gewährleistungsantrag',
 };
 
-export const STATUS_LABELS: Record<WarrantyClaimResponse['status'], string> = {
+const STATUS_LABELS: Record<WarrantyClaimResponse['status'], string> = {
   DRAFT: 'Entwurf',
   SUBMITTED_EXTERNALLY: 'Beim Hersteller eingereicht',
   APPROVED: 'Genehmigt',
   REJECTED: 'Abgelehnt',
   CLOSED: 'Abgeschlossen',
 };
+
+/** AUT-4229: a partial approval shows as such, also after the claim was closed. */
+export function statusText(claim: WarrantyClaimResponse): string {
+  if (!isPartlyApproved(claim)) return STATUS_LABELS[claim.status];
+  return claim.status === 'CLOSED'
+    ? `${STATUS_LABELS.CLOSED} · Teilweise genehmigt`
+    : 'Teilweise genehmigt';
+}
 
 export const LINE_TYPE_LABELS: Record<WorkshopLineItemType, string> = {
   LABOR: 'Arbeit',
