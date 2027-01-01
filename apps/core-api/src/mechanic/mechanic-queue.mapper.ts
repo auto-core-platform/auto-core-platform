@@ -1,6 +1,7 @@
 import { siteDay } from '../common/i18n/vienna-date-time.js';
 import { laborLineHours } from '../common/labor/labor-line-hours.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
+import { clockedMs } from '../workshop/clocked-duration.js';
 import {
   PartsReservationStatus,
   Prisma,
@@ -252,8 +253,7 @@ export function sumLaborMinutes(
   now: Date,
 ): number {
   const ms = entries.reduce((sum, e) => {
-    const end = e.ended_at ?? now;
-    return sum + Math.max(0, end.getTime() - e.started_at.getTime());
+    return sum + clockedMs(e.started_at, e.ended_at ?? now);
   }, 0);
   return Math.floor(ms / 60000);
 }

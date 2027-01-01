@@ -1,4 +1,5 @@
 import { WorkshopLineItemType } from '@prisma/client';
+import { clockedMs } from './clocked-duration.js';
 
 /**
  * Labor margin and efficiency for one workshop order (AUT-40).
@@ -104,10 +105,7 @@ export function sumTrackedHoursByTask(
   const msByTask = new Map<string, number>();
   for (const entry of entries) {
     if (entry.ended_at === null) continue;
-    const ms = Math.max(
-      0,
-      entry.ended_at.getTime() - entry.started_at.getTime(),
-    );
+    const ms = clockedMs(entry.started_at, entry.ended_at);
     msByTask.set(
       entry.workshop_task_id,
       (msByTask.get(entry.workshop_task_id) ?? 0) + ms,

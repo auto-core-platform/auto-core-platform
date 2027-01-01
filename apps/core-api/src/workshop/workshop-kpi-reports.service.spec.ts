@@ -1873,12 +1873,12 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       ],
       schedules: [siteSchedule('m1')],
-      // 108 s = 0.03 h clocked.
+      // 08:00 to 08:02 as shown = 0.03 h clocked; the seconds do not count (AUT-4961).
       closedEntries: [
         {
           employee_id: 'm1',
-          started_at: new Date('2026-03-02T08:00:00.000Z'),
-          ended_at: new Date('2026-03-02T08:01:48.000Z'),
+          started_at: new Date('2026-03-02T08:00:50.000Z'),
+          ended_at: new Date('2026-03-02T08:02:10.000Z'),
         },
       ],
       openEntries: [],

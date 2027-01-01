@@ -62,6 +62,7 @@ import {
   reportPeriodKey,
   splitLaborIntervalByPeriod,
 } from './workshop-kpi-reports.math.js';
+import { toWholeMinute } from './clocked-duration.js';
 import {
   orderWeights,
   splitByWeights,
@@ -514,10 +515,10 @@ function addClockedHours(
     if (!buckets.mechanics.has(entry.employee_id) || !entry.ended_at) continue;
     buckets.reportMechanicIds.add(entry.employee_id);
     const clippedStart = new Date(
-      Math.max(entry.started_at.getTime(), rangeStart.getTime()),
+      Math.max(toWholeMinute(entry.started_at).getTime(), rangeStart.getTime()),
     );
     const clippedEnd = new Date(
-      Math.min(entry.ended_at.getTime(), rangeEnd.getTime()),
+      Math.min(toWholeMinute(entry.ended_at).getTime(), rangeEnd.getTime()),
     );
     if (clippedEnd <= clippedStart) continue;
     const day = localDateForInstant(clippedStart, buckets.timezone);

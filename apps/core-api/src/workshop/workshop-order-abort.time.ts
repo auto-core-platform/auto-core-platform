@@ -3,6 +3,7 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import { clockedMs } from './clocked-duration.js';
 
 const MS_PER_MINUTE = 60_000;
 
@@ -22,10 +23,7 @@ async function trackedMsByTask(
   });
   const byTask = new Map<string, number>();
   for (const entry of entries) {
-    const ms = Math.max(
-      (entry.ended_at ?? now).getTime() - entry.started_at.getTime(),
-      0,
-    );
+    const ms = clockedMs(entry.started_at, entry.ended_at ?? now);
     byTask.set(
       entry.workshop_task_id,
       (byTask.get(entry.workshop_task_id) ?? 0) + ms,
