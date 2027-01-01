@@ -30,9 +30,12 @@ import { useWorkshopOrderListView } from './useWorkshopOrderListView'
 import { useServiceAdvisorOptions } from './use-service-advisor-options'
 import { useWorkshopOrderBulkActions } from './WorkshopOrderBulkActions'
 
-/** AUT-4906: the narrow checkbox column; on tablets the other cells give it room, so the mechanic stays in view (AUT-4033). */
+/**
+ * AUT-4906: the narrow checkbox column; on tablets the other cells give it room, so the mechanic stays in view (AUT-4033).
+ * The sort button of the next heading reaches 12 px to the left: 6 px stay free, so both are safe to hit (WCAG 2.5.8).
+ */
 const SELECTABLE_LIST_CLASS =
-  'md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5 md:max-lg:[&_td[data-column-id=select]]:px-1 md:max-lg:[&_th:has([role=checkbox])]:px-1'
+  'lg:[&_th:has([role=checkbox])]:pr-1.5 md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5 md:max-lg:[&_td[data-column-id=select]]:px-1 md:max-lg:[&_th:has([role=checkbox])]:px-1 md:max-lg:[&_th:has([role=checkbox])+th_button]:-ml-1'
 const LIST_CLASS = 'md:max-lg:[&_td]:px-2 md:max-lg:[&_th]:px-2'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
