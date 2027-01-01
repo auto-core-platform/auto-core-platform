@@ -14,16 +14,6 @@ import type {
   WorkshopTask,
 } from "@/api/types";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { WarrantyClaimTypeField } from "./WarrantyClaimTypeField";
@@ -64,9 +54,8 @@ import { holdsForInvalidDate } from '@/components/ui/date-guard'
 import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
 import { ClaimInvoices } from "./ClaimInvoices";
 import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
-import { partialApproval } from "./claim-billing";
-import { usePromisedAmountSync } from "./use-promised-amount-sync";
-import { DisabledReason } from "@/components/ui/disabled-reason";
+import { dropFieldAmountsFor, usePromisedAmountSync } from "./use-promised-amount-sync";
+import { CloseWarrantyClaimDialog } from "./CloseWarrantyClaimDialog";
 import { ClaimPromisedAmount, usePromisedAmountMessage } from "./ClaimPromisedAmount";
 import { useClaimBrand } from "./use-claim-brand";
 
@@ -252,12 +241,7 @@ export function WarrantyClaimEditor({
     > = {},
   ): Promise<boolean> => {
     setBusyAction(status);
-    // The approval dialog brings its own amount, so what is left in the editor's field must not stop it.
-    if (extra.approvedAmountNet !== undefined) {
-      const { approvedAmount, differenceBearer } = savedDraftRef.current;
-      latestDraftRef.current = { ...latestDraftRef.current, approvedAmount, differenceBearer };
-      setDraft(latestDraftRef.current);
-    }
+    dropFieldAmountsFor(extra, savedDraftRef, latestDraftRef, setDraft);
     try {
       const saved = await flushPendingChanges();
       if (!saved) return false;
@@ -328,8 +312,6 @@ export function WarrantyClaimEditor({
       ...payer.handlers,
     },
   });
-
-  const bearerMissing = partialApproval(claim) !== null && !draft.differenceBearer;
 
   const statusNotice = !contentEditable
     ? claim.status === "CLOSED"
@@ -586,38 +568,14 @@ export function WarrantyClaimEditor({
         onConfirm={() => void deleteDraft()}
       />
 
-      <AlertDialog open={closeConfirmOpen} onOpenChange={setCloseConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("warranty.editor.closeTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("warranty.editor.closeDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyAction === "CLOSED"}>
-              {t("warranty.editor.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={busyAction === "CLOSED" || bearerMissing}
-              aria-describedby={bearerMissing ? "warranty-close-reason" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                void changeStatus("CLOSED").then((closed) => {
-                  if (closed) setCloseConfirmOpen(false);
-                });
-              }}
-            >
-              {t("warranty.editor.closeClaim")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-          {bearerMissing && (
-            <DisabledReason
-              id="warranty-close-reason"
-              className="text-right"
-              reason={t("warranty.editor.closeNeedsBearer")}
-            />
-          )}
-        </AlertDialogContent>
-      </AlertDialog>
+      <CloseWarrantyClaimDialog
+        open={closeConfirmOpen}
+        onOpenChange={setCloseConfirmOpen}
+        claim={claim}
+        bearer={draft.differenceBearer}
+        isClosing={busyAction === "CLOSED"}
+        onConfirm={() => changeStatus("CLOSED")}
+      />
     </section>
   );
 }

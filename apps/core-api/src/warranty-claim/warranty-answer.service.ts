@@ -38,17 +38,23 @@ interface ClaimState {
   difference_bearer: CostBearer | null;
 }
 
+/** AUT-4229: a rejection promises nothing, so an amount above the claimed one is left out of it. */
+function answeredAmount(
+  claim: ClaimState,
+  row: WarrantyAnswerRow,
+): Prisma.Decimal | null {
+  if (!row.amount) return null;
+  const amount = new Prisma.Decimal(row.amount);
+  const above = claim.claimed_amount_net?.lt(amount);
+  return row.outcome === 'REJECTED' && above ? null : amount;
+}
+
 /** Reason and amount of the answer where they differ from the claim. */
 function answerChanges(
   claim: ClaimState,
   row: WarrantyAnswerRow,
 ): Prisma.WarrantyClaimUpdateManyMutationInput {
-  const read = row.amount ? new Prisma.Decimal(row.amount) : null;
-  // AUT-4229: a rejection promises nothing, so an amount above the claimed one is left out of it.
-  const amount =
-    row.outcome === 'REJECTED' && claim.claimed_amount_net?.lt(read ?? 0)
-      ? null
-      : read;
+  const amount = answeredAmount(claim, row);
   const changes: Prisma.WarrantyClaimUpdateManyMutationInput = {};
   if (row.reason && row.reason !== claim.decision_note) {
     changes.decision_note = row.reason;

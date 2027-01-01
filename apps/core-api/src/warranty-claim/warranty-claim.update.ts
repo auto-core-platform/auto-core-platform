@@ -3,6 +3,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   Prisma,
   WarrantyClaimStatus,
   WorkshopLineItemType,
@@ -16,6 +17,7 @@ import {
   assertBearerForClosing,
   assertPromisedAmount,
   nextDifferenceBearer,
+  type PromisedAmounts,
 } from './warranty-claim.partial.js';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
@@ -49,60 +51,81 @@ function sameAmount(a: Prisma.Decimal | null, b: Prisma.Decimal | null) {
   return (a?.toFixed(2) ?? null) === (b?.toFixed(2) ?? null);
 }
 
-/** AUT-4229: the promised amount and who bears the difference, as far as this save changes them. */
-function promisedAmountData(
+/** The values the promised amount is judged by, as they are after this save. */
+function promisedAmountsAfter(
   current: WarrantyClaimRow,
   dto: UpdateWarrantyClaimDto,
-): Prisma.WarrantyClaimUpdateManyMutationInput {
-  const status = dto.status ?? current.status;
-  const next = {
+): PromisedAmounts {
+  return {
     type: dto.type ?? current.type,
-    status,
+    status: dto.status ?? current.status,
     claimed: decimalOr(dto.claimedAmountNet, current.claimed_amount_net),
     approved: decimalOr(dto.approvedAmountNet, current.approved_amount_net),
   };
-  const approvedChanged = !sameAmount(
-    next.approved,
-    current.approved_amount_net,
-  );
-  // Stored rows are only checked when this save touches an amount or approves the claim.
-  const approving =
-    status === WarrantyClaimStatus.APPROVED && current.status !== status;
-  const claimedChanged =
-    isWarrantyClaimContentEditable(current.status) &&
-    !sameAmount(next.claimed, current.claimed_amount_net);
-  if (approvedChanged || claimedChanged || approving) {
-    assertPromisedAmount(next);
+}
+
+/** Stored rows are only checked when this save touches an amount or approves the claim. */
+function touchesPromisedAmount(
+  current: WarrantyClaimRow,
+  next: PromisedAmounts,
+): boolean {
+  if (!sameAmount(next.approved, current.approved_amount_net)) return true;
+  if (current.status !== next.status) {
+    if (next.status === WarrantyClaimStatus.APPROVED) return true;
   }
+  return (
+    isWarrantyClaimContentEditable(current.status) &&
+    !sameAmount(next.claimed, current.claimed_amount_net)
+  );
+}
+
+/** An approved claim, also once closed, keeps a bearer. Closing it needs one. */
+function bearerAfter(
+  current: WarrantyClaimRow,
+  next: PromisedAmounts,
+  requested: UpdateWarrantyClaimDto['differenceBearer'],
+): CostBearer | null {
   const closingApproved =
-    status === WarrantyClaimStatus.CLOSED &&
+    next.status === WarrantyClaimStatus.CLOSED &&
     current.decision_outcome === WarrantyClaimStatus.APPROVED;
   const bearer = nextDifferenceBearer(
     {
       ...next,
       approvedOutcome:
-        status === WarrantyClaimStatus.APPROVED || closingApproved,
+        next.status === WarrantyClaimStatus.APPROVED || closingApproved,
     },
-    dto.differenceBearer,
+    requested,
     current.difference_bearer,
   );
-  const bearerChanged = bearer !== (current.difference_bearer ?? null);
   if (closingApproved && current.status === WarrantyClaimStatus.APPROVED) {
     assertBearerForClosing(next, bearer);
   }
-  if (
-    (approvedChanged || bearerChanged) &&
-    current.status === WarrantyClaimStatus.CLOSED
-  ) {
+  return bearer;
+}
+
+/** AUT-4229: the promised amount and who bears the difference, as far as this save changes them. */
+function promisedAmountData(
+  current: WarrantyClaimRow,
+  dto: UpdateWarrantyClaimDto,
+): Prisma.WarrantyClaimUpdateManyMutationInput {
+  const next = promisedAmountsAfter(current, dto);
+  if (touchesPromisedAmount(current, next)) assertPromisedAmount(next);
+  const bearer = bearerAfter(current, next, dto.differenceBearer);
+  const data: Prisma.WarrantyClaimUpdateManyMutationInput = {};
+  if (!sameAmount(next.approved, current.approved_amount_net)) {
+    data.approved_amount_net = next.approved;
+  }
+  if (bearer !== (current.difference_bearer ?? null)) {
+    data.difference_bearer = bearer;
+  }
+  const frozen = current.status === WarrantyClaimStatus.CLOSED;
+  if (frozen && Object.keys(data).length > 0) {
     throw new ConflictException({
       code: WARRANTY_CLAIM_ERROR_CODES.CLOSED,
       message: 'A closed warranty claim is read-only.',
     });
   }
-  return {
-    ...(approvedChanged ? { approved_amount_net: next.approved } : {}),
-    ...(bearerChanged ? { difference_bearer: bearer } : {}),
-  };
+  return data;
 }
 
 export interface NextClaimFields {

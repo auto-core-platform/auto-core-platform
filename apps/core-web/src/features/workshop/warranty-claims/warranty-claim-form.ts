@@ -208,15 +208,19 @@ function brandFieldPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): U
   if (next.mainLabourLineItemId !== saved.mainLabourLineItemId) {
     payload.mainLabourLineItemId = next.mainLabourLineItemId || null
   }
+  return { ...payload, ...promisedAmountPatch(saved, next) }
+}
+
+/** AUT-4229: the promised amount and the bearer of a draft, as far as they differ from the saved ones. */
+function promisedAmountPatch(saved: WarrantyClaimDraft, next: WarrantyClaimDraft): UpdateWarrantyClaimPayload {
+  const payload: UpdateWarrantyClaimPayload = {}
   if (next.approvedAmount !== saved.approvedAmount) {
     const amount = parseClaimedAmount(next.approvedAmount)
     if (amount.valid) payload.approvedAmountNet = amount.value
   }
   // A new amount can bring the difference back, so the chosen bearer goes with it.
-  if (
-    next.differenceBearer !== saved.differenceBearer ||
-    (payload.approvedAmountNet != null && next.differenceBearer !== '')
-  ) {
+  const resend = payload.approvedAmountNet != null && next.differenceBearer !== ''
+  if (resend || next.differenceBearer !== saved.differenceBearer) {
     payload.differenceBearer = next.differenceBearer || null
   }
   return payload

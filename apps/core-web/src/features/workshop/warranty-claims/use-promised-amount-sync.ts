@@ -36,3 +36,19 @@ export function usePromisedAmountSync(
     setDraft(latestRef.current)
   }, [approvedAmountNet, differenceBearer, savedRef, latestRef, setDraft])
 }
+
+/**
+ * The approval dialog brings its own amount, so what is left in the editor's field must not stop it:
+ * the field goes back to the saved values before the dialog's are sent.
+ */
+export function dropFieldAmountsFor(
+  dialogValues: { approvedAmountNet?: number | null },
+  savedRef: DraftRef,
+  latestRef: DraftRef,
+  setDraft: Dispatch<SetStateAction<WarrantyClaimDraft>>,
+) {
+  if (dialogValues.approvedAmountNet === undefined) return
+  const { approvedAmount, differenceBearer } = savedRef.current
+  latestRef.current = { ...latestRef.current, approvedAmount, differenceBearer }
+  setDraft(latestRef.current)
+}
