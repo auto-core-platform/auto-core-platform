@@ -18,6 +18,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { WorkshopApproverKind, WorkshopOrderPriority } from '@prisma/client';
+import { CreditLimitReasonField } from './workshop-credit-limit.dto.js';
 
 /** The stored texts have no own limit; this is about what the JSON body limit lets through. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
@@ -333,4 +334,7 @@ export class UpdateWorkshopOrderDto extends BringTimeFieldsDto {
   @IsOptional()
   @IsUUID()
   expectedServiceAdvisorId?: string | null;
+
+  @CreditLimitReasonField()
+  creditLimitReason?: string;
 }
