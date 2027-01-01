@@ -240,9 +240,15 @@ export class WorkshopRepairOrderService {
     assertRepairOrderChoice(order, dto);
     const snapshot = toSnapshot(order, dto);
     const pdf = await this.render(scope, order, snapshot, new Date(), null);
-    return this.createRow(this.prisma, scope, snapshot, pdf, {
-      status: WorkshopRepairOrderStatus.PRINTED,
-      channel: WorkshopRepairOrderChannel.PAPER,
+    return this.prisma.$transaction(async (tx) => {
+      // A party change drops the printed sheets; one rendered before it must not be filed after it.
+      const current = await this.lockOrder(tx, scope);
+      this.assertSameContent(current, repairOrderContentHash(order.content));
+      assertRepairOrderChoice(current, dto);
+      return this.createRow(tx, scope, snapshot, pdf, {
+        status: WorkshopRepairOrderStatus.PRINTED,
+        channel: WorkshopRepairOrderChannel.PAPER,
+      });
     });
   }
 

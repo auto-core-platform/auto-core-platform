@@ -6346,7 +6346,7 @@
     "price": {
       "title": "Preisangabe",
       "lines": "Laut Positionen: {{amount}} inkl. USt.",
-      "noLines": "Laut Positionen (keine Preise erfasst)",
+      "noLines": "Laut Positionen (Preise fehlen ganz oder teilweise)",
       "upperLimit": "Obergrenze inkl. USt.",
       "limit": "Obergrenze in EUR",
       "byEffort": "Nach Aufwand"

@@ -7,7 +7,6 @@ import {
   WorkshopCheckInStatus,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
-  WorkshopRepairOrderStatus,
 } from '@prisma/client';
 import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { orderPayerOf } from '../invoices/payer/order-payer.js';
@@ -26,7 +25,10 @@ import {
   INTAKE_VALUES_AUDIT_ENTITY,
   INTAKE_VALUES_AUDIT_SOURCE,
 } from './workshop-intake-values.helpers.js';
-import { payerUpdateData } from './workshop-order-payer.helpers.js';
+import {
+  dropPrintedRepairOrders,
+  payerUpdateData,
+} from './workshop-order-payer.helpers.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import { assertOrderEditable } from './workshop-order.helpers.js';
 import { hasSignedRepairOrder } from './workshop-repair-order.gate.js';
@@ -545,14 +547,8 @@ async function writeParties(
     where: { id, tenant_id: tenantId, site_id: siteId },
     data,
   });
-  // AUT-4909: a printed, unsigned repair order names the old customer or car; signed ones block the change above.
-  await tx.workshopRepairOrder.deleteMany({
-    where: {
-      tenant_id: tenantId,
-      workshop_order_id: id,
-      status: WorkshopRepairOrderStatus.PRINTED,
-    },
-  });
+  // AUT-4909: signed repair orders block the change above; printed ones go.
+  await dropPrintedRepairOrders(tx, tenantId, id);
   await services.auditService?.recordTenantMutation(
     {
       entityType: INTAKE_VALUES_AUDIT_ENTITY,

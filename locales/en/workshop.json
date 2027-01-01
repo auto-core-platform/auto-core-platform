@@ -6346,7 +6346,7 @@
     "price": {
       "title": "Price information",
       "lines": "As listed: {{amount}} incl. VAT",
-      "noLines": "As listed (no prices entered)",
+      "noLines": "As listed (some or all prices missing)",
       "upperLimit": "Upper limit incl. VAT",
       "limit": "Upper limit in EUR",
       "byEffort": "By effort"

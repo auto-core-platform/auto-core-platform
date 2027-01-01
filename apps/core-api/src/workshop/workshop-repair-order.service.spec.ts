@@ -352,6 +352,21 @@ describe('WorkshopRepairOrderService (AUT-4909)', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('files no printed sheet when the order changed while it rendered', async () => {
+    const world: World = { taskIds: ['k1'] };
+    const { service, create, renderer } = setup(world);
+    renderer.renderRepairOrder.mockImplementationOnce(() => {
+      world.taskIds = ['k1', 'k2'];
+      return Promise.resolve(Buffer.from('%PDF-1'));
+    });
+    await expect(
+      service.print(ORDER, { locale: 'de', priceMode: 'BY_EFFORT' }),
+    ).rejects.toMatchObject({
+      response: { code: 'WORKSHOP_REPAIR_ORDER_CONTENT_CHANGED' },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it.each<[string, World, Partial<SignRepairOrderDto>, string]>([
     ['LINES without lines', {}, { priceMode: 'LINES' }, 'NO_LINES'],
     [

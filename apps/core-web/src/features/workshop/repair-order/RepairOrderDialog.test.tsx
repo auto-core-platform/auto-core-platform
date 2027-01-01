@@ -85,7 +85,9 @@ describe('RepairOrderDialog (AUT-4909)', () => {
 
     expect(screen.getByRole('dialog')).toHaveTextContent('Alex Muster, Testweg 1, 1010 Wien')
     expect(screen.getByRole('dialog')).toHaveTextContent('Bremsen prüfen')
+    // The same option is off while only some lines lack a price, so it must not say that none has one.
     expect(radio(text.price.noLines)).toBeDisabled()
+    expect(radio(text.price.noLines)).toHaveAccessibleName(/teilweise/)
     expect(radio(text.price.upperLimit)).not.toBeChecked()
     expect(radio(text.price.byEffort)).not.toBeChecked()
     draw()

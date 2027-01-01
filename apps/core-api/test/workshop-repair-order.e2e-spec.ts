@@ -398,6 +398,22 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
     expect((await state(orderId)).documents).toEqual([]);
   });
 
+  it('WHEN only the payer of the order changes THEN the printed unsigned sheet is gone', async () => {
+    const { orderId } = await newOrder();
+    await http()
+      .post(`${base(orderId)}/print`)
+      .set(auth())
+      .send({ locale: 'de', priceMode: 'BY_EFFORT' })
+      .expect(201);
+    const payer = await newCustomer();
+    await http()
+      .patch(`/api/workshop/orders/${orderId}`)
+      .set(auth())
+      .send({ billToCustomerId: payer.id })
+      .expect(200);
+    expect((await state(orderId)).documents).toEqual([]);
+  });
+
   it('WHEN new terms are saved THEN the older signed document keeps its text', async () => {
     await saveTerms('Bedingungen alt');
     const { orderId } = await newOrder();
