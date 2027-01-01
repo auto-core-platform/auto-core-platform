@@ -4,7 +4,8 @@ import { i18n } from '@/lib/i18n'
 import { fetchJsonWithAuth, throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
-import { workshopKeys } from './workshop/keys'
+// Through './workshop': importing './workshop/keys' alone here splits the keys into one more startup file.
+import { workshopKeys } from './workshop'
 
 export type RepairOrderState = components['schemas']['RepairOrderStateDto']
 export type RepairOrderDraft = components['schemas']['RepairOrderDraftDto']

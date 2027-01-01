@@ -2,6 +2,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { ApiRootModule } from '../api-root.module.js';
 import { AccountingWriteGuard } from './accounting-write.guard.js';
+import { memberRow } from './member-row.spec.support.js';
+import type { LegacyRole } from './operation-types.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
 import { listRegisteredRoutes } from './route-inventory.js';
@@ -28,7 +30,7 @@ async function decide(role: string, id: string): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {
