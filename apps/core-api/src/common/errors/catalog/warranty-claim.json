@@ -79,6 +79,21 @@
     "de": "Entscheidungsdatum des Garantieantrags erforderlich.",
     "public": true
   },
+  "WARRANTY_CLAIM_DOCUMENT_LIMIT": {
+    "en": "A claim holds at most 50 files and 100 MB.",
+    "de": "Ein Antrag fasst höchstens 50 Dateien und 100 MB.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_DOCUMENT_LOCKED": {
+    "en": "This file was submitted with the claim and stays.",
+    "de": "Diese Datei wurde mit eingereicht und bleibt.",
+    "public": true
+  },
+  "WARRANTY_CLAIM_DOCUMENT_NOT_FOUND": {
+    "en": "File not found. Reload the page.",
+    "de": "Die Datei wurde nicht gefunden. Bitte die Seite neu laden.",
+    "public": true
+  },
   "WARRANTY_CLAIM_INVALID_TRANSITION": {
     "en": "Warranty claim invalid transition.",
     "de": "Ungültiger Statusübergang des Garantieantrags.",

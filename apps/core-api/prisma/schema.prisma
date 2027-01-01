@@ -205,6 +205,7 @@ model Tenant {
   warrantyClaims                   WarrantyClaim[]
   warrantyApprovalRequests         WarrantyApprovalRequest[]
   warrantyClaimLines               WarrantyClaimLine[]
+  warrantyClaimDocuments           WarrantyClaimDocument[]
   warrantyBrandSettings            WarrantyBrandSetting[]
   workshopTasks                    WorkshopTask[]
   workshopTaskLineItems            WorkshopTaskLineItem[]
@@ -610,6 +611,7 @@ model User {
   purchase_replacements_created PurchaseOrderReplacement[] @relation("PurchaseReplacementCreatedBy")
   uploadedVehicleDocuments          VehicleDocument[]            @relation("VehicleDocumentUploadedBy")
   deletedVehicleDocuments           VehicleDocument[]            @relation("VehicleDocumentDeletedBy")
+  uploadedWarrantyClaimDocuments    WarrantyClaimDocument[]      @relation("WarrantyClaimDocumentUploadedBy")
   supplierEInvoicesUploaded         SupplierEInvoiceReceipt[]
   sales_deliveries                  SalesDelivery[]
   sales_delivery_returns            SalesDeliveryReturn[]
@@ -11325,6 +11327,7 @@ model WarrantyClaim {
   approval_request_id String?
   approval_request    WarrantyApprovalRequest? @relation(fields: [tenant_id, approval_request_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Cascade)
   lines              WarrantyClaimLine[]
+  documents          WarrantyClaimDocument[]
   tasks              WorkshopTask[]
   invoices           Invoice[]
   invoice_items      InvoiceItem[]
@@ -11444,6 +11447,31 @@ model WarrantyClaimLine {
   // The foreign key is checked on every delete of a workshop line; this index keeps that check off a full scan.
   @@index([workshop_task_line_item_id])
   @@map("warranty_claim_lines")
+}
+
+/// AUT-4232: a file of a claim (evidence, manufacturer's answer). The claim owns its own copy, so a photo picked
+/// from the order stays even if the order photo is removed later.
+model WarrantyClaimDocument {
+  id                  String        @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant        @relation(fields: [tenant_id], references: [id])
+  warranty_claim_id   String
+  warranty_claim      WarrantyClaim @relation(fields: [tenant_id, warranty_claim_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  /// The order photo this file was copied from. No foreign key on purpose.
+  source_media_id     String?
+  file_name           String        @db.VarChar(255)
+  mime_type           String        @db.VarChar(100)
+  size_bytes          Int
+  storage_bucket      String
+  storage_key         String
+  uploaded_by_user_id String?
+  uploaded_by         User?         @relation("WarrantyClaimDocumentUploadedBy", fields: [uploaded_by_user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime      @default(now())
+
+  @@unique([tenant_id, warranty_claim_id, source_media_id], map: "warranty_claim_documents_claim_source_key")
+  @@index([tenant_id])
+  @@index([uploaded_by_user_id])
+  @@map("warranty_claim_documents")
 }
 
 // =====================================================================// Web push for staff (ADR-0033, AUT-766)

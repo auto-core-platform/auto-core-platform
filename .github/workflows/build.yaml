@@ -1241,7 +1241,7 @@ jobs:
     # runs apt-get (the Azure apt mirror stalled shards for ~10 min). The tag must match the
     # playwright version in package-lock.json (enforced by check-playwright-docker-version.spec.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-resolute
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --ipc=host
     defaults:
       run:

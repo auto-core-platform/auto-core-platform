@@ -9103,6 +9103,18 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_DOCUMENT_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DOCUMENT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_INVALID_TRANSITION": {
       "public": true,
       "params": []
