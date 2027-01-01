@@ -15,7 +15,7 @@ Only **OWNER** and **ADMIN** members see this section.
     Make sure your import source (e.g. "legacy-dms") is configured under **Import sources**. One source can be marked as the default — it will be preselected in the wizard.
   </Step>
   <Step title="Pick entity type">
-    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
+    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts**, **Stock limits per site** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
   </Step>
   <Step title="Upload and dry run">
     Upload your CSV. Run a **dry run** first. The import leaves out rows with errors; the **error rows CSV** lists them so you can fix them.
@@ -44,6 +44,11 @@ For vehicles, the dry run warns when a license plate already belongs to another 
   </Accordion>
   <Accordion title="Parts, vendors and tyre sets">
     **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
+  </Accordion>
+  <Accordion title="Stock limits per site">
+    One row per part and site with **Part number**, **Site code**, **Minimum stock** and **Refill up to**. The part and the site must exist; otherwise the row is an error and the others are imported. The rules of the part page apply: **Refill up to** not below the minimum, whole numbers for pieces and sets, no new values for deactivated parts.
+
+    An empty cell changes nothing. The word `delete` (or `löschen`) removes the value; for the minimum stock it also removes **Refill up to**. You can import the same file again: equal values are skipped and only differences are changed. This import cannot be undone. For selected parts you can also use the [parts list](/en/workflows/inventory).
   </Accordion>
   <Accordion title="Loss rows in price lists and part imports">
     The dry run marks rows **Below cost** or **No markup** (sales price = cost price); the **Row filter** shows only those. The import applies only after you select **Confirm loss rows**, or **Confirm loss** per row. The dry run also warns about a cost price of 0, an unreadable recommended retail price, an unknown brand, and an EAN in Excel number notation.

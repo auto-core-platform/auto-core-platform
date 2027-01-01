@@ -24,6 +24,7 @@ describe('import entity types from the core-api registry', () => {
       'LABOR_OPERATION',
       'VENDOR',
       'PART',
+      'PART_SITE_SETTING',
       'VEHICLE_STOCK_OPENING',
       'VEHICLE_STOCK_OPENING_COST',
       'TYRE_SET',

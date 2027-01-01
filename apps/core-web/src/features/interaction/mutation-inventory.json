@@ -170,6 +170,13 @@
       "serverConfirmedReason": "User fencing requires the server journal-row lock to settle whether the operation is fenced or already applied/conflicted."
     },
     {
+      "operationId": "inventory.item.bulkStockLevels",
+      "owningHook": "useBulkStockLevels",
+      "sourceFile": "api/inventory-stock-levels.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks every part and decides which limits are new, changed, removed or refused."
+    },
+    {
       "operationId": "inventory.item.receive",
       "owningHook": "useReceiveInventoryStock",
       "sourceFile": "api/inventory.ts",

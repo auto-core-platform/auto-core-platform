@@ -465,6 +465,29 @@ export const LEGACY_OPEN_ITEM_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'legal_hold', required: false, headerAliases: ['legal_hold'] },
 ]
 
+const PART_SITE_SETTING_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  {
+    key: 'part_number',
+    required: true,
+    headerAliases: ['artikelnummer', 'sku', 'teilenummer', 'part number', 'part_number'],
+  },
+  {
+    key: 'site_code',
+    required: true,
+    headerAliases: ['site_code', 'standort-code', 'site code', 'standort'],
+  },
+  {
+    key: 'min_stock',
+    required: false,
+    headerAliases: ['mindestbestand', 'minimum stock', 'min_stock'],
+  },
+  {
+    key: 'refill_to',
+    required: false,
+    headerAliases: ['auffüllen auf', 'refill up to', 'refill_to', 'auffüllmenge'],
+  },
+]
+
 export const VEHICLE_STOCK_OPENING_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id'] },
   { key: 'vehicle_external_id', required: true, headerAliases: ['vehicle_external_id'] },
@@ -495,6 +518,7 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   LABOR_OPERATION: LABOR_OPERATION_IMPORT_FIELDS,
   VENDOR: VENDOR_IMPORT_FIELDS,
   PART: PART_IMPORT_FIELDS,
+  PART_SITE_SETTING: PART_SITE_SETTING_IMPORT_FIELDS,
   TYRE_SET: TYRE_SET_IMPORT_FIELDS,
   LEGACY_OPEN_ITEM: LEGACY_OPEN_ITEM_IMPORT_FIELDS,
   VEHICLE_STOCK_OPENING: VEHICLE_STOCK_OPENING_IMPORT_FIELDS,

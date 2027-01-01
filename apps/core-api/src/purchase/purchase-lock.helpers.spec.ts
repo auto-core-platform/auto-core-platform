@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Prisma } from '@prisma/client';
 import {
   LOCKABLE_TENANT_TABLES,
+  lockCatalogItems,
   lockSingleTenantTableRow,
 } from './purchase-lock.helpers.js';
 
@@ -71,6 +72,27 @@ describe('lockSingleTenantTableRow', () => {
     expect(new Set(LOCKABLE_TENANT_TABLES).size).toBe(
       LOCKABLE_TENANT_TABLES.length,
     );
+  });
+});
+
+describe('lockCatalogItems (AUT-4903)', () => {
+  it('locks each part once, in sorted order', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockCatalogItems(tx, 'tenant-1', ['b', 'a', 'b']);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw.mock.calls[0]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ strings: ['catalog_items'] }),
+        'tenant-1',
+        expect.objectContaining({ values: ['a', 'b'] }),
+      ]),
+    );
+  });
+
+  it('runs no query without parts', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockCatalogItems(tx, 'tenant-1', []);
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 });
 

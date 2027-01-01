@@ -133,6 +133,15 @@ export async function lockPurchaseOrderItems(
   await lockTenantRows(tx, 'purchase_order_items', tenantId, itemIds);
 }
 
+/** Parts of a stock limit change: bulk and import queue on the same rows in the same order. */
+export async function lockCatalogItems(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  itemIds: readonly string[],
+): Promise<void> {
+  await lockTenantRows(tx, 'catalog_items', tenantId, itemIds);
+}
+
 export async function lockPartsReservations(
   tx: Prisma.TransactionClient,
   tenantId: string,

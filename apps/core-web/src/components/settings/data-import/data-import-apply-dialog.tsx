@@ -70,6 +70,7 @@ const UNDO_SUPPORTED: Record<ImportEntityTypeUi, boolean> = {
   LABOR_OPERATION: true,
   VENDOR: false,
   PART: false,
+  PART_SITE_SETTING: false,
   TYRE_SET: false,
   LEGACY_OPEN_ITEM: false,
   VEHICLE_STOCK_OPENING: false,

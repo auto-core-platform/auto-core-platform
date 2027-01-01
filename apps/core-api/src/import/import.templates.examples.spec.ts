@@ -6,6 +6,7 @@ import { buildTemplateCsv } from './import.templates.js';
 import { planOpenItemRows } from './legacy-open-item-import.logic.js';
 import { normalizeLaborOperationRow } from './labor-operation-import.logic.js';
 import { normalizePartRow } from './part-import.logic.js';
+import { planPartSiteSettingRow } from './part-site-setting-import.logic.js';
 import { normalizeSupplierPriceListRow } from './supplier-price-list-import.logic.js';
 import { planTyreSetRows } from './tyre-set-import.logic.js';
 import { normalizeVehicleRow } from './vehicle-import-normalize.row.js';
@@ -87,6 +88,43 @@ describe('import templates (AUT-3481)', () => {
       cost_price: 6.5,
       retail_price: 12.9,
     });
+  });
+
+  it('gives two stock limit examples: new values and the word that removes them', () => {
+    const template = getImportTemplate(ImportEntityType.PART_SITE_SETTING);
+    const { headers, rows } = parseCsvFile(
+      Buffer.from(buildTemplateCsv(template), 'utf8'),
+    );
+    expect(headers).toEqual(template.fields.map((field) => field.label_de));
+    const ctx = {
+      partBySku: new Map([
+        ['MU-100', { id: 'part-1', unit: 'pcs', deactivated_at: null }],
+        ['MU-101', { id: 'part-2', unit: 'pcs', deactivated_at: null }],
+      ]),
+      siteIdByCode: new Map([['MAIN', 'site-1']]),
+      levelByKey: new Map([['part-2|site-1', { min_stock: 2, refill_to: 6 }]]),
+      seenInFile: new Map<string, number>(),
+    };
+    const mapping = Object.fromEntries(
+      template.fields.map((field) => [field.key, field.label_de]),
+    );
+    const planned = rows.map((row, index) =>
+      planPartSiteSettingRow(
+        index + 2,
+        rowToRecord(headers, row),
+        mapping,
+        ctx,
+      ),
+    );
+    expect(planned.map((row) => row.errors)).toEqual([[], []]);
+    expect(planned.map((row) => row.action)).toEqual([
+      ImportRowAction.CREATE,
+      ImportRowAction.UPDATE,
+    ]);
+    expect(planned.map((row) => row.normalized)).toMatchObject([
+      { min_stock: 4, refill_to: 10 },
+      { min_stock: null, refill_to: null },
+    ]);
   });
 
   it('gives two open item examples with German amounts, days and types', () => {

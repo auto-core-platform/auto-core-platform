@@ -801,6 +801,59 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach('aut-1030-single-price-applied-de-375', { body: await page.screenshot(), contentType: 'image/png' });
     });
+
+    test('AUT-4903: WHEN stock limits are set for two parts at 375px THEN the dialog fits and confirming clears the selection', async ({
+      page,
+    }, testInfo) => {
+      const copy = DE_INVENTORY.bulk.stockLevel;
+      const bodies: Record<string, unknown>[] = [];
+      await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({
+          json: [
+            { id: 'e2e-site-id', code: 'W', name: 'Wien', legalEntityId: 'le-1', legalEntityName: 'Muster Handel GmbH' },
+            { id: 'site-graz', code: 'G', name: 'Graz', legalEntityId: 'le-1', legalEntityName: 'Muster Handel GmbH' },
+          ],
+        }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+        route.fulfill({ json: priceDiscoveryPage([]) }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/stock-levels/bulk'), async (route) => {
+        const body = route.request().postDataJSON() as Record<string, unknown>;
+        bodies.push(body);
+        await route.fulfill({
+          json: { applied: !body.dryRun, created: 1, changed: 1, removed: 0, unchanged: 0, failed: [] },
+        });
+      });
+      await openParts(page, items.slice(0, 3));
+
+      const cards = page.locator('li[data-table-row="true"]');
+      for (const index of [0, 1]) {
+        await cards.nth(index).locator('label').filter({ has: page.getByRole('checkbox', { name: selectRow }) }).click();
+      }
+      const toolbar = page.getByRole('toolbar', { name: DE_COMMON.dataTable.actionBar.label });
+      await toolbar.getByRole('button', { name: copy.action }).click();
+
+      const dialog = page.getByRole('dialog', { name: copy.title });
+      await expect(dialog.getByRole('combobox', { name: copy.site })).toHaveText('Wien');
+      await dialog.getByLabel(DE_INVENTORY.stockLevel.minStock).fill('4');
+      await dialog.getByLabel(DE_INVENTORY.stockLevel.refillTo).fill('10');
+      const preview = dialog.getByRole('button', { name: copy.preview });
+      await expect(preview).toBeEnabled();
+      await expect(preview).toBeInViewport({ ratio: 1 });
+      await expect.poll(async () => Math.round((await preview.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('bulk-stock-level-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await preview.click();
+      await expect(dialog.getByText('Standort: Wien')).toBeVisible();
+      await dialog.getByRole('button', { name: copy.confirm }).click();
+
+      await expect(dialog).toBeHidden();
+      await expect(toolbar).toHaveCount(0);
+      const request = { siteId: 'e2e-site-id', itemIds: [items[0].id, items[1].id], min_stock: 4, refill_to: 10 };
+      expect(bodies).toEqual([{ ...request, dryRun: true }, request]);
+    });
   });
 
   test('AUT-1037: a confirmed price change joins earlier operations as soon as the apply dialog closes', async ({ page }, testInfo) => {

@@ -588,6 +588,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/stock-levels/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or remove minimum stock and refill quantity of many parts */
+        post: operations["CatalogItemStockLevelBulkController_bulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit-logs": {
         parameters: {
             query?: never;
@@ -19817,6 +19834,40 @@ export interface components {
             /** @description Purchase orders not fully received */
             openOrders: number;
             openOrderQuantity: number;
+        };
+        BulkStockLevelDto: {
+            /**
+             * Format: uuid
+             * @description Site the values are changed for; other sites stay as they are
+             */
+            siteId: string;
+            itemIds: string[];
+            /** @description Minimum stock at the site. Omitted keeps the value of each part, null removes both values. */
+            min_stock?: number | null;
+            /** @description Quantity to refill up to, not below the minimum. Omitted keeps the value of each part, null clears it. */
+            refill_to?: number | null;
+            /** @description Only count what would change, write nothing */
+            dryRun?: boolean;
+        };
+        BulkStockLevelFailureDto: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description null when the part is unknown */
+            sku: string | null;
+            /** @description CATALOG_ITEM_NOT_FOUND, INVENTORY_STOCK_LEVEL_INVALID, STOCK_QUANTITY_NOT_WHOLE or CATALOG_ITEM_INACTIVE */
+            code: string;
+        };
+        BulkStockLevelResponseDto: {
+            /** @description False for a dry run */
+            applied: boolean;
+            /** @description Parts that had no values at the site */
+            created: number;
+            changed: number;
+            /** @description Parts that lose both values */
+            removed: number;
+            unchanged: number;
+            /** @description Parts that were left as they are; the others are changed */
+            failed: components["schemas"]["BulkStockLevelFailureDto"][];
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
@@ -39907,7 +39958,7 @@ export interface components {
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "PART_SITE_SETTING";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -40183,7 +40234,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -40341,6 +40392,14 @@ export interface components {
              *           "name",
              *           "unit",
              *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_SETTING",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code"
              *         ]
              *       },
              *       {
@@ -45666,6 +45725,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CatalogItemStockLevelBulkController_bulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkStockLevelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkStockLevelResponseDto"];
+                };
             };
         };
     };
@@ -72247,7 +72329,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -72282,7 +72364,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -72354,7 +72436,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

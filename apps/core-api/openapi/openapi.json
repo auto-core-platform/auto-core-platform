@@ -1655,6 +1655,38 @@
         ]
       }
     },
+    "/api/inventory/stock-levels/bulk": {
+      "post": {
+        "operationId": "CatalogItemStockLevelBulkController_bulkUpdate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStockLevelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkStockLevelResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or remove minimum stock and refill quantity of many parts",
+        "tags": [
+          "CatalogItemStockLevelBulk"
+        ]
+      }
+    },
     "/api/audit-logs": {
       "get": {
         "description": "Returns a paginated list of immutable business mutation and deletion audit records for the authenticated tenant.",
@@ -46595,6 +46627,7 @@
                       "OPEN_WORKSHOP_ORDER",
                       "VENDOR",
                       "PART",
+                      "PART_SITE_SETTING",
                       "STOCK_OPENING_BALANCE",
                       "VEHICLE_STOCK_OPENING",
                       "VEHICLE_STOCK_OPENING_COST",
@@ -46660,6 +46693,7 @@
                 "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
+                "PART_SITE_SETTING",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -46828,6 +46862,7 @@
                 "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
+                "PART_SITE_SETTING",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -60143,6 +60178,105 @@
           "reserved",
           "openOrders",
           "openOrderQuantity"
+        ]
+      },
+      "BulkStockLevelDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Site the values are changed for; other sites stay as they are"
+          },
+          "itemIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the site. Omitted keeps the value of each part, null removes both values."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Quantity to refill up to, not below the minimum. Omitted keeps the value of each part, null clears it."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Only count what would change, write nothing"
+          }
+        },
+        "required": [
+          "siteId",
+          "itemIds"
+        ]
+      },
+      "BulkStockLevelFailureDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "description": "null when the part is unknown"
+          },
+          "code": {
+            "type": "string",
+            "description": "CATALOG_ITEM_NOT_FOUND, INVENTORY_STOCK_LEVEL_INVALID, STOCK_QUANTITY_NOT_WHOLE or CATALOG_ITEM_INACTIVE"
+          }
+        },
+        "required": [
+          "itemId",
+          "sku",
+          "code"
+        ]
+      },
+      "BulkStockLevelResponseDto": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a dry run"
+          },
+          "created": {
+            "type": "number",
+            "description": "Parts that had no values at the site"
+          },
+          "changed": {
+            "type": "number"
+          },
+          "removed": {
+            "type": "number",
+            "description": "Parts that lose both values"
+          },
+          "unchanged": {
+            "type": "number"
+          },
+          "failed": {
+            "description": "Parts that were left as they are; the others are changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkStockLevelFailureDto"
+            }
+          }
+        },
+        "required": [
+          "applied",
+          "created",
+          "changed",
+          "removed",
+          "unchanged",
+          "failed"
         ]
       },
       "AuditLogResponseDto": {
@@ -126688,7 +126822,8 @@
           "LABOR_PRICE_GROUP",
           "LABOR_PACKAGE",
           "VEHICLE_STOCK_OPENING",
-          "VEHICLE_STOCK_OPENING_COST"
+          "VEHICLE_STOCK_OPENING_COST",
+          "PART_SITE_SETTING"
         ]
       },
       "ImportJobStatus": {
@@ -127621,6 +127756,7 @@
           "OPEN_WORKSHOP_ORDER",
           "VENDOR",
           "PART",
+          "PART_SITE_SETTING",
           "STOCK_OPENING_BALANCE",
           "VEHICLE_STOCK_OPENING",
           "VEHICLE_STOCK_OPENING_COST",
@@ -127808,6 +127944,14 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_SETTING",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code"
                 ]
               },
               {

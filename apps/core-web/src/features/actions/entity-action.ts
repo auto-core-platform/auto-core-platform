@@ -512,6 +512,7 @@ export const ENTITY_ACTION_IDS = {
   savedViewUnshare: 'savedView.unshare',
   savedViewCopy: 'savedView.copy',
   inventoryItemBulkAdjustPrice: 'inventoryItem.bulkAdjustPrice',
+  inventoryItemBulkStockLevel: 'inventoryItem.bulkStockLevel',
   inventoryItemMove: 'inventoryItem.move',
   inventoryItemReceive: 'inventoryItem.receive',
   inventoryItemAdjust: 'inventoryItem.adjust',

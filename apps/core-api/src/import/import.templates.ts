@@ -502,6 +502,19 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
   example_row: 'T-100;MU-100;Ölfilter;Stk;6,50;12,90;;;;;;;;Nein',
 };
 
+/** Settings of a part at one site. The second example line shows the word that removes a value. */
+export const PART_SITE_SETTING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_SETTING,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'min_stock', label_de: 'Mindestbestand', required: false },
+    { key: 'refill_to', label_de: 'Auffüllen auf', required: false },
+  ],
+  csv_header: 'Artikelnummer;Standort-Code;Mindestbestand;Auffüllen auf',
+  example_row: 'MU-100;MAIN;4;10\nMU-101;MAIN;löschen;',
+};
+
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {
   const headers = template.csv_header.split(';');
   const rows = template.example_row

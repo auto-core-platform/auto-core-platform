@@ -231,7 +231,7 @@
       "newPreview": "New preview",
       "markNotApplied": "Mark as not applied",
       "markingNotApplied": "Marking…",
-      "limit": "At most {{max}} parts per action.",
+      "limit": "Change price: at most {{max}} parts.",
       "result": "{{updated}} of {{total}} changed.",
       "forbiddenHint": "Only owners and administrators can change prices.",
       "failedGroup_one": "{{reason}}: {{count}} part ({{skus}})",
@@ -265,6 +265,47 @@
         "earlierOperations": "Earlier ({{count}})",
         "unknownPart": "Unknown part"
       }
+    },
+    "stockLevel": {
+      "action": "Change stock limits",
+      "paletteDescription_one": "Minimum stock and “Refill up to” for {{count}} part",
+      "paletteDescription_other": "Minimum stock and “Refill up to” for {{count}} parts",
+      "limit": "Change stock limits: at most {{max}} parts.",
+      "title": "Change stock limits",
+      "selected_one": "Applies to {{count}} selected part.",
+      "selected_other": "Applies to {{count}} selected parts.",
+      "info": "They apply to the chosen site only. If “Refill up to” is empty, each part keeps its own value.",
+      "site": "Site",
+      "sitePlaceholder": "Select a site",
+      "siteName": "Site: {{site}}",
+      "mode": "Change",
+      "modeSet": "Set values",
+      "modeRemove": "Remove values",
+      "removeNote": "Minimum stock and “Refill up to” are removed.",
+      "reasons": {
+        "siteMissing": "Select a site",
+        "sitesFailed": "Sites could not be loaded",
+        "minMissing": "Enter the minimum stock",
+        "nothingToChange": "Nothing to change"
+      },
+      "preview": "Review preview",
+      "previewHeading": "Preview",
+      "resultHeading": "Result",
+      "confirm": "Confirm changes",
+      "back": "Back",
+      "close": "Close",
+      "counts": {
+        "created": "New",
+        "changed": "Changed",
+        "removed": "Removed",
+        "unchanged": "Unchanged",
+        "failed": "Not possible"
+      },
+      "failedGroup_one": "{{count}} part ({{skus}}): {{reason}}",
+      "failedGroup_other": "{{count}} parts ({{skus}}): {{reason}}",
+      "requestFailed": "Stock limits could not be changed.",
+      "success_one": "Stock limits of {{count}} part changed",
+      "success_other": "Stock limits of {{count}} parts changed"
     }
   },
   "stockByLocation": {
