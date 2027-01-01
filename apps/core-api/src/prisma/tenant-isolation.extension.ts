@@ -150,7 +150,6 @@ const FILTERABLE_OPERATIONS = new Set([
 
 interface RelationFieldMeta {
   targetModel: string;
-  isList: boolean;
 }
 
 const MODEL_RELATIONS_MAP = new Map<string, Map<string, RelationFieldMeta>>();
@@ -185,7 +184,6 @@ if (Prisma.dmmf?.datamodel?.models) {
       if (field.kind === 'object') {
         relations.set(field.name, {
           targetModel: field.type,
-          isList: Boolean(field.isList),
         });
       } else {
         scalars.add(field.name);
@@ -2017,24 +2015,71 @@ function isTenantScopedTargetModel(targetModel: string): boolean {
   );
 }
 
-const KNOWN_USER_TENANT_LIST_RELATIONS = new Set([
-  'employees',
-  'memberships',
-  'siteMemberships',
+/**
+ * Prisma 7 runtime DMMF strips `isList`, and Prisma rejects `where` on a to-one relation. These are
+ * the only to-one relations of the global models; every other relation of them is a list.
+ * tenant-isolation-nested-reads.spec.ts compares this list with schema.prisma.
+ */
+export const GLOBAL_MODEL_TO_ONE_RELATIONS: ReadonlySet<string> = new Set([
+  'Tenant.financeSettings',
+  'Tenant.voiceTranslationSettings',
+  'Tenant.tyreSetSequence',
+  'Tenant.vehicleListingPushSettings',
+  'Tenant.catalogProviderSettings',
+  'Tenant.auditIntegrityCheck',
+  'Tenant.tyreStorageSettings',
+  'User.activeTenant',
+  'User.platformAdmin',
+  'PlatformAdmin.user',
+  'PartFitment.master_part',
 ]);
 
+/**
+ * Lists below a tenant-scoped parent are not scoped here: their rows hang on a parent row that is
+ * already scoped, and tenant-composite-fk-guard.spec.ts guards the foreign keys.
+ */
 function isTenantScopedListRelation(
   modelName: string,
   key: string,
   meta: RelationFieldMeta,
 ): boolean {
-  if (!isTenantScopedTargetModel(meta.targetModel)) {
-    return false;
-  }
   return (
-    meta.isList ||
-    (modelName === 'User' && KNOWN_USER_TENANT_LIST_RELATIONS.has(key))
+    GLOBAL_MODELS.has(modelName) &&
+    isTenantScopedTargetModel(meta.targetModel) &&
+    MODEL_SCALARS_MAP.get(meta.targetModel)?.has('tenant_id') === true &&
+    !GLOBAL_MODEL_TO_ONE_RELATIONS.has(`${modelName}.${key}`)
   );
+}
+
+/** `_count: true` counts every list relation, so it is spelled out to scope each one. */
+function scopeCountSelection(
+  modelName: string,
+  count: unknown,
+  modelRelations: Map<string, RelationFieldMeta>,
+  tenantId: string,
+): unknown {
+  if (!GLOBAL_MODELS.has(modelName)) {
+    return count;
+  }
+  if (count === true) {
+    const lists = [...modelRelations.keys()].filter(
+      (key) => !GLOBAL_MODEL_TO_ONE_RELATIONS.has(`${modelName}.${key}`),
+    );
+    return {
+      select: scopeSelectionRecord(
+        modelName,
+        Object.fromEntries(lists.map((key) => [key, true])),
+        tenantId,
+      ),
+    };
+  }
+  if (!isObjectRecord(count)) {
+    return count;
+  }
+  return {
+    ...count,
+    select: scopeSelectionRecord(modelName, count.select, tenantId),
+  };
 }
 
 function scopeSelectionRecord(
@@ -2051,6 +2096,15 @@ function scopeSelectionRecord(
   }
   const scoped: Record<string, unknown> = { ...selection };
   for (const [key, relValue] of Object.entries(selection)) {
+    if (key === '_count') {
+      scoped[key] = scopeCountSelection(
+        modelName,
+        relValue,
+        modelRelations,
+        tenantId,
+      );
+      continue;
+    }
     const meta = modelRelations.get(key);
     if (!meta) {
       continue;
