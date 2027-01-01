@@ -7,6 +7,7 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { loadTenantDefaultLocale } from '../common/i18n/customer-document-language.js';
+import { resolveTaskAssigneeId } from '../staff-task/responsible-person.js';
 import {
   fromDayString,
   siteClock,
@@ -86,6 +87,7 @@ export function loanerClaimTaskText(
 const CLAIM_BOOKING_SELECT = {
   customer_id: true,
   workshop_order_id: true,
+  workshop_order: { select: { service_advisor_id: true } },
   returned_at: true,
   damage_notes_in: true,
   damage_claim_due_on: true,
@@ -132,31 +134,31 @@ async function reminderContent(
   };
 }
 
+/** The service advisor of the loan's order gets the reminder first, else whoever recorded the return (AUT-4906). */
 async function createReminder(
   tx: Prisma.TransactionClient,
   input: { tenantId: string; bookingId: string; actorUserId: string | null },
   booking: ClaimBooking,
   claim: Claim,
 ): Promise<void> {
-  const member = input.actorUserId
-    ? await tx.tenantMember.findFirst({
-        where: {
-          tenant_id: input.tenantId,
-          user_id: input.actorUserId,
-          is_active: true,
-        },
-        select: { id: true },
-      })
-    : null;
+  const loaner = booking.loaner_vehicle;
+  const assigneeId = await resolveTaskAssigneeId(tx, {
+    tenantId: input.tenantId,
+    siteId: loaner.site_id,
+    timeZone: loaner.site.timezone,
+    employeeId: booking.workshop_order?.service_advisor_id,
+    now: new Date(),
+    fallbackUserId: input.actorUserId,
+  });
   const task = await tx.staffTask.create({
     data: {
       tenant_id: input.tenantId,
-      site_id: booking.loaner_vehicle.site_id,
+      site_id: loaner.site_id,
       customer_id: booking.customer_id,
       workshop_order_id: booking.workshop_order_id,
       ...(await reminderContent(tx, input.tenantId, booking, claim)),
-      ...(member
-        ? { assignee_member_id: member.id }
+      ...(assigneeId
+        ? { assignee_member_id: assigneeId }
         : { assignee_role: TenantMemberRole.OWNER }),
     },
   });

@@ -10,6 +10,8 @@ export type WorkshopOrderPdfRenderInput = {
   order_number: string;
   frozen_at: string;
   check_in_content_sha256: string | null;
+  /** The printed name; absent in inputs from before AUT-4906. */
+  service_advisor_name?: string | null;
 } & DocumentSnapshotLocaleFields;
 
 export function buildWorkshopOrderPdfRenderInput(params: {
@@ -18,6 +20,7 @@ export function buildWorkshopOrderPdfRenderInput(params: {
   frozenAt: Date;
   documentLocale: DisplayLanguage;
   checkInContentSha256: string | null;
+  serviceAdvisorName: string | null;
 }): WorkshopOrderPdfRenderInput {
   return {
     schema_version: WORKSHOP_ORDER_PDF_RENDER_INPUT_SCHEMA_VERSION,
@@ -25,17 +28,19 @@ export function buildWorkshopOrderPdfRenderInput(params: {
     order_number: params.orderNumber,
     frozen_at: params.frozenAt.toISOString(),
     check_in_content_sha256: params.checkInContentSha256,
+    service_advisor_name: params.serviceAdvisorName,
     ...buildDocumentSnapshotLocaleFields(params.documentLocale),
   };
 }
 
-export function readStoredCheckInContentSha256(
+/** A text of the stored render input; a missing key reads as null. */
+export function readStoredRenderInputText(
   renderInput: unknown,
+  key: 'check_in_content_sha256' | 'service_advisor_name',
 ): string | null {
   if (!renderInput || typeof renderInput !== 'object') {
     return null;
   }
-  const value = (renderInput as { check_in_content_sha256?: unknown })
-    .check_in_content_sha256;
+  const value = (renderInput as Record<string, unknown>)[key];
   return typeof value === 'string' ? value : null;
 }

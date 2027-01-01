@@ -2665,6 +2665,13 @@
       "saved": "Gespeichert",
       "saveFailed": "Speichern fehlgeschlagen"
     },
+    "printServiceAdvisor": {
+      "enabled": "Serviceberater auf Werkstattkarte und Kostenvoranschlag drucken",
+      "infoLabel": "Info zum gedruckten Serviceberater",
+      "info": "Der Name steht auf der Werkstattkarte und als Ansprechpartner auf neuen Kostenvoranschlägen. Schon gesendete Kostenvoranschläge ändern sich nicht.",
+      "saved": "Gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen"
+    },
     "loanerTerms": {
       "title": "Leihbedingungen",
       "info": "Jede Freigabe speichert eine neue Fassung. Übergebene Protokolle behalten ihren Text. Muster ohne juristische Prüfung: bitte vor der Freigabe kontrollieren. Platzhalter wie {drivers} werden beim Protokoll ersetzt.",
@@ -3657,14 +3664,14 @@
         "label": "Befund beantwortet"
       },
       "recipients": {
-        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater und zugewiesener Mechaniker",
-        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater",
-        "WORKSHOP_PART_REQUESTED": "Serviceberater und Teiledienst",
-        "WORKSHOP_PARTS_READY": "Serviceberater und zugewiesener Mechaniker",
+        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater des Auftrags, sonst alle Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater des Auftrags, sonst alle Serviceberater",
+        "WORKSHOP_PART_REQUESTED": "Serviceberater des Auftrags, sonst alle Serviceberater und Teiledienst",
+        "WORKSHOP_PARTS_READY": "Serviceberater des Auftrags, sonst alle Serviceberater und zugewiesener Mechaniker",
         "WORKSHOP_FINDING_DECIDED": "Mechaniker, der den Befund gesendet hat",
         "STOCK_TRANSFER_CANCELLED": "Teiledienst",
         "STOCK_TRANSFER_DISCREPANCY": "Teiledienst",
-        "STOCK_TRANSFER_RECEIVED": "Serviceberater"
+        "STOCK_TRANSFER_RECEIVED": "Serviceberater des Auftrags, sonst alle Serviceberater"
       },
       "recipientsLine": "An: {{who}} am Auftragsstandort",
       "notRecipient": "Ausgegraute Ereignisse erreichen Ihre Mitarbeiter-Rolle nicht.",

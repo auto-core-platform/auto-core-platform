@@ -17,6 +17,7 @@ export function buildWorkshopPdfCopyFromI18n(
       URGENT: t('workshop.priorityUrgent'),
     },
     mechanicLabel: t('workshop.mechanicLabel'),
+    serviceAdvisorLabel: t('workshop.serviceAdvisorLabel'),
     bayLabel: t('workshop.bayLabel'),
     internalDocumentBadge: t('workshop.internalDocumentBadge'),
     orderLabel: t('workshop.orderLabel'),

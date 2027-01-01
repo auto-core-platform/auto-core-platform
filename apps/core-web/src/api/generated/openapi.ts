@@ -21957,6 +21957,7 @@ export interface components {
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
             freight_in_inventory_cost: boolean;
+            print_service_advisor: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -22193,6 +22194,8 @@ export interface components {
             atCoreValueTaxation?: boolean;
             /** @description Freight and packaging billed with goods are part of their stock value. Default on. */
             freightInInventoryCost?: boolean;
+            /** @description Print the service advisor of the order on the job card and as contact on new estimates. Default off. */
+            printServiceAdvisor?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;

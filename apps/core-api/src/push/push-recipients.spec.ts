@@ -109,7 +109,7 @@ describe('resolvePushRecipients', () => {
           },
         ]),
       }),
-      select: { user_id: true },
+      select: { id: true, user_id: true, role: true },
     });
   });
 
@@ -139,7 +139,7 @@ describe('resolvePushRecipients', () => {
           },
         ]),
       }),
-      select: { user_id: true },
+      select: { id: true, user_id: true, role: true },
     });
   });
 
@@ -167,7 +167,7 @@ describe('resolvePushRecipients', () => {
           },
         ]),
       }),
-      select: { user_id: true },
+      select: { id: true, user_id: true, role: true },
     });
   });
 
@@ -195,7 +195,7 @@ describe('resolvePushRecipients', () => {
           },
         ]),
       }),
-      select: { user_id: true },
+      select: { id: true, user_id: true, role: true },
     });
   });
 
@@ -262,4 +262,207 @@ describe('resolvePushRecipients', () => {
       );
     },
   );
+});
+
+type Person = { id: string; role: string; away?: boolean; device?: boolean };
+
+const OTHER: Person = { id: 'other', role: 'SERVICE_ADVISOR' };
+const MECHANIC: Person = { id: 'mechanic', role: 'MECHANIC' };
+const CLERK: Person = { id: 'clerk', role: 'PARTS_CLERK' };
+
+/** The people of one site around an order; the user of employee `x` is `u-x`. */
+function orderTx(options: {
+  advisor: Person | null;
+  optedIn: Person[];
+  roleDefaults?: string[];
+}) {
+  const { advisor, optedIn, roleDefaults = [] } = options;
+  const people = [...(advisor ? [advisor] : []), OTHER, MECHANIC, CLERK];
+  const userOf = (person: Person) => `u-${person.id}`;
+  const byUser = (userIds: string[]) =>
+    people.filter((person) => userIds.includes(userOf(person)));
+  const has = (
+    rule: { in?: string[]; notIn?: string[] } | undefined,
+    value: string,
+  ) => (rule?.in?.includes(value) ?? true) && !rule?.notIn?.includes(value);
+  return {
+    pushPreference: {
+      findMany: jest.fn(async ({ where }) =>
+        where.customized && roleDefaults.length === 0
+          ? []
+          : optedIn.map((person) => ({
+              user_id: userOf(person),
+              customized: true,
+            })),
+      ),
+    },
+    pushRoleDefault: {
+      findMany: jest.fn(async () =>
+        roleDefaults.map((role) => ({
+          role,
+          enabled_events: [NotificationEventType.CUSTOMER_ESTIMATE_DECIDED],
+        })),
+      ),
+    },
+    workshopOrder: {
+      findFirst: jest.fn(async () => ({
+        service_advisor_id: advisor?.id ?? null,
+        site: { timezone: 'Europe/Vienna' },
+      })),
+    },
+    employee: {
+      findFirst: jest.fn(async ({ where }) => ({ user_id: `u-${where.id}` })),
+      findMany: jest.fn(async ({ where }) =>
+        where.OR
+          ? people
+              .filter((person) =>
+                where.OR.some(
+                  (rule: {
+                    user_id?: { in?: string[]; notIn?: string[] };
+                    role?: { in?: string[]; notIn?: string[] };
+                    OR: [{ role: { in: string[] } }, { id: { in: string[] } }];
+                  }) =>
+                    has(rule.user_id, userOf(person)) &&
+                    has(rule.role, person.role) &&
+                    (rule.OR[0].role.in.includes(person.role) ||
+                      rule.OR[1].id.in.includes(person.id)),
+                ),
+              )
+              .map((person) => ({
+                id: person.id,
+                user_id: userOf(person),
+                role: person.role,
+              }))
+          : byUser(where.user_id.in).map((person) => ({
+              user_id: userOf(person),
+              is_active: true,
+              leaveRequests: person.away ? [{ id: 'leave-1' }] : [],
+            })),
+      ),
+    },
+    tenantMember: {
+      findFirst: jest.fn(async ({ where }) => ({
+        id: `m-${where.user_id}`,
+        role: 'SALES',
+      })),
+      findMany: jest.fn(async ({ where }) =>
+        where.id.in.map((id: string) => ({
+          id,
+          user_id: id.slice('m-'.length),
+          role: 'SALES',
+          is_active: true,
+          user: { firstName: null, lastName: null, email: id },
+        })),
+      ),
+    },
+    siteMembership: {
+      findMany: jest.fn(async ({ where }) =>
+        byUser(where.user_id.in).map((person) => ({
+          user_id: userOf(person),
+          site_id: 'site-1',
+        })),
+      ),
+    },
+    pushDevice: {
+      findFirst: jest.fn(async ({ where }) => {
+        const [person] = byUser([where.user_id]);
+        return person && person.device !== false ? { id: 'device-1' } : null;
+      }),
+    },
+  };
+}
+
+describe('resolvePushRecipients with a service advisor on the order (AUT-4906)', () => {
+  const eva: Person = { id: 'eva', role: 'SERVICE_ADVISOR' };
+  const resolve = (
+    tx: ReturnType<typeof orderTx>,
+    overrides: { eventType?: NotificationEventType } = {},
+  ) =>
+    resolvePushRecipients(tx as never, {
+      ...query,
+      workshopOrderId: 'order-1',
+      extraEmployeeIds: ['mechanic'],
+      ...overrides,
+    });
+
+  it('tells the advisor instead of the other advisors and keeps mechanic and clerks', async () => {
+    const tx = orderTx({
+      advisor: eva,
+      optedIn: [eva, OTHER, MECHANIC, CLERK],
+    });
+
+    await expect(
+      resolve(tx, { eventType: NotificationEventType.WORKSHOP_PART_REQUESTED }),
+    ).resolves.toEqual(['u-eva', 'u-mechanic', 'u-clerk']);
+
+    expect(tx.workshopOrder.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'order-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+      }),
+    );
+    expect(tx.pushDevice.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', user_id: 'u-eva', revoked_at: null },
+      select: { id: true },
+    });
+  });
+
+  it('tells an advisor of another function who switched the event on', async () => {
+    const manager: Person = { id: 'max', role: 'WORKSHOP_MANAGER' };
+    const tx = orderTx({ advisor: manager, optedIn: [manager, OTHER] });
+
+    await expect(resolve(tx)).resolves.toEqual(['u-max']);
+  });
+
+  it('keeps another advisor who is the assigned employee of the task', async () => {
+    const tx = orderTx({ advisor: eva, optedIn: [eva, OTHER] });
+
+    await expect(
+      resolvePushRecipients(tx as never, {
+        ...query,
+        workshopOrderId: 'order-1',
+        extraEmployeeIds: ['other'],
+      }),
+    ).resolves.toEqual(['u-eva', 'u-other']);
+  });
+
+  it('tells all advisors when the order has none', async () => {
+    const tx = orderTx({ advisor: null, optedIn: [OTHER] });
+
+    await expect(resolve(tx)).resolves.toEqual(['u-other']);
+  });
+
+  it('tells all advisors when the one of the order is on leave', async () => {
+    const away = { ...eva, away: true };
+    const tx = orderTx({ advisor: away, optedIn: [away, OTHER] });
+
+    await expect(resolve(tx)).resolves.toEqual(['u-eva', 'u-other']);
+  });
+
+  it('tells the other advisors when the one of the order switched the event off', async () => {
+    const tx = orderTx({ advisor: eva, optedIn: [OTHER] });
+
+    await expect(resolve(tx)).resolves.toEqual(['u-other']);
+  });
+
+  it('tells all advisors when the event is on by role default but the advisor has no device', async () => {
+    const withoutDevice = { ...eva, device: false };
+    const tx = orderTx({
+      advisor: withoutDevice,
+      optedIn: [],
+      roleDefaults: ['SERVICE_ADVISOR'],
+    });
+
+    await expect(resolve(tx)).resolves.toEqual(['u-eva', 'u-other']);
+  });
+
+  it('does not read the order for an event that goes to parts clerks only', async () => {
+    const tx = orderTx({ advisor: eva, optedIn: [eva, CLERK] });
+
+    await expect(
+      resolve(tx, {
+        eventType: NotificationEventType.STOCK_TRANSFER_CANCELLED,
+      }),
+    ).resolves.toEqual(['u-clerk']);
+    expect(tx.workshopOrder.findFirst).not.toHaveBeenCalled();
+  });
 });

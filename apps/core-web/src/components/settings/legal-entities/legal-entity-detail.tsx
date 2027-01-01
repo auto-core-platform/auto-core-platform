@@ -3,6 +3,7 @@ import { DocumentBrandingSettings } from '@/components/settings/document-brandin
 import { OutdatedFooterNotice } from '@/components/settings/document-branding/OutdatedFooterNotice'
 import { CoreValueTaxationCard } from '../CoreValueTaxationCard'
 import { FreightInCostCard } from '../FreightInCostCard'
+import { PrintServiceAdvisorCard } from '../PrintServiceAdvisorCard'
 import { ShopSuppliesCard } from '../ShopSuppliesCard'
 import { StandardFeesCard } from '../StandardFeesCard'
 import { LoanerTermsCard } from '../LoanerTermsCard'
@@ -30,6 +31,7 @@ export function LegalEntityDetail({
           <LegalEntitySellerForm entity={entity} onSaved={onSaved} />
           <CoreValueTaxationCard entity={entity} onSaved={onSaved} />
           <FreightInCostCard entity={entity} onSaved={onSaved} />
+          <PrintServiceAdvisorCard entity={entity} onSaved={onSaved} />
         </div>
       </div>
       <div hidden={section !== 'shop-supplies'}>

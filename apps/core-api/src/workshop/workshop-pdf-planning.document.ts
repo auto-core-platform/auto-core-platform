@@ -40,6 +40,7 @@ export function workshopPlanningBlocks(
       copy.priorityLabel,
       priority && !urgent ? copy.priorityLabels[priority] : null,
     ],
+    [copy.serviceAdvisorLabel, order.service_advisor_name],
     [copy.mechanicLabel, order.mechanic?.name],
     [copy.bayLabel, order.bay?.name],
   ];

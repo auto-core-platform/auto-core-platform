@@ -994,7 +994,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     const user = await basePrisma.user.findUniqueOrThrow({
       where: { firebaseUid: tenant.firebaseUid },
     });
-    const adviser = await seedTestEmployee(prisma, {
+    // Without an employee for this user an empty advisor would prove nothing.
+    await seedTestEmployee(prisma, {
       tenantId,
       name: 'Eva Berger',
       role: 'SERVICE_ADVISOR',

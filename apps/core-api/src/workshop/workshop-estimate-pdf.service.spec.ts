@@ -721,6 +721,37 @@ describe('WorkshopEstimatePdfService', () => {
       expect(tx.workshopEstimateVersion.updateMany).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['switch on', true, true, { service_advisor: 'Eva Berger' }],
+      ['switch off', false, true, {}],
+      ['person left', true, false, {}],
+    ])(
+      'AUT-4906: names the service advisor in the snapshot only when it is printed (%s)',
+      async (_case, print_service_advisor, is_active, printed) => {
+        const { service, prisma, tx, renderer } = buildService();
+        prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());
+        tx.workshopOrder.findFirst.mockResolvedValue({
+          ...laborLineOrder(),
+          service_advisor: { name: 'Eva Berger', is_active },
+        });
+        tx.site.findFirst.mockResolvedValue({
+          legal_entity: { ...readyAtLegalEntity(), print_service_advisor },
+        });
+
+        await service.renderDraftPreview(SCOPE, VERSION_ID);
+
+        const [{ snapshot }] = renderer.renderDraft.mock.calls[0] as [
+          { snapshot: { order: unknown } },
+        ];
+        // The key itself is absent otherwise, so the hashes of older versions stay valid.
+        expect(snapshot.order).toStrictEqual({
+          order_number: 'WO-2026-0007',
+          odometer: 98450,
+          ...printed,
+        });
+      },
+    );
+
     it('looks the version and the order up inside the tenant and site scope', async () => {
       const { service, prisma, tx } = buildService();
       prisma.workshopEstimateVersion.findFirst.mockResolvedValue(draftRow());

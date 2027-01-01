@@ -75,6 +75,25 @@ describe('buildWorkshopEstimateDocument', () => {
     }
   });
 
+  it('AUT-4906: prints the contact after the order number only when the snapshot names one', () => {
+    const order = { order_number: 'WO-2026-0007', odometer: 98450 };
+    const withContact = (documentLocale: 'de' | 'en') =>
+      textOf(
+        buildEstimateSnapshot({
+          documentLocale,
+          order: { ...order, service_advisor: 'Eva Berger' },
+        }),
+      );
+
+    expect(withContact('de')).toMatch(
+      /WO-2026-0007.{0,40}Ansprechpartner.{0,20}Eva Berger/,
+    );
+    expect(withContact('en')).toMatch(/Contact.{0,20}Eva Berger/);
+    expect(textOf(buildEstimateSnapshot({ order }))).not.toContain(
+      'Ansprechpartner',
+    );
+  });
+
   it('labels every page footer with the estimate number, version and page numbers', () => {
     expect(build(buildEstimateSnapshot()).snapshot.footer).toEqual({
       label: 'Kostenvoranschlag KV-2026-0001 · Version 1',
