@@ -6786,6 +6786,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/credit-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payers this order takes above their credit limit */
+        get: operations["WorkshopCreditLimitController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/credit-limit/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go on above the credit limit, with a logged reason */
+        post: operations["WorkshopCreditLimitController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/service-advisor/bulk": {
         parameters: {
             query?: never;
@@ -28947,6 +28981,8 @@ export interface components {
             expectedMechanicId?: string | null;
             /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
             expectedBayId?: string | null;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         ReassignPreviewOrderDto: {
             orderId: string;
@@ -29063,6 +29099,8 @@ export interface components {
             confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
@@ -29802,6 +29840,8 @@ export interface components {
             expectedPickupPromisedAt?: string | null;
             /** Format: uuid */
             expectedServiceAdvisorId?: string | null;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */
@@ -30009,6 +30049,23 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "COMPLETED";
+        };
+        WorkshopCreditExcessDto: {
+            payerId: string;
+            payerName: string;
+            /** @description Gross, EUR */
+            limit: string;
+            /** @description Gross, EUR, without this order */
+            used: string;
+            /** @description Gross, EUR, this order */
+            documentAmount: string;
+        };
+        WorkshopCreditLimitCheckDto: {
+            /** @description Payers above their limit whom nobody confirmed yet */
+            payers: components["schemas"]["WorkshopCreditExcessDto"][];
+        };
+        ConfirmWorkshopCreditLimitDto: {
+            reason: string;
         };
         BulkServiceAdvisorOrderDto: {
             /** Format: uuid */
@@ -30505,6 +30562,8 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         PreviewWorkshopPayerChangeDto: {
             /** @enum {string} */
@@ -34299,6 +34358,8 @@ export interface components {
             createSeparate?: boolean;
             /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
             confirmedOpenOrderIds?: string[];
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         RecordGewaehrleistungFollowUpDto: {
             /** @enum {string} */
@@ -57173,6 +57234,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCreditLimitController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCreditLimitCheckDto"];
+                };
+            };
+        };
+    };
+    WorkshopCreditLimitController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWorkshopCreditLimitDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCreditLimitCheckDto"];
                 };
             };
         };

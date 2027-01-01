@@ -78,6 +78,10 @@ Task statuses: **Not Started**, **In Progress**, **Waiting Parts**, **Waiting Cu
 
 With **Split invoicing** you choose the **Cost bearer** or the **Payer** on the task. If a price would change, ACP first shows the old and new price per line and the new total. **Use new prices** sets the prices of the new payer, **Keep prices** leaves them, **Cancel** changes nothing. Prices entered by hand stay unless you tick **Recalculate these too**. ACP never changes fixed prices, packages, deductions, deposits, lines with their own cost bearer or invoiced lines. Back to the customer, the price of the approved estimate applies. After the change, **Undo** restores payer, prices and discounts. The change history lists payer and prices.
 
+## Credit limit
+
+If a payer has a **Credit limit**, Auto-Core checks it when work is released to the workshop: taking in the car, assigning a mechanic, starting a task. The approved estimate counts, or the sum of the lines if that is higher, gross. The dialog shows the limit, the open amount and this order; with a **Reason** you can go on, and it is written to the audit log. When the order grows above the confirmed amount, the page shows **Credit limit exceeded** with **Give reason**. Internal and warranty work do not count for the customer. Mechanics see none of this and are never stopped; the invoice is never blocked.
+
 ## Invoice and take payment
 
 Once the order is completed, **Invoice and take payment** issues the invoice and takes the customer's share in one dialog. Warranty and goodwill invoices stay drafts; the dialog names them with their amount. Open checks (such as missing parts, extra work without approval, a blocked payer or a missing order number) are shown before the confirmation. After the payment you can tick **Hand over vehicle**. If the customer pays nothing, the action is **Finish**. For account customers and leasing, **Create invoice** without payment remains. If the payment fails, the invoice is already issued and **Take payment** continues from there. The action is also in Ctrl+K and is only shown to members who may issue invoices and record payments.

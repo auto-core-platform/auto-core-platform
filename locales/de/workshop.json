@@ -5973,6 +5973,13 @@
     "closeFailed": "Abschluss fehlgeschlagen"
   },
   "orderPage": {
+    "creditLimit": {
+      "notice": "Kreditlimit überschritten",
+      "confirm": "Begründen",
+      "action": "Kreditlimit bestätigen",
+      "none": "Kein Kreditlimit zu bestätigen.",
+      "failed": "Bestätigen fehlgeschlagen."
+    },
     "appointmentSaved": "Termin gespeichert",
     "back": "Zurück zu den Werkstattaufträgen",
     "changeStatus": "Status: {{status}}, ändern",

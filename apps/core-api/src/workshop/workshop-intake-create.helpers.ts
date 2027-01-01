@@ -21,6 +21,7 @@ import {
 } from './workshop-intake-query.helpers.js';
 import { validateStockPrepVehicle } from './workshop-intake-vehicle.helpers.js';
 import { executeCreateOrder } from './workshop-intake-insert.helpers.js';
+import { assertWorkshopCreditAcknowledged } from './workshop-credit-limit.js';
 import { checkPayerBlock } from './workshop-payer-block.helpers.js';
 import { resolveCreateAdvisors } from './workshop-service-advisor.js';
 import {
@@ -394,6 +395,19 @@ export async function executeCreateWorkshopOrder(
         override: dto,
         getUser: () => services.tenantContext.getAuthenticatedUser(),
       });
+
+      // AUT-4907: taking over the appointment releases its work; a new walk-in order has no work yet.
+      if (tookOver) {
+        await assertWorkshopCreditAcknowledged({
+          tx,
+          tenantId,
+          siteId,
+          orderId: created.id,
+          reason: dto.creditLimitReason,
+          firebaseUid: services.tenantContext.getAuthenticatedUser()?.userId,
+          auditService: services.auditService,
+        });
+      }
 
       await recordBlockedOrderOverride(
         services,
