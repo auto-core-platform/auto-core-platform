@@ -118,6 +118,7 @@ async function loadAcceptedOrder(services: WorkshopIntakeServices, id: string) {
       vehicle_id: true,
       odometer: true,
       bay_id: true,
+      bill_to_customer_id: true,
       scheduled_start_at: true,
       scheduled_end_at: true,
       intake_snapshot: true,
@@ -312,7 +313,11 @@ export async function executeUndoIntake(
     });
     if (updated.count === 0) throw unavailable();
     // A sheet printed since the intake names the payer that is now taken back (AUT-4909).
-    if (restored.bill_to_customer_id !== order.bill_to_customer_id) {
+    // Older snapshots hold no payer; then the order keeps its own.
+    if (
+      restored.bill_to_customer_id !== undefined &&
+      restored.bill_to_customer_id !== order.bill_to_customer_id
+    ) {
       await dropPrintedRepairOrders(tx, tenantId, id);
     }
     const block = await findBlock(tx, tenantId, order, snapshot);
