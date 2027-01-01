@@ -109,6 +109,7 @@ export function SalesOrderLinesEditor({
         siteId={order.site_id}
         storedReasons={storedReasons}
         checkedLines={order.items}
+        coreOrder={order}
         picks={{ storedItems, keepsLineId, showState: hasPickedColumn(order), ...lineHandlers }}
         headerAction={<SalesOrderPickAllButton order={order} />}
         renderTotals={renderTotals}

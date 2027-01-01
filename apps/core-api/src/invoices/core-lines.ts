@@ -100,6 +100,8 @@ export function withAltteilVatLines<T extends ExchangeLineSource>(
   });
 }
 
+export type AltteilVatLine = ReturnType<typeof altteilLine>;
+
 function withoutCoreValue<T extends ExchangeLineSource>(line: T): T {
   return line.core_value_net == null ? line : { ...line, core_value_net: null };
 }

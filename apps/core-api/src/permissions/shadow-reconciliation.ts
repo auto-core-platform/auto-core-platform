@@ -6,7 +6,6 @@ import type { Prisma, TenantMemberRole } from '@prisma/client';
 import { isMembershipCurrentlyValid } from '../auth/membership-validity.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { SCANNER_OPERATION_TABLE } from './operation-table.scanner.js';
-import type { LegacyRole } from './operation-types.js';
 import {
   isMcpToolAllowed,
   isMemberAllowed,
@@ -142,15 +141,6 @@ function storedAssignments(member: Member): string[] {
     .sort();
 }
 
-/** The legacy role the shadow data stands for; drives the DEMO mask and the role-bound rules. */
-function shadowRoleOf(shadow: ShadowAccess): LegacyRole | null {
-  if (shadow.isDemo) return 'DEMO';
-  if (shadow.isOwner) return 'OWNER';
-  return shadow.roleKeys.length === 1
-    ? (shadow.roleKeys[0] as LegacyRole)
-    : null;
-}
-
 function storedStateDifferences(
   member: Member,
 ): Pick<Discrepancy, 'flags' | 'assignments'> {
@@ -213,7 +203,7 @@ function accessPair(member: Member, resolved: ShadowAccess): AccessPair {
     return { isExpired: true, legacy: null, shadow: null };
   }
   const shadow = {
-    role: shadowRoleOf(resolved),
+    role: resolved.role,
     permissions: resolved.permissions,
   };
   if (member.is_active) {

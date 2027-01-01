@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -5,6 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  InvoiceLineKind,
   InvoiceStatus,
   Prisma,
   SalesOrderStatus,
@@ -35,6 +37,13 @@ import {
 } from './sales-order-cancel.helpers.js';
 import { assertNotSalesQuote } from './sales-quote.helpers.js';
 import { loanerFeeGrossUnitPrices } from './sales-order-loaner-fee.helpers.js';
+import type { AltteilContext } from '../../invoices/core-lines.js';
+import { resolveInvoiceTaxCountry } from './invoice-item-validation.helpers.js';
+import {
+  assertBatteryAnswered,
+  loadSalesAltteilContext,
+  salesAltteilLine,
+} from './sales-core-lines.js';
 
 export const SALES_ORDER_INVOICED_MEANWHILE_CODE =
   'SALES_ORDER_INVOICED_MEANWHILE';
@@ -62,15 +71,21 @@ type TotalledItem = Parameters<typeof loanerFeeGrossUnitPrices>[0][number] &
     | 'tax_rate'
     | 'line_discount_type'
     | 'line_discount_value'
-  >;
+  > & {
+    line_kind?: InvoiceLineKind | null;
+    /** Carries the list price where Altteil VAT is asked for. */
+    catalog_item?: object | null;
+  };
 
 /** The totals the invoice of the order gets (shared snapshot-parity calculation). */
 export function salesOrderTotals(
   items: TotalledItem[],
   loanerFeeCents: number | null | undefined,
+  /** AUT-4908: set to include the DE Altteil VAT of the invoice; estimates and the order leave it out. */
+  altteil?: AltteilContext,
 ) {
   return computeStandardInvoiceTotals(
-    salesOrderBilledLines(items, loanerFeeCents),
+    salesOrderBilledLines(items, loanerFeeCents, altteil),
   );
 }
 
@@ -78,9 +93,10 @@ export function salesOrderTotals(
 export function salesOrderBilledLines(
   items: TotalledItem[],
   loanerFeeCents: number | null | undefined,
+  altteil?: AltteilContext,
 ) {
   const grossPrices = loanerFeeGrossUnitPrices(items, loanerFeeCents);
-  return items.map((item, index) => ({
+  const lines = items.map((item, index) => ({
     id: item.id,
     quantity: item.quantity,
     unitPrice: item.unit_price,
@@ -89,6 +105,23 @@ export function salesOrderBilledLines(
     lineDiscountType: item.line_discount_type,
     lineDiscountValue: item.line_discount_value,
   }));
+  const vatLines = items.flatMap((item) => {
+    const vat = salesAltteilLine(item, altteil);
+    return vat
+      ? [
+          {
+            id: `altteil-${item.id}`,
+            quantity: vat.quantity,
+            unitPrice: vat.unit_price,
+            taxRate: vat.tax_rate,
+            lineDiscountType: null,
+            lineDiscountValue: null,
+            coreValueNet: vat.core_value_net,
+          },
+        ]
+      : [];
+  });
+  return [...lines, ...vatLines];
 }
 
 /** Catalog group, else the default of the line's kind (labor, AUT-4369) or for manual lines. */
@@ -166,11 +199,20 @@ export async function createDraftInvoiceFromOrder(
   const order = await tx.salesOrder.findFirst({
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: {
-      items: { orderBy: [...DOCUMENT_LINE_ORDER] },
+      items: {
+        orderBy: [...DOCUMENT_LINE_ORDER],
+        include: {
+          catalog_item: {
+            select: { is_starter_battery: true, retail_price: true },
+          },
+        },
+      },
       invoice: { select: { id: true } },
       loaner_fee_booking: { select: { fee_unit_price_cents: true } },
-      customer: { select: { is_walk_in: true } },
-      bill_to_customer: { select: { is_walk_in: true } },
+      customer: { select: { is_walk_in: true, vat_flat_rate_farmer: true } },
+      bill_to_customer: {
+        select: { is_walk_in: true, vat_flat_rate_farmer: true },
+      },
     },
   });
   if (!order) {
@@ -196,6 +238,15 @@ export async function createDraftInvoiceFromOrder(
     throw new NotFoundException('Sales order site not found');
   }
 
+  // AUT-4908: no invoice while a DE starter battery has no answer to "old battery back?".
+  if (order.items.some((item) => item.catalog_item?.is_starter_battery)) {
+    assertBatteryAnswered(
+      order.items,
+      await resolveInvoiceTaxCountry(tx, tenantId, { site_id: siteId }),
+    );
+  }
+  const altteil = await loadSalesAltteilContext(tx, tenantId, order);
+
   await ensureSalesOrderInvoiceable(tx, tenantId, siteId, orderId);
   // AUT-3363: a draft order gets confirmed here, so it starts to hold its stock.
   if (order.status === SalesOrderStatus.DRAFT) {
@@ -216,7 +267,20 @@ export async function createDraftInvoiceFromOrder(
     order.items,
     order.loaner_fee_booking?.fee_unit_price_cents,
   );
-  const items = order.items.map((item, index) => ({
+  // AUT-4908: invoice lines link among themselves, so a linked-to order line needs its invoice id up front.
+  const linkedTo = new Set(order.items.map((item) => item.linked_line_id));
+  const invoiceIds = new Map(
+    order.items
+      .filter((item) => linkedTo.has(item.id) || altteil)
+      .map((item) => [item.id, randomUUID()]),
+  );
+  const orderLines = order.items.map((item, index) => ({
+    ...(invoiceIds.has(item.id) ? { id: invoiceIds.get(item.id) } : {}),
+    ...(item.line_kind ? { line_kind: item.line_kind } : {}),
+    // AUT-4908: a draft save reads the core answers from the order line again.
+    ...(item.linked_line_id
+      ? { linked_line_id: invoiceIds.get(item.linked_line_id) }
+      : { sales_order_item_id: item.id }),
     tenant_id: tenantId,
     catalog_item_id: item.catalog_item_id,
     description: item.description,
@@ -236,12 +300,37 @@ export async function createDraftInvoiceFromOrder(
     ...revenueGroupColumns(
       salesOrderLineRevenueGroup(item, catalogGroups, defaultGroups),
     ),
-    position: index, // display order; legacy rows all carry position 0
+    position: index,
   }));
+  const items = order.items
+    .flatMap((item, index) => {
+      const vat = salesAltteilLine(item, altteil);
+      if (!vat) return [orderLines[index]];
+      return [
+        orderLines[index],
+        {
+          tenant_id: tenantId,
+          line_kind: vat.line_kind,
+          linked_line_id: invoiceIds.get(item.id),
+          description: vat.description,
+          quantity: vat.quantity,
+          unit_price: vat.unit_price,
+          tax_rate: vat.tax_rate,
+          core_value_net: vat.core_value_net,
+          line_total: vat.unit_price,
+          ...revenueGroupColumns(
+            salesOrderLineRevenueGroup(item, catalogGroups, defaultGroups),
+          ),
+        },
+      ];
+    })
+    // display order; legacy rows all carry position 0
+    .map((line, position) => ({ ...line, position }));
 
   const { totalNet, totalTax, totalGross } = salesOrderTotals(
     order.items,
     order.loaner_fee_booking?.fee_unit_price_cents,
+    altteil,
   );
 
   // AUT-3368: refused before a draft exists, so the order still takes a customer with name and address.

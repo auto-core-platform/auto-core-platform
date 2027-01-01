@@ -525,7 +525,7 @@ describe('PlatformAdminService', () => {
           where: {
             tenant_id: { in: ['admin-only', 'owned'] },
             is_active: true,
-            role: 'OWNER',
+            is_owner: true,
           },
         }),
       );

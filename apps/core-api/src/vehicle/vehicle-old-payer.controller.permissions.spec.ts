@@ -3,6 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { VehicleOldPayerController } from './vehicle-old-payer.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -12,14 +14,14 @@ const HANDLERS = {
 } as const;
 
 function canActivate(
-  role: string,
+  role: LegacyRole,
   handler: keyof typeof HANDLERS,
 ): Promise<boolean> {
   const resolver = new PermissionResolver({
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role)),
     },
   } as never);
   const request = {
@@ -35,7 +37,7 @@ function canActivate(
 }
 
 describe('VehicleOldPayerController permissions (AUT-4697)', () => {
-  it.each(['OWNER', 'ADMIN', 'SALES'])(
+  it.each<LegacyRole>(['OWNER', 'ADMIN', 'SALES'])(
     'lets %s list and end old payers',
     async (role) => {
       await expect(canActivate(role, 'list')).resolves.toBe(true);
@@ -47,7 +49,7 @@ describe('VehicleOldPayerController permissions (AUT-4697)', () => {
     await expect(canActivate('DEMO', 'list')).resolves.toBe(true);
   });
 
-  it.each(['TECH', 'ACCOUNTING'])(
+  it.each<LegacyRole>(['TECH', 'ACCOUNTING'])(
     'answers %s with 403 on listing old payers',
     async (role) => {
       await expect(canActivate(role, 'list')).rejects.toThrow(
@@ -56,7 +58,7 @@ describe('VehicleOldPayerController permissions (AUT-4697)', () => {
     },
   );
 
-  it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
+  it.each<LegacyRole>(['TECH', 'ACCOUNTING', 'DEMO'])(
     'answers %s with 403 on ending old payers',
     async (role) => {
       await expect(canActivate(role, 'end')).rejects.toThrow(

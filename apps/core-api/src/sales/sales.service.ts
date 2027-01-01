@@ -1,5 +1,9 @@
 import { draftSalesOrderRef } from '../invoices/invoice-payer-reference.helpers.js';
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
+import {
+  ownDraftLines,
+  withDraftCoreLines,
+} from './helpers/sales-core-draft-lines.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -125,23 +129,34 @@ export class SalesService {
     }
 
     assertInvoiceDaysInRange(invoiceData);
-    assertInvoiceItemsValid(
-      items,
-      allowedInvoiceTaxRates(
-        await resolveInvoiceTaxCountry(this.prisma, tenantId, existing),
-      ),
+    const country = await resolveInvoiceTaxCountry(
+      this.prisma,
+      tenantId,
+      existing,
     );
+    assertInvoiceItemsValid(items, allowedInvoiceTaxRates(country));
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
-      const pricedItems = await repriceDraftItems(
+      const own = ownDraftLines(items, draft.items);
+      const repricedItems = await repriceDraftItems(
         tx,
         tenantId,
         {
           customerId: invoiceData.customerId ?? draft.customer_id,
           siteId: draft.site_id,
         },
-        items,
-        draft.items,
+        own.sent,
+        own.matchable,
+      );
+      const pricedItems = await withDraftCoreLines(
+        tx,
+        tenantId,
+        repricedItems,
+        draft,
+        {
+          customerId: invoiceData.customerId ?? draft.customer_id,
+          country,
+        },
       );
       const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =

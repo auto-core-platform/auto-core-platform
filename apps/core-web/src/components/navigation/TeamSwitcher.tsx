@@ -93,7 +93,9 @@ function TenantMenuItems({ activeTenant, memberships, onSwitchTenant, isSwitchin
             <span className="truncate">{membership.tenantName}</span>
             <span className="truncate text-xs text-muted-foreground">{membership.tenantSlug}</span>
           </span>
-          <span className="shrink-0 text-xs text-muted-foreground">{formatTenantMemberRole(membership.role)}</span>
+          {membership.role ? (
+            <span className="shrink-0 text-xs text-muted-foreground">{formatTenantMemberRole(membership.role)}</span>
+          ) : null}
         </DropdownMenuItem>
       ))}
     </>

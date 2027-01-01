@@ -21,6 +21,7 @@ import {
   runDecisionMatrix,
   type MatrixResult,
 } from './decision-matrix.js';
+import { memberRow } from './member-row.spec.support.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
 import {
@@ -44,7 +45,7 @@ describe('legacy/new decision matrix', () => {
     result = await runDecisionMatrix(routes, await listRegisteredMcpTools());
   });
 
-  // Scenario 1
+  // AUT-869 scenario 1: the resolver side reads role assignments and flags, the legacy side the role column.
   it('decides identically in the legacy guards and the resolver for every route and MCP tool x role (zero diffs)', () => {
     console.info(formatMatrixSummary(result.summary));
 
@@ -84,10 +85,8 @@ describe('legacy/new decision matrix', () => {
     ).toEqual([]);
   });
 
-  // Scenario 6. Synthetic: TenantMemberRole is required, so the legacy model has no member without a
-  // domain role. TODO(phase 2): replace the synthetic membership with a real role-less member.
-  it('synthetic: a member without a domain role registers a push device but gets 403 on the greeting and on tenant data', async () => {
-    const membership = { role: null, demo_access_expires_at: null };
+  it('lets a member without any assignment register a push device but gets 403 on the greeting and on tenant data', async () => {
+    const membership = memberRow(null);
     const prisma = {
       tenantMember: {
         findFirst: jest

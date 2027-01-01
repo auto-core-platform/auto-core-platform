@@ -2,6 +2,8 @@ import {
   resolveResponsibleMember,
   resolveTaskAssignee,
 } from './responsible-person.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 const DAY = new Date('2027-02-10T00:00:00.000Z');
 
@@ -29,13 +31,16 @@ function peopleDb(
     leave,
   } = overrides;
   const members = [
-    { id: 'member-advisor', user_id: userId, role, is_active: memberActive },
-    {
+    memberRow(role as LegacyRole, {
+      id: 'member-advisor',
+      user_id: userId,
+      is_active: memberActive,
+    }),
+    memberRow('SALES', {
       id: 'member-sender',
       user_id: 'user-sender',
-      role: 'SALES',
       is_active: true,
-    },
+    }),
   ];
   return {
     employee: {

@@ -33,6 +33,28 @@ chunks under `/assets/` therefore return **404** instead of the HTML shell
 (from `VITE_APP_VERSION`, `Cache-Control: no-cache`) so long-lived tabs can
 show a non-blocking reload banner when a new tag is deployed.
 
+**Content Security Policy (AUT-4951):** `firebase.json` sends
+`Content-Security-Policy-Report-Only` for every path. It blocks nothing and has
+no report destination: violations only show in the browser console. Do not add a
+destination without an owner decision, because the page URL of a public link can
+contain its token. `apps/core-web/scripts/hosting-csp.test.ts` keeps the policy
+in step with the inline scripts and with `cloudbuild.yaml`. Where the sources
+come from:
+
+| Source | Needed for |
+|---|---|
+| two `sha256-...` hashes | inline scripts in `index.html` (theme) and `offline.html` (language) |
+| `'wasm-unsafe-eval'` | fallback decoder of the label scanner (`features/tyre-qr`) |
+| `'unsafe-inline'` for styles | print styles and UI libraries that add `<style>` elements |
+| `apis.google.com`, `auto-core-platform-vande.firebaseapp.com` | script and hidden frame of the Google sign-in |
+| `identitytoolkit`, `securetoken.googleapis.com` | Firebase Auth |
+| `firebaseinstallations`, `fcmregistrations.googleapis.com` | web push registration |
+| `core-api-...run.app` (`https` and `wss`) | `_VITE_SOCKET_BASE_URL`: realtime and search stream |
+| `storage.googleapis.com` | direct uploads of imports and workshop photos |
+| `*.ingest.sentry.io`, `*.ingest.de.sentry.io`, `*.ingest.us.sentry.io` | Sentry; the region is part of the secret DSN |
+| `https:` for images | brand logos with a free URL, signed photo links |
+| `blob:` for frames, images and workers | PDF views, photo previews, Sentry Replay worker |
+
 **Pre-deploy chunk manifest check (AUT-347):** Firebase Hosting releases are
 **atomic** — once `deploy-firebase-hosting` finishes, the new `index.html` and
 hashed assets are live. A post-deploy smoke cannot abort or roll back traffic,
@@ -104,6 +126,13 @@ The canonical values live in `CORE_API_STARTUP_PROBE` in
 while it starts. It is set explicitly because `gcloud run deploy` enables it by
 default only for new services. The `listeningMs` field of the `runtime_start`
 log line shows the effect.
+
+**Node compile cache (core-api and PDF worker, AUT-4955):** both images contain
+compiled code in `/opt/node-compile-cache` (`NODE_COMPILE_CACHE`), written while
+the image is built (`apps/core-api/scripts/image-compile-cache.mjs`). Node
+selects it by Node version, V8 flags, user id and file path. Starting the
+container with other Node flags or another user still works, but without the
+cache. `modulesLoadedMs` of the `runtime_start` log line shows the effect.
 
 For branded invoice issuance, **Cloud Build remains the deploy-time source of
 truth** for `INVOICE_BRANDING_WRITER_ENABLED` on the services it deploys. The

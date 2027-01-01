@@ -33460,6 +33460,278 @@
         ]
       }
     },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_list",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      },
+      "post": {
+        "operationId": "WarrantyClaimDocumentController_upload",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/photos": {
+      "post": {
+        "operationId": "WarrantyClaimDocumentController_attachPhoto",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachWarrantyClaimPhotoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/archive": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_downloadArchive",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All files of the claim as one ZIP",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}/content": {
+      "get": {
+        "operationId": "WarrantyClaimDocumentController_content",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}": {
+      "delete": {
+        "operationId": "WarrantyClaimDocumentController_remove",
+        "parameters": [
+          {
+            "name": "claimId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "documentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{orderId}/warranty-approvals": {
       "get": {
         "operationId": "WarrantyApprovalController_list",
@@ -58108,6 +58380,7 @@
             "type": "string"
           },
           "role": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -58175,6 +58448,7 @@
             "$ref": "#/components/schemas/AuthSessionTenantDto"
           },
           "activeRole": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -69900,6 +70174,11 @@
       "CreateInvoiceItemDto": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id."
+          },
           "catalogItemId": {
             "type": "string",
             "format": "uuid"
@@ -71575,6 +71854,18 @@
           "taken_over"
         ]
       },
+      "InvoiceLineKind": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "PART_EXCHANGE",
+          "CORE_CHARGE",
+          "CORE_REFUND",
+          "BATTERY_DEPOSIT",
+          "ALTTEIL_VAT",
+          "CORE_VALUE_AT"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71588,6 +71879,24 @@
           "workshop_task_line_item_id": {
             "type": "string",
             "nullable": true
+          },
+          "line_kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line this core charge, deposit or old-part VAT belongs to."
+          },
+          "core_value_net": {
+            "type": "string",
+            "nullable": true,
+            "description": "Taxable value of the old part; only its VAT is added."
           },
           "sku": {
             "type": "string",
@@ -83714,6 +84023,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           }
         },
         "required": [
@@ -83882,6 +84205,40 @@
           "reserved_quantity": {
             "type": "string",
             "description": "AUT-3363: held on a bin for this line, not yet set aside"
+          },
+          "line_kind": {
+            "nullable": true,
+            "description": "AUT-4908: exchange part, core charge or battery deposit.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceLineKind"
+              }
+            ]
+          },
+          "linked_line_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back."
+          },
+          "starter_battery": {
+            "type": "boolean",
+            "description": "AUT-4908: the part is a starter battery."
+          },
+          "core_charge_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "core_charge_removed": {
+            "type": "boolean"
+          },
+          "deposit_unit_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "returned_core_quantity": {
+            "type": "string",
+            "nullable": true,
+            "description": "AUT-4908: old batteries returned; null = not answered."
           }
         },
         "required": [
@@ -84176,6 +84533,14 @@
             "type": "string",
             "example": "100.00"
           },
+          "core_line_country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ],
+            "description": "AUT-4908: country of the legal entity, set when the order has a starter battery."
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -84392,6 +84757,20 @@
                 "$ref": "#/components/schemas/PriceSource"
               }
             ]
+          },
+          "returned_core_quantity": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer."
+          },
+          "core_charge_removed": {
+            "type": "boolean",
+            "description": "Exchange part: true when the old part was handed over at once, so no core charge is billed."
+          },
+          "deposit_unit_net": {
+            "type": "number",
+            "nullable": true,
+            "description": "Starter battery, AT: voluntary deposit per unit, net. null removes it."
           },
           "id": {
             "type": "string",
@@ -90730,18 +91109,6 @@
           "make",
           "model",
           "year"
-        ]
-      },
-      "InvoiceLineKind": {
-        "type": "string",
-        "enum": [
-          "STANDARD",
-          "PART_EXCHANGE",
-          "CORE_CHARGE",
-          "CORE_REFUND",
-          "BATTERY_DEPOSIT",
-          "ALTTEIL_VAT",
-          "CORE_VALUE_AT"
         ]
       },
       "WorkshopTaskLineItemResponseDto": {
@@ -108417,6 +108784,16 @@
             "nullable": true,
             "description": "EUR, net"
           },
+          "differenceBearer": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "description": "Who bears the part the manufacturer does not pay"
+          },
           "linesNetAmount": {
             "type": "string",
             "example": "1250.00",
@@ -108503,6 +108880,7 @@
           "causingPartLineItemId",
           "mainLabourLineItemId",
           "approvedAmountNet",
+          "differenceBearer",
           "linesNetAmount",
           "externalReference",
           "decisionDate",
@@ -108637,6 +109015,16 @@
             "type": "number",
             "nullable": true,
             "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
           "status": {
             "type": "string",
@@ -108799,6 +109187,76 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "WarrantyClaimDocumentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "number"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceMediaId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The order photo this file was copied from."
+          },
+          "removable": {
+            "type": "boolean",
+            "description": "False for files sent with the submission and on a closed claim."
+          }
+        },
+        "required": [
+          "id",
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "uploadedAt",
+          "uploadedBy",
+          "sourceMediaId",
+          "removable"
+        ]
+      },
+      "WarrantyClaimDocumentListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarrantyClaimDocumentDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "AttachWarrantyClaimPhotoDto": {
+        "type": "object",
+        "properties": {
+          "mediaId": {
+            "type": "string",
+            "description": "A photo of the claim’s workshop order."
+          }
+        },
+        "required": [
+          "mediaId"
         ]
       },
       "WarrantyApprovalLineResponseDto": {
@@ -109544,6 +110002,7 @@
               "AMBIGUOUS",
               "NOT_OPEN",
               "BAD_AMOUNT",
+              "AMOUNT_NOT_POSSIBLE",
               "CONFLICTING_ROWS"
             ]
           }

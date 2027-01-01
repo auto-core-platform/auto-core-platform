@@ -10,6 +10,9 @@ import { WarrantyAnswerService } from './warranty-answer.service.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
 import { WarrantyFieldsController } from './warranty-fields.controller.js';
 import { WarrantySettingService } from './warranty-setting.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { WarrantyClaimDocumentController } from './warranty-claim-document.controller.js';
+import { WarrantyClaimDocumentService } from './warranty-claim-document.service.js';
 import { WarrantyClaimController } from './warranty-claim.controller.js';
 import { WarrantyClaimOverviewController } from './warranty-claim-overview.controller.js';
 import { WarrantyClaimOverviewService } from './warranty-claim-overview.service.js';
@@ -23,6 +26,7 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
   controllers: [
     WarrantyClaimController,
     WarrantyClaimOverviewController,
+    WarrantyClaimDocumentController,
     WarrantyApprovalController,
     WarrantyFieldsController,
   ],
@@ -30,6 +34,8 @@ import { WarrantyClaimSiteListService } from './warranty-claim-site-list.service
     CustomerCreateIdempotencyService,
     WarrantyApprovalService,
     WarrantyClaimService,
+    WarrantyClaimDocumentService,
+    VehicleDocumentStorage,
     WarrantyClaimSiteListService,
     WarrantyClaimOverviewService,
     WarrantyClaimPdfService,

@@ -74,6 +74,7 @@ const cases: Case[] = [
     name: 'warranty decision',
     dialog: (
       <WarrantyClaimDecisionDialog outcome="APPROVED" initialDecisionDate="" initialDecisionNote="" isSubmitting={false}
+        claimType="GARANTIE" claimedAmount="250.00" initialApprovedAmount="" initialBearer=""
         onOpenChange={vi.fn()} onConfirm={send} />
     ),
     button: deWorkshop.warranty.decisionDialog.approve,

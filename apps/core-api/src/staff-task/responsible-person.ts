@@ -5,6 +5,10 @@ import {
   loadMemberStates,
 } from './staff-task.people.js';
 import { siteClock } from './staff-task.time.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../permissions/member-roles.js';
 
 type PeopleDb = Pick<
   Prisma.TransactionClient,
@@ -49,15 +53,16 @@ export async function resolveResponsibleMember(
       user_id: employee.user_id,
       is_active: true,
     },
-    select: { id: true, role: true },
+    select: { id: true, ...MEMBER_ROLE_SELECT },
   });
-  if (!member) return null;
+  const role = member && primaryRoleOf(member);
+  if (!member || !role) return null;
   const today = siteClock(person.timeZone, person.now).day;
   const states = await loadMemberStates(db, tenantId, [member.id], today);
   const state = states.get(member.id);
   // `awayReason` reads an unknown state as present, so it is refused here.
   if (!state || awayReason(state, person.siteId)) return null;
-  return { memberId: member.id, userId: employee.user_id, role: member.role };
+  return { memberId: member.id, userId: employee.user_id, role };
 }
 
 /**

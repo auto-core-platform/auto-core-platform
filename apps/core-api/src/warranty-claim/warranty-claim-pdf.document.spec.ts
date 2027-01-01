@@ -28,6 +28,7 @@ const claim = (
   causingPartLineItemId: null,
   mainLabourLineItemId: null,
   approvedAmountNet: null,
+  differenceBearer: null,
   externalReference: 'REF-2026-0042',
   decisionDate: null,
   decisionNote: null,
@@ -321,5 +322,47 @@ describe('warranty claim PDF document', () => {
     );
 
     expect(source).not.toMatch(/playwright|Browser/i);
+  });
+});
+
+describe('warranty claim document with a partial approval (AUT-4229)', () => {
+  const partial: Partial<WarrantyClaimResponse> = {
+    status: 'APPROVED',
+    decisionOutcome: 'APPROVED',
+    claimedAmountNet: '1200.00',
+    approvedAmountNet: '840.00',
+    differenceBearer: 'INTERNAL',
+  };
+  const text = (overrides: Partial<WarrantyClaimResponse>) =>
+    JSON.stringify(
+      buildWarrantyClaimDocument('tenant', content({ claim: claim(overrides) }))
+        .snapshot.blocks,
+    );
+
+  it('prints both amounts and the difference, but not who bears it', () => {
+    const printed = text(partial);
+
+    expect(printed).toContain('Status: Teilweise genehmigt');
+    expect(printed).toContain(formatDeEuro('1200.00'));
+    expect(printed).toContain('Zugesagter Betrag (netto)');
+    expect(printed).toContain(formatDeEuro('840.00'));
+    expect(printed).toContain('Differenz (netto)');
+    expect(printed).toContain(formatDeEuro('360.00'));
+    expect(printed).not.toContain('INTERNAL');
+    expect(printed).not.toContain('Betrieb');
+  });
+
+  it('still says so once the claim is closed', () => {
+    expect(text({ ...partial, status: 'CLOSED' })).toContain(
+      'Status: Abgeschlossen · Teilweise genehmigt',
+    );
+  });
+
+  it('prints a full approval as before', () => {
+    const printed = text({ ...partial, approvedAmountNet: '1200.00' });
+
+    expect(printed).toContain('Status: Genehmigt');
+    expect(printed).not.toContain('Zugesagter Betrag');
+    expect(printed).not.toContain('Differenz');
   });
 });

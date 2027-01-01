@@ -27,6 +27,8 @@ import {
   ReturnStockTransferDto,
   ShipStockTransferDto,
 } from './dto/stock-transfer.dto.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 const tenantId = 'tenant-1';
 const userId = 'user-1';
@@ -218,12 +220,12 @@ describe('StockTransferService', () => {
     prisma.siteMembership.findMany.mockResolvedValue([
       {
         site_id: fromSiteId,
-        tenantMember: { role: 'SALES' },
+        tenantMember: memberRow('SALES'),
         user: { firebaseUid: 'firebase-1' },
       },
       {
         site_id: toSiteId,
-        tenantMember: { role: 'SALES' },
+        tenantMember: memberRow('SALES'),
         user: { firebaseUid: 'firebase-1' },
       },
     ]);
@@ -295,12 +297,12 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { id: 'db-user-1', firebaseUid: 'firebase-1' },
         },
         {
           site_id: toSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { id: 'db-user-2', firebaseUid: 'firebase-2' },
         },
       ]);
@@ -522,7 +524,7 @@ describe('StockTransferService', () => {
         'returns 404 before disclosing a %s command to an outsider',
         async (kind) => {
           prisma.siteMembership.findMany.mockResolvedValue([
-            { site_id: thirdSiteId, tenantMember: { role: 'SALES' } },
+            { site_id: thirdSiteId, tenantMember: memberRow('SALES') },
           ]);
           const command =
             kind === 'missing'
@@ -1123,7 +1125,7 @@ describe('StockTransferService', () => {
 
     it('a dest-only caller cannot suggest a source bin (ruling 26)', async () => {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: toSiteId, tenantMember: { role: 'SALES' } },
+        { site_id: toSiteId, tenantMember: memberRow('SALES') },
       ]);
 
       await expect(
@@ -1157,7 +1159,7 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
@@ -1260,7 +1262,7 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'SALES' },
+          tenantMember: memberRow('SALES'),
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
@@ -1729,7 +1731,7 @@ describe('StockTransferService', () => {
 
     it('returns 404 instead of replaying to a caller outside both transfer sites', async () => {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: thirdSiteId, tenantMember: { role: 'SALES' } },
+        { site_id: thirdSiteId, tenantMember: memberRow('SALES') },
       ]);
       prisma.stockTransfer.findFirst.mockResolvedValue({
         from_site_id: fromSiteId,
@@ -1751,7 +1753,7 @@ describe('StockTransferService', () => {
 
     it('redacts source data and does not expose the stored command envelope on destination-only replay', async () => {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: toSiteId, tenantMember: { role: 'SALES' } },
+        { site_id: toSiteId, tenantMember: memberRow('SALES') },
       ]);
       prisma.stockTransfer.findFirst.mockResolvedValue({
         from_site_id: fromSiteId,
@@ -1906,7 +1908,7 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: toSiteId,
-          tenantMember: { role: 'SALES' },
+          tenantMember: memberRow('SALES'),
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
@@ -1936,7 +1938,7 @@ describe('StockTransferService', () => {
 
     it('a from-site-only member cannot receive (ruling 32)', async () => {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: fromSiteId, tenantMember: { role: 'ADMIN' } },
+        { site_id: fromSiteId, tenantMember: memberRow('ADMIN') },
       ]);
       tx.stockTransfer.findFirst.mockResolvedValue(shippedTransfer());
 
@@ -2106,7 +2108,7 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
@@ -2117,7 +2119,7 @@ describe('StockTransferService', () => {
 
     it('forbids a from-site non-admin member', async () => {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: fromSiteId, tenantMember: { role: 'SALES' } },
+        { site_id: fromSiteId, tenantMember: memberRow('SALES') },
       ]);
 
       await expect(
@@ -2271,7 +2273,7 @@ describe('StockTransferService', () => {
     it('is 403 for a member of the destination site only', async () => {
       shippedWithReturn();
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: toSiteId, tenantMember: { role: 'OWNER' } },
+        { site_id: toSiteId, tenantMember: memberRow('OWNER') },
       ]);
 
       await expect(accept()).rejects.toBeInstanceOf(ForbiddenException);
@@ -2289,7 +2291,7 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { firebaseUid: 'firebase-1' },
         },
       ]);
@@ -2304,7 +2306,7 @@ describe('StockTransferService', () => {
         prisma.siteMembership.findMany.mockResolvedValue([
           {
             site_id: siteId,
-            tenantMember: { role },
+            tenantMember: memberRow(role as LegacyRole),
             user: { firebaseUid: 'firebase-1' },
           },
         ]);
@@ -2447,12 +2449,12 @@ describe('StockTransferService', () => {
       prisma.siteMembership.findMany.mockResolvedValue([
         {
           site_id: fromSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { firebaseUid: 'firebase-1' },
         },
         {
           site_id: toSiteId,
-          tenantMember: { role: 'OWNER' },
+          tenantMember: memberRow('OWNER'),
           user: { firebaseUid: 'firebase-2' },
         },
       ]);
@@ -2671,7 +2673,7 @@ describe('StockTransferService', () => {
         prisma.siteMembership.findMany.mockResolvedValue([
           {
             site_id: toSiteId,
-            tenantMember: { role: 'SALES' },
+            tenantMember: memberRow('SALES'),
             user: { firebaseUid: 'firebase-1' },
           },
         ]);
@@ -2742,7 +2744,7 @@ describe('StockTransferService', () => {
         { site_id: fromSiteId, firebaseUid: null },
       ].map((member) => ({
         site_id: member.site_id,
-        tenantMember: { role: 'OWNER' },
+        tenantMember: memberRow('OWNER'),
         user: { firebaseUid: member.firebaseUid },
       }));
       prisma.siteMembership.findMany.mockResolvedValue(members);
@@ -2777,7 +2779,11 @@ describe('StockTransferService', () => {
   describe('countOpenSteps (AUT-1682)', () => {
     function membershipWithRole(role: string, siteId = fromSiteId) {
       prisma.siteMembership.findMany.mockResolvedValue([
-        { site_id: siteId, tenantMember: { role }, user: {} },
+        {
+          site_id: siteId,
+          tenantMember: memberRow(role as LegacyRole),
+          user: {},
+        },
       ]);
     }
 

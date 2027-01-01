@@ -11,7 +11,8 @@ const apiPort = process.env.E2E_FULLSTACK_API_PORT ?? '3100'
 
 const child = spawn(
   'npx',
-  ['vite', '--host', '127.0.0.1', '--port', webPort, '--strictPort'],
+  // --bypass-lock: this server has its own port and may run next to `npm run dev`.
+  ['vite', '--host', '127.0.0.1', '--port', webPort, '--strictPort', '--bypass-lock'],
   {
     cwd: webRoot,
     stdio: 'inherit',

@@ -10834,6 +10834,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimDocumentController_list"];
+        put?: never;
+        post: operations["WarrantyClaimDocumentController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WarrantyClaimDocumentController_attachPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimDocumentController_downloadArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WarrantyClaimDocumentController_content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{orderId}/warranty-claims/{claimId}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["WarrantyClaimDocumentController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{orderId}/warranty-approvals": {
         parameters: {
             query?: never;
@@ -19278,7 +19358,7 @@ export interface components {
             tenantId: string;
             tenantName: string;
             tenantSlug: string;
-            role: components["schemas"]["TenantMemberRole"];
+            role: components["schemas"]["TenantMemberRole"] | null;
             isActive: boolean;
         };
         /** @enum {string} */
@@ -19295,7 +19375,7 @@ export interface components {
             userId: string;
             email: string;
             activeTenant: components["schemas"]["AuthSessionTenantDto"];
-            activeRole: components["schemas"]["TenantMemberRole"];
+            activeRole: components["schemas"]["TenantMemberRole"] | null;
             /** Format: uuid */
             activeSiteId: string | null;
             memberships: components["schemas"]["AuthSessionMembershipDto"][];
@@ -22808,6 +22888,11 @@ export interface components {
          */
         DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
+            /**
+             * Format: uuid
+             * @description AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id.
+             */
+            id?: string;
             /** Format: uuid */
             catalogItemId?: string;
             description: string;
@@ -23330,10 +23415,17 @@ export interface components {
             /** @description False: it did not fit, the draft has no discount. */
             taken_over: boolean;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line this core charge, deposit or old-part VAT belongs to. */
+            linked_line_id?: string | null;
+            /** @description Taxable value of the old part; only its VAT is added. */
+            core_value_net?: string | null;
             sku?: string | null;
             /** @description AUT-4656: warranty claim of this line. */
             warranty_claim_id?: string | null;
@@ -27000,6 +27092,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
         };
         CreateSalesOrderDto: {
             overrideCustomerBlock?: boolean;
@@ -27061,6 +27159,17 @@ export interface components {
             picked_quantity?: string;
             /** @description AUT-3363: held on a bin for this line, not yet set aside */
             reserved_quantity?: string;
+            /** @description AUT-4908: exchange part, core charge or battery deposit. */
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back. */
+            linked_line_id?: string | null;
+            /** @description AUT-4908: the part is a starter battery. */
+            starter_battery?: boolean;
+            core_charge_unit_net?: string | null;
+            core_charge_removed?: boolean;
+            deposit_unit_net?: string | null;
+            /** @description AUT-4908: old batteries returned; null = not answered. */
+            returned_core_quantity?: string | null;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -27159,6 +27268,11 @@ export interface components {
             status: components["schemas"]["SalesOrderStatus"];
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description AUT-4908: country of the legal entity, set when the order has a starter battery.
+             * @enum {string}
+             */
+            core_line_country?: "AT" | "DE";
             notes?: string | null;
             /** @description AUT-4910: the customer's order number. */
             payer_order_number?: string | null;
@@ -27232,6 +27346,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -29218,8 +29338,6 @@ export interface components {
             vin?: string | null;
             plate?: string | null;
         };
-        /** @enum {string} */
-        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         WorkshopTaskLineItemResponseDto: {
             id: string;
             /**
@@ -34516,6 +34634,11 @@ export interface components {
             /** @description EUR, net */
             approvedAmountNet: string | null;
             /**
+             * @description Who bears the part the manufacturer does not pay
+             * @enum {string|null}
+             */
+            differenceBearer: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /**
              * @description EUR, net; sum of the affected lines
              * @example 1250.00
              */
@@ -34582,6 +34705,11 @@ export interface components {
             mainLabourLineItemId?: string | null;
             /** @description Amount the manufacturer approved, EUR net. */
             approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
@@ -34635,6 +34763,26 @@ export interface components {
         WarrantyClaimOverviewResponseDto: {
             data: components["schemas"]["WarrantyClaimOverviewRowDto"][];
             meta: components["schemas"]["WarrantyClaimOverviewMetaDto"];
+        };
+        WarrantyClaimDocumentDto: {
+            id: string;
+            fileName: string;
+            mimeType: string;
+            sizeBytes: number;
+            /** Format: date-time */
+            uploadedAt: string;
+            uploadedBy: string | null;
+            /** @description The order photo this file was copied from. */
+            sourceMediaId: string | null;
+            /** @description False for files sent with the submission and on a closed claim. */
+            removable: boolean;
+        };
+        WarrantyClaimDocumentListDto: {
+            data: components["schemas"]["WarrantyClaimDocumentDto"][];
+        };
+        AttachWarrantyClaimPhotoDto: {
+            /** @description A photo of the claim’s workshop order. */
+            mediaId: string;
         };
         WarrantyApprovalLineResponseDto: {
             lineItemId: string;
@@ -34794,7 +34942,7 @@ export interface components {
         WarrantyAnswerSkippedDto: {
             number: string;
             /** @enum {string} */
-            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "AMOUNT_NOT_POSSIBLE" | "CONFLICTING_ROWS";
         };
         WarrantyAnswerImportResponseDto: {
             updated: number;
@@ -64627,6 +64775,151 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WarrantyClaimOverviewResponseDto"];
                 };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimDocumentListDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimDocumentDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_attachPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachWarrantyClaimPhotoDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarrantyClaimDocumentDto"];
+                };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_downloadArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All files of the claim as one ZIP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_content: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                documentId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
+    WarrantyClaimDocumentController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                claimId: string;
+                documentId: string;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

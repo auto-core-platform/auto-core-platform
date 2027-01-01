@@ -372,7 +372,8 @@ async function startServers(args, apiEnv, token) {
   })
   const web = spawnBackground(
     'core-web',
-    [viteBin, '--host', '127.0.0.1', '--port', String(args.webPort), '--strictPort'],
+    // --bypass-lock: this server has its own port and may run next to `npm run dev`.
+    [viteBin, '--host', '127.0.0.1', '--port', String(args.webPort), '--strictPort', '--bypass-lock'],
     webRoot,
     { ...featureFlags, VITE_E2E_TEST_TOKEN: token, VITE_API_PROXY_TARGET: apiUrl },
   )

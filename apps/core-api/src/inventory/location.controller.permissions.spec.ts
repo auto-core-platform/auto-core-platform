@@ -1,5 +1,7 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 import { OPERATION_TABLE } from '../permissions/operation-table.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
@@ -30,7 +32,7 @@ function canActivate(role: string, route: Route): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

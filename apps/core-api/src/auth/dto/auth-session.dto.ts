@@ -50,8 +50,12 @@ export class AuthSessionMembershipDto {
   @ApiProperty()
   tenantSlug!: string;
 
-  @ApiProperty({ enum: TenantMemberRole, enumName: 'TenantMemberRole' })
-  role!: TenantMemberRole;
+  @ApiProperty({
+    enum: TenantMemberRole,
+    enumName: 'TenantMemberRole',
+    nullable: true,
+  })
+  role!: TenantMemberRole | null;
 
   @ApiProperty()
   isActive!: boolean;
@@ -67,8 +71,12 @@ export class AuthSessionResponseDto {
   @ApiProperty({ type: AuthSessionTenantDto })
   activeTenant!: AuthSessionTenantDto;
 
-  @ApiProperty({ enum: TenantMemberRole, enumName: 'TenantMemberRole' })
-  activeRole!: TenantMemberRole;
+  @ApiProperty({
+    enum: TenantMemberRole,
+    enumName: 'TenantMemberRole',
+    nullable: true,
+  })
+  activeRole!: TenantMemberRole | null;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   activeSiteId!: string | null;

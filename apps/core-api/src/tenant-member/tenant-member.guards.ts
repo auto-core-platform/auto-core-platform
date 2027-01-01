@@ -12,7 +12,8 @@ export const TENANT_MEMBER_ERROR_CODES = {
 export interface MembershipTarget {
   /** Firebase UID of the member: the same identity as `TenantMemberCaller.userId`. */
   userId: string;
-  role: TenantMemberRole;
+  /** From flags and assignments; null for a member without any role. */
+  role: TenantMemberRole | null;
   isActive: boolean;
 }
 
@@ -58,13 +59,13 @@ function dropsPrivileged(
   target: MembershipTarget,
   change: MembershipChangeRequest,
 ) {
-  if (!['OWNER', 'ADMIN'].includes(target.role) || !target.isActive) {
+  if (!['OWNER', 'ADMIN'].includes(target.role ?? '') || !target.isActive) {
     return false;
   }
   const role = nextRole(target, change);
   return (
     change.remove === true ||
-    !['OWNER', 'ADMIN'].includes(role) ||
+    !['OWNER', 'ADMIN'].includes(role ?? '') ||
     !nextActive(target, change)
   );
 }

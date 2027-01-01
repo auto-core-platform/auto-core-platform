@@ -115,16 +115,17 @@ export default defineConfig({
   ],
 
   /* Serve the production bundle that `npm run build:e2e` writes (`npm run test:e2e` builds it first). */
+  /* --bypass-lock: Vite allows only one server per command and mode in a folder, but these run side by side (and next to `npm run dev`). */
   webServer: [
     {
-      command: 'vite preview --outDir dist-e2e --port 5174 --strictPort',
+      command: 'vite preview --outDir dist-e2e --port 5174 --strictPort --bypass-lock',
       url: 'http://localhost:5174',
       env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,
       cwd: './',
     },
     {
-      command: 'vite preview --outDir dist-pwa --port 5176 --strictPort',
+      command: 'vite preview --outDir dist-pwa --port 5176 --strictPort --bypass-lock',
       url: 'http://localhost:5176',
       env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,
@@ -132,7 +133,7 @@ export default defineConfig({
     },
     {
       command:
-        'cross-env VITE_FIREBASE_API_KEY=e2e-fake-key VITE_FIREBASE_AUTH_DOMAIN=e2e.invalid VITE_FIREBASE_PROJECT_ID=e2e VITE_FIREBASE_APP_ID=1:1:web:e2e VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite --port 5175 --strictPort',
+        'cross-env VITE_FIREBASE_API_KEY=e2e-fake-key VITE_FIREBASE_AUTH_DOMAIN=e2e.invalid VITE_FIREBASE_PROJECT_ID=e2e VITE_FIREBASE_APP_ID=1:1:web:e2e VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite --port 5175 --strictPort --bypass-lock',
       url: 'http://localhost:5175',
       env: WEB_SERVER_ENV,
       reuseExistingServer: !isCI,

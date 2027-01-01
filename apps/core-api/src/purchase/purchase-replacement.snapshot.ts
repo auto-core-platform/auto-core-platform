@@ -31,6 +31,12 @@ export type SalesLineValues = {
   line_discount_value: string | null;
   replaces_item_no: string | null;
   replacement_list_price: string | null;
+  /** AUT-4908: only set where the line had them; the undo resets the others. */
+  line_kind?: InvoiceLineKind;
+  core_charge_unit_net?: string | null;
+  core_charge_removed?: boolean;
+  deposit_unit_net?: string;
+  returned_core_quantity?: string;
 };
 
 export type ReservationValues = {

@@ -4,6 +4,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsIn,
   IsNumber,
   IsObject,
   IsOptional,
@@ -16,6 +17,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import {
+  CostBearer,
   WarrantyClaimStatus,
   WarrantyClaimType,
   WorkshopLineItemType,
@@ -186,6 +188,16 @@ export class UpdateWarrantyClaimDto {
   @Max(WARRANTY_CLAIM_MAX_AMOUNT_EUR)
   approvedAmountNet?: number | null;
 
+  @ApiPropertyOptional({
+    enum: ['CUSTOMER', 'GOODWILL', 'INTERNAL'],
+    nullable: true,
+    description:
+      'Who bears the difference when less than claimed is approved. Dropped without a difference.',
+  })
+  @IsOptional()
+  @IsIn(['CUSTOMER', 'GOODWILL', 'INTERNAL'])
+  differenceBearer?: CostBearer | null;
+
   @ApiPropertyOptional({ enum: WarrantyClaimStatus })
   @IsOptional()
   @IsEnum(WarrantyClaimStatus)
@@ -302,6 +314,12 @@ export class WarrantyClaimResponseDto {
     string | null;
   @ApiProperty({ nullable: true, type: String, description: 'EUR, net' })
   approvedAmountNet!: string | null;
+  @ApiProperty({
+    nullable: true,
+    enum: ['CUSTOMER', 'GOODWILL', 'INTERNAL'],
+    description: 'Who bears the part the manufacturer does not pay',
+  })
+  differenceBearer!: CostBearer | null;
   @ApiProperty({
     example: '1250.00',
     description: 'EUR, net; sum of the affected lines',

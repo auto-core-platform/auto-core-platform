@@ -1,5 +1,11 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { AuditLogAction, Prisma, WarrantyClaimStatus } from '@prisma/client';
+import {
+  AuditLogAction,
+  CostBearer,
+  Prisma,
+  WarrantyClaimStatus,
+  WarrantyClaimType,
+} from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
@@ -12,17 +18,35 @@ import {
   parseWarrantyAnswers,
   type WarrantyAnswerRow,
 } from './warranty-answer.parse.js';
+import {
+  claimShortfall,
+  isPromisedAmountPossible,
+} from './warranty-claim.partial.js';
 import { assertWarrantyClaimAccess } from './warranty-claim.rules.js';
 import { loadBrandConfig } from './warranty-context.loader.js';
 
-type Result = 'updated' | 'unchanged' | 'NOT_OPEN';
+type Result = 'updated' | 'unchanged' | 'NOT_OPEN' | 'AMOUNT_NOT_POSSIBLE';
 
 interface ClaimState {
   id: string;
+  type: WarrantyClaimType;
   status: WarrantyClaimStatus;
   decision_outcome: WarrantyClaimStatus | null;
   decision_note: string | null;
+  claimed_amount_net: Prisma.Decimal | null;
   approved_amount_net: Prisma.Decimal | null;
+  difference_bearer: CostBearer | null;
+}
+
+/** AUT-4229: a rejection promises nothing, so an amount above the claimed one is left out of it. */
+function answeredAmount(
+  claim: ClaimState,
+  row: WarrantyAnswerRow,
+): Prisma.Decimal | null {
+  if (!row.amount) return null;
+  const amount = new Prisma.Decimal(row.amount);
+  const above = claim.claimed_amount_net?.lt(amount);
+  return row.outcome === 'REJECTED' && above ? null : amount;
 }
 
 /** Reason and amount of the answer where they differ from the claim. */
@@ -30,15 +54,42 @@ function answerChanges(
   claim: ClaimState,
   row: WarrantyAnswerRow,
 ): Prisma.WarrantyClaimUpdateManyMutationInput {
-  const amount = row.amount ? new Prisma.Decimal(row.amount) : null;
+  const amount = answeredAmount(claim, row);
   const changes: Prisma.WarrantyClaimUpdateManyMutationInput = {};
   if (row.reason && row.reason !== claim.decision_note) {
     changes.decision_note = row.reason;
   }
   if (amount && !claim.approved_amount_net?.equals(amount)) {
     changes.approved_amount_net = amount;
+    // AUT-4229: without a difference there is nobody to bear it.
+    if (
+      claim.difference_bearer &&
+      !claimShortfall(claim.claimed_amount_net, amount)
+    ) {
+      changes.difference_bearer = null;
+    }
   }
   return changes;
+}
+
+/**
+ * AUT-4229: an approval from the file follows the same rule as a typed one. A claim it approves is
+ * also checked for the amount it already carries.
+ */
+function fitsClaim(
+  claim: ClaimState,
+  open: boolean,
+  changes: Prisma.WarrantyClaimUpdateManyMutationInput,
+): boolean {
+  const amount =
+    changes.approved_amount_net instanceof Prisma.Decimal
+      ? changes.approved_amount_net
+      : open
+        ? claim.approved_amount_net
+        : null;
+  return (
+    !amount || isPromisedAmountPossible(claim.claimed_amount_net, amount, true)
+  );
 }
 
 /** What the answer changes on the claim, or why it changes nothing. */
@@ -46,23 +97,27 @@ function plan(
   claim: ClaimState,
   row: WarrantyAnswerRow & { outcome: 'APPROVED' | 'REJECTED' },
 ): Result | { data: Prisma.WarrantyClaimUpdateManyMutationInput } {
+  const open = claim.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY;
+  if (!open && claim.decision_outcome !== row.outcome) return 'NOT_OPEN';
   const changes = answerChanges(claim, row);
-  if (claim.status === WarrantyClaimStatus.SUBMITTED_EXTERNALLY) {
-    return {
-      data: {
-        ...changes,
-        status: row.outcome,
-        decision_outcome: row.outcome,
-        decision_date: new Date(`${viennaToday()}T00:00:00.000Z`),
-      },
-    };
+  if (!open) {
+    if (!Object.keys(changes).length) return 'unchanged';
+    // A closed claim is read-only.
+    if (claim.status === WarrantyClaimStatus.CLOSED) return 'NOT_OPEN';
   }
-  if (claim.decision_outcome !== row.outcome) return 'NOT_OPEN';
-  if (!Object.keys(changes).length) return 'unchanged';
-  // A closed claim is read-only.
-  return claim.status === WarrantyClaimStatus.CLOSED
-    ? 'NOT_OPEN'
-    : { data: changes };
+  if (row.outcome === 'APPROVED' && !fitsClaim(claim, open, changes)) {
+    return 'AMOUNT_NOT_POSSIBLE';
+  }
+  return {
+    data: open
+      ? {
+          ...changes,
+          status: row.outcome,
+          decision_outcome: row.outcome,
+          decision_date: new Date(`${viennaToday()}T00:00:00.000Z`),
+        }
+      : changes,
+  };
 }
 
 /** AUT-4583: takes the manufacturer's decisions over from a file. The same file twice changes nothing. */
@@ -179,10 +234,13 @@ export class WarrantyAnswerService {
         where: { id: claimId, tenant_id: tenantId },
         select: {
           id: true,
+          type: true,
           status: true,
           decision_outcome: true,
           decision_note: true,
+          claimed_amount_net: true,
           approved_amount_net: true,
+          difference_bearer: true,
           updatedAt: true,
         },
       });

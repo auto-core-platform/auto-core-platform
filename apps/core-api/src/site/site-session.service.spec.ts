@@ -1,10 +1,8 @@
 import { ForbiddenException } from '@nestjs/common';
 import { SiteSessionService } from './site-session.service.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
-type Member = {
-  role: 'OWNER' | 'ADMIN';
-  user: { firstName: string | null; lastName: string | null };
-};
+type Member = ReturnType<typeof member>;
 
 function createService(state: {
   site?: boolean;
@@ -50,10 +48,10 @@ function createService(state: {
 }
 
 const member = (
-  role: Member['role'],
+  role: 'OWNER' | 'ADMIN',
   firstName: string | null,
   lastName: string | null,
-): Member => ({ role, user: { firstName, lastName } });
+) => memberRow(role, { user: { firstName, lastName } });
 
 describe('SiteSessionService.getSiteSetup (AUT-3224)', () => {
   it('reports an empty tenant and names the owners, not the admins', async () => {

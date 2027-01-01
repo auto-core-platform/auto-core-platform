@@ -14,12 +14,22 @@ import { Label } from "@/components/ui/label";
 import { TEXTAREA_CLASS_NAME } from "./warranty-claim-form";
 import { Textarea } from '@/components/ui/textarea'
 import { guardDateSave } from '@/components/ui/date-guard'
+import type { WarrantyClaimType } from '@/api/types'
+import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
+import { MoneyInput } from '@/components/ui/money-input'
+import { amountToText, readAmount } from '@/lib/amount-input'
+import type { DifferenceBearer } from './claim-billing'
+import { DifferenceBearerField, usePromisedAmountMessage } from './ClaimPromisedAmount'
+import { formatEur, parseClaimedAmount, promisedAmountIssue, toCents } from './warranty-claim-form'
 
 export type WarrantyClaimDecisionOutcome = "APPROVED" | "REJECTED";
 
 export type WarrantyClaimDecisionValues = {
   decisionDate: string;
   decisionNote: string | null;
+  /** AUT-4229: on an approval only. */
+  approvedAmountNet?: number;
+  differenceBearer?: DifferenceBearer;
 };
 
 type WarrantyClaimDecisionDialogProps = {
@@ -27,10 +37,23 @@ type WarrantyClaimDecisionDialogProps = {
   /** The claim's decision date and note as the editor holds them, so the dialog does not overwrite them. */
   initialDecisionDate: string;
   initialDecisionNote: string;
+  claimType: WarrantyClaimType;
+  claimedAmount: string | null;
+  /** The promised amount as the editor holds it; empty takes the claimed one. */
+  initialApprovedAmount: string;
+  initialBearer: DifferenceBearer | "";
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
   onConfirm: (values: WarrantyClaimDecisionValues) => void;
 };
+
+function initialAmountText(approved: string, claimed: string | null): string {
+  const text = approved || (claimed ?? "");
+  const parsed = parseClaimedAmount(text);
+  return parsed.valid ? amountToText(parsed.value) : text;
+}
+
+const REASON_ID = "warranty-decision-reason";
 
 function todayIsoDay(): string {
   const now = new Date();
@@ -47,6 +70,10 @@ export function WarrantyClaimDecisionDialog({
   outcome,
   initialDecisionDate,
   initialDecisionNote,
+  claimType,
+  claimedAmount,
+  initialApprovedAmount,
+  initialBearer,
   isSubmitting,
   onOpenChange,
   onConfirm,
@@ -57,6 +84,29 @@ export function WarrantyClaimDecisionDialog({
 
   const isApproval = outcome === "APPROVED";
   const title = isApproval ? t("warranty.decisionDialog.approveTitle") : t("warranty.decisionDialog.rejectTitle");
+
+  const [amountText, setAmountText] = useState(() => initialAmountText(initialApprovedAmount, claimedAmount));
+  const [bearer, setBearer] = useState<DifferenceBearer | "">(initialBearer);
+  const promisedMessage = usePromisedAmountMessage();
+  const amount = readAmount(amountText);
+  const claimed = claimedAmount === null ? null : Number(claimedAmount);
+  const issue = isApproval ? promisedAmountIssue(amount, claimed, claimed !== null) : null;
+  const differenceCents =
+    isApproval && !issue && amount != null && claimed !== null ? toCents(claimed) - toCents(amount) : 0;
+  const blockedReason = () => {
+    if (decisionDate === "") return t("warranty.decisionDialog.dateMissing");
+    if (issue) return promisedMessage(issue, claimedAmount);
+    return differenceCents > 0 && bearer === "" ? t("warranty.difference.bearerMissing") : undefined;
+  };
+  const reason = blockedReason();
+
+  const confirm = () =>
+    onConfirm({
+      decisionDate,
+      decisionNote: decisionNote.trim() === "" ? null : decisionNote.trim(),
+      ...(isApproval && amount != null ? { approvedAmountNet: amount } : {}),
+      ...(differenceCents > 0 && bearer !== "" ? { differenceBearer: bearer } : {}),
+    });
 
   return (
     <Dialog open={outcome !== null} onOpenChange={onOpenChange}>
@@ -70,6 +120,26 @@ export function WarrantyClaimDecisionDialog({
             <Label htmlFor="warranty-decision-date">{t("warranty.decisionDialog.date")}</Label>
             <DateField id="warranty-decision-date" value={decisionDate} onChange={setDecisionDate} required />
           </div>
+          {isApproval && (
+            <div className="space-y-1.5">
+              <Label htmlFor="warranty-decision-amount">{t("warranty.difference.promisedLabel")}</Label>
+              <MoneyInput
+                id="warranty-decision-amount"
+                className="min-h-11 tabular-nums"
+                value={amountText}
+                required={claimed !== null}
+                onValueChange={(text) => setAmountText(text)}
+              />
+              {differenceCents > 0 && (
+                <p className="text-sm font-medium text-warning" role="status">
+                  {t("warranty.difference.amount", { amount: formatEur(differenceCents / 100) })}
+                </p>
+              )}
+            </div>
+          )}
+          {differenceCents > 0 && (
+            <DifferenceBearerField id="warranty-decision-bearer" type={claimType} value={bearer} onChange={setBearer} />
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="warranty-decision-note">{t("warranty.decisionDialog.note")}</Label>
             <Textarea
@@ -90,17 +160,16 @@ export function WarrantyClaimDecisionDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
             {t("warranty.decisionDialog.cancel")}
           </Button>
-          <Button
-            onClick={guardDateSave(() =>
-              onConfirm({
-                decisionDate,
-                decisionNote: decisionNote.trim() === "" ? null : decisionNote.trim(),
-              }))
-            }
-            disabled={isSubmitting || decisionDate === ""}
-          >
-            {isApproval ? t("warranty.decisionDialog.approve") : t("warranty.decisionDialog.reject")}
-          </Button>
+          <div className="flex flex-col items-stretch gap-1 sm:items-end">
+            <Button
+              onClick={guardDateSave(confirm)}
+              disabled={isSubmitting || reason !== undefined}
+              aria-describedby={disabledReasonDescribedBy(REASON_ID, reason)}
+            >
+              {isApproval ? t("warranty.decisionDialog.approve") : t("warranty.decisionDialog.reject")}
+            </Button>
+            <DisabledReason id={REASON_ID} reason={reason} />
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

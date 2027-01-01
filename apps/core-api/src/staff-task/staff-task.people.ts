@@ -4,6 +4,12 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { fromDayString } from './staff-task.time.js';
+import {
+  MEMBER_ROLE_SELECT,
+  memberRoleWhere,
+  primaryRoleOf,
+  type MemberRoleState,
+} from '../permissions/member-roles.js';
 
 /** Roles that work in the back office and therefore see the dashboard card. */
 export const ASSIGNABLE_ROLES = [
@@ -62,21 +68,23 @@ const memberName = (user: {
 const memberSelect = {
   id: true,
   user_id: true,
-  role: true,
+  ...MEMBER_ROLE_SELECT,
   is_active: true,
   user: { select: { firstName: true, lastName: true, email: true } },
 } as const;
 
-const toTaskMember = (row: {
-  id: string;
-  user_id: string;
-  role: TenantMemberRole;
-  user: { firstName: string | null; lastName: string | null; email: string };
-}): TaskMember => ({
+const toTaskMember = (
+  row: MemberRoleState & {
+    id: string;
+    user_id: string;
+    user: { firstName: string | null; lastName: string | null; email: string };
+  },
+): TaskMember => ({
   id: row.id,
   userId: row.user_id,
   name: memberName(row.user),
-  role: row.role,
+  // Only members with an assignable role are listed.
+  role: primaryRoleOf(row)!,
 });
 
 /** Active back-office members with access to the site, i.e. everyone a task there can be given to. */
@@ -89,7 +97,7 @@ export async function listAssignableMembers(
     where: {
       tenant_id: tenantId,
       is_active: true,
-      role: { in: [...ASSIGNABLE_ROLES] },
+      ...memberRoleWhere(ASSIGNABLE_ROLES),
       siteMemberships: { some: { site_id: siteId, is_active: true } },
     },
     select: memberSelect,

@@ -1,4 +1,4 @@
-import { HttpException } from '@nestjs/common';
+import { ConflictException, HttpException } from '@nestjs/common';
 import {
   InvoiceLineKind,
   InvoiceTaxCase,
@@ -27,6 +27,7 @@ import {
   computeInvoiceDates,
   resolveInvoicePaymentTermsDays,
   resolveLineAllocation,
+  resolveRefundAllocation,
 } from '../invoice-snapshot-v2.helpers.js';
 import {
   buildInvoiceSnapshotV2,
@@ -71,6 +72,8 @@ interface InvoiceFacts {
   seller: LegalEntity;
   totalGross: Prisma.Decimal;
   allocations: Map<string, ResolvedAccountingAllocation>;
+  /** By item id, of deposit lines only. */
+  refunds: Map<string, ResolvedAccountingAllocation>;
   eInvoiceProfile: EInvoiceProfile | null;
 }
 
@@ -93,12 +96,12 @@ const billedLine = (line: CollectiveInvoiceLine): InvoiceBilledLineInput => ({
   fixedNet: line.net,
 });
 
-function allocationOf(
+function categoryParamsOf(
   line: CollectiveInvoiceLine,
   seller: LegalEntity,
   profile: LegalEntityAccountingProfile,
-): ResolvedAccountingAllocation | null {
-  return resolveLineAllocation({
+) {
+  return {
     invoice: {
       tax_mode: InvoiceTaxMode.STANDARD,
       tax_case: InvoiceTaxCase.DOMESTIC,
@@ -106,7 +109,7 @@ function allocationOf(
     },
     item: {
       tax_rate: line.taxRate,
-      line_kind: InvoiceLineKind.STANDARD,
+      line_kind: line.lineKind ?? InvoiceLineKind.STANDARD,
       catalog_item_id: line.catalogItemId,
       revenue_group_id: line.revenueGroupId,
       revenue_group_name: line.revenueGroupName,
@@ -115,7 +118,25 @@ function allocationOf(
     catalogItem: null,
     profile,
     seller,
-  });
+  };
+}
+
+type LineAccounts = {
+  allocation: ResolvedAccountingAllocation;
+  /** AUT-4908: where a later refund of a deposit goes. */
+  refund?: ResolvedAccountingAllocation;
+};
+
+function accountsOf(
+  line: CollectiveInvoiceLine,
+  seller: LegalEntity,
+  profile: LegalEntityAccountingProfile,
+): LineAccounts | null {
+  const params = categoryParamsOf(line, seller, profile);
+  const allocation = resolveLineAllocation(params);
+  const refund = resolveRefundAllocation(params);
+  if (!allocation || refund === null) return null;
+  return { allocation, ...(refund ? { refund } : {}) };
 }
 
 /** One lookup, and at most one problem, per revenue group and VAT rate. */
@@ -124,21 +145,24 @@ function resolveAllocations(
   seller: LegalEntity,
   profile: LegalEntityAccountingProfile,
   problems: HttpException[],
+  refunds: Map<string, ResolvedAccountingAllocation>,
 ): Map<string, ResolvedAccountingAllocation> {
-  const byCategory = new Map<string, ResolvedAccountingAllocation | null>();
+  const byCategory = new Map<string, LineAccounts | null>();
   const allocations = new Map<string, ResolvedAccountingAllocation>();
   lines.forEach((line, index) => {
     const taxRate = line.taxRate.toFixed(2);
-    const category = `${line.revenueGroupId ?? ''}|${taxRate}`;
-    let allocation = byCategory.get(category);
-    if (allocation === undefined) {
-      allocation = allocationOf(line, seller, profile);
-      byCategory.set(category, allocation);
-      if (!allocation) {
+    const category = `${line.lineKind ?? ''}|${line.revenueGroupId ?? ''}|${taxRate}`;
+    let accounts = byCategory.get(category);
+    if (accounts === undefined) {
+      accounts = accountsOf(line, seller, profile);
+      byCategory.set(category, accounts);
+      if (!accounts) {
         problems.push(accountingMappingIncomplete(index, taxRate));
       }
     }
-    if (allocation) allocations.set(line.itemId, allocation);
+    if (!accounts) return;
+    allocations.set(line.itemId, accounts.allocation);
+    if (accounts.refund) refunds.set(line.itemId, accounts.refund);
   });
   return allocations;
 }
@@ -179,6 +203,26 @@ async function attempt<T>(
 }
 
 /**
+ * AUT-4908: this invoice has no old-part VAT line. Handover refuses such orders; this is for a payer whose
+ * flat-rate farmer flag changed since.
+ */
+function assertNoAltteilVatDue(
+  seller: { country_iso: string },
+  { recipient, lines }: CollectiveInvoiceInput,
+): void {
+  if (seller.country_iso !== 'DE' || recipient.vat_flat_rate_farmer) return;
+  const index = lines.findIndex(
+    (line) => line.lineKind === 'PART_EXCHANGE' && Number(line.taxRate) === 19,
+  );
+  if (index === -1) return;
+  throw new ConflictException({
+    code: 'COLLECTIVE_INVOICE_ALTTEIL_VAT',
+    message: 'This collective invoice cannot bill the VAT on the old part.',
+    lineNumber: String(index + 1),
+  });
+}
+
+/**
  * Everything that can refuse the invoice, in the order of an ordinary invoice. Preview and issue
  * both run this list. The official e-invoice rules run only when the invoice is issued.
  */
@@ -206,6 +250,7 @@ async function checkCollectiveInvoice(
   await attempt(problems, () => assertCustomerComplete(recipient));
   // Without the seller nothing below can be decided.
   if (!seller) return { problems };
+  await attempt(problems, () => assertNoAltteilVatDue(seller, input));
   await attempt(problems, () =>
     assertAtHighValueBusinessRecipientUid({
       seller,
@@ -213,8 +258,9 @@ async function checkCollectiveInvoice(
       totalGross,
     }),
   );
+  const refunds = new Map<string, ResolvedAccountingAllocation>();
   const allocations = await attempt(problems, async () =>
-    resolveAllocations(lines, seller, await reads.profile(), problems),
+    resolveAllocations(lines, seller, await reads.profile(), problems, refunds),
   );
   // Undefined after a refusal, which is then in the problems.
   const eInvoiceProfile = await attempt(problems, () =>
@@ -222,7 +268,9 @@ async function checkCollectiveInvoice(
   );
   return problems.length || !allocations || eInvoiceProfile === undefined
     ? { problems }
-    : { facts: { seller, totalGross, allocations, eInvoiceProfile } };
+    : {
+        facts: { seller, totalGross, allocations, refunds, eInvoiceProfile },
+      };
 }
 
 function snapshotDelivery(
@@ -273,7 +321,7 @@ function assertPrintable(
 
 async function buildCollectiveInvoice(
   input: CollectiveInvoiceInput,
-  { seller, totalGross, allocations, eInvoiceProfile }: InvoiceFacts,
+  { seller, totalGross, allocations, refunds, eInvoiceProfile }: InvoiceFacts,
   reads: CollectiveReads,
 ): Promise<PreparedCollectiveInvoice> {
   const { legalEntityId, recipient, lines, timeZone } = input;
@@ -317,6 +365,11 @@ async function buildCollectiveInvoice(
       description: line.description,
       revenueGroupName: line.revenueGroupName,
       accountingAllocation: allocations.get(line.itemId)!,
+      ...(line.lineKind ? { lineKind: line.lineKind } : {}),
+      ...(line.linkedItemId ? { linkedLineId: line.linkedItemId } : {}),
+      ...(refunds.has(line.itemId)
+        ? { refundAllocation: refunds.get(line.itemId) }
+        : {}),
       references: lineReferences(line),
     })),
     branding,

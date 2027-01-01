@@ -14,6 +14,7 @@ import {
 } from './public-estimate-approval.dto.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import { PublicEstimateApprovalService } from './public-estimate-approval.service.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 const TOKEN = 'A'.repeat(43);
 const NOW = new Date('2026-10-20T10:00:00.000Z');
@@ -1141,13 +1142,12 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
     } = {},
   ) {
     const { asked = 0, sender = 'member-1', advisor } = options;
-    const advisorMember = {
+    const advisorMember = memberRow('SALES', {
       id: 'member-advisor',
       user_id: 'user-advisor',
-      role: 'SALES',
       is_active: true,
       user: { firstName: 'Eva', lastName: 'Berger', email: 'eva@example.at' },
-    };
+    });
     const built = build();
     const staffTask = {
       count: jest.fn().mockResolvedValue(asked),

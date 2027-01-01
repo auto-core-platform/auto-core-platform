@@ -91,7 +91,7 @@ describe('McpSessionService closes sessions on logout (AUT-2746)', () => {
       await response.text();
       return response.status;
     };
-    return { events: moduleRef.get(EventEmitter2), open, pingStatus };
+    return { events: moduleRef.get(EventEmitter2), open, pingStatus, url };
   }
 
   it('closes only the sessions of the logged-out user in the ended tenants', async () => {
@@ -146,6 +146,24 @@ describe('McpSessionService closes sessions on logout (AUT-2746)', () => {
       tenantIds: [],
     });
 
+    expect(await pingStatus('u1|tenant-a', sessionId)).toBe(200);
+  });
+
+  it('ends the event stream of a session before the app shuts down, and nothing else (AUT-4950)', async () => {
+    const { open, pingStatus, url } = await setup();
+    const sessionId = await open('u1|tenant-a');
+    const stream = await fetch(url, {
+      headers: {
+        accept: 'text/event-stream',
+        'x-test-user': 'u1|tenant-a',
+        'mcp-session-id': sessionId,
+      },
+    });
+    expect(stream.status).toBe(200);
+
+    service?.beforeApplicationShutdown();
+
+    await expect(stream.text()).resolves.toBe('');
     expect(await pingStatus('u1|tenant-a', sessionId)).toBe(200);
   });
 });

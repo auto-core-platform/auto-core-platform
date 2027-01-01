@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
 import type {
   CreateWarrantyClaimDto,
   ListWarrantyClaimsQueryDto,
@@ -25,6 +27,10 @@ import {
   type WarrantyClaimResponse,
   type WarrantyClaimRow,
 } from './warranty-claim.mapper.js';
+import {
+  findWarrantyAuditActorId,
+  removeStoredClaimFiles,
+} from './warranty-claim.db.js';
 import {
   WARRANTY_CLAIM_ERROR_CODES,
   assertWarrantyClaimAccess,
@@ -116,18 +122,45 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
+ * Row-locks the claim until the transaction ends. Only a lock, so a save that changes nothing
+ * leaves updatedAt alone.
+ */
+export async function lockClaimRow(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  claimId: string,
+): Promise<void> {
+  // eslint-disable-next-line no-restricted-syntax -- row lock on the claim; a write here would bump updatedAt on every save.
+  const locked = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id
+    FROM warranty_claims
+    WHERE id = ${claimId}
+      AND tenant_id = ${tenantId}
+      AND workshop_order_id = ${orderId}
+    FOR UPDATE
+  `;
+  if (locked.length !== 1) {
+    throw new NotFoundException(`Warranty claim ${claimId} not found`);
+  }
+}
+
+/**
  * Garantie/Kulanz claim file on a workshop order (AUT-464). Internal record only: the claim is
  * filed with the OEM outside this system. Access is limited to owners, admins and the advisor
  * (tenant role SALES); every write is audit-logged in the same transaction as the change.
  */
 @Injectable()
 export class WarrantyClaimService {
+  private readonly logger = new Logger(WarrantyClaimService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
     private readonly auditService: AuditService,
     private readonly claimFields: WarrantyClaimFieldsService,
+    private readonly documentStorage: VehicleDocumentStorage,
   ) {}
 
   async list(
@@ -176,7 +209,11 @@ export class WarrantyClaimService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const actorUserId = await this.findAuditActorId(tx, tenantId);
+      const actorUserId = await findWarrantyAuditActorId(
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
       const created = await tx.warrantyClaim.create({
         data: {
           tenant_id: tenantId,
@@ -234,7 +271,7 @@ export class WarrantyClaimService {
 
     return this.prisma.$transaction(async (tx) => {
       // Lock first, then read: a concurrent save of the same claim waits here and then reads its result.
-      await this.lockClaimRow(tx, tenantId, orderId, claimId);
+      await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
       const before = toClaimAuditState(current);
 
@@ -332,7 +369,11 @@ export class WarrantyClaimService {
       }
       assertWarrantyClaimDecisionDate(next.status, next.decisionDate);
 
-      const actorUserId = await this.findAuditActorId(tx, tenantId);
+      const actorUserId = await findWarrantyAuditActorId(
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
 
       // A save that changes nothing writes nothing, so updatedAt and the list date stay as they were.
       if (contentChanged || metadataChanged || statusChanged) {
@@ -421,14 +462,23 @@ export class WarrantyClaimService {
     const { tenantId, siteId } = await this.resolveScope();
     await this.findOrderInSite(tenantId, siteId, orderId);
 
-    await this.prisma.$transaction(async (tx) => {
+    const files = await this.prisma.$transaction(async (tx) => {
       // The row lock also holds back a concurrent task or invoice that wants to point at this claim.
-      await this.lockClaimRow(tx, tenantId, orderId, claimId);
+      await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
       assertWarrantyClaimDeletable(current);
       await this.assertClaimUnreferenced(tx, tenantId, claimId);
 
-      const actorUserId = await this.findAuditActorId(tx, tenantId);
+      const actorUserId = await findWarrantyAuditActorId(
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
+      // The rows cascade with the claim; their objects are removed once that is committed.
+      const documents = await tx.warrantyClaimDocument.findMany({
+        where: { tenant_id: tenantId, warranty_claim_id: claimId },
+        select: { storage_bucket: true, storage_key: true },
+      });
       await tx.warrantyClaim.deleteMany({
         where: { id: claimId, tenant_id: tenantId, workshop_order_id: orderId },
       });
@@ -443,7 +493,9 @@ export class WarrantyClaimService {
         },
         tx,
       );
+      return documents;
     });
+    await removeStoredClaimFiles(this.documentStorage, files, this.logger);
   }
 
   /** A claim that pays for a task or sits on an invoice cannot go away. */
@@ -511,43 +563,6 @@ export class WarrantyClaimService {
       throw new NotFoundException(`Warranty claim ${claimId} not found`);
     }
     return row;
-  }
-
-  /**
-   * Row-locks the claim until the transaction ends. Only a lock, so a save that changes nothing
-   * leaves updatedAt alone.
-   */
-  private async lockClaimRow(
-    tx: Prisma.TransactionClient,
-    tenantId: string,
-    orderId: string,
-    claimId: string,
-  ): Promise<void> {
-    // eslint-disable-next-line no-restricted-syntax -- row lock on the claim; a write here would bump updatedAt on every save.
-    const locked = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT id
-      FROM warranty_claims
-      WHERE id = ${claimId}
-        AND tenant_id = ${tenantId}
-        AND workshop_order_id = ${orderId}
-      FOR UPDATE
-    `;
-    if (locked.length !== 1) {
-      throw new NotFoundException(`Warranty claim ${claimId} not found`);
-    }
-  }
-
-  private async findAuditActorId(
-    db: WarrantyClaimDb,
-    tenantId: string,
-  ): Promise<string | undefined> {
-    const authUser = this.tenantContext.getAuthenticatedUser();
-    if (!authUser?.userId) return undefined;
-    const actor = await db.user.findFirst({
-      where: { firebaseUid: authUser.userId, active_tenant_id: tenantId },
-      select: { id: true },
-    });
-    return actor?.id;
   }
 
   /** Cancelled part lines cannot be claimed or submitted. */

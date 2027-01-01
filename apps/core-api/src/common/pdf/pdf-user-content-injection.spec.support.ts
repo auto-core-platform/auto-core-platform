@@ -201,6 +201,7 @@ export function buildWarrantyClaimInjectionDocument(): TypstDocument {
       causingPartLineItemId: null,
       mainLabourLineItemId: null,
       approvedAmountNet: null,
+      differenceBearer: null,
       externalReference: PDF_XML_INJECTION_PAYLOAD,
       decisionDate: null,
       decisionNote: PDF_SCRIPT_INJECTION_PAYLOAD,

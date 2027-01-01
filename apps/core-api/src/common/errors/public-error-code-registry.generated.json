@@ -1047,6 +1047,10 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_ALTTEIL_VAT": {
+      "public": true,
+      "params": []
+    },
     "COLLECTIVE_INVOICE_CONCURRENT": {
       "public": true,
       "params": []
@@ -6296,6 +6300,12 @@
       "public": true,
       "params": []
     },
+    "SALES_BATTERY_ANSWER_MISSING": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
     "SALES_DELIVERY_FULLY_RETURNED": {
       "public": true,
       "params": []
@@ -9069,6 +9079,18 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_BEARER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_BEARER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []
@@ -9078,6 +9100,18 @@
       "params": []
     },
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DOCUMENT_LIMIT": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DOCUMENT_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_DOCUMENT_NOT_FOUND": {
       "public": true,
       "params": []
     },

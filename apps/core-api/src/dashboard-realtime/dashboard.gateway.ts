@@ -9,7 +9,7 @@ import {
   Optional,
   forwardRef,
   type OnApplicationBootstrap,
-  type OnModuleDestroy,
+  type OnApplicationShutdown,
 } from '@nestjs/common';
 import {
   OnGatewayConnection,
@@ -69,6 +69,7 @@ import {
   type RedisAdapterClients,
   type SocketRoomReassignable,
 } from './dashboard-redis.adapter.js';
+import { waitForRunningCronJobs } from '../scheduler/cron-job-advisory-lock.js';
 
 export function extractBearerToken(token?: unknown): string | null {
   if (typeof token !== 'string') {
@@ -372,7 +373,7 @@ export class DashboardGateway
     OnGatewayDisconnect,
     OnGatewayInit,
     OnApplicationBootstrap,
-    OnModuleDestroy
+    OnApplicationShutdown
 {
   private readonly logger = new Logger(DashboardGateway.name);
   private readonly authService: AuthService;
@@ -927,13 +928,15 @@ export class DashboardGateway
     );
   }
 
-  async onModuleDestroy() {
+  /** Not `onModuleDestroy`: requests and cron jobs in progress still publish their events through Redis (AUT-4950). */
+  async onApplicationShutdown() {
     if (this.authService && this.isGatewayReady()) {
       this.logger.debug('Destroying realtime gateway');
     }
     this.ageTimers.forEach((timer) => clearTimeout(timer));
     this.ageTimers.clear();
     await this.redisAdapterReady.catch(() => {});
+    await waitForRunningCronJobs();
     await closeRedisClients(this.redisClients);
   }
 }

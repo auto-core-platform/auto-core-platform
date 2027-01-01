@@ -56,6 +56,67 @@ export function claimOutcome(claim: DecidableClaim): 'APPROVED' | 'REJECTED' | n
   return claim.decisionOutcome ?? null
 }
 
+export type DifferenceBearer = NonNullable<WarrantyClaim['differenceBearer']>
+
+/** AUT-4229: who can bear the difference: the payers offered after a rejection of this claim type. */
+export function differenceBearerOptions(type: WarrantyClaimType): DifferenceBearer[] {
+  return REJECTED_OPTIONS[type] as DifferenceBearer[]
+}
+
+/** AUT-4229: an approval, open or closed, that promises less than was claimed; null otherwise. */
+export function partialApproval(
+  claim: DecidableClaim & Pick<WarrantyClaim, 'claimedAmountNet' | 'approvedAmountNet' | 'differenceBearer'>,
+) {
+  const { claimedAmountNet: claimed, approvedAmountNet: approved } = claim
+  if (claimOutcome(claim) !== 'APPROVED' || claimed == null || approved == null) return null
+  const claimedCents = roundCents(Number(claimed))
+  const approvedCents = roundCents(Number(approved))
+  if (approvedCents >= claimedCents) return null
+  return {
+    claimedCents,
+    approvedCents,
+    differenceCents: claimedCents - approvedCents,
+    bearer: claim.differenceBearer ?? null,
+  }
+}
+
+/** The status key of the claim's badge: a partial approval reads as such while the claim is approved. */
+export function claimStatusKey(claim: Parameters<typeof partialApproval>[0]): string {
+  return claim.status === 'APPROVED' && partialApproval(claim) ? 'PARTIALLY_APPROVED' : claim.status
+}
+
+/**
+ * Whether the claimed lines' payers fit a partial approval: the bearer of the difference may take lines as long
+ * as the claim's own payer still takes some.
+ */
+export function isSplitWithBearer(
+  type: WarrantyClaimType,
+  bearer: CostBearer | null,
+  payers: readonly CostBearer[],
+): boolean {
+  const own = APPROVED_BEARERS[type]
+  return (
+    bearer !== null &&
+    payers.some((payer) => own.includes(payer)) &&
+    payers.every((payer) => payer === bearer || own.includes(payer))
+  )
+}
+
+/** Partial claims that still decide about a line an invoice has not taken. */
+export function findPartialClaims(input: Parameters<typeof findClaimBillingIssues>[0]): WarrantyClaim[] {
+  const billed = new Set(input.order.billedLineItemIds)
+  const invoiced = invoicedBearers(input.order)
+  const open = new Set(
+    input.tasks.flatMap((task) =>
+      billableLines(task)
+        .filter((line) => !billed.has(line.id) && !invoiced.has(billedPayer(task, line, input.splitEnabled)))
+        .map((line) => line.id),
+    ),
+  )
+  const deciding = [...claimsByLine(input.claims)].filter(([lineId]) => open.has(lineId))
+  return [...new Set(deciding.map(([, match]) => match.claim))].filter((claim) => partialApproval(claim))
+}
+
 function claimKind(claim: DecidableClaim): ClaimBillingKind | null {
   if (claim.status === 'DRAFT' || claim.status === 'SUBMITTED_EXTERNALLY') return 'open'
   const outcome = claimOutcome(claim)
@@ -133,12 +194,20 @@ export function findClaimBillingIssues(input: {
   const invoiced = invoicedBearers(input.order)
   const billed = new Set(input.order.billedLineItemIds)
   const issues = new Map<string, ClaimBillingIssue>()
+  // AUT-4229: a partial claim whose lines are split between its own payer and the bearer is as agreed.
+  const agreed = new Set(
+    input.claims.filter((claim) => {
+      const lines = claimedTasks(claim, input.tasks, input.splitEnabled, input.order.billedLineItemIds)
+      const payers = lines.flatMap((task) => task.lines.map((line) => line.payer))
+      return isSplitWithBearer(claim.type, partialApproval(claim)?.bearer ?? null, payers)
+    }),
+  )
   for (const task of input.tasks) {
     for (const line of billableLines(task)) {
       const match = byLine.get(line.id)
       if (!match || billed.has(line.id)) continue
       const payer = billedPayer(task, line, input.splitEnabled)
-      if (invoiced.has(payer) || !contradicts(match.kind, match.claim.type, payer)) continue
+      if (invoiced.has(payer) || agreed.has(match.claim) || !contradicts(match.kind, match.claim.type, payer)) continue
       const key = `${task.id}:${match.claim.id}:${payer}`
       const issue = issues.get(key) ?? {
         key,

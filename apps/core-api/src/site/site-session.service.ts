@@ -8,9 +8,14 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SetActiveSiteDto } from './dto/site.dto.js';
 import { withLastSiteId } from './site-restore.js';
 import { resolveSiteContextUser } from './site-session.user.js';
+import {
+  MEMBER_ROLE_SELECT,
+  memberRoleWhere,
+  primaryRoleOf,
+  type MemberRoleState,
+} from '../permissions/member-roles.js';
 
-type SetupContactRow = {
-  role: string;
+type SetupContactRow = MemberRoleState & {
   user: { firstName: string | null; lastName: string | null };
 };
 
@@ -18,7 +23,7 @@ type SetupContactRow = {
 function setupContactNames(members: SetupContactRow[]): string[] {
   const namesOf = (role: string) =>
     members
-      .filter((member) => member.role === role)
+      .filter((member) => primaryRoleOf(member) === role)
       .map((member) =>
         [member.user.firstName, member.user.lastName]
           .filter(Boolean)
@@ -89,10 +94,10 @@ export class SiteSessionService {
         where: {
           tenant_id: tenantId,
           is_active: true,
-          role: { in: ['OWNER', 'ADMIN'] },
+          ...memberRoleWhere(['OWNER', 'ADMIN']),
         },
         select: {
-          role: true,
+          ...MEMBER_ROLE_SELECT,
           user: { select: { firstName: true, lastName: true } },
         },
         orderBy: [{ createdAt: 'asc' }],

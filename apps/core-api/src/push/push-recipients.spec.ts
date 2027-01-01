@@ -1,5 +1,6 @@
 import { NotificationEventType } from '@prisma/client';
 import { resolvePushRecipients } from './push-recipients.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 function setup(options: {
   optedIn?: string[];
@@ -341,18 +342,18 @@ function orderTx(options: {
       ),
     },
     tenantMember: {
-      findFirst: jest.fn(async ({ where }) => ({
-        id: `m-${where.user_id}`,
-        role: 'SALES',
-      })),
+      findFirst: jest.fn(async ({ where }) =>
+        memberRow('SALES', { id: `m-${where.user_id}` }),
+      ),
       findMany: jest.fn(async ({ where }) =>
-        where.id.in.map((id: string) => ({
-          id,
-          user_id: id.slice('m-'.length),
-          role: 'SALES',
-          is_active: true,
-          user: { firstName: null, lastName: null, email: id },
-        })),
+        where.id.in.map((id: string) =>
+          memberRow('SALES', {
+            id,
+            user_id: id.slice('m-'.length),
+            is_active: true,
+            user: { firstName: null, lastName: null, email: id },
+          }),
+        ),
       ),
     },
     siteMembership: {

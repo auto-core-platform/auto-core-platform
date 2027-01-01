@@ -1,6 +1,10 @@
 import type { PlatformAdmin, TenantMember } from '@prisma/client';
+import {
+  primaryRoleOf,
+  type MemberRoleState,
+} from '../permissions/member-roles.js';
 
-type ProjectedMembership = Pick<TenantMember, 'tenant_id' | 'role'>;
+type ProjectedMembership = Pick<TenantMember, 'tenant_id'> & MemberRoleState;
 type ProjectedPlatformAdmin = Pick<PlatformAdmin, 'role' | 'is_active'>;
 
 export function resolveActiveMembership<
@@ -35,7 +39,10 @@ export function buildTenantClaims(
 
   if (activeMembership) {
     claims.tenantId = activeMembership.tenant_id;
-    claims.role = activeMembership.role;
+    const role = primaryRoleOf(activeMembership);
+    if (role) {
+      claims.role = role;
+    }
   }
 
   if (platformAdmin?.is_active) {

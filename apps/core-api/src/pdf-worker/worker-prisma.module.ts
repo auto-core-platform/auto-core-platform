@@ -3,6 +3,7 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SystemPrismaShutdown } from '../prisma/system-prisma-shutdown.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
 
 const NOOP_DASHBOARD_REALTIME = {
@@ -21,6 +22,7 @@ const NOOP_DASHBOARD_REALTIME = {
       useFactory: () => new PrismaService(NOOP_DASHBOARD_REALTIME),
     },
     SystemPrismaService,
+    SystemPrismaShutdown,
     TenantContextService,
     RequestContextService,
     SiteContextService,
