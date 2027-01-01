@@ -43,6 +43,13 @@ const mockRedis = jest.fn().mockImplementation(() => ({
 }));
 jest.unstable_mockModule('ioredis', () => ({ Redis: mockRedis }));
 
+const mockWaitForRunningCronJobs = jest.fn(() => Promise.resolve());
+
+jest.unstable_mockModule('../scheduler/cron-job-advisory-lock.js', () => ({
+  waitForRunningCronJobs: mockWaitForRunningCronJobs,
+  withCronJobLock: jest.fn(),
+}));
+
 const { createAdapter } = await import('@socket.io/redis-adapter');
 const { Redis } = await import('ioredis');
 const {
@@ -2147,7 +2154,7 @@ describe('DashboardGateway', () => {
       expect(mockServer.adapter).not.toHaveBeenCalled();
     });
 
-    it('cleans up Redis clients on module destroy', async () => {
+    it('closes the Redis clients at shutdown after the running cron jobs', async () => {
       jest.clearAllMocks();
       const gatewayWithRedis = createGateway();
       const mockServer = {
@@ -2160,10 +2167,20 @@ describe('DashboardGateway', () => {
         'redis://10.0.0.3:6379',
       );
       await gatewayWithRedis.onApplicationBootstrap();
-      await gatewayWithRedis.onModuleDestroy();
+      let finishCronJobs!: () => void;
+      mockWaitForRunningCronJobs.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishCronJobs = resolve;
+        }),
+      );
+      const shutdown = gatewayWithRedis.onApplicationShutdown();
+      await new Promise(setImmediate);
+      expect(mockPubQuit).not.toHaveBeenCalled();
+      finishCronJobs();
+      await shutdown;
 
-      expect(mockPubQuit).toHaveBeenCalled();
-      expect(mockSubQuit).toHaveBeenCalled();
+      expect(mockPubQuit).toHaveBeenCalledTimes(1);
+      expect(mockSubQuit).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   OnModuleInit,
-  OnModuleDestroy,
+  OnApplicationShutdown,
   Logger,
 } from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
@@ -24,6 +24,7 @@ import {
   getSharedRuntimePool,
   releaseSharedRuntimePool,
 } from './shared-pg-pool.js';
+import { waitForRunningCronJobs } from '../scheduler/cron-job-advisory-lock.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
 import { PrismaTransactionContext } from './prisma-transaction-context.js';
 
@@ -39,7 +40,7 @@ const SERVICE_PROPERTIES = new Set<PropertyKey>([
   'logger',
   'pool',
   'onModuleInit',
-  'onModuleDestroy',
+  'onApplicationShutdown',
   'connectWithRetry',
 ]);
 
@@ -122,7 +123,7 @@ function getDryRunProperty(
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
   private readonly logger = new Logger(PrismaService.name);
   public readonly pool: Pool;
@@ -207,7 +208,9 @@ export class PrismaService
     await warmUpPrisma(this.client, this.logger);
   }
 
-  async onModuleDestroy() {
+  /** Not `onModuleDestroy`: Nest runs that one while requests are still being answered (AUT-4950). */
+  async onApplicationShutdown() {
+    await waitForRunningCronJobs();
     await this.client.$disconnect();
     await releaseSharedRuntimePool();
   }

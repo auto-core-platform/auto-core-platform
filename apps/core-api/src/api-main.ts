@@ -9,6 +9,7 @@ import {
   isObserveTelemetryConfigured,
 } from './common/index.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
+import { enableGracefulShutdown } from './common/http/graceful-shutdown.js';
 import { attachUpgradeSocketErrorHandler } from './common/http/http-security.js';
 import {
   attachRuntimeMetrics,
@@ -75,6 +76,7 @@ async function bootstrap() {
   const httpServer = app.getHttpServer() as HttpServer;
   attachUpgradeSocketErrorHandler(httpServer, new Logger('UpgradeSocketGuard'));
   attachRuntimeMetrics(httpServer);
+  enableGracefulShutdown(app);
   await app.listen(port, '0.0.0.0');
   console.log(
     `Application is running on: http://0.0.0.0:${port} (Node.js ${process.version})`,
