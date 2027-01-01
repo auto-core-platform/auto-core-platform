@@ -50,6 +50,7 @@ import {
   assertInvoiceTotalNotNegative,
 } from './helpers/invoice-item-validation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
+import { DISCOUNT_SOURCE_INCLUDE } from '../invoices/invoice-discount-takeover.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
 import { draftRecipientUidThreshold } from '../invoices/invoice-snapshot-v2.helpers.js';
 import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
@@ -334,6 +335,7 @@ export class SalesService {
         },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
+        ...DISCOUNT_SOURCE_INCLUDE,
         credit_notes,
         payments,
         write_offs,

@@ -262,6 +262,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         footer={
           <CheckoutFooter
             {...checkout.footerProps}
+            upcomingDiscount={payStep.upcomingDiscount}
             actionBinding={actionBinding}
             primaryAction={footerMainButton({ order, step, checkInHref, finish, actionBinding, payStep, toggleCheckout: checkout.footerProps.onPrimaryAction })}
             reason={step.text}

@@ -293,6 +293,29 @@ function resolveGlobalDiscount(
   return resolveTargetGrossDiscount(lines, dto.targetGross);
 }
 
+function sameAmount(a?: Prisma.Decimal | null, b?: Prisma.Decimal | null) {
+  return a && b ? new Prisma.Decimal(a).equals(b) : !a && !b;
+}
+
+/** AUT-4829: a discount the user really changes is no longer the one of the credited invoice. */
+function clearedDiscountSource(
+  invoice: {
+    discount_source_invoice_id?: string | null;
+    global_discount_type: DiscountType | null;
+    global_discount_value: Prisma.Decimal | null;
+    global_discount_target_gross?: Prisma.Decimal | null;
+  },
+  discount: TargetGrossDiscount,
+) {
+  const unchanged =
+    invoice.global_discount_type === discount.type &&
+    sameAmount(invoice.global_discount_value, discount.value) &&
+    sameAmount(invoice.global_discount_target_gross, discount.agreedGross);
+  return invoice.discount_source_invoice_id && !unchanged
+    ? { discount_source_invoice_id: null }
+    : {};
+}
+
 export async function executeUpdateInvoiceDiscounts(
   tx: Prisma.TransactionClient,
   params: {
@@ -367,6 +390,7 @@ export async function executeUpdateInvoiceDiscounts(
       total_net: totals.totalNet,
       total_tax: totals.totalTax,
       total_gross: totals.totalGross,
+      ...clearedDiscountSource(invoice, resolvedGlobal),
     },
   });
   if (updatedHeader.count !== 1) {

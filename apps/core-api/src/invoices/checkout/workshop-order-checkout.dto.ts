@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CostBearer } from '@prisma/client';
 import { RegisterPaymentRegisterDto } from '../../cash-register/payment/dto/register-payment.dto.js';
+import { InvoiceDiscountTakeoverDto } from '../../sales/dto/invoice-response.dto.js';
 import {
   CHECKOUT_PAYMENT_WAYS,
   CheckoutInvoiceDto,
@@ -80,4 +81,11 @@ export class WorkshopOrderCheckoutDto {
     description: 'Warranty and goodwill invoices that stay drafts.',
   })
   openDrafts!: WorkshopCheckoutOpenDraftDto[];
+
+  @ApiPropertyOptional({
+    type: () => InvoiceDiscountTakeoverDto,
+    description:
+      "Discount the customer's draft takes over from the credited invoice; only while that draft is still to be created.",
+  })
+  discountTakeover?: InvoiceDiscountTakeoverDto;
 }

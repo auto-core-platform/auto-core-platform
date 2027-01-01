@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   CustomerType,
   InvoiceStatus,
   Prisma,
@@ -22,8 +23,11 @@ import {
   buildDraftInvoiceLinesFromOrder,
   buildInvoiceCustomerAddressSnapshot,
   findWorkshopOrderForDraftInvoice,
+  type DraftInvoiceLineItemInput,
+  type TakenOverColumns,
   type WorkshopOrderForDraftInvoice,
 } from './invoice-creation.helpers.js';
+import { takeOverFromCredited } from './invoice-credited-source.helpers.js';
 import { halfUpTax } from './invoice-snapshot-v2.js';
 import { hasNonCustomerCostBearer } from './invoice-split.helpers.js';
 import { InvoicesService } from './invoices.service.js';
@@ -80,6 +84,32 @@ export type InvoiceDraftProposeResult = InvoiceDraftProposePreview & {
   status: 'DRAFT';
   finalize_note: string;
 };
+
+/** Priced like the draft, which is made out to the customer only (AUT-4829). */
+function takeOverForCustomer(
+  order: WorkshopOrderForDraftInvoice,
+  lines: DraftInvoiceLineItemInput[],
+) {
+  return takeOverFromCredited({
+    order,
+    bearer: CostBearer.CUSTOMER,
+    lines,
+    groups: [],
+  });
+}
+
+/** A taken-over discount changes the amount; without one the digest stays as it was. */
+function takenOverDigestRows(takenOver: TakenOverColumns): object[] {
+  if (!takenOver.global_discount_type) return [];
+  return [
+    {
+      global_discount_type: takenOver.global_discount_type,
+      global_discount_value: takenOver.global_discount_value?.toFixed(2),
+      global_discount_target_gross:
+        takenOver.global_discount_target_gross?.toFixed(2) ?? null,
+    },
+  ];
+}
 
 function mapLinePreview(line: {
   description: string;
@@ -281,12 +311,13 @@ export class InvoiceWorkshopDraftProposeService {
       throw new ConflictException('Workshop order has no customer to invoice');
     }
     const address = buildInvoiceCustomerAddressSnapshot(customer);
-    const { lineItems, totals } = buildDraftInvoiceLinesFromOrder(
+    const { lineItems } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
       tax,
     );
+    const { totals } = takeOverForCustomer(order, lineItems);
     const lines = lineItems.map((line) => mapLinePreview(line));
 
     return {
@@ -318,7 +349,7 @@ export class InvoiceWorkshopDraftProposeService {
       shopSupplies,
       tax,
     );
-    const payload = lineItems.map((line) => ({
+    const rows = lineItems.map((line) => ({
       description: line.description,
       quantity: String(line.quantity),
       unit_price: String(line.unit_price ?? line.unitPrice ?? 0),
@@ -330,6 +361,8 @@ export class InvoiceWorkshopDraftProposeService {
       type: line.type ?? null,
       catalog_item_id: line.catalog_item_id ?? line.catalogItemId ?? null,
     }));
+    const { takenOver } = takeOverForCustomer(order, lineItems);
+    const payload = [...rows, ...takenOverDigestRows(takenOver)];
     return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
   }
 

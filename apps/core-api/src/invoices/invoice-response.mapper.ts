@@ -20,6 +20,11 @@ import {
   summarizeInvoiceDiscount,
   type InvoiceDiscountSummary,
 } from './invoice-discount-summary.js';
+import {
+  discountTakeoverPart,
+  type DiscountSource,
+  type DiscountTakeover,
+} from './invoice-discount-takeover.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import { presentPassThrough } from './invoice-pass-through.js';
 import {
@@ -63,6 +68,8 @@ type InvoiceResponseWithPrivateFields = {
   tax_mode?: InvoiceTaxMode | null;
   global_discount_type?: DiscountType | null;
   global_discount_value?: Prisma.Decimal | number | string | null;
+  discount_source_invoice_id?: unknown;
+  discount_source_invoice?: DiscountSource | null;
   items?: DraftLineInput[];
   customer?: {
     payment_terms_days?: number | null;
@@ -90,6 +97,8 @@ type PrivateInvoiceResponseField =
   | 'draft_number_seq'
   | 'idempotency_key'
   | 'date_day'
+  | 'discount_source_invoice_id'
+  | 'discount_source_invoice'
   | 'legal_entity'
   | 'pdf_archive_bucket'
   | 'pdf_archive_key'
@@ -321,6 +330,7 @@ type OmittedInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields> = Omit<
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
   invoice_discount?: InvoiceDiscountSummary;
+  discount_takeover?: DiscountTakeover;
   collective_deliveries?: InvoiceSnapshotV3Delivery[];
 } & (T extends { items: Array<infer I> }
     ? {
@@ -373,6 +383,8 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     draft_number_seq: _draftNumberSeq,
     idempotency_key: _idempotencyKey,
     date_day: _dateDay,
+    discount_source_invoice_id: _discountSourceInvoiceId,
+    discount_source_invoice: _discountSourceInvoice,
     legal_entity: _legalEntity,
     pdf_archive_bucket: _pdfArchiveBucket,
     pdf_archive_key: _pdfArchiveKey,
@@ -387,6 +399,8 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     _draftNumberSeq,
     _idempotencyKey,
     _dateDay,
+    _discountSourceInvoiceId,
+    _discountSourceInvoice,
     _legalEntity,
     _pdfArchiveBucket,
     _pdfArchiveKey,
@@ -447,6 +461,7 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
         }
       : {}),
     ...vat,
+    ...discountTakeoverPart(invoice),
     ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };
   return result as OmittedInvoiceSnapshot<T>;

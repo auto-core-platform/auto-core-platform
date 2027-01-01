@@ -58,6 +58,7 @@ describe('Invoice Snapshot Integrity', () => {
     cost_bearer: 'CUSTOMER' as const,
     warranty_claim_id: null,
     claim_group: null,
+    discount_source_invoice_id: null,
     vehicle_sale_id: null,
     pdf_storage_bucket: null,
     pdf_storage_key: null,

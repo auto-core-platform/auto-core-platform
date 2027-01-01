@@ -7001,6 +7001,11 @@ model Invoice {
   global_discount_value Decimal?      @db.Decimal(10, 2)
   /// AUT-4064: agreed final price; the cent VAT rounding cannot reach goes into the rounding row.
   global_discount_target_gross Decimal? @db.Decimal(10, 2)
+  /// AUT-4829: credited invoice whose document discount this draft took over, or could not take over (then the
+  /// draft has none). Cleared when the user changes the document discount.
+  discount_source_invoice_id String?
+  discount_source_invoice    Invoice?  @relation("InvoiceDiscountSource", fields: [tenant_id, discount_source_invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  discount_taken_over_by     Invoice[] @relation("InvoiceDiscountSource")
 
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
@@ -7068,6 +7073,7 @@ model Invoice {
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
   @@index([vehicle_id, tenant_id])
+  @@index([tenant_id, discount_source_invoice_id])
   @@map("invoices")
 }
 

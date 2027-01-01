@@ -8,6 +8,7 @@ import { useDiscountMode } from '@/components/workshop/use-discount-mode'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { formatCheckoutAmount } from './checkout-vat'
+import { DiscountTakeoverLine, type UpcomingDiscount } from './DiscountTakeoverLine'
 import { finalPricePayload, invoiceDiscountPayload, storedInvoiceDiscount } from './invoice-discount-input'
 
 const FIELD = 'h-8 w-full text-right max-md:h-11 md:w-[140px]'
@@ -113,6 +114,7 @@ function DiscountFields({ invoice, onSave, onInvalid }: Props) {
           />
         </span>
       </div>
+      {invoice.discount_takeover && <DiscountTakeoverLine takeover={invoice.discount_takeover} />}
       <div className='flex flex-wrap items-center justify-between gap-2 text-sm'>
         <span className='text-muted-foreground'>{t('invoiceDiscount.finalPrice')}</span>
         <Input
@@ -139,19 +141,25 @@ export function CheckoutInvoiceDiscount({
   locked,
   onSave,
   onInvalid,
+  upcomingDiscount,
 }: {
   invoice: Invoice | null | undefined
   locked: boolean
   onSave: Props['onSave'] | undefined
   onInvalid?: Props['onInvalid']
+  /** AUT-4829: what the next draft takes over from the credited invoice. */
+  upcomingDiscount?: UpcomingDiscount | null
 }) {
   const { t } = useTranslation('workshop')
   if (locked || !onSave) return null
   if (!invoice) {
     return (
-      <p className='text-right text-xs text-muted-foreground' data-testid='checkout-invoice-discount-later'>
-        {t('invoiceDiscount.afterDraft')}
-      </p>
+      <>
+        {upcomingDiscount && <DiscountTakeoverLine {...upcomingDiscount} />}
+        <p className='text-right text-xs text-muted-foreground' data-testid='checkout-invoice-discount-later'>
+          {t('invoiceDiscount.afterDraft')}
+        </p>
+      </>
     )
   }
   if (invoice.status !== 'DRAFT' || (invoice.tax_mode ?? 'STANDARD') !== 'STANDARD') return null

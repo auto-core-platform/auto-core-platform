@@ -3972,6 +3972,36 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
   });
 
+  describe("discount of the credited invoice (AUT-4829)", () => {
+    afterEach(() => {
+      asMock(fetchWithAuth).mockReset();
+    });
+
+    it("WHEN the next draft takes it over THEN the open billing says so before the draft exists", async () => {
+      const preview = {
+        gross: "143.25",
+        amountToPay: "143.25",
+        paymentWay: "EXTERNAL_KASSE",
+        invoice: null,
+        openDrafts: [],
+        discountTakeover: { invoice_number: "R-1", type: "PERCENTAGE", value: "10.00", taken_over: true },
+      };
+      asMock(fetchWithAuth).mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => (url.endsWith("/workshop-orders/order-1/checkout") ? preview : { data: [] }),
+      }));
+      setupDefaultMocks(completedOrder);
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+      const billing = within(document.getElementById("order-checkout") as HTMLElement);
+      expect(await billing.findByTestId("checkout-invoice-discount-takeover")).toHaveTextContent(
+        "Entwurf mit Rabatt 10 % aus R-1: € 143,25",
+      );
+    });
+  });
+
   describe("open mechanic findings (AUT-4464)", () => {
     afterEach(() => {
       asMock(fetchWithAuth).mockReset();

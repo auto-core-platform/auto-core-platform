@@ -235,6 +235,27 @@ export class InvoiceDiscountSummaryDto {
   rates!: InvoiceDiscountShareDto[];
 }
 
+/** AUT-4829: the document discount of the credited invoice a new draft was made from. */
+export class InvoiceDiscountTakeoverDto {
+  @ApiProperty({ description: 'Number of the credited invoice.' })
+  invoice_number!: string;
+
+  @ApiProperty({ enum: DiscountType, enumName: 'DiscountType' })
+  type!: DiscountType;
+
+  @ApiProperty({
+    type: String,
+    example: '10.00',
+    description: 'Percent, or EUR net for an amount.',
+  })
+  value!: string;
+
+  @ApiProperty({
+    description: 'False: it did not fit, the draft has no discount.',
+  })
+  taken_over!: boolean;
+}
+
 export class InvoiceWarrantyClaimDto {
   @ApiProperty()
   id!: string;
@@ -512,6 +533,13 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   global_discount_value?: string | null;
+
+  @ApiPropertyOptional({
+    type: () => InvoiceDiscountTakeoverDto,
+    description:
+      'AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.',
+  })
+  discount_takeover?: InvoiceDiscountTakeoverDto;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   notes?: string | null;
