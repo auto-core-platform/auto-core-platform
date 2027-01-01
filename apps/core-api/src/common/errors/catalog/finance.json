@@ -198,6 +198,30 @@
     ],
     "note": "AUT-2907: the lock day (YYYY-MM-DD) that closes the booking day of a payment."
   },
+  "FISCAL_PERIOD_IN_CLOSING": {
+    "en": "The month is being closed. Use a later date or ask accounting.",
+    "de": "Der Monat ist im Abschluss. Bitte ein späteres Datum wählen oder an die Buchhaltung wenden.",
+    "public": true,
+    "params": [
+      "lockDay"
+    ],
+    "note": "AUT-4900: the last day (YYYY-MM-DD) of the month in closing; only accounting, admin and owner book there."
+  },
+  "FISCAL_CLOSING_DATE_MUST_BE_PAST": {
+    "en": "The closing date must be before today.",
+    "de": "Das Abschlussdatum muss vor dem heutigen Tag liegen.",
+    "public": true
+  },
+  "FISCAL_CLOSING_DATE_NOT_AFTER_LOCK": {
+    "en": "The closing date must be after the lock date.",
+    "de": "Das Abschlussdatum muss nach dem Sperrdatum liegen.",
+    "public": true
+  },
+  "FISCAL_CLOSING_REASON_REQUIRED": {
+    "en": "Enter a reason to open the month again.",
+    "de": "Bitte begründen, warum der Monat wieder geöffnet wird.",
+    "public": true
+  },
   "REVERSAL_DATE_INVALID": {
     "en": "The reversal date must not be before the payment or in the future.",
     "de": "Das Stornodatum darf nicht vor der Zahlung oder in der Zukunft liegen.",

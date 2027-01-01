@@ -12,8 +12,10 @@ import { AuditService } from '../../audit/audit.service.js';
 import { resolvePdfStorageBucket } from '../../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
-import { lockFinanceSettings } from '../../finance/fiscal-lock.helpers.js';
-import { loadLegalEntityLockDate } from '../../finance/legal-entity-finance-settings.helpers.js';
+import {
+  loadFiscalLock,
+  lockFinanceSettings,
+} from '../../finance/fiscal-lock.helpers.js';
 import { viennaToday } from '../../finance/receivables/receivables-bucket.js';
 import { getErrorCode } from '../../invoices/invoice-pdf-archive.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -366,7 +368,7 @@ export class VehiclePurchaseBillService {
     await lockFinanceSettings(tx, tenantId);
     const day = billBookingDay(
       bill.invoiceDay,
-      await loadLegalEntityLockDate(tx, tenantId, site.legal_entity_id),
+      await loadFiscalLock(tx, tenantId, site.legal_entity_id),
     );
     const booked = await postPurchaseDifference(tx, this.ledger, {
       tenantId,

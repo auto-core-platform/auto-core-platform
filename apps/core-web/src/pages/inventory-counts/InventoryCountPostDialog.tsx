@@ -8,7 +8,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
-import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus, isFiscalPeriodClosed } from '@/lib/error-utils'
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
@@ -273,7 +273,7 @@ function usePostCount(
         return
       }
       // Locked while the dialog was open: the count date is no longer offered.
-      if (getErrorCode(error) === 'FISCAL_PERIOD_LOCKED') void preview.refetch?.()
+      if (isFiscalPeriodClosed(error)) void preview.refetch?.()
       const message = await resolvePostFailure(error, onRefetchStatus, {
         aborted: t('inventoryCounts.errors.postFailed'),
         unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),

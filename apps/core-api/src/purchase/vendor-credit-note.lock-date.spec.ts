@@ -1,14 +1,21 @@
 import { Prisma } from '@prisma/client';
 import { VendorCreditNoteService } from './vendor-credit-note.service.js';
+import {
+  asMember,
+  inClosingUntil,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 const D = (value: string) => new Prisma.Decimal(value);
 
 /** A supplier credit note saved by an entity (`le-2`) whose lock date is 30.11.2025 (AUT-2878). */
-function saveDated(creditDate: string, postingDate?: string) {
+function saveDated(
+  creditDate: string,
+  postingDate?: string,
+  settings: object = { lock_date: new Date('2025-11-30T00:00:00.000Z') },
+) {
   process.env.INVOICE_PDF_BUCKET = 'test-bucket';
-  const lockDate = jest
-    .fn()
-    .mockResolvedValue({ lock_date: new Date('2025-11-30T00:00:00.000Z') });
+  const lockDate = jest.fn().mockResolvedValue(settings);
   const create = jest.fn().mockResolvedValue({
     total_amount: D('60'),
     remaining_amount: D('60'),
@@ -85,6 +92,29 @@ describe('VendorCreditNoteService lock date (AUT-2779)', () => {
       });
     },
   );
+
+  it('goes by the closing date only for a user without the permission (AUT-4900)', async () => {
+    const save = (role: string, postingDate?: string) =>
+      asMember(role, () =>
+        saveDated('2025-12-15', postingDate, inClosingUntil('2025-12-31')),
+      );
+    const refused = save('SALES', '2025-12-31');
+    await expect(refused.call).rejects.toMatchObject(
+      refusedInClosing('2025-12-31'),
+    );
+    expect(refused.create).not.toHaveBeenCalled();
+
+    for (const [role, day] of [
+      ['SALES', '2026-01-01'],
+      ['ACCOUNTING', '2025-12-15'],
+    ]) {
+      const { call, create } = save(role);
+      await call;
+      expect(create.mock.calls[0][0].data.posting_date).toEqual(
+        new Date(`${day}T00:00:00.000Z`),
+      );
+    }
+  });
 
   it('refuses a posting day before the credit date (AUT-4613)', async () => {
     const { call, create } = saveDated('2025-12-05', '2025-12-04');

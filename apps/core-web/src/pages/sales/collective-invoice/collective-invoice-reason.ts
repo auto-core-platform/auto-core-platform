@@ -13,6 +13,7 @@ const PROBLEM_REASON = {
   E_INVOICE_PROFILE_UNSUPPORTED: 'eInvoice',
   E_INVOICE_REVIEW_REQUIRED: 'eInvoice',
   FISCAL_PERIOD_LOCKED: 'periodLocked',
+  FISCAL_PERIOD_IN_CLOSING: 'periodLocked',
 } as const
 
 type ProblemReason = (typeof PROBLEM_REASON)[keyof typeof PROBLEM_REASON]

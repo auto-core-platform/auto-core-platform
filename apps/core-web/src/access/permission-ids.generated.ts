@@ -83,6 +83,7 @@ export type PermissionId =
   | 'employee.details.read'
   | 'employee.read'
   | 'employee.update'
+  | 'finance.closing.post'
   | 'finance.dunning.approve'
   | 'finance.dunning.block.update'
   | 'finance.dunning.read'

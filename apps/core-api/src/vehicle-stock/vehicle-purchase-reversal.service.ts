@@ -2,7 +2,6 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { removePurchasePickerl } from './vehicle-purchase.pickerl.js';
 import {
@@ -21,10 +20,14 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { SiteContextService } from '../site/site-context.service.js';
 import {
   assertPersistedSiteId,
-  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
 } from '../site/document-retarget.helpers.js';
 import { AuditService } from '../audit/audit.service.js';
 import { FinanceService } from '../finance/finance.service.js';
+import {
+  type FiscalPeriodClosedCode,
+  readFiscalPeriodClosed,
+} from '../finance/fiscal-lock.helpers.js';
 import {
   partyWriteContext,
   setOwnerInTx,
@@ -149,7 +152,7 @@ export class VehiclePurchaseReversalService {
           found.site_id,
           'Vehicle purchase site ownership is required',
         );
-        await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
+        await lockSitesBeforeFinanceSettings(tx, tenantId, [persistedSiteId]);
         const purchase = await this.load(tx, id, tenantId, siteId);
         const blocked = await this.findRuleBlock(tx, purchase, tenantId);
         if (blocked === VEHICLE_PURCHASE_REVERSAL_BLOCKED.bankPaid) {
@@ -161,7 +164,7 @@ export class VehiclePurchaseReversalService {
         if (blocked) {
           throw blockedException(blocked);
         }
-        // Throws FISCAL_PERIOD_LOCKED; the counter booking itself is checked again by the ledger.
+        // Throws when the period is closed; the counter booking itself is checked again by the ledger.
         if (!isOpeningBalance(purchase)) {
           await this.finance.validateTransactionDate(purchase.received_at!, tx);
         }
@@ -191,7 +194,7 @@ export class VehiclePurchaseReversalService {
     db: Db,
     purchase: LoadedPurchase,
     tenantId: string,
-  ): Promise<VehiclePurchaseReversalRuleCode | 'FISCAL_PERIOD_LOCKED' | null> {
+  ): Promise<VehiclePurchaseReversalRuleCode | FiscalPeriodClosedCode | null> {
     if (purchase.status === VehiclePurchaseStatus.DRAFT) return null;
     if (purchase.status !== VehiclePurchaseStatus.RECEIVED) {
       return VEHICLE_PURCHASE_REVERSAL_BLOCKED.notReceived;
@@ -410,7 +413,7 @@ export class VehiclePurchaseReversalService {
 
   private async findPeriodBlock(
     purchase: LoadedPurchase,
-  ): Promise<'FISCAL_PERIOD_LOCKED' | null> {
+  ): Promise<FiscalPeriodClosedCode | null> {
     try {
       if (!isOpeningBalance(purchase)) {
         await this.finance.validateTransactionDate(purchase.received_at!);
@@ -418,9 +421,8 @@ export class VehiclePurchaseReversalService {
       await this.finance.validateTransactionDate(new Date());
       return null;
     } catch (error) {
-      if (error instanceof UnprocessableEntityException) {
-        return 'FISCAL_PERIOD_LOCKED';
-      }
+      const closed = readFiscalPeriodClosed(error);
+      if (closed) return closed.code;
       throw error;
     }
   }

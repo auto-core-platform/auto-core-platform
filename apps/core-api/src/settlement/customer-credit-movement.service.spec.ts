@@ -3,6 +3,11 @@ import { Prisma } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { CreditPayoutWayService } from './credit-payout-way.service.js';
 import { CustomerCreditMovementService } from './customer-credit-movement.service.js';
+import {
+  asMember,
+  inClosingUntil,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 type Inv = ReturnType<typeof invoice>;
 
@@ -320,4 +325,29 @@ describe('CustomerCreditMovementService (AUT-2945)', () => {
       response: { code: 'CREDIT_MOVEMENT_NOT_REVERSIBLE' },
     });
   });
+
+  it.each(['payout', 'offset'] as const)(
+    'books a credit %s of a month in closing only with the permission (AUT-4900)',
+    async (kind) => {
+      const day = viennaToday();
+      const { service, tx } = build('ACCOUNTING', [source(), open()]);
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+        inClosingUntil(day),
+      );
+      const book = () =>
+        kind === 'payout'
+          ? service.payout('inv-a', payoutDto())
+          : service.offset('inv-a', offsetDto());
+
+      await expect(asMember('SALES', book)).rejects.toMatchObject(
+        refusedInClosing(day),
+      );
+      expect(tx.payment.create).not.toHaveBeenCalled();
+
+      await asMember('ACCOUNTING', book);
+      expect(tx.payment.create.mock.calls[0][0].data).toMatchObject({
+        transfer_date: new Date(`${day}T00:00:00.000Z`),
+      });
+    },
+  );
 });

@@ -66,6 +66,7 @@ export function createFinanceFakeTx(options: {
     invoice_prefix: string;
     next_invoice_number?: number;
     lock_date?: Date | null;
+    closing_date?: Date | null;
   }>;
 }) {
   const tenantId = options.tenantId ?? 'tenant-1';
@@ -86,6 +87,7 @@ export function createFinanceFakeTx(options: {
       tenant_id: tenantId,
       next_invoice_number: 1,
       lock_date: null,
+      closing_date: null,
       ...row,
     })),
   );
@@ -116,6 +118,9 @@ export function createFinanceFakeTx(options: {
       findFirst: jest.fn(
         async ({ where }: { where?: Where; orderBy?: unknown }) =>
           entities.rows.find((row) => matches(row, where)) ?? null,
+      ),
+      findFirstOrThrow: jest.fn(async ({ where }: { where?: Where }) =>
+        entities.rows.find((row) => matches(row, where))!,
       ),
       findMany: jest.fn(
         async ({ where }: { where?: Where; orderBy?: unknown }) =>

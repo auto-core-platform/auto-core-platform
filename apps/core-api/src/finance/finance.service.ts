@@ -20,7 +20,6 @@ import { UpdateFinanceSettingsDto } from './dto/update-finance-settings.dto.js';
 import {
   ensureLegalEntityFinanceSettings,
   listActiveLegalEntities,
-  loadLegalEntityLockDate,
   INVOICE_PREFIX_IN_USE_CODE,
   INVOICE_PREFIX_USED_BY_CREDIT_NOTES_CODE,
   mirrorPrimaryToTenantSettings,
@@ -59,6 +58,7 @@ import {
 } from '../sales/helpers/invoice-number.helpers.js';
 import {
   assertNotInLockedFiscalPeriod,
+  loadFiscalLock,
   lockFinanceSettings,
 } from './fiscal-lock.helpers.js';
 import { assertRegisterDaysClosed } from './register-days-lock.js';
@@ -353,6 +353,7 @@ function withEntitySettings<T extends object>(
     invoice_prefix: entity.invoice_prefix,
     next_invoice_number: entity.next_invoice_number,
     lock_date: entity.lock_date,
+    closing_date: entity.closing_date,
   };
 }
 
@@ -399,6 +400,19 @@ type EntitySettingsUpdate = {
   nextInvoiceNumber: number | undefined;
   creditNotePrefix: string | undefined;
 };
+
+/** AUT-4900: the closing date never lies before the lock date. */
+function closingDateMovedAlong(
+  closingDate: Date | null,
+  lockDate: Date | null | undefined,
+): { closing_date?: Date } {
+  return closingDate && lockDate && closingDate < lockDate
+    ? { closing_date: lockDate }
+    : {};
+}
+
+const isPastDay = (date: Date): boolean =>
+  calendarDateInTimeZone(date) < calendarDateInTimeZone(new Date());
 
 /** Validates and applies prefix, next number and lock date of one legal entity (and mirrors the primary one). */
 async function updateEntitySettings(
@@ -455,7 +469,10 @@ async function updateEntitySettings(
   };
   const updated = await tx.legalEntityFinanceSettings.update({
     where: { id: current.id },
-    data: entityData,
+    data: {
+      ...entityData,
+      ...closingDateMovedAlong(current.closing_date, entityData.lock_date),
+    },
   });
   await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, entityData);
   // Credit note prefixes live on the entity row only, not on the tenant-wide one.
@@ -706,7 +723,7 @@ export class FinanceService {
 
   /**
    * Validates if a transaction date is allowed.
-   * Transactions occurring on or before the lock_date are blocked.
+   * Transactions on a day that is closed for the caller (`loadFiscalLock`) are blocked.
    */
   async validateTransactionDate(
     date: Date,
@@ -722,10 +739,13 @@ export class FinanceService {
       legalEntityId,
       siteId: activeSite?.id,
     });
-    const lockDate = entityId
-      ? await loadLegalEntityLockDate(db, tenantId, entityId)
-      : null;
-    assertNotInLockedFiscalPeriod(date, lockDate);
+    if (!entityId) return;
+    // AUT-4900: only a past day can be closed. Its booking waits for a lock or closing date being set, or is seen by it.
+    if (tx && isPastDay(date)) await lockFinanceSettings(tx, tenantId);
+    assertNotInLockedFiscalPeriod(
+      date,
+      await loadFiscalLock(db, tenantId, entityId),
+    );
   }
 
   async getRevenueGroups() {

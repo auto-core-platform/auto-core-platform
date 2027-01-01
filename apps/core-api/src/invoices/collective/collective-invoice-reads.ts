@@ -9,7 +9,10 @@ import {
   type EInvoiceSeller,
   loadEInvoiceSeller,
 } from '../../e-invoice/e-invoice-issuance.gate.js';
-import { loadEffectiveLockDate } from '../../finance/fiscal-lock.helpers.js';
+import {
+  type FiscalLock,
+  loadFiscalLock,
+} from '../../finance/fiscal-lock.helpers.js';
 import type { InvoiceSnapshotV2Branding } from '../invoice-snapshot-v2.js';
 import {
   loadAccountingProfile,
@@ -19,7 +22,7 @@ import {
 
 /** What the checks read of one company. Each value is loaded at its first use and then kept. */
 export interface CollectiveReads {
-  lockDate: () => Promise<Date | null>;
+  fiscalLock: () => Promise<FiscalLock | null>;
   seller: () => Promise<LegalEntity>;
   profile: () => Promise<LegalEntityAccountingProfile>;
   branding: () => Promise<InvoiceSnapshotV2Branding>;
@@ -53,7 +56,7 @@ export function collectiveReads(
     }),
   );
   return {
-    lockDate: once(() => loadEffectiveLockDate(tx, tenantId, legalEntityId)),
+    fiscalLock: once(() => loadFiscalLock(tx, tenantId, legalEntityId)),
     seller: once(() => loadActiveSeller(tx, tenantId, legalEntityId)),
     profile: once(() => loadAccountingProfile(tx, tenantId, legalEntityId)),
     branding: once(() =>

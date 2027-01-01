@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 17;
+export const PERMISSION_CATALOGUE_VERSION = 18;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -248,6 +248,11 @@ const DEFINITIONS = [
   ['employee.details.read', 'Personaldaten ansehen', 'View employee records'],
   ['employee.read', 'Mitarbeiter ansehen', 'View employees'],
   ['employee.update', 'Mitarbeiter ändern', 'Edit employee'],
+  [
+    'finance.closing.post',
+    'In Monat im Abschluss buchen',
+    'Post into a month in closing',
+  ],
   ['finance.dunning.approve', 'Mahnlauf freigeben', 'Approve dunning run'],
   ['finance.dunning.block.update', 'Mahnsperre ändern', 'Edit dunning block'],
   ['finance.dunning.read', 'Mahnwesen ansehen', 'View dunning'],

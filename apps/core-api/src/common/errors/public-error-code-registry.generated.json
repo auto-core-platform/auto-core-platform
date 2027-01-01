@@ -2261,6 +2261,18 @@
       "public": false,
       "params": []
     },
+    "FISCAL_CLOSING_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_CLOSING_DATE_NOT_AFTER_LOCK": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_CLOSING_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_LOCK_DATE_CANNOT_REWIND": {
       "public": true,
       "params": []
@@ -2284,6 +2296,12 @@
     "FISCAL_PATH_DISABLED": {
       "public": true,
       "params": []
+    },
+    "FISCAL_PERIOD_IN_CLOSING": {
+      "public": true,
+      "params": [
+        "lockDay"
+      ]
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,

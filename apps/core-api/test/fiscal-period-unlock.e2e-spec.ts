@@ -127,11 +127,21 @@ describe('Fiscal period unlock (e2e)', () => {
       expect(entries).toHaveLength(entriesBefore + 1);
       const [entry] = entries;
       expect(entry).toMatchObject({
-        changed_fields: ['legal_entity_name', 'lock_date', 'unlock_reason'],
+        changed_fields: [
+          'closing_date',
+          'legal_entity_name',
+          'lock_date',
+          'unlock_reason',
+        ],
         action: 'UPDATE',
         actor_role: role,
-        before: { lock_date: atMidnight(day(1)).toISOString() },
+        before: {
+          closing_date: null,
+          lock_date: atMidnight(day(1)).toISOString(),
+        },
         after: {
+          // The month opens for accounting only (AUT-4900).
+          closing_date: atMidnight(day(1)).toISOString(),
           lock_date: atMidnight(day(10)).toISOString(),
           unlock_reason: `Tippfehler ${role}`,
         },

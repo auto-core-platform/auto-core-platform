@@ -49,6 +49,8 @@ const BLOCKED_MESSAGES: Record<VehicleSaleTradeInReturnBlockedCode, string> = {
   VEHICLE_PURCHASE_REVERSAL_BANK_PAID:
     'The bank of the trade-in vehicle was already paid.',
   FISCAL_PERIOD_LOCKED: 'The period of the trade-in receipt is locked.',
+  FISCAL_PERIOD_IN_CLOSING:
+    'The month of the trade-in receipt is in closing; only accounting may book there.',
   VEHICLE_SALE_TRADE_IN_CREDIT_USED:
     'The trade-in value was already paid out or offset.',
 };

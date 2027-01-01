@@ -2,7 +2,8 @@ import { Prisma } from '@prisma/client';
 import { resolveLegalEntityId } from '../finance/legal-entity-finance-settings.helpers.js';
 import {
   lockFinanceSettingsAndAssertOpen,
-  lockFinanceSettingsAndLoadLockDate,
+  lockFinanceSettingsAndLoadFiscalLock,
+  type FiscalLock,
 } from '../finance/fiscal-lock.helpers.js';
 
 /**
@@ -29,24 +30,24 @@ export async function assertBillPeriodOpen(
   }
 }
 
-/** The latest lock date of the bill's legal entities, the one that closes the most days (AUT-4613). */
-export async function lockBillLockDate(
+/** The lock of the bill's legal entities for the caller, the one that closes the most days (AUT-4613). */
+export async function lockBillFiscalLock(
   tx: Prisma.TransactionClient,
   tenantId: string,
   invoiceId: string,
-): Promise<Date | null> {
+): Promise<FiscalLock | null> {
   const entityIds = await billLegalEntityIds(tx, tenantId, invoiceId);
   if (entityIds.size === 0) {
-    return lockFinanceSettingsAndLoadLockDate(tx, tenantId, null);
+    return lockFinanceSettingsAndLoadFiscalLock(tx, tenantId, null);
   }
-  let latest: Date | null = null;
+  let latest: FiscalLock | null = null;
   for (const entityId of entityIds) {
-    const lockDate = await lockFinanceSettingsAndLoadLockDate(
+    const lock = await lockFinanceSettingsAndLoadFiscalLock(
       tx,
       tenantId,
       entityId,
     );
-    if (lockDate && (!latest || lockDate > latest)) latest = lockDate;
+    if (lock && (!latest || lock.day > latest.day)) latest = lock;
   }
   return latest;
 }

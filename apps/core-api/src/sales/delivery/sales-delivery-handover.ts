@@ -244,13 +244,13 @@ export async function handOverSalesOrder(
   request: HandoverRequest,
 ): Promise<SalesDelivery> {
   const { tenantId, orderId, dto } = request;
-  const { lockDate, ...ownership } = await lockDeliveryOrder(tx, request);
+  const { lock, ...ownership } = await lockDeliveryOrder(tx, request);
   const { siteId, legalEntityId } = ownership;
 
   // Read under the finance lock, so a higher number never carries an earlier day.
   const now = new Date();
   const timeZone = await resolveSiteTimeZone(tx, tenantId, siteId);
-  assertNotInLockedFiscalPeriod(now, lockDate, timeZone);
+  assertNotInLockedFiscalPeriod(now, lock, timeZone);
   const day = deliveryDayOf(now, timeZone);
 
   const stored = await loadOrder(tx, request, siteId);

@@ -22,6 +22,11 @@ describe('readFiscalLockDay / isCreditDateLocked (AUT-2944)', () => {
     expect(isCreditDateLocked('2026-12-01', day)).toBe(false)
   })
 
+  it('WHEN the month is in closing THEN its last day is read, too (AUT-4900)', () => {
+    const inClosing = { response: { status: 422, data: { code: 'FISCAL_PERIOD_IN_CLOSING', lockDay: '2026-12-31' } } }
+    expect(readFiscalLockDay(inClosing)).toBe('2026-12-31')
+  })
+
   it('WHEN the error is another code or has no lock day THEN null is returned', () => {
     expect(readFiscalLockDay({ response: { status: 422, data: { code: 'OTHER', lockDay: '2026-11-30' } } })).toBeNull()
     expect(readFiscalLockDay({ response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED' } } })).toBeNull()

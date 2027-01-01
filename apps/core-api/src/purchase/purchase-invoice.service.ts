@@ -92,7 +92,7 @@ import {
   type ReceivedUnits,
 } from './purchase-receipt-deliveries.js';
 import { billLegalEntityIds } from './purchase-invoice-period.js';
-import { loadEffectiveLockDate } from '../finance/fiscal-lock.helpers.js';
+import { loadFiscalLock } from '../finance/fiscal-lock.helpers.js';
 
 import { findSimilarVendorInvoice } from './purchase-invoice-similar.js';
 import {
@@ -310,13 +310,13 @@ export class PurchaseInvoiceService {
       billId && !legalEntityId
         ? [...(await billLegalEntityIds(this.prisma, tenantId, billId))]
         : [await this.resolveLegalEntityId(tenantId, legalEntityId)];
-    const lockDates = await Promise.all(
+    const locks = await Promise.all(
       (entityIds.length > 0 ? entityIds : [null]).map((entityId) =>
-        loadEffectiveLockDate(this.prisma, tenantId, entityId),
+        loadFiscalLock(this.prisma, tenantId, entityId),
       ),
     );
-    const latest = lockDates
-      .flatMap((date) => (date ? [date.toISOString().slice(0, 10)] : []))
+    const latest = locks
+      .flatMap((lock) => (lock ? [lock.day.toISOString().slice(0, 10)] : []))
       .sort()
       .at(-1);
     return { lockDay: latest ?? null };

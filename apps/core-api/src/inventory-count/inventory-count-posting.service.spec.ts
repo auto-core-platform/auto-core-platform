@@ -3,6 +3,10 @@ import { InventoryCountPostingService } from './inventory-count-posting.service.
 import { LedgerService } from '../inventory/ledger.service.js';
 
 import Decimal = Prisma.Decimal;
+import {
+  asMember,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 const COST = {
   unitCost: new Decimal('4.5'),
@@ -57,6 +61,7 @@ interface FourEyesState {
   /** Stichtag of the count and lock date of the company. */
   effectiveDate?: string;
   lockDate?: string;
+  closingDate?: string;
 }
 
 function buildHarness(
@@ -101,6 +106,9 @@ function buildHarness(
     findFirst: record('lock-date', {
       lock_date: state.lockDate
         ? new Date(`${state.lockDate}T00:00:00.000Z`)
+        : null,
+      closing_date: state.closingDate
+        ? new Date(`${state.closingDate}T00:00:00.000Z`)
         : null,
     }),
   };
@@ -372,6 +380,34 @@ describe('InventoryCountPostingService', () => {
 
       await service.post(access, 'count-1', 'u-1', [], 'TODAY');
       expect(ledgerRows).toHaveLength(1);
+    });
+
+    it('offers and books the count date of a month in closing only with the permission (AUT-4900)', async () => {
+      at('2027-01-05T10:00:00.000Z');
+      const harness = () =>
+        buildHarness(new Map([['item-1', COST]]), {
+          closingDate: '2026-12-31',
+        });
+      const post = ({ service }: ReturnType<typeof harness>) =>
+        service.post(access, 'count-1', 'u-1', [], 'COUNT_DATE');
+
+      const refused = harness();
+      await asMember('SALES', async () => {
+        await expect(
+          refused.service.preview(access, 'count-1'),
+        ).resolves.toMatchObject({
+          countDateBookable: false,
+          countDateLockedUntil: '2026-12-31',
+        });
+        await expect(post(refused)).rejects.toMatchObject(
+          refusedInClosing('2026-12-31'),
+        );
+      });
+      expect(refused.ledgerRows).toHaveLength(0);
+
+      const allowed = harness();
+      await asMember('ADMIN', () => post(allowed));
+      expect(allowed.ledgerRows).toHaveLength(1);
     });
 
     it('holds the finance settings before it reads the lock date and books', async () => {

@@ -14,6 +14,7 @@ const API_SOURCE_GUARDS = [
   'src/common/http/http-security.spec.ts',
   'src/common/money-rounding.guard.spec.ts',
   'src/customer/customer-phone-writes.guard.spec.ts',
+  'src/finance/fiscal-closing.callers.spec.ts',
   'src/inventory/catalog-item-revision-writers.spec.ts',
   'src/inventory/stock-write-sites.guard.spec.ts',
   'src/invoices/payer/payer-rule.guard.spec.ts',

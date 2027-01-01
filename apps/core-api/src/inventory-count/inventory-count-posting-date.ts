@@ -3,8 +3,8 @@ import type { Prisma } from '@prisma/client';
 import {
   assertNotInLockedFiscalPeriod,
   isInLockedFiscalPeriod,
-  loadEffectiveLockDate,
-  lockFinanceSettingsAndLoadLockDate,
+  loadFiscalLock,
+  lockFinanceSettingsAndLoadFiscalLock,
 } from '../finance/fiscal-lock.helpers.js';
 import { lockSites } from '../site/document-retarget.helpers.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
@@ -43,13 +43,13 @@ export async function lockPostingDate(
   if (!count) {
     throw new NotFoundException(`Inventory count ${countId} not found`);
   }
-  const lockDate = await lockFinanceSettingsAndLoadLockDate(
+  const lock = await lockFinanceSettingsAndLoadFiscalLock(
     tx,
     tenantId,
     count.site.legal_entity_id,
   );
   const postingDate = postingDateOf(day, count.effective_date, new Date());
-  assertNotInLockedFiscalPeriod(postingDate, lockDate);
+  assertNotInLockedFiscalPeriod(postingDate, lock);
   return postingDate;
 }
 
@@ -65,16 +65,16 @@ export async function countDateOffer(
   if (count.effective_date >= utcDay(viennaIsoDay(new Date()))) {
     return { countDateBookable: false, countDateLockedUntil: null };
   }
-  const lockDate = await loadEffectiveLockDate(
+  const lock = await loadFiscalLock(
     client,
     tenantId,
     count.site.legal_entity_id,
   );
-  const isLocked = isInLockedFiscalPeriod(count.effective_date, lockDate);
+  const isLocked = isInLockedFiscalPeriod(count.effective_date, lock);
   return {
     countDateBookable: !isLocked,
     countDateLockedUntil: isLocked
-      ? (lockDate?.toISOString().slice(0, 10) ?? null)
+      ? (lock?.day.toISOString().slice(0, 10) ?? null)
       : null,
   };
 }

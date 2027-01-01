@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createPurchaseInvoiceCancelActions } from '@/features/actions/purchase-invoice-cancel-actions'
-import { getErrorBody, getErrorCode, getErrorMessage, getLockAwareErrorMessage } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage, getLockAwareErrorMessage, isFiscalPeriodClosed } from '@/lib/error-utils'
 
 /** First calendar day after the lock date (YYYY-MM-DD), e.g. 2026-11-30 -> 2026-12-01. */
 function nextOpenDayAfter(lockDay: string): string {
@@ -55,7 +55,7 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
             onClose()
         } catch (err) {
             setError(getLockAwareErrorMessage(err, t('purchaseBills.cancel.failed'), t('purchaseBills.cancel.periodLockedHint')))
-            if (getErrorCode(err) === 'FISCAL_PERIOD_LOCKED') {
+            if (isFiscalPeriodClosed(err)) {
                 const body = getErrorBody(err) as { lockDay?: unknown } | undefined
                 const lockDayValue = typeof body?.lockDay === 'string' ? body.lockDay : ''
                 setLockedDay(lockDayValue || 'locked')

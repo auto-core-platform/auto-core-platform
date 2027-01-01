@@ -7218,6 +7218,8 @@ model LegalEntityFinanceSettings {
   /// AUT-4530: number series of the counter delivery notes.
   delivery_note_prefix String     @default("LS-{YYYY}-")
   lock_date           DateTime?
+  /// AUT-4900: days after `lock_date` up to this one are in closing: only `finance.closing.post` may book there.
+  closing_date        DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped

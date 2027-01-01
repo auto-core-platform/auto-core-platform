@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AuditActorType,
   AuditLogAction,
@@ -19,9 +15,10 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import {
   lockFinanceSettings,
   isInLockedFiscalPeriod,
+  loadFiscalLock,
+  readFiscalPeriodClosed,
   lockFinanceSettingsAndAssertOpen,
 } from '../finance/fiscal-lock.helpers.js';
-import { loadLegalEntityLockDate } from '../finance/legal-entity-finance-settings.helpers.js';
 import { resolveReversalDay } from '../finance/reversal-day.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasUnfinishedPayment } from '../settlement/settlement-provider.helpers.js';
@@ -301,15 +298,8 @@ async function assertUndoPeriodOpen(
   try {
     await assertBookingDayOpen(tx, tenantId, legalEntityId, bookingDate);
   } catch (error) {
-    if (
-      error instanceof UnprocessableEntityException &&
-      (error.getResponse() as { code?: string }).code === 'FISCAL_PERIOD_LOCKED'
-    ) {
-      throw bankPeriodLocked(
-        (error.getResponse() as { lockDay?: string }).lockDay,
-      );
-    }
-    throw error;
+    const closed = readFiscalPeriodClosed(error);
+    throw closed ? bankPeriodLocked(closed.lockDay) : error;
   }
 }
 
@@ -332,12 +322,12 @@ async function correctionBookingDay(
     select: { reversed_on: true },
   });
   if (!reversal?.reversed_on) return null;
-  const lockDate = await loadLegalEntityLockDate(
+  const lock = await loadFiscalLock(
     tx,
     transfer.tenant_id,
     transfer.legal_entity_id,
   );
-  return isInLockedFiscalPeriod(transfer.booking_date, lockDate)
+  return isInLockedFiscalPeriod(transfer.booking_date, lock)
     ? reversal.reversed_on
     : null;
 }

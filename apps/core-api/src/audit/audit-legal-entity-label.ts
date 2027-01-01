@@ -25,7 +25,8 @@ const text = (value: unknown): string | undefined =>
 const isLockDateChange = (row: AuditRow): boolean =>
   row.entity_type === 'FinanceSettings' &&
   Array.isArray(row.changed_fields) &&
-  row.changed_fields.includes('lock_date');
+  (row.changed_fields.includes('lock_date') ||
+    row.changed_fields.includes('closing_date'));
 
 const belongsToLegalEntity = (row: AuditRow): boolean =>
   !row.entity_label &&

@@ -1,7 +1,7 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { CashMovementState, CashRegisterState, Prisma } from '@prisma/client';
 import { resolveCountryPack } from '../common/country-pack/country-pack.registry.js';
-import { isInLockedFiscalPeriod } from './fiscal-lock.helpers.js';
+import { isOnOrBeforeDay } from './fiscal-lock.helpers.js';
 
 /** AUT-4491: a lock date cannot be set to a day with register movements that are not closed. */
 export async function assertRegisterDaysClosed(
@@ -33,7 +33,7 @@ export async function assertRegisterDaysClosed(
   });
   if (
     oldest &&
-    isInLockedFiscalPeriod(
+    isOnOrBeforeDay(
       oldest.started_at,
       lockDate,
       resolveCountryPack(oldest.country).timeZone,

@@ -19,6 +19,8 @@ tags:
 
 **Amended** — AUT-2921 (product decision dated 19.12.2026): OWNER and ADMIN may move the lock date back through the separate action "unlock period". See [Unlocking a Period](#unlocking-a-period-aut-2921).
 
+**Amended** — AUT-4900 (2027-01-01): a month is closed in two steps. While it is *in closing*, only accounting, admin and owner post; the final lock still stops everyone. See [A Month in Closing](#a-month-in-closing-aut-4900).
+
 ## Context
 
 In accounting and enterprise resource planning (ERP) systems, allowing users to modify or insert financial transactions with historical dates creates severe compliance and reconciliation issues. Once a financial period (e.g., a month or quarter) is "closed" and reported to external authorities, the data for that period must become strictly immutable.
@@ -68,6 +70,30 @@ A lock date set too far ahead, or a document that still has to be corrected in a
 | **Warning** | The dialog names the months that open again and lists accounting exports that already cover them (`GET /finance/period-unlock`). Existing export files are not changed. |
 | **Trail** | An append-only audit entry: person, time, old date, new date, reason, legal entity. |
 
+### A Month in Closing (AUT-4900)
+
+Accounting still books the last documents of a month when everyone else should already be done with it. Each legal entity has a `closing_date` beside its `lock_date`:
+
+| Step | Days | Who posts | Accounting export |
+|------|------|-----------|-------------------|
+| **Open** | after both dates | everyone with the right to the document | preview only |
+| **In closing** | after `lock_date`, up to and including `closing_date` | persons with `finance.closing.post` (OWNER, ADMIN, ACCOUNTING) | preview only |
+| **Locked** | up to and including `lock_date` | nobody | file allowed |
+
+| Rule | Detail |
+|------|--------|
+| **One check** | `loadFiscalLock` in `fiscal-lock.helpers.ts` decides for every booking: the lock date applies to everyone, the later of both dates to a caller without the permission. Services never read the two dates themselves. |
+| **Refusal** | HTTP 422 `FISCAL_PERIOD_IN_CLOSING` with the closing date; on a day up to `lock_date` it stays `FISCAL_PERIOD_LOCKED` with the lock date. Code that reacts to one reacts to both. |
+| **Who counts as a person** | A member admitted by `PermissionGuard`. Jobs (also an import that runs later for a user), API keys, connectors and MCP agents never hold the permission, so the stricter date applies. |
+| **Permission** | `finance.closing.post` gives no right to a document and never lifts `lock_date`. |
+| **Setting it** | `PATCH /finance/settings/closing-date` with `finance.lock_date.advance`. It must be before today and after `lock_date`. The same people may move it back or remove it, because nothing was exported yet; that needs a reason. |
+| **Race** | The date is written under the row lock on `finance_settings` that every booking takes, so a booking is either stored before or refused. |
+| **Proposed posting dates** | Supplier bills and credits move to the first day that is open for this person. |
+| **Register days** | Days without a closing do not stop the closing; they still stop the final lock. |
+| **Final lock** | Moves an earlier `closing_date` along. |
+| **Unlock** | The old lock date becomes the closing date unless that is later already, so the month opens for accounting only. |
+| **Trail** | An append-only audit entry for setting, moving back and unlocking: person, time, old and new date, reason, legal entity. |
+
 ## Consequences
 
 ### Positive
@@ -82,7 +108,7 @@ A lock date set too far ahead, or a document that still has to be corrected in a
 
 ### Neutral
 
-- Requires every new feature that handles dates and financials to be explicitly wired up to check the `finance.service` for the active lock date. Feature Specs for such features must include a "Fiscal Impact" section confirming the lock date check is planned.
+- Requires every new feature that handles dates and financials to be explicitly wired up to check the active lock through `fiscal-lock.helpers.ts`. Feature Specs for such features must include a "Fiscal Impact" section confirming the lock date check is planned.
 - The lock date comparison uses a date-only check (calendar day), not a timestamp. All fiscal date fields should be stored as date-only values or truncated to midnight before comparison.
 
 ## Alternatives Considered
@@ -90,7 +116,7 @@ A lock date set too far ahead, or a document that still has to be corrected in a
 | Option | Pros | Cons |
 |--------|------|------|
 | Soft/Warning Locks | Better UX for immediate mistake correction. | Violates strict accounting principles. Makes financial audits extremely difficult. |
-| Role-Based Bypasses (Admin can bypass) | Flexibility for system administrators. | Security and compliance risk. An admin account compromise or mistake could invalidate closed periods. Still rejected: AUT-2921 adds an explicit, logged unlock, not a silent bypass of the booking check. |
+| Role-Based Bypasses (Admin can bypass) | Flexibility for system administrators. | Security and compliance risk. An admin account compromise or mistake could invalidate closed periods. Still rejected for the final lock: AUT-2921 adds an explicit, logged unlock, not a silent bypass of the booking check. AUT-4900 lets roles post only *before* the final lock, in a month that is not exported yet. |
 | Period-Based Locking (lock by fiscal period) | More granular; allows locking Q1 while Q2 remains open without calculating exact dates. | Requires a fiscal calendar configuration (period definitions, fiscal year start month). Over-engineered for current scale where a single date suffices. |
 | Database-Level CHECK Constraints | Enforcement at the lowest possible layer; impossible to bypass from application code. | CHECK constraints cannot reference other tables (`FinanceSettings`). Would require a PostgreSQL trigger, which scatters business logic into the DB layer and produces opaque error messages. |
 

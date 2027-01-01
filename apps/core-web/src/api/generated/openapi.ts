@@ -4130,6 +4130,22 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
+    "/api/finance/settings/closing-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FiscalClosingController_setClosingDate"];
+        trace?: never;
+    };
     "/api/finance/period-unlock": {
         parameters: {
             query?: never;
@@ -24933,6 +24949,8 @@ export interface components {
             /** @description Active legal entities to pick from; the picker is shown for two or more. */
             legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
+            /** @description Last day of the month in closing: only finance.closing.post may book up to it (AUT-4900). */
+            closing_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
             /** @description Absent without legal entity. */
@@ -25105,6 +25123,20 @@ export interface components {
              * @enum {boolean}
              */
             is_default?: true;
+        };
+        SetClosingDateDto: {
+            /**
+             * Format: date
+             * @description Last day of the month in closing: before today and after the lock date. Null opens the month for everyone.
+             */
+            closing_date: string | null;
+            /** @description Required when the date moves back or is removed. */
+            reason?: string;
+        };
+        ClosingDateResponseDto: {
+            legal_entity_id: string;
+            /** Format: date */
+            closing_date: string | null;
         };
         ReopenedAccountingExportDto: {
             id: string;
@@ -32735,7 +32767,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL" | "FISCAL_PERIOD_LOCKED" | "FISCAL_PERIOD_IN_CLOSING" | null;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
             /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
@@ -33438,7 +33470,7 @@ export interface components {
         VehicleSaleTradeInReturnDto: {
             vehicleLabel: string;
             /** @enum {string|null} */
-            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "FISCAL_PERIOD_IN_CLOSING" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
             /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
             correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
@@ -52104,6 +52136,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    FiscalClosingController_setClosingDate: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetClosingDateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingDateResponseDto"];
                 };
             };
         };

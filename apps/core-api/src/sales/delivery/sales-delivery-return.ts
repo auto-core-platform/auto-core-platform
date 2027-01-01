@@ -307,14 +307,14 @@ export async function bookDeliveryReturn(
   request: ReturnRequest,
 ): Promise<void> {
   const { tenantId, orderId, dto, actorId } = request;
-  const { lockDate, siteId } = await lockDeliveryOrder(tx, request);
+  const { lock, siteId } = await lockDeliveryOrder(tx, request);
   await lockSalesDelivery(tx, tenantId, siteId, orderId);
   // A parallel second click waited for the locks; after a partial return the order state does not stop it.
   if (await isReturnStored(tx, request)) return;
 
   const now = new Date();
   const timeZone = await resolveSiteTimeZone(tx, tenantId, siteId);
-  assertNotInLockedFiscalPeriod(now, lockDate, timeZone);
+  assertNotInLockedFiscalPeriod(now, lock, timeZone);
 
   const { delivery, line } = await loadReturnable(tx, request, siteId);
   const target = await resolveStockTarget(tx, request, siteId, line);

@@ -5,6 +5,10 @@ import {
   syncReservationDeposit,
   type DepositIntent,
 } from './vehicle-deposit.js';
+import {
+  asMember,
+  inClosingUntil,
+} from '../finance/closing-permission.spec.support.js';
 
 const scope = {
   tenantId: 't1',
@@ -24,8 +28,10 @@ const held = {
 
 function fakeTx(
   existing: typeof held | null,
-  mode: 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_TSE' | 'REQUIRED_ACP_RKSV' =
-    'REQUIRED_EXTERNAL_KASSE',
+  mode:
+    | 'REQUIRED_EXTERNAL_KASSE'
+    | 'REQUIRED_ACP_TSE'
+    | 'REQUIRED_ACP_RKSV' = 'REQUIRED_EXTERNAL_KASSE',
 ) {
   return {
     vehicleDeposit: {
@@ -36,12 +42,12 @@ function fakeTx(
     site: {
       findFirst: jest.fn(() =>
         Promise.resolve({
-          legal_entity_id: null,
+          legal_entity_id: 'le-1',
           legal_entity: { rksv_mode: mode },
         }),
       ),
     },
-    financeSettings: {
+    legalEntityFinanceSettings: {
       findFirst: jest.fn(() => Promise.resolve({ lock_date: null })),
     },
     $queryRaw: jest.fn(() => Promise.resolve([{ id: 'fs' }])),
@@ -149,7 +155,7 @@ describe('reservation deposit record (AUT-4444)', () => {
 
   const legacy = { ...held, method: null, receipt_number: null };
   const inClosedMonth = (tx: ReturnType<typeof fakeTx>) =>
-    tx.financeSettings.findFirst.mockResolvedValue({
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
       lock_date: new Date(Date.now() + 86_400_000),
     } as never);
 
@@ -197,6 +203,34 @@ describe('reservation deposit record (AUT-4444)', () => {
       expect(tx.vehicleDeposit.updateMany).not.toHaveBeenCalled();
     },
   );
+
+  it('takes a deposit in a month in closing only with the permission (AUT-4900)', async () => {
+    const day = viennaToday();
+    const take = (role: string) => {
+      const tx = fakeTx(null);
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+        inClosingUntil(day),
+      );
+      const call = asMember(role, () =>
+        sync(tx, {
+          customerId: 'c1',
+          amount: 300,
+          method: 'CASH',
+          receiptNumber: 'B-7',
+        }),
+      );
+      return { tx, call };
+    };
+    const refused = take('SALES');
+    await expect(refused.call).rejects.toMatchObject({
+      response: { code: 'FISCAL_PERIOD_IN_CLOSING', lockDay: day },
+    });
+    expect(refused.tx.vehicleDeposit.create).not.toHaveBeenCalled();
+
+    const allowed = take('ACCOUNTING');
+    await allowed.call;
+    expect(allowed.tx.vehicleDeposit.create).toHaveBeenCalledTimes(1);
+  });
 
   it.each(['REQUIRED_ACP_TSE', 'REQUIRED_ACP_RKSV'] as const)(
     'AUT-4688: takes no new cash or card money in %s',

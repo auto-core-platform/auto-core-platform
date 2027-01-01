@@ -15,7 +15,7 @@ import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { lockFinanceSettingsAndLoadLockDate } from '../finance/fiscal-lock.helpers.js';
+import { lockFinanceSettingsAndLoadFiscalLock } from '../finance/fiscal-lock.helpers.js';
 import { resolvePostingDate } from './purchase-posting-date.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { resolveCurrentUser } from '../site/site.authorization.js';
@@ -443,7 +443,7 @@ export class VendorCreditNoteService {
     const postingDate = resolvePostingDate(
       prepared.creditDate,
       dto.postingDate ? new Date(dto.postingDate) : null,
-      await lockFinanceSettingsAndLoadLockDate(tx, tenantId, legalEntityId),
+      await lockFinanceSettingsAndLoadFiscalLock(tx, tenantId, legalEntityId),
     );
     await lockVendorBillNumbers(tx, tenantId, vendorId);
     const duplicate = await tx.vendorCreditNote.findFirst({
