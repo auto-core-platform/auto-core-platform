@@ -8,6 +8,12 @@ const defaultLogger = new Logger('CronJobAdvisoryLock');
 
 /** Jobs currently executing `fn` in this Node process (belt under the DB lock). */
 const runningInThisProcess = new Set<string>();
+const runningJobs = new Set<Promise<boolean>>();
+
+/** Lets jobs in progress finish before the database connections close at shutdown. */
+export async function waitForRunningCronJobs(): Promise<void> {
+  await Promise.allSettled(runningJobs);
+}
 
 export type CronJobLockLogger = {
   log: (message: string) => void;
@@ -100,6 +106,20 @@ export async function withCronJobLock(
   jobName: string,
   fn: () => Promise<void>,
   logger: CronJobLockLogger = defaultLogger,
+): Promise<boolean> {
+  const job = runWithCronJobLock(jobName, fn, logger);
+  runningJobs.add(job);
+  try {
+    return await job;
+  } finally {
+    runningJobs.delete(job);
+  }
+}
+
+async function runWithCronJobLock(
+  jobName: string,
+  fn: () => Promise<void>,
+  logger: CronJobLockLogger,
 ): Promise<boolean> {
   if (runningInThisProcess.has(jobName)) {
     logger.log(

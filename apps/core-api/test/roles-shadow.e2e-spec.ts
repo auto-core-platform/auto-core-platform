@@ -26,6 +26,7 @@ import {
   reconcileShadowRoles,
 } from '../src/permissions/shadow-reconciliation.js';
 import { getSharedRuntimePool } from '../src/prisma/shared-pg-pool.js';
+import { closeSystemPrismaConnections } from '../src/prisma/system-prisma-shutdown.js';
 import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import { dropMemberRoleMirror } from './support/e2e-member-role-mirror.js';
 
@@ -90,7 +91,7 @@ describe('roles shadow data (AUT-867)', () => {
   });
 
   afterAll(async () => {
-    await system.onModuleDestroy();
+    await closeSystemPrismaConnections();
     await db.$disconnect();
   });
 

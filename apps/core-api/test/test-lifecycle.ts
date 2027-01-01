@@ -9,7 +9,7 @@ import { cleanupTestTenantGraph } from './tenant-test-utils.js';
  * Call this in the `afterAll()` hook of every e2e spec. The sequence matters:
  * 1. Stop inline import retries: one that fires later uses the closed pool and fails the next spec file.
  * 2. Disconnect Prisma explicitly to drain the connection pool.
- * 3. Close the NestJS app to stop HTTP / WebSocket servers and run OnModuleDestroy hooks.
+ * 3. Close the NestJS app to stop HTTP / WebSocket servers and run the shutdown hooks.
  *
  * If `prisma` is not provided (e.g. the spec uses a file-only test fixture),
  * only `app.close()` is called.
