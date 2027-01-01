@@ -1348,15 +1348,15 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   });
 
   it.each([
-    ['ACP-RZL-AT-EUR-1', 'ZT;104b'],
-    ['ACP-RZL-AT-EUR-1', '-105b'],
-    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106'],
-    ['ACP-DATEV-DE-EUR-1', 'ZT;104b'],
-    ['ACP-DATEV-DE-EUR-1', '-105b'],
-    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106'],
+    ['ACP-RZL-AT-EUR-1', 'ZT;104b', 'ZT-104b'],
+    ['ACP-RZL-AT-EUR-1', '-105b', '105b'],
+    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106', 'ZT-106'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT;104b', 'ZT-104b'],
+    ['ACP-DATEV-DE-EUR-1', '-105b', '105b'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106', 'ZT-106'],
   ])(
-    'AUT-2880: blocks an incoming bill whose number is not writable for %s: %s',
-    async (profile, vendorInvoiceNumber) => {
+    'AUT-4884: rewrites the number of an incoming bill the file of %s cannot carry: %s',
+    async (profile, vendorInvoiceNumber, numberInFile) => {
       const prismaMock = {
         invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1423,14 +1423,14 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       );
 
       expect(candidates).toHaveLength(1);
-      expect(candidates[0].rows).toEqual([]);
-      expect(candidates[0].blockers).toEqual([
-        expect.objectContaining({
-          code: 'PURCHASE_NUMBER_UNWRITABLE',
-          documentKind: 'PURCHASE_INVOICE',
-          documentNumber: vendorInvoiceNumber,
-        }),
-      ]);
+      expect(candidates[0]).toMatchObject({
+        number: vendorInvoiceNumber,
+        numberInFile,
+        blockers: [],
+        rows: [
+          { documentNumber: numberInFile, bookingText: `ER ${numberInFile}` },
+        ],
+      });
     },
   );
 

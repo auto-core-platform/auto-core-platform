@@ -64,6 +64,7 @@ import { loadVehicleCostCandidates } from './accounting-export-vehicle-costs.js'
 import { loadVehiclePurchaseCandidates } from './accounting-export-vehicle-purchases.js';
 import { loadCustomerPaymentCandidates } from './accounting-export-customer-payments.js';
 import { loadVendorCreditNoteCandidates } from './accounting-export-vendor-credit-notes.js';
+import { withWritableSupplierNumber } from './accounting-export-supplier-numbers.js';
 import { withSupplyPeriod } from './accounting-export-supply-period.js';
 import {
   buildWriteOffRows,
@@ -138,28 +139,6 @@ function stockAdjustmentAccountBlockers(
       documentNumber: number,
     },
   ];
-}
-
-/**
- * An incoming bill's number comes from the vendor and cannot be changed once
- * posted, so the blocker names the bill and its own fix: cancel and re-enter (AUT-2880).
- */
-function withPurchaseNumberBlocker(
-  candidate: AccountingExportCandidate,
-  rules: AccountingExportAllocationRules,
-): AccountingExportCandidate {
-  const blocked = withRowTextBlocker(candidate, rules);
-  if (blocked === candidate) {
-    return candidate;
-  }
-  return {
-    ...blocked,
-    blockers: blocked.blockers.map((entry) => ({
-      ...entry,
-      code: 'PURCHASE_NUMBER_UNWRITABLE',
-      message: `Vendor invoice number ${candidate.number ?? ''} cannot be written to the export file.`,
-    })),
-  };
 }
 
 const WRITABLE_AMOUNT = /^\d+\.\d{2}$/;
@@ -1256,16 +1235,16 @@ export async function loadAccountingExportCandidates(
     ...creditCandidates,
     ...writeOffCandidates,
     ...[
-      ...vehicleCandidates,
-      ...vehicleCostCandidates,
+      ...[
+        ...vehicleCandidates,
+        ...vehicleCostCandidates,
+        ...purchaseCandidates,
+        ...purchaseCounters,
+        ...vendorCreditCandidates,
+      ].map((candidate) => withWritableSupplierNumber(candidate, rules)),
       ...paymentCandidates,
     ].map((candidate) => withRowTextBlocker(candidate, rules)),
     ...stockAdjustmentCandidates,
-    ...[
-      ...purchaseCandidates,
-      ...purchaseCounters,
-      ...vendorCreditCandidates,
-    ].map((candidate) => withPurchaseNumberBlocker(candidate, rules)),
   ];
   const checked = rules.candidateCheck
     ? all.map((candidate) => rules.candidateCheck!(candidate))

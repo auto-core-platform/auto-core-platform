@@ -113,6 +113,7 @@ The preview returns `leftOut` (count, signed gross sum, documents with number, d
 
 - **Country:** only AT allocations. A DE allocation on the RZL profile blocks with `UNSUPPORTED_EXPORT_COUNTRY`. The RZL profile can be enabled only for AT legal entities.
 - **Tax treatment:** DATEV BU keys (`manual_bu`) are not used by RZL and block with `ACCOUNTING_MAPPING_INCOMPLETE`. RZL rows use Steuercodes only, so a row can never carry both mechanisms.
+- **Supplier numbers:** characters the file cannot carry are rewritten by the same rule as for DATEV and named in the preview (AUT-4884, see `datev-accounting-export.md`).
 - **Margin scheme:** blocked as before (`UNSUPPORTED_EXPORT_TAX_MODE`).
 - **Debtor convention:** one collective debtor account per legal entity (`default_debtor_account`). Per-customer debtor accounts are not emitted, as in ADR-0023.
 - **Revenue accounts:** from each frozen allocation, set by the mapping rules. No live revenue-group lookup happens at export time.

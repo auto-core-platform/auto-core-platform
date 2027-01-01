@@ -1306,7 +1306,6 @@
     "PURCHASE_INVOICE_UNIT_PRICE_TOO_MANY_DECIMALS": "The price can have at most 4 decimal places.",
     "PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE": "The linked vehicle does not fit this bill: other supplier, other company, not received, already settled or linked twice.",
     "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": "This invoice is vehicle purchase {{purchaseNumber}}, already paid or exported. Do not post it again.",
-    "PURCHASE_NUMBER_UNWRITABLE": "The vendor invoice number cannot be written to the export file.",
     "PURCHASE_ORDER_BILLED_NOT_RECEIVED": "{{quantity}} pcs are billed but not delivered. Choose a complaint.",
     "PURCHASE_ORDER_CANCELLED_READ_ONLY": "This purchase order is cancelled and can no longer be changed. Create a new order instead.",
     "PURCHASE_ORDER_CANCEL_NOT_ALLOWED": "Only sent purchase orders can be cancelled. Delete a draft instead.",

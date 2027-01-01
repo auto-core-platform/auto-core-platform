@@ -264,6 +264,15 @@ Applies to DATEV, RZL and BMD (ADR-0058 “Everything is delivered once”).
 - A later run that holds a correction for a document of the run must be taken back first (`EXPORT_WITHDRAW_LATER_RUN_FIRST`).
 - Known limit: a down-payment receipt that was already delivered is not booked again when a credit note dated into a reopened period before the receipt day would change its amount.
 
+## Supplier numbers the file cannot carry (AUT-4884)
+
+A supplier's number is given from outside, so it never blocks a period. ACP stores and shows it as printed. In the rows of supplier bills, their counter-entries, supplier credits and vehicle bookings, the document number and booking text are rewritten only when the file cannot carry them (`accounting-export-supplier-numbers.ts`):
+
+- A character the file cannot carry (`;`, `"`, line breaks, characters outside Windows-1252) is transliterated like in `Belegfeld 1`, otherwise it becomes `-`.
+- A leading `=`, `+`, `-` or `@` is dropped, because it reads like a formula. If nothing is left, the hash of `Belegfeld 1` stands for the number.
+
+The preview returns `rewrittenNumbers` (number and number in the file) and shows them as a hint. Two numbers that differ only in such a character look the same in the file. RZL uses the same rule.
+
 ## Date of Supply and Tax Period (AUT-4535)
 
 Germany taxes a supply in its month, not in the month of the invoice. The switch `serializerParams.datev.writeSupplyPeriod` of the legal entity's export profile is **off by default**; while it is off the file does not change. The settings screen says "Mit dem Steuerbüro abstimmen", and the readiness check of a German legal entity shows a hint while the switch is off. The hint blocks nothing.

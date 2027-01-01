@@ -31,7 +31,6 @@ export type AccountingExportBlockerCode =
   | 'INACTIVE_SITE_BLOCKED'
   | 'MISSING_CREDITOR_ACCOUNT'
   | 'MISSING_LEGAL_ENTITY'
-  | 'PURCHASE_NUMBER_UNWRITABLE'
   | 'EXPORT_AMOUNT_UNWRITABLE'
   | 'PURCHASE_PROFILE_UNSUPPORTED'
   | 'PURCHASE_TAX_RATE_UNSUPPORTED'
@@ -208,6 +207,8 @@ export type AccountingExportCandidate = {
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** AUT-4884: the number in the file, set when it cannot carry the supplier's own. */
+  numberInFile?: string;
   /** Incoming bill with an IG/§ 13b line without a stored rate: 19 % is assumed. */
   exportTaxRateAssumed?: boolean;
   /** Customer name from the frozen snapshot (readiness list only). */

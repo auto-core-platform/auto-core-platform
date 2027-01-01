@@ -26,6 +26,15 @@ const GERMAN_TRANSLITERATION: Record<string, string> = {
 
 const HASH_LENGTH = 8;
 
+/** Umlauts as two letters, other letters without their accents. */
+export function transliterateForDatev(text: string): string {
+  return text
+    .normalize('NFC')
+    .replace(/[äöüÄÖÜßẞ]/g, (char) => GERMAN_TRANSLITERATION[char])
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
+}
+
 /**
  * Rewrites a document number into what Belegfeld 1 accepts. A number that has
  * to be shortened ends in a hash of the full number, so numbers with the same
@@ -33,11 +42,7 @@ const HASH_LENGTH = 8;
  * (open-item clearing matches on it). The full number stays in the booking text.
  */
 export function toDatevBelegfeld1(documentNumber: string): string {
-  const safe = documentNumber
-    .normalize('NFC')
-    .replace(/[äöüÄÖÜßẞ]/g, (char) => GERMAN_TRANSLITERATION[char])
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+  const safe = transliterateForDatev(documentNumber)
     .replace(DISALLOWED, '-')
     // A leading + or - reads like a spreadsheet formula (AUT-2277).
     .replace(/^[+-]+/, '');

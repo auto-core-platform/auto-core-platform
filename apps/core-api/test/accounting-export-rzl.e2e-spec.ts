@@ -9,6 +9,7 @@ import {
   DEFAULT_RZL_FORMAT_VERSION,
   RZL_SERIALIZER_RELEASE_ENV,
 } from '../src/finance/accounting-profile/accounting-profile.codes.js';
+import { RZL_FIBU_EURO_PUBLIC_FIELD_NAMES } from '../src/finance/accounting-export/rzl-format.constants.js';
 import { FIXED_SOURCE_CATEGORY_KEYS } from '../src/finance/accounting-profile/accounting-profile.types.js';
 import {
   createTenantAwarePrisma,
@@ -720,9 +721,14 @@ describe('RZL accounting export (e2e)', () => {
     });
   });
 
-  it.each(['ZT;104b', '-105b', 'ZT\u2192106'])(
-    'RZ-03c: blocks a posted vendor bill numbered %s in the preview and refuses generate with 422, never 500 (AUT-2880)',
-    async (vendorInvoiceNumber) => {
+  it.each([
+    ['ZT;104b', 'ZT-104b'],
+    ['-105b', '105b'],
+    ['ZT\u2192106', 'ZT-106'],
+  ])(
+    'RZ-03c: exports a posted vendor bill numbered %s as %s and names both in the preview (AUT-4884)',
+    async (vendorInvoiceNumber, numberInFile) => {
+      process.env[RZL_SERIALIZER_RELEASE_ENV] = 'true';
       await openFinancePeriod();
       await tenantPrisma.legalEntityAccountingProfile.update({
         where: profileWhere(),
@@ -794,14 +800,10 @@ describe('RZL accounting export (e2e)', () => {
         const preview = await previewRzlExport(august(1), august(31)).expect(
           200,
         );
-        expect(preview.body.canGenerate).toBe(false);
-        expect(preview.body.blockers).toEqual([
-          expect.objectContaining({
-            code: 'PURCHASE_NUMBER_UNWRITABLE',
-            documentId: bill.id,
-            documentKind: 'PURCHASE_INVOICE',
-            documentNumber: vendorInvoiceNumber,
-          }),
+        expect(preview.body.blockers).toEqual([]);
+        expect(preview.body.canGenerate).toBe(true);
+        expect(preview.body.rewrittenNumbers).toEqual([
+          { number: vendorInvoiceNumber, numberInFile },
         ]);
 
         const generated = await generateRzlExport({
@@ -812,8 +814,20 @@ describe('RZL accounting export (e2e)', () => {
           profileVersion: preview.body.profileVersion,
           idempotencyKey: `rzl-purchase-number-${randomUUID()}`,
           acknowledgeOverlap: true,
-        }).expect(422);
-        expect(generated.body.code).toBe('EXPORT_BLOCKED');
+        }).expect(201);
+        const csv = (
+          (await downloadRun(generated.body.id)).body as Buffer
+        ).toString('latin1');
+        const lines = csv
+          .trimEnd()
+          .split('\r\n')
+          .map((line) => line.split(';'))
+          .filter((fields) => fields.includes(`ER ${numberInFile}`));
+        expect(lines).toHaveLength(2);
+        for (const fields of lines) {
+          expect(fields).toHaveLength(RZL_FIBU_EURO_PUBLIC_FIELD_NAMES.length);
+          expect(fields).toContain(numberInFile);
+        }
       } finally {
         await tenantPrisma.purchaseInvoiceLine.deleteMany({
           where: { purchase_invoice_id: bill.id },

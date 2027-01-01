@@ -243,11 +243,6 @@
     "de": "Der Steuerschlüssel für IG oder § 13b fehlt. Im DATEV-Profil unter „Steuerschlüssel Eingangsrechnungen“ das Feld IG bzw. § 13b für 19 % oder 7 % ausfüllen.",
     "public": false
   },
-  "PURCHASE_NUMBER_UNWRITABLE": {
-    "en": "The vendor invoice number cannot be written to the export file.",
-    "de": "Die Rechnungsnummer des Lieferanten kann nicht in die Exportdatei geschrieben werden.",
-    "public": false
-  },
   "PURCHASE_PROFILE_UNSUPPORTED": {
     "en": "The export profile does not support purchase bills.",
     "de": "Das Exportprofil unterstützt keine Eingangsrechnungen.",
