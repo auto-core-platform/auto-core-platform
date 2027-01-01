@@ -77,4 +77,21 @@ describe('Sentry options (AUT-2739)', () => {
     expect(source).toContain('beforeSendSpan: scrubSentrySpan,');
     expect(source).not.toContain('traceLifecycle');
   });
+
+  it('sanitizes Prisma error text in message, logentry.message, and exception values', () => {
+    const raw =
+      'Invalid `prisma.customer.create()` invocation: Authorization: Bearer secret-token-value-12345';
+    const out = scrubSentryEvent({
+      type: undefined,
+      message: raw,
+      logentry: { message: raw },
+      exception: { values: [{ value: raw }] },
+    } satisfies ErrorEvent);
+
+    expect(out.message).not.toContain('secret-token-value-12345');
+    expect(out.logentry?.message).not.toContain('secret-token-value-12345');
+    expect(out.exception?.values?.[0]?.value).not.toContain(
+      'secret-token-value-12345',
+    );
+  });
 });

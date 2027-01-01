@@ -33,7 +33,7 @@ export function createPrismaMock() {
     },
     siteMembership: {
       findFirst: jest.fn(),
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       delete: jest.fn(),
     },
@@ -125,9 +125,7 @@ export async function compileSiteServiceModule(
   return { module, service: module.get(SiteService) };
 }
 
-export const siteServiceTestProviders = (
-  harness: SiteServiceTestHarness,
-) => [
+export const siteServiceTestProviders = (harness: SiteServiceTestHarness) => [
   SiteService,
   { provide: PrismaService, useValue: harness.prisma },
   { provide: TenantContextService, useValue: harness.tenantContext },

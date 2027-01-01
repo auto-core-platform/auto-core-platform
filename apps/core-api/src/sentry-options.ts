@@ -23,38 +23,40 @@ export const SENTRY_DATA_COLLECTION: NonNullable<
   },
 };
 
+function sanitizeSentryMessages(event: Event): void {
+  if (typeof event.message === 'string') {
+    event.message = sanitizePrismaErrorMessage(event.message);
+  }
+  if (typeof event.logentry?.message === 'string') {
+    event.logentry.message = sanitizePrismaErrorMessage(event.logentry.message);
+  }
+  for (const entry of event.exception?.values ?? []) {
+    if (typeof entry.value === 'string') {
+      entry.value = sanitizePrismaErrorMessage(entry.value);
+    }
+  }
+}
+
+function scrubSentryRequest(request: NonNullable<Event['request']>): void {
+  delete request.data;
+  delete request.cookies;
+  delete request.env;
+  if (!request.headers) {
+    return;
+  }
+  request.headers = Object.fromEntries(
+    Object.entries(request.headers).filter(([name]) =>
+      SENTRY_HEADER_ALLOWLIST.includes(name.toLowerCase()),
+    ),
+  );
+}
+
 /** For beforeSend: redacts paths, drops bodies, cookies, client IP and other headers. */
 export function scrubSentryEvent<T extends Event>(event: T): T {
   const scrubbed = redactEventPaths(event);
-  if (typeof scrubbed.message === 'string') {
-    scrubbed.message = sanitizePrismaErrorMessage(scrubbed.message);
-  }
-  if (typeof scrubbed.logentry?.message === 'string') {
-    scrubbed.logentry.message = sanitizePrismaErrorMessage(
-      scrubbed.logentry.message,
-    );
-  }
-  if (scrubbed.exception?.values) {
-    for (const value of scrubbed.exception.values) {
-      if (typeof value.value === 'string') {
-        value.value = sanitizePrismaErrorMessage(value.value);
-      }
-    }
-  }
-  const request = scrubbed.request;
-  if (request) {
-    delete request.data;
-    delete request.cookies;
-    delete request.env;
-    if (request.headers) {
-      const kept: Record<string, string> = {};
-      for (const [name, value] of Object.entries(request.headers)) {
-        if (SENTRY_HEADER_ALLOWLIST.includes(name.toLowerCase())) {
-          kept[name] = value;
-        }
-      }
-      request.headers = kept;
-    }
+  sanitizeSentryMessages(scrubbed);
+  if (scrubbed.request) {
+    scrubSentryRequest(scrubbed.request);
   }
   if (scrubbed.user) {
     delete scrubbed.user.ip_address;

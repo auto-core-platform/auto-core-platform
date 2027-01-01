@@ -18,8 +18,8 @@ import {
 } from './prisma/runtime-database-url-health.js';
 
 async function bootstrap() {
-  const logger = new Logger('PdfWorkerBootstrap');
   assertNoEmulatorHostsInProduction();
+  const logger = new Logger('PdfWorkerBootstrap');
   const modulesLoadedMs = performance.now();
   const env = validateEnv();
   const runtimeDatabaseUrlStatus = inspectRuntimeDatabaseUrls();
