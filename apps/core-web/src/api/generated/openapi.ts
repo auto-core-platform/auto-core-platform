@@ -1418,6 +1418,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/vendor-credit-notes/cost-type-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost type a credit note takes over from its bill (AUT-4885) */
+        get: operations["VendorCreditNoteController_costTypeProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/cost-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the cost type of a credit note that is not exported yet */
+        patch: operations["VendorCreditNoteController_setCostType"];
+        trace?: never;
+    };
     "/api/vendor-credit-notes/{id}/document": {
         parameters: {
             query?: never;
@@ -21098,6 +21132,8 @@ export interface components {
             tax_rate: string;
             /** @enum {string} */
             tax_code: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @description AUT-4885 cost type the next export books it with; null = default account */
+            cost_type: components["schemas"]["PurchaseCostType"] | null;
             purchase_invoice_id: string | null;
             purchase_invoice_number: string | null;
             document_filename: string;
@@ -21126,6 +21162,16 @@ export interface components {
         ExpectedSupplierCreditListDto: {
             data: components["schemas"]["ExpectedSupplierCreditDto"][];
         };
+        VendorCreditCostTypeProposalDto: {
+            /** @description Cost type with the largest amount; null = default account */
+            cost_type: components["schemas"]["PurchaseCostType"] | null;
+            /** @description The bill has more than one cost type at this VAT rate. */
+            several: boolean;
+        };
+        SetVendorCreditCostTypeDto: {
+            /** @description null = default expense account */
+            costType: components["schemas"]["PurchaseCostType"] | null;
+        };
         CreateVendorCreditNoteDto: {
             vendorId: string;
             /** @description Bill the credit note belongs to. */
@@ -21149,6 +21195,8 @@ export interface components {
              * @enum {number}
              */
             exportTaxRate?: 19 | 7;
+            /** @description AUT-4885 cost type that decides the expense account. Empty = default account. Omit to take it from the bill. */
+            costType?: components["schemas"]["PurchaseCostType"] | null;
         };
         OffsetVendorCreditNoteDto: {
             purchaseInvoiceId: string;
@@ -47246,6 +47294,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpectedSupplierCreditListDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_costTypeProposal: {
+        parameters: {
+            query: {
+                exportTaxRate?: 19 | 7;
+                /** @description Bill the credit note belongs to. */
+                purchaseInvoiceId: string;
+                taxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+                taxRate: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditCostTypeProposalDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_setCostType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVendorCreditCostTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
                 };
             };
         };

@@ -556,6 +556,17 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'VendorCreditNoteController.costTypeProposal': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
+  'VendorCreditNoteController.setCostType': op(
+    'purchase.invoice.update',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['business_state'],
+  ),
   'VendorCreditNoteController.create': op(
     'purchase.invoice.create',
     BACK_OFFICE_ACCOUNTING,

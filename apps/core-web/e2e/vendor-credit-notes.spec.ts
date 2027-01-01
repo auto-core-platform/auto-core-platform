@@ -22,6 +22,7 @@ type Payment = Record<string, unknown> & { id: string; amount: string; cancelled
 /** Stateful server stand-in: one posted bill of 100 and the credit notes of its supplier. */
 async function mockServer(page: Page, opts: { duplicate?: boolean; withCredit?: boolean } = {}) {
   const payments: Payment[] = []
+  let costType: string | null = 'PARTS'
   const notes: { id: string; number: string; total: number }[] = opts.withCredit ? [{ id: 'note-1', number: 'GS-2026-7', total: 60 }] : []
   const posts: string[] = []
   const used = () => payments.filter((p) => !p.cancelled_at).reduce((sum, p) => sum + Number(p.amount), 0)
@@ -36,6 +37,7 @@ async function mockServer(page: Page, opts: { duplicate?: boolean; withCredit?: 
       remaining_amount: euro(note.total - used()),
       tax_rate: '20.00',
       tax_code: 'DOMESTIC',
+      cost_type: costType,
       purchase_invoice_id: null,
       purchase_invoice_number: null,
       document_filename: 'gutschrift.pdf',
@@ -55,6 +57,9 @@ async function mockServer(page: Page, opts: { duplicate?: boolean; withCredit?: 
     payments[0].cancelled_by_user = payments[0].recorded_by_user
     return route.fulfill(json(bill()))
   })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes/cost-type-proposal'), (route) =>
+    route.fulfill(json({ cost_type: 'PARTS', several: true })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendor-credit-notes'), (route) => {
     if (route.request().method() === 'GET') {
       const openOnly = new URL(route.request().url()).searchParams.get('openOnly') === 'true'
@@ -67,6 +72,10 @@ async function mockServer(page: Page, opts: { duplicate?: boolean; withCredit?: 
     if (opts.duplicate) return route.fulfill(json({ code: 'VENDOR_CREDIT_NOTE_DUPLICATE_NUMBER', message: 'x' }, 409))
     notes.push({ id: 'note-new', number: 'GS-NEU', total: 60 })
     return route.fulfill(json(views().at(-1), 201))
+  })
+  await page.route(AutoCorePage.apiRouteMatcher(new RegExp('/api/vendor-credit-notes/[^/]+/cost-type')), (route) => {
+    costType = (route.request().postDataJSON() as { costType: string | null }).costType
+    return route.fulfill(json(views()[0]))
   })
   await page.route(AutoCorePage.apiRouteMatcher(new RegExp('/api/vendor-credit-notes/[^/]+/offsets')), (route) => {
     const body = route.request().postDataJSON() as { amount: number }
@@ -230,3 +239,28 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+test.describe('Kostenart einer Lieferantengutschrift (AUT-4885) at 375px', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('changes the cost type of a recorded credit on the supplier page', async ({ page }, testInfo) => {
+    const errors = trackErrors(page)
+    await mockServer(page, { withCredit: true })
+    await new AutoCorePage(page, vendor.name).navigate(`/vendors/${VENDOR_ID}`)
+    const card = page.getByTestId('vendor-credit-notes')
+    const labels = deFinance.purchaseBills.costType
+    await expect(card).toContainText(labels.PARTS)
+
+    await card.getByRole('button', { name: t.costType.change }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel(labels.label).selectOption('FREIGHT')
+    expect(await pageOverflow(page)).toBe(0)
+    expect(await controlsShorterThan44(dialog)).toEqual([])
+    await attach(testInfo, 'vendor-credit-cost-type-de-375', page)
+    await dialog.getByRole('button', { name: t.form.save }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect(card).toContainText(labels.FREIGHT)
+    expect(errors).toEqual([])
+  })
+})

@@ -103,6 +103,7 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
         tax_rate: D('20'),
         vendor: { name: 'Teile' },
         purchase_invoice: null,
+        return_credits: [],
       };
       const tx = {
         vendorCreditNote: {
@@ -144,4 +145,56 @@ describe('VendorCreditNoteService (AUT-2779)', () => {
       }
     },
   );
+
+  /** A recorded credit, held by `run` or by no export run. */
+  function setCostType(run: { id: string } | null) {
+    const row = {
+      id: 'c1',
+      total_amount: D('60'),
+      remaining_amount: D('60'),
+      tax_rate: D('20'),
+      tax_code: 'DOMESTIC',
+      cost_type: 'FREIGHT',
+      cost_type_chosen: true,
+      return_credits: [],
+      vendor: { name: 'Teile' },
+      purchase_invoice: null,
+    };
+    const updateMany = jest.fn();
+    const findRun = jest.fn().mockResolvedValue(run);
+    const service = setup({
+      vendorCreditNote: {
+        findFirst: jest.fn().mockResolvedValue(row),
+        findFirstOrThrow: jest.fn().mockResolvedValue(row),
+        updateMany,
+      },
+      accountingExport: { findFirst: findRun },
+    });
+    return { call: service.setCostType('c1', 'FREIGHT'), updateMany, findRun };
+  }
+
+  it('changes the cost type while only withdrawn runs hold the credit (AUT-4885)', async () => {
+    const { call, updateMany, findRun } = setCostType(null);
+
+    await expect(call).resolves.toMatchObject({ cost_type: 'FREIGHT' });
+    expect(updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { cost_type: 'FREIGHT', cost_type_chosen: true },
+      }),
+    );
+    expect(findRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ withdrawn_at: null }),
+      }),
+    );
+  });
+
+  it('keeps the cost type of an exported credit (AUT-4885)', async () => {
+    const { call, updateMany } = setCostType({ id: 'run-1' });
+
+    await expect(call).rejects.toMatchObject({
+      response: { code: 'VENDOR_CREDIT_NOTE_EXPORTED' },
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
 });

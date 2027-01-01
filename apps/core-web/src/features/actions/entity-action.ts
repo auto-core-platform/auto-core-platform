@@ -493,6 +493,7 @@ export const ENTITY_ACTION_IDS = {
   vehiclePayableOpenBill: 'vehiclePayable.openBill',
   vendorCreditNoteRecord: 'vendorCreditNote.record',
   vendorCreditNoteOffset: 'vendorCreditNote.offset',
+  vendorCreditNoteCostType: 'vendorCreditNote.costType',
   purchaseInvoiceCancel: 'purchaseInvoice.cancel',
   purchaseInvoiceUploadDocument: 'purchaseInvoice.uploadDocument',
   purchaseInvoicePostDraft: 'purchaseInvoice.postDraft',

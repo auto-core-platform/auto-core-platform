@@ -15,6 +15,7 @@ function saveDated(creditDate: string, postingDate?: string) {
     tax_rate: D('20'),
     vendor: { name: 'Teile' },
     purchase_invoice: null,
+    return_credits: [],
   });
   const tx = {
     $queryRaw: jest.fn(),

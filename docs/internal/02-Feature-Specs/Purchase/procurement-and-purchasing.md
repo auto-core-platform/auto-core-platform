@@ -65,6 +65,19 @@ tags:
 
 *Invariant:* When moving from `DRAFT` to `POSTED`, the **posting date** is checked against the lock date (the latest one of the bill's legal entities).
 
+### Cost type of supplier credits (AUT-4885)
+
+A supplier credit has a cost type like a bill line (`VendorCreditNote.cost_type`); it decides the expense account in the DATEV and RZL export. `creditCostType` (`purchase/vendor-credit-cost-type.ts`) is the only place that reads it. First match wins:
+
+1. The user's pick (`cost_type_chosen`), also "no cost type".
+2. Linked to a supplier return: parts.
+3. Linked to a bill: the bill's cost type at the tax code and VAT rate of the credit, stored when the credit is recorded. Several: the one with the largest amount is proposed. Order lines are parts, rounding lines do not count, a car has no cost type. While a car price on the bill is complained, "no cost type" is proposed, so the credit ends where the disputed difference is.
+4. Otherwise the default expense account.
+
+Credits recorded before AUT-4885 follow their bill only when its lines at that rate have exactly one account; else the default account. A derived cost type is not part of the export hash, so exported credits do not look changed.
+
+`PATCH /vendor-credit-notes/:id/cost-type` changes it until an export run holds the credit (`VENDOR_CREDIT_NOTE_EXPORTED`); a withdrawn run does not count.
+
 ### Posting date of bills and supplier credits (AUT-4613)
 
 `posting_date` (day) exists on `PurchaseInvoice` and `VendorCreditNote`. Rows without it (older records) are read as dated on the bill or credit date.

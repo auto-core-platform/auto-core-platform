@@ -128,6 +128,13 @@
       "serverConfirmedReason": "A credit note is a booked supplier document with an uploaded file; number, rate and bill reference are checked by the server."
     },
     {
+      "operationId": "vendorCreditNote.costType",
+      "owningHook": "useSetVendorCreditCostType",
+      "sourceFile": "api/vendor-credit-notes.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server refuses the change once the credit note is part of an accounting export."
+    },
+    {
       "operationId": "vendorCreditNote.offset",
       "owningHook": "useOffsetVendorCreditNote",
       "sourceFile": "api/vendor-credit-notes.ts",

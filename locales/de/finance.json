@@ -3167,6 +3167,13 @@
       "saveFailed": "Verrechnung fehlgeschlagen.",
       "max": "Betrag von 0,01 bis {{amount}} eingeben."
     },
+    "costType": {
+      "change": "Kostenart ändern",
+      "saved": "Kostenart gespeichert",
+      "saveFailed": "Kostenart nicht gespeichert",
+      "several": "Mehrere Kostenarten in der Rechnung. Vorschlag prüfen.",
+      "proposalFailed": "Vorschlag nicht geladen. Ohne Auswahl gilt die Kostenart der Rechnung."
+    },
     "expectedTitle": "Erwartete Gutschriften"
   },
   "revenue": {

@@ -3167,6 +3167,13 @@
       "saveFailed": "The offset failed.",
       "max": "Enter an amount from 0.01 to {{amount}}."
     },
+    "costType": {
+      "change": "Change cost type",
+      "saved": "Cost type saved",
+      "saveFailed": "Cost type not saved",
+      "several": "The bill has several cost types. Check the proposal.",
+      "proposalFailed": "Proposal not loaded. Without a choice, the cost type of the bill applies."
+    },
     "expectedTitle": "Expected credits"
   },
   "revenue": {
