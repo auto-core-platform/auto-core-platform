@@ -685,6 +685,7 @@ export function toSalesOrderPayload(data: SalesOrderForm) {
     customer_id: data.customer_id,
     vehicle_id: data.vehicle_id || null,
     notes: data.notes,
+    ...(data.payer_order_number === undefined ? {} : { payerOrderNumber: data.payer_order_number.trim() || null }),
     ...(data.quote_valid_until ? { quote_valid_until: data.quote_valid_until } : {}),
     items: data.items.map(({ order_item_id, line_discount_type, line_discount_value, ...item }) => ({
       ...item,
@@ -732,6 +733,7 @@ export default function SalesOrderCreate() {
       customer_id: '',
       vehicle_id: '',
       notes: initialNotes(t, searchParams),
+      payer_order_number: '',
       items: [],
       quote_valid_until: initialQuoteValidUntil(searchParams),
     },
@@ -799,6 +801,18 @@ export default function SalesOrderCreate() {
                 onCustomerSelected={(customer) => startPartSearch(customer, isAskingDiscounts, partSearch.current)}
               />
               <SalesQuoteValidityField form={form} quote={quote} />
+              <FormField
+                control={form.control}
+                name="payer_order_number"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>{t('orders.customerNumber.label')}</FormLabel>
+                    <FormControl>
+                      <Input {...field} maxLength={100} className="max-sm:min-h-11" />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
               <div>
                 <FormField
                   control={form.control}

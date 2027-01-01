@@ -1,7 +1,10 @@
 import { INVOICE_ITEM_LINE_ORDER } from './document-line-order.js';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { InvoiceStatus } from '@prisma/client';
-import { reconcileDraftInvoiceItems } from './invoice-draft-reconciliation.helpers.js';
+import {
+  DRAFT_SALES_ORDER_SELECT,
+  reconcileDraftInvoiceItems,
+} from './invoice-draft-reconciliation.helpers.js';
 
 describe('invoice-draft-reconciliation.helpers', () => {
   const tx = {
@@ -147,6 +150,8 @@ describe('invoice-draft-reconciliation.helpers', () => {
           items: {
             orderBy: INVOICE_ITEM_LINE_ORDER,
           },
+          // AUT-4910: the save answer keeps the order number of the draft page.
+          sales_order: { select: DRAFT_SALES_ORDER_SELECT },
         },
       }),
     );

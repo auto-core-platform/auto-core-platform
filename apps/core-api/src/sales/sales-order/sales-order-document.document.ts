@@ -49,6 +49,8 @@ export interface SalesOrderDocumentLine extends DeliveryNoteLine {
 export interface SalesOrderDocumentData {
   kind: SalesOrderDocumentKind;
   orderNumber: string;
+  /** AUT-4910: the customer's order number; not on the pick list. */
+  customerOrderNumber?: string | null;
   orderedAt: Date;
   printedAt: Date;
   /** Contract number the scanner reads; only the pick list prints it. */
@@ -134,6 +136,14 @@ function headerBlocks(context: Context): TypstBlock[] {
   const fields = [
     ...deliveryFields(context),
     { label: t('salesOrder.number'), value: data.orderNumber },
+    ...(data.customerOrderNumber && data.kind !== 'pick-list'
+      ? [
+          {
+            label: t('salesOrder.customerOrderNumber'),
+            value: data.customerOrderNumber,
+          },
+        ]
+      : []),
     { label: t('salesOrder.orderedAt'), value: format.date(data.orderedAt) },
     { label: t('salesOrder.printedAt'), value: format.date(data.printedAt) },
     ...(data.vehicle

@@ -6,6 +6,7 @@ import {
   Prisma,
   TenantMemberRole,
 } from '@prisma/client';
+import { orderPayerOf } from './payer/order-payer.js';
 
 /** AUT-4588: order number and approval of the payer (leasing or fleet company) on an invoice. */
 export const PAYER_REFERENCE_MISSING_CODE = 'WORKSHOP_PAYER_REFERENCE_MISSING';
@@ -146,4 +147,100 @@ export async function assertPayerReferencesPresent(
       after: { reason, ...missing },
     },
   });
+}
+
+export const SALES_ORDER_NUMBER_MISSING_CODE = 'SALES_ORDER_NUMBER_MISSING';
+export const SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE =
+  'sales-order-number-override';
+
+/**
+ * AUT-4910: a sales order's number was given by its invoice recipient (bill_to, else the customer). An invoice to
+ * somebody else neither prints nor accepts it, and the order keeps it.
+ */
+export function salesOrderNumberFor(
+  order: {
+    payer_order_number?: string | null;
+    customer_id: string;
+    bill_to_customer_id?: string | null;
+  },
+  recipientId: string,
+): string | null {
+  return orderPayerOf(order).customerId === recipientId
+    ? (order.payer_order_number ?? null)
+    : null;
+}
+
+/** The sales orders of an invoice that lack the number its recipient asks for (AUT-4910). */
+export function salesOrdersMissingNumber<
+  Order extends { payer_order_number?: string | null },
+>(
+  recipient: { requires_order_number?: boolean } | null | undefined,
+  orders: readonly Order[],
+): Order[] {
+  if (!recipient?.requires_order_number) return [];
+  return orders.filter((order) => !order.payer_order_number);
+}
+
+/**
+ * AUT-4910: the workshop rule for sales invoices. The mark of the invoice recipient decides. Owner and admin can go
+ * on with a reason, which is kept in the audit trail of every order without a number.
+ */
+export async function assertSalesOrderNumbersPresent(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    recipient: { requires_order_number?: boolean } | null | undefined;
+    orders: readonly { id: string; payer_order_number?: string | null }[];
+    overrideReason?: string | null;
+    userId?: string | null;
+    role?: string | null;
+  },
+): Promise<void> {
+  const missing = salesOrdersMissingNumber(params.recipient, params.orders);
+  if (missing.length === 0) return;
+  const reason = params.overrideReason?.trim();
+  if (!reason) {
+    throw new ConflictException({
+      code: SALES_ORDER_NUMBER_MISSING_CODE,
+      message:
+        'The invoice recipient requires an order number that is not on the order.',
+      missingOrderNumber: true,
+    });
+  }
+  if (!params.role || !OVERRIDE_ROLES.has(params.role)) {
+    throw new ForbiddenException({
+      code: 'SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN',
+      message: 'Only owner or admin can issue without the order number.',
+    });
+  }
+  await tx.auditLog.createMany({
+    data: [...new Set(missing.map((order) => order.id))].map((id) => ({
+      tenant_id: params.tenantId,
+      entity_type: 'SalesOrder',
+      entity_id: id,
+      action: AuditLogAction.UPDATE,
+      actor_user_id: params.userId ?? null,
+      actor_role: params.role,
+      actor_type: AuditActorType.USER,
+      source: SALES_ORDER_NUMBER_OVERRIDE_AUDIT_SOURCE,
+      after: { reason, missingOrderNumber: true },
+    })),
+  });
+}
+
+/** The draft's view of its sales order: the number only when the invoice goes to the order's recipient. */
+export function draftSalesOrderRef<
+  Order extends {
+    payer_order_number?: string | null;
+    customer_id: string;
+    bill_to_customer_id?: string | null;
+  },
+>(order: Order | null | undefined, recipientId: string) {
+  if (!order) return order;
+  const applies = orderPayerOf(order).customerId === recipientId;
+  return {
+    ...order,
+    payer_order_number: salesOrderNumberFor(order, recipientId),
+    order_number_applies: applies,
+  };
 }

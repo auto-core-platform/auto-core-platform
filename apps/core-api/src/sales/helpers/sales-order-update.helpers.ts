@@ -715,7 +715,8 @@ export async function lockSalesOrderForUpdate(
       customer_id: true,
       vehicle_id: true,
       bill_to_customer_id: true,
-      invoice: { select: { id: true } },
+      payer_order_number: true,
+      invoice: { select: { id: true, status: true } },
     },
   });
   if (!order) throw new NotFoundException('Sales order not found');

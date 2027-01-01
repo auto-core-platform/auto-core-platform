@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 import { CustomerBlockOverrideDto } from '../../common/dto/customer-block-override.dto.js';
 
 export class FinalizeInvoiceDto extends CustomerBlockOverrideDto {
@@ -18,4 +18,14 @@ export class FinalizeInvoiceDto extends CustomerBlockOverrideDto {
   @IsOptional()
   @IsBoolean()
   confirmUnusualDates?: boolean;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      "AUT-4910: owner and admin issue without the customer's order number, with this reason.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  payerReferenceOverrideReason?: string;
 }

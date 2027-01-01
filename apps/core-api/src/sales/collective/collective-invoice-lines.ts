@@ -88,6 +88,9 @@ function toDelivery(
     date: delivery.delivery_date.toISOString().slice(0, 10),
     salesOrderId: delivery.sales_order_id,
     orderNumber: delivery.sales_order.order_number,
+    ...(delivery.sales_order.payer_order_number
+      ? { customerOrderNumber: delivery.sales_order.payer_order_number }
+      : {}),
     orderingCustomer:
       customer.id === recipientId
         ? null

@@ -17,9 +17,10 @@ import {
   type InvoiceSnapshotV2Margin,
   type InvoiceSnapshotV2TaxBucket,
 } from '../invoices/invoice-snapshot-v2.js';
-import type {
-  InvoiceSnapshotV3Delivery,
-  IssuedInvoiceSnapshot,
+import {
+  isInvoiceSnapshotV3,
+  type InvoiceSnapshotV3Delivery,
+  type IssuedInvoiceSnapshot,
 } from '../invoices/invoice-snapshot-v3.js';
 import {
   pickDocumentReferences,
@@ -406,6 +407,33 @@ function creditedCoreValue(
   };
 }
 
+/**
+ * AUT-4910: a collective invoice holds the customer's order numbers per delivery note, so a credit note on it names
+ * those of the delivery notes it credits.
+ */
+function creditedOrderNumbers(
+  original: IssuedInvoiceSnapshot,
+  lines: readonly CreditNoteLineSnapshot[],
+): { customer_order_number?: string } {
+  if (!isInvoiceSnapshotV3(original)) return {};
+  const credited = new Set(lines.map((line) => line.original_item_id));
+  const deliveryIds = new Set(
+    original.items
+      .filter((item) => credited.has(item.id))
+      .map((item) => item.delivery_id),
+  );
+  const numbers = new Set(
+    original.deliveries.flatMap((delivery) =>
+      deliveryIds.has(delivery.id) && delivery.customer_order_number
+        ? [delivery.customer_order_number]
+        : [],
+    ),
+  );
+  return numbers.size > 0
+    ? { customer_order_number: [...numbers].join(', ') }
+    : {};
+}
+
 export function buildCreditNoteSnapshot(input: {
   originalSnapshot: IssuedInvoiceSnapshot;
   originalInvoiceId: string;
@@ -452,6 +480,7 @@ export function buildCreditNoteSnapshot(input: {
     customer: input.originalSnapshot.customer,
     vehicle: input.originalSnapshot.vehicle,
     ...pickDocumentReferences(input.originalSnapshot),
+    ...creditedOrderNumbers(input.originalSnapshot, input.lineSnapshots),
     date: calendarDateInTimeZone(input.creditDate, timeZone),
     due_date: calendarDateInTimeZone(input.creditDate, timeZone),
     supply_date_from: input.originalSnapshot.supply_date_from,

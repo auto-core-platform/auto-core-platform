@@ -62,6 +62,10 @@ import {
   lockSalesOrderForUpdate,
   writeSalesOrderTotalFromLines,
 } from '../helpers/sales-order-update.helpers.js';
+import {
+  assertSalesOrderNumberEditable,
+  nextSalesOrderNumber,
+} from '../helpers/sales-order-customer-number.helpers.js';
 import { repriceLines } from '../../parts-pricing/reprice-lines.js';
 import {
   flagBelowCost,
@@ -319,6 +323,7 @@ export class SalesOrderService {
           bill_to_customer_id: billToCustomerId,
           vehicle_id: createDto.vehicle_id,
           notes: createDto.notes,
+          payer_order_number: createDto.payerOrderNumber?.trim() || null,
           ...quote,
           total_amount: totalAmount,
           show_parts_discount: printDiscount,
@@ -637,21 +642,30 @@ export class SalesOrderService {
       updateDto,
     );
 
+    const recipientBefore = orderPayerOf(order).customerId;
+    const recipientAfter = orderPayerOf({
+      customer_id: updateDto.customer_id ?? order.customer_id,
+      bill_to_customer_id:
+        nextPayer === undefined ? order.bill_to_customer_id : nextPayer,
+    }).customerId;
+    const orderNumber = nextSalesOrderNumber(
+      updateDto.payerOrderNumber,
+      recipientBefore !== recipientAfter,
+    );
+    assertSalesOrderNumberEditable(order, orderNumber);
+
     const fieldData: Prisma.SalesOrderUncheckedUpdateManyInput = {
       bill_to_customer_id: nextPayer,
       customer_id: updateDto.customer_id,
       vehicle_id: vehicleAfterUpdate(order.customer_id, updateDto),
       notes: updateDto.notes,
+      payer_order_number: orderNumber,
       quote_valid_until: changedQuoteValidity(order, updateDto),
     };
     fieldData.show_parts_discount = await this.newRecipientSwitch(
       tenantId,
-      orderPayerOf(order).customerId,
-      orderPayerOf({
-        customer_id: updateDto.customer_id ?? order.customer_id,
-        bill_to_customer_id:
-          nextPayer === undefined ? order.bill_to_customer_id : nextPayer,
-      }).customerId,
+      recipientBefore,
+      recipientAfter,
     );
 
     if (isRetargeting) {
@@ -701,6 +715,7 @@ export class SalesOrderService {
       });
       assertDeliveredOrderUnchanged(current, updateDto);
       assertSalesOrderContentEditable(current, updateDto);
+      assertSalesOrderNumberEditable(current, orderNumber);
       // AUT-3363: freed before the lines change (a removed line must hold nothing), taken again below.
       const resyncStock = statusChanging || replacement !== undefined;
       if (resyncStock || isRetargeting) {

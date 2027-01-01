@@ -13,6 +13,7 @@ import {
   type useUpdateInvoice,
 } from "@/api/sales"
 import { translateSalesApiError } from "@/features/sales/sales-api-error-i18n"
+import { useOrderNumberIssue } from "@/pages/sales-orders/customer-order-number"
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import { normalizeApiError } from "@/api/api-error"
 import { formatTaxRatePercent } from "@/lib/format"
@@ -35,6 +36,8 @@ interface UseInvoiceFinalizeOptions {
   updateInvoiceMutation: UpdateInvoiceMutation
   /** AUT-3328: the dialog names unusual dates, so confirming it confirms them. */
   confirmUnusualDates?: boolean
+  /** AUT-4910: the recipient asks for an order number and the order has none. */
+  orderNumberMissing?: boolean
 }
 
 /** AUT-2376: names the invoice line that lacks an accounting mapping for its tax rate. */
@@ -52,10 +55,12 @@ function finalizeInput(
   overrideReason: string | null,
   dropUnbilledQuantity: boolean,
   confirmUnusualDates: boolean,
+  payerReferenceOverrideReason: string | undefined,
 ): FinalizeInvoiceInput {
-  if (overrideReason === null && !dropUnbilledQuantity && !confirmUnusualDates) return invoiceId
+  if (overrideReason === null && !dropUnbilledQuantity && !confirmUnusualDates && !payerReferenceOverrideReason) return invoiceId
   return {
     invoiceId,
+    ...(payerReferenceOverrideReason ? { payerReferenceOverrideReason } : {}),
     ...(overrideReason === null ? {} : { overrideCustomerBlock: true, blockOverrideReason: overrideReason }),
     ...(dropUnbilledQuantity ? { dropUnbilledQuantity } : {}),
     ...(confirmUnusualDates ? { confirmUnusualDates } : {}),
@@ -70,7 +75,9 @@ export function useInvoiceFinalize({
   buildPayload,
   updateInvoiceMutation,
   confirmUnusualDates = false,
+  orderNumberMissing = false,
 }: UseInvoiceFinalizeOptions) {
+  const orderNumber = useOrderNumberIssue(orderNumberMissing)
   const { t, i18n } = useTranslation("sales")
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -98,6 +105,7 @@ export function useInvoiceFinalize({
     setUnbilledLines(null)
     setOverrideEnabled(false)
     setOverrideReason("")
+    orderNumber.reset()
     setFinalizeOpen(true)
   }
 
@@ -108,6 +116,7 @@ export function useInvoiceFinalize({
       setUnbilledLines(null)
       setOverrideEnabled(false)
       setOverrideReason("")
+      orderNumber.reset()
     }
     setFinalizeOpen(open)
   }
@@ -166,7 +175,7 @@ export function useInvoiceFinalize({
       })
 
       const finalized = await finalizeInvoiceMutation.mutateAsync(
-        finalizeInput(invoiceId, overrideEnabled ? overrideReason.trim() : null, unbilledLines !== null, confirmUnusualDates),
+        finalizeInput(invoiceId, overrideEnabled ? overrideReason.trim() : null, unbilledLines !== null, confirmUnusualDates, orderNumber.override),
       )
       assertFinalizedInvoice(finalized)
 
@@ -194,6 +203,7 @@ export function useInvoiceFinalize({
     setOverrideEnabled,
     overrideReason,
     setOverrideReason,
+    orderNumber,
     isFinalizing,
     isFinalizeBusy: isFinalizing || finalizeInvoiceMutation.isPending,
     openDialog,

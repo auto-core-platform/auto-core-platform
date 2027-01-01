@@ -90,6 +90,10 @@ export function salesOrderSearchConditions(
   const compact = compactOrderNumber(search);
   return [
     { order_number: containsText(search) },
+    // AUT-4910: the customer's own order number; blank input would match every order with one.
+    ...(search.trim()
+      ? [{ payer_order_number: containsText(search.trim()) }]
+      : []),
     { customer: { last_name: containsText(search) } },
     { customer: { company_name: containsText(search) } },
     ...referenceMatches(tenantId, search.trim()),

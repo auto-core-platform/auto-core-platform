@@ -101,13 +101,16 @@ describe('CollectiveInvoiceRecipientService (AUT-4541)', () => {
       [
         {
           where: { ...orders, customer_id: 'customer-2' },
-          data: { bill_to_customer_id: null },
+          data: { bill_to_customer_id: null, payer_order_number: null },
         },
       ],
       [
         {
           where: { ...orders, customer_id: { not: 'customer-2' } },
-          data: { bill_to_customer_id: 'customer-2' },
+          data: {
+            bill_to_customer_id: 'customer-2',
+            payer_order_number: null,
+          },
         },
       ],
     ]);
@@ -125,6 +128,16 @@ describe('CollectiveInvoiceRecipientService (AUT-4541)', () => {
       }),
       tx,
     );
+  });
+
+  it("AUT-4910: clears the customer's order number on every order whose recipient changes", async () => {
+    const { tx, service } = setup();
+    await service.change(dto);
+
+    expect(tx.salesOrder.updateMany).toHaveBeenCalledTimes(2);
+    for (const [args] of tx.salesOrder.updateMany.mock.calls) {
+      expect(args).toMatchObject({ data: { payer_order_number: null } });
+    }
   });
 
   it('changes nothing when the recipient is already set', async () => {

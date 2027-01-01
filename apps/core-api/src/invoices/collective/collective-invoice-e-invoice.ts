@@ -3,6 +3,7 @@ import { eInvoiceFactsIncomplete } from '../../e-invoice/e-invoice-errors.js';
 import {
   type EInvoiceFactSource,
   frozenUnitsOf,
+  sharedOrderNumberOf,
   toEInvoiceFacts,
 } from '../../e-invoice/e-invoice-facts.js';
 import type { EInvoiceSeller } from '../../e-invoice/e-invoice-issuance.gate.js';
@@ -27,6 +28,7 @@ export const collectiveFactSource = (
   global_discount_value: null,
   items: [],
   frozenUnits: frozenUnitsOf(snapshot),
+  frozenOrderReference: sharedOrderNumberOf(snapshot),
 });
 
 /** Names the first line that cannot be written; nobody finds it among 1,000. */
@@ -64,7 +66,7 @@ export function assertCollectiveMapping(
     seller,
     recipient: seller.eInvoiceRecipients[0] ?? null,
     override: null,
-    purchaseOrderReference: null,
+    purchaseOrderReference: source.frozenOrderReference ?? null,
     lineUnits: { ...source.frozenUnits },
   });
   buildEInvoiceCandidate(

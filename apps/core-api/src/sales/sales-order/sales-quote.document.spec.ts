@@ -54,6 +54,25 @@ describe('sales quote document (AUT-3370)', () => {
     expect(printed).toContain('€ 216,00');
   });
 
+  it.each([
+    ['de', 'Ihre Bestellnummer'],
+    ['en', 'Your order number'],
+  ] as const)(
+    "WHEN the quote has the customer's order number THEN it is on it in %s (AUT-4910)",
+    (language, label) => {
+      const printed = (data: SalesQuoteDocumentData) =>
+        JSON.stringify(
+          buildSalesQuoteDocument('tenant-1', data, language).snapshot.blocks,
+        );
+
+      const withNumber = printed(quote({ payer_order_number: 'PO-4910' }));
+
+      expect(withNumber).toContain(label);
+      expect(withNumber).toContain('PO-4910');
+      expect(printed(quote())).not.toContain(label);
+    },
+  );
+
   it('WHEN the customer sees no discount THEN the net unit price is printed', () => {
     const printed = text(quote({ show_parts_discount: false }));
     expect(printed).not.toContain('Rabatt');

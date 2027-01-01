@@ -139,7 +139,8 @@
         "periodLocked": "The period is locked for bookings",
         "other": "Solve the problem shown first",
         "blockedOwnerOnly": "Customer blocked: only the owner can issue",
-        "resendFirst": "Send the unanswered invoice again first"
+        "resendFirst": "Send the unanswered invoice again first",
+        "orderNumberMissing": "Order number missing: only owner or admin can issue"
       },
       "oldMonth": {
         "text": "Older month: the VAT may belong to the month of delivery.",
@@ -185,7 +186,8 @@
         "leaveStay": "Stay here",
         "page": "Page {{page}} of {{pages}}",
         "empty": "No delivery is open in this month.",
-        "loadFailed": "Collective invoices could not be loaded"
+        "loadFailed": "Collective invoices could not be loaded",
+        "orderNumberMissing": "Customer's order number missing: issue on its own"
       }
     },
     "detail": {
@@ -829,6 +831,16 @@
       "cashReceiptInfoAria": "About the cash receipt",
       "companyInvoice": "Invoice with company data",
       "failed": "Walk-in sale not available"
+    },
+    "customerNumber": {
+      "label": "Customer's order number",
+      "empty": "Add number",
+      "missing": "Customer's order number is missing",
+      "saveRecipientFirst": "Editable once the new recipient is saved.",
+      "addLineFirst": "Editable once a line has been added.",
+      "otherRecipient": "Recipient differs from the order: change it there",
+      "reasonNeeded": "Number missing: enter a reason",
+      "short": "Customer order no. {{number}}"
     }
   },
   "invoiceEditor": {

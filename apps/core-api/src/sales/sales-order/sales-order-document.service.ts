@@ -56,6 +56,7 @@ import Decimal = Prisma.Decimal;
 const ORDER_SELECT = {
   id: true,
   order_number: true,
+  payer_order_number: true,
   status: true,
   site_id: true,
   createdAt: true,
@@ -295,6 +296,7 @@ export class SalesOrderDocumentService {
       {
         kind,
         orderNumber: order.order_number,
+        customerOrderNumber: order.payer_order_number,
         orderedAt: order.createdAt,
         printedAt: new Date(),
         scannerNumber: salesOrderBarcode(order.order_number).scanner_number,

@@ -40,6 +40,7 @@ import {
   type CollectiveScope,
 } from './collective-invoice-source.js';
 import type { IssueCollectiveInvoiceDto } from './dto/issue-collective-invoice.dto.js';
+import { assertSalesOrderNumbersPresent } from '../../invoices/invoice-payer-reference.helpers.js';
 
 const INSERT_CHUNK = 1000;
 
@@ -291,6 +292,17 @@ export async function issueCollectiveInvoice(
     authUser,
     audit,
     target: { type: 'Invoice', id: invoiceId },
+  });
+  await assertSalesOrderNumbersPresent(tx, {
+    tenantId: scope.tenantId,
+    recipient: source.recipient,
+    orders: part.deliveries.map((delivery) => ({
+      id: delivery.sales_order_id,
+      payer_order_number: delivery.sales_order.payer_order_number,
+    })),
+    overrideReason: dto.payerReferenceOverrideReason,
+    userId: authUser.userId,
+    role: authUser.role,
   });
   const input = toCollectiveInput(source, part, { id: invoiceId, issueDate });
   const prepared = await prepareCollectiveInvoice(tx, input);

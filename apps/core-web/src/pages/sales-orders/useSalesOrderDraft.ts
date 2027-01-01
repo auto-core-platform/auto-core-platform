@@ -154,8 +154,8 @@ async function saveLiveDraft(
 }
 
 /** The serialized form content the autosave is keyed on. */
-function contentKeyOf({ customer_id, vehicle_id, notes, items, quote_valid_until }: SalesOrderForm): string {
-  return JSON.stringify({ customer_id, vehicle_id, notes, items, quote_valid_until })
+function contentKeyOf({ customer_id, vehicle_id, notes, payer_order_number, items, quote_valid_until }: SalesOrderForm): string {
+  return JSON.stringify({ customer_id, vehicle_id, notes, payer_order_number, items, quote_valid_until })
 }
 
 /** Where the autosave counts changes from: the content at mount, or the last content taken from the server. */
@@ -230,7 +230,8 @@ export function useSalesOrderDraft(
   const mutationsRef = useLatestMutations()
   const [savedLines, setSavedLines] = useState<CheckedLine[]>([])
 
-  const { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil } = form.watch()
+  const values = form.watch()
+  const { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil } = values
   const baselineRef = useRef<AutoSaveBaseline | null>(null)
 
   // Saves run one after the other on the live form and are never aborted: leaving the page cannot cancel a
@@ -257,7 +258,7 @@ export function useSalesOrderDraft(
     saveOnLeave: false,
   })
 
-  const contentKey = contentKeyOf({ customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil })
+  const contentKey = contentKeyOf(values)
   useAutoSaveOnChange(form, triggerAutoSave, markInvalid, contentKey, baselineRef)
 
   // An invalid entry can leave the payload unchanged (an unreadable discount is left out): it is unsaved too.
@@ -268,7 +269,7 @@ export function useSalesOrderDraft(
   const finish = () =>
     finishDraft(
       { markInvalid, triggerAutoSave, hasUnsavedEntries, navigate, orderIdRef },
-      { customer_id: customerId, vehicle_id: vehicleId, notes, items, quote_valid_until: validUntil },
+      { customer_id: customerId, vehicle_id: vehicleId, notes, payer_order_number: values.payer_order_number, items, quote_valid_until: validUntil },
     )
 
   const flush = () => flushDraft(form, { markInvalid, triggerAutoSave, hasUnsavedEntries })

@@ -17,20 +17,26 @@ const PROBLEM_REASON = {
 } as const
 
 type ProblemReason = (typeof PROBLEM_REASON)[keyof typeof PROBLEM_REASON]
-export type IssueReason = ProblemReason | 'other' | 'blockedOwnerOnly' | 'resendFirst'
+export type IssueReason = ProblemReason | 'other' | 'blockedOwnerOnly' | 'orderNumberMissing' | 'resendFirst'
 
 const isKnownProblem = (code: string): code is keyof typeof PROBLEM_REASON => code in PROBLEM_REASON
 
-/** Why a part cannot be issued now, or null. An owner overrides a customer block in the dialog. */
+type IssuablePart = Pick<CollectivePreviewPart, 'problems' | 'blocked_customers' | 'missing_order_number'>
+
+/**
+ * Why a part cannot be issued now, or null. An owner overrides a customer block in the dialog, owner or admin a missing
+ * order number.
+ */
 export function issueReasonOf(
-  { problems: [problem], blocked_customers: blocked }: Pick<CollectivePreviewPart, 'problems' | 'blocked_customers'>,
-  { isOwner, isUnclear }: { isOwner: boolean; isUnclear: boolean },
+  { problems: [problem], blocked_customers: blocked, missing_order_number: noNumber }: IssuablePart,
+  { isOwner, isUnclear, canOverrideNumber }: { isOwner: boolean; isUnclear: boolean; canOverrideNumber: boolean },
 ): IssueReason | null {
   if (isUnclear) return 'resendFirst'
   if (problem) return isKnownProblem(problem.code) ? PROBLEM_REASON[problem.code] : 'other'
-  return blocked.length > 0 && !isOwner ? 'blockedOwnerOnly' : null
+  if (blocked.length > 0 && !isOwner) return 'blockedOwnerOnly'
+  return noNumber && !canOverrideNumber ? 'orderNumberMissing' : null
 }
 
-/** Whether a row can be issued together with others. A blocked customer never: the owner gives the reason on its own page. */
-export const isTickable = (row: Pick<CollectivePreviewPart, 'problems' | 'blocked_customers'>) =>
-  issueReasonOf(row, { isOwner: false, isUnclear: false }) === null
+/** Whether a row can be issued together with others. Never where a reason is needed: that is given on its own page. */
+export const isTickable = (row: IssuablePart) =>
+  issueReasonOf(row, { isOwner: false, isUnclear: false, canOverrideNumber: false }) === null

@@ -234,6 +234,9 @@ function snapshotDelivery(
     date: delivery.date,
     sales_order_id: delivery.salesOrderId,
     order_number: delivery.orderNumber,
+    ...(delivery.customerOrderNumber
+      ? { customer_order_number: delivery.customerOrderNumber }
+      : {}),
     ...(delivery.orderingCustomer
       ? { ordering_customer: delivery.orderingCustomer }
       : {}),
