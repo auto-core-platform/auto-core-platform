@@ -45,13 +45,14 @@ export function ClaimBillingWarning({ order }: { order: WorkshopOrder }) {
   }
   if (!claims.data?.data || !settings.data) return null
 
-  const issues = findClaimBillingIssues({
+  const billing = {
     tasks: order.tasks ?? [],
     claims: claims.data.data,
     splitEnabled: settings.data.split_invoicing_enabled === true,
     order,
-  })
-  const partialClaims = findPartialClaims(claims.data.data, order)
+  }
+  const issues = findClaimBillingIssues(billing)
+  const partialClaims = findPartialClaims(billing)
   if (issues.length === 0 && partialClaims.length === 0) return null
 
   const reviewLink = (claimId: string) => (

@@ -107,4 +107,15 @@ describe("ClaimBillingWarning (AUT-4204)", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("drops the difference once this round's invoice is issued (AUT-4229)", async () => {
+    mockApi([partly]);
+    const { container } = renderWarning({
+      invoices: [{ status: "ISSUED", cost_bearer: "CUSTOMER" }] as WorkshopOrder["invoices"],
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(container).toBeEmptyDOMElement();
+  });
 });

@@ -267,7 +267,12 @@ describe('partial approval (AUT-4229)', () => {
 
   it('lists a partial claim until every claimed line is billed', () => {
     const claims = [partly({ lineIds })]
-    expect(findPartialClaims(claims, { billedLineItemIds: ['pump'] })).toEqual(claims)
-    expect(findPartialClaims(claims, { billedLineItemIds: lineIds })).toEqual([])
+    const partial = (order: Parameters<typeof findPartialClaims>[0]['order']) =>
+      findPartialClaims({ tasks: twoLines('WARRANTY', 'CUSTOMER'), claims, splitEnabled: true, order })
+    const issued = (cost_bearer: 'WARRANTY' | 'CUSTOMER') => ({ status: 'ISSUED' as const, cost_bearer })
+    expect(partial({ billedLineItemIds: ['pump'] })).toEqual(claims)
+    expect(partial({ billedLineItemIds: lineIds })).toEqual([])
+    expect(partial({ invoices: [issued('WARRANTY')] })).toEqual(claims)
+    expect(partial({ invoices: [issued('WARRANTY'), issued('CUSTOMER')] })).toEqual([])
   })
 })

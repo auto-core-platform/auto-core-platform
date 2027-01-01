@@ -49,6 +49,7 @@ describe('toMcpWarrantyClaimListRow', () => {
       causingPartLineItemId: null,
       mainLabourLineItemId: null,
       approvedAmountNet: null,
+      differenceBearer: null,
       externalReference: null,
       decisionDate: null,
       decisionNote: 'secret note',

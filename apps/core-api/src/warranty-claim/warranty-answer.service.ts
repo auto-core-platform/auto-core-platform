@@ -43,7 +43,12 @@ function answerChanges(
   claim: ClaimState,
   row: WarrantyAnswerRow,
 ): Prisma.WarrantyClaimUpdateManyMutationInput {
-  const amount = row.amount ? new Prisma.Decimal(row.amount) : null;
+  const read = row.amount ? new Prisma.Decimal(row.amount) : null;
+  // AUT-4229: a rejection promises nothing, so an amount above the claimed one is left out of it.
+  const amount =
+    row.outcome === 'REJECTED' && claim.claimed_amount_net?.lt(read ?? 0)
+      ? null
+      : read;
   const changes: Prisma.WarrantyClaimUpdateManyMutationInput = {};
   if (row.reason && row.reason !== claim.decision_note) {
     changes.decision_note = row.reason;
@@ -61,20 +66,23 @@ function answerChanges(
   return changes;
 }
 
-/** AUT-4229: an amount the answer brings in follows the same rule as a typed one. */
+/**
+ * AUT-4229: an approval from the file follows the same rule as a typed one. A claim it approves is
+ * also checked for the amount it already carries.
+ */
 function fitsClaim(
   claim: ClaimState,
-  outcome: 'APPROVED' | 'REJECTED',
+  open: boolean,
   changes: Prisma.WarrantyClaimUpdateManyMutationInput,
 ): boolean {
-  const amount = changes.approved_amount_net;
+  const amount =
+    changes.approved_amount_net instanceof Prisma.Decimal
+      ? changes.approved_amount_net
+      : open
+        ? claim.approved_amount_net
+        : null;
   return (
-    !(amount instanceof Prisma.Decimal) ||
-    isPromisedAmountPossible(
-      claim.claimed_amount_net,
-      amount,
-      outcome === 'APPROVED',
-    )
+    !amount || isPromisedAmountPossible(claim.claimed_amount_net, amount, true)
   );
 }
 
@@ -91,7 +99,9 @@ function plan(
     // A closed claim is read-only.
     if (claim.status === WarrantyClaimStatus.CLOSED) return 'NOT_OPEN';
   }
-  if (!fitsClaim(claim, row.outcome, changes)) return 'AMOUNT_NOT_POSSIBLE';
+  if (row.outcome === 'APPROVED' && !fitsClaim(claim, open, changes)) {
+    return 'AMOUNT_NOT_POSSIBLE';
+  }
   return {
     data: open
       ? {

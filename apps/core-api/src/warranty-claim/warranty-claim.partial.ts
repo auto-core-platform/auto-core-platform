@@ -96,3 +96,16 @@ export function nextDifferenceBearer(
   }
   return requested === undefined ? stored : requested;
 }
+
+/** A closed claim is read-only, so its difference needs a bearer before it closes. */
+export function assertBearerForClosing(
+  next: PromisedAmounts,
+  bearer: CostBearer | null,
+): void {
+  if (!bearer && claimShortfall(next.claimed, next.approved) !== null) {
+    throw new UnprocessableEntityException({
+      code: WARRANTY_CLAIM_ERROR_CODES.BEARER_REQUIRED,
+      message: 'Choose who bears the difference before closing the claim.',
+    });
+  }
+}

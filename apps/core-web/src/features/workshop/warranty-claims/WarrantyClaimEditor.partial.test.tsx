@@ -4,9 +4,11 @@ import type { WarrantyClaim } from "@/api/types";
 import { WarrantyClaimList } from "./WarrantyClaimList";
 import {
   claimFixture,
+  editorElement,
   fetchMock,
   payloadOf,
   renderEditor,
+  serveBrandFields,
   settle,
   useEditorMocks,
   wd,
@@ -111,6 +113,22 @@ describe("approval dialog: promised amount (AUT-4229)", () => {
     expect(dialog.queryByRole("radio", { name: bearer.GOODWILL })).not.toBeInTheDocument();
   });
 
+  it("is not held up by an amount left wrong in the editor's field", async () => {
+    // A brand with claim fields has the amount in the editor before the decision, too.
+    serveBrandFields({ fields: [{ key: "vin", required: false }], values: [], missing: [], warnings: [], brandId: 7 });
+    renderEditor(claimFixture(submitted));
+    type(screen.getByLabelText(wdiff.promisedLabel), "1300");
+    fireEvent.click(screen.getByRole("button", { name: we.recordApproval }));
+    const dialog = within(await screen.findByRole("dialog"));
+
+    type(dialog.getByLabelText(wdiff.promisedLabel), "840");
+    fireEvent.click(dialog.getByRole("radio", { name: bearer.CUSTOMER }));
+    fireEvent.click(dialog.getByRole("button", { name: wd.approve }));
+
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(payloadOf(saves()[0])).toMatchObject({ status: "APPROVED", approvedAmountNet: 840 });
+  });
+
   it("asks for no amount on a rejection", async () => {
     renderEditor(claimFixture(submitted));
     fireEvent.click(screen.getByRole("button", { name: we.recordRejection }));
@@ -161,6 +179,35 @@ describe("partly approved claim (AUT-4229)", () => {
     expect(screen.getByLabelText(wdiff.promisedLabel)).toHaveValue("1200.00");
   });
 
+  it("closes only once somebody bears the difference", async () => {
+    renderEditor(claimFixture(partly));
+    fireEvent.click(screen.getByRole("button", { name: we.closeClaim }));
+    const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: we.closeClaim });
+
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription(we.closeNeedsBearer);
+  });
+
+  it("can close once the bearer is known", async () => {
+    renderEditor(claimFixture({ ...partly, differenceBearer: "CUSTOMER" }));
+    fireEvent.click(screen.getByRole("button", { name: we.closeClaim }));
+    const confirm = within(await screen.findByRole("alertdialog")).getByRole("button", { name: we.closeClaim });
+
+    expect(confirm).toBeEnabled();
+  });
+
+  it("takes over an amount that an answer file changed while the editor is open", async () => {
+    const full = claimFixture({ ...partly, approvedAmountNet: "1200.00" });
+    const { rerender } = renderEditor(full);
+
+    rerender(editorElement(claimFixture(partly)));
+
+    await waitFor(() => expect(screen.getByLabelText(wdiff.promisedLabel)).toHaveValue("840.00"));
+    expect(screen.getByRole("radio", { name: bearer.CUSTOMER })).toBeInTheDocument();
+    await settle();
+    expect(saves()).toHaveLength(0);
+  });
+
   it("shows the list row with both amounts, also after closing", () => {
     render(
       <WarrantyClaimList
@@ -174,5 +221,6 @@ describe("partly approved claim (AUT-4229)", () => {
     expect(row).toHaveTextContent(/840,00.*von.*1\.200,00/);
     expect(row).toHaveTextContent(`360,00`);
     expect(row).toHaveTextContent(bearer.GOODWILL);
+    expect(row).toHaveTextContent("Teilweise genehmigt");
   });
 });

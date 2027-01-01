@@ -28,6 +28,7 @@ const claim = (
   causingPartLineItemId: null,
   mainLabourLineItemId: null,
   approvedAmountNet: null,
+  differenceBearer: null,
   externalReference: 'REF-2026-0042',
   decisionDate: null,
   decisionNote: null,

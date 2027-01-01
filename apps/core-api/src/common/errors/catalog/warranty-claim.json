@@ -59,6 +59,11 @@
     "de": "Diese Stelle kann die Differenz nicht tragen.",
     "public": true
   },
+  "WARRANTY_CLAIM_BEARER_REQUIRED": {
+    "en": "Choose who bears the difference first.",
+    "de": "Zuerst wählen, wer die Differenz trägt.",
+    "public": true
+  },
   "WARRANTY_CLAIM_CLOSED": {
     "en": "Warranty claim closed.",
     "de": "Garantieantrag geschlossen.",

@@ -1681,6 +1681,7 @@
       "missingLine": "eine Position",
       "recordApproval": "Genehmigung erfassen",
       "recordRejection": "Ablehnung erfassen",
+      "closeNeedsBearer": "Zuerst wählen, wer die Differenz trägt.",
       "closeClaim": "Antrag schließen",
       "deleteDraft": "Entwurf löschen",
       "deleteTitle": "Diesen Entwurf löschen?",

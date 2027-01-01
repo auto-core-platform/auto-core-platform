@@ -2094,6 +2094,7 @@
     "WARRANTY_APPROVAL_REPLACED": "Eine neuere Zusage ersetzt diese Anfrage.",
     "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": "Zusage: über 0 und höchstens der beantragte Betrag.",
     "WARRANTY_CLAIM_BEARER_INVALID": "Diese Stelle kann die Differenz nicht tragen.",
+    "WARRANTY_CLAIM_BEARER_REQUIRED": "Zuerst wählen, wer die Differenz trägt.",
     "WARRANTY_CLAIM_CLOSED": "Garantieantrag geschlossen.",
     "WARRANTY_CLAIM_DATA_INVALID": "Ein Feldwert des Garantieantrags passt nicht zu dieser Marke.",
     "WARRANTY_CLAIM_DECISION_DATE_REQUIRED": "Entscheidungsdatum des Garantieantrags erforderlich.",

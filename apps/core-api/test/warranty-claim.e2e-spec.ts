@@ -835,8 +835,18 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         differenceBearer: 'CUSTOMER',
       });
 
+      await patchClaim(fixture.orderId, claimId, { differenceBearer: null });
+      const open = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { status: 'CLOSED' },
+        422,
+      );
+      expect(open.body.code).toBe('WARRANTY_CLAIM_BEARER_REQUIRED');
+
       const closed = await patchClaim(fixture.orderId, claimId, {
         status: 'CLOSED',
+        differenceBearer: 'CUSTOMER',
       });
       expect(closed.body.differenceBearer).toBe('CUSTOMER');
       const frozen = await patchClaim(

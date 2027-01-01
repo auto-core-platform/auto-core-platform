@@ -33,6 +33,7 @@ export const WARRANTY_CLAIM_ERROR_CODES = {
   IN_USE: 'WARRANTY_CLAIM_IN_USE',
   APPROVED_AMOUNT_INVALID: 'WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID',
   BEARER_INVALID: 'WARRANTY_CLAIM_BEARER_INVALID',
+  BEARER_REQUIRED: 'WARRANTY_CLAIM_BEARER_REQUIRED',
 } as const;
 
 /** Claim lifecycle. CLOSED is terminal. A rejected claim is closed and re-filed as a new claim. */

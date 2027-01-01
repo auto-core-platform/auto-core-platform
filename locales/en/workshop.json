@@ -1681,6 +1681,7 @@
       "missingLine": "a line",
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
+      "closeNeedsBearer": "Choose who bears the difference first.",
       "closeClaim": "Close claim",
       "deleteDraft": "Delete draft",
       "deleteTitle": "Delete this draft?",

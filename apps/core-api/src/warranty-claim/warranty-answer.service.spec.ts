@@ -119,6 +119,32 @@ describe('WarrantyAnswerService (AUT-4583)', () => {
     expect(written.mock.calls).toEqual([['C']]);
   });
 
+  it('checks the amount a claim already carries when the file approves it (AUT-4229)', async () => {
+    const { service, claims, written } = setup(['A']);
+    claims.get('A')!.approved_amount_net = new Prisma.Decimal(0);
+
+    const result = await service.import(
+      1,
+      Buffer.from('Nr;Status;Betrag\nA;ok;\n'),
+    );
+
+    expect(result.skipped).toEqual([
+      { number: 'A', reason: 'AMOUNT_NOT_POSSIBLE' },
+    ]);
+    expect(written).not.toHaveBeenCalled();
+  });
+
+  it('records a rejection that repeats a higher figure, without that amount (AUT-4229)', async () => {
+    const { service, claims } = setup(['A']);
+
+    await service.import(1, Buffer.from('Nr;Status;Betrag\nA;no;1440\n'));
+
+    expect(claims.get('A')).toMatchObject({
+      status: 'REJECTED',
+      approved_amount_net: null,
+    });
+  });
+
   it('drops the bearer once a later answer pays the whole claim (AUT-4229)', async () => {
     const { service, claims } = setup(['A']);
     await service.import(1, Buffer.from('Nr;Status;Betrag\nA;ok;840\n'));

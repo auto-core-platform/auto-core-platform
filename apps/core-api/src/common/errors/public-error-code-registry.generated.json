@@ -9065,6 +9065,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_BEARER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_CLOSED": {
       "public": true,
       "params": []

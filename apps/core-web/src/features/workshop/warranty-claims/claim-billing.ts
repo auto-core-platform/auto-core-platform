@@ -103,9 +103,17 @@ export function isSplitWithBearer(
 }
 
 /** Partial claims that still decide about a line an invoice has not taken. */
-export function findPartialClaims(claims: readonly WarrantyClaim[], order: OrderBilling): WarrantyClaim[] {
-  const billed = new Set(order.billedLineItemIds)
-  const deciding = [...claimsByLine(claims)].filter(([lineId]) => !billed.has(lineId))
+export function findPartialClaims(input: Parameters<typeof findClaimBillingIssues>[0]): WarrantyClaim[] {
+  const billed = new Set(input.order.billedLineItemIds)
+  const invoiced = invoicedBearers(input.order)
+  const open = new Set(
+    input.tasks.flatMap((task) =>
+      billableLines(task)
+        .filter((line) => !billed.has(line.id) && !invoiced.has(billedPayer(task, line, input.splitEnabled)))
+        .map((line) => line.id),
+    ),
+  )
+  const deciding = [...claimsByLine(input.claims)].filter(([lineId]) => open.has(lineId))
   return [...new Set(deciding.map(([, match]) => match.claim))].filter((claim) => partialApproval(claim))
 }
 

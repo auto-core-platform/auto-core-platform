@@ -13,6 +13,7 @@ import {
   normalizeWarrantyData,
 } from './warranty-claim.data.js';
 import {
+  assertBearerForClosing,
   assertPromisedAmount,
   nextDifferenceBearer,
 } from './warranty-claim.partial.js';
@@ -86,6 +87,9 @@ function promisedAmountData(
     current.difference_bearer,
   );
   const bearerChanged = bearer !== (current.difference_bearer ?? null);
+  if (closingApproved && current.status === WarrantyClaimStatus.APPROVED) {
+    assertBearerForClosing(next, bearer);
+  }
   if (
     (approvedChanged || bearerChanged) &&
     current.status === WarrantyClaimStatus.CLOSED

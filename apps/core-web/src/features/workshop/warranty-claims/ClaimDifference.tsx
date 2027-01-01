@@ -1,8 +1,19 @@
 import { useTranslation } from 'react-i18next'
 
 import type { WarrantyClaim } from '@/api/types'
-import { partialApproval } from './claim-billing'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { claimStatusKey, partialApproval } from './claim-billing'
 import { formatEur } from './warranty-claim-form'
+
+/** The claim's status. A closed claim keeps saying that it was only partly approved. */
+export function ClaimStatusBadges({ claim }: { claim: WarrantyClaim }) {
+  return (
+    <>
+      <StatusBadge status={claimStatusKey(claim)} />
+      {claim.status === 'CLOSED' && partialApproval(claim) && <StatusBadge status="PARTIALLY_APPROVED" />}
+    </>
+  )
+}
 
 type ClaimDifferenceProps = {
   claim: WarrantyClaim
