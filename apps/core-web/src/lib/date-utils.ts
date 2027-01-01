@@ -52,13 +52,6 @@ export function yearToDateInputRange(now: Date = new Date()): { from: string; to
   return { from: `${now.getFullYear()}-01-01`, to: todayInputValue(now) }
 }
 
-/** The next calendar day, both as `yyyy-MM-dd`. */
-export function dayAfter(day: string): string {
-  const date = new Date(`${day}T00:00:00.000Z`)
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
-}
-
 /** True when a `YYYY-MM-DD` value lies before the `YYYY-MM-DD` minimum (both empty-safe). */
 export function isBeforeDateInput(value: string, min: string | undefined): boolean {
   return value !== '' && Boolean(min) && value < (min as string)

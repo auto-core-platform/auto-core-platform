@@ -48,11 +48,13 @@ async function attach(page: Page, name: string) {
   await test.info().attach(name, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 }
 
-async function confirmStep(page: Page, step: string, shot?: string) {
+async function openStep(page: Page, step: string) {
   await lockRegion(page).getByRole('button', { name: step, exact: true }).click();
+  await expect(page.getByRole('alertdialog', { name: title(step) })).toBeVisible();
+}
+
+async function confirmStep(page: Page, step: string) {
   const dialog = page.getByRole('alertdialog', { name: title(step) });
-  await expect(dialog).toBeVisible();
-  if (shot) await attach(page, shot);
   await dialog.getByRole('button', { name: step, exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
@@ -69,7 +71,9 @@ for (const viewport of [
     const summary = lockRegion(page);
     await expect(summary.getByText(steps.state.open, { exact: true })).toBeVisible();
     await expect(summary.getByRole('link', { name: texts.lockSettingsLink })).toHaveCount(0);
-    await confirmStep(page, steps.begin.action, `month-end-begin-confirm-de-${viewport.name}`);
+    await openStep(page, steps.begin.action);
+    await attach(page, `month-end-begin-confirm-de-${viewport.name}`);
+    await confirmStep(page, steps.begin.action);
 
     await expect(summary.getByText('Im Abschluss bis 30. Nov. 2026')).toBeVisible();
     await expect(summary.getByTestId('period-last-change')).toContainText('Anna Berger');
@@ -85,6 +89,7 @@ for (const viewport of [
     await summary.getByRole('button', { name: steps.reopen.action, exact: true }).scrollIntoViewIfNeeded();
     await attach(page, `month-end-in-closing-de-${viewport.name}`);
 
+    await openStep(page, steps.lock.action);
     await confirmStep(page, steps.lock.action);
     await expect(summary.getByText('Gesperrt bis 30. Nov. 2026')).toBeVisible();
     await expect(summary.getByRole('button', { name: steps.lock.action, exact: true })).toHaveCount(0);
@@ -102,6 +107,7 @@ for (const viewport of [
 test('AUT-2891: WHEN the server refuses the lock date THEN the reason shows and the month stays open', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { patches } = await openPage(page, { status: 422 });
+  await openStep(page, steps.lock.action);
   await confirmStep(page, steps.lock.action);
 
   const toast = page.locator('[data-sonner-toast][data-type="error"]');

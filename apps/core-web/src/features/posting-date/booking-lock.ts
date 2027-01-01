@@ -1,5 +1,5 @@
 import type { BookingLock } from '@/api/usePostingLock'
-import { dayAfter } from '@/lib/date-utils'
+import { addLocalDays } from '@/lib/format'
 import { readFiscalLockDay } from '@/lib/credit-note-date'
 import { getErrorCode } from '@/lib/error-utils'
 import { isDayLocked } from './posting-date'
@@ -36,7 +36,7 @@ export function bookingDayNote(day: string, lock: BookingLock | undefined, earli
 
 /** First day that can be chosen: the field's own minimum, or the day after the last closed one. */
 export function firstBookableDay(minDate: string | undefined, lock: BookingLock | undefined): string | undefined {
-    const open = lock?.lockDay ? dayAfter(lock.lockDay) : undefined
+    const open = lock?.lockDay ? addLocalDays(lock.lockDay, 1) : undefined
     if (!open) return minDate
     return minDate && minDate > open ? minDate : open
 }

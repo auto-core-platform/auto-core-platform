@@ -1,4 +1,4 @@
-import { dayAfter } from '@/lib/date-utils'
+import { addLocalDays } from '@/lib/format'
 
 /**
  * AUT-4613: posting date of a supplier bill or credit, all days as `yyyy-MM-dd`. The default is the document date,
@@ -9,7 +9,7 @@ export function isDayLocked(day: string, lockDay: string | null): boolean {
 }
 
 export function defaultPostingDate(documentDate: string, lockDay: string | null): string {
-    return lockDay !== null && isDayLocked(documentDate, lockDay) ? dayAfter(lockDay) : documentDate
+    return lockDay !== null && isDayLocked(documentDate, lockDay) ? addLocalDays(lockDay, 1) : documentDate
 }
 
 /** Why a chosen day cannot be booked on, or null. `locked`: closed for this person, by the lock or a month in closing. */

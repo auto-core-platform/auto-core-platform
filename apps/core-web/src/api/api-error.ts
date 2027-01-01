@@ -1,6 +1,5 @@
 import { i18n } from '@/lib/i18n'
-import { dayAfter } from '@/lib/date-utils'
-import { formatCurrency, formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName, formatNumber, formatQuantityLocalized } from '@/lib/format'
+import { addLocalDays, formatCurrency, formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName, formatNumber, formatQuantityLocalized } from '@/lib/format'
 import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import { isRequestTimeoutError } from './request-timeout'
@@ -108,7 +107,7 @@ function closingParams(code: string, lockDay: string | undefined): Record<string
   if (code !== 'FISCAL_PERIOD_IN_CLOSING' || !lockDay || !/^\d{4}-\d{2}-\d{2}$/.test(lockDay)) return {}
   return {
     month: formatMonthName(lockDay, i18n.language),
-    firstOpenDay: formatDayMonth(dayAfter(lockDay), i18n.language),
+    firstOpenDay: formatDayMonth(addLocalDays(lockDay, 1), i18n.language),
   }
 }
 
@@ -221,7 +220,7 @@ function translateErrorCode(
   interpolate?: Record<string, string | undefined>,
 ): string {
   // AUT-2907: lock codes name the lock date when the API sends it; the plain text has no placeholder.
-  const dated = params?.lockDay ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
+  const dated = (code === 'FISCAL_PERIOD_IN_CLOSING' ? params?.month : params?.lockDay) ? i18n.t(`errors:lockedOn.${code}`, { defaultValue: '', ...params }) : ''
   if (dated) return dated
   // AUT-4866: a tax-free invoice names its tax case; "0 %" alone does not say which row is missing.
   const taxCase = code === 'ACCOUNTING_MAPPING_INCOMPLETE' && params?.taxCase

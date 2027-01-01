@@ -11,9 +11,9 @@ import type { EntityActionDefinition } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { dayAfter } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatIsoDateOnlyLocalized, formatIsoDatePartsLocalized, formatMonthName } from '@/lib/format/display'
+import { addLocalDays } from '@/lib/format/timezone'
 import { newlyLockedRange, previousMonthEnd } from '../settings-finance-lock-date'
 import { defaultNewLockDate, reopenedMonths } from '../settings-finance-period-unlock.helpers'
 
@@ -55,7 +55,7 @@ function useMonthEnd({ legalEntityId, lockDate, closingDate }: Lock) {
     () => ({
       month,
       monthName: formatMonthName(monthEnd, language),
-      nextMonthName: formatMonthName(dayAfter(monthEnd), language),
+      nextMonthName: formatMonthName(addLocalDays(monthEnd, 1), language),
       lockDateLabel: formatIsoDateOnlyLocalized(monthEnd, language),
       // Without a lock date every earlier month opens too; the last one stands for them.
       reopened: closingUntil && reopenedMonths(closingUntil, storedLockDate || defaultNewLockDate(closingUntil), language),

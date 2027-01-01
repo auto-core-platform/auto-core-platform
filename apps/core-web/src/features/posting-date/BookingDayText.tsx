@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { dayAfter } from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
-import { formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName } from '@/lib/format'
+import { addLocalDays, formatDayMonth, formatIsoDateOnlyLocalized, formatMonthName } from '@/lib/format'
 import type { BookingDayNote } from './booking-lock'
 
 /** Why days beside this line cannot be chosen, or that the chosen day still counts for the month in closing. */
@@ -14,7 +13,7 @@ export function BookingDayText({ id, note }: { id?: string; note: BookingDayNote
             ? t(note.refused ? 'bookingDay.lockedDay' : 'bookingDay.locked', { date: formatIsoDateOnlyLocalized(note.lockDay, language) })
             : t(`bookingDay.${note.kind}`, {
                   month: formatMonthName(note.closingUntil, language),
-                  date: formatDayMonth(dayAfter(note.closingUntil), language),
+                  date: formatDayMonth(addLocalDays(note.closingUntil, 1), language),
               })
     return (
         <p
