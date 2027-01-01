@@ -3,7 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, PurchaseInvoiceStatus, PurchaseTaxCode } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseInvoiceStatus,
+  PurchaseTaxCode,
+  type PurchaseCostType,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { Readable } from 'node:stream';
 import { resolvePdfStorageBucket } from '../common/pdf/pdf-bucket.js';
@@ -18,6 +23,8 @@ import type {
   CreateVendorCreditNoteDto,
   ExpectedSupplierCreditListDto,
   OffsetVendorCreditNoteDto,
+  VendorCreditCostTypeProposalDto,
+  VendorCreditCostTypeProposalQueryDto,
   VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
 } from './dto/vendor-credit-note.dto.js';
@@ -49,6 +56,12 @@ import {
   BILLED_STATUSES,
   openExpectedCredit,
 } from './purchase-billed-goods.helpers.js';
+import {
+  billCostTypes,
+  CREDIT_BILL_LINE_SELECT,
+  CREDIT_COST_TYPE_SELECT,
+  creditCostType,
+} from './vendor-credit-cost-type.js';
 import { releaseSettledGoods } from './purchase-billed-goods.release.js';
 import {
   assertAuthorizedLegalEntity,
@@ -66,8 +79,13 @@ type UploadedDocument = { originalname?: string; buffer?: Buffer } | undefined;
 const VIEW_INCLUDE = {
   vendor: { select: { name: true } },
   purchase_invoice: {
-    select: { invoice_number: true, vendor_invoice_number: true },
+    select: {
+      invoice_number: true,
+      vendor_invoice_number: true,
+      lines: { select: CREDIT_BILL_LINE_SELECT },
+    },
   },
+  return_credits: CREDIT_COST_TYPE_SELECT.return_credits,
 } satisfies Prisma.VendorCreditNoteInclude;
 
 type ViewRow = Prisma.VendorCreditNoteGetPayload<{
@@ -87,6 +105,7 @@ function toView(row: ViewRow): VendorCreditNoteResponseDto {
     remaining_amount: row.remaining_amount.toFixed(2),
     tax_rate: row.tax_rate.toFixed(2),
     tax_code: row.tax_code,
+    cost_type: creditCostType(row),
     purchase_invoice_id: row.purchase_invoice_id,
     purchase_invoice_number: bill
       ? (bill.invoice_number ?? bill.vendor_invoice_number)
@@ -258,6 +277,73 @@ export class VendorCreditNoteService {
     };
   }
 
+  /** AUT-4885: the cost type a credit for this bill gets when none is picked. */
+  async proposeCostType(
+    query: VendorCreditCostTypeProposalQueryDto,
+  ): Promise<VendorCreditCostTypeProposalDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const authorized = await this.authorizedLegalEntityIds(tenantId);
+    const bill = await this.prisma.purchaseInvoice.findFirst({
+      where: {
+        id: query.purchaseInvoiceId,
+        tenant_id: tenantId,
+        ...purchaseLegalEntityWhere(authorized),
+      },
+      select: { lines: { select: CREDIT_BILL_LINE_SELECT } },
+    });
+    if (!bill) throw new NotFoundException('Invoice not found');
+    const types = billCostTypes(bill.lines, {
+      tax_code: query.taxCode,
+      tax_rate: query.taxRate,
+      export_tax_rate: query.exportTaxRate,
+    });
+    return { cost_type: types[0] ?? null, several: types.length > 1 };
+  }
+
+  /** AUT-4885: changes the cost type as long as no export run contains the credit. */
+  async setCostType(
+    id: string,
+    costType: PurchaseCostType | null,
+  ): Promise<VendorCreditNoteResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const where = {
+      id,
+      tenant_id: tenantId,
+      ...purchaseLegalEntityWhere(
+        await this.authorizedLegalEntityIds(tenantId),
+      ),
+    };
+    const credit = await this.prisma.vendorCreditNote.findFirst({
+      where,
+      select: { id: true },
+    });
+    if (!credit) throw notFound();
+    const exported = await this.prisma.accountingExport.findFirst({
+      where: {
+        tenant_id: tenantId,
+        withdrawn_at: null,
+        document_manifest: { array_contains: [{ id }] },
+      },
+      select: { id: true },
+    });
+    if (exported) {
+      throw new ConflictException({
+        code: CODES.EXPORTED,
+        message: 'The credit note is already part of an accounting export.',
+      });
+    }
+    await this.prisma.vendorCreditNote.updateMany({
+      where,
+      data: { cost_type: costType, cost_type_chosen: true },
+    });
+    return toView(
+      await this.prisma.vendorCreditNote.findFirstOrThrow({
+        where,
+        include: VIEW_INCLUDE,
+      }),
+    );
+  }
+
   private async currentUserId(tenantId: string): Promise<string | null> {
     const user = await resolveCurrentUser(
       this.prisma,
@@ -306,7 +392,7 @@ export class VendorCreditNoteService {
     });
     if (!vendor) throw new NotFoundException('Vendor not found');
 
-    const legalEntity = await this.resolveLegalEntity(
+    const { legalEntity, billLines } = await this.resolveBooking(
       tenantId,
       vendor.id,
       dto.purchaseInvoiceId,
@@ -334,6 +420,15 @@ export class VendorCreditNoteService {
       taxCode,
       taxRate,
       exportTaxRate,
+      costType:
+        dto.costType === undefined
+          ? (billCostTypes(billLines, {
+              tax_code: taxCode,
+              tax_rate: taxRate,
+              export_tax_rate: exportTaxRate,
+            })[0] ?? null)
+          : dto.costType,
+      costTypeChosen: dto.costType !== undefined,
       userId,
       document,
     };
@@ -381,6 +476,8 @@ export class VendorCreditNoteService {
         tax_rate: prepared.taxRate,
         tax_code: prepared.taxCode,
         export_tax_rate: prepared.exportTaxRate,
+        cost_type: prepared.costType,
+        cost_type_chosen: prepared.costTypeChosen,
         ...prepared.document,
         created_by_user_id: prepared.userId,
       },
@@ -392,17 +489,14 @@ export class VendorCreditNoteService {
     return created;
   }
 
-  /** Entity and country of the referenced bill, else of the active site. */
-  private async resolveLegalEntity(
+  /** Entity and country of the referenced bill, else of the active site; and the lines of that bill. */
+  private async resolveBooking(
     tenantId: string,
     vendorId: string,
     billId: string | undefined,
-  ): Promise<
-    Prisma.LegalEntityGetPayload<{
-      select: { id: true; country_iso: true };
-    }>
-  > {
+  ) {
     const entitySelect = { select: { id: true, country_iso: true } } as const;
+    let billLines: Parameters<typeof billCostTypes>[0] = [];
     if (billId) {
       const authorized = await this.authorizedLegalEntityIds(tenantId);
       const bill = await this.prisma.purchaseInvoice.findFirst({
@@ -415,7 +509,10 @@ export class VendorCreditNoteService {
           },
           ...purchaseLegalEntityWhere(authorized),
         },
-        select: { legal_entity: entitySelect },
+        select: {
+          legal_entity: entitySelect,
+          lines: { select: CREDIT_BILL_LINE_SELECT },
+        },
       });
       if (!bill) {
         rejectCreditNote(
@@ -423,14 +520,17 @@ export class VendorCreditNoteService {
           'The bill must be a posted bill of the same supplier.',
         );
       }
-      if (bill.legal_entity) return bill.legal_entity;
+      billLines = bill.lines;
+      if (bill.legal_entity) {
+        return { legalEntity: bill.legal_entity, billLines };
+      }
     }
     const site = await this.prisma.site.findFirst({
       where: { id: await this.siteContext.getSiteId(), tenant_id: tenantId },
       select: { legal_entity: entitySelect },
     });
     if (!site) throw new NotFoundException('Active site not found');
-    return site.legal_entity;
+    return { legalEntity: site.legal_entity, billLines };
   }
 
   private async publishDocument(

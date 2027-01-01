@@ -4406,6 +4406,113 @@
         ]
       }
     },
+    "/api/vendor-credit-notes/cost-type-proposal": {
+      "get": {
+        "operationId": "VendorCreditNoteController_costTypeProposal",
+        "parameters": [
+          {
+            "name": "exportTaxRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "enum": [
+                19,
+                7
+              ]
+            }
+          },
+          {
+            "name": "purchaseInvoiceId",
+            "required": true,
+            "in": "query",
+            "description": "Bill the credit note belongs to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taxCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DOMESTIC",
+                "INTRA_COMMUNITY",
+                "REVERSE_CHARGE",
+                "THIRD_COUNTRY"
+              ]
+            }
+          },
+          {
+            "name": "taxRate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditCostTypeProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cost type a credit note takes over from its bill (AUT-4885)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/cost-type": {
+      "patch": {
+        "operationId": "VendorCreditNoteController_setCostType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVendorCreditCostTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the cost type of a credit note that is not exported yet",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
     "/api/vendor-credit-notes/{id}/document": {
       "get": {
         "operationId": "VendorCreditNoteController_downloadDocument",
@@ -63804,6 +63911,15 @@
               "THIRD_COUNTRY"
             ]
           },
+          "cost_type": {
+            "nullable": true,
+            "description": "AUT-4885 cost type it is booked with; null = default account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          },
           "purchase_invoice_id": {
             "type": "string",
             "nullable": true
@@ -63827,6 +63943,7 @@
           "remaining_amount",
           "tax_rate",
           "tax_code",
+          "cost_type",
           "purchase_invoice_id",
           "purchase_invoice_number",
           "document_filename"
@@ -63924,6 +64041,45 @@
           "data"
         ]
       },
+      "VendorCreditCostTypeProposalDto": {
+        "type": "object",
+        "properties": {
+          "cost_type": {
+            "nullable": true,
+            "description": "Cost type with the largest amount; null = default account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          },
+          "several": {
+            "type": "boolean",
+            "description": "The bill has more than one cost type at this VAT rate."
+          }
+        },
+        "required": [
+          "cost_type",
+          "several"
+        ]
+      },
+      "SetVendorCreditCostTypeDto": {
+        "type": "object",
+        "properties": {
+          "costType": {
+            "nullable": true,
+            "description": "null = default expense account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          }
+        },
+        "required": [
+          "costType"
+        ]
+      },
       "CreateVendorCreditNoteDto": {
         "type": "object",
         "properties": {
@@ -63970,6 +64126,15 @@
               7
             ],
             "description": "DATEV rate of intra-community and reverse-charge notes."
+          },
+          "costType": {
+            "nullable": true,
+            "description": "AUT-4885 cost type that decides the expense account. Empty = default account. Omit to take it from the bill.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           }
         },
         "required": [

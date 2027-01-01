@@ -8884,6 +8884,10 @@
       "public": true,
       "params": []
     },
+    "VENDOR_CREDIT_NOTE_EXPORTED": {
+      "public": true,
+      "params": []
+    },
     "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": {
       "public": true,
       "params": []

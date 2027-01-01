@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -12,7 +13,9 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { validatePurchaseDocumentFile } from '@/features/purchase-bills/document-file'
 import { getErrorMessage } from '@/lib/error-utils'
 import { parseCreditAmount } from './credit-amount'
+import { useCreditCostType } from './use-credit-cost-type'
 import { useCreditDates } from './use-credit-dates'
+import { VendorCreditCostTypeField } from './VendorCreditCostTypeField'
 import { VendorCreditDateFields } from './VendorCreditDateFields'
 import { VendorCreditDocumentField } from './VendorCreditDocumentField'
 import { VendorCreditTaxFields } from './VendorCreditTaxFields'
@@ -31,6 +34,11 @@ function saveBlockedKey(complete: boolean, postingInvalid: boolean) {
     return postingInvalid ? ('postingDate.blocked' as const) : null
 }
 
+function costTypeNote(t: TFunction<'finance'>, { several, error }: { several: boolean; error: Error | null }) {
+    if (error) return getErrorMessage(error, t('vendorCredit.costType.proposalFailed'))
+    return several ? t('vendorCredit.costType.several') : null
+}
+
 /** "Gutschrift erfassen": number, date, gross amount, tax and the supplier's document. Mounted only while open. */
 export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
     const { t } = useTranslation('finance')
@@ -43,6 +51,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
     const [error, setError] = useState<string | null>(null)
 
     const { taxCode, taxRate, exportTaxRate } = useCreditTaxRate(tax)
+    const costType = useCreditCostType(bill?.id, { taxCode, taxRate, exportTaxRate })
     const amount = parseCreditAmount(amountText)
     const blockedKey = saveBlockedKey(
         creditNumber.trim() !== '' && dates.creditDate !== '' && amount !== null && file !== null && !validatePurchaseDocumentFile(file),
@@ -65,6 +74,7 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                 taxRate,
                 taxCode,
                 exportTaxRate,
+                costType: costType.picked,
                 file,
             })
             toast.success(t('vendorCredit.form.saved'))
@@ -92,6 +102,12 @@ export function VendorCreditNoteDialog({ vendorId, bill, onClose }: Props) {
                         <Input id="credit-amount" aria-required inputMode="decimal" className="min-h-11" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
                     </div>
                     <VendorCreditTaxFields value={tax} onChange={setTax} />
+                    <VendorCreditCostTypeField
+                        value={costType.shown}
+                        onChange={costType.setPicked}
+                        disabled={costType.isLoading}
+                        note={costTypeNote(t, costType)}
+                    />
                     <VendorCreditDocumentField file={file} onChange={setFile} />
                     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                     <DialogFooter>

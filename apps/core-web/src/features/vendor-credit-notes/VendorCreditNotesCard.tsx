@@ -6,14 +6,20 @@ import { downloadVendorCreditDocument, useVendorCreditNotes, type VendorCreditNo
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { useCostTypeLabels } from '@/features/purchase-bills/cost-type'
 import { createVendorCreditNoteActions } from '@/features/actions/vendor-credit-note-actions'
 import { parseLocalDate } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { VendorCreditCostTypeDialog } from './VendorCreditCostTypeDialog'
 import { VendorCreditNoteDialog } from './VendorCreditNoteDialog'
 
 function CreditRow({ note, showVendor }: { note: VendorCreditNote; showVendor: boolean }) {
     const { t } = useTranslation('finance')
+    const access = useAccess()
+    const costTypeLabels = useCostTypeLabels()
+    const [editing, setEditing] = useState(false)
+    const { costType } = useMemo(() => createVendorCreditNoteActions(t), [t])
     const date = parseLocalDate(note.credit_date)
     const open = () => {
         downloadVendorCreditDocument(note).catch((error: unknown) =>
@@ -31,13 +37,18 @@ function CreditRow({ note, showVendor }: { note: VendorCreditNote; showVendor: b
                     {date ? formatDate(date) : ''} · {formatCurrency(Number(note.total_amount))}
                     {note.purchase_invoice_number && ` · ${t('vendorCredit.forBill', { number: note.purchase_invoice_number })}`}
                 </p>
+                {note.cost_type && <p className="text-sm text-muted-foreground">{costTypeLabels[note.cost_type]}</p>}
                 <p className="text-sm font-medium" data-testid="vendor-credit-remaining">
                     {t('vendorCredit.remaining', { amount: formatCurrency(Number(note.remaining_amount)) })}
                 </p>
             </div>
-            <Button type="button" variant="outline" size="sm" className="min-h-11" data-action-exempt="ui-state" onClick={open}>
-                {t('vendorCredit.document')}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+                <RegistryActionButton action={costType} record={note} runContext={{ open: () => setEditing(true) }} access={access} size="sm" variant="outline" showIcon={false} className="min-h-11" />
+                <Button type="button" variant="outline" size="sm" className="min-h-11" data-action-exempt="ui-state" onClick={open}>
+                    {t('vendorCredit.document')}
+                </Button>
+            </div>
+            {editing && <VendorCreditCostTypeDialog note={note} onClose={() => setEditing(false)} />}
         </li>
     )
 }

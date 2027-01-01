@@ -16,6 +16,7 @@ const note = (number: string) => ({
     remaining_amount: '60.00',
     tax_rate: '20.00',
     tax_code: 'DOMESTIC',
+    cost_type: 'PARTS',
     purchase_invoice_id: null,
     purchase_invoice_number: null,
     document_filename: 'a.pdf',

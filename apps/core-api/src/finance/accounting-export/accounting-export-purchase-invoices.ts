@@ -43,6 +43,8 @@ type PurchaseInvoiceLineFacts = VehicleLineFacts & {
   export_tax_rate?: Prisma.Decimal | null;
   line_total: Prisma.Decimal;
   cost_type?: PurchaseCostType | null;
+  /** Set on supplier credits: what the hash names instead of `cost_type` (AUT-4885). */
+  hashed_cost_type?: string | null;
   is_rounding?: boolean;
   purchase_order_item: {
     purchase_order: {
@@ -300,6 +302,14 @@ function resolveDatevThirdCountryTarget(
   return { expenseAccount: thirdCountryAccount, buKey: null, groupRate: rate };
 }
 
+export function costTypeAccount(
+  costType: PurchaseCostType | null | undefined,
+  rules: AccountingExportAllocationRules,
+): string {
+  const account = costType && rules.purchaseCostTypeAccounts?.[costType];
+  return account || (rules.purchaseExpenseAccount ?? '');
+}
+
 /**
  * AUT-3274: the account of the line's cost type, without one the profile's
  * default. A line of a purchase order is parts, also on bills saved before. A line
@@ -310,11 +320,10 @@ function lineExpenseAccount(
   rules: AccountingExportAllocationRules,
 ): string {
   if (line.vehicle_purchase) return rules.vehiclePurchaseStockAccount ?? '';
-  const costType = line.purchase_order_item
-    ? PurchaseCostType.PARTS
-    : line.cost_type;
-  const account = costType && rules.purchaseCostTypeAccounts?.[costType];
-  return account || (rules.purchaseExpenseAccount ?? '');
+  return costTypeAccount(
+    line.purchase_order_item ? PurchaseCostType.PARTS : line.cost_type,
+    rules,
+  );
 }
 
 function resolveDatevPurchaseLineTarget(
@@ -613,6 +622,14 @@ export function buildPurchaseInvoiceRows(
     });
 }
 
+function hashedCostType(
+  costType: PurchaseCostType | null | undefined,
+  hashed: string | null | undefined,
+): { costType?: string } {
+  const value = hashed === undefined ? costType : hashed;
+  return value ? { costType: value } : {};
+}
+
 export function buildPurchaseInvoiceCandidate(
   owned: OwnedPurchaseInvoice,
   rules: AccountingExportAllocationRules,
@@ -644,7 +661,7 @@ export function buildPurchaseInvoiceCandidate(
       date,
       creditor: invoice.vendor.account_number,
       total: invoice.total_amount.toFixed(2),
-      lines: invoice.lines.map((line) => ({
+      lines: invoice.lines.map(({ hashed_cost_type, ...line }) => ({
         id: line.id,
         net: netOf(line).toFixed(2),
         rate: line.tax_rate.toFixed(2),
@@ -652,7 +669,7 @@ export function buildPurchaseInvoiceCandidate(
           ? { exportRate: line.export_tax_rate.toFixed(2) }
           : {}),
         // Only when set, so bills without one keep the hash they were exported with.
-        ...(line.cost_type ? { costType: line.cost_type } : {}),
+        ...hashedCostType(line.cost_type, hashed_cost_type),
         ...(line.is_rounding ? { rounding: true } : {}),
         ...(line.vehicle_purchase ? { vehicle: line.vehicle_purchase.id } : {}),
         gross: line.line_total.toFixed(2),

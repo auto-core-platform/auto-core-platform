@@ -7538,6 +7538,10 @@ model VendorCreditNote {
   tax_code                 PurchaseTaxCode  @default(DOMESTIC)
   /// DATEV reference rate (19/7) of intra-community and reverse-charge notes, as on bill lines.
   export_tax_rate          Decimal?         @db.Decimal(5, 2)
+  /// AUT-4885: from the bill when recorded, or chosen. Read it through `creditCostType`.
+  cost_type                PurchaseCostType?
+  /// The user picked `cost_type`; null then means the default expense account on purpose.
+  cost_type_chosen         Boolean          @default(false)
 
   document_storage_bucket String
   document_storage_key    String

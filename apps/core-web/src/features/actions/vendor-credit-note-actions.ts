@@ -12,7 +12,7 @@ type VendorCreditRecord = {
 
 type VendorCreditRunContext = { open: () => void }
 
-/** "Gutschrift erfassen" (supplier and bill) and "Gutschrift verrechnen" (bill): page button and Cmd+K. */
+/** "Gutschrift erfassen" (supplier and bill) and "Gutschrift verrechnen" (bill): page button and Cmd+K; "Kostenart ändern" per credit. */
 export function createVendorCreditNoteActions(t: TFunction<'finance'>) {
     const record: EntityActionDefinition<VendorCreditRecord, VendorCreditRunContext> = {
         id: ENTITY_ACTION_IDS.vendorCreditNoteRecord,
@@ -30,5 +30,13 @@ export function createVendorCreditNoteActions(t: TFunction<'finance'>) {
         isEnabled: (row) => row.status === 'POSTED' && (row.openCredits ?? 0) > 0,
         run: (_row, context) => context.open(),
     }
-    return { record, offset }
+    const costType: EntityActionDefinition<VendorCreditRecord, VendorCreditRunContext> = {
+        id: ENTITY_ACTION_IDS.vendorCreditNoteCostType,
+        kind: 'dialog',
+        label: t('vendorCredit.costType.change'),
+        isAllowed: (access) => can(access, 'purchase.invoice.update'),
+        isEnabled: () => true,
+        run: (_row, context) => context.open(),
+    }
+    return { record, offset, costType }
 }

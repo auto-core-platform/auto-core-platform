@@ -32,6 +32,9 @@ function credit(
     export_tax_rate: null,
     legal_entity_id: 'le-1',
     vendor: { id: 'v-1', name: 'Teile GmbH', account_number: '70001' },
+    cost_type: null,
+    cost_type_chosen: false,
+    return_credits: [],
     purchase_invoice: null,
     ...overrides,
   };
@@ -143,7 +146,7 @@ describe('supplier credit notes in the accounting export (AUT-2779)', () => {
       credit({
         tax_rate: D('20'),
         total_amount: D('120.00'),
-        purchase_invoice: { vendor_invoice_number: 'LR-9' },
+        purchase_invoice: { vendor_invoice_number: 'LR-9', lines: [] },
       }),
       ['le-1'],
       RZL,

@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -351,6 +352,83 @@ describe('Vendor credit notes (e2e)', () => {
       res.body.data as { id: string; kind: string; grossTotal: string }[]
     ).find((entry) => entry.id === note.id);
     expect(row).toMatchObject({ kind: 'VENDOR_CREDIT_NOTE' });
+  });
+
+  it('takes the cost type over from the bill, lets the user change it and stops at the export (AUT-4885)', async () => {
+    const vendorId = await vendor('Kostenart Teile');
+    const bill = await postedBill(vendorId, 180);
+    const line = { tenant_id: tenantId, quantity: 1, tax_rate: 20 };
+    await prisma.purchaseInvoiceLine.createMany({
+      data: [
+        { ...line, description: 'Filter', unit_price: 100, line_total: 120 },
+        { ...line, description: 'Fracht', unit_price: 50, line_total: 60 },
+      ].map((row, index) => ({
+        ...row,
+        purchase_invoice_id: bill.id,
+        cost_type: index === 0 ? ('PARTS' as const) : ('FREIGHT' as const),
+      })),
+    });
+    const proposal = await http()
+      .get('/api/vendor-credit-notes/cost-type-proposal')
+      .query({ purchaseInvoiceId: bill.id, taxCode: 'DOMESTIC', taxRate: '20' })
+      .set('Authorization', accounting)
+      .expect(200);
+    expect(proposal.body).toEqual({ cost_type: 'PARTS', several: true });
+
+    const linked = { purchaseInvoiceId: bill.id };
+    const note = (
+      await record(vendorId, { ...linked, creditNumber: 'GS-K1' }).expect(201)
+    ).body as { id: string; cost_type: string };
+    expect(note.cost_type).toBe('PARTS');
+    const none = await record(vendorId, {
+      ...linked,
+      creditNumber: 'GS-K2',
+      costType: '',
+    }).expect(201);
+    expect(none.body.cost_type).toBeNull();
+
+    const change = (bearer: string, costType: string | null) =>
+      http()
+        .patch(`/api/vendor-credit-notes/${note.id}/cost-type`)
+        .set('Authorization', bearer)
+        .send({ costType });
+    await change(tech, 'FREIGHT').expect(403);
+    await change(stranger, 'FREIGHT').expect(404);
+    await change(owner, 'NOPE').expect(400);
+    const changed = await change(accounting, 'FREIGHT').expect(200);
+    expect(changed.body.cost_type).toBe('FREIGHT');
+
+    const stored = await prisma.vendorCreditNote.findFirstOrThrow({
+      where: { id: note.id },
+    });
+    const run = await prisma.accountingExport.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: stored.legal_entity_id!,
+        date_from: new Date(today()),
+        date_to: new Date(today()),
+        profile_snapshot: {},
+        document_manifest: [
+          {
+            kind: 'VENDOR_CREDIT_NOTE',
+            id: note.id,
+            number: 'GS-K1',
+            date: today(),
+          },
+        ],
+        site_ids: [],
+        file_bytes: Buffer.from('x'),
+        file_sha256: 'x',
+        byte_length: 1,
+        row_count: 1,
+        document_count: 1,
+        idempotency_key: randomUUID(),
+        request_hash: 'x',
+      },
+    });
+    const refused = await change(owner, null).expect(409);
+    expect(refused.body.code).toBe('VENDOR_CREDIT_NOTE_EXPORTED');
+    await prisma.accountingExport.deleteMany({ where: { id: run.id } });
   });
 
   it('books a credit note of a locked month on the first open day (AUT-4613)', async () => {

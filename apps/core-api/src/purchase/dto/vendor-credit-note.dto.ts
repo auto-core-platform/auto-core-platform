@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PurchaseTaxCode } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { PurchaseCostType, PurchaseTaxCode } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
@@ -10,6 +10,7 @@ import {
   IsString,
   Max,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import { VENDOR_CREDIT_NOTE_MAX_AMOUNT } from '../vendor-credit-note.helpers.js';
@@ -72,6 +73,69 @@ export class CreateVendorCreditNoteDto {
   @Type(() => Number)
   @IsIn([19, 7])
   exportTaxRate?: number;
+
+  @ApiPropertyOptional({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description:
+      'AUT-4885 cost type that decides the expense account. Empty = default account. Omit to take it from the bill.',
+  })
+  @IsOptional()
+  // A multipart field cannot carry null.
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsEnum(PurchaseCostType)
+  costType?: PurchaseCostType | null;
+}
+
+export class VendorCreditCostTypeProposalQueryDto {
+  @ApiProperty({ description: 'Bill the credit note belongs to.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(64)
+  purchaseInvoiceId!: string;
+
+  @ApiProperty({ enum: PurchaseTaxCode })
+  @IsEnum(PurchaseTaxCode)
+  taxCode!: PurchaseTaxCode;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  taxRate!: number;
+
+  @ApiPropertyOptional({ enum: [19, 7] })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([19, 7])
+  exportTaxRate?: number;
+}
+
+export class VendorCreditCostTypeProposalDto {
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description: 'Cost type with the largest amount; null = default account',
+  })
+  cost_type!: PurchaseCostType | null;
+
+  @ApiProperty({
+    description: 'The bill has more than one cost type at this VAT rate.',
+  })
+  several!: boolean;
+}
+
+export class SetVendorCreditCostTypeDto {
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description: 'null = default expense account',
+  })
+  @ValidateIf((dto: SetVendorCreditCostTypeDto) => dto.costType !== null)
+  @IsEnum(PurchaseCostType)
+  costType!: PurchaseCostType | null;
 }
 
 export class OffsetVendorCreditNoteDto {
@@ -122,6 +186,14 @@ export class VendorCreditNoteResponseDto {
 
   @ApiProperty({ enum: PurchaseTaxCode })
   tax_code!: PurchaseTaxCode;
+
+  @ApiProperty({
+    enum: PurchaseCostType,
+    enumName: 'PurchaseCostType',
+    nullable: true,
+    description: 'AUT-4885 cost type it is booked with; null = default account',
+  })
+  cost_type!: PurchaseCostType | null;
 
   @ApiProperty({ type: String, nullable: true })
   purchase_invoice_id!: string | null;
