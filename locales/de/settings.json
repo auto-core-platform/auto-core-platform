@@ -3664,10 +3664,10 @@
         "label": "Befund beantwortet"
       },
       "recipients": {
-        "CUSTOMER_ESTIMATE_DECIDED": "Serviceberater des Auftrags, sonst alle Serviceberater und zugewiesener Mechaniker",
+        "CUSTOMER_ESTIMATE_DECIDED": "Zugewiesener Mechaniker und Serviceberater des Auftrags, sonst alle Serviceberater",
         "WORKSHOP_TASK_WAITING_CUSTOMER": "Serviceberater des Auftrags, sonst alle Serviceberater",
-        "WORKSHOP_PART_REQUESTED": "Serviceberater des Auftrags, sonst alle Serviceberater und Teiledienst",
-        "WORKSHOP_PARTS_READY": "Serviceberater des Auftrags, sonst alle Serviceberater und zugewiesener Mechaniker",
+        "WORKSHOP_PART_REQUESTED": "Teiledienst und Serviceberater des Auftrags, sonst alle Serviceberater",
+        "WORKSHOP_PARTS_READY": "Zugewiesener Mechaniker und Serviceberater des Auftrags, sonst alle Serviceberater",
         "WORKSHOP_FINDING_DECIDED": "Mechaniker, der den Befund gesendet hat",
         "STOCK_TRANSFER_CANCELLED": "Teiledienst",
         "STOCK_TRANSFER_DISCREPANCY": "Teiledienst",

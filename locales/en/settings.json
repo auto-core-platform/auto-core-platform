@@ -3664,10 +3664,10 @@
         "label": "Finding answered"
       },
       "recipients": {
-        "CUSTOMER_ESTIMATE_DECIDED": "Service advisor of the order, otherwise all service advisors and the assigned mechanic",
+        "CUSTOMER_ESTIMATE_DECIDED": "Assigned mechanic and service advisor of the order, otherwise all service advisors",
         "WORKSHOP_TASK_WAITING_CUSTOMER": "Service advisor of the order, otherwise all service advisors",
-        "WORKSHOP_PART_REQUESTED": "Service advisor of the order, otherwise all service advisors and parts clerks",
-        "WORKSHOP_PARTS_READY": "Service advisor of the order, otherwise all service advisors and the assigned mechanic",
+        "WORKSHOP_PART_REQUESTED": "Parts clerks and service advisor of the order, otherwise all service advisors",
+        "WORKSHOP_PARTS_READY": "Assigned mechanic and service advisor of the order, otherwise all service advisors",
         "WORKSHOP_FINDING_DECIDED": "The mechanic who sent the finding",
         "STOCK_TRANSFER_CANCELLED": "Parts clerks",
         "STOCK_TRANSFER_DISCREPANCY": "Parts clerks",

@@ -132,7 +132,7 @@ test.describe('Notification recipients (AUT-2213)', () => {
 
     const t = enSettings.notifications;
     await expect(page.getByText(t.events.notRecipient).first()).toBeVisible();
-    await expect(page.getByText('To: Service advisor of the order, otherwise all service advisors and parts clerks at the order site')).toBeVisible();
+    await expect(page.getByText('To: Parts clerks and service advisor of the order, otherwise all service advisors at the order site')).toBeVisible();
     await expect(page.getByText(t.events.notRecipient)).toHaveCount(1);
     await testInfo.attach('notification-recipients-accounting-en', { body: await page.screenshot(), contentType: 'image/png' });
   });
