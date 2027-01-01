@@ -386,7 +386,8 @@ describe.each([
         ]),
       ).resolves.toEqual(unchanged);
       await expect(save([{ ...part, quantity: 2 }])).resolves.toEqual({
-        gross: 253,
+        // 212.60 net: VAT is rounded on the sum of the rate, not per unit.
+        gross: 252.99,
         lines: [
           ['Teil', 2],
           [DEPOSIT, 2],
