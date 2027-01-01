@@ -3,6 +3,7 @@ import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import {
   createSiteMemberBearer,
   createTenantAwarePrisma,
@@ -629,6 +630,16 @@ describe('Workshop order above the credit limit (e2e, AUT-4907)', () => {
       data: { mechanic_id: own.id },
     });
 
+    await prisma.attendanceEvent.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        employee_id: own.id,
+        type: 'CLOCK_IN',
+        source: 'SELF',
+        occurred_at: new Date(Date.now() - 60_000),
+      },
+    });
+
     const started = await http()
       .post(`/api/mechanic/tasks/${order.taskId}/start`)
       .set('Authorization', techBearer)
@@ -641,22 +652,17 @@ describe('Workshop order above the credit limit (e2e, AUT-4907)', () => {
   it('WHEN an order above the limit is invoiced THEN the invoice is issued', async () => {
     const payer = await payerNearLimit();
     const orderId = await finishedOrder(payer);
-    await prisma.workshopTaskLineItem.updateMany({
-      where: {
-        tenant_id: tenant.tenantId,
-        task: { workshop_order_id: orderId },
-      },
+    const task = await prisma.workshopTask.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, workshop_order_id: orderId },
+    });
+    const line = await prisma.workshopTaskLineItem.findFirstOrThrow({
+      where: { tenant_id: tenant.tenantId, workshop_task_id: task.id },
+    });
+    await prisma.workshopTaskLineItem.update({
+      where: { id: line.id, tenant_id: tenant.tenantId },
       data: { unit_price: ORDER_NET },
     });
-    await prisma.legalEntity.updateMany({
-      where: { tenant_id: tenant.tenantId },
-      data: {
-        address_street: 'Werkstraße 1',
-        address_zip: '1010',
-        address_city: 'Wien',
-        vat_id: 'ATU12345678',
-      },
-    });
+    await seedReadySellerAndAccountingProfile(prisma, tenant.tenantId);
     const draft = await http()
       .post('/api/invoices/drafts')
       .set('Authorization', adminBearer)
@@ -667,7 +673,7 @@ describe('Workshop order above the credit limit (e2e, AUT-4907)', () => {
       .patch(`/api/invoices/${draft.body.id}/issue`)
       .set('Authorization', adminBearer);
 
-    expect(issued.body.status).toBe('ISSUED');
+    expect(issued.body).toMatchObject({ status: 'ISSUED' });
   });
 
   it('WHEN a mechanic asks for or confirms the credit limit THEN the answer is 403', async () => {
