@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoCriticalA11yViolations } from './utils/a11y'
+import { heightOf } from './utils/height-of'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { DE_SHELL } from './helpers/de-shell'
@@ -632,7 +633,7 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     await expect(second.getByLabel(W.editor.complaint)).toHaveValue('Text aus Fenster zwei')
     expect(claim.complaint).toBe('Text aus Fenster eins')
     const reload = notice.getByRole('button', { name: deWorkshop.warranty.stale.reload })
-    expect((await reload.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await expect.poll(heightOf(reload)).toBeGreaterThanOrEqual(44)
     await reload.click()
 
     const choice = second.getByRole('alertdialog', { name: deWorkshop.warranty.stale.title })
