@@ -3,6 +3,7 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { isMcpSupervisorRole, McpAuthorization } from './mcp.authorization.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 describe('MCP delegated permissions', () => {
   const user = {
@@ -18,7 +19,7 @@ describe('MCP delegated permissions', () => {
   );
 
   it('opens a session for a current TECH membership but refuses its non-mechanic tools (AUT-2510)', async () => {
-    findFirst.mockResolvedValue({ role: 'TECH', demo_access_expires_at: null });
+    findFirst.mockResolvedValue(memberRow('TECH'));
     await expect(
       authorization.assertTenantAccess({ ...user }),
     ).resolves.toBeUndefined();
@@ -35,17 +36,14 @@ describe('MCP delegated permissions', () => {
   });
 
   it('hides every tool but the mechanic tools from a TECH member and nothing from SALES', async () => {
-    findFirst.mockResolvedValue({ role: 'TECH', demo_access_expires_at: null });
+    findFirst.mockResolvedValue(memberRow('TECH'));
     const hidden = await authorization.hiddenToolNames('u1', 't1');
     expect(hidden.has('propose_mechanic_finding')).toBe(false);
     expect(hidden.has('list_workshop_tasks')).toBe(false);
     expect(hidden.has('list_workshop_orders')).toBe(true);
     expect(hidden.has('whoami')).toBe(true);
     expect(hidden.size).toBe(MCP_TOOL_NAMES_WITH_WAVE2.length - 2);
-    findFirst.mockResolvedValue({
-      role: 'SALES',
-      demo_access_expires_at: null,
-    });
+    findFirst.mockResolvedValue(memberRow('SALES'));
     expect((await authorization.hiddenToolNames('u1', 't1')).size).toBe(0);
   });
 
@@ -56,27 +54,18 @@ describe('MCP delegated permissions', () => {
   });
 
   it('checks the current permission on every call in the same MCP session', async () => {
-    findFirst.mockResolvedValueOnce({
-      role: 'ADMIN',
-      demo_access_expires_at: null,
-    });
+    findFirst.mockResolvedValueOnce(memberRow('ADMIN'));
     await expect(
       authorization.assertToolForSession('list_audit_events', 'u1', 't1'),
     ).resolves.toBeUndefined();
-    findFirst.mockResolvedValueOnce({
-      role: 'SALES',
-      demo_access_expires_at: null,
-    });
+    findFirst.mockResolvedValueOnce(memberRow('SALES'));
     await expect(
       authorization.assertToolForSession('list_audit_events', 'u1', 't1'),
     ).rejects.toThrow(ForbiddenException);
   });
 
   it('refuses delegation across tenants even for a tenant administrator', async () => {
-    findFirst.mockResolvedValue({
-      role: 'ADMIN',
-      demo_access_expires_at: null,
-    });
+    findFirst.mockResolvedValue(memberRow('ADMIN'));
     await expect(
       authorization.assertToolForSession('whoami', 'u1', 'other-tenant'),
     ).rejects.toThrow(ForbiddenException);

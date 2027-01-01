@@ -18,6 +18,8 @@ import {
   type SiteAccessScopeUpdatedPayload,
   type SiteContextUpdatedPayload,
 } from './dashboard-events.types.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 const mockCreateAdapter = jest.fn(() => 'mock-redis-adapter');
 
 const mockPubQuit = jest.fn<() => Promise<string>>().mockResolvedValue('OK');
@@ -608,10 +610,6 @@ function createClient(token?: string): Socket {
   });
 }
 
-function memberRow(role: string) {
-  return { role, demo_access_expires_at: null };
-}
-
 describe('DashboardGateway', () => {
   let authService: {
     authenticateBearerToken: jest.Mock<
@@ -1051,7 +1049,7 @@ describe('DashboardGateway', () => {
       const harness = createRoomRoutingHarness();
       const sockets = new Map<string, Socket>();
       for (const member of members) {
-        findMember.mockResolvedValueOnce(memberRow(member.role));
+        findMember.mockResolvedValueOnce(memberRow(member.role as LegacyRole));
         siteContext.listAuthorizedSiteIds.mockResolvedValueOnce(member.sites);
         siteContext.resolveSiteId.mockResolvedValueOnce(
           member.activeSite ?? null,
@@ -1466,7 +1464,9 @@ describe('DashboardGateway', () => {
   }
 
   function transferMember(firebaseUid: string, role = 'ADMIN') {
-    return { role, demo_access_expires_at: null, user: { firebaseUid } };
+    return memberRow(role as LegacyRole, {
+      user: { firebaseUid, employees: [] },
+    });
   }
 
   it('redacts source locations for destination members and keeps delivery in the transfer tenant', async () => {

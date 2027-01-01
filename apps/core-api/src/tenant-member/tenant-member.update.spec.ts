@@ -9,6 +9,7 @@ import {
 } from './tenant-member.update.js';
 import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 describe('buildMembershipUpdateData', () => {
   it('maps only the role when only the role is provided', () => {
@@ -132,11 +133,10 @@ describe('isSecuritySensitiveChange', () => {
 
 describe('membership role change when the audit insert fails', () => {
   it('rolls the role change back when the audit delegate rejects', async () => {
-    const membership = {
+    const membership = memberRow(TenantMemberRole.ADMIN, {
       id: 'membership-1',
       tenant_id: 'tenant-a',
       user_id: 'user-1',
-      role: TenantMemberRole.ADMIN,
       is_active: true,
       createdAt: new Date('2026-04-23T10:00:00.000Z'),
       updatedAt: new Date('2026-04-23T10:00:00.000Z'),
@@ -148,7 +148,7 @@ describe('membership role change when the audit insert fails', () => {
         firebaseUid: 'firebase-uid-1',
         active_tenant_id: 'tenant-a',
       },
-    };
+    });
     let committedRole: TenantMemberRole = TenantMemberRole.ADMIN;
     const auditCreate = jest
       .fn()
@@ -161,7 +161,7 @@ describe('membership role change when the audit insert fails', () => {
     );
     const committedMembership = {
       ...membership,
-      role: TenantMemberRole.TECH,
+      ...memberRow(TenantMemberRole.TECH),
       scope_epoch: 1n,
       updatedAt: new Date('2026-04-23T11:00:00.000Z'),
     };
@@ -189,11 +189,10 @@ describe('membership role change when the audit insert fails', () => {
           active_tenant_id: 'tenant-a',
           platformAdmin: null,
           memberships: [
-            {
+            memberRow(TenantMemberRole.TECH, {
               tenant_id: 'tenant-a',
-              role: TenantMemberRole.TECH,
               is_active: true,
-            },
+            }),
           ],
         }),
       },

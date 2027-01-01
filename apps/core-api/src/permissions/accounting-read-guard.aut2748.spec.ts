@@ -5,6 +5,8 @@ import { OPERATION_TABLE } from './operation-table.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
 import { listRegisteredRoutes } from './route-inventory.js';
+import { memberRow } from './member-row.spec.support.js';
+import type { LegacyRole } from './operation-types.js';
 
 /** AUT-2748: controllers whose GET routes were readable by ACCOUNTING because no PermissionGuard was set. */
 const GUARDED_CONTROLLERS = [
@@ -32,7 +34,7 @@ async function decide(role: string, route: (typeof routes)[number]) {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

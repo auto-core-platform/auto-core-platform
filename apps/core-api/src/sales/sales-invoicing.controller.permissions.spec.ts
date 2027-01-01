@@ -8,6 +8,8 @@ import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { listRegisteredRoutes } from '../permissions/route-inventory.js';
 import { SalesOrderController } from './sales-order/sales-order.controller.js';
 import { SalesController } from './sales.controller.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 type Handler = (...args: never[]) => unknown;
 type Route = {
@@ -108,7 +110,7 @@ function canActivate(role: string, route: Route): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   return new PermissionGuard(resolver).canActivate(contextFor(role, route));

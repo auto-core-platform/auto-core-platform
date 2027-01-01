@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { LandingDemoSignInGrantService } from '../landing-demo-access/landing-demo-sign-in-grant.service.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 import type { AuthSessionService as AuthSessionServiceType } from './auth-session.service.js';
 
 const getFirebaseAdminAuth = jest.fn<(...args: never[]) => unknown>();
@@ -31,12 +33,11 @@ const ACTIVE_SITE_ID = 'site-1';
 
 function membership(
   tenantId: string,
-  role: string,
+  role: LegacyRole,
   overrides: { is_active?: boolean; tenantActive?: boolean } = {},
 ) {
-  return {
+  return memberRow(role, {
     tenant_id: tenantId,
-    role,
     is_active: overrides.is_active ?? true,
     tenant: {
       id: tenantId,
@@ -46,7 +47,7 @@ function membership(
       default_locale: 'de',
       format_locale: 'de-AT',
     },
-  };
+  });
 }
 
 describe('AuthSessionService effective capabilities', () => {
@@ -68,9 +69,8 @@ describe('AuthSessionService effective capabilities', () => {
       locale: null,
       platformAdmin: null,
       memberships: [
-        {
+        memberRow('ADMIN', {
           tenant_id: ACTIVE_TENANT_ID,
-          role: 'ADMIN',
           is_active: true,
           tenant: {
             id: ACTIVE_TENANT_ID,
@@ -80,7 +80,7 @@ describe('AuthSessionService effective capabilities', () => {
             default_locale: 'de',
             format_locale: 'de-AT',
           },
-        },
+        }),
       ],
     };
     const findMembership = asyncMock().mockResolvedValue(
@@ -293,9 +293,8 @@ describe('AuthSessionService active-site session projection', () => {
       active_site_id: ACTIVE_SITE_ID,
       platformAdmin: null,
       memberships: [
-        {
+        memberRow('ADMIN', {
           tenant_id: ACTIVE_TENANT_ID,
-          role: 'ADMIN',
           is_active: true,
           tenant: {
             id: ACTIVE_TENANT_ID,
@@ -303,7 +302,7 @@ describe('AuthSessionService active-site session projection', () => {
             slug: 'tenant-one',
             is_active: true,
           },
-        },
+        }),
       ],
     });
     const systemPrisma = {
@@ -343,9 +342,8 @@ describe('AuthSessionService identity resolution and email verification', () => 
     active_site_id: null,
     platformAdmin: null,
     memberships: [
-      {
+      memberRow('ADMIN', {
         tenant_id: ACTIVE_TENANT_ID,
-        role: 'ADMIN' as const,
         is_active: true,
         tenant: {
           id: ACTIVE_TENANT_ID,
@@ -353,7 +351,7 @@ describe('AuthSessionService identity resolution and email verification', () => 
           slug: 'tenant-one',
           is_active: true,
         },
-      },
+      }),
     ],
   };
 

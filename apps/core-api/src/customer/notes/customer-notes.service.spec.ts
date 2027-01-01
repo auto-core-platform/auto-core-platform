@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { AuditLogAction, CustomerNoteRetentionClass } from '@prisma/client';
 import { CustomerNotesService } from './customer-notes.service.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 const tenantId = 'tenant-1';
 const customerId = 'cust-1';
@@ -30,30 +31,32 @@ function createService(
   const prisma = {
     customer: { findFirst: jest.fn().mockResolvedValue({ id: customerId }) },
     tenantMember: {
-      findFirst: jest.fn().mockResolvedValue({ id: 'mem-1', role: 'SALES' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(memberRow('SALES', { id: 'mem-1' })),
     },
     workshopOrder: {
-      groupBy: jest
-        .fn()
-        .mockResolvedValue(
-          overrides?.lastWorkshopAt
-            ? [
-                {
-                  customer_id: customerId,
-                  _max: { createdAt: overrides.lastWorkshopAt },
-                },
-              ]
-            : [],
-        ),
+      groupBy: jest.fn().mockResolvedValue(
+        overrides?.lastWorkshopAt
+          ? [
+              {
+                customer_id: customerId,
+                _max: { createdAt: overrides.lastWorkshopAt },
+              },
+            ]
+          : [],
+      ),
     },
     salesOrder: { groupBy: jest.fn().mockResolvedValue([]) },
     invoice: {
       groupBy: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue(
-        overrides?.invoiceDate
-          ? { id: 'inv-1', date: overrides.invoiceDate }
-          : null,
-      ),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          overrides?.invoiceDate
+            ? { id: 'inv-1', date: overrides.invoiceDate }
+            : null,
+        ),
     },
     creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     loanerBooking: { groupBy: jest.fn().mockResolvedValue([]) },
@@ -159,9 +162,9 @@ describe('CustomerNotesService', () => {
     await expect(
       service.update(customerId, 'note-1', { body: 'Edit' }),
     ).rejects.toThrow(ForbiddenException);
-    await expect(
-      service.setPinned(customerId, 'note-1', true),
-    ).rejects.toThrow(ForbiddenException);
+    await expect(service.setPinned(customerId, 'note-1', true)).rejects.toThrow(
+      ForbiddenException,
+    );
     await expect(service.remove(customerId, 'note-1')).rejects.toThrow(
       ForbiddenException,
     );
