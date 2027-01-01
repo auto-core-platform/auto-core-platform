@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCheckInPage } from './utils/check-in-mocks'
+import { mockWorkshopOrderDetail } from './utils/workshop-order-page-mocks'
 import { expectPaletteActions } from './utils/palette'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -700,5 +701,48 @@ test.describe('AUT-4909: condition and repair order signed one after the other (
     await expect(dialog).toHaveCount(0)
     expect(signed).toMatchObject({ channel: 'CHECK_IN', priceMode: 'LINES', signedByName: 'Alex Muster' })
     await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+  })
+
+  test('WHEN a signature is required and a sheet is printed THEN the office can record a reason or upload the scan', async ({ page }, testInfo) => {
+    await mockWorkshopOrderDetail(page, { id: ORDER_ID, orderNumber: 'WO-2026-4909', status: 'INTAKE', tasks: [] })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/repair-orders`), (route) =>
+      route.fulfill({
+        json: {
+          requirement: 'REQUIRED',
+          isInternal: false,
+          needed: true,
+          blocksWorkStart: true,
+          signed: false,
+          approvedEstimate: false,
+          waiver: null,
+          documents: [
+            {
+              id: 'repair-order-paper', status: 'PRINTED', channel: 'PAPER', signedByName: null, signedAt: null,
+              createdAt: new Date().toISOString(), priceMode: 'BY_EFFORT', upperLimitCents: null, termsVersion: null, hasScan: false,
+            },
+          ],
+          unsignedTaskIds: [],
+          // Present for a member who reads customer data: the card then offers the files and the upload.
+          draft: {
+            contentSha256: 'a'.repeat(64), customer: null, payer: null,
+            vehicle: { make: 'VW', model: 'Golf', plate: 'W-TEST 1', vin: 'VINSYNTH000000001', mileage: 88000 },
+            reportedIssue: null, tasks: [], linesTotalGrossCents: null, approvalLimitCents: null, wishedDateDefault: null, terms: null,
+          },
+        },
+      }),
+    )
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
+
+    await page.getByRole('button', { name: deWorkshop.repairOrder.waiver.open }).click()
+    const waiver = page.getByRole('dialog', { name: deWorkshop.repairOrder.waiver.title })
+    await expect(waiver.getByRole('button', { name: deWorkshop.repairOrder.waiver.confirm })).toBeDisabled()
+    await testInfo.attach('repair-order-waiver-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+    await waiver.getByRole('button', { name: deWorkshop.repairOrder.cancel }).click()
+    await expect(waiver).toHaveCount(0)
+
+    await page.getByTestId('repair-order-card').getByRole('button', { name: deWorkshop.repairOrder.scan.open }).click()
+    const upload = page.getByRole('dialog', { name: deWorkshop.repairOrder.scan.title })
+    await expect(upload.getByLabel(deWorkshop.repairOrder.scan.file)).toBeVisible()
+    await testInfo.attach('repair-order-scan-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
   })
 })

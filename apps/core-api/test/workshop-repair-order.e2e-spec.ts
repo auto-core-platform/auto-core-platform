@@ -685,4 +685,48 @@ describe('AUT-4909 repair order signed at drop-off (e2e)', () => {
       { status: 'SIGNED', signed_by_name: 'Synthetic Signer' },
     ]);
   });
+
+  it('WHEN a customer with a waiver is erased THEN neither the audit log nor the history holds the reason', async () => {
+    const reason = `Phone call with Synthetic Signer ${randomUUID()}`;
+    const customer = await newCustomer();
+    const { orderId } = await newOrder({ customerId: customer.id });
+    await http()
+      .post(`${base(orderId)}/waiver`)
+      .set(auth())
+      .send({ reason })
+      .expect(200);
+    const history = async () =>
+      JSON.stringify(
+        (
+          await http()
+            .get(`/api/workshop/orders/${orderId}/history`)
+            .set(auth())
+            .expect(200)
+        ).body.data,
+      );
+    const auditRows = async () =>
+      JSON.stringify(
+        await basePrisma.auditLog.findMany({
+          where: { tenant_id: tenantId, entity_id: orderId },
+          select: { diff: true, before: true, after: true },
+        }),
+      );
+    expect(await history()).toContain(reason);
+    expect(await auditRows()).not.toContain(reason);
+
+    await prisma.workshopOrder.updateMany({
+      where: { tenant_id: tenantId, id: orderId },
+      data: { status: 'CANCELLED' },
+    });
+    await http()
+      .post(`/api/customers/${customer.id}/erase`)
+      .set(auth())
+      .send({})
+      .expect(201);
+
+    expect(await auditRows()).not.toContain(reason);
+    const after = await history();
+    expect(after).toContain('repairOrderWaiver');
+    expect(after).not.toContain(reason);
+  });
 });

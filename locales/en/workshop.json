@@ -29,7 +29,7 @@
       "mechanic": "Mechanic removed",
       "serviceAdvisor": "Service advisor removed",
       "reportedIssue": "Problem removed",
-      "repairOrderWaiver": "Reason for working without a repair order removed",
+      "repairOrderWaiver": "Continued without a signed repair order",
       "handover": "Handover taken back"
     }
   },

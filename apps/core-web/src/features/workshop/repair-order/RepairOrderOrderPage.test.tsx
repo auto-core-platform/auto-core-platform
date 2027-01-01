@@ -9,6 +9,7 @@ import type { WorkshopOrder } from '@/api/types'
 import type { RepairOrderDocument, RepairOrderState } from '@/api/workshop-repair-order'
 import { DocumentNotices } from '@/components/document/DocumentNotices'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { useMountedPageActions } from '@/features/actions/use-current-record-actions'
 import { runUpdateWorkshopOrderTaskStatus } from '@/features/actions/work-order-row-actions'
 import { WorkshopOrderHeader } from '@/pages/workshop/components/WorkshopOrderHeader'
 import { triggerBlobDownload } from '@/lib/download'
@@ -223,4 +224,39 @@ describe('repair order on the order page (AUT-4909)', () => {
       ]),
     )
   })
+
+  it('offers the files and the scan upload of each document in Cmd+K', async () => {
+    state = repairOrderState({
+      needed: false,
+      signed: true,
+      documents: [
+        document({ id: 'ro-2', status: 'PRINTED', channel: 'PAPER', signedByName: null, signedAt: null }),
+        document({ hasScan: true }),
+      ],
+    })
+    page(
+      <>
+        <RepairOrderCard order={ORDER} />
+        <Palette />
+      </>,
+    )
+    await screen.findByTestId('repair-order-card')
+
+    const labels = () => screen.getAllByTestId('palette-entry').map((entry) => entry.textContent)
+    await waitFor(() => expect(labels().filter((label) => label?.startsWith(`${text.openPdf}: `))).toHaveLength(2))
+    expect(labels().filter((label) => label?.startsWith(`${text.openScan}: ${text.status.SIGNED}`))).toHaveLength(1)
+    expect(labels().filter((label) => label?.startsWith(`${text.scan.open}: ${text.status.PRINTED}`))).toHaveLength(1)
+  })
 })
+
+function Palette() {
+  return (
+    <ul>
+      {useMountedPageActions().map((entry) => (
+        <li key={entry.id} data-testid="palette-entry">
+          {entry.label}
+        </li>
+      ))}
+    </ul>
+  )
+}

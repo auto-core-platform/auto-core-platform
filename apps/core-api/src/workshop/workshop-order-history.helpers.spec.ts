@@ -232,7 +232,11 @@ describe('loadOrderHistory (AUT-4037)', () => {
     await loadOrderHistory(found.services, 'o1');
     expect(found.findOrder).toHaveBeenCalledWith({
       where: { id: 'o1', tenant_id: 't1', site_id: 's1' },
-      select: { id: true },
+      select: {
+        id: true,
+        repair_order_waived_at: true,
+        repair_order_waiver_reason: true,
+      },
     });
     for (const [args] of found.findRows.mock.calls) {
       expect(args.where).toMatchObject({ tenant_id: 't1', entity_id: 'o1' });
@@ -247,17 +251,43 @@ describe('loadOrderHistory (AUT-4037)', () => {
 });
 
 describe('loadOrderHistory: repair order (AUT-4909)', () => {
-  it('shows why work went on without a signed repair order', async () => {
-    const { services } = setup({
-      updates: [
-        row('w', {
-          repair_order_waiver_reason: { before: null, after: 'Key box' },
-        }),
-      ],
-    });
-    const history = await loadOrderHistory(services, 'o1');
-    expect(history.data[0].changes).toEqual([
+  const waivedAt = at.toISOString();
+  const waiver = row('w', {
+    repair_order_waived_at: { before: null, after: waivedAt },
+  });
+
+  const changes = async (order: object) => {
+    const { services } = setup({ updates: [waiver], order });
+    return (await loadOrderHistory(services, 'o1')).data[0].changes;
+  };
+
+  it('shows why work went on without a signed repair order, from the order', async () => {
+    await expect(
+      changes({
+        id: 'o1',
+        repair_order_waived_at: at,
+        repair_order_waiver_reason: 'Key box',
+      }),
+    ).resolves.toEqual([
       { field: 'repairOrderWaiver', before: null, after: 'Key box' },
     ]);
   });
+
+  it.each([
+    ['the reason was erased', at, null],
+    ['a later waiver replaced it', new Date(at.getTime() + 1000), 'Phone'],
+  ])(
+    'keeps the entry without a reason when %s',
+    async (_case, time, reason) => {
+      await expect(
+        changes({
+          id: 'o1',
+          repair_order_waived_at: time,
+          repair_order_waiver_reason: reason,
+        }),
+      ).resolves.toEqual([
+        { field: 'repairOrderWaiver', before: null, after: null },
+      ]);
+    },
+  );
 });

@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useAccess } from '@/access/use-access'
-import type { Access } from '@/access/access'
 import type { WorkshopOrder } from '@/api/types'
 import { fetchRepairOrderFile, type RepairOrderDocument, type RepairOrderState } from '@/api/workshop-repair-order'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PublishedActionButton } from '@/features/actions/PublishedActionButton'
 import {
   createOpenRepairOrderPdfAction,
   createOpenRepairOrderScanAction,
@@ -28,7 +28,6 @@ type RowProps = {
   orderId: string
   orderNumber: string
   document: RepairOrderDocument
-  access: Access
   /** False without the right to read customer data: the files name the customer. */
   readable: boolean
   onUpload: (id: string) => void
@@ -52,39 +51,37 @@ function DocumentFacts({ document }: { document: RepairOrderDocument }) {
   )
 }
 
-function DocumentRow({ orderId, orderNumber, document, access, readable, onUpload }: RowProps) {
+function DocumentRow({ orderId, orderNumber, document, readable, onUpload }: RowProps) {
   const { t } = useTranslation('workshop')
-  const actions = useMemo(
-    () => ({
-      pdf: createOpenRepairOrderPdfAction(t),
-      scan: createOpenRepairOrderScanAction(t),
-      upload: createUploadRepairOrderScanAction(t),
-    }),
-    [t],
+  const open = useCallback(
+    async (kind: 'pdf' | 'scan') => {
+      try {
+        await openDocumentInNewTab(
+          () => fetchRepairOrderFile(orderId, document.id, kind),
+          // A scan may be a photo: the file name follows its type.
+          (blob) => `${t('repairOrder.fileName')}-${orderNumber}.${EXTENSIONS[blob.type] ?? 'pdf'}`,
+        )
+      } catch (error) {
+        toast.error(getErrorMessage(error, t('repairOrder.fileFailed')))
+      }
+    },
+    [orderId, orderNumber, document.id, t],
   )
-  const open = async (kind: 'pdf' | 'scan') => {
-    try {
-      await openDocumentInNewTab(
-        () => fetchRepairOrderFile(orderId, document.id, kind),
-        // A scan may be a photo: the file name follows its type.
-        (blob) => `${t('repairOrder.fileName')}-${orderNumber}.${EXTENSIONS[blob.type] ?? 'pdf'}`,
-      )
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('repairOrder.fileFailed')))
-    }
-  }
-  const button = { record: { id: document.id, enabled: true }, access, size: 'sm' as const, className: 'min-h-11' }
+  const openPdf = useCallback(() => void open('pdf'), [open])
+  const openScan = useCallback(() => void open('scan'), [open])
+  const upload = useCallback(() => onUpload(document.id), [onUpload, document.id])
+  // Cmd+K names the document, since an order can hold several.
+  const name = `${t(`repairOrder.status.${document.status}`)} ${formatDateTime(document.signedAt ?? document.createdAt)}`
+  const button = { t, subject: { id: document.id, name }, size: 'sm' as const, showIcon: true }
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="repair-order-document">
       <DocumentFacts document={document} />
       {readable ? (
         <div className="flex flex-wrap gap-2">
-          <RegistryActionButton {...button} action={actions.pdf} runContext={{ run: () => void open('pdf') }} />
-          {document.hasScan ? (
-            <RegistryActionButton {...button} action={actions.scan} runContext={{ run: () => void open('scan') }} />
-          ) : null}
+          <PublishedActionButton {...button} createAction={createOpenRepairOrderPdfAction} onRun={openPdf} />
+          {document.hasScan ? <PublishedActionButton {...button} createAction={createOpenRepairOrderScanAction} onRun={openScan} /> : null}
           {document.status === 'PRINTED' ? (
-            <RegistryActionButton {...button} action={actions.upload} runContext={{ run: () => onUpload(document.id) }} />
+            <PublishedActionButton {...button} createAction={createUploadRepairOrderScanAction} onRun={upload} />
           ) : null}
         </div>
       ) : null}
@@ -114,7 +111,6 @@ function SignNewButton({ orderId, status, state }: { orderId: string; status: st
 /** The repair orders of the order; older ones stay when a new one is signed. */
 export function RepairOrderCard({ order }: { order: Pick<WorkshopOrder, 'id' | 'order_number' | 'status'> }) {
   const { t } = useTranslation('workshop')
-  const access = useAccess()
   const { data } = useOrderRepairOrder(order.id)
   const [uploadId, setUploadId] = useState<string | null>(null)
   if (!data?.documents?.length) return null
@@ -132,7 +128,6 @@ export function RepairOrderCard({ order }: { order: Pick<WorkshopOrder, 'id' | '
               orderId={order.id}
               orderNumber={order.order_number}
               document={document}
-              access={access}
               readable={data.draft !== null}
               onUpload={setUploadId}
             />

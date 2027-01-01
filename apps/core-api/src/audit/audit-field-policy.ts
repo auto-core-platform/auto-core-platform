@@ -404,7 +404,13 @@ export const AUTOMATIC_AUDIT_TABLES: AuditFieldPolicyTables = {
   ...DEFAULT_TABLES,
   denied: {
     ...AUDIT_DENIED_FIELDS,
-    WorkshopOrder: ['callback_phone', 'intake_snapshot'],
+    // AUT-4909: the waiver reason is free text about the customer; the history reads it from the order, so that an
+    // erasure leaves no copy behind in the append-only log.
+    WorkshopOrder: [
+      'callback_phone',
+      'intake_snapshot',
+      'repair_order_waiver_reason',
+    ],
   },
 };
 

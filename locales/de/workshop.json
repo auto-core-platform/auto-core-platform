@@ -29,7 +29,7 @@
       "mechanic": "Mechaniker entfernt",
       "serviceAdvisor": "Serviceberater entfernt",
       "reportedIssue": "Problem entfernt",
-      "repairOrderWaiver": "Grund für die Arbeit ohne Reparaturauftrag entfernt",
+      "repairOrderWaiver": "Weiter ohne unterschriebenen Reparaturauftrag",
       "handover": "Übergabe zurückgenommen"
     }
   },
