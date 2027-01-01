@@ -33,9 +33,11 @@ import { useWorkshopOrderBulkActions } from './WorkshopOrderBulkActions'
 /**
  * AUT-4906: the narrow checkbox column; on tablets the other cells give it room, so the mechanic stays in view (AUT-4033).
  * The sort button of the next heading reaches 12 px to the left: 6 px stay free, so both are safe to hit (WCAG 2.5.8).
+ * On phones the checkbox stands in the last line of the card, beside "…": next to the customer it would push the status
+ * onto a line of its own and only one card would fit on the first screen.
  */
 const SELECTABLE_LIST_CLASS =
-  'lg:[&_th:has([role=checkbox])]:pr-1.5 md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5 md:max-lg:[&_td[data-column-id=select]]:px-1 md:max-lg:[&_th:has([role=checkbox])]:px-1 md:max-lg:[&_th:has([role=checkbox])+th_button]:-ml-1'
+  'max-md:[&_li>label]:order-last max-md:[&_li>button]:order-last lg:[&_th:has([role=checkbox])]:pr-1.5 md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5 md:max-lg:[&_td[data-column-id=select]]:px-1 md:max-lg:[&_th:has([role=checkbox])]:px-1 md:max-lg:[&_th:has([role=checkbox])+th_button]:-ml-1'
 const LIST_CLASS = 'md:max-lg:[&_td]:px-2 md:max-lg:[&_th]:px-2'
 
 /** "Werkstattaufträge" becomes werkstattauftraege-YYYY-MM-DD.csv: umlauts are spelled out, not dropped (AUT-4023). */
