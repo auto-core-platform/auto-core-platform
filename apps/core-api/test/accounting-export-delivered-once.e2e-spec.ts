@@ -412,6 +412,51 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
     expect(file2.bookings).toEqual([{ ...file1.bookings[0], side: 'S' }]);
   });
 
+  it('never puts the same booking into two exports made at the same time', async () => {
+    await invoice('RE-1');
+    const first = await generateBody();
+    const second = { ...first, idempotencyKey: randomUUID() };
+
+    const results = await Promise.all([
+      post(EXPORTS, first),
+      post(EXPORTS, second),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    expect(results.find((result) => result.status === 409)?.body.code).toBe(
+      'EXPORT_PREVIEW_STALE',
+    );
+    expect(await prisma.accountingExport.count()).toBe(1);
+  });
+
+  it('lets accounting take a run back and refuses every other role', async () => {
+    await invoice('RE-1');
+    const run = await exportNow();
+    const auth = app.get(AuthService);
+    await withdraw(run.id, sales).expect(403);
+    const technician = await createMemberBearer(base, auth, tenant, 'TECH');
+    await withdraw(run.id, technician).expect(403);
+    const accounting = await createMemberBearer(
+      base,
+      auth,
+      tenant,
+      'ACCOUNTING',
+    );
+    const member = await base.user.findFirstOrThrow({
+      where: { email: `accounting-${tenantId}@example.com` },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: member.id,
+        site_id: fixture.site.id,
+      },
+    });
+    await withdraw(run.id, accounting).expect(200);
+  });
+
+  // Keep this test last: its stock movement cannot be deleted and would be in the exports of later tests.
   it('delivers a stocktake difference of an exported month with its next export (AUT-4893)', async () => {
     await seedDeAccountingExportProfile(base, tenantId, entityId, {
       isEnabled: true,
@@ -471,49 +516,5 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
         amount: '8.00',
       }),
     ]);
-  });
-
-  it('never puts the same booking into two exports made at the same time', async () => {
-    await invoice('RE-1');
-    const first = await generateBody();
-    const second = { ...first, idempotencyKey: randomUUID() };
-
-    const results = await Promise.all([
-      post(EXPORTS, first),
-      post(EXPORTS, second),
-    ]);
-
-    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
-    expect(results.find((result) => result.status === 409)?.body.code).toBe(
-      'EXPORT_PREVIEW_STALE',
-    );
-    expect(await prisma.accountingExport.count()).toBe(1);
-  });
-
-  it('lets accounting take a run back and refuses every other role', async () => {
-    await invoice('RE-1');
-    const run = await exportNow();
-    const auth = app.get(AuthService);
-    await withdraw(run.id, sales).expect(403);
-    const technician = await createMemberBearer(base, auth, tenant, 'TECH');
-    await withdraw(run.id, technician).expect(403);
-    const accounting = await createMemberBearer(
-      base,
-      auth,
-      tenant,
-      'ACCOUNTING',
-    );
-    const member = await base.user.findFirstOrThrow({
-      where: { email: `accounting-${tenantId}@example.com` },
-      select: { id: true },
-    });
-    await prisma.siteMembership.create({
-      data: {
-        tenant_id: tenantId,
-        user_id: member.id,
-        site_id: fixture.site.id,
-      },
-    });
-    await withdraw(run.id, accounting).expect(200);
   });
 });

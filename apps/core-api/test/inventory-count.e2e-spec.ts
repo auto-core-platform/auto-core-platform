@@ -25,6 +25,7 @@ import {
   resolveTestMainSiteId,
   runWithTenantContext,
 } from './tenant-test-utils.js';
+import { openAccountingExportFinancePeriod } from './accounting-export-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import type { InventoryCountProtocolDto } from '../src/inventory-count/dto/inventory-count-protocol.dto.js';
 
@@ -536,6 +537,8 @@ describe('Inventory count (e2e)', () => {
       positionCount: 0,
       totalValue: '0',
       effectiveDate: isoDaysFromNow(0),
+      countDateBookable: false,
+      countDateLockedUntil: null,
       movementsSinceEffectiveDate: 0,
       surplusCount: 0,
       surplusValue: '0',
@@ -571,6 +574,8 @@ describe('Inventory count (e2e)', () => {
       positionCount: 1,
       totalValue: '-18',
       effectiveDate: isoDaysFromNow(0),
+      countDateBookable: false,
+      countDateLockedUntil: null,
       movementsSinceEffectiveDate: 0,
       surplusCount: 0,
       surplusValue: '0',
@@ -1383,6 +1388,11 @@ describe('Inventory count (e2e)', () => {
   });
 
   it('AUT-4893: a lock date set while posting refuses the count date; today still works', async () => {
+    // The lock is a row lock, and only provisioned tenants have the row.
+    await openAccountingExportFinancePeriod(
+      createTenantAwarePrisma(prisma, tenantId),
+      tenantId,
+    );
     const { id, day } = await pastCount();
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
