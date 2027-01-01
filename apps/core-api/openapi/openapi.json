@@ -57973,6 +57973,7 @@
             "type": "string"
           },
           "role": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
@@ -58040,6 +58041,7 @@
             "$ref": "#/components/schemas/AuthSessionTenantDto"
           },
           "activeRole": {
+            "nullable": true,
             "allOf": [
               {
                 "$ref": "#/components/schemas/TenantMemberRole"
