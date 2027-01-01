@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { isRzlProfileCode } from '../accounting-profile/accounting-profile.codes.js';
 import { isBmdProfileCode } from '../accounting-profile/bmd-profile.codes.js';
 import {
@@ -73,7 +74,7 @@ function readDatevRows(bytes: Uint8Array): WrittenRow[] {
     });
 }
 
-const cents = (amount: string) => Math.round(Number(amount) * 100);
+const decimal = (amount: string) => new Prisma.Decimal(amount || 0);
 
 /**
  * An RZL booking is one line on the customer or supplier and one per counter account. The counter lines name both
@@ -92,7 +93,7 @@ function readRzlRows(bytes: Uint8Array): WrittenRow[] {
     const debit = money(column(fields, 'Sollbetrag'));
     const credit = money(column(fields, 'Habenbetrag'));
     const tax = money(column(fields, 'Steuerbetrag'));
-    const isDebit = cents(debit) > 0;
+    const isDebit = decimal(debit).gt(0);
     const net = isDebit ? debit : credit;
     return [
       {
@@ -101,7 +102,7 @@ function readRzlRows(bytes: Uint8Array): WrittenRow[] {
           column(fields, 'Buchungstext') +
           column(fields, 'Buchungstext 2. Zeile'),
         side: isDebit ? ('H' as const) : ('S' as const),
-        gross: ((cents(net) + cents(tax)) / 100).toFixed(2),
+        gross: decimal(net).add(decimal(tax)).toFixed(2),
         account: column(fields, 'Gegenkonto'),
         counterAccount: column(fields, 'Kontonummer'),
         taxKey: column(fields, 'USt-Schluessel'),
