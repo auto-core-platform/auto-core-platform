@@ -122,6 +122,16 @@ describe("WarrantyClaimEditor: after the decision", () => {
     expect(screen.queryByRole("button", { name: we.refile })).not.toBeInTheDocument();
   });
 
+  it("says that deleting a re-filed draft reopens the rejected claim", async () => {
+    renderEditor(claimFixture({ refiledFromClaimId: "claim-0" }));
+
+    fireEvent.click(screen.getByRole("button", { name: we.deleteDraft }));
+
+    const dialog = await screen.findByRole("alertdialog", { name: we.deleteTitle });
+    expect(dialog).toHaveTextContent(we.deleteRefiledDescription);
+    expect(dialog).not.toHaveTextContent(we.deleteDescription);
+  });
+
   it("links a claim and the claim filed again from it", () => {
     const old = claimFixture({ id: "claim-0", status: "CLOSED" });
     const copy = claimFixture({ id: "claim-1", type: "KULANZ", refiledFromClaimId: "claim-0" });

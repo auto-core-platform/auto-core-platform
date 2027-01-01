@@ -1633,9 +1633,23 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     it('files a rejected claim again as a linked goodwill draft and closes the old one', async () => {
       const fixture = await seedOrder();
       const claimId = await decidedClaim(fixture);
+      const brandFields = {
+        claim_data: { damageCode: '4711' },
+        causing_part_line_item_id: fixture.partLineId,
+        main_labour_line_item_id: fixture.laborLineId,
+      };
+      await prisma.warrantyClaim.updateMany({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+        data: brandFields,
+      });
 
       const response = await refile(fixture.orderId, claimId).expect(201);
 
+      expect(
+        await prisma.warrantyClaim.findFirstOrThrow({
+          where: { id: response.body.id, tenant_id: tenant.tenantId },
+        }),
+      ).toMatchObject(brandFields);
       expect(response.body).toMatchObject({
         type: 'KULANZ',
         status: 'DRAFT',
@@ -1670,6 +1684,45 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
       const copyEntries = await auditEntries(response.body.id as string);
       expect(copyEntries.map((entry) => entry.action)).toEqual(['CREATE']);
+    });
+
+    it('reopens the rejected claim when its re-filed draft is deleted', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const [old] = await claimRows(fixture.orderId);
+      expect(old.status).toBe('REJECTED');
+      expect(old.closed_at).toBeNull();
+      expect((await auditEntries(claimId)).at(-1)?.diff).toMatchObject({
+        status: { from: 'CLOSED', to: 'REJECTED' },
+      });
+      await refile(fixture.orderId, claimId).expect(201);
+    });
+
+    it('keeps the claim closed when its lines moved on before the draft was deleted', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      const copyId = (await refile(fixture.orderId, claimId).expect(201)).body
+        .id as string;
+      await patchClaim(fixture.orderId, copyId, { lineItemIds: [] });
+      await createClaim(fixture.orderId, completeClaimBody(fixture));
+
+      await request(app.getHttpServer())
+        .delete(claimsPath(fixture.orderId, copyId))
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(204);
+
+      const old = await prisma.warrantyClaim.findFirstOrThrow({
+        where: { id: claimId, tenant_id: tenant.tenantId },
+      });
+      expect(old.status).toBe('CLOSED');
     });
 
     it('files only a rejected claim again', async () => {
@@ -1874,6 +1927,40 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
       const [claim] = await claimRows(fixture.orderId);
       expect(claim.status).toBe('REJECTED');
+    });
+
+    it('keeps the decision once an invoice names the claim', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture);
+      await prisma.warrantyClaimLine.deleteMany({
+        where: { tenant_id: tenant.tenantId, warranty_claim_id: claimId },
+      });
+      await prisma.invoice.updateMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          workshop_order_id: fixture.orderId,
+        },
+        data: { warranty_claim_id: claimId },
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
+    });
+
+    it('keeps the decision after an internal close that followed a credited invoice', async () => {
+      const fixture = await seedOrder();
+      const claimId = await decidedClaim(fixture);
+      await seedInvoice(fixture, { fully_credited_at: new Date() });
+      await prisma.workshopOrder.updateMany({
+        where: { id: fixture.orderId, tenant_id: tenant.tenantId },
+        data: { status: 'INVOICED' },
+      });
+
+      const response = await revert(fixture.orderId, claimId).expect(409);
+
+      expect(response.body.code).toBe('WARRANTY_CLAIM_BILLED');
     });
 
     it('keeps the decision once the order was closed without an invoice', async () => {

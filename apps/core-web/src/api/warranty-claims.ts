@@ -340,6 +340,8 @@ export function useDeleteWarrantyClaim() {
         },
       )
       queryClient.removeQueries({ queryKey: warrantyClaimKeys.detail(orderId, claimId) })
+      // Deleting a re-filed draft reopens the claim it came from (AUT-4234).
+      void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.details(orderId) })
       void queryClient.invalidateQueries({ queryKey: workshopKeys.orderCostBearers(orderId) })
       void queryClient.invalidateQueries({ queryKey: warrantyClaimKeys.lists(orderId) })
     },

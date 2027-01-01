@@ -578,6 +578,7 @@ export function WarrantyClaimEditor({
       <DeleteWarrantyClaimDialog
         open={deletion.open}
         isDeleting={deletion.isDeleting}
+        reopensRejected={Boolean(claim.refiledFromClaimId)}
         onOpenChange={deletion.setOpen}
         onConfirm={() => void deleteDraft()}
       />

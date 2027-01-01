@@ -13,7 +13,9 @@ import {
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { lockWorkshopTaskLineItems } from '../purchase/purchase-lock.helpers.js';
 import { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
+import { lockAllTasksOfOrder } from '../workshop/workshop-order-tasks-lock.js';
 import type {
   CreateWarrantyClaimDto,
   ListWarrantyClaimsQueryDto,
@@ -403,6 +405,7 @@ export class WarrantyClaimService {
     await this.store.findOrderInSite(tenantId, siteId, orderId);
 
     const files = await this.prisma.$transaction(async (tx) => {
+      await lockAllTasksOfOrder(tx, { tenantId, orderId });
       // The row lock also holds back a concurrent task or invoice that wants to point at this claim.
       await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.store.loadClaimRow(
@@ -429,9 +432,77 @@ export class WarrantyClaimService {
         actorUserId,
         before: toClaimAuditState(current),
       });
+      if (current.refiled_from_claim_id) {
+        await this.reopenRefiledClaim(
+          tx,
+          { tenantId, orderId, claimId: current.refiled_from_claim_id },
+          actorUserId,
+        );
+      }
       return documents;
     });
     await removeStoredClaimFiles(this.documentStorage, files, this.logger);
+  }
+
+  /**
+   * AUT-4234: deleting the draft a rejected claim was filed again as takes that step back. The claim stays closed
+   * when one of its lines is on another open claim by now.
+   */
+  private async reopenRefiledClaim(
+    tx: Prisma.TransactionClient,
+    {
+      tenantId,
+      orderId,
+      claimId,
+    }: { tenantId: string; orderId: string; claimId: string },
+    actorUserId: string | undefined,
+  ): Promise<void> {
+    await lockClaimRow(tx, tenantId, orderId, claimId);
+    const source = await this.store.loadClaimRow(
+      tx,
+      tenantId,
+      orderId,
+      claimId,
+    );
+    if (source.status !== WarrantyClaimStatus.CLOSED) return;
+    const lineIds = source.lines.map((line) => line.workshop_task_line_item_id);
+    // The same line lock as attaching takes, so no other claim picks one up meanwhile.
+    await lockWorkshopTaskLineItems(tx, tenantId, lineIds);
+    const taken = await tx.warrantyClaimLine.findFirst({
+      where: {
+        tenant_id: tenantId,
+        workshop_task_line_item_id: { in: lineIds },
+        warranty_claim: {
+          tenant_id: tenantId,
+          id: { not: claimId },
+          status: { not: WarrantyClaimStatus.CLOSED },
+        },
+      },
+      select: { id: true },
+    });
+    if (taken) return;
+
+    await tx.warrantyClaim.updateMany({
+      where: {
+        id: claimId,
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        status: WarrantyClaimStatus.CLOSED,
+      },
+      data: { status: WarrantyClaimStatus.REJECTED, closed_at: null },
+    });
+    const before = toClaimAuditState(source);
+    const after = toClaimAuditState(
+      await this.store.loadClaimRow(tx, tenantId, orderId, claimId),
+    );
+    await this.store.audit(tx, {
+      entityId: claimId,
+      action: AuditLogAction.UPDATE,
+      actorUserId,
+      before,
+      after,
+      diff: diffWarrantyClaimSnapshots(before, after),
+    });
   }
 
   /** A claim that pays for a task or sits on an invoice cannot go away. */

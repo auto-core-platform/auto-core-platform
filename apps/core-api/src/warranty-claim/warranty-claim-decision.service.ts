@@ -93,7 +93,9 @@ export class WarrantyClaimDecisionService {
   ): Promise<WarrantyClaimResponse> {
     const { tenantId, orderId, claimId } = ids;
     return this.prisma.$transaction(async (tx) => {
-      // Locked first, so a second re-file of the same claim waits and then finds it closed.
+      // Tasks first, as invoicing does: the copy and its lines must not deadlock with an invoice being issued.
+      await lockAllTasksOfOrder(tx, { tenantId, orderId });
+      // Locked next, so a second re-file of the same claim waits and then finds it closed.
       await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.load(tx, ids);
       assertRejected(current);
@@ -285,7 +287,7 @@ export class WarrantyClaimDecisionService {
     }
   }
 
-  /** An internal-only order is billed by closing it, without any invoice. */
+  /** An internal-only order is billed by closing it. A cancelled or fully credited invoice does not count. */
   private async closedWithoutInvoice(
     tx: Prisma.TransactionClient,
     tenantId: string,
@@ -298,7 +300,12 @@ export class WarrantyClaimDecisionService {
     });
     if (order?.status !== WorkshopOrderStatus.INVOICED) return false;
     const invoice = await tx.invoice.findFirst({
-      where: { tenant_id: tenantId, workshop_order_id: orderId },
+      where: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        status: BILLING_INVOICE_STATUS,
+        fully_credited_at: null,
+      },
       select: { id: true },
     });
     return invoice === null;

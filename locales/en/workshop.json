@@ -1724,6 +1724,7 @@
       "refiledAs": "Filed again as: {{claim}}",
       "deleteTitle": "Delete this draft?",
       "deleteDescription": "The draft is removed for good.",
+      "deleteRefiledDescription": "The draft is deleted and the rejected claim is opened again.",
       "draftDeleted": "Draft deleted",
       "deleteFailed": "Draft not deleted",
       "claimType": "Claim type",
