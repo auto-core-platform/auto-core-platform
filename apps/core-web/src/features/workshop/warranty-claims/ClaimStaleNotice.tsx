@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
 import { canStillEdit, type DraftField } from './claim-save-base'
 import type { ClaimReview } from './claim-stale-store'
@@ -135,7 +135,10 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
           ))}
           <AlertDialogFooter className="gap-2 sm:flex-wrap sm:space-x-0">
             <AlertDialogCancel className="mt-0 min-h-11">{t('warranty.stale.back')}</AlertDialogCancel>
-            <AlertDialogAction className="min-h-11" onClick={() => choose(false)}>
+            <AlertDialogAction
+              className={buttonVariants({ variant: 'outline', className: 'min-h-11 text-foreground' })}
+              onClick={() => choose(false)}
+            >
               {t('orderDetail.conflict.keepTheirs')}
             </AlertDialogAction>
             {canKeepMine && (
