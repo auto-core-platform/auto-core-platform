@@ -28,6 +28,11 @@ import {
 import { resolveUserLanguage } from '../common/i18n/locale-resolution.js';
 import { isMembershipCurrentlyValid } from './membership-validity.js';
 import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+  type MemberRoleState,
+} from '../permissions/member-roles.js';
+import {
   resolveCountryPack,
   type CountryIso,
   type CountryCapabilities,
@@ -40,9 +45,8 @@ type AuthSessionClaims = {
   auth_time?: number;
 };
 
-type UserAccessMembership = {
+type UserAccessMembership = MemberRoleState & {
   tenant_id: string;
-  role: TenantMemberRole;
   is_active: boolean;
   demo_access_expires_at: Date | null;
   tenant: {
@@ -84,7 +88,7 @@ export type AuthSessionMembership = {
   tenantId: string;
   tenantName: string;
   tenantSlug: string;
-  role: TenantMemberRole;
+  role: TenantMemberRole | null;
   isActive: boolean;
 };
 
@@ -92,7 +96,8 @@ export type AuthSession = {
   userId: string;
   email: string;
   activeTenant: AuthSessionTenant;
-  activeRole: TenantMemberRole;
+  /** Null for a member without any role. */
+  activeRole: TenantMemberRole | null;
   activeSiteId: string | null;
   memberships: AuthSessionMembership[];
   platformRole?: PlatformAdminRole;
@@ -138,7 +143,7 @@ const USER_ACCESS_SELECT = {
     orderBy: [{ createdAt: 'asc' as const }],
     select: {
       tenant_id: true,
-      role: true,
+      ...MEMBER_ROLE_SELECT,
       is_active: true,
       demo_access_expires_at: true,
       tenant: {
@@ -205,7 +210,8 @@ export class AuthSessionService {
       userId: session.userId,
       email: session.email,
       tenantId: session.activeTenant.id,
-      role: session.activeRole,
+      // A member without any role reaches only own-session and context routes.
+      role: session.activeRole ?? '',
       activeSiteId: user.active_site_id,
     };
 
@@ -383,7 +389,7 @@ export class AuthSessionService {
       return null;
     }
 
-    if (activeMembership.role === TenantMemberRole.DEMO) {
+    if (activeMembership.is_demo) {
       await this.landingDemoGrants.assertDemoSignInGrantForSession(user.id);
     }
 
@@ -429,9 +435,9 @@ export class AuthSessionService {
     }
 
     const demoOnlyUser = validMemberships.every(
-      (membership) => membership.role === TenantMemberRole.DEMO,
+      (membership) => membership.is_demo,
     );
-    if (demoOnlyUser && requestedMembership.role !== TenantMemberRole.DEMO) {
+    if (demoOnlyUser && !requestedMembership.is_demo) {
       throw new ForbiddenException(
         'Demo accounts may only access the demo tenant.',
       );
@@ -583,13 +589,13 @@ export class AuthSessionService {
         name: activeMembership.tenant.name,
         slug: activeMembership.tenant.slug,
       },
-      activeRole: activeMembership.role,
+      activeRole: primaryRoleOf(activeMembership),
       activeSiteId: user.active_site_id,
       memberships: user.memberships.map((membership) => ({
         tenantId: membership.tenant_id,
         tenantName: membership.tenant.name,
         tenantSlug: membership.tenant.slug,
-        role: membership.role,
+        role: primaryRoleOf(membership),
         isActive: membership.is_active,
       })),
       locale: user.locale,
@@ -630,7 +636,10 @@ export class AuthSessionService {
     delete nextClaims.platformRole;
 
     nextClaims.tenantId = activeMembership.tenant_id;
-    nextClaims.role = activeMembership.role;
+    const role = primaryRoleOf(activeMembership);
+    if (role) {
+      nextClaims.role = role;
+    }
 
     if (user.platformAdmin?.is_active) {
       nextClaims.platformRole = user.platformAdmin.role;

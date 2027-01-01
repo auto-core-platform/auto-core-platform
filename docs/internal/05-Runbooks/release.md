@@ -40,6 +40,7 @@ QA responds with **PASS** or **FAIL** and any findings:
    git push origin <v-tag>
    ```
 3. Monitor the `^v.*$` Cloud Build trigger (`cloudbuild.yaml`) until deployment finishes.
+   If `build-api-image`, `build-pdf-worker-image` or `build-frontend` fails, the database, the services and Hosting are unchanged. After a failure in a later step, check what already ran (order in [environments.md](./environments.md#deployment-ownership)).
 
 ---
 

@@ -915,3 +915,70 @@ describe('SalesOrderDetail live refresh (AUT-4719)', () => {
     expect(field).toHaveValue('Halb getippt')
   })
 })
+
+describe("SalesOrderDetail customer's order number (AUT-4910)", () => {
+  const T = deSales.orders.customerNumber
+  const mutateAsync = vi.fn()
+
+  afterEach(cleanup)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    auth.role = 'ADMIN'
+    mutateAsync.mockResolvedValue(baseOrder)
+    asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync, isPending: false })
+    asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+  })
+
+  function show(state: object) {
+    asMock(salesOrdersApi.useSalesOrder).mockReturnValue({ data: { ...baseOrder, ...state }, isLoading: false })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/sales-orders/so-1']}>
+          <Routes>
+            <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+  }
+  const card = () => screen.getByTestId('customer-order-number')
+  const payer = { ...baseOrder.customer, id: 'fleet', requires_order_number: true }
+
+  it.each([
+    ['delivered', { status: 'DELIVERED', delivery: partlyReturned }],
+    ['a quote', { status: 'QUOTE' }],
+    ['billed by a draft', { status: 'CONFIRMED', invoice: { id: 'inv-1', status: 'DRAFT' } }],
+  ])('WHEN the order is %s THEN the number can still be entered', async (_name, state) => {
+    show(state)
+    fireEvent.click(within(card()).getByRole('button', { name: T.empty }))
+    const field = within(card()).getByRole('textbox', { name: T.label })
+    expect(field).toHaveAttribute('maxlength', '100')
+    fireEvent.change(field, { target: { value: 'PO-9' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'so-1', data: { payerOrderNumber: 'PO-9' } }))
+  })
+
+  it('WHEN the invoice is issued THEN the number is only shown', () => {
+    show({ status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' }, payer_order_number: 'PO-9' })
+    expect(card()).toHaveTextContent('PO-9')
+    expect(within(card()).queryByRole('button')).toBeNull()
+  })
+
+  it('WHEN the invoice is issued and no number was given THEN nothing is shown', () => {
+    show({ status: 'INVOICED', invoice: { id: 'inv-1', status: 'FINALIZED' }, customer: payer })
+    expect(screen.queryByTestId('customer-order-number')).toBeNull()
+    expect(screen.queryByText(T.missing)).toBeNull()
+  })
+
+  it.each([
+    ['the customer asks for a number', { customer: payer }, true],
+    ['the other recipient asks for a number', { bill_to_customer: payer }, true],
+    ['only the person who picks up would ask', { customer: payer, bill_to_customer: { ...baseOrder.customer, id: 'other' } }, false],
+    ['the number is there', { customer: payer, payer_order_number: 'PO-9' }, false],
+    ['the order is cancelled', { customer: payer, status: 'CANCELLED' }, false],
+  ])('WHEN %s THEN the missing notice follows the invoice recipient', (_name, state, shown) => {
+    show(state)
+    expect(screen.queryAllByText(T.missing)).toHaveLength(shown ? 1 : 0)
+  })
+})

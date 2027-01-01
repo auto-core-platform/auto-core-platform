@@ -14,6 +14,7 @@ import {
 } from './public-estimate-approval.dto.js';
 import { PublicEstimateApprovalRateLimiter } from './public-estimate-approval.rate-limit.js';
 import { PublicEstimateApprovalService } from './public-estimate-approval.service.js';
+import { memberRow } from '../../permissions/member-row.spec.support.js';
 
 const TOKEN = 'A'.repeat(43);
 const NOW = new Date('2026-10-20T10:00:00.000Z');
@@ -156,7 +157,9 @@ function build() {
   const estimateRealtime = {
     emitVersion: jest.fn().mockResolvedValue(undefined),
   };
-  const partialApprovals = { applyInTx: jest.fn().mockResolvedValue(undefined) };
+  const partialApprovals = {
+    applyInTx: jest.fn().mockResolvedValue(undefined),
+  };
   const confirmations = {
     queueInTx: jest
       .fn()
@@ -1131,8 +1134,20 @@ describe('PublicEstimateApprovalService workshop contact (AUT-3887)', () => {
 });
 
 describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
-  function buildAsking(options: { asked?: number; sender?: string | null } = {}) {
-    const { asked = 0, sender = 'member-1' } = options;
+  function buildAsking(
+    options: {
+      asked?: number;
+      sender?: string | null;
+      advisor?: { onLeave?: boolean };
+    } = {},
+  ) {
+    const { asked = 0, sender = 'member-1', advisor } = options;
+    const advisorMember = memberRow('SALES', {
+      id: 'member-advisor',
+      user_id: 'user-advisor',
+      is_active: true,
+      user: { firstName: 'Eva', lastName: 'Berger', email: 'eva@example.at' },
+    });
     const built = build();
     const staffTask = {
       count: jest.fn().mockResolvedValue(asked),
@@ -1147,7 +1162,26 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
     Object.assign(built.tx, {
       staffTask,
       tenantMember: {
-        findFirst: jest.fn().mockResolvedValue(sender ? { id: sender } : null),
+        findFirst: jest.fn(async ({ where }) => {
+          if (where.user_id === 'user-advisor') return advisorMember;
+          return sender ? { id: sender } : null;
+        }),
+        findMany: jest.fn().mockResolvedValue([advisorMember]),
+      },
+      employee: {
+        findFirst: jest.fn().mockResolvedValue({ user_id: 'user-advisor' }),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            user_id: 'user-advisor',
+            is_active: true,
+            leaveRequests: advisor?.onLeave ? [{ id: 'leave-1' }] : [],
+          },
+        ]),
+      },
+      siteMembership: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ user_id: 'user-advisor', site_id: 'site-1' }]),
       },
       tenant: {
         findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' }),
@@ -1162,7 +1196,10 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
           site_id: 'site-1',
           site: { timezone: 'Europe/Vienna' },
           workshop_order_id: 'order-1',
-          workshop_order: { customer_id: 'customer-1' },
+          workshop_order: {
+            customer_id: 'customer-1',
+            service_advisor_id: advisor ? 'employee-advisor' : null,
+          },
         },
       }),
     });
@@ -1195,6 +1232,25 @@ describe('PublicEstimateApprovalService.ask (AUT-3887)', () => {
       'version-1',
     );
   });
+
+  it.each([
+    ['there', {}, 'member-advisor'],
+    ['on leave', { onLeave: true }, 'member-1'],
+  ])(
+    'AUT-4906: WHEN the service advisor of the order is %s THEN the right person gets the task',
+    async (_when, advisor, memberId) => {
+      const { service, staffTask } = buildAsking({ advisor });
+
+      await service.ask(TOKEN, 'Frage', NOW);
+
+      expect(staffTask.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          assignee_member_id: memberId,
+          unread_member_ids: [memberId],
+        }),
+      });
+    },
+  );
 
   it('gives the task to the owners when the sender is gone', async () => {
     const { service, staffTask } = buildAsking({ sender: null });

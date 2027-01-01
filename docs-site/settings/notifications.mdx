@@ -20,6 +20,12 @@ description: "Web-Push auf diesem Gerät aktivieren und wählen, welche Werkstat
   </Step>
 </Steps>
 
+## Wer die Nachricht bekommt
+
+Nachrichten zu einem Auftrag gehen zuerst an den **Serviceberater des Auftrags**. Alle Serviceberater des Standorts bekommen sie, wenn der Auftrag keinen hat oder die Person abwesend ist, das Ereignis nicht eingeschaltet hat oder kein Gerät angemeldet hat. Hat der Serviceberater gerade Ruhezeit, bekommt er die Nachricht danach, und die anderen werden nicht benachrichtigt. Teiledienst und zugewiesene Mechaniker bekommen ihre Nachrichten weiterhin. Wer sie bekommt, steht unter jedem Ereignis.
+
+Jeder Mitarbeiter kann Serviceberater eines Auftrags sein und deshalb diese Ereignisse einschalten, auch mit einer anderen Funktion.
+
 <Warning>
 Push ist mandanten- und deploymentsabhängig. Steht **Push-Benachrichtigungen sind in dieser Umgebung nicht eingerichtet**, kann Ihr Betrieb Push noch nicht nutzen. Auf **iPhone und iPad** funktioniert Push nur in der **installierten App** (Safari → **Teilen** → **Zum Home-Bildschirm**, App von dort öffnen, dann Push hier aktivieren).
 </Warning>

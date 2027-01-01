@@ -2,8 +2,6 @@ import { useTranslation } from 'react-i18next'
 
 import type { WarrantyClaim } from '@/api/types'
 import type { WarrantyClaimFields, WarrantyFieldSetting } from '@/api/warranty-brands'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { warrantyClaimActionId } from '@/features/actions/warranty-claim-actions'
@@ -20,7 +18,6 @@ type ClaimBrandFieldsProps = {
   brand: WarrantyClaimFields
   draft: WarrantyClaimDraft
   locked: boolean
-  metadataLocked: boolean
   isBusy: boolean
   buttonProps: WarrantyClaimActionButtonProps
   onChange: (patch: Partial<WarrantyClaimDraft>) => void
@@ -41,7 +38,6 @@ export function ClaimBrandFields({
   brand,
   draft,
   locked,
-  metadataLocked,
   isBusy,
   buttonProps,
   onChange,
@@ -112,19 +108,6 @@ export function ClaimBrandFields({
               onChange={(value) => change(field, value)}
             />
           ))}
-        </div>
-      )}
-      {(claim.status === 'SUBMITTED_EXTERNALLY' || claim.status === 'APPROVED') && (
-        <div className="space-y-1.5 sm:max-w-xs">
-          <Label htmlFor="warranty-approved-amount">{t('warranty.brand.approvedAmount')}</Label>
-          <Input
-            id="warranty-approved-amount"
-            inputMode="decimal"
-            className="min-h-11 tabular-nums"
-            value={draft.approvedAmount}
-            disabled={metadataLocked}
-            onChange={(event) => onChange({ approvedAmount: event.target.value })}
-          />
         </div>
       )}
       <PortalCopyView values={brand.values} />

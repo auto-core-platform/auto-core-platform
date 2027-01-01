@@ -11,6 +11,7 @@ export interface DraftMoneyLine {
   gross_unit_price?: number | null
   line_discount_type?: DiscountType | null
   line_discount_value?: number | string | null
+  core_value_net?: number | null
 }
 
 /** A draft line for the money calculation; one with unreadable input counts as 0 until it is fixed. */
@@ -21,6 +22,7 @@ function toMoneyLine(line: DraftMoneyLine, index: number): MoneyLineInput {
     unitPrice: line.unit_price || 0,
     grossUnitPrice: line.gross_unit_price,
     taxRate: line.tax_rate,
+    coreValueNet: line.core_value_net,
     discountType: line.line_discount_type,
     discountValue: parseDiscountValue(line.line_discount_value),
   }

@@ -5,6 +5,7 @@ import { MechanicController } from '../mechanic/mechanic.controller.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
+import { memberRow } from './member-row.spec.support.js';
 
 type Handler = (...args: never[]) => unknown;
 
@@ -35,7 +36,7 @@ function setup(
   return { guard: new PermissionGuard(resolver), context };
 }
 
-const sales = { role: 'SALES', demo_access_expires_at: null };
+const sales = memberRow('SALES');
 const findOne = {
   controller: InventoryController,
   handler: InventoryController.prototype.findOne as Handler,

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   NotificationChannel,
-  TenantMemberRole,
   NotificationRecipientKind,
   type NotificationEventType,
   type Prisma,
@@ -10,6 +9,7 @@ import { NotificationCloudTasksService } from '../notifications/notification-clo
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { wakeUpAfterCommit } from '../workshop/workshop-estimate-email-queue.js';
 import { resolvePushRecipients } from './push-recipients.js';
+import { memberRoleWhere } from '../permissions/member-roles.js';
 
 export interface OrderPushEvent {
   tenantId: string;
@@ -59,7 +59,7 @@ export class PushNotifierService {
     event: OrderPushEvent,
     now: Date = new Date(),
   ): Promise<string[]> {
-    const recipients = await resolvePushRecipients(tx, event);
+    const recipients = await resolvePushRecipients(tx, event, now);
     const written = await this.outbox.enqueueInternalManyInTx(
       tx,
       recipients.map((userId) => ({
@@ -93,7 +93,7 @@ export class PushNotifierService {
       where: {
         tenant_id: event.tenantId,
         is_active: true,
-        role: { in: [TenantMemberRole.OWNER, TenantMemberRole.ADMIN] },
+        ...memberRoleWhere(['OWNER', 'ADMIN']),
       },
       select: { user_id: true },
     });

@@ -25,6 +25,7 @@ import { createWorkOrderDetailActions } from '../work-order-detail-actions'
 import { createWorkOrderContactActions, createWorkOrderContactStepActions } from '../work-order-contact-actions'
 import { createWorkOrderCarAwayActions } from '../work-order-car-away-actions'
 import { createWorkOrderCheckoutPayAction } from '../work-order-checkout-pay-action'
+import { createWorkOrderCreditLimitActions } from '../work-order-credit-limit-actions'
 import { createWorkOrderHandoverActions } from '../work-order-handover-actions'
 import { createWorkOrderMeasurementActions } from '../work-order-measurement-actions'
 import { createWorkOrderReadyEmailActions } from '../work-order-ready-email-actions'
@@ -73,6 +74,7 @@ export const registeredWorkshopActions = () => [
   ...createWorkOrderContactActions(tWorkshop),
   ...createWorkOrderContactStepActions(tWorkshop),
   ...createWorkOrderCarAwayActions(tWorkshop),
+  ...createWorkOrderCreditLimitActions(tWorkshop),
   ...createWorkOrderMeasurementActions(tWorkshop),
   ...createWorkOrderReadyEmailActions(tWorkshop),
   ...createWorkOrderRescheduleNoticeActions(tWorkshop),

@@ -69,10 +69,10 @@ resource "google_cloud_run_v2_service" "core_api" {
           path = "/api/health"
           port = 8080
         }
-        initial_delay_seconds = 10
-        timeout_seconds       = 5
-        period_seconds        = 10
-        failure_threshold     = 12
+        initial_delay_seconds = 0
+        timeout_seconds       = 2
+        period_seconds        = 2
+        failure_threshold     = 60
       }
 
       resources {
@@ -80,7 +80,8 @@ resource "google_cloud_run_v2_service" "core_api" {
           cpu    = "1"
           memory = "2Gi"
         }
-        cpu_idle = var.cpu_idle
+        cpu_idle          = var.cpu_idle
+        startup_cpu_boost = true
       }
 
       dynamic "env" {

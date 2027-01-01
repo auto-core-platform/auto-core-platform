@@ -1353,7 +1353,7 @@ test.describe('AUT-1260: role default widgets on the dashboard', () => {
       const requests = await mockDashboard(page, { orders: ordersIn(status), store: { defaultsOffered: true, widgets: [donut] } })
       await page.goto('/dashboard')
       await widgetsLoaded(page)
-      await page.locator('.recharts-pie-sector').first().click()
+      await page.getByTestId('widget-donut-slice').first().click()
       return requests
     }
 

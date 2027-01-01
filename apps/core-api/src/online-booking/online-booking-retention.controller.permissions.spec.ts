@@ -3,6 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { OnlineBookingRetentionController } from './online-booking-retention.controller.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 const HANDLERS = {
   status: { method: 'GET', path: '/api/online-booking/retention' },
@@ -17,7 +19,7 @@ function canActivate(
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const context = {

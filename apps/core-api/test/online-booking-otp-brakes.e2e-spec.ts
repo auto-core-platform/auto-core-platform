@@ -16,7 +16,7 @@ import {
   createTestTenant,
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
-import { ThrottlerStorageService } from './support/throttler.shim.js';
+import { resetRateLimits } from './support/reset-rate-limits.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 type Workshop = {
@@ -145,7 +145,7 @@ describe('Online booking code mail brakes (AUT-3783 e2e)', () => {
   });
 
   beforeEach(() => {
-    app.get(ThrottlerStorageService).reset();
+    resetRateLimits(app);
   });
 
   afterAll(async () => {

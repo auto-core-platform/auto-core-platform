@@ -11,11 +11,16 @@ import {
   payerName,
   upcomingAmounts,
 } from '../../invoices/checkout/checkout-preview.helpers.js';
+import {
+  salesOrderNumberFor,
+  salesOrdersMissingNumber,
+} from '../../invoices/invoice-payer-reference.helpers.js';
 import { orderPayerRecordOf } from '../../invoices/payer/order-payer.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SiteContextService } from '../../site/site-context.service.js';
 import { assertNotDelivered } from '../helpers/sales-order-cancel.helpers.js';
 import { salesOrderTotals } from '../helpers/sales-order-invoice.helpers.js';
+import { loadSalesAltteilContext } from '../helpers/sales-core-lines.js';
 import type {
   CheckoutBlocker,
   SalesOrderCheckoutDto,
@@ -32,7 +37,12 @@ function orderSelect(tenantId: string) {
   return {
     status: true,
     site_id: true,
-    items: true,
+    payer_order_number: true,
+    customer_id: true,
+    bill_to_customer_id: true,
+    items: {
+      include: { catalog_item: { select: { retail_price: true } } },
+    },
     loaner_fee_booking: { select: { fee_unit_price_cents: true } },
     customer: true,
     bill_to_customer: true,
@@ -93,6 +103,11 @@ export class SalesOrderCheckoutService {
       paymentWay: way,
       registers,
       blocker: money.blocker ?? blocker,
+      orderNumberMissing:
+        !issued &&
+        salesOrdersMissingNumber(payer, [
+          { payer_order_number: salesOrderNumberFor(order, payer.id) },
+        ]).length > 0,
       invoice: invoice
         ? {
             id: invoice.id,
@@ -114,6 +129,7 @@ export class SalesOrderCheckoutService {
       salesOrderTotals(
         order.items,
         order.loaner_fee_booking?.fee_unit_price_cents,
+        await loadSalesAltteilContext(this.prisma, tenantId, order),
       ).totalGross;
     const money = await upcomingAmounts(this.prisma, {
       tenantId,

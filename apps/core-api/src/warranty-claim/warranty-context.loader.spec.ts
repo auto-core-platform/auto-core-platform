@@ -13,7 +13,11 @@ interface Work {
   started?: string[];
 }
 
-function claim(tasks: Work[], checkedIn: string | null): WarrantyContextRow {
+function claim(
+  tasks: Work[],
+  checkedIn: string | null,
+  orderAdvisor: string | null = null,
+): WarrantyContextRow {
   return {
     claim_data: null,
     lines: tasks.map((work, index) => ({
@@ -35,6 +39,7 @@ function claim(tasks: Work[], checkedIn: string | null): WarrantyContextRow {
       order_number: 'WO-1',
       odometer: null,
       mechanic: { name: 'Order Mechanic' },
+      service_advisor: orderAdvisor ? { name: orderAdvisor } : null,
       check_in: checkedIn ? { completed_at: new Date(checkedIn) } : null,
       vehicle: null,
     },
@@ -67,5 +72,12 @@ describe('warranty values ACP fills in (AUT-4583)', () => {
       (await known(claim([{ mechanic: 'Task Mechanic' }, {}], null)))
         .technician,
     ).toBe('Task Mechanic, Order Mechanic');
+  });
+
+  it('AUT-4906: takes the service advisor of the order, else the signed-in user', async () => {
+    expect((await known(claim([{}], null, 'Eva Berger'))).advisor).toBe(
+      'Eva Berger',
+    );
+    expect((await known(claim([{}], null))).advisor).toBe('Advisor');
   });
 });

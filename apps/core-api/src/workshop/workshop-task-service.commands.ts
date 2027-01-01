@@ -1,3 +1,5 @@
+import { AuditService } from '../audit/audit.service.js';
+import { assertTaskReleaseCreditAcknowledged } from './workshop-credit-limit.js';
 import { assertLineTaxRatesAllowed } from './workshop-line-tax-rate.helpers.js';
 import { syncStandardFees } from '../standard-fee/standard-fee.sync.js';
 import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
@@ -73,6 +75,7 @@ export type WorkshopTaskServiceDeps = {
   wakeUps: NotificationCloudTasksService;
   atp: AtpService;
   domainEventStore: DomainEventStoreService;
+  auditService: AuditService;
 };
 
 async function applyDerivedOrderStatus(
@@ -188,6 +191,16 @@ export async function runWorkshopTaskUpdate(
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
     let outboxId: string | null = null;
     await lockTasksForStandardFees(tx, { tenantId, orderId });
+    await assertTaskReleaseCreditAcknowledged({
+      tx,
+      tenantId,
+      siteId,
+      orderId,
+      taskId,
+      dto,
+      firebaseUid: authUser?.userId,
+      auditService: deps.auditService,
+    });
     await executeTaskUpdateTransaction({
       tx,
       tenantId,
@@ -487,6 +500,7 @@ export class WorkshopTaskService {
     private readonly wakeUps: NotificationCloudTasksService,
     @Inject(AtpService) private readonly atp: AtpService,
     private readonly domainEventStore: DomainEventStoreService,
+    private readonly auditService: AuditService,
   ) {}
 
   async listForMcp(input: { page: number; pageSize: number }) {
@@ -653,6 +667,7 @@ export class WorkshopTaskService {
       wakeUps: this.wakeUps,
       atp: this.atp,
       domainEventStore: this.domainEventStore,
+      auditService: this.auditService,
     };
   }
 }

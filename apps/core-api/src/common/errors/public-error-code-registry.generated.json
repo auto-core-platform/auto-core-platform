@@ -1047,6 +1047,10 @@
       "public": false,
       "params": []
     },
+    "COLLECTIVE_INVOICE_ALTTEIL_VAT": {
+      "public": true,
+      "params": []
+    },
     "COLLECTIVE_INVOICE_CONCURRENT": {
       "public": true,
       "params": []
@@ -1323,7 +1327,9 @@
         "limit",
         "used",
         "documentAmount",
-        "currency"
+        "currency",
+        "payerName",
+        "orderId"
       ]
     },
     "CUSTOMER_EMAIL_IN_USE": {
@@ -6294,6 +6300,12 @@
       "public": true,
       "params": []
     },
+    "SALES_BATTERY_ANSWER_MISSING": {
+      "public": true,
+      "params": [
+        "line"
+      ]
+    },
     "SALES_DELIVERY_FULLY_RETURNED": {
       "public": true,
       "params": []
@@ -6382,6 +6394,18 @@
       "params": []
     },
     "SALES_ORDER_NO_ITEMS": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_NUMBER_LOCKED": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_NUMBER_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN": {
       "public": true,
       "params": []
     },
@@ -9052,6 +9076,18 @@
       "params": []
     },
     "WARRANTY_APPROVAL_REPLACED": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_APPROVED_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_BEARER_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WARRANTY_CLAIM_BEARER_REQUIRED": {
       "public": true,
       "params": []
     },

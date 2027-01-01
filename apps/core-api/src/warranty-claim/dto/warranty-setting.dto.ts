@@ -248,6 +248,7 @@ export class WarrantyAnswerSkippedDto {
       'AMBIGUOUS',
       'NOT_OPEN',
       'BAD_AMOUNT',
+      'AMOUNT_NOT_POSSIBLE',
       'CONFLICTING_ROWS',
     ],
   })
@@ -256,6 +257,7 @@ export class WarrantyAnswerSkippedDto {
     | 'AMBIGUOUS'
     | 'NOT_OPEN'
     | 'BAD_AMOUNT'
+    | 'AMOUNT_NOT_POSSIBLE'
     | 'CONFLICTING_ROWS';
 }
 

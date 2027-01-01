@@ -1,5 +1,15 @@
-import { ApiProperty, IntersectionType } from '@nestjs/swagger';
-import { IsUUID, Matches, MaxLength } from 'class-validator';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
+import {
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { CustomerBlockOverrideDto } from '../../../common/dto/customer-block-override.dto.js';
 
 export class CollectiveInvoicePreviewQueryDto {
@@ -33,4 +43,14 @@ export class IssueCollectiveInvoiceDto extends IntersectionType(
   @Matches(/^[0-9a-f]{64}$/)
   @MaxLength(64)
   fingerprint!: string;
+
+  @ApiPropertyOptional({
+    maxLength: 500,
+    description:
+      "AUT-4910: owner and admin issue without the customer's order number, with this reason.",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  payerReferenceOverrideReason?: string;
 }

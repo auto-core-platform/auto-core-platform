@@ -108,6 +108,10 @@ A vehicle may have more than one open order, for example an accident repair that
 - **Handover.** `POST /workshop/orders/service-advisor/bulk` changes up to 100 orders and compares the expected advisor per order. Refused orders come back in `failed` with a code, the others are changed. It needs `workshop.order.update`; the web app also needs `employee.read` to offer the people. Removing the advisor is only possible on the single order.
 - **Filter.** `serviceAdvisorIds` of the order list takes employee ids, `none` and `me`, separated by commas. `me` is the employee linked to the user; without a link nothing matches, and the empty list says so.
 - **Planner.** With the same filter the planner only highlights (`serviceAdvisorOrderIds`) and never hides an appointment, because a hidden one would look like a free time. Only the list of orders without a bay is narrowed. A line above the board names the number of matches, also when there is none.
+- **Notices.** Push messages that go to the service advisors (estimate decided, waiting for customer, part requested, parts ready, transfer received) go only to the advisor of the order, if that person can be reached: active login, access to the site, no full-day leave, event switched on and a registered device. Otherwise the whole role gets them. Parts clerks and assigned mechanics keep theirs. Every function can switch these events on, because any employee can be the advisor.
+- **Tasks.** A customer question about an estimate and the damage reminder of a loaner with a workshop order go to the advisor first, otherwise to the same person as without an advisor. Open tasks do not move when the order is handed over.
+- **Warranty claim.** The advisor is the suggested name; without one it is the signed-in user. Typed values and submitted claims stay.
+- **Print.** `LegalEntity.print_service_advisor` (default off) prints an active advisor on the job card and as contact on new estimates. Estimates already sent keep their snapshot.
 
 ### Workshop Task Status (`WorkshopTaskStatus`)
 1. **`NOT_STARTED`**: Default state.

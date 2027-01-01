@@ -133,9 +133,7 @@ export class McpRecordReadService {
     );
 
     return {
-      data: data.map((row) =>
-        pickFields(row as Record<string, unknown>, CUSTOMER_KEYS),
-      ),
+      data: data.map((row) => pickFields(row, CUSTOMER_KEYS)),
       meta: { total, page, page_size: pageSize },
     };
   }

@@ -118,6 +118,13 @@ export class CollectivePreviewDeliveryDto {
   @ApiProperty({
     type: String,
     nullable: true,
+    description: "AUT-4910: the customer's order number of that order.",
+  })
+  customer_order_number!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
     description: 'Only set when somebody else ordered than the recipient.',
   })
   ordering_customer_name!: string | null;
@@ -166,6 +173,12 @@ export class CollectivePreviewSummaryDto {
     description: 'Only an owner with a reason can issue then.',
   })
   blocked_customers!: CollectivePreviewBlockedCustomerDto[];
+
+  @ApiProperty({
+    description:
+      'AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then.',
+  })
+  missing_order_number!: boolean;
 
   @ApiProperty({
     type: () => [CollectivePreviewProblemDto],

@@ -33,6 +33,15 @@ describe('buildLegalEntityProfileUpdateData shop supplies', () => {
   });
 });
 
+describe('buildLegalEntityProfileUpdateData printed service advisor (AUT-4906)', () => {
+  it('stores the switch only when it was sent', () => {
+    expect(build({ printServiceAdvisor: false })).toMatchObject({
+      print_service_advisor: false,
+    });
+    expect(build({})).not.toHaveProperty('print_service_advisor');
+  });
+});
+
 describe('buildLegalEntityProfileUpdateData core value taxation', () => {
   const update = (country_iso: 'AT' | 'DE', atCoreValueTaxation?: boolean) =>
     buildLegalEntityProfileUpdateData(

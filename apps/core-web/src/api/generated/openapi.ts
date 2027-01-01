@@ -6786,6 +6786,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/credit-limit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payers this order takes above their credit limit */
+        get: operations["WorkshopCreditLimitController_check"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/credit-limit/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go on above the credit limit, with a logged reason */
+        post: operations["WorkshopCreditLimitController_confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/service-advisor/bulk": {
         parameters: {
             query?: never;
@@ -19228,7 +19262,7 @@ export interface components {
             tenantId: string;
             tenantName: string;
             tenantSlug: string;
-            role: components["schemas"]["TenantMemberRole"];
+            role: components["schemas"]["TenantMemberRole"] | null;
             isActive: boolean;
         };
         /** @enum {string} */
@@ -19245,7 +19279,7 @@ export interface components {
             userId: string;
             email: string;
             activeTenant: components["schemas"]["AuthSessionTenantDto"];
-            activeRole: components["schemas"]["TenantMemberRole"];
+            activeRole: components["schemas"]["TenantMemberRole"] | null;
             /** Format: uuid */
             activeSiteId: string | null;
             memberships: components["schemas"]["AuthSessionMembershipDto"][];
@@ -21957,6 +21991,7 @@ export interface components {
             payment_terms_text?: string | null;
             at_core_value_taxation: boolean;
             freight_in_inventory_cost: boolean;
+            print_service_advisor: boolean;
             shop_supplies_enabled: boolean;
             shop_supplies_percent?: string | null;
             /** @enum {string} */
@@ -22193,6 +22228,8 @@ export interface components {
             atCoreValueTaxation?: boolean;
             /** @description Freight and packaging billed with goods are part of their stock value. Default on. */
             freightInInventoryCost?: boolean;
+            /** @description Print the service advisor of the order on the job card and as contact on new estimates. Default off. */
+            printServiceAdvisor?: boolean;
             /** @description Automatic shop supplies surcharge on drafts. */
             shopSuppliesEnabled?: boolean;
             shopSuppliesPercent?: number | null;
@@ -22755,6 +22792,11 @@ export interface components {
          */
         DiscountType: "PERCENTAGE" | "FLAT_AMOUNT";
         CreateInvoiceItemDto: {
+            /**
+             * Format: uuid
+             * @description AUT-4908: id of the stored draft line. Lines linked to a part (core charge, deposit) are kept by the server and ignored when sent with their id.
+             */
+            id?: string;
             /** Format: uuid */
             catalogItemId?: string;
             description: string;
@@ -23176,6 +23218,10 @@ export interface components {
             invoice_only?: boolean;
             /** @description Ordering customer of the sales order (detail only). */
             customer?: components["schemas"]["InvoiceOrderingCustomerDto"];
+            /** @description AUT-4910: the customer's order number (detail only). */
+            payer_order_number?: string | null;
+            /** @description AUT-4910: false when the invoice goes to somebody else than the order's recipient, whose number it is (detail only). */
+            order_number_applies?: boolean;
         };
         InvoiceOrderRefDto: {
             /** @example SO-2026-1001 */
@@ -23205,6 +23251,8 @@ export interface components {
             sales_order_id: string;
             /** @example SO-2026-1001 */
             order_number: string;
+            /** @description AUT-4910: the customer's order number of that order. */
+            customer_order_number?: string;
             /** @description Set when it is not the invoice recipient. */
             ordering_customer?: components["schemas"]["InvoiceDeliveryCustomerDto"];
         };
@@ -23271,10 +23319,17 @@ export interface components {
             /** @description False: it did not fit, the draft has no discount. */
             taken_over: boolean;
         };
+        /** @enum {string} */
+        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
             workshop_task_line_item_id?: string | null;
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line this core charge, deposit or old-part VAT belongs to. */
+            linked_line_id?: string | null;
+            /** @description Taxable value of the old part; only its VAT is added. */
+            core_value_net?: string | null;
             sku?: string | null;
             /** @description AUT-4656: warranty claim of this line. */
             warranty_claim_id?: string | null;
@@ -23481,6 +23536,8 @@ export interface components {
             dropUnbilledQuantity?: boolean;
             /** @description Confirms unusual dates (supply date in the future or older than 12 months, hand-set due date more than 180 days ahead). Without it such an invoice is refused with 409 INVOICE_DATES_UNCONFIRMED. */
             confirmUnusualDates?: boolean;
+            /** @description AUT-4910: owner and admin issue without the customer's order number, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         BillableOrderDto: {
             id: string;
@@ -26939,6 +26996,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
         };
         CreateSalesOrderDto: {
             overrideCustomerBlock?: boolean;
@@ -26952,6 +27015,8 @@ export interface components {
              * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
              */
             billToCustomerId?: Record<string, never> | null;
+            /** @description AUT-4910: the customer's order number. It can be changed until the invoice is issued. */
+            payerOrderNumber?: Record<string, never> | null;
             notes?: string;
             /**
              * Format: date
@@ -26998,6 +27063,17 @@ export interface components {
             picked_quantity?: string;
             /** @description AUT-3363: held on a bin for this line, not yet set aside */
             reserved_quantity?: string;
+            /** @description AUT-4908: exchange part, core charge or battery deposit. */
+            line_kind?: components["schemas"]["InvoiceLineKind"] | null;
+            /** @description AUT-4908: the part line of a core or deposit line. The server maintains such lines; do not send them back. */
+            linked_line_id?: string | null;
+            /** @description AUT-4908: the part is a starter battery. */
+            starter_battery?: boolean;
+            core_charge_unit_net?: string | null;
+            core_charge_removed?: boolean;
+            deposit_unit_net?: string | null;
+            /** @description AUT-4908: old batteries returned; null = not answered. */
+            returned_core_quantity?: string | null;
         };
         SalesOrderInvoiceSummaryDto: {
             id: string;
@@ -27096,7 +27172,14 @@ export interface components {
             status: components["schemas"]["SalesOrderStatus"];
             /** @example 100.00 */
             total_amount: string;
+            /**
+             * @description AUT-4908: country of the legal entity, set when the order has a starter battery.
+             * @enum {string}
+             */
+            core_line_country?: "AT" | "DE";
             notes?: string | null;
+            /** @description AUT-4910: the customer's order number. */
+            payer_order_number?: string | null;
             cancel_reason?: string | null;
             /** Format: date-time */
             cancelled_at?: string | null;
@@ -27167,6 +27250,12 @@ export interface components {
             line_discount_value?: number | null;
             /** @description Where the sent price came from. Missing or MANUAL keeps it; anything else is priced by the server. */
             price_source?: components["schemas"]["PriceSource"];
+            /** @description Starter battery, DE: number of old batteries returned. null = not answered; omitted keeps the stored answer. */
+            returned_core_quantity?: number | null;
+            /** @description Exchange part: true when the old part was handed over at once, so no core charge is billed. */
+            core_charge_removed?: boolean;
+            /** @description Starter battery, AT: voluntary deposit per unit, net. null removes it. */
+            deposit_unit_net?: number | null;
             /**
              * Format: uuid
              * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
@@ -27185,6 +27274,8 @@ export interface components {
              * @description Invoice recipient. Omitted: the stored one of the car or customer; null or the customer: the customer pays.
              */
             billToCustomerId?: Record<string, never> | null;
+            /** @description AUT-4910: the customer's order number. It can be changed until the invoice is issued. */
+            payerOrderNumber?: Record<string, never> | null;
             notes?: string;
             /**
              * Format: date
@@ -28947,6 +29038,8 @@ export interface components {
             expectedMechanicId?: string | null;
             /** @description Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check. */
             expectedBayId?: string | null;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         ReassignPreviewOrderDto: {
             orderId: string;
@@ -29063,6 +29156,8 @@ export interface components {
             confirmedOpenOrderIds?: string[];
             /** @description Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance. */
             allowPastStart?: boolean;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         WorkshopOrderBlockerDto: {
             /** @enum {string} */
@@ -29147,8 +29242,6 @@ export interface components {
             vin?: string | null;
             plate?: string | null;
         };
-        /** @enum {string} */
-        InvoiceLineKind: "STANDARD" | "PART_EXCHANGE" | "CORE_CHARGE" | "CORE_REFUND" | "BATTERY_DEPOSIT" | "ALTTEIL_VAT" | "CORE_VALUE_AT";
         WorkshopTaskLineItemResponseDto: {
             id: string;
             /**
@@ -29802,6 +29895,8 @@ export interface components {
             expectedPickupPromisedAt?: string | null;
             /** Format: uuid */
             expectedServiceAdvisorId?: string | null;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         UndoWorkshopOrderNotesDto: {
             /** @description Notes value before the edit being undone. Omit or null to restore an empty field. */
@@ -30009,6 +30104,23 @@ export interface components {
             id: string;
             /** @enum {string} */
             status: "COMPLETED";
+        };
+        WorkshopCreditExcessDto: {
+            payerId: string;
+            payerName: string;
+            /** @description Gross, EUR */
+            limit: string;
+            /** @description Gross, EUR, without this order */
+            used: string;
+            /** @description Gross, EUR, this order */
+            documentAmount: string;
+        };
+        WorkshopCreditLimitCheckDto: {
+            /** @description Payers above their limit whom nobody confirmed yet */
+            payers: components["schemas"]["WorkshopCreditExcessDto"][];
+        };
+        ConfirmWorkshopCreditLimitDto: {
+            reason: string;
         };
         BulkServiceAdvisorOrderDto: {
             /** Format: uuid */
@@ -30505,6 +30617,8 @@ export interface components {
             notifyCustomer?: boolean;
             /** @description AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING. */
             endOpenLabor?: boolean;
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         PreviewWorkshopPayerChangeDto: {
             /** @enum {string} */
@@ -34299,6 +34413,8 @@ export interface components {
             createSeparate?: boolean;
             /** @description Open orders of the vehicle the user was warned about and confirmed (the `orderId` of a 409 VEHICLE_HAS_ACTIVE_ORDER). Any other open order still blocks the create. */
             confirmedOpenOrderIds?: string[];
+            /** @description AUT-4907: reason to release work above the credit limit of the payer; it is logged. */
+            creditLimitReason?: string;
         };
         RecordGewaehrleistungFollowUpDto: {
             /** @enum {string} */
@@ -34422,6 +34538,11 @@ export interface components {
             /** @description EUR, net */
             approvedAmountNet: string | null;
             /**
+             * @description Who bears the part the manufacturer does not pay
+             * @enum {string|null}
+             */
+            differenceBearer: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
+            /**
              * @description EUR, net; sum of the affected lines
              * @example 1250.00
              */
@@ -34484,6 +34605,11 @@ export interface components {
             mainLabourLineItemId?: string | null;
             /** @description Amount the manufacturer approved, EUR net. */
             approvedAmountNet?: number | null;
+            /**
+             * @description Who bears the difference when less than claimed is approved. Dropped without a difference.
+             * @enum {string|null}
+             */
+            differenceBearer?: "CUSTOMER" | "GOODWILL" | "INTERNAL" | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
             /** @description Claim reference at the OEM, typed in by the advisor. */
@@ -34653,7 +34779,7 @@ export interface components {
         WarrantyAnswerSkippedDto: {
             number: string;
             /** @enum {string} */
-            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "CONFLICTING_ROWS";
+            reason: "UNKNOWN_STATUS" | "AMBIGUOUS" | "NOT_OPEN" | "BAD_AMOUNT" | "AMOUNT_NOT_POSSIBLE" | "CONFLICTING_ROWS";
         };
         WarrantyAnswerImportResponseDto: {
             updated: number;
@@ -42862,6 +42988,8 @@ export interface components {
             registers: components["schemas"]["RegisterPaymentRegisterDto"][];
             /** @enum {string|null} */
             blocker: "CUSTOMER_BLOCKED" | "DOWN_PAYMENT_UNPAID" | "DOWN_PAYMENT_EXCEEDS_TOTAL" | "NO_REGISTER" | null;
+            /** @description AUT-4910: the recipient needs an order number and the order has none. Only an owner or admin with a reason can issue then. */
+            orderNumberMissing: boolean;
             invoice: components["schemas"]["CheckoutInvoiceDto"] | null;
         };
         HandOverSalesOrderDto: {
@@ -42956,6 +43084,8 @@ export interface components {
             vat: components["schemas"]["CollectivePreviewVatDto"][];
             /** @description Only an owner with a reason can issue then. */
             blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then. */
+            missing_order_number: boolean;
             /** @description Empty when the invoice can be issued. */
             problems: components["schemas"]["CollectivePreviewProblemDto"][];
             recipient: components["schemas"]["CollectivePreviewNamedDto"];
@@ -43024,6 +43154,8 @@ export interface components {
             delivery_date: string;
             sales_order_id: string;
             order_number: string;
+            /** @description AUT-4910: the customer's order number of that order. */
+            customer_order_number: string | null;
             /** @description Only set when somebody else ordered than the recipient. */
             ordering_customer_name: string | null;
             /** @description Who fetched the goods. Not printed on the invoice. */
@@ -43046,6 +43178,8 @@ export interface components {
             vat: components["schemas"]["CollectivePreviewVatDto"][];
             /** @description Only an owner with a reason can issue then. */
             blocked_customers: components["schemas"]["CollectivePreviewBlockedCustomerDto"][];
+            /** @description AUT-4910: the recipient needs an order number and a delivery has none. Only an owner or admin with a reason can issue then. */
+            missing_order_number: boolean;
             /** @description Empty when the invoice can be issued. */
             problems: components["schemas"]["CollectivePreviewProblemDto"][];
             /** @description By date and number. */
@@ -43080,6 +43214,8 @@ export interface components {
             blockOverrideReason?: string;
             /** @description Fingerprint of the part as the preview showed it. When the deliveries changed since, the answer is 409 COLLECTIVE_PREVIEW_STALE. */
             fingerprint: string;
+            /** @description AUT-4910: owner and admin issue without the customer's order number, with this reason. */
+            payerReferenceOverrideReason?: string;
         };
         IssuedCollectiveInvoiceDto: {
             id: string;
@@ -57173,6 +57309,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupplementaryBillingResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopCreditLimitController_check: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCreditLimitCheckDto"];
+                };
+            };
+        };
+    };
+    WorkshopCreditLimitController_confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmWorkshopCreditLimitDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopCreditLimitCheckDto"];
                 };
             };
         };

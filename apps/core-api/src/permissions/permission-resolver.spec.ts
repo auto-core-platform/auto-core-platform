@@ -1,3 +1,4 @@
+import { TenantMemberRole } from '@prisma/client';
 import type { PermissionId } from './permission-catalogue.js';
 import { describe, expect, it, jest } from '@jest/globals';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
@@ -7,9 +8,17 @@ import {
   isMcpToolAllowed,
   isMemberAllowed,
   isOperationAllowed,
+  isRestrictedRealtimeAccess,
   legacyAccess,
   memberAccess,
 } from './permission-resolver.js';
+import {
+  resolveShadowAccess,
+  shadowStateOfLegacyRole,
+  type ShadowState,
+} from './shadow-roles.js';
+import { memberRow } from './member-row.spec.support.js';
+import { systemRoleDefinitions } from './system-roles.js';
 
 const PRINCIPAL = { userId: 'firebase-uid-1', tenantId: 'tenant-1' };
 
@@ -23,7 +32,7 @@ function resolverFor(membership: object | null) {
   return { resolver, findFirst };
 }
 
-describe('permission resolver (legacy adapter)', () => {
+describe('permission resolver', () => {
   // Scenario 3: the DEMO mask is applied after the permission union.
   it('denies a DEMO member a write outside the permitted demo writes, also if the permission is mapped to ADMIN', () => {
     const removeLocation = OPERATION_TABLE[
@@ -45,10 +54,7 @@ describe('permission resolver (legacy adapter)', () => {
 
   // Request-local snapshot: one membership query per request, none shared across requests.
   it('queries the membership once per request however many permission checks follow', async () => {
-    const { resolver, findFirst } = resolverFor({
-      role: 'SALES',
-      demo_access_expires_at: null,
-    });
+    const { resolver, findFirst } = resolverFor(memberRow('SALES'));
     const user = { ...PRINCIPAL, email: '', role: 'SALES' };
 
     const accesses = await Promise.all(
@@ -79,7 +85,9 @@ describe('permission resolver (legacy adapter)', () => {
     ['no active membership in the tenant', null],
     [
       'an expired demo membership',
-      { role: 'DEMO', demo_access_expires_at: new Date(Date.now() - 1000) },
+      memberRow('DEMO', {
+        demo_access_expires_at: new Date(Date.now() - 1000),
+      }),
     ],
   ])('resolves no access for %s', async (_label, membership) => {
     const { resolver } = resolverFor(membership);
@@ -279,5 +287,193 @@ describe('member dunning approval grant (AUT-1085)', () => {
     expect(holds('ACCOUNTING', true)).toBe(true);
     expect(holds('SALES', true)).toBe(false);
     expect(holds('TECH', true)).toBe(false);
+  });
+});
+
+describe('shadow of the legacy roles (AUT-4916)', () => {
+  const roles = Object.values(TenantMemberRole);
+  const NO_GRANTS = { can_collect_payment: false, can_approve_dunning: false };
+
+  /** Resolves a member whose shadow was written from the legacy role, the way the sync and the backfill write it. */
+  async function shadowAccessOf(
+    role: TenantMemberRole,
+    grants = NO_GRANTS,
+    employees: object[] = [],
+  ) {
+    const state = shadowStateOfLegacyRole(role);
+    const shadow = await resolveShadowAccess(
+      {
+        tenantMember: {
+          findFirst: () =>
+            Promise.resolve({
+              is_active: true,
+              is_owner: state.isOwner,
+              is_demo: state.isDemo,
+              ...grants,
+              user: { employees },
+              roleAssignments: systemRoleDefinitions()
+                .filter(({ key }) => state.roleKeys.includes(key))
+                .map(({ key, permissions }) => ({
+                  role: {
+                    is_active: true,
+                    system_key: key,
+                    permission_ids: [...permissions],
+                  },
+                })),
+            }),
+        },
+      } as never,
+      'tenant-1',
+      'member-1',
+    );
+    const flag = shadow!.isOwner ? 'OWNER' : shadow!.isDemo ? 'DEMO' : null;
+    return {
+      role: flag ?? (shadow!.roleKeys[0] as LegacyRole),
+      permissions: shadow!.permissions,
+    };
+  }
+
+  /** Legacy roles that lead to no flag and to no defined system role. */
+  function unmappedRoles(values: readonly string[]): string[] {
+    const defined = systemRoleDefinitions().map(({ key }) => key);
+    return values.filter((value) => {
+      const state = shadowStateOfLegacyRole(value as TenantMemberRole) as
+        ShadowState | undefined;
+      return !(
+        state?.isOwner ||
+        state?.isDemo ||
+        state?.roleKeys.some((key) => defined.includes(key))
+      );
+    });
+  }
+
+  it('maps every legacy role to a flag or a system role, and reports one that is added without a mapping', () => {
+    expect(unmappedRoles(roles)).toEqual([]);
+    expect(unmappedRoles([...roles, 'NEW_ROLE'])).toEqual(['NEW_ROLE']);
+  });
+
+  it.each(roles)(
+    'decides every operation and MCP tool for %s from the shadow as from the legacy role',
+    async (role) => {
+      const legacy = legacyAccess(role);
+      const shadow = await shadowAccessOf(role);
+      const request = { method: 'POST', path: '/api/sample' };
+      const decisions = (access: typeof legacy) => ({
+        operations: Object.entries(OPERATION_TABLE)
+          .filter(([, operation]) =>
+            isMemberAllowed(operation, access, request),
+          )
+          .map(([id]) => id),
+        tools: Object.keys(MCP_TOOL_TABLE).filter((tool) =>
+          isMcpToolAllowed(tool, access),
+        ),
+      });
+
+      expect([...shadow.permissions].sort()).toEqual(
+        [...legacy.permissions].sort(),
+      );
+      expect(shadow.role).toBe(legacy.role);
+      expect(decisions(shadow)).toEqual(decisions(legacy));
+    },
+  );
+
+  it.each(roles)(
+    'keeps the personal grants of a %s member in the shadow',
+    async (role) => {
+      const grants = { can_collect_payment: true, can_approve_dunning: true };
+      const shadow = await shadowAccessOf(role, grants, [{ id: 'employee-1' }]);
+
+      expect([...shadow.permissions].sort()).toEqual(
+        [
+          ...memberAccess({ role, ...grants, is_parts_clerk: true })
+            .permissions,
+        ].sort(),
+      );
+    },
+  );
+});
+
+describe('role assignments and flags as the only source (AUT-869)', () => {
+  const resolve = async (membership: object) =>
+    (await resolverFor(membership).resolver.resolve({}, PRINCIPAL))!;
+  const removeLocation = OPERATION_TABLE[
+    'LocationController.remove'
+  ] as ProtectedOperation;
+  const deletion = { method: 'DELETE', path: '/api/inventory/locations/x' };
+  const decides = (access: Awaited<ReturnType<typeof resolve>>, id: string) =>
+    isMemberAllowed(OPERATION_TABLE[id], access, {
+      method: 'GET',
+      path: '/api/x',
+    });
+
+  // Scenario 2
+  it('applies the DEMO mask after the union of a DEMO flag and an ADMIN assignment', async () => {
+    const access = await resolve(
+      memberRow('DEMO', {
+        roleAssignments: memberRow('ADMIN').roleAssignments,
+      }),
+    );
+
+    expect(access.roles).toEqual(['DEMO', 'ADMIN']);
+    expect(access.permissions.has('stock.location.manage')).toBe(true);
+    expect(isOperationAllowed(removeLocation, access, deletion)).toBe(false);
+    expect(isMcpToolAllowed('search_customers', access)).toBe(false);
+  });
+
+  // Scenario 3
+  it('gives a member with two roles the union of both', async () => {
+    const access = await resolve(
+      memberRow('SALES', {
+        roleAssignments: [
+          ...memberRow('SALES').roleAssignments,
+          ...memberRow('ACCOUNTING').roleAssignments,
+        ],
+      }),
+    );
+
+    expect([...access.permissions].sort()).toEqual(
+      [
+        ...new Set([
+          ...legacyAccess('SALES').permissions,
+          ...legacyAccess('ACCOUNTING').permissions,
+        ]),
+      ].sort(),
+    );
+    // One right of each role, which the other role does not hold.
+    expect(access.permissions.has('customer.create')).toBe(true);
+    expect(access.permissions.has('finance.closing.post')).toBe(true);
+    // ACCOUNTING reaches no MCP tool, which does not take SALES' tools away.
+    expect(isMcpToolAllowed('search_customers', access)).toBe(true);
+  });
+
+  // Scenario 4
+  it('gives a member without any assignment no domain access, only the own-session and context routes', async () => {
+    const access = await resolve(memberRow(null));
+
+    expect(access).toMatchObject({ role: null, roles: [] });
+    expect(access.permissions.size).toBe(0);
+    const allowed = Object.keys(OPERATION_TABLE).filter((id) =>
+      decides(access, id),
+    );
+    expect(allowed).toEqual(
+      Object.entries(OPERATION_TABLE).flatMap(([id, operation]) =>
+        operation.kind === 'session' && operation.withoutRole ? [id] : [],
+      ),
+    );
+    expect(allowed).toContain('AuthController.getMe');
+    expect(isRestrictedRealtimeAccess(access)).toBe(true);
+  });
+
+  // Scenario 5
+  it('ignores the legacy column: changing only it changes no authorization', async () => {
+    const before = await resolve(memberRow('TECH'));
+    const { resolver, findFirst } = resolverFor(
+      memberRow('TECH', { role: 'OWNER' }),
+    );
+    const after = (await resolver.resolve({}, PRINCIPAL))!;
+
+    expect(after).toEqual(before);
+    const [query] = findFirst.mock.calls[0] as [{ select: object }];
+    expect(query.select).not.toHaveProperty('role');
   });
 });

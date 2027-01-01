@@ -27,6 +27,10 @@ import {
   orderAlreadyHasInvoice,
   salesOrderTotals,
 } from './sales-order-invoice.helpers.js';
+import {
+  loadSalesAltteilContext,
+  syncSalesCoreLines,
+} from './sales-core-lines.js';
 import { allocateSalesOrderNumber } from './sales-order-number.helpers.js';
 import { writeSalesOrderTotalFromLines } from './sales-order-update.helpers.js';
 
@@ -248,7 +252,7 @@ type SplittableOrder = Awaited<ReturnType<typeof loadSplittableOrder>>;
 async function assertDownPaymentsFit(
   tx: Prisma.TransactionClient,
   { tenantId, orderId }: OrderScope,
-  delivered: SalesOrderItem[],
+  deliveredTotal: () => Promise<Decimal>,
 ): Promise<void> {
   const open = await tx.invoiceDownPayment.findMany({
     where: openDownPaymentWhere(tenantId, { sales_order_id: orderId }),
@@ -259,12 +263,56 @@ async function assertDownPaymentsFit(
     (sum, row) => sum.add(row.invoice.total_gross),
     new Decimal(0),
   );
-  if (paid.gt(salesOrderTotals(delivered, null).totalGross)) {
+  if (paid.gt(await deliveredTotal())) {
     throw new ConflictException({
       code: 'SALES_ORDER_PARTIAL_DOWN_PAYMENT',
       message: 'The down payments exceed what is in stock.',
     });
   }
+}
+
+/** The old-part VAT counts from the list price, as on the invoice. */
+export async function withListPrices<
+  T extends { catalog_item_id: string | null },
+>(tx: Prisma.TransactionClient, tenantId: string, parts: T[]) {
+  const articles = await tx.catalogItem.findMany({
+    where: {
+      tenant_id: tenantId,
+      id: { in: parts.flatMap((part) => part.catalog_item_id ?? []) },
+    },
+    select: { id: true, retail_price: true },
+  });
+  return parts.map((part) => ({
+    ...part,
+    catalog_item:
+      articles.find((article) => article.id === part.catalog_item_id) ?? null,
+  }));
+}
+
+/** What the invoice of the order as now stored comes to, linked lines and Altteil VAT included. */
+async function storedOrderGross(
+  tx: Prisma.TransactionClient,
+  { tenantId, siteId, orderId }: OrderScope,
+  parts: SalesOrderItem[],
+): Promise<Decimal> {
+  const order = await tx.salesOrder.findFirst({
+    where: { id: orderId, tenant_id: tenantId, site_id: siteId },
+    select: {
+      site_id: true,
+      customer: { select: { vat_flat_rate_farmer: true } },
+      bill_to_customer: { select: { vat_flat_rate_farmer: true } },
+      items: {
+        where: { linked_line_id: { not: null } },
+        orderBy: [...DOCUMENT_LINE_ORDER],
+      },
+    },
+  });
+  const listed = await withListPrices(tx, tenantId, parts);
+  const lines = [...listed, ...(order?.items ?? [])];
+  const altteil = order
+    ? await loadSalesAltteilContext(tx, tenantId, { ...order, items: lines })
+    : undefined;
+  return salesOrderTotals(lines, null, altteil).totalGross;
 }
 
 /** The order's lines as they stay (delivered) and as they leave (missing). */
@@ -282,8 +330,22 @@ function splitOrderLines(
       missing.push({ source: item, line: item });
     } else {
       const split = splitSalesOrderLine(item, quantity);
-      delivered.push({ ...item, ...split.delivered });
-      missing.push({ source: item, line: { ...item, ...split.missing } });
+      // AUT-4908: the returned old batteries count for the delivered units first.
+      const returned = item.returned_core_quantity;
+      const here = returned && Decimal.min(returned, quantity);
+      delivered.push({
+        ...item,
+        ...split.delivered,
+        ...(here ? { returned_core_quantity: here } : {}),
+      });
+      missing.push({
+        source: item,
+        line: {
+          ...item,
+          ...split.missing,
+          ...(here ? { returned_core_quantity: returned.sub(here) } : {}),
+        },
+      });
     }
   }
   return { delivered, missing };
@@ -305,6 +367,7 @@ async function createFollowUpOrder(
       bill_to_customer_id: order.bill_to_customer_id,
       vehicle_id: order.vehicle_id,
       notes: order.notes,
+      payer_order_number: order.payer_order_number,
       show_parts_discount: order.show_parts_discount,
       status: SalesOrderStatus.CONFIRMED,
       total_amount: missing.reduce(
@@ -331,6 +394,11 @@ async function createFollowUpOrder(
           price_rule_id: line.price_rule_id,
           price_rule_name: line.price_rule_name,
           priced_at: line.priced_at,
+          line_kind: line.line_kind,
+          core_charge_unit_net: line.core_charge_unit_net,
+          core_charge_removed: line.core_charge_removed,
+          deposit_unit_net: line.deposit_unit_net,
+          returned_core_quantity: line.returned_core_quantity,
         })),
       },
     },
@@ -382,9 +450,14 @@ async function writeDeliveredLines(
         total: line.total,
         line_discount_type: line.line_discount_type,
         line_discount_value: line.line_discount_value,
+        ...(line.returned_core_quantity
+          ? { returned_core_quantity: line.returned_core_quantity }
+          : {}),
       },
     });
   }
+  // AUT-4908: the linked lines follow the parts that stayed.
+  await syncSalesCoreLines(tx, { tenantId, orderId });
   await writeSalesOrderTotalFromLines(tx, { id: orderId, tenantId });
 }
 
@@ -409,12 +482,14 @@ async function splitOrder(
   params: OrderScope & { auditService: AuditService },
 ): Promise<void> {
   const order = await loadSplittableOrder(tx, params);
-  const partIds = order.items.flatMap((item) => item.catalog_item_id ?? []);
+  // AUT-4908: linked lines are derived again for both orders from the parts.
+  const lines = order.items.filter((item) => item.linked_line_id == null);
+  const partIds = lines.flatMap((item) => item.catalog_item_id ?? []);
   const picked = await pickedByLine(tx, params);
   const free = await freeStockByPart(tx, params, partIds);
   const { delivered, missing } = splitOrderLines(
-    order.items,
-    deliverableQuantities(order.items, picked, free),
+    lines,
+    deliverableQuantities(lines, picked, free),
   );
   if (missing.length === 0) return;
   // Labor or text alone is no delivery: at least one part has to leave the house.
@@ -424,8 +499,6 @@ async function splitOrder(
       message: 'Nothing on this order is in stock.',
     });
   }
-  await assertDownPaymentsFit(tx, params, delivered);
-
   const followUp = await createFollowUpOrder(
     tx,
     params,
@@ -445,7 +518,19 @@ async function splitOrder(
       followUp.id,
     );
   }
-  await writeDeliveredLines(tx, params, order.items, delivered);
+  await syncSalesCoreLines(tx, {
+    tenantId: params.tenantId,
+    orderId: followUp.id,
+  });
+  await writeSalesOrderTotalFromLines(tx, {
+    id: followUp.id,
+    tenantId: params.tenantId,
+  });
+  await writeDeliveredLines(tx, params, lines, delivered);
+  // After the writes, so the linked lines count; a refusal rolls all of it back.
+  await assertDownPaymentsFit(tx, params, () =>
+    storedOrderGross(tx, params, delivered),
+  );
   await params.auditService.recordTenantMutation(
     {
       entityType: 'SalesOrder',

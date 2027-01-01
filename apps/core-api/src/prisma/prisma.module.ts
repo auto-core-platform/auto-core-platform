@@ -7,6 +7,7 @@ import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realti
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { PrismaService } from './prisma.service.js';
 import { ReadDbService } from './read-db/read-db.service.js';
+import { SystemPrismaShutdown } from './system-prisma-shutdown.js';
 import { SystemPrismaService } from './system-prisma.service.js';
 
 @Global()
@@ -22,6 +23,7 @@ import { SystemPrismaService } from './system-prisma.service.js';
     },
     SystemPrismaService,
     ReadDbService,
+    SystemPrismaShutdown,
     TenantContextService,
     RequestContextService,
     SiteContextService,

@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from './prisma.service.js';
 import { PrismaModule } from './prisma.module.js';
+import { closeSystemPrismaConnections } from './system-prisma-shutdown.js';
 import { SystemPrismaService } from './system-prisma.service.js';
 import { resetSharedRuntimePool } from './shared-pg-pool.js';
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
@@ -17,7 +18,7 @@ describe('PrismaService', () => {
     restoreEnv('DATABASE_URL_POOLED', originalPooledUrl);
 
     if (service) {
-      await service.onModuleDestroy();
+      await service.onApplicationShutdown();
     }
 
     await resetSharedRuntimePool();
@@ -60,7 +61,7 @@ describe('PrismaService', () => {
 
     expect(runtimePool(service)).toBe(runtimePool(systemPrisma));
 
-    await systemPrisma.onModuleDestroy();
+    await closeSystemPrismaConnections();
   });
 
   it('routes model delegate calls to DryRunStorage transaction client when active', async () => {

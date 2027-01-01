@@ -14,7 +14,7 @@ const terraformMainPath = join(repoRoot, 'infra/main.tf');
 describe('core-api Cloud Run startup probe', () => {
   const expectedGcloud = formatCoreApiStartupProbeGcloud();
 
-  it('pins generous startup probe settings on production core-api deploy', () => {
+  it('pins the startup probe on production core-api deploy', () => {
     const coreApiDeploy = extractBuildStep(
       readFileSync(cloudBuildPath, 'utf8'),
       'deploy-cloud-run',
@@ -49,10 +49,37 @@ describe('core-api Cloud Run startup probe', () => {
     expect(terraform).toContain(
       `initial_delay_seconds = ${probe.initialDelaySeconds}`,
     );
-    expect(terraform).toContain(`timeout_seconds       = ${probe.timeoutSeconds}`);
-    expect(terraform).toContain(`period_seconds        = ${probe.periodSeconds}`);
+    expect(terraform).toContain(
+      `timeout_seconds       = ${probe.timeoutSeconds}`,
+    );
+    expect(terraform).toContain(
+      `period_seconds        = ${probe.periodSeconds}`,
+    );
     expect(terraform).toContain(
       `failure_threshold     = ${probe.failureThreshold}`,
+    );
+  });
+
+  it('allows 120 seconds for the start and keeps each probe within its period', () => {
+    const probe = CORE_API_STARTUP_PROBE;
+
+    expect(probe.periodSeconds * probe.failureThreshold).toBe(120);
+    expect(probe.timeoutSeconds).toBeLessThanOrEqual(probe.periodSeconds);
+  });
+
+  it.each([
+    ['cloudbuild.yaml', 'deploy-cloud-run'],
+    ['cloudbuild.staging.yaml', 'deploy-staging-cloud-run'],
+  ])('sets CPU boost explicitly in %s', (file, step) => {
+    // gcloud enables it by default only for new services.
+    expect(
+      extractBuildStep(readFileSync(join(repoRoot, file), 'utf8'), step),
+    ).toMatch(/^\s+--cpu-boost \\$/m);
+  });
+
+  it('sets CPU boost in Terraform, so that an apply does not remove it', () => {
+    expect(readFileSync(terraformMainPath, 'utf8')).toMatch(
+      /^\s+startup_cpu_boost = true$/m,
     );
   });
 });

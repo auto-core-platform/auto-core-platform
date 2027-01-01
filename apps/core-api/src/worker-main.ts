@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
+import { enableGracefulShutdown } from './common/http/graceful-shutdown.js';
 import { LogLevelService } from './common/logging/index.js';
 import { RedactingLogger } from './common/logging/redacting-logger.js';
 import {
@@ -40,6 +41,7 @@ async function bootstrap() {
 
   const port = env.PORT || 3000;
   attachRuntimeMetrics(app.getHttpServer() as HttpServer);
+  enableGracefulShutdown(app);
   await app.listen(port, '0.0.0.0');
   console.log(`PDF worker is running on: http://0.0.0.0:${port}`);
   logRuntimeStart({ modulesLoadedMs, appCreatedMs });

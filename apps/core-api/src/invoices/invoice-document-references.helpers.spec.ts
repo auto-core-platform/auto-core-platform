@@ -10,10 +10,12 @@ import {
   isQuantityReplacedByGoodwillSplit,
   loadInvoiceDocumentReferences,
   loadSaleLineReferences,
+  pickDocumentReferences,
 } from './invoice-document-references.helpers.js';
 import { splitGoodwillLine } from './invoice-split.helpers.js';
 
 const noSource = {
+  customer_id: 'company-1',
   workshop_order_id: null,
   sales_order_id: null,
   vehicle_sale_id: null,
@@ -83,6 +85,67 @@ describe('loadInvoiceDocumentReferences (AUT-4423)', () => {
         { ...noSource, sales_order_id: 's1' },
       ),
     ).resolves.toEqual({ order_number: 'SO-1001' });
+  });
+
+  it.each([
+    [
+      "adds the customer's order number",
+      {
+        order_number: 'SO-1',
+        customer_id: 'company-1',
+        payer_order_number: 'PO-1',
+      },
+      { order_number: 'SO-1', customer_order_number: 'PO-1' },
+    ],
+    [
+      "prints only the customer's number of the hidden order of a free invoice",
+      {
+        order_number: 'FREE-1',
+        invoice_only: true,
+        customer_id: 'company-1',
+        payer_order_number: 'PO-1',
+      },
+      { customer_order_number: 'PO-1' },
+    ],
+    [
+      'omits an empty number',
+      {
+        order_number: 'SO-1',
+        customer_id: 'company-1',
+        payer_order_number: '',
+      },
+      { order_number: 'SO-1' },
+    ],
+    [
+      'prints the number for the bill-to of the order',
+      {
+        order_number: 'SO-1',
+        customer_id: 'private-1',
+        bill_to_customer_id: 'company-1',
+        payer_order_number: 'PO-1',
+      },
+      { order_number: 'SO-1', customer_order_number: 'PO-1' },
+    ],
+    [
+      'omits the number when the invoice goes to somebody else than the order recipient',
+      {
+        order_number: 'SO-1',
+        customer_id: 'company-1',
+        bill_to_customer_id: 'company-2',
+        payer_order_number: 'PO-1',
+      },
+      { order_number: 'SO-1' },
+    ],
+  ])('%s (AUT-4910)', async (_name, salesOrder, expected) => {
+    const references = await loadInvoiceDocumentReferences(
+      tx({ salesOrder }),
+      'tenant-a',
+      ['site-1'],
+      { ...noSource, sales_order_id: 's1' },
+    );
+
+    expect(references).toStrictEqual(expected);
+    expect(pickDocumentReferences(references)).toStrictEqual(expected);
   });
 
   it('reads sale number, mileage and first registration of a sold car', async () => {

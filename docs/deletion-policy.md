@@ -302,17 +302,17 @@ These rules are defined by [ADR-0039](internal/01-ADR/2026-11-09-server-side-sav
 | `saved_views` | Tenant purge | Cascade delete all rows with the tenant. |
 | `saved_view_imports` | No | One marker per `(tenant_id, user_id)`; retained across membership removal so rejoin cannot re-import. Removed only on tenant purge (cascade). |
 
-## ADR-0034 — Custom tenant roles (proposed)
+## ADR-0034 — Custom tenant roles
 
-These rules are proposed by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). This documentation change creates no tables or endpoints; the rules become enforced requirements with the corresponding implementation.
+These rules are defined by [ADR-0034](internal/01-ADR/2026-11-02-custom-tenant-roles.md). The tables hold the authorization data (ADR-0034 phase 3), the management endpoints do not exist yet; the rules become enforced requirements with the corresponding implementation.
 
-| Entity | Delete | Proposed rule |
+| Entity | Delete | Rule |
 |---|---|---|
 | `TenantRole` | Archive only | Set `is_active = false` under a version check. Block while assignments exist; protected system roles cannot be archived. Retain the row for audit/proposal history. No ordinary hard-delete endpoint. |
 | `TenantMemberRoleAssignment` | Authorized revocation | Remove only through the versioned member-assignment operation, with current management authorization and immutable before/after audit. No independent delete endpoint. Archived roles cannot be assigned. |
 | `TenantMember` owner protection | Extends existing rule | Disable/delete and ownership transfer must preserve at least one active, non-demo owner with protected administration rights. Serialize concurrent authorization changes with the shared per-tenant `pg_advisory_xact_lock` on the same transaction connection, released automatically on commit/rollback; do not lock the tenant row for authorization serialization. Role edits cannot remove the OWNER flag. |
 
-Pending role proposals become non-applicable when their expected role or member authorization versions change. Archive/revocation must not delete retained audit or proposal evidence. Tenant purge follows the existing authorized purge and retention rules; this proposal grants no exception.
+Pending role proposals become non-applicable when their expected role or member authorization versions change. Archive/revocation must not delete retained audit or proposal evidence. Tenant purge follows the existing authorized purge and retention rules; this ADR grants no exception.
 
 ## UI Contract
 

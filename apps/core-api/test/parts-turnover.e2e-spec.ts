@@ -189,7 +189,7 @@ describe('Parts turnover on PostgreSQL (e2e)', () => {
 
   afterAll(async () => {
     for (const id of tenantIds) await cleanupTestTenantGraph(prisma, id);
-    await prisma.onModuleDestroy();
+    await prisma.onApplicationShutdown();
   });
 
   describe('figures', () => {

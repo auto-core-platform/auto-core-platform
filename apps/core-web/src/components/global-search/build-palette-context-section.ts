@@ -80,6 +80,7 @@ import { workOrderDetailPath } from '@/features/actions/work-order-detail-action
 import { buildEstimateSignatureRecord, createEstimateSignatureActions } from '@/features/actions/estimate-signature-actions'
 import { createWorkOrderCarAwayActions } from '@/features/actions/work-order-car-away-actions'
 import { createWorkOrderContactActions } from '@/features/actions/work-order-contact-actions'
+import { createWorkOrderCreditLimitActions } from '@/features/actions/work-order-credit-limit-actions'
 import { createWorkOrderHandoverActions } from '@/features/actions/work-order-handover-actions'
 import { createWorkOrderReadyEmailActions } from '@/features/actions/work-order-ready-email-actions'
 import { pendingNoticeCode } from '@/components/workshop/ready-email-actions'
@@ -366,6 +367,13 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const creditLimitItems = mapRegistryActionsToPalette(
+    createWorkOrderCreditLimitActions(workshop),
+    input.access,
+    { orderId: order.id, inShop: order.status === 'INTAKE' || order.status === 'IN_PROGRESS' },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const warrantyItems = warrantyPaletteItems(input, order, describeOrder)
   // The order page decides on open: a stored set of the vehicle is not part of the palette record.
   const swapItems = mapRegistryActionsToPalette(
@@ -436,6 +444,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     ...contactItems,
     ...carAwayItems,
     ...rescheduleNoticeItems,
+    ...creditLimitItems,
     ...warrantyItems,
     ...swapItems,
     ...storeItems,

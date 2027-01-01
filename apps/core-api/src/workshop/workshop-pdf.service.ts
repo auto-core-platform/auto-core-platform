@@ -24,6 +24,7 @@ import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { readCachedWorkshopPdfMetadata } from './workshop-pdf.generation.js';
 import type { WorkshopOrderForPdf } from './workshop-pdf.types.js';
 import { buildWorkshopOrderPdfRenderInput } from './workshop-order-pdf-render-input.js';
+import { printedServiceAdvisorName } from './workshop-service-advisor.js';
 import { resolveWorkshopOrderPdfRenderContext } from './workshop-pdf-render-context.js';
 import type { PdfRenderMode } from '../common/i18n/pdf-render-mode.js';
 import type { WorkshopCheckInEvidenceSnapshot } from './workshop-check-in-evidence-snapshot.js';
@@ -68,12 +69,17 @@ type OrderRowForPdfGeneration = {
   scheduled_end_at: Date | null;
   pickup_promised_at: Date | null;
   mechanic: WorkshopOrderForPdf['mechanic'];
+  service_advisor: { name: string; is_active: boolean } | null;
   bay: WorkshopOrderForPdf['bay'];
   pdf_render_input: unknown;
   customer: WorkshopOrderForPdf['customer'];
   vehicle: WorkshopOrderForPdf['vehicle'];
   tasks: WorkshopOrderForPdf['tasks'];
-  site?: { legal_entity_id: string | null; timezone?: string } | null;
+  site?: {
+    legal_entity_id: string | null;
+    timezone?: string;
+    legal_entity: { print_service_advisor: boolean } | null;
+  } | null;
   check_in: {
     id: string;
     status: WorkshopCheckInStatus;
@@ -114,6 +120,12 @@ export class WorkshopPdfService {
         pdf_generated_at: true,
         pdf_render_input: true,
         updatedAt: true,
+        service_advisor: { select: { name: true, is_active: true } },
+        site: {
+          select: {
+            legal_entity: { select: { print_service_advisor: true } },
+          },
+        },
         tasks: {
           select: { updatedAt: true },
           orderBy: { updatedAt: 'desc' },
@@ -136,6 +148,10 @@ export class WorkshopPdfService {
     const cached = readCachedWorkshopPdfMetadata(order, {
       ...this.buildPdfCacheContext(order.check_in),
       tasksUpdatedAt: order.tasks[0]?.updatedAt,
+      serviceAdvisorName: printedServiceAdvisorName(
+        order.site?.legal_entity,
+        order.service_advisor,
+      ),
     });
     if (cached) {
       return {
@@ -306,9 +322,16 @@ export class WorkshopPdfService {
         scheduled_end_at: true,
         pickup_promised_at: true,
         mechanic: { select: { name: true } },
+        service_advisor: { select: { name: true, is_active: true } },
         bay: { select: { name: true } },
         pdf_render_input: true,
-        site: { select: { legal_entity_id: true, timezone: true } },
+        site: {
+          select: {
+            legal_entity_id: true,
+            timezone: true,
+            legal_entity: { select: { print_service_advisor: true } },
+          },
+        },
         customer: true,
         vehicle: true,
         tasks: {
@@ -361,6 +384,10 @@ export class WorkshopPdfService {
       scheduled_end_at: order.scheduled_end_at,
       pickup_promised_at: order.pickup_promised_at,
       mechanic: order.mechanic,
+      service_advisor_name: printedServiceAdvisorName(
+        order.site?.legal_entity,
+        order.service_advisor,
+      ),
       bay: order.bay,
       time_zone: order.site?.timezone,
       customer: order.customer,
@@ -450,6 +477,7 @@ export class WorkshopPdfService {
         frozenAt: generatedAt,
         documentLocale,
         checkInContentSha256: order.check_in?.content_sha256 ?? null,
+        serviceAdvisorName: order.service_advisor_name ?? null,
       });
 
       const needsCheckInArchive = order.check_in && !order.check_in.pdf_sha256;

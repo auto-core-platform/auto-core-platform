@@ -243,15 +243,13 @@ function rowFromFile(
   );
 }
 
-/** The rows of the delivered document as its file holds them, or null when they cannot be told apart. */
-function asWritten(
+/** The rows of the delivered document, searched in its file by the number and texts of `shown`. */
+function findWritten(
   { amountsFrom }: DeliveredSource,
-  original: AccountingExportCandidate,
+  rows: readonly AccountingExportBookingRow[],
+  shown: readonly AccountingExportBookingRow[],
   run: DeliveringRun,
 ): AccountingExportBookingRow[] | null {
-  const { rows } = original;
-  if (rows.length === 0) return null;
-  const shown = withWritableSupplierNumber(original, run.rules).rows;
   const groups = bookingRowGroups(shown, run.serializerParams);
   const bookings = groups.map((group): Booking => ({
     ...shown[group[0]],
@@ -296,6 +294,22 @@ function asWritten(
   return pairs
     ? onAccounts(pairs)
     : written.map((row) => rowFromFile(row, rows, run.format));
+}
+
+/** The rows of the delivered document as its file holds them, or null when they cannot be told apart. */
+function asWritten(
+  source: DeliveredSource,
+  original: AccountingExportCandidate,
+  run: DeliveringRun,
+): AccountingExportBookingRow[] | null {
+  const { rows } = original;
+  if (rows.length === 0) return null;
+  const { rows: writable } = withWritableSupplierNumber(original, run.rules);
+  return (
+    findWritten(source, rows, writable, run) ??
+    // Files written before AUT-4949 hold a number with U+FFFD as it was given.
+    findWritten(source, rows, rows, run)
+  );
 }
 
 function mirror(

@@ -1,4 +1,4 @@
-import { readStoredCheckInContentSha256 } from './workshop-order-pdf-render-input.js';
+import { readStoredRenderInputText } from './workshop-order-pdf-render-input.js';
 
 export type CachedPdfMetadata = {
   bucket: string;
@@ -19,6 +19,8 @@ export type WorkshopPdfCacheContext = {
   checkInCompletedAt: Date | null;
   /** Newest change of a task; writing a task does not touch the order. */
   tasksUpdatedAt?: Date | null;
+  /** The name a new PDF would print; the company switch and a renamed person do not touch the order. */
+  serviceAdvisorName?: string | null;
 };
 
 export const readCachedWorkshopPdfMetadata = (
@@ -57,10 +59,19 @@ export const readCachedWorkshopPdfMetadata = (
     return null;
   }
 
-  const storedCheckInSha = readStoredCheckInContentSha256(
+  const storedCheckInSha = readStoredRenderInputText(
     order.pdf_render_input,
+    'check_in_content_sha256',
   );
   if (storedCheckInSha !== context.checkInContentSha256) {
+    return null;
+  }
+
+  const storedAdvisorName = readStoredRenderInputText(
+    order.pdf_render_input,
+    'service_advisor_name',
+  );
+  if (storedAdvisorName !== (context.serviceAdvisorName ?? null)) {
     return null;
   }
 

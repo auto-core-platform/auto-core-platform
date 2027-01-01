@@ -1,6 +1,8 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
 import { ApiRootModule } from '../api-root.module.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { listRegisteredRoutes } from '../permissions/route-inventory.js';
@@ -44,7 +46,7 @@ function canActivate(role: string, handler: HandlerName): Promise<boolean> {
     tenantMember: {
       findFirst: jest
         .fn<(args: object) => Promise<object | null>>()
-        .mockResolvedValue({ role, demo_access_expires_at: null }),
+        .mockResolvedValue(memberRow(role as LegacyRole)),
     },
   } as never);
   const request = {
@@ -53,8 +55,7 @@ function canActivate(role: string, handler: HandlerName): Promise<boolean> {
   };
   const context = {
     getClass: () => VehiclePickerlDueController,
-    getHandler: () =>
-      VehiclePickerlDueController.prototype[handler] as Handler,
+    getHandler: () => VehiclePickerlDueController.prototype[handler] as Handler,
     switchToHttp: () => ({ getRequest: () => request }),
   } as unknown as ExecutionContext;
   return new PermissionGuard(resolver).canActivate(context);

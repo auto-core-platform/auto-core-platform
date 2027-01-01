@@ -105,6 +105,7 @@ export const RULES = [
   { when: /^apps\/core-web\/e2e\//, web: ['src/lib/app-route-paths.test.ts'], scripts: ['e2e-flake:check', 'golden-tags:check'] },
   { when: /^apps\/core-web\/eslint.*\.js$/, web: ['scripts/eslint-a11y.test.ts', 'scripts/eslint-api-error-guard.test.ts', 'scripts/eslint-intl-format.test.ts', 'scripts/eslint-testing-library.test.ts', 'scripts/eslint-tokens-ratchet.test.ts', 'scripts/eslint-e2e-flake.test.ts'] },
   { when: /^apps\/core-web\/(index\.html|public\/)/, web: ['scripts/pwa-shell.test.ts', 'src/index.mobile.test.ts'] },
+  { when: /^(firebase\.json|cloudbuild\.yaml|apps\/core-web\/(index\.html|public\/offline\.html))$/, web: ['scripts/hosting-csp.test.ts'] },
   { when: /^locales\//, web: ['src/lib/i18n/de-sie-form.test.ts', 'src/lib/i18n/unresolved-placeholders.test.ts', 'src/components/ui/info-hint.guard.test.ts'], scripts: ['i18n:check', 'error-codes:check'] },
   { when: /^\.github\/(workflows|scripts)\//, api: ['scripts/backend-ci-eslint.spec.ts', 'scripts/check-playwright-docker-version.spec.ts'], scripts: ['ci-path-filter:test'], node: ['.github/scripts/aggregate-gates.test.mjs'] },
   { when: /^\.github\/CODEOWNERS$/, node: ['.github/scripts/check-codeowners-coverage.test.mjs', '.github/scripts/risk-from-paths.test.mjs'] },
@@ -149,6 +150,6 @@ export const FOLDER_READERS_WITHOUT_RULE = {
 /** Changed files here are used by most of the app. Their related tests are nearly the whole suite, which CI runs. */
 export const WIDELY_USED = {
   api: /^src\/(common|prisma|config|auth|permissions)\/|^src\/(app|api-root)\.module\.ts$/,
-  apiTestSetup: /^test\/(jest-esm-setup\.ts|support\/throttler\.shim\.ts|typst-global-setup\.mjs)$/,
+  apiTestSetup: /^test\/(jest-esm-setup\.ts|typst-global-setup\.mjs)$/,
   web: /^src\/(components\/ui|lib|api|app|access|auth|test|features\/(actions|interaction))\//,
 }

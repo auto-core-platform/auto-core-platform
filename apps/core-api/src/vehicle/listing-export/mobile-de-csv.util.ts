@@ -1,4 +1,5 @@
 import iconv from 'iconv-lite';
+import { isEncodableText } from '../../common/export-file/encodable-text.js';
 import {
   MOBILE_DE_CSV_ENCODING,
   MOBILE_DE_DESCRIPTION_LINE_BREAK,
@@ -27,9 +28,7 @@ export function decodeMobileDeCsv(bytes: Buffer): string {
 }
 
 export function assertMobileDeEncodable(value: string, field: string): void {
-  const encoded = iconv.encode(value, MOBILE_DE_CSV_ENCODING);
-  const roundTrip = iconv.decode(encoded, MOBILE_DE_CSV_ENCODING);
-  if (roundTrip !== value) {
+  if (!isEncodableText(value, MOBILE_DE_CSV_ENCODING)) {
     throw new Error(
       `Field ${field} is not representable in ${MOBILE_DE_CSV_ENCODING}: ${value}`,
     );

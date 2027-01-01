@@ -52,6 +52,7 @@ describe('WorkshopBoardService.getBoardActive', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
     return { service, findMany, laborFindMany, auditFindMany, outboxFindMany };
   }
@@ -578,6 +579,7 @@ describe('WorkshopBoardService.getBoardActive includeDone (AUT-1863)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
   }
 
@@ -655,6 +657,7 @@ describe('WorkshopBoardService.getBoardResources (AUT-1405)', () => {
         { appendInTx: jest.fn() },
         SETTINGS as never,
         SCHEDULE as never,
+        {} as never,
       );
 
       const result = await service.getBoardResources();
@@ -709,6 +712,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
 
     const result = await service.getBoardResources();
@@ -764,6 +768,7 @@ describe('WorkshopBoardService.getBoardResources site scope (AUT-1858)', () => {
         { appendInTx: jest.fn() },
         SETTINGS as never,
         SCHEDULE as never,
+        {} as never,
       );
 
       const result = await service.getBoardResources();
@@ -789,6 +794,7 @@ describe('WorkshopBoardService workload hours (AUT-1867)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
 
   const labor = (quantity: number) => ({
@@ -1100,6 +1106,7 @@ describe('WorkshopBoardService plannedLaborHoursOnDay (AUT-1867, capacity day ru
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
 
     const result = await service.getBoardActive(date);
@@ -1164,6 +1171,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
 
     const friday = await service.getBoardResources('2026-12-11');
@@ -1222,6 +1230,7 @@ describe('WorkshopBoardService.getBoardResources board day (AUT-1867)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
 
     const result = await service.getBoardResources('2999-01-02');
@@ -1349,6 +1358,7 @@ describe('WorkshopBoardService.getBoardActive parts status (AUT-1873)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       SCHEDULE as never,
+      {} as never,
     );
     return (await service.getBoardActive()).data[0];
   }
@@ -1472,6 +1482,7 @@ describe('WorkshopBoardService.assignBoard bay conflicts (AUT-2511)', () => {
       { appendInTx: jest.fn() },
       SETTINGS as never,
       { assertBayFreeForOrder: assertBayFree } as never,
+      {} as never,
     );
     return { service, updateMany, tx };
   }

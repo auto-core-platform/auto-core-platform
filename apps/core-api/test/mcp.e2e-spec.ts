@@ -1416,6 +1416,66 @@ describe('MCP server (e2e)', () => {
     ).toBeTruthy();
   });
 
+  it('WHEN an agent-proposed line takes an order above the credit limit THEN the order asks the adviser (AUT-4907)', async () => {
+    await setPolicyTier('workshop_order.propose_line', 'PROPOSE');
+    const task = await createOpenTask('Credit limit AUT-4907');
+    const order = await prismaA.workshopOrder.findFirstOrThrow({
+      where: { id: fixtures.workshopOrderId, tenant_id: tenantA },
+      select: { status: true, customer_id: true },
+    });
+    await prismaA.workshopOrder.update({
+      where: { id: fixtures.workshopOrderId, tenant_id: tenantA },
+      data: { status: 'IN_PROGRESS' },
+    });
+    await prismaA.customer.update({
+      where: { id: order.customer_id!, tenant_id: tenantA },
+      data: { credit_limit: 100 },
+    });
+
+    try {
+      const proposed = await request(app.getHttpServer())
+        .post('/api/agent-proposals/submit')
+        .set('Authorization', adminHeaderA)
+        .send({
+          action_type: 'workshop_order.propose_line',
+          payload_json: {
+            workshop_order_id: fixtures.workshopOrderId,
+            workshop_task_id: task.id,
+            expected_line_items_version: task.line_items_version,
+            line_item: {
+              type: 'PART',
+              item_no: 'FABRICATED-4907',
+              description: 'Fabricated engine',
+              quantity: 1,
+              unit_price_cents: 600000,
+            },
+          },
+        })
+        .expect(201);
+      await applyProposal(proposed.body.id, adminHeaderA).expect(200);
+
+      const check = await request(app.getHttpServer())
+        .get(`/api/workshop/orders/${fixtures.workshopOrderId}/credit-limit`)
+        .set('Authorization', adminHeaderA)
+        .expect(200);
+      expect(check.body.payers).toEqual([
+        expect.objectContaining({
+          payerId: order.customer_id,
+          limit: '100.00',
+        }),
+      ]);
+    } finally {
+      await prismaA.customer.update({
+        where: { id: order.customer_id!, tenant_id: tenantA },
+        data: { credit_limit: null },
+      });
+      await prismaA.workshopOrder.update({
+        where: { id: fixtures.workshopOrderId, tenant_id: tenantA },
+        data: { status: order.status },
+      });
+    }
+  });
+
   it('applies a pending action once, enforces tenant and supervisor access, and reports batch partial failure', async () => {
     await setPolicyTier('workshop_order.propose_line', 'PROPOSE');
 

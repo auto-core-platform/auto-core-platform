@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { WarrantyClaim } from '@/api/types'
 import { PAYER_ACTIONS, warrantyClaimActionId } from '@/features/actions/warranty-claim-actions'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { isPaidBy, payerOptions, type ClaimedTask } from './claim-billing'
+import { isPaidBy, isSplitWithBearer, partialApproval, payerOptions, type ClaimedTask } from './claim-billing'
 import type { useClaimPayer } from './use-claim-payer'
 import type { WarrantyClaimActionButtonProps } from './use-warranty-claim-actions'
 import { formatEur } from './warranty-claim-form'
@@ -44,7 +44,12 @@ export function ClaimPayerPanel({ claim, payer, buttonProps }: ClaimPayerPanelPr
   const isApproved = outcome === 'APPROVED'
   const options = payerOptions(claim.type, outcome)
   const open = claimed.flatMap((task) => task.lines.filter((line) => !line.billed))
-  const matches = isApproved && open.length > 0 && open.every((line) => options.includes(line.payer))
+  const partial = partialApproval(claim)
+  const payers = open.map((line) => line.payer)
+  const matches =
+    isApproved &&
+    open.length > 0 &&
+    (payers.every((line) => options.includes(line)) || isSplitWithBearer(claim.type, partial?.bearer ?? null, payers))
   const offered = options.filter((option) => !payerBlockedReason(option))
   const reasons = [...new Set(options.flatMap((option) => payerBlockedReason(option) ?? []))]
 
@@ -62,7 +67,9 @@ export function ClaimPayerPanel({ claim, payer, buttonProps }: ClaimPayerPanelPr
           <ClaimedTaskRow key={task.taskId} task={task} />
         ))}
       </ul>
-      {matches && <p className="text-muted-foreground">{t('workshop:warranty.billing.matches')}</p>}
+      {/* AUT-4229: the header names the difference; a partial approval must not read as "all fits". */}
+      {partial && <p className="text-muted-foreground">{t('workshop:warranty.difference.notSplit')}</p>}
+      {!partial && matches && <p className="text-muted-foreground">{t('workshop:warranty.billing.matches')}</p>}
       {!matches && blockedReason && <p className="text-warning">{blockedReason}</p>}
       {!matches &&
         !blockedReason &&

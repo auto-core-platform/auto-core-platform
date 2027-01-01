@@ -11,6 +11,7 @@ import { deCommon } from '@/test/de-common'
 import { deCustomers } from '@/test/de-customers'
 import { deSales } from '@/test/de-sales'
 import deErrors from '../../../../../../locales/de/errors.json'
+import deWorkshop from '../../../../../../locales/de/workshop.json'
 import CollectiveInvoicePage from './CollectiveInvoicePage'
 
 const auth = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'OWNER' | 'ACCOUNTING' }))
@@ -32,6 +33,7 @@ const delivery = {
   delivery_date: '2026-12-03',
   sales_order_id: 'so-1',
   order_number: 'SO-2026-1001',
+  customer_order_number: null as string | null,
   ordering_customer_name: 'Muster Filiale GmbH',
   picked_up_by: 'Max Muster',
   net: '50.00',
@@ -51,6 +53,7 @@ const part = (overrides: Partial<CollectivePreviewPart> = {}): CollectivePreview
   total_gross: '376.80',
   vat: [{ rate: '20.00', net: '314.00', tax: '62.80' }],
   blocked_customers: [],
+  missing_order_number: false,
   problems: [],
   deliveries: [delivery],
   ...overrides,
@@ -378,5 +381,33 @@ describe('CollectiveInvoicePage (AUT-4537)', () => {
     expect(screen.queryByText('LS-59')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: T.showMore.replace('{{count}}', '10') }))
     expect(screen.getByText('LS-59')).toBeInTheDocument()
+  })
+})
+
+describe("CollectiveInvoicePage customer's order number (AUT-4910)", () => {
+  const withNumber = { ...delivery, customer_order_number: 'PO-1' }
+  const missing = part({ missing_order_number: true, deliveries: [withNumber, { ...delivery, id: 'd-2', delivery_number: 'LS-2026-000002' }] })
+
+  it('WHEN a delivery has no number THEN each note shows its own and an admin issues with a reason', async () => {
+    server.preview = preview([missing])
+    await show()
+    const number = deSales.orders.customerNumber.short.replace('{{number}}', 'PO-1')
+    expect(screen.getAllByText(number)).toHaveLength(1)
+    const confirm = await openDialog()
+    const submit = confirm.getByRole('button', { name: T.confirm.submit })
+    expect(submit).toBeDisabled()
+    expect(submit).toHaveAccessibleDescription(deSales.orders.customerNumber.reasonNeeded)
+    fireEvent.change(await confirm.findByLabelText(deWorkshop.payerApproval.overrideReason), { target: { value: 'Folgt' } })
+    fireEvent.click(submit)
+    await screen.findByText('Rechnungsseite')
+    expect(sent[0].body).toEqual({ ...SELECTION, fingerprint: 'print-1', payerReferenceOverrideReason: 'Folgt' })
+  })
+
+  it('WHEN a number is missing THEN without owner or admin the button says why', async () => {
+    auth.role = 'ACCOUNTING'
+    server.preview = preview([missing])
+    await show()
+    expect(issueButtons()[0]).toBeDisabled()
+    expect(issueButtons()[0]).toHaveAccessibleDescription(T.reasons.orderNumberMissing)
   })
 })

@@ -77,8 +77,8 @@ export function parseArguments([scenario, runCount = '3']) {
 async function measureRuns(command, runCount) {
   const runs = []
   while (runs.length < runCount) {
-    // A reused result has no time and no memory.
-    const run = await runCommand({ ...command, reusePass: false })
+    // A reused result has no time and no memory. The settings for local runs also apply in the CI workflow that measures them.
+    const run = await runCommand({ ...command, reusePass: false }, { env: { ...command.env, ...process.env } })
     if (run.interrupted) throw new Error('Interrupted, no result.')
     runs.push(run)
   }

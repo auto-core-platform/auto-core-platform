@@ -8,7 +8,11 @@ import { existingInvoiceIdFromError } from '@/pages/sales/useInvoicePendingCreat
  * The existing two steps of a sales order invoice (draft, then final number). A repeat finds the invoice the
  * first try left behind, so an order never gets a second one.
  */
-export function useIssueSalesOrderInvoice(orderId: string, draftId: string | null): IssueInvoice {
+export function useIssueSalesOrderInvoice(
+  orderId: string,
+  draftId: string | null,
+  payerReferenceOverrideReason?: string,
+): IssueInvoice {
   const create = useCreateInvoiceFromOrder()
   const finalize = useFinalizeInvoice()
 
@@ -28,7 +32,7 @@ export function useIssueSalesOrderInvoice(orderId: string, draftId: string | nul
     onDraft(invoiceId)
     const current = await readIssuedInvoice(invoiceId)
     if (current.status !== 'DRAFT') return current
-    await finalize.mutateAsync(invoiceId)
+    await finalize.mutateAsync(payerReferenceOverrideReason ? { invoiceId, payerReferenceOverrideReason } : invoiceId)
     return readIssuedInvoice(invoiceId)
   }
 }

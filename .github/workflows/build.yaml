@@ -1241,7 +1241,7 @@ jobs:
     # runs apt-get (the Azure apt mirror stalled shards for ~10 min). The tag must match the
     # playwright version in package-lock.json (enforced by check-playwright-docker-version.spec.ts).
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-resolute
+      image: mcr.microsoft.com/playwright:v1.66.1-resolute
       options: --ipc=host
     defaults:
       run:
@@ -1470,16 +1470,22 @@ jobs:
         run: terraform fmt -check -recursive infra
 
       - name: Initialize Terraform providers
-        run: terraform -chdir=infra init -backend=false -input=false
+        run: terraform -chdir=infra init -backend=false -input=false -lockfile=readonly
 
       - name: Validate Terraform configuration
         run: terraform -chdir=infra validate
 
       - name: Initialize e-invoice validator Terraform providers
-        run: terraform -chdir=infra/einvoice-validator init -backend=false -input=false
+        run: terraform -chdir=infra/einvoice-validator init -backend=false -input=false -lockfile=readonly
 
       - name: Validate e-invoice validator Terraform configuration
         run: terraform -chdir=infra/einvoice-validator validate
+
+      - name: Initialize runtime accounts Terraform providers
+        run: terraform -chdir=infra/runtime-accounts init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate runtime accounts Terraform configuration
+        run: terraform -chdir=infra/runtime-accounts validate
 
   code-health:
     # Fallow audit: fails only on findings this PR introduces (dead code, complexity, duplication,

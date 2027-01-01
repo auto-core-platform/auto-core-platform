@@ -81,9 +81,21 @@ WORKDIR /usr/src/app/apps/core-api
 
 RUN verify-pdf-worker-node.sh
 
+# AUT-4955: a start reads compiled code from this cache instead of compiling all files again. Filled as the
+# runtime user (Node keeps one cache per user id), then root-owned, so it is read-only at runtime.
+COPY apps/core-api/scripts/image-compile-cache.mjs apps/core-api/scripts/is-direct-run.mjs ./scripts/
+ENV NODE_COMPILE_CACHE=/opt/node-compile-cache
+RUN install -d -o node -g node "$NODE_COMPILE_CACHE" \
+    && setpriv --reuid=node --regid=node --init-groups node scripts/image-compile-cache.mjs fill \
+    && chown -R root:root "$NODE_COMPILE_CACHE" \
+    && chmod -R a+rX,go-w "$NODE_COMPILE_CACHE"
+
 # AUT-2749: no root at runtime. The app tree stays root-owned and
 # world-readable; writes go to /tmp and $HOME (/home/node) only.
 USER node
+
+# The image build fails when a start does not use the cache.
+RUN node scripts/image-compile-cache.mjs check
 
 EXPOSE 3000
 
@@ -107,12 +119,24 @@ COPY --from=builder /usr/src/app/apps/core-api/prisma ./apps/core-api/prisma
 
 WORKDIR /usr/src/app/apps/core-api
 
+# AUT-4955: a start reads compiled code from this cache instead of compiling all files again. Filled as the
+# runtime user (Node keeps one cache per user id), then root-owned, so it is read-only at runtime.
+COPY apps/core-api/scripts/image-compile-cache.mjs apps/core-api/scripts/is-direct-run.mjs ./scripts/
+ENV NODE_COMPILE_CACHE=/opt/node-compile-cache
+RUN install -d -o node -g node "$NODE_COMPILE_CACHE" \
+    && setpriv --reuid=node --regid=node --init-groups node scripts/image-compile-cache.mjs fill \
+    && chown -R root:root "$NODE_COMPILE_CACHE" \
+    && chmod -R a+rX,go-w "$NODE_COMPILE_CACHE"
+
 # AUT-2749: no root at runtime; writes go to /tmp only (app tree is read-only for node).
 USER node
 
 # ADR-0055: the image build fails when purchase order, stock documents or weekly report cannot render here.
 COPY apps/core-api/scripts/api-image-typst-smoke.mjs ./scripts/api-image-typst-smoke.mjs
 RUN node scripts/api-image-typst-smoke.mjs
+
+# The image build fails when a start does not use the cache.
+RUN node scripts/image-compile-cache.mjs check
 
 EXPOSE 3000
 

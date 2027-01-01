@@ -291,19 +291,24 @@ describe('PushService', () => {
     [
       'PARTS_CLERK',
       [
+        'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
         'WORKSHOP_PART_REQUESTED',
+        'WORKSHOP_PARTS_READY',
+        'STOCK_TRANSFER_RECEIVED',
+        'WORKSHOP_FINDING_DECIDED',
         'STOCK_TRANSFER_CANCELLED',
         'STOCK_TRANSFER_DISCREPANCY',
-        'CUSTOMER_ESTIMATE_DECIDED',
-        'WORKSHOP_PARTS_READY',
-        'WORKSHOP_FINDING_DECIDED',
       ],
     ],
     [
       'MECHANIC',
       [
         'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
+        'WORKSHOP_PART_REQUESTED',
         'WORKSHOP_PARTS_READY',
+        'STOCK_TRANSFER_RECEIVED',
         'WORKSHOP_FINDING_DECIDED',
       ],
     ],
@@ -311,7 +316,10 @@ describe('PushService', () => {
       'ACCOUNTING',
       [
         'CUSTOMER_ESTIMATE_DECIDED',
+        'WORKSHOP_TASK_WAITING_CUSTOMER',
+        'WORKSHOP_PART_REQUESTED',
         'WORKSHOP_PARTS_READY',
+        'STOCK_TRANSFER_RECEIVED',
         'WORKSHOP_FINDING_DECIDED',
       ],
     ],

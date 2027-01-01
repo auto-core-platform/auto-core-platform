@@ -6,6 +6,7 @@ import type { CreateWorkshopOrderPayload, RegisterIntakePayload } from '../types
 import type { components } from '../generated/openapi'
 import { workshopKeys } from './keys'
 import { WORKSHOP_API } from './request'
+import { withCreditLimitReason } from '@/features/workshop/credit-limit'
 
 export const useRegisterIntake = () => {
   const queryClient = useQueryClient()
@@ -153,20 +154,21 @@ export function useApplyRegistrationIntake() {
 export function useRegistrationIntakeOrder() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
+    mutationFn: ({
       id,
       ...values
-    }: { id: string } & Omit<CreateWorkshopOrderPayload, 'customerId' | 'vehicleId'>) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/${id}/order`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      })
-      if (!response.ok) {
-        throw await parseWorkshopApiError(response, 'Failed to create workshop order')
-      }
-      return response.json() as Promise<{ workshopOrderId: string; pickerlTaskSkipped?: boolean }>
-    },
+    }: { id: string } & Omit<CreateWorkshopOrderPayload, 'customerId' | 'vehicleId'>) =>
+      withCreditLimitReason(async (credit) => {
+        const response = await fetchWithAuth(`${WORKSHOP_API}/registration-intakes/${id}/order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...values, ...credit }),
+        })
+        if (!response.ok) {
+          throw await parseWorkshopApiError(response, 'Failed to create workshop order')
+        }
+        return response.json() as Promise<{ workshopOrderId: string; pickerlTaskSkipped?: boolean }>
+      }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orderCursorLists() })
       queryClient.invalidateQueries({ queryKey: workshopKeys.planner() })

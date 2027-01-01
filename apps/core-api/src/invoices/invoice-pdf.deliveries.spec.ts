@@ -71,6 +71,25 @@ describe('deliveries of a collective invoice (AUT-4537)', () => {
     ]);
   });
 
+  it("names the customer's order number in the heading of its delivery note (AUT-4910)", async () => {
+    const { rows } = await deliveryTable({
+      deliveries: [
+        collectiveDelivery('1', { customerOrderNumber: 'PO-1' }),
+        collectiveDelivery('2'),
+      ],
+      lines: [
+        collectiveLine('1', '1', '10.00'),
+        collectiveLine('2', '2', '20.00'),
+      ],
+    });
+
+    const headings = rows
+      .filter((row) => row.style === 'group')
+      .map((row) => row.cells[0]);
+    expect(headings[0]).toMatch(/LS-2026-1 .* · Ihre Bestellnummer: PO-1$/);
+    expect(headings[1]).not.toContain('Bestellnummer');
+  });
+
   it('shows the discount column only when a line has a discount', async () => {
     const without = await deliveryTable(threeDeliveries());
     const withDiscount = await deliveryTable({ lines: [returnedPennyLine()] });

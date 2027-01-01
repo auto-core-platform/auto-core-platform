@@ -51,6 +51,7 @@ describe("WarrantyClaimEditor: decisions", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(payloadOf(fetchMock.mock.calls[1])).toEqual({
       status: "APPROVED",
+      approvedAmountNet: 250,
       decisionDate: "2026-10-08",
       decisionNote: "80% goodwill share",
     });

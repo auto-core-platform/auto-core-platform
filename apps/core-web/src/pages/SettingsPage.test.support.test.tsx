@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { PermissionId } from '@/access/access'
@@ -310,6 +311,11 @@ vi.mock('@/components/settings/sites-settings-tab', () => ({
 vi.mock('@/components/settings/accounting-export-settings-panel', () => ({
   AccountingExportSettingsPanel: () => <div>Accounting export tab content</div>,
 }))
+
+/** A section loads its code on demand (AUT-4944): waits until the page shows the section itself. */
+export async function sectionLoaded() {
+  await waitFor(() => expect(screen.queryByTestId('settings-section-loading')).not.toBeInTheDocument())
+}
 
 describe('SettingsPage shared test support', () => {
   it('registers shared mocks', () => {

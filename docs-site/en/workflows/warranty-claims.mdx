@@ -48,6 +48,12 @@ If the request is refused, **To customer** or **To dealer** moves the planned li
 
 ACP shows a hint when the answer is missing, work runs without an answer, the approval ends within three days or has expired, or the work is above the maximum. None of this blocks the order. Expired approvals are also marked in the order list.
 
+## Partially approved
+
+If the manufacturer pays less than claimed, enter the **Promised amount (net)** when you record the approval and choose who bears the difference: **Customer**, **Goodwill** or **Dealer**. A goodwill claim offers **Customer** and **Dealer**.
+
+The list, the claim and its PDF show **Partially approved** with both amounts. Before invoicing, the order names the difference. The invoice does not split it by itself: set the cost bearer of the affected lines to match. You can close the claim once it is clear who bears the difference.
+
 ## Claim and invoice
 
 The invoice takes over the claim of the billed lines without any extra input. If the manufacturer's number is recorded, the issued invoice prints it. With several claims the invoice is grouped by claim. The claim links to the invoice, and the invoice links to the claim.
@@ -57,6 +63,7 @@ The invoice takes over the claim of the billed lines without any extra input. If
 Under **Settings → Finance → Warranty per brand**, owners and admins set which fields a manufacturer wants (required, length, codes, order in the portal), its shares and maximum amounts, and the columns of its answer file. Brands without a setting stay as before.
 
 - A claim asks only for the fields of its brand. Each damage case is its own claim with one causing part and one main labour line.
+- As service advisor the claim suggests the service advisor of the order, or your own name if the order has none. A name typed by hand stays.
 - Once work is finished, the order names what is still missing. The handover is not blocked.
 - **For the portal** shows every value with a copy button, **Download file** gives them as CSV. **Mark submitted** asks for the manufacturer number.
 - **Read answer file** takes over status, amount and reason from the file and lists unknown numbers.

@@ -1,10 +1,14 @@
 import type { Prisma, TenantMemberRole } from '@prisma/client';
-import { isPermissionId, type PermissionId } from './permission-catalogue.js';
-import { legacyAccess } from './permission-resolver.js';
+import type { PermissionId } from './permission-catalogue.js';
+import type { LegacyRole } from './operation-types.js';
+import { accessOfMember, memberAccessSelect } from './permission-resolver.js';
 import { acquireTenantAuthorizationLock } from './authorization-lock.js';
 import { ensureSystemRoles, type SystemRoleKey } from './system-roles.js';
 
-/** ADR-0034 rollout 2 shadow data. Authorization still reads the legacy role; nothing here grants access. */
+/**
+ * ADR-0034: writers still take the legacy role as input and mirror it into flags and assignments, which are the
+ * only source of authorization (rollout 3). A writer that skips the mirror gives the member no access.
+ */
 
 export type ShadowTx = Pick<
   Prisma.TransactionClient,
@@ -14,19 +18,27 @@ export type ShadowTx = Pick<
 export type ShadowState = {
   isOwner: boolean;
   isDemo: boolean;
-  /** Protected system roles the member holds. ACCOUNTING has none: ADR-0034 §3 defines only ADMIN, TECH, SALES. */
+  /** Protected system roles the member holds (ADR-0034 §3). */
   roleKeys: readonly SystemRoleKey[];
 };
 
-const SYSTEM_ROLE_KEYS: readonly string[] = ['ADMIN', 'TECH', 'SALES'];
+function systemRoleState(key: SystemRoleKey): ShadowState {
+  return { isOwner: false, isDemo: false, roleKeys: [key] };
+}
 
-/** The shadow a legacy role maps to. OWNER and DEMO are flags, ADMIN/TECH/SALES are assignments. */
+/** Every legacy role has an entry: a new `TenantMemberRole` without a flag or a system role fails the type check. */
+const SHADOW_OF_LEGACY_ROLE: Readonly<Record<TenantMemberRole, ShadowState>> = {
+  OWNER: { isOwner: true, isDemo: false, roleKeys: [] },
+  DEMO: { isOwner: false, isDemo: true, roleKeys: [] },
+  ADMIN: systemRoleState('ADMIN'),
+  TECH: systemRoleState('TECH'),
+  SALES: systemRoleState('SALES'),
+  ACCOUNTING: systemRoleState('ACCOUNTING'),
+};
+
+/** The shadow a legacy role maps to. OWNER and DEMO are flags, the other roles are assignments. */
 export function shadowStateOfLegacyRole(role: TenantMemberRole): ShadowState {
-  return {
-    isOwner: role === 'OWNER',
-    isDemo: role === 'DEMO',
-    roleKeys: SYSTEM_ROLE_KEYS.includes(role) ? [role as SystemRoleKey] : [],
-  };
+  return SHADOW_OF_LEGACY_ROLE[role];
 }
 
 export type ShadowSyncInput = {
@@ -122,6 +134,8 @@ export async function syncActivatedMemberShadow(
 export type ShadowAccess = {
   isOwner: boolean;
   isDemo: boolean;
+  /** The strongest role held, as the resolver sees it. */
+  role: LegacyRole | null;
   roleKeys: readonly string[];
   permissions: ReadonlySet<PermissionId>;
 };
@@ -129,8 +143,8 @@ export type ShadowAccess = {
 type ShadowReadTx = Pick<Prisma.TransactionClient, 'tenantMember'>;
 
 /**
- * Shadow resolver for comparison against the legacy adapter: the union of active assigned roles plus the
- * OWNER and DEMO baselines. The DEMO request mask stays the caller's job (`isDemo`). Not used for decisions.
+ * The parity report's read of one member by id, through the production access builder (`accessOfMember`). Unlike
+ * the resolver it also reads inactive and expired memberships; an inactive one holds nothing.
  */
 export async function resolveShadowAccess(
   db: ShadowReadTx,
@@ -139,41 +153,19 @@ export async function resolveShadowAccess(
 ): Promise<ShadowAccess | null> {
   const member = await db.tenantMember.findFirst({
     where: { id: memberId, tenant_id: tenantId },
-    select: {
-      is_active: true,
-      is_owner: true,
-      is_demo: true,
-      roleAssignments: {
-        select: {
-          role: {
-            select: { is_active: true, system_key: true, permission_ids: true },
-          },
-        },
-      },
-    },
+    select: { is_active: true, ...memberAccessSelect(tenantId) },
   });
   if (!member) return null;
-  const permissions = new Set<PermissionId>();
-  const roleKeys: string[] = [];
-  if (member.is_active) {
-    for (const { role } of member.roleAssignments) {
-      if (!role.is_active) continue;
-      if (role.system_key) roleKeys.push(role.system_key);
-      role.permission_ids
-        .filter(isPermissionId)
-        .forEach((id) => permissions.add(id));
-    }
-    if (member.is_owner) {
-      legacyAccess('OWNER').permissions.forEach((id) => permissions.add(id));
-    }
-    if (member.is_demo) {
-      legacyAccess('DEMO').permissions.forEach((id) => permissions.add(id));
-    }
-  }
+  const access = member.is_active ? accessOfMember(member) : null;
   return {
     isOwner: member.is_owner,
     isDemo: member.is_demo,
-    roleKeys,
-    permissions,
+    role: access?.role ?? null,
+    roleKeys: member.is_active
+      ? member.roleAssignments.flatMap(({ role }) =>
+          role.is_active && role.system_key ? [role.system_key] : [],
+        )
+      : [],
+    permissions: access?.permissions ?? new Set<PermissionId>(),
   };
 }

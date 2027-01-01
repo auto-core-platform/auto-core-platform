@@ -11,6 +11,7 @@ import { toRenderableInvoiceSnapshot } from '../invoice-snapshot-render.adapter.
 import type { InvoiceSnapshotV3 } from '../invoice-snapshot-v3.js';
 import { collectiveFactSource } from './collective-invoice-e-invoice.js';
 import {
+  collectiveDelivery,
   collectiveTx,
   germanLine,
   prepareCollective,
@@ -126,5 +127,36 @@ describe('structured collective invoice (AUT-4542)', () => {
       total_gross: '10.73',
     });
     expect(xml).toContain('<ram:DuePayableAmount>10.73</ram:DuePayableAmount>');
+  });
+});
+
+describe('order reference of a collective e-invoice (AUT-4910)', () => {
+  const reference = async (...numbers: (string | undefined)[]) => {
+    const { snapshot } = await prepareCollective(
+      {
+        deliveries: numbers.map((customerOrderNumber, index) =>
+          collectiveDelivery(String(index + 1), { customerOrderNumber }),
+        ),
+        lines: numbers.map((_, index) =>
+          germanLine(String(index + 1), '10.00', {
+            deliveryId: String(index + 1),
+          }),
+        ),
+      },
+      collectiveTx(structuredSeller()),
+    );
+    return collectiveFactSource(snapshot, 'customer-1').frozenOrderReference;
+  };
+
+  it('is the number all delivery notes share', async () => {
+    await expect(reference('PO-1', 'PO-1')).resolves.toBe('PO-1');
+  });
+
+  it.each([
+    ['PO-1', 'PO-2'],
+    ['PO-1', undefined],
+    [undefined, undefined],
+  ])('is empty for %s and %s', async (first, second) => {
+    await expect(reference(first, second)).resolves.toBeUndefined();
   });
 });

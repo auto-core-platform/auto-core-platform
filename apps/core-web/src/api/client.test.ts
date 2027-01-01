@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getEventListeners } from 'node:events'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth, resolveApiUrl } from './client'
 import { EXPORT_REQUEST_TIMEOUT_MS, RequestTimeoutError } from './request-timeout'
 
@@ -137,6 +138,60 @@ describe('fetchWithAuth', () => {
     const error = await pending.catch((e: unknown) => e)
     expect(error).not.toBeInstanceOf(RequestTimeoutError)
     expect((error as Error).name).toBe('AbortError')
+  })
+
+  describe('without AbortSignal.any (iOS Safari below 17.4)', () => {
+    const original = Object.getOwnPropertyDescriptor(AbortSignal, 'any')
+
+    beforeEach(() => {
+      Reflect.deleteProperty(AbortSignal, 'any')
+    })
+    afterEach(() => {
+      if (original) Object.defineProperty(AbortSignal, 'any', original)
+    })
+
+    it('WHEN a read with a caller signal is answered THEN it resolves', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{"ok":true}', { status: 200 }))))
+
+      const response = await fetchWithAuth('/api/inventory?page=1', { signal: new AbortController().signal })
+
+      await expect(response.json()).resolves.toEqual({ ok: true })
+    })
+
+    it('WHEN the read timeout fires THEN it rejects with REQUEST_TIMEOUT', async () => {
+      const timeoutController = new AbortController()
+      vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal)
+      vi.stubGlobal('fetch', hangingFetch())
+      const pending = fetchWithAuth('/api/inventory?page=1', { signal: new AbortController().signal })
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+      timeoutController.abort(new DOMException('Timeout', 'TimeoutError'))
+
+      await expect(pending).rejects.toMatchObject({ code: 'REQUEST_TIMEOUT', cause: { name: 'TimeoutError' } })
+    })
+
+    it('WHEN the caller cancels THEN the reason of the caller is kept', async () => {
+      vi.stubGlobal('fetch', hangingFetch())
+      const controller = new AbortController()
+      const pending = fetchWithAuth('/api/inventory?page=1', { signal: controller.signal })
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
+      const reason = new DOMException('Cancelled', 'AbortError')
+      controller.abort(reason)
+
+      await expect(pending).rejects.toBe(reason)
+    })
+
+    it.each([
+      ['the body is read', () => Promise.resolve(new Response('{}', { status: 200 }))],
+      ['the request fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ])('WHEN %s THEN no listener stays on the caller signal', async (_case, answer) => {
+      vi.stubGlobal('fetch', vi.fn(answer))
+      const { signal } = new AbortController()
+
+      await fetchWithAuth('/api/inventory?page=1', { signal }).then((response) => response.json()).catch(() => undefined)
+
+      expect(fetch).toHaveBeenCalled()
+      expect(getEventListeners(signal, 'abort')).toHaveLength(0)
+    })
   })
 
   it('WHEN an export passes a longer timeout THEN the read timeout is replaced', async () => {

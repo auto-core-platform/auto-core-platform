@@ -41,10 +41,10 @@ export const REQUIRED_PDF_WORKER_BOOT_ENV_KEYS = [
 export const CORE_API_STARTUP_PROBE = {
   httpGetPath: '/api/health',
   httpGetPort: 8080,
-  initialDelaySeconds: 10,
-  timeoutSeconds: 5,
-  periodSeconds: 10,
-  failureThreshold: 12,
+  initialDelaySeconds: 0,
+  timeoutSeconds: 2,
+  periodSeconds: 2,
+  failureThreshold: 60,
 } as const;
 
 export function formatCoreApiStartupProbeGcloud(): string {

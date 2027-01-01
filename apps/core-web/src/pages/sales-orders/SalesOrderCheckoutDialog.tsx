@@ -1,12 +1,14 @@
 import { CheckoutDialog } from '@/components/checkout/CheckoutDialog'
 import type { SalesOrder } from '@/api/types'
+import { useOrderNumberIssue } from './customer-order-number'
 import { useIssueSalesOrderInvoice } from './use-issue-sales-order-invoice'
 import type { SalesOrderCheckoutStep } from './use-sales-order-checkout'
 
 type Opened = NonNullable<SalesOrderCheckoutStep['opened']>
 
 function OpenedDialog({ order, opened, onClose }: { order: SalesOrder; opened: Opened; onClose: () => void }) {
-  const issue = useIssueSalesOrderInvoice(order.id, opened.draftId)
+  const orderNumber = useOrderNumberIssue(opened.orderNumberMissing)
+  const issue = useIssueSalesOrderInvoice(order.id, opened.draftId, orderNumber.override)
   return (
     <CheckoutDialog
       siteId={order.site_id!}
@@ -14,6 +16,8 @@ function OpenedDialog({ order, opened, onClose }: { order: SalesOrder; opened: O
       issuedInvoice={opened.issuedInvoice}
       issueInvoice={issue}
       onClose={onClose}
+      notice={orderNumber.notice}
+      blockedReason={orderNumber.blockedReason}
     />
   )
 }

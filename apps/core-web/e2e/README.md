@@ -101,9 +101,9 @@ npm run test:visual:update   # rewrite all baselines, also those within the tole
   no baseline shows a load error or a skeleton.
   Tolerance is `maxDiffPixelRatio` 0.01 (anti-aliasing noise only). A page can hide another volatile region from the
   comparison by marking it with the `data-visual-mask` attribute; the suite masks every element carrying it.
-- **Baselines come from Linux Chromium in the CI image** (`mcr.microsoft.com/playwright:v1.65.1-resolute`). A baseline
+- **Baselines come from Linux Chromium in the CI image** (`mcr.microsoft.com/playwright:v1.66.1-resolute`). A baseline
   written on macOS or Windows differs in text rendering and fails in CI. On a laptop run the update inside that image:
-  `docker run --rm --ipc=host -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.65.1-resolute npm run test:visual:update --workspace=core-web`.
+  `docker run --rm --ipc=host -v "$PWD:/work" -w /work mcr.microsoft.com/playwright:v1.66.1-resolute npm run test:visual:update --workspace=core-web`.
 - **Update baselines only deliberately.** A diff you did not intend is a bug: fix the page. When the change is intended,
   run `test:visual:update` (or in CI: `gh workflow run ui-visual.yaml --ref <branch> -f update_baselines=true`, then
   download the artifact `ui-visual-baselines`), look at every changed PNG, and put the before/after screenshot in the PR description.

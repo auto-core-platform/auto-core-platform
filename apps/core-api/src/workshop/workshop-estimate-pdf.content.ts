@@ -83,7 +83,7 @@ export function estimateMetaRows(
     : 'de';
   const timeSuffix = t ? t('estimate.validUntilTimeSuffix') : ' Uhr';
   const suffix = dateLocale === 'en' ? '' : timeSuffix;
-  const { odometer, order_number } = snapshot.order;
+  const { odometer, order_number, service_advisor } = snapshot.order;
   return [
     {
       label: t ? t('estimate.dateLabel') : 'Datum',
@@ -97,6 +97,14 @@ export function estimateMetaRows(
       value: `${formatWorkshopEstimateValidUntil(new Date(snapshot.document.valid_until), dateLocale)}${suffix}`,
     },
     { label: t ? t('estimate.orderLabel') : 'Auftrag', value: order_number },
+    ...(service_advisor
+      ? [
+          {
+            label: t ? t('estimate.contactLabel') : 'Ansprechpartner',
+            value: service_advisor,
+          },
+        ]
+      : []),
     {
       label: t ? t('estimate.odometerLabel') : 'Kilometerstand',
       value:

@@ -71,8 +71,10 @@ describe('InvoiceFinalizationService', () => {
     },
     salesOrder: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
     },
+    auditLog: { createMany: jest.fn() },
     salesOrderItem: {
       findMany: jest.fn().mockResolvedValue([]),
       updateMany: jest.fn(),
@@ -727,6 +729,120 @@ describe('InvoiceFinalizationService', () => {
           data: { status: SalesOrderStatus.INVOICED },
         }),
       );
+    });
+  });
+
+  describe("AUT-4910: the customer's order number", () => {
+    const invoice = {
+      id: 'inv-1',
+      sales_order_id: 'so-1',
+      status: InvoiceStatus.DRAFT,
+      items: [],
+    } as never;
+    /** A private person ordered; the company that gets the bill has the mark. */
+    const draft = {
+      id: 'inv-1',
+      status: InvoiceStatus.DRAFT,
+      items: [],
+      customer_id: 'company-1',
+      customer: { id: 'company-1', requires_order_number: true },
+      vehicle: null,
+    };
+
+    const order = (
+      payer_order_number: string | null,
+      bill_to_customer_id = 'company-1',
+    ) => ({
+      id: 'so-1',
+      customer_id: 'private-1',
+      bill_to_customer_id,
+      payer_order_number,
+    });
+
+    beforeEach(() => {
+      tx.invoice.findFirst.mockReset();
+      tx.invoice.findFirst
+        .mockResolvedValueOnce(draft)
+        .mockResolvedValueOnce({ ...draft, status: InvoiceStatus.FINALIZED });
+      tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+      tx.salesOrder.findFirst.mockResolvedValue({
+        status: SalesOrderStatus.COMPLETED,
+      });
+      tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+      tx.salesOrder.findMany.mockResolvedValue([order(null)]);
+    });
+
+    afterEach(() => {
+      tx.salesOrder.findMany.mockResolvedValue([]);
+    });
+
+    const finalize = (context?: object) =>
+      service.finalizeInTransaction(tx as never, 'tenant-1', invoice, context);
+
+    it('uses the mark of invoice.customer and refuses before a number is allocated', async () => {
+      await expect(finalize()).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'SALES_ORDER_NUMBER_MISSING' },
+      });
+      expect(tx.salesOrder.findMany).toHaveBeenCalledWith({
+        where: { id: 'so-1', tenant_id: 'tenant-1' },
+        select: {
+          id: true,
+          customer_id: true,
+          bill_to_customer_id: true,
+          payer_order_number: true,
+        },
+      });
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+      expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not count the number of an order that another recipient gave', async () => {
+      tx.salesOrder.findMany.mockResolvedValue([order('PO-1', 'company-2')]);
+
+      await expect(finalize()).rejects.toMatchObject({
+        response: { code: 'SALES_ORDER_NUMBER_MISSING' },
+      });
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+    });
+
+    it('refuses the reason of another role with 403', async () => {
+      await expect(
+        finalize({
+          payerReferenceOverrideReason: 'Fax folgt',
+          userRole: 'ACCOUNTING',
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'SALES_ORDER_NUMBER_OVERRIDE_FORBIDDEN' },
+      });
+      expect(tx.invoiceSequence.upsert).not.toHaveBeenCalled();
+    });
+
+    it('issues with the reason of an owner and audits it', async () => {
+      await finalize({
+        payerReferenceOverrideReason: 'Fax folgt',
+        userRole: 'OWNER',
+        userId: 'owner-1',
+      });
+
+      expect(tx.auditLog.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            entity_id: 'so-1',
+            actor_user_id: 'owner-1',
+            after: { reason: 'Fax folgt', missingOrderNumber: true },
+          }),
+        ],
+      });
+    });
+
+    it('issues when the order has the number', async () => {
+      tx.salesOrder.findMany.mockResolvedValue([order('PO-1')]);
+
+      await expect(finalize()).resolves.toMatchObject({
+        status: InvoiceStatus.FINALIZED,
+      });
+      expect(tx.auditLog.createMany).not.toHaveBeenCalled();
     });
   });
 });

@@ -52,6 +52,15 @@ export async function resolveCreateAdvisors(
   };
 }
 
+/** The name for the job card and the estimate; null unless the company prints it and the advisor still works there. */
+export function printedServiceAdvisorName(
+  legalEntity: { print_service_advisor: boolean } | null | undefined,
+  advisor: { name: string; is_active: boolean } | null | undefined,
+): string | null {
+  if (!legalEntity?.print_service_advisor || !advisor?.is_active) return null;
+  return advisor.name;
+}
+
 /**
  * Sets the adviser of an order that has none. A person chosen before always stays. `extraData` is written in the same
  * statement, so only together with the adviser.

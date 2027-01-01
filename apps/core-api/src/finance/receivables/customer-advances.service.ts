@@ -13,6 +13,10 @@ import type {
 } from './customer-advances.dto.js';
 import { loadMemberSiteIds } from './member-site-ids.js';
 import { viennaToday } from './receivables-bucket.js';
+import {
+  MEMBER_ROLE_SELECT,
+  primaryRoleOf,
+} from '../../permissions/member-roles.js';
 
 const DAY_MS = 86_400_000;
 
@@ -92,7 +96,7 @@ export class CustomerAdvancesService {
           firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId ?? '',
         },
       },
-      select: { user_id: true, role: true },
+      select: { user_id: true, ...MEMBER_ROLE_SELECT },
     });
     const today = new Date(`${viennaToday()}T00:00:00.000Z`);
     await this.prisma.$transaction(async (tx) => {
@@ -133,7 +137,7 @@ export class CustomerAdvancesService {
           entity_id: id,
           action: AuditLogAction.UPDATE,
           actor_user_id: actor?.user_id ?? null,
-          actor_role: actor?.role ?? null,
+          actor_role: actor ? primaryRoleOf(actor) : null,
           actor_type: AuditActorType.USER,
           after: {
             event: 'customer_advance.paid_back',

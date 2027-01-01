@@ -36,6 +36,24 @@ export function taxCaseResetOnCustomerChange(
     : {};
 }
 
+/** What the draft page reads of its sales order, from the detail read and from a save. */
+export const DRAFT_SALES_ORDER_SELECT = {
+  order_number: true,
+  invoice_only: true,
+  payer_order_number: true,
+  customer_id: true,
+  bill_to_customer_id: true,
+  customer: {
+    select: {
+      id: true,
+      type: true,
+      company_name: true,
+      first_name: true,
+      last_name: true,
+    },
+  },
+} satisfies Prisma.SalesOrderSelect;
+
 export async function reconcileDraftInvoiceItems(
   tx: Prisma.TransactionClient,
   params: {
@@ -86,7 +104,10 @@ export async function reconcileDraftInvoiceItems(
 
   const updated = await tx.invoice.findFirst({
     where: { id: params.invoiceId, tenant_id: params.tenantId },
-    include: { items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] } },
+    include: {
+      items: { orderBy: [...INVOICE_ITEM_LINE_ORDER] },
+      sales_order: { select: DRAFT_SALES_ORDER_SELECT },
+    },
   });
   if (!updated) {
     throw new NotFoundException('Invoice not found');

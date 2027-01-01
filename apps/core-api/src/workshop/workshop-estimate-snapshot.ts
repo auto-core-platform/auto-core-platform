@@ -107,6 +107,8 @@ export type WorkshopEstimateSnapshot = {
   order: {
     order_number: string;
     odometer: number | null;
+    /** AUT-4906: set only when the name is printed, so older hashes stay valid. */
+    service_advisor?: string;
   };
   lines: WorkshopEstimateLine[];
   /** AUT-3886: absent on versions sent before partial approval. */

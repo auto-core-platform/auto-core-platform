@@ -31,6 +31,10 @@ export interface InvoiceEditorItem {
     price_source?: components['schemas']['PriceSource']
     /** Why a picked part costs what it costs; shown under the line, never sent. */
     price_note?: PriceNoteProps
+    /** AUT-4908: core columns of a stored line; a line with `linked_line_id` belongs to the server. */
+    line_kind?: components['schemas']['InvoiceLineKind'] | null
+    linked_line_id?: string | null
+    core_value_net?: number | null
     /** AUT-4354: the server's price before the user typed over it; typing it again brings it back. */
     offered?: Pick<
         InvoiceEditorItem,
@@ -145,6 +149,26 @@ function editedItem(current: InvoiceEditorItem, updates: Partial<InvoiceEditorIt
     }
 }
 
+/**
+ * AUT-4908: linked lines name their part by the server's id. A line the server stored under a new id takes it over,
+ * known by article and text; new lines of the same kind keep their order.
+ */
+function adoptPartIds(items: InvoiceEditorItem[], saved: InvoiceEditorItem[]): InvoiceEditorItem[] {
+    const held = new Set(items.map(item => item.id))
+    const fresh = saved.filter(line => !held.has(line.id))
+    if (!fresh.length) return items
+    const stored = new Set(saved.map(line => line.id))
+    let changed = false
+    const next = items.map(item => {
+        if (item.id && stored.has(item.id)) return item
+        const index = fresh.findIndex(line => line.description === item.description && line.catalog_item_id === item.catalog_item_id)
+        if (index === -1) return item
+        changed = true
+        return { ...item, id: fresh.splice(index, 1)[0].id }
+    })
+    return changed ? next : items
+}
+
 const NO_DISCOUNT = { line_discount_type: null, line_discount_value: null }
 
 export function useInvoiceEditor() {
@@ -164,8 +188,22 @@ export function useInvoiceEditor() {
     /** Null while the draft never had a discount on the whole invoice: then none is sent. */
     const [globalDiscount, setGlobalDiscount] = useState<DraftDiscount | null>(null)
 
-    const totals = useMemo(() => draftTotals(items, globalDiscount), [items, globalDiscount])
-    const discountBase = useMemo(() => invoiceEditorSubtotal(items), [items])
+    const [storedLinked, setStoredLinked] = useState<InvoiceEditorItem[]>([])
+    /** A linked line shows and counts only while its part is there, so removing and undoing covers it. */
+    const linkedLines = useMemo(
+        () => storedLinked.filter(line => items.some(i => i.id === line.linked_line_id)),
+        [storedLinked, items],
+    )
+    const billed = useMemo(() => [...items, ...linkedLines], [items, linkedLines])
+    const totals = useMemo(() => draftTotals(billed, globalDiscount), [billed, globalDiscount])
+    const discountBase = useMemo(() => invoiceEditorSubtotal(billed), [billed])
+
+    /** Takes over the linked lines of a loaded or saved draft. */
+    const syncLinkedLines = useCallback((lines: InvoiceEditorItem[]) => {
+        const next = lines.filter(line => line.linked_line_id)
+        setStoredLinked(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+        if (next.length) setItems(prev => adoptPartIds(prev, lines.filter(line => !line.linked_line_id)))
+    }, [])
 
     const addItem = () => {
         setItems(prev => [
@@ -219,12 +257,13 @@ export function useInvoiceEditor() {
         setDueDateManual(snapshot.dueDateManual ?? false)
         setSupplyDate(snapshot.supplyDate)
         setSupplyDateTo(snapshot.supplyDateTo)
-        setItems(snapshot.items)
-    }, [])
+        setItems(snapshot.items.filter(line => !line.linked_line_id))
+        syncLinkedLines(snapshot.items)
+    }, [syncLinkedLines])
 
     const isValid = useMemo(
-        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount }),
-        [customer, dueDate, supplyDate, supplyDateTo, items, allowedTaxRates, globalDiscount],
+        () => isInvoiceDraftValid({ customer, dueDate, supplyDate, supplyDateTo, items: billed, allowedTaxRates, globalDiscount }),
+        [customer, dueDate, supplyDate, supplyDateTo, billed, allowedTaxRates, globalDiscount],
     )
 
     return {
@@ -238,6 +277,8 @@ export function useInvoiceEditor() {
         supplyDateTo,
         setSupplyDateTo,
         items,
+        linkedLines,
+        syncLinkedLines,
         allowedTaxRates,
         addItem,
         updateItem,

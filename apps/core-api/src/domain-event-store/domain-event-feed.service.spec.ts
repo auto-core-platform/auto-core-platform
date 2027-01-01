@@ -5,6 +5,7 @@ import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { DomainEventFeedService } from './domain-event-feed.service.js';
 import { queryVisibleDomainEvents } from './domain-event-visibility.js';
 import { encodeDomainEventFeedCursor } from './domain-event.cursor.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
 
 function makeRow(sequence: bigint, id: string, siteId = 'site-1') {
   return {
@@ -26,7 +27,7 @@ it('lets the estimate consumer read only with its explicit tenant-bound worker p
   const context = new RequestContextService();
   const permissions = new PermissionResolver({
     tenantMember: {
-      findFirst: async () => ({ role: 'ADMIN', demo_access_expires_at: null }),
+      findFirst: async () => memberRow('ADMIN'),
     },
   } as never);
   const query = jest.fn().mockResolvedValue({ rows: [] });
@@ -93,9 +94,7 @@ describe('DomainEventFeedService.listFeed', () => {
       role: 'ADMIN',
     }),
   };
-  const findMember = jest
-    .fn()
-    .mockResolvedValue({ role: 'ADMIN', demo_access_expires_at: null });
+  const findMember = jest.fn().mockResolvedValue(memberRow('ADMIN'));
   const permissions = new PermissionResolver({
     tenantMember: { findFirst: findMember },
   } as never);
@@ -104,10 +103,7 @@ describe('DomainEventFeedService.listFeed', () => {
   };
 
   it('refuses feed access when the current membership lacks the read permission', async () => {
-    findMember.mockResolvedValueOnce({
-      role: 'SALES',
-      demo_access_expires_at: null,
-    });
+    findMember.mockResolvedValueOnce(memberRow('SALES'));
     const service = new DomainEventFeedService(
       {} as never,
       tenantContext as never,
@@ -179,9 +175,9 @@ describe('DomainEventFeedService.listFeed', () => {
       id: '00000000-0000-4000-8000-000000000005',
     });
 
-    await expect(
-      service.listFeed({ cursor: otherSiteCursor }),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.listFeed({ cursor: otherSiteCursor })).rejects.toThrow(
+      BadRequestException,
+    );
     expect(prisma.domainEvent.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -213,9 +209,7 @@ describe('DomainEventFeedService.listFeed', () => {
 
     const page = await service.listFeed({ pageSize: 1 });
     expect(page.data).toHaveLength(1);
-    expect(page.data[0].event_id).toBe(
-      '00000000-0000-4000-8000-000000000001',
-    );
+    expect(page.data[0].event_id).toBe('00000000-0000-4000-8000-000000000001');
     expect(page.meta.next_cursor).toBeTruthy();
   });
 
@@ -233,7 +227,9 @@ describe('DomainEventFeedService.listFeed', () => {
         }),
       },
     };
-    const queryPool = { query: jest.fn().mockResolvedValue({ rows: [rows[1]] }) };
+    const queryPool = {
+      query: jest.fn().mockResolvedValue({ rows: [rows[1]] }),
+    };
     const service = new DomainEventFeedService(
       prisma as never,
       tenantContext as never,
@@ -250,16 +246,20 @@ describe('DomainEventFeedService.listFeed', () => {
     const second = await service.listFeed({ pageSize: 1, cursor });
 
     expect(first).toEqual(second);
-    expect(first.data[0].event_id).toBe(
-      '00000000-0000-4000-8000-000000000002',
-    );
+    expect(first.data[0].event_id).toBe('00000000-0000-4000-8000-000000000002');
   });
 
   it('orders by sequence when occurred_at is identical', async () => {
     const occurredAt = new Date('2026-10-15T08:00:00.000Z');
     const rows = [
-      { ...makeRow(BigInt(1), '00000000-0000-4000-8000-000000000001'), occurred_at: occurredAt },
-      { ...makeRow(BigInt(2), '00000000-0000-4000-8000-000000000002'), occurred_at: occurredAt },
+      {
+        ...makeRow(BigInt(1), '00000000-0000-4000-8000-000000000001'),
+        occurred_at: occurredAt,
+      },
+      {
+        ...makeRow(BigInt(2), '00000000-0000-4000-8000-000000000002'),
+        occurred_at: occurredAt,
+      },
     ];
     const prisma = {
       domainEvent: {

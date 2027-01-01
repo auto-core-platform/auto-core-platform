@@ -1,4 +1,9 @@
+import { draftSalesOrderRef } from '../invoices/invoice-payer-reference.helpers.js';
 import { repriceDraftItems } from './helpers/invoice-draft-reprice.helpers.js';
+import {
+  ownDraftLines,
+  withDraftCoreLines,
+} from './helpers/sales-core-draft-lines.js';
 import { EInvoiceIssuanceService } from '../e-invoice/e-invoice-issuance.service.js';
 import { orderItemsBySnapshot } from './helpers/invoice-item-snapshot-order.js';
 import {
@@ -41,6 +46,7 @@ import { resolveSupplyDatesUpdate } from './helpers/invoice-supply-dates.helpers
 import {
   lockDraftInvoice,
   reconcileDraftInvoiceItems,
+  DRAFT_SALES_ORDER_SELECT,
   taxCaseResetOnCustomerChange,
 } from './helpers/invoice-draft-reconciliation.helpers.js';
 import {
@@ -123,23 +129,34 @@ export class SalesService {
     }
 
     assertInvoiceDaysInRange(invoiceData);
-    assertInvoiceItemsValid(
-      items,
-      allowedInvoiceTaxRates(
-        await resolveInvoiceTaxCountry(this.prisma, tenantId, existing),
-      ),
+    const country = await resolveInvoiceTaxCountry(
+      this.prisma,
+      tenantId,
+      existing,
     );
+    assertInvoiceItemsValid(items, allowedInvoiceTaxRates(country));
     return this.prisma.$transaction(async (tx) => {
       const draft = await lockDraftInvoice(tx, tenantId, id);
-      const pricedItems = await repriceDraftItems(
+      const own = ownDraftLines(items, draft.items);
+      const repricedItems = await repriceDraftItems(
         tx,
         tenantId,
         {
           customerId: invoiceData.customerId ?? draft.customer_id,
           siteId: draft.site_id,
         },
-        items,
-        draft.items,
+        own.sent,
+        own.matchable,
+      );
+      const pricedItems = await withDraftCoreLines(
+        tx,
+        tenantId,
+        repricedItems,
+        draft,
+        {
+          customerId: invoiceData.customerId ?? draft.customer_id,
+          country,
+        },
       );
       const globalDiscount = draftGlobalDiscount(updateInvoiceDto, draft);
       const { formattedItems, totalNet, totalTax, totalGross } =
@@ -161,11 +178,17 @@ export class SalesService {
             tenant_id: tenantId,
             invoice_only: true,
           },
-          data: { customer_id: invoiceData.customerId },
+          data: {
+            customer_id: invoiceData.customerId,
+            // AUT-4910: the number belongs to the recipient. A real order keeps its own.
+            ...(invoiceData.customerId !== draft.customer_id
+              ? { payer_order_number: null }
+              : {}),
+          },
         });
       }
 
-      return reconcileDraftInvoiceItems(tx, {
+      const updated = await reconcileDraftInvoiceItems(tx, {
         invoiceId: id,
         tenantId,
         headerData: {
@@ -194,6 +217,14 @@ export class SalesService {
         formattedItems,
         expectedUpdatedAt,
       });
+      // AUT-4910: the draft page keeps reading the order number from the save answer.
+      return {
+        ...updated,
+        sales_order: draftSalesOrderRef(
+          updated.sales_order,
+          updated.customer_id,
+        ),
+      };
     });
   }
 
@@ -238,6 +269,8 @@ export class SalesService {
               override: options,
               confirmUnusualDates: options?.confirmUnusualDates,
               dropUnbilledQuantity: options?.dropUnbilledQuantity,
+              payerReferenceOverrideReason:
+                options?.payerReferenceOverrideReason,
               userRole: authUser?.role,
               userId: authUser?.userId,
             },
@@ -318,21 +351,7 @@ export class SalesService {
         vehicle: true,
         site: { select: { name: true } },
         // AUT-3337: the draft names the ordering customer when someone else is billed.
-        sales_order: {
-          select: {
-            order_number: true,
-            invoice_only: true,
-            customer: {
-              select: {
-                id: true,
-                type: true,
-                company_name: true,
-                first_name: true,
-                last_name: true,
-              },
-            },
-          },
-        },
+        sales_order: { select: DRAFT_SALES_ORDER_SELECT },
         workshop_order: { select: { order_number: true } },
         eInvoiceDocument: { select: { id: true } },
         ...DISCOUNT_SOURCE_INCLUDE,
@@ -366,6 +385,7 @@ export class SalesService {
     return omitInvoiceSnapshot({
       ...ordered,
       ...warrantyClaimsSnapshot(warrantyClaims),
+      sales_order: draftSalesOrderRef(invoice.sales_order, invoice.customer_id),
       // AUT-4300: only a structured document has an e-invoice to show.
       has_e_invoice: Boolean(eInvoiceDocument),
       // Part number of the catalog item, shown once next to the name-only description (AUT-1636).

@@ -12,6 +12,8 @@ import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogProviderSettingsController } from './catalog-provider-settings.controller.js';
 import { CatalogProviderSettingsService } from './catalog-provider-settings.service.js';
+import { memberRow } from '../permissions/member-row.spec.support.js';
+import type { LegacyRole } from '../permissions/operation-types.js';
 
 const tenantId = 'tenant-1';
 
@@ -559,7 +561,7 @@ describe('CatalogProviderSettingsController test-connection auth', () => {
     async (role) => {
       const resolver = new PermissionResolver({
         tenantMember: {
-          findFirst: async () => ({ role, demo_access_expires_at: null }),
+          findFirst: async () => memberRow(role as LegacyRole),
         },
       } as never);
       const guard = new PermissionGuard(resolver);
@@ -587,10 +589,7 @@ describe('CatalogProviderSettingsController auth', () => {
   it('refuses settings access after an administrator loses the permission', async () => {
     const resolver = new PermissionResolver({
       tenantMember: {
-        findFirst: async () => ({
-          role: 'SALES',
-          demo_access_expires_at: null,
-        }),
+        findFirst: async () => memberRow('SALES'),
       },
     } as never);
     const guard = new PermissionGuard(resolver);

@@ -1649,7 +1649,8 @@
       "rejectPlaceholder": "Reason given by the manufacturer",
       "cancel": "Cancel",
       "approve": "Mark approved",
-      "reject": "Mark rejected"
+      "reject": "Mark rejected",
+      "dateMissing": "Decision date missing"
     },
     "editor": {
       "invoices": "Invoices",
@@ -1680,6 +1681,7 @@
       "missingLine": "a line",
       "recordApproval": "Record approval",
       "recordRejection": "Record rejection",
+      "closeNeedsBearer": "Choose who bears the difference first.",
       "closeClaim": "Close claim",
       "deleteDraft": "Delete draft",
       "deleteTitle": "Delete this draft?",
@@ -1710,7 +1712,8 @@
       "decisionSaving": "The decision is still being saved.",
       "closeTitle": "Close this claim?",
       "closeDescription": "A closed claim is read-only. To file the claim again, create a new one.",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "statusPartlyApproved": "partially approved"
     },
     "billing": {
       "approvedTitle": "Update the payer",
@@ -1774,7 +1777,6 @@
       "heading": "Manufacturer fields",
       "missing": "Missing for the warranty claim: {{fields}}",
       "choose": "Choose",
-      "approvedAmount": "Approved amount (net)",
       "portalHeading": "For the portal",
       "copy": "Copy {{name}}",
       "copied": "{{name}} copied",
@@ -1797,7 +1799,8 @@
         "AMBIGUOUS": "Number used twice",
         "NOT_OPEN": "Already decided otherwise",
         "BAD_AMOUNT": "Amount not readable",
-        "CONFLICTING_ROWS": "Rows contradict each other"
+        "CONFLICTING_ROWS": "Rows contradict each other",
+        "AMOUNT_NOT_POSSIBLE": "Amount does not fit the claim"
       },
       "warning": {
         "parts": "Parts above the maximum: {{amount}} over {{limit}}",
@@ -1873,6 +1876,27 @@
         "needValidUntil": "Enter the last valid day.",
         "needShares": "Enter shares from 0 to 100.",
         "badMaximum": "Correct the maximum."
+      }
+    },
+    "difference": {
+      "promisedLabel": "Promised amount (net)",
+      "amounts": "Promised {{approved}} of {{claimed}}",
+      "amount": "Difference {{amount}}",
+      "borneBy": "Difference {{amount}}: {{bearer}}",
+      "bearerOpen": "bearer open",
+      "bearerLabel": "Who bears the difference?",
+      "bearerMissing": "Choose who bears the difference",
+      "notSplit": "The invoice does not split the difference",
+      "bearer": {
+        "CUSTOMER": "Customer",
+        "GOODWILL": "Goodwill",
+        "INTERNAL": "Dealer"
+      },
+      "issue": {
+        "unreadable": "Amount not readable",
+        "missing": "Enter the promised amount",
+        "zero": "For 0 € record a rejection",
+        "above": "At most {{amount}}"
       }
     }
   },
@@ -5973,6 +5997,13 @@
     "closeFailed": "Closing failed"
   },
   "orderPage": {
+    "creditLimit": {
+      "notice": "Credit limit exceeded",
+      "confirm": "Give reason",
+      "action": "Confirm credit limit",
+      "none": "No credit limit to confirm.",
+      "failed": "Could not confirm."
+    },
     "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",

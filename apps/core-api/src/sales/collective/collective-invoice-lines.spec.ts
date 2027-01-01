@@ -5,6 +5,7 @@ import {
   discountShare,
   toCollectiveInput,
 } from './collective-invoice-lines.js';
+import { collectiveFingerprint } from './collective-invoice-fingerprint.js';
 import {
   toCollectivePreview,
   toPreviewPart,
@@ -255,4 +256,79 @@ describe('preview of a collective invoice (AUT-4537)', () => {
       ).toBe(warns);
     },
   );
+});
+
+describe("customer's order number in the collective preview (AUT-4910)", () => {
+  const order = (payerNumber: string | null) => ({
+    order_number: 'SO-2026-001',
+    payer_order_number: payerNumber,
+  });
+
+  async function shown(numbers: (string | null)[], requires: boolean) {
+    const deliveries = numbers.map((number, index) =>
+      deliveryRow({
+        id: `delivery-${index}`,
+        sales_order: order(number),
+        lines: [lineRow({ id: `line-${index}` })],
+      }),
+    );
+    const source = await loadCollectiveSource(
+      sourceDb({
+        deliveries,
+        recipient: recipientRow({ requires_order_number: requires }),
+      }) as never,
+      SCOPE,
+    );
+    const [part] = source.parts;
+    const input = toCollectiveInput(source, part, {
+      id: 'invoice-1',
+      issueDate: new Date('2026-12-01T10:00:00.000Z'),
+    });
+    return {
+      source,
+      input,
+      preview: toPreviewPart(source, part, input, []),
+    };
+  }
+
+  it('names the number per delivery note and hands it to the snapshot', async () => {
+    const { preview, input } = await shown(['PO-1', null], true);
+
+    expect(preview.deliveries.map((row) => row.customer_order_number)).toEqual([
+      'PO-1',
+      null,
+    ]);
+    expect(input.deliveries.map((row) => row.customerOrderNumber)).toEqual([
+      'PO-1',
+      undefined,
+    ]);
+    expect(preview.missing_order_number).toBe(true);
+  });
+
+  it.each([
+    ['every delivery has one', ['PO-1', 'PO-2'], true],
+    ['the recipient has no mark', [null, null], false],
+  ])('does not report one missing when %s', async (_name, numbers, mark) => {
+    const { preview } = await shown(numbers, mark);
+
+    expect(preview.missing_order_number).toBe(false);
+  });
+
+  it('changes the fingerprint only when a number exists', async () => {
+    const { source } = await shown([null], false);
+    const { deliveries } = source.parts[0];
+    const print = (salesOrder?: ReturnType<typeof order>) =>
+      collectiveFingerprint(
+        SCOPE,
+        source.recipient,
+        deliveries.map(({ sales_order: _stored, ...delivery }) => ({
+          ...delivery,
+          sales_order: salesOrder,
+        })),
+      );
+
+    expect(print(order(null))).toBe(print());
+    expect(print(order('PO-1'))).not.toBe(print());
+    expect(print(order('PO-2'))).not.toBe(print(order('PO-1')));
+  });
 });

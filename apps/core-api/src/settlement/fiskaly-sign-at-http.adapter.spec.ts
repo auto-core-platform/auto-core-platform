@@ -113,10 +113,8 @@ describe('FiskalySignAtHttpAdapter (AUT-4497)', () => {
   });
 
   it('keeps keys and tokens out of errors and logs when authentication fails', async () => {
-    const logged = ['log', 'warn', 'error', 'debug'].map((level) =>
-      jest
-        .spyOn(Logger.prototype, level as 'log')
-        .mockImplementation(() => undefined),
+    const logged = (['log', 'warn', 'error', 'debug'] as const).map((level) =>
+      jest.spyOn(Logger.prototype, level).mockImplementation(() => undefined),
     );
     const fetchImpl = (() =>
       Promise.resolve(
