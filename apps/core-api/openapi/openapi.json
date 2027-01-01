@@ -1655,6 +1655,38 @@
         ]
       }
     },
+    "/api/inventory/stock-levels/bulk": {
+      "post": {
+        "operationId": "CatalogItemStockLevelBulkController_bulkUpdate",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkStockLevelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkStockLevelResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set or remove minimum stock and refill quantity of many parts",
+        "tags": [
+          "CatalogItemStockLevelBulk"
+        ]
+      }
+    },
     "/api/audit-logs": {
       "get": {
         "description": "Returns a paginated list of immutable business mutation and deletion audit records for the authenticated tenant.",
@@ -4369,6 +4401,113 @@
           }
         },
         "summary": "Credits expected from complaints and not yet covered (AUT-4594)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/cost-type-proposal": {
+      "get": {
+        "operationId": "VendorCreditNoteController_costTypeProposal",
+        "parameters": [
+          {
+            "name": "exportTaxRate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number",
+              "enum": [
+                19,
+                7
+              ]
+            }
+          },
+          {
+            "name": "purchaseInvoiceId",
+            "required": true,
+            "in": "query",
+            "description": "Bill the credit note belongs to.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taxCode",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DOMESTIC",
+                "INTRA_COMMUNITY",
+                "REVERSE_CHARGE",
+                "THIRD_COUNTRY"
+              ]
+            }
+          },
+          {
+            "name": "taxRate",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditCostTypeProposalDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cost type a credit note takes over from its bill (AUT-4885)",
+        "tags": [
+          "VendorCreditNote"
+        ]
+      }
+    },
+    "/api/vendor-credit-notes/{id}/cost-type": {
+      "patch": {
+        "operationId": "VendorCreditNoteController_setCostType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetVendorCreditCostTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCreditNoteResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Change the cost type of a credit note that is not exported yet",
         "tags": [
           "VendorCreditNote"
         ]
@@ -11958,6 +12097,47 @@
         ]
       }
     },
+    "/api/finance/settings/closing-date": {
+      "patch": {
+        "operationId": "FiscalClosingController_setClosingDate",
+        "parameters": [
+          {
+            "name": "legal_entity_id",
+            "required": false,
+            "in": "query",
+            "description": "Legal entity whose invoice number series and lock date to read or change (default: the one of the active site).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetClosingDateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosingDateResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "FiscalClosing"
+        ]
+      }
+    },
     "/api/finance/period-unlock": {
       "get": {
         "operationId": "FiscalPeriodUnlockController_preview",
@@ -14058,6 +14238,7 @@
                 "VEHICLE_PURCHASE",
                 "VEHICLE_PURCHASE_OFFSET",
                 "VEHICLE_TRADE_IN_CORRECTION",
+                "VEHICLE_TRADE_IN_RETURN",
                 "VEHICLE_PREPARATION_COST",
                 "VEHICLE_COST_OF_SALE",
                 "CUSTOMER_PAYMENT",
@@ -14125,7 +14306,6 @@
                 "INACTIVE_SITE_BLOCKED",
                 "MISSING_CREDITOR_ACCOUNT",
                 "MISSING_LEGAL_ENTITY",
-                "PURCHASE_NUMBER_UNWRITABLE",
                 "EXPORT_AMOUNT_UNWRITABLE",
                 "PURCHASE_PROFILE_UNSUPPORTED",
                 "PURCHASE_TAX_RATE_UNSUPPORTED",
@@ -41043,6 +41223,15 @@
             }
           },
           {
+            "name": "ownSites",
+            "required": false,
+            "in": "query",
+            "description": "Only employees whose HR data the caller may see: those of the own sites, without a site, and the caller",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -46586,6 +46775,9 @@
                       "OPEN_WORKSHOP_ORDER",
                       "VENDOR",
                       "PART",
+                      "PART_SITE_SETTING",
+                      "PART_SITE_HISTORY",
+                      "PART_SITE_MONTHLY_QUANTITY",
                       "STOCK_OPENING_BALANCE",
                       "VEHICLE_STOCK_OPENING",
                       "VEHICLE_STOCK_OPENING_COST",
@@ -46651,6 +46843,9 @@
                 "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
+                "PART_SITE_SETTING",
+                "PART_SITE_HISTORY",
+                "PART_SITE_MONTHLY_QUANTITY",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -46819,6 +47014,9 @@
                 "OPEN_WORKSHOP_ORDER",
                 "VENDOR",
                 "PART",
+                "PART_SITE_SETTING",
+                "PART_SITE_HISTORY",
+                "PART_SITE_MONTHLY_QUANTITY",
                 "STOCK_OPENING_BALANCE",
                 "VEHICLE_STOCK_OPENING",
                 "VEHICLE_STOCK_OPENING_COST",
@@ -58992,6 +59190,11 @@
             "type": "string",
             "nullable": true
           },
+          "posting_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "Accounting day (YYYY-MM-DD) of a stocktake difference; null = the day of createdAt."
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -59448,6 +59651,80 @@
           "last_purchase"
         ]
       },
+      "InventoryMovementDateDto": {
+        "type": "object",
+        "properties": {
+          "acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-20",
+            "description": "Day (YYYY-MM-DD) of the movement booked in ACP"
+          },
+          "before_acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "2021-03-14",
+            "description": "Day (YYYY-MM-DD) taken over from before ACP"
+          }
+        },
+        "required": [
+          "acp",
+          "before_acp"
+        ]
+      },
+      "InventoryMovementMonthDto": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-11",
+            "description": "Month (YYYY-MM)"
+          },
+          "acp": {
+            "type": "string",
+            "example": "4.000",
+            "description": "Quantity sold or used in ACP, net of returns before billing"
+          },
+          "before_acp": {
+            "type": "string",
+            "nullable": true,
+            "example": "12.000",
+            "description": "Quantity taken over from before ACP, net of returns; may be negative"
+          }
+        },
+        "required": [
+          "month",
+          "acp",
+          "before_acp"
+        ]
+      },
+      "InventoryMovementSummaryDto": {
+        "type": "object",
+        "properties": {
+          "last_issue": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "last_receipt": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "first_receipt": {
+            "$ref": "#/components/schemas/InventoryMovementDateDto"
+          },
+          "months": {
+            "description": "Newest first; only months with a value on either side",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryMovementMonthDto"
+            }
+          }
+        },
+        "required": [
+          "last_issue",
+          "last_receipt",
+          "first_receipt",
+          "months"
+        ]
+      },
       "InventoryItemDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -59627,6 +59904,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/InventoryCostSummaryDto"
+              }
+            ]
+          },
+          "movement_summary": {
+            "description": "Issues and receipts at the active site beside the figures from before ACP; only when such figures were taken over",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InventoryMovementSummaryDto"
               }
             ]
           }
@@ -60134,6 +60419,105 @@
           "reserved",
           "openOrders",
           "openOrderQuantity"
+        ]
+      },
+      "BulkStockLevelDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Site the values are changed for; other sites stay as they are"
+          },
+          "itemIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "min_stock": {
+            "type": "number",
+            "nullable": true,
+            "description": "Minimum stock at the site. Omitted keeps the value of each part, null removes both values."
+          },
+          "refill_to": {
+            "type": "number",
+            "nullable": true,
+            "description": "Quantity to refill up to, not below the minimum. Omitted keeps the value of each part, null clears it."
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "Only count what would change, write nothing"
+          }
+        },
+        "required": [
+          "siteId",
+          "itemIds"
+        ]
+      },
+      "BulkStockLevelFailureDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "description": "null when the part is unknown"
+          },
+          "code": {
+            "type": "string",
+            "description": "CATALOG_ITEM_NOT_FOUND, INVENTORY_STOCK_LEVEL_INVALID, STOCK_QUANTITY_NOT_WHOLE or CATALOG_ITEM_INACTIVE"
+          }
+        },
+        "required": [
+          "itemId",
+          "sku",
+          "code"
+        ]
+      },
+      "BulkStockLevelResponseDto": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean",
+            "description": "False for a dry run"
+          },
+          "created": {
+            "type": "number",
+            "description": "Parts that had no values at the site"
+          },
+          "changed": {
+            "type": "number"
+          },
+          "removed": {
+            "type": "number",
+            "description": "Parts that lose both values"
+          },
+          "unchanged": {
+            "type": "number"
+          },
+          "failed": {
+            "description": "Parts that were left as they are; the others are changed",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulkStockLevelFailureDto"
+            }
+          }
+        },
+        "required": [
+          "applied",
+          "created",
+          "changed",
+          "removed",
+          "unchanged",
+          "failed"
         ]
       },
       "AuditLogResponseDto": {
@@ -63661,6 +64045,15 @@
               "THIRD_COUNTRY"
             ]
           },
+          "cost_type": {
+            "nullable": true,
+            "description": "AUT-4885 cost type the next export books it with; null = default account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          },
           "purchase_invoice_id": {
             "type": "string",
             "nullable": true
@@ -63684,6 +64077,7 @@
           "remaining_amount",
           "tax_rate",
           "tax_code",
+          "cost_type",
           "purchase_invoice_id",
           "purchase_invoice_number",
           "document_filename"
@@ -63781,6 +64175,45 @@
           "data"
         ]
       },
+      "VendorCreditCostTypeProposalDto": {
+        "type": "object",
+        "properties": {
+          "cost_type": {
+            "nullable": true,
+            "description": "Cost type with the largest amount; null = default account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          },
+          "several": {
+            "type": "boolean",
+            "description": "The bill has more than one cost type at this VAT rate."
+          }
+        },
+        "required": [
+          "cost_type",
+          "several"
+        ]
+      },
+      "SetVendorCreditCostTypeDto": {
+        "type": "object",
+        "properties": {
+          "costType": {
+            "nullable": true,
+            "description": "null = default expense account",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
+          }
+        },
+        "required": [
+          "costType"
+        ]
+      },
       "CreateVendorCreditNoteDto": {
         "type": "object",
         "properties": {
@@ -63827,6 +64260,15 @@
               7
             ],
             "description": "DATEV rate of intra-community and reverse-charge notes."
+          },
+          "costType": {
+            "nullable": true,
+            "description": "AUT-4885 cost type that decides the expense account. Empty = default account. Omit to take it from the bill.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCostType"
+              }
+            ]
           }
         },
         "required": [
@@ -69405,6 +69847,40 @@
           "external_id"
         ]
       },
+      "CustomerPhoneKind": {
+        "type": "string",
+        "enum": [
+          "MOBILE",
+          "HOME",
+          "WORK",
+          "OTHER"
+        ]
+      },
+      "CustomerPhoneNumberDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "phone",
+          "kind",
+          "note"
+        ]
+      },
       "CustomerBlockLevel": {
         "type": "string",
         "enum": [
@@ -69493,6 +69969,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "vat_id": {
             "type": "string",
@@ -70846,6 +71329,37 @@
           "THIRD_COUNTRY_SERVICE"
         ]
       },
+      "InvoiceDiscountTakeoverDto": {
+        "type": "object",
+        "properties": {
+          "invoice_number": {
+            "type": "string",
+            "description": "Number of the credited invoice."
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiscountType"
+              }
+            ]
+          },
+          "value": {
+            "type": "string",
+            "example": "10.00",
+            "description": "Percent, or EUR net for an amount."
+          },
+          "taken_over": {
+            "type": "boolean",
+            "description": "False: it did not fit, the draft has no discount."
+          }
+        },
+        "required": [
+          "invoice_number",
+          "type",
+          "value",
+          "taken_over"
+        ]
+      },
       "InvoiceItemResponseDto": {
         "type": "object",
         "properties": {
@@ -71229,6 +71743,14 @@
           "global_discount_value": {
             "type": "string",
             "nullable": true
+          },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           },
           "notes": {
             "type": "string",
@@ -71858,6 +72380,14 @@
             "type": "string",
             "nullable": true
           },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -72472,6 +73002,14 @@
           "global_discount_value": {
             "type": "string",
             "nullable": true
+          },
+          "discount_takeover": {
+            "description": "AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           },
           "notes": {
             "type": "string",
@@ -74171,6 +74709,13 @@
             "type": "string",
             "nullable": true
           },
+          "phone_numbers": {
+            "description": "All phone numbers, the preferred one (`phone`) first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "vat_id": {
             "type": "string",
             "nullable": true
@@ -74373,9 +74918,35 @@
           "type",
           "first_name",
           "last_name",
+          "phone_numbers",
           "workshop_orders_meta",
           "invoices_meta",
           "block_level"
+        ]
+      },
+      "CustomerPhoneNumberInputDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "phone"
         ]
       },
       "UpdateCustomerDto": {
@@ -74551,6 +75122,14 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "phone_numbers": {
+            "maxItems": 50,
+            "description": "The complete list of phone numbers, preferred number first. An empty list removes all. Wins over `phone` when both are sent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberInputDto"
+            }
           },
           "expected_values": {
             "type": "object",
@@ -75047,6 +75626,40 @@
           }
         }
       },
+      "CustomerMergePhoneDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ],
+            "description": "The record it comes from."
+          }
+        },
+        "required": [
+          "phone",
+          "kind",
+          "note",
+          "side"
+        ]
+      },
       "CustomerMergePreviewDto": {
         "type": "object",
         "properties": {
@@ -75059,6 +75672,17 @@
           "defaultFieldSources": {
             "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
           },
+          "phones": {
+            "description": "All different numbers after the merge with the default sources, preferred first. Also more than `phoneLimit`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerMergePhoneDto"
+            }
+          },
+          "phoneLimit": {
+            "type": "number",
+            "description": "Numbers a customer may have without a merge."
+          },
           "blockedBy": {
             "type": "string",
             "nullable": true,
@@ -75069,6 +75693,8 @@
           "source",
           "target",
           "defaultFieldSources",
+          "phones",
+          "phoneLimit",
           "blockedBy"
         ]
       },
@@ -76196,6 +76822,11 @@
             "type": "string",
             "nullable": true
           },
+          "closing_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last day of the month in closing: only finance.closing.post may book up to it (AUT-4900)."
+          },
           "next_invoice_number": {
             "type": "number"
           },
@@ -76742,6 +77373,42 @@
             "description": "Makes this active group the only default; a default is only replaced, never cleared."
           }
         }
+      },
+      "SetClosingDateDto": {
+        "type": "object",
+        "properties": {
+          "closing_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the month in closing: before today and after the lock date. Null opens the month for everyone."
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Required when the date moves back or is removed."
+          }
+        },
+        "required": [
+          "closing_date"
+        ]
+      },
+      "ClosingDateResponseDto": {
+        "type": "object",
+        "properties": {
+          "legal_entity_id": {
+            "type": "string"
+          },
+          "closing_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        },
+        "required": [
+          "legal_entity_id",
+          "closing_date"
+        ]
       },
       "ReopenedAccountingExportDto": {
         "type": "object",
@@ -78621,6 +79288,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -78678,6 +79346,23 @@
           "documentCount",
           "grossTotal",
           "documents"
+        ]
+      },
+      "AccountingExportRewrittenNumberDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "example": "M;1"
+          },
+          "numberInFile": {
+            "type": "string",
+            "example": "M-1"
+          }
+        },
+        "required": [
+          "number",
+          "numberInFile"
         ]
       },
       "AccountingExportTotalsBucketDto": {
@@ -78756,6 +79441,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -78795,6 +79481,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -78922,6 +79609,20 @@
           },
           "assumedTaxRateBillNumbers": {
             "description": "Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rewrittenNumbers": {
+            "description": "Supplier numbers with characters the file cannot carry, and what the file holds instead.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountingExportRewrittenNumberDto"
+            }
+          },
+          "counterBookingsOnCurrentSettings": {
+            "description": "Documents booked back on the accounts of today, because their rows were not found in the delivered file.",
             "type": "array",
             "items": {
               "type": "string"
@@ -79175,6 +79876,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -79444,6 +80146,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -79487,7 +80190,6 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "MISSING_LEGAL_ENTITY",
-              "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED",
@@ -79600,7 +80302,6 @@
               "INACTIVE_SITE_BLOCKED",
               "MISSING_CREDITOR_ACCOUNT",
               "MISSING_LEGAL_ENTITY",
-              "PURCHASE_NUMBER_UNWRITABLE",
               "EXPORT_AMOUNT_UNWRITABLE",
               "PURCHASE_PROFILE_UNSUPPORTED",
               "PURCHASE_TAX_RATE_UNSUPPORTED",
@@ -79654,6 +80355,7 @@
               "VEHICLE_PURCHASE",
               "VEHICLE_PURCHASE_OFFSET",
               "VEHICLE_TRADE_IN_CORRECTION",
+              "VEHICLE_TRADE_IN_RETURN",
               "VEHICLE_PREPARATION_COST",
               "VEHICLE_COST_OF_SALE",
               "CUSTOMER_PAYMENT",
@@ -88233,6 +88935,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "vat_id": {
             "type": "string",
             "nullable": true
@@ -89620,6 +90329,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "contact_email_ok": {
             "type": "boolean",
             "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
@@ -89668,6 +90384,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "contact_email_ok": {
             "type": "boolean",
@@ -94576,10 +95299,17 @@
           },
           "days_since_last_issue": {
             "type": "number",
-            "nullable": true
+            "nullable": true,
+            "description": "Null when the part was never issued, or when last_issue_unknown is true."
+          },
+          "last_issue_unknown": {
+            "type": "boolean",
+            "description": "True when no issue is known but the part was already there before ACP."
           },
           "last_receipt_date": {
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "Last receipt (YYYY-MM-DD) in ACP or taken over; opening stock is no receipt. Null when unknown."
           }
         },
         "required": [
@@ -94589,6 +95319,7 @@
           "quantity_on_hand",
           "stock_value",
           "days_since_last_issue",
+          "last_issue_unknown",
           "last_receipt_date"
         ]
       },
@@ -96690,6 +97421,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -97380,6 +98118,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "email": {
             "type": "string",
             "nullable": true,
@@ -97844,6 +98589,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "email": {
             "type": "string",
@@ -101653,7 +102405,8 @@
               "VEHICLE_PURCHASE_REVERSAL_MOVED",
               "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL",
-              "FISCAL_PERIOD_LOCKED"
+              "FISCAL_PERIOD_LOCKED",
+              "FISCAL_PERIOD_IN_CLOSING"
             ],
             "nullable": true
           },
@@ -104075,6 +104828,7 @@
               "VEHICLE_PURCHASE_REVERSAL_RESERVED",
               "VEHICLE_PURCHASE_REVERSAL_BANK_PAID",
               "FISCAL_PERIOD_LOCKED",
+              "FISCAL_PERIOD_IN_CLOSING",
               "VEHICLE_SALE_TRADE_IN_CREDIT_USED"
             ],
             "nullable": true
@@ -104648,6 +105402,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           }
         },
         "required": [
@@ -116709,6 +117470,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "email": {
             "type": "string",
             "nullable": true
@@ -124220,6 +124988,11 @@
             "type": "string",
             "nullable": true
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the differences are booked on (YYYY-MM-DD)."
+          },
           "cancelledAt": {
             "type": "string",
             "nullable": true
@@ -124329,7 +125102,7 @@
           "effectiveDate": {
             "type": "string",
             "example": "2027-01-31",
-            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
+            "description": "Stocktake date (YYYY-MM-DD); posting can book on it, see postingDay. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE."
           },
           "blindCount": {
             "type": "boolean",
@@ -124561,9 +125334,18 @@
             "type": "string",
             "description": "Stichtag of the count (YYYY-MM-DD)."
           },
+          "countDateBookable": {
+            "type": "boolean",
+            "description": "The count date lies in the past and its period is open, so the differences can be booked on it."
+          },
+          "countDateLockedUntil": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lock date (YYYY-MM-DD) that keeps the differences from being booked on the count date."
+          },
           "movementsSinceEffectiveDate": {
             "type": "number",
-            "description": "Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag."
+            "description": "Stock movements of the site after the Stichtag day. They are kept, whatever day posting books on."
           },
           "surplusCount": {
             "type": "number",
@@ -124611,6 +125393,8 @@
           "positionCount",
           "totalValue",
           "effectiveDate",
+          "countDateBookable",
+          "countDateLockedUntil",
           "movementsSinceEffectiveDate",
           "surplusCount",
           "surplusValue",
@@ -124798,6 +125582,10 @@
             "type": "string",
             "nullable": true
           },
+          "postingDate": {
+            "type": "string",
+            "nullable": true
+          },
           "postedByName": {
             "type": "string",
             "nullable": true
@@ -124879,6 +125667,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "postingDay": {
+            "type": "string",
+            "enum": [
+              "COUNT_DATE",
+              "TODAY"
+            ],
+            "default": "TODAY",
+            "description": "Day the differences are booked on: the count date (today if it lies ahead) or today. A day in a locked period answers 422 FISCAL_PERIOD_LOCKED."
           }
         }
       },
@@ -124973,6 +125770,11 @@
           "postedAt": {
             "type": "string",
             "nullable": true
+          },
+          "postingDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Day the differences are booked on (YYYY-MM-DD)."
           },
           "cancelledAt": {
             "type": "string",
@@ -126596,7 +127398,10 @@
           "LABOR_PRICE_GROUP",
           "LABOR_PACKAGE",
           "VEHICLE_STOCK_OPENING",
-          "VEHICLE_STOCK_OPENING_COST"
+          "VEHICLE_STOCK_OPENING_COST",
+          "PART_SITE_SETTING",
+          "PART_SITE_HISTORY",
+          "PART_SITE_MONTHLY_QUANTITY"
         ]
       },
       "ImportJobStatus": {
@@ -127529,6 +128334,9 @@
           "OPEN_WORKSHOP_ORDER",
           "VENDOR",
           "PART",
+          "PART_SITE_SETTING",
+          "PART_SITE_HISTORY",
+          "PART_SITE_MONTHLY_QUANTITY",
           "STOCK_OPENING_BALANCE",
           "VEHICLE_STOCK_OPENING",
           "VEHICLE_STOCK_OPENING_COST",
@@ -127716,6 +128524,32 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_SETTING",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_HISTORY",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code"
+                ]
+              },
+              {
+                "entity_type": "PART_SITE_MONTHLY_QUANTITY",
+                "wizard": true,
+                "required_fields": [
+                  "part_number",
+                  "site_code",
+                  "month",
+                  "quantity"
                 ]
               },
               {
@@ -129249,6 +130083,13 @@
           "customerPhone": {
             "type": "string",
             "nullable": true
+          },
+          "customerFurtherPhones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "customerEmail": {
             "type": "string",
@@ -135249,6 +136090,14 @@
             "items": {
               "$ref": "#/components/schemas/WorkshopCheckoutOpenDraftDto"
             }
+          },
+          "discountTakeover": {
+            "description": "Discount the customer's draft takes over from the credited invoice; only while that draft is still to be created.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceDiscountTakeoverDto"
+              }
+            ]
           }
         },
         "required": [

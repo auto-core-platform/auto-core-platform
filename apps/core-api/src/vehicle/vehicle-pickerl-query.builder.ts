@@ -4,6 +4,7 @@ import type {
   PickerlDueListQueryDto,
 } from './dto/pickerl-due-list.dto.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
+import { customerPhoneDigitsWhere } from '../customer/customer-search-where.js';
 import {
   customerNameTermWhere,
   splitSearchTerms,
@@ -70,7 +71,7 @@ export class VehiclePickerlQueryBuilder {
       const digits = normalizePhone(text);
       // Short digit runs are plate or year fragments, not phone numbers.
       if (digits && digits.length >= MIN_PHONE_SEARCH_DIGITS) {
-        customer.push({ phone_digits: { contains: digits } });
+        customer.push(customerPhoneDigitsWhere('contains', digits));
       }
     }
     or.push({ customer: { OR: customer } });

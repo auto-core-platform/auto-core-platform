@@ -39,12 +39,28 @@ export function nameWhere(search: string): Prisma.CustomerWhereInput {
   };
 }
 
+/** The preferred or a further number (AUT-4905). `digits` comes from `normalizePhone`; further keys have a space on both sides. */
+export function customerPhoneDigitsWhere(
+  tier: 'exact' | 'prefix' | 'contains',
+  digits: string,
+): Prisma.CustomerWhereInput {
+  const filters = {
+    exact: [{ equals: digits }, { contains: ` ${digits} ` }],
+    prefix: [{ startsWith: digits }, { contains: ` ${digits}` }],
+    contains: [{ contains: digits }, { contains: digits }],
+  } satisfies Record<typeof tier, [Prisma.StringFilter, Prisma.StringFilter]>;
+  const [preferred, further] = filters[tier];
+  return {
+    OR: [{ phone_digits: preferred }, { further_phone_digits: further }],
+  };
+}
+
 /** `+43 664 …`, `0664 …` and `0664…` share one key (`phone_digits`), as in the global search. */
 export function phoneWhere(search: string): Prisma.CustomerWhereInput | null {
   if (!PHONE_INPUT_RE.test(search)) return null;
   const digits = normalizePhone(search);
   return digits && digits.length >= MIN_PHONE_DIGITS
-    ? { phone_digits: { contains: digits } }
+    ? customerPhoneDigitsWhere('contains', digits)
     : null;
 }
 

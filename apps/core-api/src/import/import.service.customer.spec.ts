@@ -6,6 +6,7 @@ import {
   ImportRowAction,
   Prisma,
 } from '@prisma/client';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import {
   ACTOR_DB_ID,
@@ -88,6 +89,10 @@ function existingCustomer(overrides: Record<string, unknown> = {}) {
     address_zip: null,
     address_city: null,
     address_country: null,
+    phone_kind: null,
+    phone_note: null,
+    further_phones: [],
+    further_phone_digits: null,
     ...overrides,
   };
 }
@@ -520,6 +525,7 @@ describe('ImportService customer import (characterization)', () => {
       });
       expect(h.prisma.customer.findMany).toHaveBeenCalledWith({
         where: { tenant_id: TENANT_ID },
+        omit: REVEAL_CUSTOMER_PHONES,
       });
     });
   });
@@ -603,6 +609,10 @@ describe('ImportService customer import (characterization)', () => {
             email: 'info@muster.at',
             phone: null,
             phone_digits: null,
+            phone_kind: null,
+            phone_note: null,
+            further_phones: [],
+            further_phone_digits: null,
             vat_id: null,
             address_street: null,
             address_zip: null,
@@ -720,7 +730,15 @@ describe('ImportService customer import (characterization)', () => {
 
       expect(h.prisma.customer.update).toHaveBeenCalledWith({
         where: { id: 'cust-1' },
-        data: { phone: '555', phone_digits: '555' },
+        data: {
+          phone: '555',
+          phone_digits: '555',
+          phone_kind: null,
+          phone_note: null,
+          further_phones: [],
+          further_phone_digits: null,
+        },
+        omit: REVEAL_CUSTOMER_PHONES,
       });
       expect(h.prisma.externalIdMapping.upsert).toHaveBeenCalledWith({
         where: {
@@ -989,6 +1007,7 @@ describe('customer import and the estimate email confirmation', () => {
       id: 'cust-1',
       ...CURRENT,
       email: 'old@x.at',
+      further_phones: [],
     });
     h.prisma.customer.update.mockResolvedValue({ id: 'cust-1' });
   });
@@ -1004,6 +1023,7 @@ describe('customer import and the estimate email confirmation', () => {
         email: 'neu@x.at',
         contact_email_ok: false,
       }),
+      omit: REVEAL_CUSTOMER_PHONES,
     });
   });
 
@@ -1194,6 +1214,7 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
         data: expect.objectContaining({
           legacy_restricted_at: expect.any(Date),
         }),
+        omit: REVEAL_CUSTOMER_PHONES,
       });
     });
 

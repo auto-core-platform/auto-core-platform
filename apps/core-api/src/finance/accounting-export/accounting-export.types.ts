@@ -10,6 +10,7 @@ export type AccountingExportDocumentKind =
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
   | 'VEHICLE_TRADE_IN_CORRECTION'
+  | 'VEHICLE_TRADE_IN_RETURN'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | 'CUSTOMER_PAYMENT'
@@ -30,7 +31,6 @@ export type AccountingExportBlockerCode =
   | 'INACTIVE_SITE_BLOCKED'
   | 'MISSING_CREDITOR_ACCOUNT'
   | 'MISSING_LEGAL_ENTITY'
-  | 'PURCHASE_NUMBER_UNWRITABLE'
   | 'EXPORT_AMOUNT_UNWRITABLE'
   | 'PURCHASE_PROFILE_UNSUPPORTED'
   | 'PURCHASE_TAX_RATE_UNSUPPORTED'
@@ -125,6 +125,7 @@ export type AccountingExportBookingRow = {
   debtorAccount: string;
   revenueAccount: string;
   buKey: string | null;
+  /** RZL and BMD: the Steuercode to write instead of the one of the rate; empty writes none. */
   roundingSteuercode?: string;
   /** A negative document line booked with positive amounts on the opposite side (AUT-2942). */
   lineReversed?: boolean;
@@ -140,6 +141,7 @@ type PlainBookingKind =
   | 'VEHICLE_PURCHASE'
   | 'VEHICLE_PURCHASE_OFFSET'
   | 'VEHICLE_TRADE_IN_CORRECTION'
+  | 'VEHICLE_TRADE_IN_RETURN'
   | 'VEHICLE_PREPARATION_COST'
   | 'VEHICLE_COST_OF_SALE'
   | CustomerMoneyKind;
@@ -164,6 +166,7 @@ export function isPlainBookingKind(
     kind === 'VEHICLE_PURCHASE' ||
     kind === 'VEHICLE_PURCHASE_OFFSET' ||
     kind === 'VEHICLE_TRADE_IN_CORRECTION' ||
+    kind === 'VEHICLE_TRADE_IN_RETURN' ||
     kind === 'VEHICLE_PREPARATION_COST' ||
     kind === 'VEHICLE_COST_OF_SALE' ||
     isCustomerMoneyKind(kind)
@@ -205,6 +208,8 @@ export type AccountingExportCandidate = {
   snapshotHash: string;
   rows: AccountingExportBookingRow[];
   blockers: AccountingExportBlocker[];
+  /** AUT-4884: the number in the file, set when it cannot carry the supplier's own. */
+  numberInFile?: string;
   /** Incoming bill with an IG/§ 13b line without a stored rate: 19 % is assumed. */
   exportTaxRateAssumed?: boolean;
   /** Customer name from the frozen snapshot (readiness list only). */
@@ -213,6 +218,8 @@ export type AccountingExportCandidate = {
   vendorId?: string;
   /** Signed gross total from the frozen snapshot; credit notes are negative. */
   grossTotal?: string | null;
+  /** AUT-4888: takes back a delivered document whose rows were not found in its file, so today's accounts are used. */
+  onCurrentSettings?: boolean;
   /** AUT-4417/4528: a vehicle booking an earlier run wrote; kept for readiness and changes, never written again. */
   alreadyExported?: boolean;
 };

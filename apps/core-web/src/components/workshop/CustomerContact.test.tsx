@@ -8,6 +8,7 @@ import type { BoardCompletedOrder, BoardOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
 import * as contactApi from '@/api/workshop-customer-contact'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import deCommon from '../../../../../locales/de/common.json'
 import { BoardInformCustomer } from './BoardInformCustomer'
 import { CustomerContactProvider } from './CustomerContactProvider'
 import { OrderCustomerContactHost } from './OrderCustomerContactHost'
@@ -133,6 +134,15 @@ describe('contact dialog (AUT-3756)', () => {
 
     await waitFor(() => expect(record).toHaveBeenCalledWith('o1', 'REACHED'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('offers the further numbers as call links (AUT-4905)', () => {
+    contactState({ data: { further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }] } })
+    renderCard(finished())
+    openDialog()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('records "Nicht erreicht"', async () => {

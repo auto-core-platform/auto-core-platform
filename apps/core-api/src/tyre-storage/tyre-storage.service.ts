@@ -178,6 +178,7 @@ type TyreSetWithRelations = TyreSet & {
     last_name: string;
     company_name: string | null;
     phone: string | null;
+    further_phones: Prisma.JsonValue;
     email: string | null;
   };
   vehicle: { plate: string | null; customer_id: string | null } | null;

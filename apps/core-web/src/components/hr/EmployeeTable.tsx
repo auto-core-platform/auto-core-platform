@@ -284,6 +284,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   const [carryoverDays, setCarryoverDays] = React.useState('0')
   const [sheetAllowanceDays, setSheetAllowanceDays] = React.useState('')
 
+  // 404 for somebody of this list: they work at a site the user does not belong to (AUT-4928).
   const sheetScheduleQuery = useEmployeeWorkSchedule(selectedSnapshot?.id ?? null)
 
   const hasHrEditAccess = canEditHr
@@ -828,6 +829,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         employee={selectedEmployee}
         canEdit={hasHrEditAccess}
         canEditMaster={canUpdateEmployee}
+        otherSite={sheetScheduleQuery.error?.status === 404}
         accounts={accounts}
         accountError={accountError}
         masterSaving={updateMutation.isPending}

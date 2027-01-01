@@ -60,6 +60,7 @@ async function runExport(rows: Record<string, unknown[]> = {}) {
           return Promise.resolve({
             id: 'cust-1',
             email: 'max@example.com',
+            further_phones: [],
             default_bill_to_customer_id: 'cust-2',
           });
         },

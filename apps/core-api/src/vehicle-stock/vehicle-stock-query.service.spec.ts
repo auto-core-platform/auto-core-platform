@@ -49,6 +49,7 @@ describe('VehicleStockQueryService', () => {
     };
     site: { findFirst: jest.Mock };
     financeSettings: { findFirst: jest.Mock };
+    legalEntity: { findFirst: jest.Mock };
     loanerBooking: { findMany: jest.Mock };
     user: { findFirst: jest.Mock };
   };
@@ -101,6 +102,7 @@ describe('VehicleStockQueryService', () => {
       financeSettings: {
         findFirst: jest.fn().mockResolvedValue({ lock_date: null }),
       },
+      legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
       auditLog: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-1' }) },

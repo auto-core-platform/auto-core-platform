@@ -23,7 +23,10 @@ import {
 } from './import-number-format.js';
 import { traceImportParse, traceImportValidate } from './import-trace.js';
 import { assertImplementedImportEntityType } from './import-entity-type.guard.js';
-import type { ImplementedImportEntityType } from './import-entity-type.registry.js';
+import {
+  importSyncMaxRows,
+  type ImplementedImportEntityType,
+} from './import-entity-type.registry.js';
 import type { ImportTypeHandler } from './import-type-handler.js';
 import {
   assessImportUpload,
@@ -138,7 +141,9 @@ export class ImportUploadFlow {
       params.uploadRequest && getImportStagingKey(params.uploadRequest)
         ? params.uploadRequest
         : undefined;
-    const assessed = await assessImportUpload(params.file, stagingRequest);
+    const assessed = await assessImportUpload(params.file, stagingRequest, {
+      syncMaxRows: importSyncMaxRows(entityType),
+    });
     if (migrationManifest) {
       assertCanonicalMigrationUploadAllowed(params.file, migrationManifest, {
         sha256: assessed.sha256,

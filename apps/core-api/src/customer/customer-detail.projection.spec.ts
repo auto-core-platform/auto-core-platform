@@ -1,3 +1,4 @@
+import { REVEAL_CUSTOMER_PHONES } from './customer-phones.js';
 import { projectCustomerDetail } from './customer-detail.projection.js';
 
 describe('projectCustomerDetail', () => {
@@ -11,6 +12,7 @@ describe('projectCustomerDetail', () => {
     const result = projectCustomerDetail(
       {
         id: 'customer-1',
+        further_phones: [],
         vehicles: [vehicle],
         sales_orders: [],
         workshop_orders: [
@@ -59,7 +61,7 @@ describe('projectCustomerDetail', () => {
     };
 
     const result = projectCustomerDetail(
-      { id: 'customer-1', workshop_orders: [row] } as never,
+      { id: 'customer-1', further_phones: [], workshop_orders: [row] } as never,
       { page: 1, limit: 10, skip: 0 },
       { workshopOrders: 1, invoices: 0 },
       [],
@@ -72,10 +74,37 @@ describe('projectCustomerDetail', () => {
     ]).toEqual([{ id: 'order-1' }, { id: 'order-1' }]);
   });
 
+  it('shows all numbers, the preferred one first, and hides their columns (AUT-4905)', () => {
+    const result = projectCustomerDetail(
+      {
+        id: 'customer-1',
+        phone: '0664 1234567',
+        phone_kind: 'MOBILE',
+        phone_note: null,
+        further_phones: [{ note: 'Büro', kind: 'WORK', phone: '0316 555123' }],
+        further_phone_digits: ' 0316555123 ',
+        invoices: [],
+      } as never,
+      { page: 1, limit: 10, skip: 0 },
+      { workshopOrders: 0, invoices: 0 },
+      [],
+    );
+
+    expect(result.phone).toBe('0664 1234567');
+    expect(result.phone_numbers).toEqual([
+      { phone: '0664 1234567', kind: 'MOBILE', note: null },
+      { phone: '0316 555123', kind: 'WORK', note: 'Büro' },
+    ]);
+    for (const column of Object.keys(REVEAL_CUSTOMER_PHONES)) {
+      expect(result).not.toHaveProperty(column);
+    }
+  });
+
   it('projects vehicle parties with day strings and the active flag', () => {
     const result = projectCustomerDetail(
       {
         id: 'customer-1',
+        further_phones: [],
         vehicles: [],
         sales_orders: [],
         workshop_orders: [],
@@ -151,6 +180,7 @@ describe('projectCustomerDetail', () => {
     const result = projectCustomerDetail(
       {
         id: 'customer-1',
+        further_phones: [],
         custom_fields: { flottennummer: 'TOP-1' },
         vehicles: [vehicle],
         sales_orders: [],

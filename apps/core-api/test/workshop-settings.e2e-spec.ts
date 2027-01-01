@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { calendarYearInTimeZone } from '../src/sales/helpers/invoice-number.helpers.js';
 import { OPENHOLIDAYS_FETCH } from '../src/workshop/openholidays.client.js';
 import {
   cleanupTestTenantGraph,
@@ -303,7 +304,7 @@ describe('Workshop settings and holidays (e2e)', () => {
   it('holiday list rejects from after to and projects yearly holidays (AUT-2631)', async () => {
     const isLeap = (y: number) =>
       (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-    let leapYear = new Date().getUTCFullYear() + 1;
+    let leapYear = calendarYearInTimeZone(new Date()) + 1;
     while (!isLeap(leapYear)) leapYear += 1;
     const plainYear = leapYear + 1;
     let nextLeapYear = leapYear + 1;
@@ -505,7 +506,7 @@ describe('Workshop settings and holidays (e2e)', () => {
   });
 
   it('POST /holidays/import imports AT public days for current and next year', async () => {
-    const currentYear = new Date().getFullYear();
+    const currentYear = calendarYearInTimeZone(new Date());
     openHolidaysOk([
       {
         id: 'oh-neujahr',
@@ -563,7 +564,7 @@ describe('Workshop settings and holidays (e2e)', () => {
   it('POST /holidays/import replaces imported days after a country change and keeps deletions (AUT-3436)', async () => {
     const tenant = await createTestTenant(basePrisma, 'workshop-country');
     const token = createTestAuthToken(app.get(AuthService), tenant);
-    const year = new Date().getUTCFullYear() + 1;
+    const year = calendarYearInTimeZone(new Date()) + 1;
     const day = (monthDay: string) => ({
       id: `oh-${monthDay}`,
       startDate: `${year}-${monthDay}`,
@@ -619,7 +620,7 @@ describe('Workshop settings and holidays (e2e)', () => {
       'workshop-leave-recalc',
     );
     const leaveToken = createTestAuthToken(app.get(AuthService), leaveTenant);
-    const nextYear = new Date().getUTCFullYear() + 1;
+    const nextYear = calendarYearInTimeZone(new Date()) + 1;
     // Monday to Friday of the first full week of next year, holiday on Wednesday.
     const jan1Weekday = new Date(`${nextYear}-01-01T00:00:00.000Z`).getUTCDay();
     const monday = new Date(Date.UTC(nextYear, 0, 1 + ((8 - jan1Weekday) % 7)));
@@ -699,7 +700,7 @@ describe('Workshop settings and holidays (e2e)', () => {
 
   it('POST /holidays/import is idempotent and refreshes imported rows', async () => {
     // Next year: an import leaves past days alone (AUT-3436).
-    const nextYear = new Date().getUTCFullYear() + 1;
+    const nextYear = calendarYearInTimeZone(new Date()) + 1;
     openHolidaysOk([
       {
         id: 'oh-idempotent',
@@ -751,7 +752,7 @@ describe('Workshop settings and holidays (e2e)', () => {
 
   it('POST /holidays/import skips dates that collide with MANUAL holidays', async () => {
     // Next year: an import leaves past days alone (AUT-3436).
-    const nextYear = new Date().getUTCFullYear() + 1;
+    const nextYear = calendarYearInTimeZone(new Date()) + 1;
     await request(app.getHttpServer())
       .post('/api/workshop/holidays')
       .set('Authorization', `Bearer ${authToken}`)

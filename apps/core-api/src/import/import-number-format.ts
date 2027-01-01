@@ -15,6 +15,8 @@ import { parseGermanNumber } from './number-parse.util.js';
 const NUMBER_FIELDS: Partial<Record<ImportEntityType, readonly string[]>> = {
   SUPPLIER_PRICE_LIST: ['cost_price', 'rrp'],
   PART: ['cost_price', 'retail_price', 'core_charge_net'],
+  PART_SITE_SETTING: ['min_stock', 'refill_to'],
+  PART_SITE_MONTHLY_QUANTITY: ['quantity'],
   LABOR_OPERATION: [
     'standard_aw',
     'hourly_rate',

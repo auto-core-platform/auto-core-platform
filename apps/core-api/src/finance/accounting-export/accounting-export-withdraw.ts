@@ -93,6 +93,15 @@ function correctionLookups(
         select: { vehicle_purchase_id: true },
       })
       .then((rows) => rows.map((row) => row.vehicle_purchase_id)),
+    tx.invoice
+      .findMany({
+        where: {
+          tenant_id: tenantId,
+          vehicle_sale_id: { in: idsOf(later, 'VEHICLE_TRADE_IN_RETURN') },
+        },
+        select: { id: true },
+      })
+      .then((rows) => rows.map((row) => row.id)),
     tx.vehicleLedgerEntry
       .findMany({
         where: where(

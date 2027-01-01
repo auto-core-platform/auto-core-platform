@@ -34,6 +34,15 @@ export class FinanceSettingsResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   lock_date!: Date | null;
 
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description:
+      'Last day of the month in closing: only finance.closing.post may book up to it (AUT-4900).',
+  })
+  closing_date?: Date | null;
+
   @ApiProperty()
   next_invoice_number!: number;
 

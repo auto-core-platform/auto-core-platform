@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Phone } from 'lucide-react'
 import { useAccess } from '@/access/use-access'
 import type { TyreSet } from '@/api/tyre-storage'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createTyreSetCustomerInformedAction, createTyreSetNewQuoteAction } from '@/features/actions/tyre-set-row-actions'
@@ -28,6 +29,7 @@ export function TyreReplacementFollowUp({ tyreSet }: { tyreSet: TyreSet }) {
             </a>
           </Button>
         ) : null}
+        <CustomerOtherPhones phones={tyreSet.customerFurtherPhones} shown={[tyreSet.customerPhone]} callable />
         {quote.isAllowed(access) && quote.isEnabled(tyreSet) ? (
           <Button variant="outline" className="min-h-11" asChild>
             <Link data-action-id={quote.id} to={quote.href(tyreSet)}>

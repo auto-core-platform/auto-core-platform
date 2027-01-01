@@ -1,4 +1,5 @@
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildImportRowPreviews,
@@ -72,6 +73,9 @@ const storedCustomer = {
   last_name: 'Groessl',
   email: 'anna@example.test',
   phone: '0664 1',
+  phone_kind: null,
+  phone_note: null,
+  further_phones: [],
   payment_mode: null,
   block_level: 'NONE',
   credit_limit: new Prisma.Decimal('100.00'),
@@ -102,7 +106,48 @@ describe('buildImportRowPreviews', () => {
     ]);
     expect(result.prisma.customer.findMany).toHaveBeenCalledWith({
       where: { tenant_id: TENANT, id: { in: ['e1'] } },
+      omit: REVEAL_CUSTOMER_PHONES,
     });
+  });
+
+  it('WHEN a customer gets a work number and a new preferred one THEN each column is listed', async () => {
+    const result = await preview(
+      ImportEntityType.CUSTOMER,
+      row(ImportRowAction.UPDATE, {
+        phone: '0664 2',
+        phone_mobile: '0664 2',
+        phone_work: '0316 5',
+      }),
+      { customer: [storedCustomer] },
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'phone', old: '0664 1', new: '0664 2' },
+      { field: 'phone_mobile', old: null, new: '0664 2' },
+      { field: 'phone_work', old: null, new: '0316 5' },
+    ]);
+  });
+
+  it('WHEN the customer already has the numbers of the row THEN no change is listed', async () => {
+    const result = await preview(
+      ImportEntityType.CUSTOMER,
+      row(ImportRowAction.UPDATE, {
+        phone: '0664 1',
+        phone_work: '+43 316 5',
+      }),
+      {
+        customer: [
+          {
+            ...storedCustomer,
+            further_phones: [
+              { phone: '0316 5', kind: 'WORK', note: 'ab 17 Uhr' },
+            ],
+          },
+        ],
+      },
+    );
+
+    expect(result.changes).toEqual([]);
   });
 
   it('WHEN only empty fields are filled THEN filled values are not listed as changes', async () => {
@@ -268,6 +313,73 @@ describe('buildImportRowPreviews', () => {
     ]);
   });
 
+  it('WHEN stock limits are removed THEN both old values are shown with the part name', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_SETTING,
+      row(ImportRowAction.UPDATE, {
+        part_id: 'e1',
+        min_stock: null,
+        refill_to: null,
+        existing_min_stock: 4,
+        existing_refill_to: 10,
+      }),
+      { catalogItem: [{ id: 'e1', sku: 'MU-100', name: 'Ölfilter' }] },
+    );
+
+    expect(result.record_label).toBe('Ölfilter · MU-100');
+    expect(result.changes).toEqual([
+      { field: 'min_stock', old: 4, new: null },
+      { field: 'refill_to', old: 10, new: null },
+    ]);
+  });
+
+  it('WHEN only the refill quantity changes THEN the minimum is not listed', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_SETTING,
+      row(ImportRowAction.UPDATE, {
+        min_stock: 4,
+        refill_to: 12,
+        existing_min_stock: 4,
+        existing_refill_to: null,
+      }),
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'refill_to', old: null, new: 12 },
+    ]);
+  });
+
+  it('WHEN a taken over date changes THEN only that date is listed (AUT-4904)', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_HISTORY,
+      row(ImportRowAction.UPDATE, {
+        last_issue_date: '2021-03-14',
+        last_receipt_date: null,
+        first_receipt_date: '2018-06-05',
+        existing_last_issue_date: '2020-01-02',
+        existing_last_receipt_date: null,
+        existing_first_receipt_date: '2018-06-05',
+      }),
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'last_issue_date', old: '2020-01-02', new: '2021-03-14' },
+    ]);
+  });
+
+  it('WHEN a taken over month is removed THEN the old quantity is shown (AUT-4904)', async () => {
+    const result = await preview(
+      ImportEntityType.PART_SITE_MONTHLY_QUANTITY,
+      row(ImportRowAction.UPDATE, {
+        month: '2026-10',
+        quantity: null,
+        existing_quantity: 12,
+      }),
+    );
+
+    expect(result.changes).toEqual([{ field: 'quantity', old: 12, new: null }]);
+  });
+
   it('WHEN only the deposit of a part differs THEN the deposit fields are listed', async () => {
     const planned = row(ImportRowAction.UPDATE, {
       name: 'Starter',
@@ -318,6 +430,7 @@ describe('buildImportRowPreviews', () => {
             id: 'e1',
             labor_price_group_id: 'g-a',
             default_bill_to_customer_id: null,
+            further_phones: [],
           },
         ],
         laborPriceGroup: [

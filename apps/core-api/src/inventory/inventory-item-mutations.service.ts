@@ -749,7 +749,7 @@ export class InventoryItemMutationsService {
           tx,
           { tenantId, siteId, itemId },
           dto,
-          updated.unit,
+          updated,
         );
 
         await this.auditService.recordTenantMutation(

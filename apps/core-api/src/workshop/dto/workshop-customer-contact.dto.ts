@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
 
 export const CUSTOMER_CONTACT_OUTCOMES = ['REACHED', 'NOT_REACHED'] as const;
 export type CustomerContactOutcome = (typeof CUSTOMER_CONTACT_OUTCOMES)[number];
@@ -17,6 +21,9 @@ export class RecordCustomerContactDto {
 export class WorkshopCustomerContactDto {
   @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   @ApiProperty({
     type: String,

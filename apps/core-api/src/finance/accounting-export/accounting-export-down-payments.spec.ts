@@ -1,10 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import { PaymentMethod, PaymentStatus, Prisma } from '@prisma/client';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
-import { buildCreditRows } from './accounting-export-booking-rows.js';
 import {
   buildManifestDocuments,
-  collectBlockersForCreditNote,
   loadAccountingExportCandidates,
 } from './accounting-export-candidates.js';
 import { diffExportManifest } from './accounting-export-changes.js';
@@ -463,55 +461,5 @@ describe('export of down payments (AUT-3338)', () => {
         (s) => `${String(s.taken)}/${String(s.restored)}`,
       ),
     ).toEqual(shares);
-  });
-});
-
-describe('credit of a margin final invoice with a deduction (AUT-3338)', () => {
-  it('books the car with its margin VAT and the deduction as a plain reversal, without blockers', () => {
-    const margin = {
-      ...allocation,
-      profileCode: 'ACP-DATEV-DE-EUR-1',
-      countryIso: 'DE',
-      taxMode: 'MARGIN_SCHEME',
-      taxRate: '0.00',
-    };
-    const item = (id: string, gross: string) => ({
-      ...line,
-      id,
-      original_item_id: id,
-      net: gross,
-      tax: '0.00',
-      gross,
-      accounting_allocation: margin,
-    });
-    const creditNote = {
-      id: 'cn-1',
-      credit_number: 'GS-1',
-      snapshot: {
-        ...snapshot('CREDIT_NOTE', '2027-03-02'),
-        tax_mode: 'MARGIN_SCHEME',
-        margin: { margin_tax: '100.00' },
-        items: [item('car', '4800.00'), item('dp', '-2400.00')],
-      },
-      original_invoice: {
-        snapshot: { down_payments: [{ line_id: 'dp' }] },
-      },
-    };
-    const rules = allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-      marginScheme: { enabled: true, vatAccount: '1776' },
-    });
-
-    expect(collectBlockersForCreditNote(creditNote, rules)).toEqual([]);
-    expect(
-      buildCreditRows(creditNote, rules).map((row) => [
-        row.polarity,
-        row.gross,
-        row.tax,
-      ]),
-    ).toEqual([
-      ['H', '4700.00', '0.00'],
-      ['H', '100.00', '100.00'],
-      ['S', '2400.00', '0.00'],
-    ]);
   });
 });

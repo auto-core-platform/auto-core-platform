@@ -171,7 +171,11 @@ function correctionIssues(
 }
 
 /** AUT-4601: with a loan the invoice had only credited the seller's part, so only that comes back. */
-function creditDifference(correction: ExportTradeInCorrection) {
+export function creditDifference(
+  correction: Pick<ExportTradeInCorrection, 'old_value' | 'new_value'> & {
+    vehicle_purchase: Pick<ExportTradeInCorrection['vehicle_purchase'], 'loan'>;
+  },
+) {
   const { loan } = correction.vehicle_purchase;
   return invoiceCredit(correction.old_value, loan).sub(
     invoiceCredit(correction.new_value, loan),

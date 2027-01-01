@@ -1,8 +1,10 @@
 import { Prisma, TransactionType } from '@prisma/client';
 import { isRevaluationGegenbuchung } from '../../../inventory/revalue-unvalued-adjustments.plan.js';
-import { calendarDateInTimeZone } from '../../../sales/helpers/invoice-number.helpers.js';
+import {
+  ledgerPostedIn,
+  ledgerPostingDay,
+} from '../../../inventory/ledger-posting-day.js';
 import { accountingExportDocumentHref } from '../accounting-export-readiness.js';
-import { buildExportInstantFilter } from '../accounting-export-period.js';
 import type { NotExportedItem, NotExportedKind } from './not-exported-kinds.js';
 import type { NotExportedScope } from './not-exported-scope.js';
 
@@ -15,6 +17,7 @@ const MOVEMENT_KIND: Partial<Record<TransactionType, NotExportedKind>> = {
 
 type LinkedRow = {
   createdAt: Date;
+  posting_date: Date | null;
   note: string | null;
   reversal_of_transaction_id: string | null;
   cost_basis: Prisma.Decimal | null;
@@ -26,8 +29,7 @@ type Movement = LinkedRow & {
   reversed_by: LinkedRow[];
 };
 
-const month = (row: LinkedRow) =>
-  calendarDateInTimeZone(row.createdAt).slice(0, 7);
+const month = (row: LinkedRow) => ledgerPostingDay(row).slice(0, 7);
 
 /**
  * A correction without a cost that leaves nothing to book: either half of a revaluation pair (AUT-1050, the valued
@@ -45,6 +47,7 @@ function isSettledCorrection(row: Movement): boolean {
 
 const LINKED_SELECT = {
   createdAt: true,
+  posting_date: true,
   note: true,
   reversal_of_transaction_id: true,
   cost_basis: true,
@@ -62,7 +65,7 @@ export async function loadStockItems({
     where: {
       tenant_id: tenantId,
       site_id: { in: siteIds },
-      createdAt: buildExportInstantFilter(dateFrom, dateTo),
+      AND: ledgerPostedIn(dateFrom, dateTo),
       OR: [
         // With a cost the correction is in the booking file.
         { type: TransactionType.ADJUSTMENT, cost_basis: null },
@@ -94,7 +97,7 @@ export async function loadStockItems({
   return open.map((movement) => ({
     id: movement.id,
     kind: MOVEMENT_KIND[movement.type]!,
-    date: calendarDateInTimeZone(movement.createdAt),
+    date: ledgerPostingDay(movement),
     siteId: movement.site_id,
     reference: `${movement.item.sku} ${movement.item.name}`,
     party: null,

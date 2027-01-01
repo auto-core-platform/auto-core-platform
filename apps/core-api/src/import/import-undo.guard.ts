@@ -1,3 +1,5 @@
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
+import { isStockLevelAudit } from '../inventory/catalog-item-stock-level.js';
 import {
   UNDO_BLOCKED_REASONS,
   type ImportUndoEligibility,
@@ -119,6 +121,7 @@ export async function checkEntitiesUndoEligibility(
     entityType,
     ids,
     appliedAt,
+    options.skipReferences === true,
   );
 
   const results = new Map<string, ImportUndoEligibility>();
@@ -226,7 +229,7 @@ async function findEntityRows(
   const where = { tenant_id: tenantId, id: { in: ids } };
   switch (entityType) {
     case 'CUSTOMER':
-      return client.customer.findMany({ where });
+      return client.customer.findMany({ where, omit: REVEAL_CUSTOMER_PHONES });
     case 'VEHICLE':
       return client.vehicle.findMany({ where });
     case 'LABOR_OPERATION':
@@ -671,12 +674,14 @@ function getAuditEntityTypeVariants(entityType: string): string[] {
   return [...new Set([entityType, upper, lower, pascal])];
 }
 
+/** With `pricesOnly` the undo restores prices, and a change of stock limits does not touch them. */
 async function findModificationAudits(
   client: UndoGuardPrismaClient,
   tenantId: string,
   entityType: string,
   ids: string[],
   appliedAt: Date,
+  pricesOnly: boolean,
 ): Promise<Map<string, { occurred_at: Date }>> {
   const threshold = new Date(appliedAt.getTime() + LEAWAY_MS);
   const rows = await client.auditLog.findMany({
@@ -687,10 +692,11 @@ async function findModificationAudits(
       occurred_at: { gt: threshold },
     },
     orderBy: { occurred_at: 'desc' },
-    select: { entity_id: true, occurred_at: true },
+    select: { entity_id: true, occurred_at: true, after: pricesOnly },
   });
   const latest = new Map<string, { occurred_at: Date }>();
   for (const row of rows) {
+    if (pricesOnly && isStockLevelAudit(row.after)) continue;
     if (!latest.has(row.entity_id)) {
       latest.set(row.entity_id, { occurred_at: row.occurred_at });
     }

@@ -11,6 +11,7 @@ import {
   ME_ID,
   OTHER_ID,
   trackErrors,
+  viennaYear,
   type HrLeaveMockState,
 } from './fixtures/hr-leave'
 
@@ -258,7 +259,7 @@ test.describe('Selbstbuchung als Antrag', () => {
     const errors = trackErrors(page)
     await page.setViewportSize({ width: 375, height: 900 })
     const state = await setup(page, 'own')
-    const start = `${new Date().getUTCFullYear()}-12-31`
+    const start = `${viennaYear()}-12-31`
     const own = { ...leaveBooking('own', start, 'REQUESTED'), endOn: start, id: BOOKING_ID, employeeId: ME_ID, minutesCharged: 1030 }
     await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
       route.request().method() === 'POST'
@@ -304,7 +305,7 @@ test.describe('Selbstbuchung als Antrag', () => {
 
   test('WHEN a request was rejected THEN the employee sees "Abgelehnt" with the reason', async ({ page }, testInfo) => {
     await setup(page, 'own')
-    const start = `${new Date().getUTCFullYear()}-12-31`
+    const start = `${viennaYear()}-12-31`
     const rejected = {
       ...leaveBooking('own', start, 'REJECTED'),
       endOn: start,

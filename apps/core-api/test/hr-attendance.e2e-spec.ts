@@ -1559,6 +1559,15 @@ describe('HR Attendance Clock & Management (e2e)', () => {
             userId: user.id,
             role,
           });
+          // Only staff of the own sites is visible (AUT-4928).
+          await basePrisma.siteMembership.create({
+            data: {
+              tenant_id: tenantId,
+              user_id: user.id,
+              site_id: await resolveTestMainSiteId(basePrisma, tenantId),
+              is_active: true,
+            },
+          });
           tokens[role] = authService.createTestToken({
             sub: uid,
             email: user.email,

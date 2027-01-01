@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { withCanonicalPhones } from '../customer/customer-phones.js';
 import { deviatingRequester } from '../online-booking/online-booking-requester.js';
 import {
   CostBearer,
@@ -462,7 +463,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
     ...invoiceFields(order),
     loanerBooking: mapWorkshopOrderLoanerBookingSummary(loaner_bookings ?? []),
     customer: order.customer
-      ? omitCustomFields(order.customer)
+      ? withCanonicalPhones(omitCustomFields(order.customer))
       : order.customer,
     ...vehicleFields(order.vehicle),
     tasks:

@@ -138,6 +138,12 @@ export class InventoryCountResponseDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) postedAt!:
     string | null;
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description: 'Day the differences are booked on (YYYY-MM-DD).',
+  })
+  postingDate!: string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelledAt!:
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) cancelReason!:
@@ -234,7 +240,19 @@ export class InventoryCountPostingPreviewDto {
   effectiveDate!: string;
   @ApiProperty({
     description:
-      'Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag.',
+      'The count date lies in the past and its period is open, so the differences can be booked on it.',
+  })
+  countDateBookable!: boolean;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Lock date (YYYY-MM-DD) that keeps the differences from being booked on the count date.',
+  })
+  countDateLockedUntil!: string | null;
+  @ApiProperty({
+    description:
+      'Stock movements of the site after the Stichtag day. They are kept, whatever day posting books on.',
   })
   movementsSinceEffectiveDate!: number;
   @ApiProperty({ description: 'Lines with a surplus (counted above on-hand).' })

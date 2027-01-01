@@ -2,6 +2,7 @@ import {
   AuditLogAction,
   CustomFieldEntity,
   CustomFieldType,
+  Prisma,
 } from '@prisma/client';
 import {
   addOneCalendarMonth,
@@ -9,6 +10,7 @@ import {
 } from './custom-fields-gdpr.service.js';
 import { canContact } from '../customer-consent/customer-consent.permissions.js';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 
 describe('CustomFieldsGdprService', () => {
   const signatureRequests = {
@@ -65,7 +67,12 @@ describe('CustomFieldsGdprService', () => {
           first_name: 'Max',
           last_name: 'Mustermann',
           email: 'max@example.com',
-          phone: null,
+          phone: '0664 1234567',
+          phone_kind: 'MOBILE',
+          phone_note: null,
+          further_phones: [
+            { phone: '0316 555123', kind: 'WORK', note: 'Büro' },
+          ],
           vat_id: null,
           address_street: null,
           address_zip: null,
@@ -241,6 +248,14 @@ describe('CustomFieldsGdprService', () => {
     );
 
     const pkg = await service.exportCustomerArt15Package(customerId);
+    const phoneNumbers = [
+      { phone: '0664 1234567', kind: 'MOBILE', note: null },
+      { phone: '0316 555123', kind: 'WORK', note: 'Büro' },
+    ];
+    expect(pkg.customer.phone_numbers).toEqual(phoneNumbers);
+    expect(prisma.customer.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ omit: REVEAL_CUSTOMER_PHONES }),
+    );
     expect(pkg.customer.custom_fields).toEqual([
       expect.objectContaining({
         key: 'flottennummer',
@@ -308,6 +323,7 @@ describe('CustomFieldsGdprService', () => {
     const art20 = await service.exportCustomerArt20Package(customerId);
     expect(art20).not.toHaveProperty('change_history');
     expect(art20.art20_subset).toBe(true);
+    expect(art20.customer.phone_numbers).toEqual(phoneNumbers);
     expect(art20).not.toHaveProperty('customer_notes');
     expect(JSON.stringify(art20)).not.toContain(
       'Customer prefers afternoon calls',
@@ -380,7 +396,10 @@ describe('CustomFieldsGdprService', () => {
       warrantyClaim: { findMany: jest.fn().mockResolvedValue([]) },
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       workshopBookingRequest: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -463,7 +482,19 @@ describe('CustomFieldsGdprService', () => {
           block_reason: null,
           legacy_restricted_reason: null,
           payment_terms_text: null,
+          phone: null,
+          phone_digits: null,
+          phone_kind: null,
+          phone_note: null,
+          further_phones: [],
+          further_phone_digits: null,
         }),
+      }),
+    );
+    // The callback number and the intake snapshot of the orders (AUT-4905).
+    expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
       }),
     );
     expect(prisma.customerContactPoint.updateMany).toHaveBeenCalledWith({
@@ -493,7 +524,12 @@ describe('CustomFieldsGdprService', () => {
         action: AuditLogAction.UPDATE,
         source: 'GDPR_ERASURE',
         after: { erased: true },
-        redactedFields: expect.arrayContaining(['email', 'last_name', 'phone']),
+        redactedFields: expect.arrayContaining([
+          'email',
+          'last_name',
+          'phone',
+          'further_phones',
+        ]),
       }),
       prisma,
     );
@@ -578,7 +614,10 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       site: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       workshopBookingRequest: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -783,7 +822,10 @@ describe('CustomFieldsGdprService', () => {
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleOrder: {
@@ -886,7 +928,10 @@ describe('CustomFieldsGdprService', () => {
       customerAdvance: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleDocument: { findMany: jest.fn().mockResolvedValue([]) },
       vehicle: { findMany: jest.fn().mockResolvedValue([]) },
-      workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopOrder: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleOrder: {
@@ -947,7 +992,10 @@ describe('CustomFieldsGdprService', () => {
       vehicleDocument: empty(),
       invoice: empty(),
       legacyDocument: empty(),
-      workshopOrder: empty(),
+      workshopOrder: {
+        ...empty(),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+      },
       salesOrder: empty(),
       vehicleSale: empty(),
       vehicleOrder: {
@@ -998,6 +1046,7 @@ describe('CustomFieldsGdprService', () => {
           .fn()
           .mockResolvedValueOnce([])
           .mockResolvedValue([{ id: 'wo-9', order_number: 'WO-2026-0099' }]),
+        updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       },
     });
     const auditService = { recordTenantMutation: jest.fn() };

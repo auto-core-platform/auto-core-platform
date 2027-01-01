@@ -112,6 +112,9 @@ describe('import number format (AUT-3475)', () => {
     [ImportEntityType.LABOR_STANDARD_TIME, 'standard_aw'],
     [ImportEntityType.LABOR_PRICE_GROUP, 'hourly_rate'],
     [ImportEntityType.LABOR_PACKAGE, 'unit_price'],
+    [ImportEntityType.PART_SITE_SETTING, 'min_stock'],
+    [ImportEntityType.PART_SITE_SETTING, 'refill_to'],
+    [ImportEntityType.PART_SITE_MONTHLY_QUANTITY, 'quantity'],
     [ImportEntityType.VEHICLE_STOCK_OPENING, 'purchase_price'],
     [ImportEntityType.VEHICLE_STOCK_OPENING_COST, 'amount'],
   ])('applies the same rule to %s', async (entityType, field) => {

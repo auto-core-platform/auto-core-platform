@@ -118,6 +118,67 @@ describe('ImportUploadFlow', () => {
     });
   });
 
+  describe('row limit of the part history files (AUT-4904)', () => {
+    const csv = `part_number;site_code;month;quantity\n${'A-1;MAIN;11/2026;1\n'.repeat(20_001)}`;
+    const upload = (
+      entityType: ImportEntityType,
+      mappingJson: Record<string, string>,
+    ) =>
+      c.uploadFlow.createDryRunFromUpload(
+        dryRunParams(entityType, csv, { mappingJson }),
+      );
+
+    beforeEach(() => {
+      process.env.CLOUD_TASKS_TARGET_BASE_URL = 'http://127.0.0.1:3000/api/';
+      h.cloudTasks.isEnabled.mockReturnValue(true);
+      h.cloudTasks.enqueueImportWorker.mockResolvedValue(undefined);
+      h.fileStorage.openReadStream.mockImplementation(() =>
+        Readable.from([Buffer.from(csv)]),
+      );
+      h.prisma.importJob.findFirst.mockResolvedValue(
+        importJobRecord({ status: ImportJobStatus.APPLYING }),
+      );
+      const noRows = { findMany: jest.fn().mockResolvedValue([]) };
+      h.prisma.site = { ...h.prisma.site, ...noRows };
+      h.prisma.catalogItemStockLevel = noRows;
+    });
+
+    afterEach(() => {
+      delete process.env.CLOUD_TASKS_TARGET_BASE_URL;
+    });
+
+    it('checks 20,001 months in the background although the file is small', async () => {
+      await upload(ImportEntityType.PART_SITE_MONTHLY_QUANTITY, {
+        part_number: 'part_number',
+        site_code: 'site_code',
+        month: 'month',
+        quantity: 'quantity',
+      });
+
+      expect(h.prisma.importJob.create.mock.calls[0][0].data).toMatchObject({
+        status: ImportJobStatus.APPLYING,
+        totals_json: { rows: 20_001 },
+      });
+      expect(h.cloudTasks.enqueueImportWorker).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: 'dry_run' }),
+      );
+    });
+
+    it('checks the same file of another type in the request', async () => {
+      await upload(ImportEntityType.PART_SITE_SETTING, {
+        part_number: 'part_number',
+        site_code: 'site_code',
+        min_stock: 'quantity',
+      });
+
+      expect(h.prisma.importJob.create.mock.calls[0][0].data).toMatchObject({
+        status: ImportJobStatus.DRY_RUN_DONE,
+        totals_json: { rows: 20_001 },
+      });
+      expect(h.cloudTasks.enqueueImportWorker).not.toHaveBeenCalled();
+    });
+  });
+
   describe('background number format with a padded price header (AUT-3475)', () => {
     const csv = 'external_id;code;name;Stundensatz \nPG-1;A;Standard;1.200\n';
     const mappingJson = {

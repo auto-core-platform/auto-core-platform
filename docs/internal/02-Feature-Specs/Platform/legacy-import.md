@@ -32,18 +32,26 @@ The shipped five-step wizard is available to users who can manage team settings:
 1. Choose the entity and source system.
 2. Upload a CSV and review the detected headers and preview rows.
 3. Map CSV columns to import fields, or load and save a mapping profile for the entity and source system.
-4. Run a dry-run, then filter and review the resulting rows by action or errors. Files above the synchronous threshold (defaults: 20 000 rows or 10 MiB) are stored in object storage and validated in the background; the wizard shows batch progress and an ETA while the job status is `APPLYING`.
+4. Run a dry-run, then filter and review the resulting rows by action or errors. Files above the synchronous threshold (10 MiB for all types; for `PART_SITE_HISTORY` and `PART_SITE_MONTHLY_QUANTITY` also 20,000 rows) are stored in object storage and validated in the background; the wizard shows batch progress and an ETA while the job status is `APPLYING`.
 5. Apply the dry-run after reviewing the result. Large jobs apply in batches with the same progress UI; workers can resume after interruption without duplicating rows already committed (`external_id_mappings` / row freshness guards).
 
 The wizard can download entity templates and error-row CSVs. Marketing-consent columns are ignored by the import engine and reported as warnings.
 
-**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
+**German export files (AUT-3481).** The wizard templates (customer, vehicle, price list, labor operation, supplier, part, stock limits per site, part history (dates and months), tyre set, legacy open items) have German headers and example rows; delete or overwrite them before importing. The old English headers are still mapped. Readers (`import-german-values.ts`) accept the program code or the German word:
 
 - Part amounts: `12,50`, `1.234,56`, at most 2 decimals. A value like `1.200` is read by the column or file format, or the user is asked (AUT-3475); it is never read as thousands on its own.
 - Units: `Stk`, `Liter`, `Meter`, `kg`, `Satz`; a stored `Stk` counts as `pcs` and is not rewritten on re-import. Countries (customer, supplier): `Österreich`, `Deutschland`, `Schweiz` and other European names.
 - Legacy open items (AUT-2967): amounts `1.234,56`, `1234,56` or `1234.56` (`1.234` is rejected), days `TT.MM.JJJJ`, types Rechnung, Gutschrift, Zahlung, Rückzahlung, Mahngebühr, hold ja/nein (blank = no), instalments optional. See [open items](migration-csv-history.md#open-items-implementation-aut-630).
 - Supplier brands: `VW, Audi` (a JSON array is still read).
 - Tyre sets: season, rim type and status as German words; days as `TT.MM.JJJJ`; tread depth and DOT per wheel in the columns `tread_depth_fl…rr` and `dot_code_fl…rr`, as an alternative to `positions_json` (not both).
+
+**Customer phone numbers (AUT-4905).** `phone` is the preferred number; `phone_mobile`, `phone_home`, `phone_work` and `phone_other` each add one number with its kind. One function (`planImportedPhones` in `customer-import.phones.ts`) decides for create, update, dry run and preview:
+
+- Numbers are compared by their digits (+43 equals 0). A known number never gets a second entry; only its kind is written. An unknown number in `phone` replaces the preferred one, a known one swaps places with it.
+- A customer without a number gets the first filled column as preferred number. Numbers missing in the file are not removed.
+- At five numbers the stored ones stay and each further column gets the row warning `IMPORT_CUSTOMER_PHONES_FULL`. This includes `phone` when its new number would push out a preferred number that a kind column of the same row names.
+- `fill_empty_only` keeps a stored preferred number and a stored kind, and adds numbers only to a customer without further ones.
+- Undo restores the whole list. A job applied before AUT-4905 stored only `phone`: undo then makes that number the preferred one and keeps the other numbers of today.
 
 ### Dry-run mapping lookups
 
@@ -75,6 +83,7 @@ Tenant admins (`OWNER`/`ADMIN`) can undo a completed or failed import job with a
   - **Updated records:** Restored to their pre-import state using the per-row `before_snapshot_json` captured during the apply run. Supplier price lists revert via `CatalogPriceHistory`.
   - **Downstream reference guard:** Records that have since been referenced by downstream operational models (work orders, estimates, invoices, credit notes, stock movements, purchase orders) are strictly **blocked** and never deleted or modified. Finalized invoices, credit notes, and booked financial/accounting data are completely immutable.
   - **Conflict guard:** Records modified by users after the import (`updated_at > applied_at` or subsequent audit entries) are flagged as conflicts and skipped unless explicitly provided in `confirmedEntityIds`.
+  - **Stock limits (AUT-4903):** a later change of only minimum stock and refill quantity does not make a price list undo a conflict for parts the import did not create; limits do not touch prices. Parts the import created stay a conflict, because undo deletes them with their limits.
   - **Idempotency & resilience:** Batch execution runs transactionally with the lease/worker pattern; jobs survive interrupted workers and resume without duplicate work. Calling undo on an already undone job is a safe no-op.
   - **Terminal statuses:** The job transitions to `UNDONE` when all eligible records are reverted, or `PARTIALLY_UNDONE` when blocked or unconfirmed conflict records remain.
   - **Audit trail:** Records a job-level `UNDO` audit entry plus per-entity audit entries for each reverted record.
@@ -106,6 +115,29 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 - Matches by `external_id` -> `sku` -> `ean`; duplicate `sku` in the file errors. Unknown `vendor_external_id` raises a warning and still creates the `CatalogItem` without a `VendorArticle`.
 - A unit outside `pcs`, `l`, `m`, `kg`, `set` (after the German aliases) raises a warning. An update that would change the unit of a part with stock, movements, orders or reservations errors in the dry run, like on apply.
 - Supersession (`superseded_by_external_id`) is validated for cycles in dry-run and linked in a second pass after apply. Core/deposit parts (`is_core_part`, `core_charge_net`) are stored on `CatalogItem.specs` with a dry-run warning (no tax/invoice behavior).
+
+### Stock limits per site (`PART_SITE_SETTING`, AUT-4903)
+
+- One row per part and site. Template columns: `Artikelnummer`, `Standort-Code` (both required), `Mindestbestand`, `Auffüllen auf`.
+- The part is found by part number, the active site by its exact code. An unknown part, an unknown or inactive site, or a second row for the same part and site is a row error; the other rows are imported.
+- An empty cell keeps the stored value. `löschen` or `delete` (any case) removes it; removing the minimum also removes the refill quantity. `-` cannot be the mark, because the CSV reader escapes cells that start with it.
+- Values follow the rules of the part page ([inventory spec](../Inventory/inventory-and-catalog.md#stock-limits-per-site-aut-3142-aut-4903)): 0 to 1,000,000 with at most 3 decimals.
+- `update_existing` and `fill_empty_only` have no effect and are not offered in the wizard. Equal values are skipped, so a repeated file writes only differences.
+- Apply locks the part, checks the values again and refuses a row whose stored values changed since the dry run (`IMPORT_ROW_STALE`). It writes no `external_id_mappings`, so a level that was removed by hand can be imported again. Each change is in the audit log of the part, with the site.
+- Undo is not supported for this type.
+
+### Part history before ACP (AUT-4904)
+
+Types `PART_SITE_HISTORY` (dates) and `PART_SITE_MONTHLY_QUANTITY` (months). Two optional files take over when a part was last sold and how much per month; each works without the other. They write only `catalog_item_site_history` and `catalog_item_monthly_history`: no stock movement, so stock, cost, ledger and exports stay as they are. Use of the values: [inventory spec](../Inventory/inventory-and-catalog.md).
+
+- **Dates file**, one row per part and site: `Artikelnummer`, `Standort-Code` (both required), `Letzter Abgang`, `Letzter Zugang`, `Erster Zugang`. Days as `TT.MM.JJJJ` or `JJJJ-MM-TT`, from 1900 on (a placeholder like `01.01.0000` is a row error). An empty cell clears the stored date; a column that is missing or not mapped keeps it. At least one date column is needed. A row without any date afterwards is removed. The first receipt must not be after the last one.
+- **Months file**, one row per part, site and month: `Artikelnummer`, `Standort-Code`, `Monat`, `Abgang` (all required). Month as `11/2026`, `11.2026`, `2026-11` or a full day. Quantity from -1,000,000 to 1,000,000 with at most 3 decimals. The person who prepares the file deducts returns, so a month below zero is allowed. `löschen` or `delete` removes a stored month. Months that are not in the file stay.
+- **Cutover day of a site** (`site-cutover-day.ts`): the latest opening stock date of the site, or the day of its first booking without an opening stock. It is never later than the first issue in ACP, so a forgotten shelf opened later does not move it, and never later than today. A site without any booking has none: its rows are refused with `IMPORT_PART_HISTORY_NO_CUTOVER`, so the opening stock comes first.
+- **Allowed values.** Days up to and including the cutover day. Months up to the month of the day before the cutover, and at most 36 months: with cutover 1 November 2026 the last month is 10/2026, with 15 November it is 11/2026. Later values are refused with `IMPORT_PART_HISTORY_AFTER_CUTOVER`, older months with `IMPORT_PART_MONTH_TOO_OLD`. A row that only removes values is not checked against these limits. Only the dry run checks them, not apply.
+- A second row for the same part and site, or for the same part, site and month, is a row error. Equal values are skipped, other values replace the stored ones. `update_existing` and `fill_empty_only` have no effect.
+- Apply takes no lock on the part, so sales go on. It refuses a row whose stored values changed since the dry run, or whose part or site is gone (`IMPORT_ROW_STALE`). It writes no `external_id_mappings`, so a removed value can be imported again.
+- The audit log has the import job (created, applied) but no entry per row. Undo is not supported; a wrong value is replaced or removed with another file.
+- 100,000 months are only about 3 MB, so these two types also have a row limit for the check inside the upload request. Apply writes one row per transaction like the other types.
 
 ### Legacy service order and invoice history (`LEGACY_INVOICE`, `LEGACY_SERVICE_ORDER`)
 

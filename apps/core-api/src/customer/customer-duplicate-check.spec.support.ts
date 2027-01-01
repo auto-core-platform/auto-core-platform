@@ -15,6 +15,7 @@ export function duplicateCheckCustomerRow(
     company_name: null,
     email: 'anna@example.at',
     phone: '0664 123456',
+    further_phones: [],
     vat_id: 'AT U 12345678',
     address_zip: '1010',
     ...overrides,
@@ -65,29 +66,21 @@ function matchesDuplicateCheckWhere(
       return false;
     }
   }
-  if (where.phone && typeof where.phone === 'object') {
-    const phoneWhere = where.phone as Record<string, unknown>;
-    if (phoneWhere.not === null && row.phone == null) {
-      return false;
-    }
-    if (Array.isArray(where.OR)) {
-      const phone = asString(row.phone);
-      const matched = where.OR.some((clause) => {
-        const digits = (clause as { phone_digits?: { contains?: string } })
-          .phone_digits?.contains;
-        if (typeof digits === 'string') {
-          return asString(row.phone_digits).includes(digits);
-        }
-        const contains = (clause as { phone?: { contains?: string } }).phone
-          ?.contains;
+  // Without a UID filter the OR is the phone probe.
+  if (Array.isArray(where.OR) && !where.vat_id) {
+    const matched = where.OR.some((clause) =>
+      ['phone', 'phone_digits', 'further_phone_digits'].some((column) => {
+        const contains = (
+          clause as Record<string, { contains?: string } | undefined>
+        )[column]?.contains;
         return (
-          typeof contains === 'string' &&
-          phone.toLowerCase().includes(contains.toLowerCase())
+          contains !== undefined &&
+          asString(row[column]).toLowerCase().includes(contains.toLowerCase())
         );
-      });
-      if (!matched) {
-        return false;
-      }
+      }),
+    );
+    if (!matched) {
+      return false;
     }
   }
   if (where.vat_id && typeof where.vat_id === 'object') {

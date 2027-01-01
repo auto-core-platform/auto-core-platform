@@ -73,6 +73,7 @@ const historySelect = (tenantId: string) =>
     reversed_by: {
       select: { id: true },
     },
+    posting_date: true,
     createdAt: true,
     item: {
       select: {
@@ -138,6 +139,7 @@ function mapHistoryRow(row: HistoryRow, tenantId: string) {
     created_by_name: resolveActorLabel(row.created_by, tenantId),
     reversal_of_transaction_id: orNull(row.reversal_of_transaction_id),
     reversed_by_transaction_id: orNull(row.reversed_by?.[0]?.id),
+    posting_date: row.posting_date?.toISOString().slice(0, 10) ?? null,
     createdAt: row.createdAt,
     item: row.item,
     location: row.location,
@@ -166,6 +168,7 @@ function withBalance(
     balance_after: balances.get(row.id) ?? null,
     reversal_of_transaction_id: row.reversal_of_transaction_id,
     reversed_by_transaction_id: row.reversed_by_transaction_id,
+    posting_date: row.posting_date,
     createdAt: row.createdAt,
     item: row.item,
     location: row.location,
@@ -197,6 +200,8 @@ export interface RecordTransactionParams {
   partsReservationId?: string | null;
   movementGroupId?: string | null;
   stockTransferId?: string | null;
+  /** AUT-4893: accounting day of a stocktake difference; everything else counts on the day it is booked. */
+  postingDate?: Date;
 }
 
 export interface RecordTransactionsOptions {
@@ -493,6 +498,9 @@ export class LedgerService {
             : principalUserId,
         ...(params.reversalOfTransactionId !== undefined && {
           reversal_of_transaction_id: params.reversalOfTransactionId,
+        }),
+        ...(params.postingDate !== undefined && {
+          posting_date: params.postingDate,
         }),
         cost_basis: costBasis,
       };

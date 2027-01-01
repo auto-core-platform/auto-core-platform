@@ -83,7 +83,11 @@ const attachData = (tx: ReturnType<typeof setup>['tx']) =>
 describe('OnlineBookingDecisionService attach keeps the requester (AUT-3778)', () => {
   it('writes name and number into the note and fills an empty callback number, scoped by tenant and site', async () => {
     const { service, tx } = setup(null);
-    await service.accept('r-1', { attachToOrderId: 'order-1', confirmOtherRequester: true }, NOW);
+    await service.accept(
+      'r-1',
+      { attachToOrderId: 'order-1', confirmOtherRequester: true },
+      NOW,
+    );
     expect(attachData(tx).where).toMatchObject({
       tenant_id: 't-1',
       site_id: 's-1',
@@ -96,7 +100,11 @@ describe('OnlineBookingDecisionService attach keeps the requester (AUT-3778)', (
 
   it('never overwrites an existing callback number', async () => {
     const { service, tx } = setup('0660 999');
-    await service.accept('r-1', { attachToOrderId: 'order-1', confirmOtherRequester: true }, NOW);
+    await service.accept(
+      'r-1',
+      { attachToOrderId: 'order-1', confirmOtherRequester: true },
+      NOW,
+    );
     expect(attachData(tx).data).not.toHaveProperty('callback_phone');
     expect(attachData(tx).data.notes).toContain(PHONE);
   });
@@ -164,5 +172,109 @@ describe('OnlineBookingDecisionService.accept save number permission (AUT-3778)'
     ).rejects.toMatchObject({ status: 403 });
     expect(customer.updateMany).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe('OnlineBookingDecisionService and a stored further number (AUT-4905)', () => {
+  const WORK_HOLDER = {
+    ...CUSTOMER,
+    phone_kind: null,
+    phone_note: null,
+    further_phones: [{ phone: '0699 11122233', kind: 'WORK', note: null }],
+    default_bill_to_customer_id: null,
+    block_level: 'NONE',
+  };
+
+  function setupAccept(holder: typeof WORK_HOLDER) {
+    const { service, tx } = setup(null, ['customer.update']);
+    const customer = {
+      findFirst: jest.fn().mockResolvedValue(holder),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    };
+    const createOrder = jest
+      .fn()
+      .mockResolvedValue({ id: 'order-9', order_number: 'WO-9' });
+    Object.assign(service, { createOrder });
+    Object.assign(tx, {
+      customer,
+      vehicle: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'veh-1', customer_id: CUSTOMER.id }),
+      },
+      vehicleParty: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopAppointmentType: {
+        findFirstOrThrow: jest.fn().mockResolvedValue({
+          name: 'Service',
+          seed_key: null,
+          default_duration_minutes: 60,
+        }),
+      },
+      workshopTask: { create: jest.fn() },
+    });
+    const accept = () =>
+      service.accept(
+        'r-1',
+        {
+          customerId: CUSTOMER.id,
+          vehicleId: 'veh-1',
+          savePhoneToCustomer: true,
+        },
+        NOW,
+      );
+    const callbackPhone = () =>
+      (createOrder.mock.calls[0] as [unknown, string, string, object])[3];
+    return { accept, callbackPhone, customer };
+  }
+
+  it('accept calls back on the stored number and leaves the customer alone', async () => {
+    const { accept, callbackPhone, customer } = setupAccept(WORK_HOLDER);
+
+    await accept();
+
+    expect(callbackPhone()).toMatchObject({ callbackPhone: PHONE });
+    expect(customer.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('accept saves an unknown number as preferred and keeps the further ones', async () => {
+    const office = { phone: '0316 555123', kind: 'WORK', note: null };
+    const { accept, customer } = setupAccept({
+      ...WORK_HOLDER,
+      further_phones: [office],
+    });
+
+    await accept();
+
+    expect(customer.updateMany).toHaveBeenCalledWith({
+      where: { id: CUSTOMER.id, tenant_id: 't-1' },
+      data: expect.objectContaining({
+        phone: PHONE,
+        further_phones: [office],
+        further_phone_digits: ' 0316555123 ',
+      }),
+    });
+  });
+
+  it('attach fills the callback number and names no other requester', async () => {
+    const { service, tx } = setup(null);
+    tx.workshopBookingRequest.findFirstOrThrow.mockResolvedValue({
+      ...HELD,
+      customer_name: 'Max Mustermann',
+    });
+    tx.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      order_number: 'WO-1',
+      notes: null,
+      scheduled_start_at: null,
+      callback_phone: null,
+      customer: WORK_HOLDER,
+    });
+
+    await service.accept('r-1', { attachToOrderId: 'order-1' }, NOW);
+
+    expect(attachData(tx).data).toEqual({
+      notes: 'Online-Buchungsanfrage: Service: Wann fertig?',
+      callback_phone: PHONE,
+    });
   });
 });

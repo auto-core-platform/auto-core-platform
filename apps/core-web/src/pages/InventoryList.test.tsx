@@ -847,6 +847,9 @@ describe('InventoryList bulk price change (AUT-886 / AUT-936)', () => {
     fireEvent.click(screen.getAllByRole('checkbox', { name: deCommon.dataTable.selectRow })[0])
 
     expect(within(screen.getByRole('toolbar')).queryByRole('button', { name: bulk.action })).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('toolbar')).queryByRole('button', { name: deInventory.bulk.stockLevel.action }),
+    ).not.toBeInTheDocument()
     expect(getSelectionPaletteSection()?.items.map((entry) => entry.id)).toEqual(['inventoryItem.move'])
     expect(requests().filter((entry) => entry.includes('price-operations'))).toHaveLength(0)
   })
@@ -883,18 +886,43 @@ describe('InventoryList bulk price change (AUT-886 / AUT-936)', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  it('WHEN more than 100 parts are selected THEN the bar shows the limit instead of the action, also in Cmd+K', () => {
-    const many = Array.from({ length: 101 }, (_, index) => ({ ...item, id: `item-${index}`, sku: `BRK-${index}` }))
+  function selectAllOf(length: number) {
+    const many = Array.from({ length }, (_, index) => ({ ...item, id: `item-${index}`, sku: `BRK-${index}` }))
     asMock(inventoryApi.useInventoryCursorList).mockReturnValue(cursorListOf(many))
     renderList()
-
     fireEvent.click(screen.getByRole('checkbox', { name: /geladenen Zeilen auswählen/ }))
+    return screen.getByRole('toolbar')
+  }
 
-    const bar = screen.getByRole('toolbar')
+  it('WHEN more than 100 parts are selected THEN only the price change is replaced by its limit, also in Cmd+K', () => {
+    const bar = selectAllOf(101)
     expect(bar).toHaveTextContent('101 ausgewählt')
-    expect(bar).toHaveTextContent('Höchstens 100 Teile pro Aktion.')
+    expect(bar).toHaveTextContent('Preis ändern: höchstens 100 Teile.')
+    expect(bar).not.toHaveTextContent('höchstens 500 Teile')
     expect(within(bar).queryByRole('button', { name: bulk.action })).not.toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: deInventory.bulk.stockLevel.action })).toBeEnabled()
+    expect(getSelectionPaletteSection()?.items).toEqual([
+      expect.objectContaining({
+        id: 'inventoryItem.bulkStockLevel',
+        description: 'Mindestbestand und „Auffüllen auf“ für 101 Teile',
+      }),
+    ])
+  })
+
+  it('AUT-4903: WHEN more than 500 parts are selected THEN both limits show and neither action is offered', () => {
+    const bar = selectAllOf(501)
+
+    expect(bar).toHaveTextContent('Preis ändern: höchstens 100 Teile.')
+    expect(bar).toHaveTextContent('Bestandsgrenzen ändern: höchstens 500 Teile.')
+    expect(within(bar).queryByRole('button', { name: bulk.action })).not.toBeInTheDocument()
+    expect(within(bar).queryByRole('button', { name: deInventory.bulk.stockLevel.action })).not.toBeInTheDocument()
     expect(getSelectionPaletteSection()).toBeNull()
+  })
+
+  it('AUT-4903: WHEN the role may not change parts THEN no limit of an action it cannot run is shown', () => {
+    authRole.current = 'SALES'
+
+    expect(selectAllOf(501)).not.toHaveTextContent('höchstens')
   })
 
   it('WHEN the selection is cleared THEN nothing is published to Cmd+K any more', () => {

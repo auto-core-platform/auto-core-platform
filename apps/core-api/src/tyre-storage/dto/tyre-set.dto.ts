@@ -26,6 +26,10 @@ import {
 } from 'class-validator';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
+import {
   TyreRimType,
   TyreSeason,
   TyreSetEventType,
@@ -654,6 +658,9 @@ export class TyreSetResponseDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   customerPhone?: string | null;
+
+  @ApiFurtherPhones()
+  customerFurtherPhones?: CustomerPhoneNumberDto[];
 
   @ApiPropertyOptional({ nullable: true, type: String })
   customerEmail?: string | null;

@@ -3,6 +3,16 @@ import type { WorkshopMechanicFindingService } from '../workshop/workshop-mechan
 import type { WorkshopLaborSummary } from '../workshop/workshop-labor-summary.helpers.js';
 import { toMcpWorkshopLaborSummary } from './mcp-workshop-order-read.mapper.js';
 
+/** AUT-4905: agents see the preferred phone number only, not the further ones and their notes. */
+export function withoutFurtherPhones<
+  T extends { customer?: { further_phones?: unknown } | null },
+>(order: T): T {
+  if (!order.customer) return order;
+  const customer = { ...order.customer };
+  delete customer.further_phones;
+  return { ...order, customer };
+}
+
 export function readWorkshopOrderWithMechanicFindings<
   T extends { labor_summary: WorkshopLaborSummary },
 >(order: T, mechanicFindings: unknown[]) {
@@ -20,5 +30,8 @@ export async function loadMcpWorkshopOrderWithMechanicFindings(
 ) {
   const order = await workshopIntake.findOne(workshopOrderId);
   const findings = await mechanicFindings.listForOrder(workshopOrderId);
-  return readWorkshopOrderWithMechanicFindings(order, findings.data);
+  return readWorkshopOrderWithMechanicFindings(
+    withoutFurtherPhones(order),
+    findings.data,
+  );
 }

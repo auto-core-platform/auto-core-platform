@@ -11,6 +11,7 @@ import { attachPickerlDue } from './pickerl/attach-pickerl-due.js';
 import type { PickerlBarrierFlags } from './pickerl/apply-pickerl-record-selection.js';
 import { stripVehicleIdentityResolutionState } from './vehicle-identity.util.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
+import { withCanonicalPhones } from '../customer/customer-phones.js';
 import { toPartyResponse } from './vehicle-party-response.mapper.js';
 import { splitOpenNotices } from './vehicle-notice.mapper.js';
 import type { VehiclePersistenceService } from './vehicle-persistence.service.js';
@@ -75,7 +76,9 @@ export function toVehicleDetailResponse(
     {
       ...stripped,
       ...(stripped.customer
-        ? { customer: omitCustomFields(stripped.customer) }
+        ? {
+            customer: withCanonicalPhones(omitCustomFields(stripped.customer)),
+          }
         : {}),
       ...(stripped.reserved_for_customer
         ? {

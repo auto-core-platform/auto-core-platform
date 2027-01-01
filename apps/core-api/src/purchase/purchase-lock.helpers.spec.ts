@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Prisma } from '@prisma/client';
 import {
   LOCKABLE_TENANT_TABLES,
+  lockCatalogItems,
   lockSingleTenantTableRow,
 } from './purchase-lock.helpers.js';
 
@@ -56,21 +57,56 @@ describe('lockSingleTenantTableRow', () => {
         ...unknown[],
       ];
       const sql = strings.join('?');
-      expect(sql).toContain('FOR UPDATE');
       expect(sql).toContain('tenant_id =');
       expect(values).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ strings: [table] }),
           'tenant-1',
+          expect.objectContaining({ strings: ['FOR UPDATE'] }),
         ]),
       );
     },
   );
 
+  it('locks with the weaker strength when the caller asks for it', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockSingleTenantTableRow(
+      tx,
+      'customers',
+      'tenant-1',
+      'row-1',
+      'FOR NO KEY UPDATE',
+    );
+    expect(queryRaw.mock.calls[0]).toContainEqual(
+      expect.objectContaining({ strings: ['FOR NO KEY UPDATE'] }),
+    );
+  });
+
   it('keeps the allowlist free of duplicates', () => {
     expect(new Set(LOCKABLE_TENANT_TABLES).size).toBe(
       LOCKABLE_TENANT_TABLES.length,
     );
+  });
+});
+
+describe('lockCatalogItems (AUT-4903)', () => {
+  it('locks each part once, in sorted order', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockCatalogItems(tx, 'tenant-1', ['b', 'a', 'b']);
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(queryRaw.mock.calls[0]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ strings: ['catalog_items'] }),
+        'tenant-1',
+        expect.objectContaining({ values: ['a', 'b'] }),
+      ]),
+    );
+  });
+
+  it('runs no query without parts', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockCatalogItems(tx, 'tenant-1', []);
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 });
 

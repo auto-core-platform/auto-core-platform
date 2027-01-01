@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { InventoryCount } from '@/api/inventory-counts'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { viennaToday } from '@/lib/remaining-days'
 
 type Step = 'created' | 'opened' | 'completed' | 'posted' | 'cancelled'
 
@@ -22,9 +23,15 @@ export function historyRows(count: InventoryCount): HistoryRow[] {
   return rows.flatMap(([step, at, name]) => (at ? [{ step, at, name: name ?? null }] : []))
 }
 
+/** AUT-4893: the day the differences were booked on, when it is not the day of posting. */
+function otherPostingDate({ postedAt, postingDate }: InventoryCount): string | null {
+  return postedAt && postingDate && postingDate !== viennaToday(new Date(postedAt)) ? postingDate : null
+}
+
 export function InventoryCountHistory({ count }: { count: InventoryCount }) {
   const { t } = useTranslation('inventory')
   const rows = historyRows(count)
+  const postingDate = otherPostingDate(count)
   return (
     <section aria-label={t('inventoryCounts.detail.history.title')} data-testid="inventory-count-history">
       <dl className="grid grid-cols-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
@@ -35,9 +42,8 @@ export function InventoryCountHistory({ count }: { count: InventoryCount }) {
               {[
                 t('inventoryCounts.detail.history.by', { name: row.name ?? t('ledger.systemUser') }),
                 t('inventoryCounts.detail.history.at', { date: formatDateTime(row.at) }),
-              ]
-                .filter(Boolean)
-                .join(' ')}
+              ].join(' ')}
+              {row.step === 'posted' && postingDate ? ` · ${t('inventoryCounts.detail.history.postingDate', { date: formatIsoDateOnly(postingDate) })}` : null}
             </dd>
           </div>
         ))}

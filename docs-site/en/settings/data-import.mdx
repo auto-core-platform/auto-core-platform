@@ -15,7 +15,7 @@ Only **OWNER** and **ADMIN** members see this section.
     Make sure your import source (e.g. "legacy-dms") is configured under **Import sources**. One source can be marked as the default — it will be preselected in the wizard.
   </Step>
   <Step title="Pick entity type">
-    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
+    The wizard lists **Customer**, **Vehicle**, **Supplier price list**, **Labor operations**, **Vendor**, **Parts**, **Stock limits per site**, **Parts: last movements before ACP**, **Parts: issues per month before ACP** and **Tyre sets**. Download the template if you need column names. The vehicle template includes **first registration date** (*Erstzulassung*; values such as `DD.MM.YYYY`, `DD.MM.YY` or an ISO day; `MM/YYYY` becomes the first of the month). The **model year** also accepts `MM/YYYY`. A known make or its alias (e.g. “VW”) is stored under the brand name. The VIN check digit is only checked for North American VINs (first digit 1 to 5).
   </Step>
   <Step title="Upload and dry run">
     Upload your CSV. Run a **dry run** first. The import leaves out rows with errors; the **error rows CSV** lists them so you can fix them.
@@ -45,6 +45,18 @@ For vehicles, the dry run warns when a license plate already belongs to another 
   <Accordion title="Parts, vendors and tyre sets">
     **Parts** creates catalog items, **Vendor** creates vendor master data, **Tyre sets** creates stored sets. The wizard does not offer price groups, standard times, opening stock, legacy documents or vehicle notices.
   </Accordion>
+  <Accordion title="Stock limits per site">
+    One row per part and site with **Part number**, **Site code**, **Minimum stock** and **Refill up to**. The part and the site must exist; otherwise the row is an error and the others are imported. The rules of the part page apply: **Refill up to** not below the minimum, whole numbers for pieces and sets, no new values for deactivated parts.
+
+    An empty cell changes nothing. The word `delete` (or `löschen`) removes the value; for the minimum stock it also removes **Refill up to**. You can import the same file again: equal values are skipped and only differences are changed. This import cannot be undone. For selected parts you can also use the [parts list](/en/workflows/inventory).
+  </Accordion>
+  <Accordion title="Take over movements from before ACP">
+    Two files take over when and how often a part moved in the old system. Both are optional and each works alone. Stock, stock value and the stock ledger do not change. Import parts and opening stock first; without opening stock or a posting at the site the row is an error.
+
+    **Parts: last movements before ACP** has one row per part and site with **Last issue**, **Last receipt** and **First receipt**. **Parts: issues per month before ACP** has one row per part, site and **Month** (e.g. `11/2026`) with the quantity **Issued**. Deduct returns first; minus is allowed. At most 36 months before the cutover of the site are allowed. The dry run refuses later days and months, because ACP counts them itself.
+
+    Importing again replaces the values. Remove a wrong date with an empty cell; a column that is not mapped changes nothing. Remove a wrong month with `delete` (or `löschen`) in the column **Issued**; months missing from the file stay. These imports cannot be undone. The values show on the [part](/en/workflows/inventory) and count in the [workshop KPIs](/en/workflows/workshop-kpis).
+  </Accordion>
   <Accordion title="Loss rows in price lists and part imports">
     The dry run marks rows **Below cost** or **No markup** (sales price = cost price); the **Row filter** shows only those. The import applies only after you select **Confirm loss rows**, or **Confirm loss** per row. The dry run also warns about a cost price of 0, an unreadable recommended retail price, an unknown brand, and an EAN in Excel number notation.
   </Accordion>
@@ -68,6 +80,9 @@ For vehicles, the dry run warns when a license plate already belongs to another 
   </Accordion>
   <Accordion title="Customers: country, email, phone and type">
     Country names and the abbreviations **A**, **D**, **CH** and **I** become the country code. The dry run reports an unknown country, an invalid email or a phone number without a digit, and does not import that value. A new customer without an imported country gets your company's country, as with an empty cell; an existing customer keeps the stored country. An unknown customer type with a company name is imported as a company.
+  </Accordion>
+  <Accordion title="Customers: several phone numbers">
+    **Phone** is the preferred number. Further numbers go into **Mobile phone**, **Home phone**, **Work phone** and **Other phone**, one per kind. Without **Phone**, the first filled one of these columns becomes the preferred number of a customer without a number. A number that is already stored is not added twice, also not on a repeated import; a different number in **Phone** replaces the preferred one. Other numbers that the file does not contain stay. When a customer already has five numbers, the dry run reports each further one and does not import it. With **Fill empty only**, further numbers are added only to customers that have no further number yet.
   </Accordion>
   <Accordion title="Customers: shared email">
     Several customers may have the same email. The import keeps the address, and the dry run counts those rows under **Shared email**. When several existing customers fit one row, the dry run reports an error and picks none.

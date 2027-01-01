@@ -2,6 +2,11 @@ import { ForbiddenException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { TransferPaymentService } from './transfer-payment.service.js';
+import {
+  asMember,
+  inClosingUntil,
+  refusedInClosing,
+} from '../finance/closing-permission.spec.support.js';
 
 function invoice(status: string, gross = '100.00', paid: string[] = []) {
   return {
@@ -23,7 +28,10 @@ function invoice(status: string, gross = '100.00', paid: string[] = []) {
 
 function build(role: string, found: ReturnType<typeof invoice>) {
   const tx = {
-    payment: { create: jest.fn().mockResolvedValue({ id: 'pay-1' }) },
+    payment: {
+      create: jest.fn().mockResolvedValue({ id: 'pay-1' }),
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     invoice: {
       findFirst: jest.fn().mockResolvedValue(found),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
@@ -87,5 +95,21 @@ describe('TransferPaymentService (AUT-2640)', () => {
       response: { code: 'INVOICE_NOT_ISSUED' },
     });
     expect(tx.payment.create).not.toHaveBeenCalled();
+  });
+
+  it('books a transfer of a month in closing only with the permission (AUT-4900)', async () => {
+    const day = viennaToday();
+    const { service, tx } = build('ACCOUNTING', invoice('ISSUED'));
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+      inClosingUntil(day),
+    );
+
+    await expect(
+      asMember('SALES', () => service.record('inv-1', dto())),
+    ).rejects.toMatchObject(refusedInClosing(day));
+    expect(tx.payment.create).not.toHaveBeenCalled();
+
+    await asMember('ACCOUNTING', () => service.record('inv-1', dto()));
+    expect(tx.payment.create).toHaveBeenCalledTimes(1);
   });
 });

@@ -386,6 +386,18 @@ const DEFAULT_TABLES: AuditFieldPolicyTables = {
   masked: AUDIT_MASKED_FIELDS,
 };
 
+/**
+ * Tables for the rows the Prisma extension writes by itself. AUT-4905: the order's visible history of intake values
+ * writes its own rows, so the automatic ones do not repeat the callback number.
+ */
+export const AUTOMATIC_AUDIT_TABLES: AuditFieldPolicyTables = {
+  ...DEFAULT_TABLES,
+  denied: {
+    ...AUDIT_DENIED_FIELDS,
+    WorkshopOrder: ['callback_phone', 'intake_snapshot'],
+  },
+};
+
 function policyModel(model: string): string {
   return POLICY_ALIASES[model] ?? model;
 }

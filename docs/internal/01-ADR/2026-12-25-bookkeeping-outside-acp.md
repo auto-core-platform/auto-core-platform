@@ -105,7 +105,7 @@ ACP already creates booking files. The code was checked on 2026-12-25:
 | Event | State | Evidence and issue |
 |---|---|---|
 | Purchase of a car, and its offset against a customer invoice | Exported once | `accounting-export-vehicle-purchases.ts` (AUT-4417): vehicle stock account against the seller. Needs the accounts for vehicle stock and for private sellers |
-| Trade-in | Exported with the sale invoice; the received car moves to stock | `accounting-export-trade-in.ts`, `accounting-export-margin.ts`: trade-in account against the customer. `accounting-export-vehicle-purchases.ts` (AUT-4528): vehicle stock account against the trade-in account. It must not be entered by hand as a purchase as well |
+| Trade-in | Exported with the sale invoice; the received car moves to stock | `accounting-export-trade-in.ts`, `accounting-export-margin.ts`: trade-in account against the customer. `accounting-export-vehicle-purchases.ts` (AUT-4528): vehicle stock account against the trade-in account. It must not be entered by hand as a purchase as well. `accounting-export-trade-in-returns.ts` (AUT-4883): a car returned with the take-back of its sale gets the opposite row once |
 | Preparation cost (own workshop and external) | Exported once | `accounting-export-vehicle-costs.ts` (AUT-4528): vehicle stock account against the contra account for own work or external cost |
 | Cost of the car when it is sold | Exported once | `accounting-export-vehicle-costs.ts` (AUT-4528): cost of sale account against the vehicle stock account; a take-back books the counter entry |
 | Depreciation of demo cars, bonus on a car | Planned | AUT-4487 |

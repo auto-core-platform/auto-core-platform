@@ -243,6 +243,9 @@
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
+    "PART_SITE_SETTING": "Bestandsgrenzen je Standort",
+    "PART_SITE_HISTORY": "Teile: letzte Bewegungen vor ACP",
+    "PART_SITE_MONTHLY_QUANTITY": "Teile: Abgang je Monat vor ACP",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
@@ -280,6 +283,10 @@
       "last_name": "Nachname",
       "email": "E-Mail",
       "phone": "Telefon",
+      "phone_mobile": "Telefon mobil",
+      "phone_home": "Telefon privat",
+      "phone_work": "Telefon Arbeit",
+      "phone_other": "Telefon sonstige",
       "vat_id": "UID",
       "address_street": "Straße",
       "address_zip": "PLZ",
@@ -402,6 +409,25 @@
       "superseded_by_external_id": "Ersetzt durch",
       "core_charge_net": "Altteilpfand (netto)",
       "is_core_part": "Pfandteil"
+    },
+    "partSiteSetting": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "min_stock": "Mindestbestand",
+      "refill_to": "Auffüllen auf"
+    },
+    "partSiteHistory": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "last_issue_date": "Letzter Abgang",
+      "last_receipt_date": "Letzter Zugang",
+      "first_receipt_date": "Erster Zugang"
+    },
+    "partSiteMonthlyQuantity": {
+      "part_number": "Artikelnummer",
+      "site_code": "Standort-Code",
+      "month": "Monat",
+      "quantity": "Abgang"
     },
     "vehicleStockOpening": {
       "external_id": "Bestandszeile-Nr",
@@ -696,6 +722,7 @@
     "original_invoice_id": "Originalrechnung",
     "lines": "Positionen",
     "lock_date": "Sperrdatum",
+    "closing_date": "Abschlussdatum",
     "next_invoice_number": "Nächste Rechnungsnummer",
     "invoice_prefix": "Rechnungspräfix",
     "dunning_enabled": "Mahnwesen aktiv",
@@ -967,6 +994,7 @@
       "customer_share_pct": "Kundenanteil (%)"
     },
     "financesettings": {
+      "closing_reason": "Begründung des Abschlusses",
       "unlock_reason": "Begründung der Entsperrung",
       "legal_entity_name": "Rechtsträger"
     }

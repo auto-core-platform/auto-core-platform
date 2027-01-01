@@ -3,7 +3,6 @@ import { summarizeIssues } from './workshop-kpi-parts-turnover.helpers.js';
 
 const at = new Date('2026-03-10T10:00:00Z');
 const row = (quantity: number, type: TransactionType) => ({
-  item_id: 'item-1',
   quantity: new Prisma.Decimal(quantity),
   type,
   cost_basis: new Prisma.Decimal(100),
@@ -34,9 +33,5 @@ describe('summarizeIssues (AUT-4681)', () => {
     const result = summarizeSales([-4, 1, 1]);
     expect(result.counterIssuedCost.toNumber()).toBe(200);
     expect(result.workshopIssuedCost.toNumber()).toBe(0);
-  });
-
-  it('WHEN there is only a return THEN it is no latest issue (AUT-4534)', () => {
-    expect(summarizeSales([1]).issuesByItem.size).toBe(0);
   });
 });

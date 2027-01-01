@@ -36,6 +36,7 @@ import { describeCustomerFieldError, hasCustomerFieldError } from './customer-fi
 import { describeAddressFieldError } from './customer-address-error'
 import { CustomerAddressBlockEditor } from './CustomerAddressBlockEditor'
 import { CustomerFieldConflictDialog } from './CustomerFieldConflictDialog'
+import { CustomerPhonesField } from './CustomerPhonesField'
 import { toastCustomerSaved } from '@/components/customers/customer-values'
 import { ContactCardMoreSection, ContactCardMoreToggle } from './CustomerContactCardMore'
 import { useNewAddressConsentPrompt } from './NewAddressConsentPrompt'
@@ -236,19 +237,12 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
         </div>
         <div className='flex items-center gap-2'>
           <Phone className='h-4 w-4 text-muted-foreground' />
-          <div className='w-full min-w-0'>
-            <div className='text-xs text-muted-foreground mb-1'>{t('detail.fields.phone')}</div>
-          <ContactValue
-            kind='phone'
-            value={customer.phone}
-            onSave={(nextValue, startValue) => handleSaveCustomerField('phone', nextValue, startValue)}
-            maxLength={CUSTOMER_FIELD_MAX_LENGTH.phone}
-            placeholder={t('detail.placeholders.phone')}
-            emptyText={empty(t('detail.empty.phone'))}
-            ariaLabel={t('detail.aria.phone')}
+          <CustomerPhonesField
+            customer={customer}
             readOnly={readOnly}
+            onSavePhone={(nextValue, startValue) => handleSaveCustomerField('phone', nextValue, startValue)}
+            onPreferredSaved={(phone) => askAfterSave('phone', phone)}
           />
-          </div>
         </div>
         <div className='flex items-start gap-2'>
           <MapPin className='h-4 w-4 text-muted-foreground mt-1' />

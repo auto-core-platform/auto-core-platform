@@ -63,6 +63,21 @@ describe('import columns', () => {
     ).toEqual({ external_id: 'KundenNr', last_name: 'Familienname', email: 'Mail' })
   })
 
+  it('keeps the plain phone heading on the preferred number beside the numbers per kind (AUT-4905)', () => {
+    expect(
+      suggestColumnMapping(
+        ['Telefon Arbeit', 'Handy', 'Telefon privat', 'Mobile phone'],
+        'CUSTOMER',
+        CUSTOMER_IMPORT_FIELDS,
+      ),
+    ).toEqual({
+      phone: 'Handy',
+      phone_mobile: 'Mobile phone',
+      phone_home: 'Telefon privat',
+      phone_work: 'Telefon Arbeit',
+    })
+  })
+
   it('maps every heading and field name of the customer template by itself', () => {
     const source = readFileSync('../core-api/src/import/import.templates.ts', 'utf8')
     const template = source.slice(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { Prisma } from '@prisma/client';
 import {
+  addBackdatedRows,
   buildValueLines,
   replayPools,
   replayPoolsInBatches,
@@ -22,6 +23,58 @@ const row = (
   note: null,
   reference_id: null,
   reversal_of_transaction_id: null,
+});
+
+describe('differences booked on a past day (AUT-4893)', () => {
+  const line = (itemId: string, quantity: number, average: number | null) => ({
+    itemId,
+    quantity: d(quantity),
+    averageUnitCost: average === null ? null : d(average),
+    value: average === null ? null : d(quantity * average),
+    stockQuantity: d(quantity),
+  });
+  const shown = (lines: ReturnType<typeof addBackdatedRows>) =>
+    lines.map((entry) => [
+      entry.itemId,
+      entry.quantity.toString(),
+      entry.stockQuantity.toString(),
+      entry.averageUnitCost?.toString() ?? null,
+      entry.value?.toString() ?? null,
+    ]);
+
+  it('enter the line with their booked value, not the average of that day', () => {
+    const lines = addBackdatedRows(
+      [line('a', 10, 4), line('b', 1, 7)],
+      [{ item_id: 'a', quantity: d(-2), cost_basis: d(5) }],
+    );
+
+    // 40.00 less 2 x 5.00, as in the accounting export.
+    expect(shown(lines)).toEqual([
+      ['a', '8', '8', '3.75', '30'],
+      ['b', '1', '1', '7', '7'],
+    ]);
+  });
+
+  it('keep the quantity of stock without a price and its missing average', () => {
+    const lines = addBackdatedRows(
+      [line('unpriced', 10, null)],
+      [{ item_id: 'unpriced', quantity: d(-2), cost_basis: d(5) }],
+    );
+
+    expect(shown(lines)).toEqual([['unpriced', '8', '8', null, '-10']]);
+  });
+
+  it('add a part found at the count and drop one that is gone', () => {
+    const lines = addBackdatedRows(
+      [line('gone', 2, 5)],
+      [
+        { item_id: 'gone', quantity: d(-2), cost_basis: d(5) },
+        { item_id: 'found', quantity: d(3), cost_basis: d(2) },
+      ],
+    );
+
+    expect(shown(lines)).toEqual([['found', '3', '3', '2', '6']]);
+  });
 });
 
 describe('inventory value calculation', () => {

@@ -353,7 +353,7 @@ describe('getPermissionAwareErrorMessage', () => {
     expect(getPermissionAwareErrorMessage(new Error('Network down'), 'own wording')).toBe('own wording')
   })
 
-  it('getLockAwareErrorMessage appends the caller hint only for FISCAL_PERIOD_LOCKED (AUT-2878)', async () => {
+  it('getLockAwareErrorMessage appends the caller hint only for a closed booking day (AUT-2878, AUT-4900)', async () => {
     const { getLockAwareErrorMessage } = await import('./error-utils')
     const { i18n, changeUiLanguage } = await import('@/lib/i18n')
     const locked = { response: { status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-11-30' } } }
@@ -362,6 +362,10 @@ describe('getPermissionAwareErrorMessage', () => {
     )
     expect(getLockAwareErrorMessage(locked, 'fallback', 'Hinweis.', () => 'Custom base.')).toBe(
       'Custom base. Hinweis.',
+    )
+    const inClosing = { response: { status: 422, data: { code: 'FISCAL_PERIOD_IN_CLOSING', lockDay: '2026-12-31' } } }
+    expect(getLockAwareErrorMessage(inClosing, 'fallback', 'Hinweis.')).toBe(
+      'Der Monat ist im Abschluss (bis 31.12.2026). Bitte ein späteres Datum wählen oder an die Buchhaltung wenden. Hinweis.',
     )
     const other = { response: { status: 409, data: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' } } }
     expect(getLockAwareErrorMessage(other, 'fallback', 'Hinweis.')).toBe(

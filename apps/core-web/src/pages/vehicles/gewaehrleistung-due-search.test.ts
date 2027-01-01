@@ -40,6 +40,13 @@ describe('matchesDueSearch', () => {
     expect(matchesDueSearch(bare, '0650')).toBe(false)
   })
 
+  it('finds the vehicle by a further number of the customer (AUT-4905)', () => {
+    const several = { ...golf, furtherPhones: ['+43 316 555123'] }
+    expect(matchesDueSearch(several, '0316 555123')).toBe(true)
+    expect(matchesDueSearch(several, '06505550002')).toBe(true)
+    expect(matchesDueSearch(golf, '0316 555123')).toBe(false)
+  })
+
   it('keeps a local number tail that starts with 43', () => {
     const local = { ...golf, phone: '0664 4312345' }
     expect(matchesDueSearch(local, '4312345')).toBe(true)

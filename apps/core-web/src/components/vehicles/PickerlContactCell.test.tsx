@@ -1,9 +1,24 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { deVehicles } from '@/test/de-vehicles'
-import { PickerlContactCell } from './PickerlContactCell'
+import deCommon from '../../../../../locales/de/common.json'
+import { PickerlContactCell, PickerlPhoneCell } from './PickerlContactCell'
 
 afterEach(cleanup)
+
+describe('PickerlPhoneCell (AUT-4905)', () => {
+  const further = [{ phone: '0316 555123', kind: 'WORK' as const, note: null }]
+
+  it('links only the preferred number, which the consent covers', () => {
+    render(<PickerlPhoneCell phone="0664 1000001" phoneContact="GRANTED" furtherPhones={further} emDash="—" />)
+    expect(screen.getByRole('link', { name: '0664 1000001' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+
+    const numbers = screen.getByRole('dialog', { name: deCommon.customerPhones.others })
+    expect(numbers).toHaveTextContent('0316 555123Arbeit')
+    expect(within(numbers).queryByRole('link')).not.toBeInTheDocument()
+  })
+})
 
 const entry = { contactedAt: '2026-01-15T10:00:00.000Z', channel: 'PHONE' as const, actorName: 'Eva Berger', emDash: '—' }
 

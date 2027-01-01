@@ -16,13 +16,17 @@ import type {
   InventoryValueReportDto,
 } from './dto/inventory-value.dto.js';
 import {
+  addBackdatedRows,
   buildValueLines,
   replayPoolsInBatches,
   sumLateDifferences,
   sumValues,
   type ValueLine,
 } from './inventory-value.calc.js';
-import { findLateCountRows } from './inventory-value-late-counts.js';
+import {
+  findBackdatedRows,
+  findLateCountRows,
+} from './inventory-value-late-counts.js';
 import type { ValuationState } from './inventory-valuation.math.js';
 import {
   createRevaluationReplay,
@@ -118,23 +122,22 @@ export class InventoryValueService {
       date === today
         ? await this.currentPools(scope)
         : await this.poolsAt(scope, cutoff);
-    const lines = buildValueLines(
-      pools,
-      stock,
-      siteId !== null || !scope.coversEntity,
+    const past = { siteIds: stockSiteIds, date, cutoff };
+    const lines = addBackdatedRows(
+      buildValueLines(pools, stock, siteId !== null || !scope.coversEntity),
+      date === today
+        ? []
+        : await findBackdatedRows(this.prisma, {
+            tenantId: scope.tenantId,
+            ...past,
+          }),
     );
     const items = await this.itemsById(
       scope.tenantId,
       lines.map((line) => line.itemId),
     );
     const late =
-      date === today
-        ? null
-        : await this.lateDifferences(scope.tenantId, {
-            siteIds: stockSiteIds,
-            date,
-            cutoff,
-          });
+      date === today ? null : await this.lateDifferences(scope.tenantId, past);
     const total = sumValues(lines.map((line) => line.value));
 
     return {
@@ -146,7 +149,8 @@ export class InventoryValueService {
       sites: scope.sites,
       rows: toRows(lines, items),
       totalValue: total.toFixed(2),
-      unvaluedCount: lines.filter((line) => line.value === null).length,
+      unvaluedCount: lines.filter((line) => line.averageUnitCost === null)
+        .length,
       lateCountDifferences: toLateDto(late),
       totalValueWithLate: total.add(late?.value ?? 0).toFixed(2),
     };

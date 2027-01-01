@@ -128,6 +128,7 @@ async function invoiceRowCreatedFromOrder(
     cost_bearer: 'CUSTOMER' as const,
     warranty_claim_id: null,
     claim_group: null,
+    discount_source_invoice_id: null,
     status: InvoiceStatus.FINALIZED,
     date: new Date('2026-09-20T10:00:00.000Z'),
     date_day: new Date('2026-09-20T00:00:00.000Z'),

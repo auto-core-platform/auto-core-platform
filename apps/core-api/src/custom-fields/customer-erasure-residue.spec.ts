@@ -4,6 +4,7 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
   anonymizeSalesDeliveries,
+  clearOrderCallbackPhones,
 } from './customer-erasure-residue.js';
 
 const TENANT = 'tenant-1';
@@ -69,6 +70,28 @@ describe('customer erasure residue (AUT-2818)', () => {
         reason: { not: null },
       },
       data: { reason: null },
+    });
+  });
+
+  it('clears callback number and intake snapshot of the customer’s orders (AUT-4905)', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 2 });
+
+    await clearOrderCallbackPhones(
+      { workshopOrder: { updateMany } } as never,
+      TENANT,
+      CUSTOMER,
+    );
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: {
+        tenant_id: TENANT,
+        customer_id: CUSTOMER,
+        OR: [
+          { callback_phone: { not: null } },
+          { intake_snapshot: { not: Prisma.DbNull } },
+        ],
+      },
+      data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
     });
   });
 

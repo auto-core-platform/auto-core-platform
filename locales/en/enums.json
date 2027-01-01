@@ -243,6 +243,9 @@
     "TYRE_SET": "Tyre sets",
     "VENDOR": "Vendor",
     "PART": "Parts",
+    "PART_SITE_SETTING": "Stock limits per site",
+    "PART_SITE_HISTORY": "Parts: last movements before ACP",
+    "PART_SITE_MONTHLY_QUANTITY": "Parts: issues per month before ACP",
     "LABOR_STANDARD_TIME": "Labor standard times",
     "LABOR_PACKAGE": "Labor packages",
     "LABOR_PRICE_GROUP": "Labor price groups",
@@ -280,6 +283,10 @@
       "last_name": "Last name",
       "email": "Email",
       "phone": "Phone",
+      "phone_mobile": "Mobile phone",
+      "phone_home": "Home phone",
+      "phone_work": "Work phone",
+      "phone_other": "Other phone",
       "vat_id": "VAT ID",
       "address_street": "Street",
       "address_zip": "Postal code",
@@ -402,6 +409,25 @@
       "superseded_by_external_id": "Superseded by",
       "core_charge_net": "Core charge (net)",
       "is_core_part": "Core part"
+    },
+    "partSiteSetting": {
+      "part_number": "Part number",
+      "site_code": "Site code",
+      "min_stock": "Minimum stock",
+      "refill_to": "Refill up to"
+    },
+    "partSiteHistory": {
+      "part_number": "Part number",
+      "site_code": "Site code",
+      "last_issue_date": "Last issue",
+      "last_receipt_date": "Last receipt",
+      "first_receipt_date": "First receipt"
+    },
+    "partSiteMonthlyQuantity": {
+      "part_number": "Part number",
+      "site_code": "Site code",
+      "month": "Month",
+      "quantity": "Issued"
     },
     "vehicleStockOpening": {
       "external_id": "Stock row ID",
@@ -696,6 +722,7 @@
     "original_invoice_id": "Original invoice",
     "lines": "Lines",
     "lock_date": "Lock date",
+    "closing_date": "Closing date",
     "next_invoice_number": "Next invoice number",
     "invoice_prefix": "Invoice prefix",
     "dunning_enabled": "Dunning enabled",
@@ -967,6 +994,7 @@
       "customer_share_pct": "Customer share (%)"
     },
     "financesettings": {
+      "closing_reason": "Closing reason",
       "unlock_reason": "Unlock reason",
       "legal_entity_name": "Legal entity"
     }

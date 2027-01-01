@@ -59,6 +59,30 @@ describe('lookupCustomerDuplicates (AUT-2822)', () => {
     ]);
   });
 
+  it('finds a customer by a further number and shows that number (AUT-4905)', async () => {
+    const prisma = createDuplicateCheckPrisma([
+      duplicateCheckCustomerRow({
+        phone: '0664 1234567',
+        phone_digits: '06641234567',
+        further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+        further_phone_digits: ' 0316555123 ',
+      }),
+    ]);
+
+    const result = await lookupCustomerDuplicates(
+      prisma,
+      DUPLICATE_CHECK_TENANT_ID,
+      { phone: '+43 316 555123' },
+    );
+
+    expect(result.data).toEqual([
+      expect.objectContaining({
+        phone: '0316 555123',
+        match_reasons: ['phone'],
+      }),
+    ]);
+  });
+
   it('searches within the tenant only', async () => {
     const prisma = createDuplicateCheckPrisma([stored]);
 

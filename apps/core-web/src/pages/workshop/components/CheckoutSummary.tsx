@@ -7,6 +7,7 @@ import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disab
 import { useTranslation } from 'react-i18next'
 import { CostBearerTotals } from './CostBearerTotals'
 import { CheckoutInvoiceDiscount } from './CheckoutInvoiceDiscount'
+import type { UpcomingDiscount } from './DiscountTakeoverLine'
 import type { UpdateInvoiceDiscountPayload } from '@/api/invoices'
 import { CheckoutDiscountInput } from './CheckoutDiscountInput'
 import { UnpricedLinesNote } from './UnpricedLinesNote'
@@ -80,6 +81,8 @@ export interface CheckoutSummaryProps {
   onSaveInvoiceDiscount?: (payload: UpdateInvoiceDiscountPayload) => Promise<boolean>
   /** True while the total discount or final price shows a refused entry: it blocks the invoice buttons. */
   onInvoiceDiscountInvalid?: (invalid: boolean) => void
+  /** AUT-4829: what the next draft takes over from the credited invoice. */
+  upcomingDiscount?: UpcomingDiscount | null
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -592,7 +595,7 @@ export function CheckoutSummary(
           </Table>
         </div>
 
-        <CheckoutInvoiceDiscount invoice={fetchedInvoice} locked={isLocked} onSave={props.onSaveInvoiceDiscount} onInvalid={props.onInvoiceDiscountInvalid} />
+        <CheckoutInvoiceDiscount invoice={fetchedInvoice} locked={isLocked} onSave={props.onSaveInvoiceDiscount} onInvalid={props.onInvoiceDiscountInvalid} upcomingDiscount={props.upcomingDiscount} />
         <CheckoutTotals {...props} />
     </section>
   )

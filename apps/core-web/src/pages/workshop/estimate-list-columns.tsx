@@ -6,6 +6,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { isEstimateFollowUpStatus, type EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { estimateStatusTone, estimateVersionStatusLabel } from '@/features/workshop/workshop-estimate-decision'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { EstimateCustomerCell } from './EstimateCustomerCell'
 import { EstimateDeviationCell } from './EstimateDeviationCell'
@@ -53,12 +54,15 @@ export function createEstimateListColumns(
       meta: { mobile: 'additional', listOnly: true, label: t('estimateList.columns.phone') },
       header: t('estimateList.columns.phone'),
       cell: ({ row }) => (
-        <CustomerPhoneCell
-          phone={row.original.customer_phone}
-          phoneConsentAllowed={row.original.phone_consent_allowed}
-          showNoCallBadge={row.original.phone_contact === 'BLOCKED'}
-          emDash={EMPTY_CELL}
-        />
+        <div className="flex items-center gap-1">
+          <CustomerPhoneCell
+            phone={row.original.customer_phone}
+            phoneConsentAllowed={row.original.phone_consent_allowed}
+            showNoCallBadge={row.original.phone_contact === 'BLOCKED'}
+            emDash={EMPTY_CELL}
+          />
+          <CustomerOtherPhones phones={row.original.further_phones} shown={[row.original.customer_phone]} callable={false} />
+        </div>
       ),
     },
     {

@@ -247,6 +247,7 @@ function RepairTasksCard({
 
   const unsafeTasks = new Set((order.openSafetyDefects ?? []).map((defect) => defect.workshop_task_id))
 
+  // Compact below 54rem so that the name keeps 15rem. The sum of the fixed widths sets the switch point in LineGroupTable.
   const columns: LineGroupColumn<WorkshopTask>[] = [
     {
       id: 'task',
@@ -270,14 +271,14 @@ function RepairTasksCard({
     {
       id: 'who',
       header: t('taskList.columns.who'),
-      className: 'w-40',
+      className: 'w-32 @min-[54rem]/lines:w-40',
       cell: (task) => <TaskMechanicControl order={order} task={task} />,
     },
     {
       id: 'hours',
       header: t('taskList.columns.hoursShort'),
       align: 'end',
-      className: 'w-26',
+      className: 'w-25 @min-[54rem]/lines:w-26',
       cell: (task) => <TaskHoursCell task={task} totals={totalsOf(task)} />,
     },
     {
@@ -401,10 +402,10 @@ function TaskTitleCell({
         />
         <span className='min-w-0 break-words text-sm font-medium'>
           {task.title}{' '}
-          {expanded ? null : <OpenScansMark taskId={task.id} />}
+          {expanded ? null : <OpenScansMark taskId={task.id} />}{' '}
+          {unsafe ? <Badge variant='destructive' className='whitespace-nowrap align-middle'>{t('taskList.safetyDefect')}</Badge> : null}{' '}
+          <TaskNoteMark notes={task.mechanicNotes} />
         </span>
-        {unsafe ? <Badge variant='destructive' className='ml-1 shrink-0'>{t('taskList.safetyDefect')}</Badge> : null}
-        <TaskNoteMark notes={task.mechanicNotes} />
       </button>
       {expanded && !readOnly ? (
         <Button
@@ -429,7 +430,7 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   const { t } = useTranslation('workshop')
   if (!notes?.trim()) return null
   return (
-    <Badge variant='outline' className='ml-1 shrink-0 px-1.5' title={t('taskList.hasMechanicNote')}>
+    <Badge variant='outline' className='px-1.5 align-middle' title={t('taskList.hasMechanicNote')}>
       <StickyNote className='h-3 w-3' aria-hidden='true' />
       <span className='sr-only'>{t('taskList.hasMechanicNote')}</span>
     </Badge>
@@ -816,7 +817,7 @@ function TaskRowDetails({
 }: TaskRowDetailsProps) {
   const rowActions = { task, isLocked, onOpenFitmentSearch, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }
   return (
-    <div className='space-y-2.5 border-t border-l-2 border-l-primary/40 bg-muted/60 p-3 @min-[44rem]/lines:pl-6' data-testid={`task-details-${task.id}`}>
+    <div className='space-y-2.5 border-t border-l-2 border-l-primary/40 bg-muted/60 p-3 @min-[51.75rem]/lines:pl-6' data-testid={`task-details-${task.id}`}>
       {task.has_pickerl_checklist ? (
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}

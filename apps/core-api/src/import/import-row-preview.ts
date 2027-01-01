@@ -1,9 +1,15 @@
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  customerPhones,
+  REVEAL_CUSTOMER_PHONES,
+  toPhoneColumns,
+} from '../customer/customer-phones.js';
+import {
   buildCustomerUpdateData,
   type CustomerSnapshotFields,
 } from './customer-import.apply.js';
+import { importedPhoneChanges } from './customer-import.phones.js';
 import { mergeCustomFieldValuesForUpdate } from './import-custom-fields.util.js';
 import { isSameImportUnit } from './import-german-values.js';
 import { relationChanges } from './import-row-preview-relations.js';
@@ -236,18 +242,19 @@ function fieldSource(
 }
 
 const planCustomer: Planner = (stored, normalized, options) => {
+  const customer = stored as unknown as CustomerSnapshotFields;
   const writes: Record<string, unknown> = {
-    ...buildCustomerUpdateData(
-      stored as unknown as CustomerSnapshotFields,
-      normalized,
-      options,
-    ),
+    ...buildCustomerUpdateData(customer, normalized, options),
   };
-  // Derived columns, not values of the file.
-  delete writes.phone_digits;
+  // A derived column, not a value of the file.
   delete writes.contact_email_ok;
+  // The phone columns are listed per column of the file instead.
+  for (const column of Object.keys(toPhoneColumns([]))) {
+    delete writes[column];
+  }
   return [
     ...diff(stored, writes),
+    ...importedPhoneChanges(customerPhones(customer), normalized, options),
     ...customFieldChanges(stored, normalized, options),
   ];
 };
@@ -418,7 +425,8 @@ const planPackage: Planner = (stored, normalized, options) => {
 
 const CHANGE_SOURCES: Partial<Record<ImportEntityType, ChangeSource>> = {
   [ImportEntityType.CUSTOMER]: {
-    load: (prisma, where) => prisma.customer.findMany({ where }),
+    load: (prisma, where) =>
+      prisma.customer.findMany({ where, omit: REVEAL_CUSTOMER_PHONES }),
     plan: planCustomer,
   },
   [ImportEntityType.VEHICLE]: {
@@ -467,12 +475,41 @@ const CHANGE_SOURCES: Partial<Record<ImportEntityType, ChangeSource>> = {
   },
 };
 
-/** Supplier price list and opening stock rows already carry the old values. */
+/** Supplier price list, opening stock, stock limit and part history rows already carry the old values. */
 function changesFromRow(
   entityType: ImportEntityType,
   normalized: Record<string, unknown>,
 ): ImportRowChange[] | null {
   if (entityType === ImportEntityType.STOCK_OPENING_BALANCE) {
+    return diff(
+      { quantity: normalized.existing_quantity },
+      { quantity: normalized.quantity },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_SETTING) {
+    return diff(
+      {
+        min_stock: normalized.existing_min_stock,
+        refill_to: normalized.existing_refill_to,
+      },
+      { min_stock: normalized.min_stock, refill_to: normalized.refill_to },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_HISTORY) {
+    return diff(
+      {
+        last_issue_date: normalized.existing_last_issue_date,
+        last_receipt_date: normalized.existing_last_receipt_date,
+        first_receipt_date: normalized.existing_first_receipt_date,
+      },
+      {
+        last_issue_date: normalized.last_issue_date,
+        last_receipt_date: normalized.last_receipt_date,
+        first_receipt_date: normalized.first_receipt_date,
+      },
+    );
+  }
+  if (entityType === ImportEntityType.PART_SITE_MONTHLY_QUANTITY) {
     return diff(
       { quantity: normalized.existing_quantity },
       { quantity: normalized.quantity },

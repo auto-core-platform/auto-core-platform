@@ -165,6 +165,7 @@ function prismaFixture(): PrismaService {
     vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
     vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
     vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
     payment: { findMany: jest.fn().mockResolvedValue([]) },
     purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },

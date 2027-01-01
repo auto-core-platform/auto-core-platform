@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { REVEAL_CUSTOMER_PHONES } from '../src/customer/customer-phones.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { SignatureRequestService } from '../src/signature/signature-request.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
@@ -20,6 +21,8 @@ jest.setTimeout(60000);
 const SUFFIX = Date.now().toString(36);
 const LAST_NAME = `Residue${SUFFIX}`;
 const EMAIL = `residue-${SUFFIX}@example.com`;
+const MOBILE = '0664 4905111';
+const WORK = '0316 4905222';
 
 describe('Customer erasure leaves no personal data in open processes (AUT-2818, e2e)', () => {
   let app: INestApplication;
@@ -101,9 +104,37 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
         first_name: 'Erika',
         last_name: LAST_NAME,
         email: EMAIL,
+        phone: MOBILE,
+        phone_kind: 'MOBILE',
+        further_phones: [{ phone: WORK, kind: 'WORK', note: LAST_NAME }],
+        further_phone_digits: ' 03164905222 ',
       },
     });
     customerId = customer.id;
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2019,
+        customer_id: customerId,
+      },
+    });
+    await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-${SUFFIX}`,
+        customer_id: customerId,
+        vehicle_id: vehicle.id,
+        // Cancelled: an open order would block the erasure.
+        status: 'CANCELLED',
+        odometer: 1000,
+        fuel_level: 50,
+        callback_phone: WORK,
+        intake_snapshot: { order: { callback_phone: WORK } },
+      },
+    });
     const otherCustomer = await prisma.customer.create({
       data: {
         tenant_id: tenantId,
@@ -276,9 +307,28 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
     customers: async () => {
       const row = await prisma.customer.findFirstOrThrow({
         where: { id: customerId, tenant_id: tenantId },
+        omit: REVEAL_CUSTOMER_PHONES,
       });
       expect(JSON.stringify(row)).not.toContain(LAST_NAME);
       expect(JSON.stringify(row)).not.toContain(EMAIL);
+      expect(row).toMatchObject({
+        phone: null,
+        phone_digits: null,
+        phone_kind: null,
+        further_phones: [],
+        further_phone_digits: null,
+      });
+    },
+    workshop_orders: async () => {
+      const rows = await prisma.workshopOrder.findMany({
+        where: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          customer_id: customerId,
+        },
+        select: { callback_phone: true, intake_snapshot: true },
+      });
+      expect(rows).toEqual([{ callback_phone: null, intake_snapshot: null }]);
     },
     customer_collection_contacts: async () => {
       const count = await prisma.customerCollectionContact.count({
@@ -317,6 +367,7 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
   };
 
   it('erases the customer and cleans every personal-data table', async () => {
+    const startedAt = new Date();
     await request(app.getHttpServer())
       .post(`/api/customers/${customerId}/erase`)
       .set('Authorization', token)
@@ -329,6 +380,13 @@ describe('Customer erasure leaves no personal data in open processes (AUT-2818, 
         );
       });
     }
+    // The erasure itself must not copy a number into the append-only log (AUT-4905).
+    const log = await prisma.auditLog.findMany({
+      where: { tenant_id: tenantId, occurred_at: { gte: startedAt } },
+    });
+    expect(log.map((row) => row.source)).toContain('GDPR_ERASURE');
+    expect(JSON.stringify(log)).not.toContain(MOBILE);
+    expect(JSON.stringify(log)).not.toContain(WORK);
   });
 
   it('leaves other customers and other tenants untouched', async () => {

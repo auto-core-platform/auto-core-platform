@@ -1,5 +1,9 @@
 import request from 'supertest';
 import {
+  customerPhones,
+  REVEAL_CUSTOMER_PHONES,
+} from '../src/customer/customer-phones.js';
+import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
@@ -10,6 +14,9 @@ const HEADERS = [
   'type',
   'first_name',
   'last_name',
+  'phone',
+  'phone_mobile',
+  'phone_work',
   'salutation',
   'title',
   'title_suffix',
@@ -96,6 +103,14 @@ describe('Customer import salutation, block and payment terms (AUT-4313, e2e)', 
     };
   }
 
+  async function storedPhones() {
+    const customer = await suite.prisma.customer.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId },
+      omit: REVEAL_CUSTOMER_PHONES,
+    });
+    return customerPhones(customer);
+  }
+
   async function importRows(
     rows: Record<string, string>[],
     options: Record<string, boolean> = {},
@@ -159,6 +174,26 @@ describe('Customer import salutation, block and payment terms (AUT-4313, e2e)', 
 
     await undo(update.id);
     expect(await stored()).toMatchObject(NO_TERMS);
+  });
+
+  it('imports numbers per kind once, skips a repeat and undo restores the list (AUT-4905)', async () => {
+    const mobile = { phone: '0664 1234567', kind: 'MOBILE', note: null };
+    const work = { phone: '0316 555123', kind: 'WORK', note: null };
+    await importRows([
+      row({ phone: mobile.phone, phone_mobile: '0664/1234567' }),
+    ]);
+    expect(await storedPhones()).toEqual([mobile]);
+
+    const both = [row({ phone: mobile.phone, phone_work: work.phone })];
+    const update = await importRows(both, { update_existing: true });
+    expect(await storedPhones()).toEqual([mobile, work]);
+
+    const repeat = await importRows(both, { update_existing: true });
+    expect(repeat.totals).toMatchObject({ update: 0, skip: 1 });
+    expect(await storedPhones()).toEqual([mobile, work]);
+
+    await undo(update.id);
+    expect(await storedPhones()).toEqual([mobile]);
   });
 
   it('removes a created customer on undo', async () => {

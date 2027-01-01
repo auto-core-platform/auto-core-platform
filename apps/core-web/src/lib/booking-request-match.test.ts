@@ -30,6 +30,12 @@ describe('matchesBookingRequest', () => {
     expect(matchesBookingRequest(base, { phone: '+43 (664) 123 45 67' })).toBe(true)
   })
 
+  it('matches any number of the customer (AUT-4905)', () => {
+    expect(matchesBookingRequest(base, { phones: ['0316 555123', '+43 664 1234567'] })).toBe(true)
+    expect(matchesBookingRequest(base, { phones: ['0316 555123'] })).toBe(false)
+    expect(matchesBookingRequest({ ...base, phone: null }, { phones: ['0316 555123'] })).toBe(false)
+  })
+
   it('does not match other records, empty or too short values', () => {
     expect(matchesBookingRequest(base, { email: 'other@alpin.at', plate: 'W 1 A', phone: '12345' })).toBe(false)
     expect(matchesBookingRequest(base, { email: null, plate: '', phone: null })).toBe(false)

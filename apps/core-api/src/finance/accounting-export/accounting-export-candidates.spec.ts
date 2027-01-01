@@ -251,6 +251,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -377,6 +378,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1132,6 +1134,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1185,6 +1188,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1210,14 +1214,108 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       expect(findMany.mock.calls[0][0]).toMatchObject({
         where: {
           tenant_id: 'tenant-1',
-          createdAt: {
-            gte: new Date('2026-11-30T23:00:00.000Z'),
-            lt: new Date('2026-12-31T23:00:00.000Z'),
-          },
+          OR: [
+            {
+              posting_date: {
+                gte: new Date('2026-12-01T00:00:00.000Z'),
+                lt: new Date('2027-01-01T00:00:00.000Z'),
+              },
+            },
+            {
+              posting_date: null,
+              createdAt: {
+                gte: new Date('2026-11-30T23:00:00.000Z'),
+                lt: new Date('2026-12-31T23:00:00.000Z'),
+              },
+            },
+          ],
         },
       });
     },
   );
+
+  it('AUT-4893: books a stocktake difference on its posting date and names the count date', async () => {
+    const none = { findMany: jest.fn().mockResolvedValue([]) };
+    const posted = {
+      posting_date: new Date('2026-12-31T00:00:00.000Z'),
+      reference_id: 'IV-2026-0001',
+    };
+    const rows = [
+      makeAdjustmentTx({
+        ...posted,
+        id: 'dated',
+        createdAt: new Date('2027-01-05T10:00:00.000Z'),
+      }),
+      makeAdjustmentTx({
+        posting_date: null,
+        reference_id: 'IV-2026-0001',
+        id: 'reversal',
+        reversal_of_transaction_id: 'dated',
+        reversal_of: posted,
+        createdAt: new Date('2027-01-07T10:00:00.000Z'),
+      }),
+      makeAdjustmentTx({
+        posting_date: null,
+        reference_id: 'IV-2026-0001',
+        id: 'from-before',
+        createdAt: new Date('2027-01-06T10:00:00.000Z'),
+      }),
+    ];
+    const models: Record<string, unknown> = {
+      inventoryTransaction: { findMany: jest.fn().mockResolvedValue(rows) },
+      inventoryCount: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            count_number: 'IV-2026-0001',
+            effective_date: new Date('2026-12-31T00:00:00.000Z'),
+          },
+        ]),
+      },
+    };
+    const prismaMock = new Proxy(models, {
+      get: (all, name: string) => all[name] ?? none,
+    }) as unknown as PrismaService;
+
+    const candidates = await loadAccountingExportCandidates(
+      prismaMock,
+      'tenant-1',
+      'le-1',
+      new Date('2026-12-01T00:00:00.000Z'),
+      new Date('2026-12-31T00:00:00.000Z'),
+      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        stockAdjustmentAccount: '5800',
+        stockAdjustmentStockAccount: '3300',
+      }),
+    );
+
+    expect(
+      candidates.map(({ id, date, rows: [row] }) => [
+        id,
+        date,
+        row.documentDate,
+        row.bookingText,
+      ]),
+    ).toEqual([
+      [
+        'dated',
+        '2026-12-31',
+        '2026-12-31',
+        'Bestand BRK-001 Inventur per 31.12.2026',
+      ],
+      [
+        'from-before',
+        '2027-01-06',
+        '2027-01-06',
+        'Bestand BRK-001 Inventurdifferenz',
+      ],
+      [
+        'reversal',
+        '2027-01-07',
+        '2027-01-07',
+        'Bestand BRK-001 Inventur per 31.12.2026 (Storno)',
+      ],
+    ]);
+  });
 
   it('AUT-2895: the site scope reads adjustments over the same Vienna days, within the tenant', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -1232,6 +1330,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1250,10 +1349,21 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: {
         tenant_id: 'tenant-1',
-        createdAt: {
-          gte: new Date('2026-06-30T22:00:00.000Z'),
-          lt: new Date('2026-07-31T22:00:00.000Z'),
-        },
+        OR: [
+          {
+            posting_date: {
+              gte: new Date('2026-07-01T00:00:00.000Z'),
+              lt: new Date('2026-08-01T00:00:00.000Z'),
+            },
+          },
+          {
+            posting_date: null,
+            createdAt: {
+              gte: new Date('2026-06-30T22:00:00.000Z'),
+              lt: new Date('2026-07-31T22:00:00.000Z'),
+            },
+          },
+        ],
       },
     });
   });
@@ -1281,6 +1391,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1342,15 +1453,15 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
   });
 
   it.each([
-    ['ACP-RZL-AT-EUR-1', 'ZT;104b'],
-    ['ACP-RZL-AT-EUR-1', '-105b'],
-    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106'],
-    ['ACP-DATEV-DE-EUR-1', 'ZT;104b'],
-    ['ACP-DATEV-DE-EUR-1', '-105b'],
-    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106'],
+    ['ACP-RZL-AT-EUR-1', 'ZT;104b', 'ZT-104b'],
+    ['ACP-RZL-AT-EUR-1', '-105b', '105b'],
+    ['ACP-RZL-AT-EUR-1', 'ZT\u2192106', 'ZT-106'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT;104b', 'ZT-104b'],
+    ['ACP-DATEV-DE-EUR-1', '-105b', '105b'],
+    ['ACP-DATEV-DE-EUR-1', 'ZT\u2192106', 'ZT-106'],
   ])(
-    'AUT-2880: blocks an incoming bill whose number is not writable for %s: %s',
-    async (profile, vendorInvoiceNumber) => {
+    'AUT-4884: rewrites the number of an incoming bill the file of %s cannot carry: %s',
+    async (profile, vendorInvoiceNumber, numberInFile) => {
       const prismaMock = {
         invoiceDownPayment: { findMany: jest.fn().mockResolvedValue([]) },
         invoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1364,6 +1475,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
@@ -1416,14 +1528,14 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       );
 
       expect(candidates).toHaveLength(1);
-      expect(candidates[0].rows).toEqual([]);
-      expect(candidates[0].blockers).toEqual([
-        expect.objectContaining({
-          code: 'PURCHASE_NUMBER_UNWRITABLE',
-          documentKind: 'PURCHASE_INVOICE',
-          documentNumber: vendorInvoiceNumber,
-        }),
-      ]);
+      expect(candidates[0]).toMatchObject({
+        number: vendorInvoiceNumber,
+        numberInFile,
+        blockers: [],
+        rows: [
+          { documentNumber: numberInFile, bookingText: `ER ${numberInFile}` },
+        ],
+      });
     },
   );
 
@@ -1451,6 +1563,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },

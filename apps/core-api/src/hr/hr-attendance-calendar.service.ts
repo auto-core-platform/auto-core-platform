@@ -16,6 +16,10 @@ import type {
 } from './dto/hr-attendance.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
 import {
+  HrSiteScopeService,
+  type EmployeeIdFilter,
+} from './hr-site-scope.service.js';
+import {
   HrWorkdayService,
   enumerateIsoDates,
   type SiteCalendarData,
@@ -56,6 +60,7 @@ export class HrAttendanceCalendarService {
     private readonly identity: HrIdentityService,
     private readonly tenantContext: TenantContextService,
     private readonly workdays: HrWorkdayService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   /**
@@ -65,6 +70,7 @@ export class HrAttendanceCalendarService {
   async getHomeSites(day: string): Promise<AttendanceHomeSitesDto> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
+    const visible = await this.siteScope.employeeFilter();
     const [sites, employees] = await Promise.all([
       this.prisma.site.findMany({
         where: { tenant_id: tenantId, is_active: true },
@@ -72,7 +78,7 @@ export class HrAttendanceCalendarService {
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       }),
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, id: visible },
         select: {
           id: true,
           workSchedules: {
@@ -117,15 +123,16 @@ export class HrAttendanceCalendarService {
       throw new BadRequestException('Date range cannot exceed 31 days');
     }
 
+    const visible = await this.siteScope.employeeFilter(query.employeeId);
     const [employees, leaves, fallback] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
           tenant_id: tenantId,
-          ...(query.employeeId ? { id: query.employeeId } : {}),
+          id: visible,
         },
         select: { id: true, is_active: true, hired_on: true },
       }),
-      this.loadAbsences(tenantId, query),
+      this.loadAbsences(tenantId, query, visible),
       this.workdays.loadTenantCalendar(tenantId),
     ]);
     const schedules = await this.workdays.loadSchedulesByEmployee(
@@ -153,11 +160,12 @@ export class HrAttendanceCalendarService {
   private loadAbsences(
     tenantId: string,
     query: QueryHrAttendanceDto,
+    employees: EmployeeIdFilter,
   ): Promise<AbsenceRow[]> {
     return this.prisma.leaveRequest.findMany({
       where: {
         tenant_id: tenantId,
-        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+        employee_id: employees,
         status: LeaveRequestStatus.BOOKED,
         start_on: { lte: new Date(`${query.to}T00:00:00Z`) },
         end_on: { gte: new Date(`${query.from}T00:00:00Z`) },

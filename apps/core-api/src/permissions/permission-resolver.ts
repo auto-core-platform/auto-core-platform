@@ -62,6 +62,11 @@ for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('stock.cost.read');
 }
 
+// Booking into a month in closing (AUT-4900). It lifts no lock date and gives no right to a document.
+for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
+  PERMISSIONS_BY_ROLE[role].add('finance.closing.post');
+}
+
 // Tenant-wide invoice view (AUT-2547); every other role reads only the invoices of its sites.
 for (const role of ['OWNER', 'ADMIN', 'ACCOUNTING'] as const) {
   PERMISSIONS_BY_ROLE[role].add('invoice.read.all_sites');

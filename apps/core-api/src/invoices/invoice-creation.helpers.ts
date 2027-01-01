@@ -23,6 +23,7 @@ import {
   type ReservationSliceState,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
+import { DISCOUNT_SOURCE_INCLUDE } from './invoice-discount-takeover.js';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import {
   lineRevenueGroup,
@@ -354,7 +355,7 @@ export function buildDraftInvoiceLineItem(
   };
 }
 
-type TotalledDraftLine = {
+export type TotalledDraftLine = {
   id?: string;
   quantity: Prisma.Decimal | number | string;
   unit_price?: Prisma.Decimal | number | string;
@@ -450,6 +451,10 @@ export async function findWorkshopOrderForDraftInvoice(
           claim_group: true,
           billing_round: true,
           fully_credited_at: true,
+          global_discount_type: true,
+          global_discount_value: true,
+          global_discount_target_gross: true,
+          notes: true,
           items: { select: { workshop_task_line_item_id: true } },
         },
       },
@@ -734,6 +739,15 @@ function handleInvoiceCreationError(error: unknown): never {
   throw error;
 }
 
+/** AUT-4829: what a new draft copies from the credited invoice of its lines. */
+export interface TakenOverColumns {
+  global_discount_type?: DiscountType | null;
+  global_discount_value?: Prisma.Decimal | null;
+  global_discount_target_gross?: Prisma.Decimal | null;
+  discount_source_invoice_id?: string;
+  notes?: string;
+}
+
 export interface PersistDraftInvoiceParams {
   order: {
     id: string;
@@ -746,7 +760,9 @@ export interface PersistDraftInvoiceParams {
     tasks?: Parameters<typeof claimsOfInvoiceLines>[1]['order']['tasks'];
   };
   itemsData: Prisma.InvoiceItemUncheckedCreateWithoutInvoiceInput[];
+  /** With the discount of `takenOver` already deducted. */
   totals: InvoiceTotals;
+  takenOver?: TakenOverColumns;
   tenantId: string;
   orderSiteId: string;
   /** AUT-640: split invoicing. Omitted = today's single customer invoice. */
@@ -825,6 +841,7 @@ export async function persistDraftInvoice(
         total_net: totals.totalNet,
         total_tax: totals.totalTax,
         total_gross: totals.totalGross,
+        ...params.takenOver,
         items: {
           create: items,
         },
@@ -834,6 +851,7 @@ export async function persistDraftInvoice(
         customer: true,
         vehicle: true,
         workshop_order: true,
+        ...DISCOUNT_SOURCE_INCLUDE,
       },
     });
 

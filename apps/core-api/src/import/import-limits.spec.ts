@@ -17,4 +17,19 @@ describe('import limits', () => {
       }),
     ).toBe(false);
   });
+
+  it('counts rows only for a type with a row limit (AUT-4904)', () => {
+    const small = { fileBytes: 1 };
+    expect(isBackgroundImportCandidate({ ...small, rowCount: 100_000 })).toBe(
+      false,
+    );
+    const limited = { ...small, syncMaxRows: 20_000 };
+    expect(isBackgroundImportCandidate({ ...limited, rowCount: 20_001 })).toBe(
+      true,
+    );
+    expect(isBackgroundImportCandidate({ ...limited, rowCount: 20_000 })).toBe(
+      false,
+    );
+    expect(isBackgroundImportCandidate(limited)).toBe(false);
+  });
 });

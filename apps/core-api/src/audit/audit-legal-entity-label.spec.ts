@@ -46,11 +46,13 @@ describe('withLegalEntityLabels (AUT-3498)', () => {
         row({ after: { legal_entity_id: 'second' } }),
         row({ after: { legal_entity_name: 'Alter Name GmbH' } }),
         row({}),
+        row({ changed_fields: ['closing_date'] }),
       ]),
     ).resolves.toEqual([
       'Zweite GmbH',
       'Zweite GmbH',
       'Alter Name GmbH',
+      'Erste GmbH',
       'Erste GmbH',
     ]);
   });

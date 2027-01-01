@@ -17,7 +17,7 @@ export type InventoryProtocolDocument = {
 type ColumnKey =
   | 'location' | 'sku' | 'item' | 'unit' | 'expected' | 'counted' | 'difference' | 'unitValue'
   | 'stockValue' | 'differenceValue' | 'source' | 'countKind' | 'recount' | 'counter' | 'countedAt'
-type HeadKey = 'number' | 'description' | 'company' | 'site' | 'scope' | 'effectiveDate' | 'status' | 'opened' | 'completed' | 'posted' | 'counters' | 'valuation'
+type HeadKey = 'number' | 'description' | 'company' | 'site' | 'scope' | 'effectiveDate' | 'status' | 'opened' | 'completed' | 'posted' | 'postingDate' | 'counters' | 'valuation'
 type SummaryKey = 'stockValue' | 'surplus' | 'shortage' | 'balance' | 'unvalued' | 'uncounted' | 'assumedZero' | 'recountMissing' | 'notBooked'
 
 type Column = {
@@ -84,6 +84,7 @@ function headRows(protocol: InventoryCountProtocol, t: T): [string, string][] {
     [label('opened'), stepText(protocol.openedAt, protocol.openedByName)],
     [label('completed'), stepText(protocol.completedAt, protocol.completedByName)],
     [label('posted'), stepText(protocol.postedAt, protocol.postedByName)],
+    ...(protocol.postingDate ? [[label('postingDate'), formatIsoDateOnly(protocol.postingDate)] satisfies [string, string]] : []),
     [label('counters'), protocol.counterNames.join(', ')],
     [label('valuation'), protocol.valuesVisible ? t(`inventoryCounts.export.valuation.${protocol.valuation}`) : t('inventoryCounts.export.valuation.HIDDEN')],
   ]

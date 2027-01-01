@@ -9,6 +9,7 @@ import type { WorkshopOrder } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { CallbackPhonePicks } from '@/components/workshop/CallbackPhonePicks'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   INTAKE_VALUE_LABEL_KEY,
@@ -24,6 +25,7 @@ import {
 } from '@/features/workshop/intake-values'
 import { formatOdometerKm } from '@/lib/format'
 import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
+import { withFurtherPhones } from '@/lib/phone-digits'
 import { FACT_EDIT_BUTTON } from './order-fact-layout'
 
 const INPUT_PROPS: Record<IntakeValueField, React.ComponentProps<'input'>> = {
@@ -81,6 +83,12 @@ function IntakeValueEditor({ order, field, onDone }: { order: WorkshopOrder; fie
   const asking = lower.isAsking(value)
   const id = `order-intake-${field}`
 
+  const change = (next: string) => {
+    setText(next)
+    setInvalid(false)
+    lower.reset()
+  }
+
   const save = async (next: IntakeValue) => {
     try {
       await updateOrder.mutateAsync({
@@ -131,16 +139,18 @@ function IntakeValueEditor({ order, field, onDone }: { order: WorkshopOrder; fie
           value={text}
           aria-invalid={invalid}
           aria-describedby={invalid ? `${id}-error` : undefined}
-          onChange={(event) => {
-            setText(event.target.value)
-            setInvalid(false)
-            lower.reset()
-          }}
+          onChange={(event) => change(event.target.value)}
         />
         {invalid ? (
           <span id={`${id}-error`} className="text-xs text-destructive">
             {t('orderHeader.intakeValues.invalid')}
           </span>
+        ) : null}
+        {field === 'callbackPhone' ? (
+          <CallbackPhonePicks
+            phones={withFurtherPhones(order.customer?.phone, order.customer?.further_phones)}
+            onPick={change}
+          />
         ) : null}
         {asking ? (
           <p role="alert" className="text-xs text-destructive">

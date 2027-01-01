@@ -178,7 +178,11 @@ describe('Stock value at a Stichtag (e2e)', () => {
       .expect(204);
 
   /** Stocktake dated `effectiveDate`, counted and posted now. */
-  async function postCount(counted: number, effectiveDate: string) {
+  async function postCount(
+    counted: number,
+    effectiveDate: string,
+    postingDay?: string,
+  ) {
     const post = (path: string, body?: object) =>
       http()
         .post(`/api/inventory-counts${path}`)
@@ -194,7 +198,7 @@ describe('Stock value at a Stichtag (e2e)', () => {
       quantity: counted,
     }).expect(201);
     await post(`/${id}/complete`).expect(200);
-    await post(`/${id}/post`).expect(200);
+    await post(`/${id}/post`, { postingDay }).expect(200);
   }
 
   beforeAll(async () => {
@@ -311,6 +315,25 @@ describe('Stock value at a Stichtag (e2e)', () => {
         orderBy: { seq: 'asc' },
       }),
     ).toEqual(before);
+  });
+
+  it('WHEN a count is booked on its count date THEN the stock of that day holds the difference once, with its booked value (AUT-4893)', async () => {
+    await bookedThreeDaysAgo(10, 4);
+    // Raises the average to 5.00 before the count is posted.
+    await receiveNow(10, 6);
+    const yesterday = addCalendarDays(today, -1);
+    await postCount(18, yesterday, 'COUNT_DATE');
+
+    const past = await report({ date: yesterday });
+
+    expect(past.totalValue).toBe('30.00');
+    expect(past.rows[0]).toMatchObject({ quantity: '8', value: '30.00' });
+    expect(past.lateCountDifferences).toBeNull();
+    expect(past.totalValueWithLate).toBe('30.00');
+    expect(
+      (await report({ date: addCalendarDays(today, -2) })).totalValue,
+    ).toBe('40.00');
+    expect((await report({ date: today })).totalValue).toBe('90.00');
   });
 
   it('WHEN one site is chosen THEN only that site’s quantity is valued at the entity’s average', async () => {

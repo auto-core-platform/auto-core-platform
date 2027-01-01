@@ -588,6 +588,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/stock-levels/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set or remove minimum stock and refill quantity of many parts */
+        post: operations["CatalogItemStockLevelBulkController_bulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit-logs": {
         parameters: {
             query?: never;
@@ -1399,6 +1416,40 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/cost-type-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost type a credit note takes over from its bill (AUT-4885) */
+        get: operations["VendorCreditNoteController_costTypeProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendor-credit-notes/{id}/cost-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change the cost type of a credit note that is not exported yet */
+        patch: operations["VendorCreditNoteController_setCostType"];
         trace?: never;
     };
     "/api/vendor-credit-notes/{id}/document": {
@@ -4077,6 +4128,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["FinanceController_updateRevenueGroup"];
+        trace?: never;
+    };
+    "/api/finance/settings/closing-date": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["FiscalClosingController_setClosingDate"];
         trace?: never;
     };
     "/api/finance/period-unlock": {
@@ -19479,6 +19546,8 @@ export interface components {
             balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
+            /** @description Accounting day (YYYY-MM-DD) of a stocktake difference; null = the day of createdAt. */
+            posting_date?: string | null;
             /** Format: date-time */
             createdAt: string;
             item: components["schemas"]["InventoryTransactionItemDto"];
@@ -19612,6 +19681,42 @@ export interface components {
             stock_value: string | null;
             last_purchase: components["schemas"]["InventoryLastPurchaseDto"] | null;
         };
+        InventoryMovementDateDto: {
+            /**
+             * @description Day (YYYY-MM-DD) of the movement booked in ACP
+             * @example 2026-11-20
+             */
+            acp: string | null;
+            /**
+             * @description Day (YYYY-MM-DD) taken over from before ACP
+             * @example 2021-03-14
+             */
+            before_acp: string | null;
+        };
+        InventoryMovementMonthDto: {
+            /**
+             * @description Month (YYYY-MM)
+             * @example 2026-11
+             */
+            month: string;
+            /**
+             * @description Quantity sold or used in ACP, net of returns before billing
+             * @example 4.000
+             */
+            acp: string;
+            /**
+             * @description Quantity taken over from before ACP, net of returns; may be negative
+             * @example 12.000
+             */
+            before_acp: string | null;
+        };
+        InventoryMovementSummaryDto: {
+            last_issue: components["schemas"]["InventoryMovementDateDto"];
+            last_receipt: components["schemas"]["InventoryMovementDateDto"];
+            first_receipt: components["schemas"]["InventoryMovementDateDto"];
+            /** @description Newest first; only months with a value on either side */
+            months: components["schemas"]["InventoryMovementMonthDto"][];
+        };
         InventoryItemDetailResponseDto: {
             id: string;
             /** @description Deactivated part */
@@ -19669,6 +19774,8 @@ export interface components {
             unit_locked: boolean;
             /** @description Purchase figures of the active legal entity; only with vehicle_stock.cost.read */
             cost_summary?: components["schemas"]["InventoryCostSummaryDto"];
+            /** @description Issues and receipts at the active site beside the figures from before ACP; only when such figures were taken over */
+            movement_summary?: components["schemas"]["InventoryMovementSummaryDto"];
         };
         ReceiveInventoryStockDto: {
             /** Format: uuid */
@@ -19817,6 +19924,40 @@ export interface components {
             /** @description Purchase orders not fully received */
             openOrders: number;
             openOrderQuantity: number;
+        };
+        BulkStockLevelDto: {
+            /**
+             * Format: uuid
+             * @description Site the values are changed for; other sites stay as they are
+             */
+            siteId: string;
+            itemIds: string[];
+            /** @description Minimum stock at the site. Omitted keeps the value of each part, null removes both values. */
+            min_stock?: number | null;
+            /** @description Quantity to refill up to, not below the minimum. Omitted keeps the value of each part, null clears it. */
+            refill_to?: number | null;
+            /** @description Only count what would change, write nothing */
+            dryRun?: boolean;
+        };
+        BulkStockLevelFailureDto: {
+            /** Format: uuid */
+            itemId: string;
+            /** @description null when the part is unknown */
+            sku: string | null;
+            /** @description CATALOG_ITEM_NOT_FOUND, INVENTORY_STOCK_LEVEL_INVALID, STOCK_QUANTITY_NOT_WHOLE or CATALOG_ITEM_INACTIVE */
+            code: string;
+        };
+        BulkStockLevelResponseDto: {
+            /** @description False for a dry run */
+            applied: boolean;
+            /** @description Parts that had no values at the site */
+            created: number;
+            changed: number;
+            /** @description Parts that lose both values */
+            removed: number;
+            unchanged: number;
+            /** @description Parts that were left as they are; the others are changed */
+            failed: components["schemas"]["BulkStockLevelFailureDto"][];
         };
         AuditLogResponseDto: {
             /** @description Audit log unique identifier */
@@ -21009,6 +21150,8 @@ export interface components {
             tax_rate: string;
             /** @enum {string} */
             tax_code: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+            /** @description AUT-4885 cost type the next export books it with; null = default account */
+            cost_type: components["schemas"]["PurchaseCostType"] | null;
             purchase_invoice_id: string | null;
             purchase_invoice_number: string | null;
             document_filename: string;
@@ -21037,6 +21180,16 @@ export interface components {
         ExpectedSupplierCreditListDto: {
             data: components["schemas"]["ExpectedSupplierCreditDto"][];
         };
+        VendorCreditCostTypeProposalDto: {
+            /** @description Cost type with the largest amount; null = default account */
+            cost_type: components["schemas"]["PurchaseCostType"] | null;
+            /** @description The bill has more than one cost type at this VAT rate. */
+            several: boolean;
+        };
+        SetVendorCreditCostTypeDto: {
+            /** @description null = default expense account */
+            costType: components["schemas"]["PurchaseCostType"] | null;
+        };
         CreateVendorCreditNoteDto: {
             vendorId: string;
             /** @description Bill the credit note belongs to. */
@@ -21060,6 +21213,8 @@ export interface components {
              * @enum {number}
              */
             exportTaxRate?: 19 | 7;
+            /** @description AUT-4885 cost type that decides the expense account. Empty = default account. Omit to take it from the bill. */
+            costType?: components["schemas"]["PurchaseCostType"] | null;
         };
         OffsetVendorCreditNoteDto: {
             purchaseInvoiceId: string;
@@ -22650,6 +22805,13 @@ export interface components {
             external_id: string;
         };
         /** @enum {string} */
+        CustomerPhoneKind: "MOBILE" | "HOME" | "WORK" | "OTHER";
+        CustomerPhoneNumberDto: {
+            phone: string;
+            kind: components["schemas"]["CustomerPhoneKind"] | null;
+            note: string | null;
+        };
+        /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         /** @enum {string} */
         CustomerPaymentMode: "IMMEDIATE" | "ON_ACCOUNT";
@@ -22677,6 +22839,8 @@ export interface components {
             is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
@@ -23078,6 +23242,18 @@ export interface components {
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
         /** @enum {string} */
         InvoiceTaxCase: "DOMESTIC" | "IC_SUPPLY" | "REVERSE_CHARGE" | "EXPORT" | "THIRD_COUNTRY_SERVICE";
+        InvoiceDiscountTakeoverDto: {
+            /** @description Number of the credited invoice. */
+            invoice_number: string;
+            type: components["schemas"]["DiscountType"];
+            /**
+             * @description Percent, or EUR net for an amount.
+             * @example 10.00
+             */
+            value: string;
+            /** @description False: it did not fit, the draft has no discount. */
+            taken_over: boolean;
+        };
         InvoiceItemResponseDto: {
             id: string;
             catalog_item_id?: string | null;
@@ -23238,6 +23414,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -23490,6 +23668,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -23708,6 +23888,8 @@ export interface components {
             tax_case?: components["schemas"]["InvoiceTaxCase"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
+            /** @description AUT-4829: discount taken over from the credited invoice. Drafts only, gone once the discount is changed. */
+            discount_takeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
             notes?: string | null;
             internal_notes?: string | null;
             pdf_generated_at?: string | null;
@@ -24169,6 +24351,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description All phone numbers, the preferred one (`phone`) first. */
+            phone_numbers: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
@@ -24217,6 +24401,11 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        CustomerPhoneNumberInputDto: {
+            phone: string;
+            kind?: components["schemas"]["CustomerPhoneKind"] | null;
+            note?: string | null;
         };
         UpdateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
@@ -24276,6 +24465,8 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The complete list of phone numbers, preferred number first. An empty list removes all. Wins over `phone` when both are sent. */
+            phone_numbers?: components["schemas"]["CustomerPhoneNumberInputDto"][];
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -24409,10 +24600,24 @@ export interface components {
             /** @enum {string} */
             language?: "source" | "target";
         };
+        CustomerMergePhoneDto: {
+            phone: string;
+            kind: components["schemas"]["CustomerPhoneKind"] | null;
+            note: string | null;
+            /**
+             * @description The record it comes from.
+             * @enum {string}
+             */
+            side: "source" | "target";
+        };
         CustomerMergePreviewDto: {
             source: components["schemas"]["CustomerMergePartyDto"];
             target: components["schemas"]["CustomerMergePartyDto"];
             defaultFieldSources: components["schemas"]["CustomerMergeFieldSourcesDto"];
+            /** @description All different numbers after the merge with the default sources, preferred first. Also more than `phoneLimit`. */
+            phones: components["schemas"]["CustomerMergePhoneDto"][];
+            /** @description Numbers a customer may have without a merge. */
+            phoneLimit: number;
             /** @description Error code that would refuse this merge, if any. */
             blockedBy: string | null;
         };
@@ -24744,6 +24949,8 @@ export interface components {
             /** @description Active legal entities to pick from; the picker is shown for two or more. */
             legal_entities: components["schemas"]["FinanceLegalEntityOptionDto"][];
             lock_date?: string | null;
+            /** @description Last day of the month in closing: only finance.closing.post may book up to it (AUT-4900). */
+            closing_date?: string | null;
             next_invoice_number: number;
             invoice_prefix: string;
             /** @description Absent without legal entity. */
@@ -24916,6 +25123,20 @@ export interface components {
              * @enum {boolean}
              */
             is_default?: true;
+        };
+        SetClosingDateDto: {
+            /**
+             * Format: date
+             * @description Last day of the month in closing: before today and after the lock date. Null opens the month for everyone.
+             */
+            closing_date: string | null;
+            /** @description Required when the date moves back or is removed. */
+            reason?: string;
+        };
+        ClosingDateResponseDto: {
+            legal_entity_id: string;
+            /** Format: date */
+            closing_date: string | null;
         };
         ReopenedAccountingExportDto: {
             id: string;
@@ -25464,7 +25685,7 @@ export interface components {
         AccountingExportLeftOutDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             grossTotal: string | null;
@@ -25477,6 +25698,12 @@ export interface components {
             /** @description Signed gross sum of the left-out documents. */
             grossTotal: string;
             documents: components["schemas"]["AccountingExportLeftOutDocumentDto"][];
+        };
+        AccountingExportRewrittenNumberDto: {
+            /** @example M;1 */
+            number: string;
+            /** @example M-1 */
+            numberInFile: string;
         };
         AccountingExportTotalsBucketDto: {
             account: string;
@@ -25498,14 +25725,14 @@ export interface components {
             message: string;
             documentId?: string;
             /** @enum {string} */
-            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentNumber?: string | null;
             line?: components["schemas"]["AccountingExportBlockedLineDto"];
         };
         AccountingExportDocumentRefDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -25538,6 +25765,10 @@ export interface components {
             leftOut: components["schemas"]["AccountingExportLeftOutDto"];
             /** @description Incoming IG/§ 13b bills without a stored export tax rate; 19 % is assumed. */
             assumedTaxRateBillNumbers?: string[];
+            /** @description Supplier numbers with characters the file cannot carry, and what the file holds instead. */
+            rewrittenNumbers?: components["schemas"]["AccountingExportRewrittenNumberDto"][];
+            /** @description Documents booked back on the accounts of today, because their rows were not found in the delivered file. */
+            counterBookingsOnCurrentSettings?: string[];
             rowCount: number;
             totals: components["schemas"]["AccountingExportTotalsBucketDto"][];
             blockers: components["schemas"]["AccountingExportBlockerDto"][];
@@ -25605,7 +25836,7 @@ export interface components {
         AccountingExportRunDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             date: string;
             /** @description Signed gross amount; null for stock adjustments. */
@@ -25673,14 +25904,14 @@ export interface components {
         };
         AccountingExportReadinessDocumentKindDto: {
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             documentCount: number;
             exportableCount: number;
             blockedCount: number;
         };
         AccountingExportReadinessReasonDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             /** @description Distinct documents in the period blocked by this reason. */
             documentCount: number;
         };
@@ -25709,7 +25940,7 @@ export interface components {
         };
         AccountingExportReadinessDocumentBlockerDto: {
             /** @enum {string} */
-            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+            code: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
             message: string;
             /** @description Invoice lines without a frozen account; an account can be added. */
             lines?: components["schemas"]["AccountingExportBlockedLineDto"][];
@@ -25717,7 +25948,7 @@ export interface components {
         AccountingExportReadinessDocumentDto: {
             id: string;
             /** @enum {string} */
-            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+            kind: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
             number: string | null;
             /** @example 2026-01-15 */
             date: string;
@@ -28426,6 +28657,8 @@ export interface components {
             is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
@@ -28855,6 +29088,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
             requires_order_number?: boolean;
@@ -28869,6 +29104,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
             requires_order_number?: boolean;
@@ -30470,8 +30707,12 @@ export interface components {
             name: string;
             quantity_on_hand: string;
             stock_value: string | null;
+            /** @description Null when the part was never issued, or when last_issue_unknown is true. */
             days_since_last_issue: number | null;
-            last_receipt_date: string;
+            /** @description True when no issue is known but the part was already there before ACP. */
+            last_issue_unknown: boolean;
+            /** @description Last receipt (YYYY-MM-DD) in ACP or taken over; opening stock is no receipt. Null when unknown. */
+            last_receipt_date: string | null;
         };
         WorkshopKpiPartsTurnoverDto: {
             issued_cost: string;
@@ -31080,6 +31321,8 @@ export interface components {
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             phone_consent_allowed: boolean;
             phone_contact: components["schemas"]["PhoneContactState"];
             requested_by_customer: boolean;
@@ -31305,6 +31548,8 @@ export interface components {
         };
         WorkshopCustomerContactDto: {
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description The confirmed address, only when an email may be sent right now. */
             email: string | null;
             /**
@@ -31437,6 +31682,8 @@ export interface components {
             newStartAt?: string;
             timeZone?: string;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             email?: string | null;
             /**
              * @description Why no email can be sent; null when it can.
@@ -32520,7 +32767,7 @@ export interface components {
             status: "DRAFT" | "RECEIVED" | "CANCELLED";
             eligible: boolean;
             /** @enum {string|null} */
-            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL" | "FISCAL_PERIOD_LOCKED" | null;
+            blockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_TRADE_IN" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_WORKSHOP_COST" | "VEHICLE_PURCHASE_REVERSAL_MOVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL" | "FISCAL_PERIOD_LOCKED" | "FISCAL_PERIOD_IN_CLOSING" | null;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
             bankPayment?: components["schemas"]["VehicleBankPaymentDto"];
             /** @description Only on a cancellation: the plate from before the receipt that another car carries by now. */
@@ -33223,7 +33470,7 @@ export interface components {
         VehicleSaleTradeInReturnDto: {
             vehicleLabel: string;
             /** @enum {string|null} */
-            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
+            returnBlockedCode: "VEHICLE_PURCHASE_REVERSAL_NOT_RECEIVED" | "VEHICLE_PURCHASE_REVERSAL_VEHICLE_SOLD" | "VEHICLE_PURCHASE_REVERSAL_IN_PREP" | "VEHICLE_PURCHASE_REVERSAL_RESERVED" | "VEHICLE_PURCHASE_REVERSAL_BANK_PAID" | "FISCAL_PERIOD_LOCKED" | "FISCAL_PERIOD_IN_CLOSING" | "VEHICLE_SALE_TRADE_IN_CREDIT_USED" | null;
             /** @description Keeping the car needs a purchase price correction by hand: it is sold (AUT-4240) */
             correctByHand: boolean;
             /** @description Only when the bank was paid: that payment (AUT-4601) */
@@ -33379,6 +33626,8 @@ export interface components {
             company_name: string | null;
             email: string | null;
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
         };
         GewaehrleistungDueWorkOrderDto: {
             id: string;
@@ -36832,6 +37081,8 @@ export interface components {
             id: string;
             name: string;
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             email: string | null;
             /** @description May this customer be called about this notice? Safety recalls always, campaigns only with phone consent. */
             phone_consent_allowed: boolean;
@@ -39149,6 +39400,8 @@ export interface components {
             openedAt?: string | null;
             completedAt?: string | null;
             postedAt?: string | null;
+            /** @description Day the differences are booked on (YYYY-MM-DD). */
+            postingDate?: string | null;
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
@@ -39174,7 +39427,7 @@ export interface components {
             /** @description Catalog items of an ITEM_LIST scope. */
             itemIds?: string[];
             /**
-             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
+             * @description Stocktake date (YYYY-MM-DD); posting can book on it, see postingDay. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
              * @example 2027-01-31
              */
             effectiveDate: string;
@@ -39261,7 +39514,11 @@ export interface components {
             totalValue: string;
             /** @description Stichtag of the count (YYYY-MM-DD). */
             effectiveDate: string;
-            /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
+            /** @description The count date lies in the past and its period is open, so the differences can be booked on it. */
+            countDateBookable: boolean;
+            /** @description Lock date (YYYY-MM-DD) that keeps the differences from being booked on the count date. */
+            countDateLockedUntil: string | null;
+            /** @description Stock movements of the site after the Stichtag day. They are kept, whatever day posting books on. */
             movementsSinceEffectiveDate: number;
             /** @description Lines with a surplus (counted above on-hand). */
             surplusCount: number;
@@ -39324,6 +39581,7 @@ export interface components {
             completedAt?: string | null;
             completedByName?: string | null;
             postedAt?: string | null;
+            postingDate?: string | null;
             postedByName?: string | null;
             counterNames: string[];
             /** @enum {string} */
@@ -39341,6 +39599,12 @@ export interface components {
         PostInventoryCountDto: {
             /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
             recountLineIds?: string[];
+            /**
+             * @description Day the differences are booked on: the count date (today if it lies ahead) or today. A day in a locked period answers 422 FISCAL_PERIOD_LOCKED.
+             * @default TODAY
+             * @enum {string}
+             */
+            postingDay: "COUNT_DATE" | "TODAY";
         };
         InventoryCountRecountRefDto: {
             id: string;
@@ -39365,6 +39629,8 @@ export interface components {
             openedAt?: string | null;
             completedAt?: string | null;
             postedAt?: string | null;
+            /** @description Day the differences are booked on (YYYY-MM-DD). */
+            postingDate?: string | null;
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
@@ -39881,7 +40147,7 @@ export interface components {
             fieldManifest?: components["schemas"]["PrivacyManifestEntryDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -40157,7 +40423,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -40315,6 +40581,32 @@ export interface components {
              *           "name",
              *           "unit",
              *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_SETTING",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_HISTORY",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART_SITE_MONTHLY_QUANTITY",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "part_number",
+             *           "site_code",
+             *           "month",
+             *           "quantity"
              *         ]
              *       },
              *       {
@@ -40805,6 +41097,8 @@ export interface components {
             otherHolder?: boolean;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            customerFurtherPhones?: components["schemas"]["CustomerPhoneNumberDto"][];
             customerEmail?: string | null;
         };
         TyreSetListEnvelopeDto: {
@@ -42774,6 +43068,8 @@ export interface components {
             createsDrafts: boolean;
             /** @description Warranty and goodwill invoices that stay drafts. */
             openDrafts: components["schemas"]["WorkshopCheckoutOpenDraftDto"][];
+            /** @description Discount the customer's draft takes over from the credited invoice; only while that draft is still to be created. */
+            discountTakeover?: components["schemas"]["InvoiceDiscountTakeoverDto"];
         };
         SearchResultDto: {
             /** @enum {string} */
@@ -45641,6 +45937,29 @@ export interface operations {
             };
         };
     };
+    CatalogItemStockLevelBulkController_bulkUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkStockLevelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkStockLevelResponseDto"];
+                };
+            };
+        };
+    };
     AuditController_findAll: {
         parameters: {
             query?: {
@@ -47076,6 +47395,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExpectedSupplierCreditListDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_costTypeProposal: {
+        parameters: {
+            query: {
+                exportTaxRate?: 19 | 7;
+                /** @description Bill the credit note belongs to. */
+                purchaseInvoiceId: string;
+                taxCode: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
+                taxRate: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditCostTypeProposalDto"];
+                };
+            };
+        };
+    };
+    VendorCreditNoteController_setCostType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetVendorCreditCostTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorCreditNoteResponseDto"];
                 };
             };
         };
@@ -51771,6 +52140,32 @@ export interface operations {
             };
         };
     };
+    FiscalClosingController_setClosingDate: {
+        parameters: {
+            query?: {
+                /** @description Legal entity whose invoice number series and lock date to read or change (default: the one of the active site). */
+                legal_entity_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetClosingDateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingDateResponseDto"];
+                };
+            };
+        };
+    };
     FiscalPeriodUnlockController_preview: {
         parameters: {
             query?: {
@@ -52738,12 +53133,12 @@ export interface operations {
             query: {
                 dateFrom: string;
                 dateTo: string;
-                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
+                documentKind?: "INVOICE" | "CREDIT_NOTE" | "CREDIT_NOTE_REVERSAL" | "STOCK_ADJUSTMENT" | "PURCHASE_INVOICE" | "VENDOR_CREDIT_NOTE" | "WRITE_OFF" | "VEHICLE_PURCHASE" | "VEHICLE_PURCHASE_OFFSET" | "VEHICLE_TRADE_IN_CORRECTION" | "VEHICLE_TRADE_IN_RETURN" | "VEHICLE_PREPARATION_COST" | "VEHICLE_COST_OF_SALE" | "CUSTOMER_PAYMENT" | "CUSTOMER_REFUND" | "CUSTOMER_OFFSET";
                 exportStatus?: "EXPORTED" | "NOT_EXPORTED";
                 legalEntityId: string;
                 limit?: number;
                 page?: number;
-                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "PURCHASE_NUMBER_UNWRITABLE" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
+                reason?: "LEGACY_DOCUMENT_UNSUPPORTED" | "UNSUPPORTED_EXPORT_TAX_MODE" | "UNSUPPORTED_EXPORT_COUNTRY" | "EXPORT_PROFILE_COUNTRY_MISMATCH" | "ACCOUNTING_MAPPING_INCOMPLETE" | "ROUNDING_ACCOUNT_MISSING" | "PASS_THROUGH_ACCOUNT_MISSING" | "NOVA_ACCOUNT_MISSING" | "MISSING_OWNERSHIP_EVIDENCE" | "CANCELLED_DOCUMENT" | "INACTIVE_SITE_BLOCKED" | "MISSING_CREDITOR_ACCOUNT" | "MISSING_LEGAL_ENTITY" | "EXPORT_AMOUNT_UNWRITABLE" | "PURCHASE_PROFILE_UNSUPPORTED" | "PURCHASE_TAX_RATE_UNSUPPORTED" | "PURCHASE_EXPORT_TAX_KEY_MISSING" | "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING" | "TRADE_IN_ACCOUNT_MISSING" | "VEHICLE_STOCK_ACCOUNT_MISSING" | "VEHICLE_PURCHASE_NOT_LINKED" | "VEHICLE_SELLER_ACCOUNT_MISSING" | "VEHICLE_WORK_ACCOUNT_MISSING" | "VEHICLE_EXTERNAL_COST_ACCOUNT_MISSING" | "VEHICLE_COST_OF_SALE_ACCOUNT_MISSING" | "CUSTOMER_PAYMENT_SOURCE_MISSING" | "CUSTOMER_PAYMENT_ACCOUNT_MISSING" | "CUSTOMER_OFFSET_ACCOUNT_MISSING" | "PURCHASE_RATED_LINE_NOT_EXPORTABLE";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: "number" | "kind" | "date" | "site" | "status" | "party" | "gross";
@@ -68778,6 +69173,8 @@ export interface operations {
                 includeInactive?: boolean;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Only employees whose HR data the caller may see: those of the own sites, without a site, and the caller */
+                ownSites?: boolean;
                 /** @description Page number (1-based) */
                 page?: number;
                 role?: components["schemas"]["EmployeeRole"];
@@ -72217,7 +72614,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -72252,7 +72649,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -72324,7 +72721,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "OPEN_WORKSHOP_ORDER" | "VENDOR" | "PART" | "PART_SITE_SETTING" | "PART_SITE_HISTORY" | "PART_SITE_MONTHLY_QUANTITY" | "STOCK_OPENING_BALANCE" | "VEHICLE_STOCK_OPENING" | "VEHICLE_STOCK_OPENING_COST" | "TYRE_SET" | "LEGACY_OPEN_ITEM";
                 sourceSystem: string;
             };
             header?: never;

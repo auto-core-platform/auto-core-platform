@@ -15,7 +15,7 @@ Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
     Stellen Sie sicher, dass Ihre Importquelle (z. B. „Legacy-DMS") unter **Importquellen** angelegt ist. Eine Quelle kann als Standard markiert werden — sie ist dann im Assistenten vorausgewählt.
   </Step>
   <Step title="Entitätstyp wählen">
-    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
+    Der Assistent listet **Kunde**, **Fahrzeug**, **Lieferantenpreisliste**, **Arbeitswerte**, **Lieferant**, **Teile**, **Bestandsgrenzen je Standort**, **Teile: letzte Bewegungen vor ACP**, **Teile: Abgang je Monat vor ACP** und **Reifensätze**. Laden Sie bei Bedarf die Vorlage. Bei Fahrzeugen enthält sie **Erstzulassung** (Datum wie `TT.MM.JJJJ`, `TT.MM.JJ` oder ISO-Tag; `MM/JJJJ` wird zum Monatsersten). Als **Baujahr** geht auch `MM/JJJJ`. Eine bekannte Marke oder deren Alias (z. B. „VW“) wird unter dem Markennamen gespeichert. Die FIN-Prüfziffer wird nur bei FIN aus Nordamerika (erste Stelle 1 bis 5) geprüft.
   </Step>
   <Step title="Hochladen und Probelauf">
     CSV hochladen. Zuerst einen **Probelauf** ausführen. Zeilen mit Fehlern lässt der Import aus; die **Fehlerzeilen CSV** listet sie zum Korrigieren.
@@ -45,6 +45,18 @@ Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen F
   <Accordion title="Teile, Lieferanten und Reifensätze">
     **Teile** legt Katalogartikel an, **Lieferant** die Lieferantenstammdaten, **Reifensätze** eingelagerte Sätze. Weitere Typen (Preisgruppen, Vorgabezeiten, Eröffnungsbestand, Altbelege, Fahrzeughinweise) bietet der Assistent nicht an.
   </Accordion>
+  <Accordion title="Bestandsgrenzen je Standort">
+    Eine Zeile je Teil und Standort mit **Artikelnummer**, **Standort-Code**, **Mindestbestand** und **Auffüllen auf**. Teil und Standort müssen schon angelegt sein; sonst ist die Zeile ein Fehler, die übrigen werden importiert. Es gelten die Regeln der Artikelseite: **Auffüllen auf** nicht unter dem Mindestbestand, ganze Zahlen bei Stück und Satz, keine neuen Werte für stillgelegte Teile.
+
+    Eine leere Zelle ändert nichts. Das Wort **löschen** (oder `delete`) entfernt den Wert; beim Mindestbestand entfällt damit auch **Auffüllen auf**. Dieselbe Datei können Sie erneut importieren: Gleiche Werte werden übersprungen, nur Unterschiede geändert. Diesen Import können Sie nicht rückgängig machen. Für ausgewählte Teile geht es auch in der [Teileliste](/workflows/inventory).
+  </Accordion>
+  <Accordion title="Bewegungen vor ACP übernehmen">
+    Zwei Dateien übernehmen, wann und wie oft ein Teil im alten System bewegt wurde. Beide sind freiwillig und gehen auch einzeln. Bestand, Lagerwert und Bestandsbuch ändern sich nicht. Importieren Sie zuerst Teile und Anfangsbestand; ohne Anfangsbestand oder Buchung am Standort ist die Zeile ein Fehler.
+
+    **Teile: letzte Bewegungen vor ACP** hat eine Zeile je Teil und Standort mit **Letzter Abgang**, **Letzter Zugang** und **Erster Zugang**. **Teile: Abgang je Monat vor ACP** hat eine Zeile je Teil, Standort und **Monat** (z. B. `11/2026`) mit dem **Abgang**. Ziehen Sie Rücknahmen vorher ab; Minus ist erlaubt. Erlaubt sind höchstens 36 Monate vor der Übernahme des Standorts. Spätere Tage und Monate lehnt der Testlauf ab, weil ACP sie selbst zählt.
+
+    Ein erneuter Import ersetzt die Werte. Ein falsches Datum entfernen Sie mit einer leeren Zelle; eine nicht zugeordnete Spalte ändert nichts. Einen falschen Monat entfernen Sie mit **löschen** (oder `delete`) in der Spalte **Abgang**; Monate, die in der Datei fehlen, bleiben. Diese Importe können Sie nicht rückgängig machen. Die Werte stehen am [Artikel](/workflows/inventory) und wirken in den [Werkstatt-KPIs](/workflows/workshop-kpis).
+  </Accordion>
   <Accordion title="Verlustzeilen in Preislisten und Teileimporten">
     Der Testlauf markiert Zeilen mit **VK unter EK** oder **Ohne Aufschlag** (VK = EK); der **Zeilenfilter** zeigt nur diese. Angewendet wird erst, wenn Sie **Verlustzeilen bestätigen** oder je Zeile **Verlust bestätigen** wählen. Zusätzlich warnt der Testlauf bei EK 0, nicht lesbarer UVP, unbekannter Marke und einer EAN in Excel-Zahlenschreibweise.
   </Accordion>
@@ -68,6 +80,9 @@ Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen F
   </Accordion>
   <Accordion title="Kunden: Land, E-Mail, Telefon und Typ">
     Ländernamen und die Kürzel **A**, **D**, **CH** und **I** werden zum Ländercode. Ein unbekanntes Land, eine ungültige E-Mail oder eine Telefonnummer ohne Ziffer meldet der Probelauf und übernimmt den Wert nicht. Ein neuer Kunde ohne übernommenes Land erhält das Land Ihrer Firma, wie bei einer leeren Zelle; bei bestehenden Kunden bleibt das gespeicherte Land. Ein unbekannter Kundentyp mit Firmenname wird als Firma importiert.
+  </Accordion>
+  <Accordion title="Kunden: mehrere Telefonnummern">
+    **Telefon** ist die bevorzugte Nummer. Weitere Nummern kommen in **Telefon mobil**, **Telefon privat**, **Telefon Arbeit** und **Telefon sonstige**, je Art eine. Ohne **Telefon** wird bei einem Kunden ohne Nummer die erste gefüllte dieser Spalten die bevorzugte Nummer. Eine schon gespeicherte Nummer wird nicht doppelt angelegt, auch nicht bei einem erneuten Import; eine andere Nummer in **Telefon** ersetzt die bevorzugte. Nummern, die in der Datei fehlen, bleiben sonst erhalten. Hat ein Kunde schon fünf Nummern, meldet der Probelauf jede weitere und übernimmt sie nicht. Mit **Nur leere Felder füllen** kommen weitere Nummern nur zu Kunden, die noch keine weitere haben.
   </Accordion>
   <Accordion title="Kunden: gemeinsame E-Mail">
     Mehrere Kunden dürfen dieselbe E-Mail haben. Der Import behält die Adresse und der Probelauf zählt die Zeilen unter **Gemeinsame E-Mail**. Passen mehrere vorhandene Kunden zu einer Zeile, meldet der Probelauf einen Fehler und wählt keinen aus.

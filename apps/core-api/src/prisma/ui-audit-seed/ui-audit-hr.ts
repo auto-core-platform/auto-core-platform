@@ -2,7 +2,7 @@ import { AttendanceEventType, type LeaveType } from '@prisma/client';
 import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
 import { HrLeaveService } from '../../hr/hr-leave.service.js';
 import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
-import { service, type UiAuditSeedContext } from './ui-audit-context.js';
+import { runAs, service, type UiAuditSeedContext } from './ui-audit-context.js';
 import {
   seedPunchInstant,
   viennaDate,
@@ -118,23 +118,39 @@ async function seedClockTimes(
       { type: AttendanceEventType.CLOCK_OUT, day: -1, hour: 16, minute },
       { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
     ];
-    for (const punch of punches) {
-      const occurredAt = seedPunchInstant(
-        punch.day,
-        punch.hour,
-        punch.minute ?? 0,
-      );
-      if (!occurredAt) continue;
-      await attendance.punchEmployee({
-        employeeId: employee.id,
-        type: punch.type,
-        occurredAt: occurredAt.toISOString(),
-        note: 'UIA-ZE · Demo-Stempelzeit',
-      });
-    }
+    const punchAll = async () => {
+      for (const punch of punches) {
+        const occurredAt = seedPunchInstant(
+          punch.day,
+          punch.hour,
+          punch.minute ?? 0,
+        );
+        if (!occurredAt) continue;
+        await attendance.punchEmployee({
+          employeeId: employee.id,
+          type: punch.type,
+          occurredAt: occurredAt.toISOString(),
+          note: 'UIA-ZE · Demo-Stempelzeit',
+        });
+      }
+    };
+    // The seed works at one site at a time, and a manager only punches staff of that site (AUT-4928).
+    await runAs(ctx, await scheduleSiteId(ctx, employee.id), punchAll);
     punched += 1;
   }
   return punched;
+}
+
+async function scheduleSiteId(
+  ctx: UiAuditSeedContext,
+  employeeId: string,
+): Promise<string> {
+  const schedule = await ctx.prisma.employeeWorkSchedule.findFirst({
+    where: { tenant_id: ctx.tenantId, employee_id: employeeId },
+    orderBy: { effective_from: 'desc' },
+    select: { site_id: true },
+  });
+  return schedule?.site_id ?? ctx.sites.main;
 }
 
 /** Leave is charged against the work schedule, so every employee gets a Mon–Fri schedule. */

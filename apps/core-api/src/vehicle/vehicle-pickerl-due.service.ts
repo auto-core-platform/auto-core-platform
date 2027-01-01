@@ -13,6 +13,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { projectVehicleListOperationalFields } from '../common/projections/vehicle-entity.projection.js';
 import { CustomerConsentService } from '../customer-consent/customer-consent.service.js';
 import { CustomerContactHintService } from '../customer-consent/customer-contact-hint.service.js';
+import { withCanonicalPhones } from '../customer/customer-phones.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   PickerlContactHistoryResponseDto,
@@ -678,17 +679,16 @@ export class VehiclePickerlDueService {
 }
 
 /** The embedded customer must not carry the block reason past the hint's permission check. */
-function withAuthorizedBlockReason<T extends { customer?: unknown }>(
-  vehicle: T,
-  hint: { block_reason: string | null } | null,
-): T {
+function withAuthorizedBlockReason<
+  T extends { customer?: { further_phones?: unknown } | null },
+>(vehicle: T, hint: { block_reason: string | null } | null): T {
   if (!vehicle.customer) {
     return vehicle;
   }
   return {
     ...vehicle,
     customer: {
-      ...vehicle.customer,
+      ...withCanonicalPhones(vehicle.customer),
       block_reason: hint?.block_reason ?? null,
     },
   };

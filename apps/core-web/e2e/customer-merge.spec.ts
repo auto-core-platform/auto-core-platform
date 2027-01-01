@@ -50,6 +50,8 @@ async function mockApi(page: Page, { role = 'ADMIN', blockedBy = null, merged = 
         source: { customer: createMockCustomer(SOURCE), counts: COUNTS },
         target: { customer: createMockCustomer(TARGET), counts: COUNTS },
         defaultFieldSources: { name: 'target', email: 'target', phone: 'source' },
+        phones: [{ phone: SOURCE.phone, kind: null, note: null, side: 'source' }],
+        phoneLimit: 5,
         blockedBy,
       },
     })

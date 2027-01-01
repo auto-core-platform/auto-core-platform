@@ -123,7 +123,7 @@ function formatExtraWorkValue(t: AuditT, value: unknown, { entityType, field, ti
 
 /** AUT-2921: the fiscal lock date is a calendar day stored at UTC midnight. */
 function formatLockDateValue({ entityType, field }: AuditValueContext, value: unknown): string | null {
-  return entityType === 'FinanceSettings' && field === 'lock_date' ? formatDate(String(value), { timeZone: 'UTC' }) : null
+  return entityType === 'FinanceSettings' && (field === 'lock_date' || field === 'closing_date') ? formatDate(String(value), { timeZone: 'UTC' }) : null
 }
 
 function formatRoundingValue(t: AuditT, value: unknown, { entityType, field }: AuditValueContext): string | null {

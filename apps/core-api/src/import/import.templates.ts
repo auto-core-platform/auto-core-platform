@@ -12,6 +12,10 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'last_name', label_de: 'Nachname', required: false },
     { key: 'email', label_de: 'E-Mail', required: false },
     { key: 'phone', label_de: 'Telefon', required: false },
+    { key: 'phone_mobile', label_de: 'Telefon mobil', required: false },
+    { key: 'phone_home', label_de: 'Telefon privat', required: false },
+    { key: 'phone_work', label_de: 'Telefon Arbeit', required: false },
+    { key: 'phone_other', label_de: 'Telefon sonstige', required: false },
     { key: 'vat_id', label_de: 'UID', required: false },
     { key: 'address_street', label_de: 'Straße', required: false },
     { key: 'address_zip', label_de: 'PLZ', required: false },
@@ -37,9 +41,9 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'credit_limit', label_de: 'Kreditlimit', required: false },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;Telefon mobil;Telefon privat;Telefon Arbeit;Telefon sonstige;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit',
   example_row:
-    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;',
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;;;;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {
@@ -500,6 +504,47 @@ export const PART_TEMPLATE: ImportTemplateDefinition = {
   csv_header:
     'Teile-Nr;Artikelnummer;Bezeichnung;Einheit;Einkaufspreis netto;Verkaufspreis netto;EAN;Marke;Erlösgruppe;Lieferanten-Nr;Lieferanten-Artikelnummer;Ersetzt durch;Altteilpfand (netto);Pfandteil',
   example_row: 'T-100;MU-100;Ölfilter;Stk;6,50;12,90;;;;;;;;Nein',
+};
+
+/** Settings of a part at one site. The second example line shows the word that removes a value. */
+export const PART_SITE_SETTING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_SETTING,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'min_stock', label_de: 'Mindestbestand', required: false },
+    { key: 'refill_to', label_de: 'Auffüllen auf', required: false },
+  ],
+  csv_header: 'Artikelnummer;Standort-Code;Mindestbestand;Auffüllen auf',
+  example_row: 'MU-100;MAIN;4;10\nMU-101;MAIN;löschen;',
+};
+
+/** Last movements of a part at one site from before ACP. */
+export const PART_SITE_HISTORY_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_HISTORY,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'last_issue_date', label_de: 'Letzter Abgang', required: false },
+    { key: 'last_receipt_date', label_de: 'Letzter Zugang', required: false },
+    { key: 'first_receipt_date', label_de: 'Erster Zugang', required: false },
+  ],
+  csv_header:
+    'Artikelnummer;Standort-Code;Letzter Abgang;Letzter Zugang;Erster Zugang',
+  example_row: 'MU-100;MAIN;14.03.2021;02.11.2020;05.06.2018',
+};
+
+/** Quantity sold or used per month before ACP. The second example line shows the word that removes a month. */
+export const PART_SITE_MONTHLY_QUANTITY_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART_SITE_MONTHLY_QUANTITY,
+  fields: [
+    { key: 'part_number', label_de: 'Artikelnummer', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'month', label_de: 'Monat', required: true },
+    { key: 'quantity', label_de: 'Abgang', required: true },
+  ],
+  csv_header: 'Artikelnummer;Standort-Code;Monat;Abgang',
+  example_row: 'MU-100;MAIN;11/2026;12\nMU-101;MAIN;11/2026;löschen',
 };
 
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {

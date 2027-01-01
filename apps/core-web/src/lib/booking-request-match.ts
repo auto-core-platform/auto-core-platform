@@ -5,6 +5,8 @@ import { formatCustomerName, type CustomerNameParts } from '@/lib/format-custome
 export type BookingRequestMatcher = {
   email?: string | null
   phone?: string | null
+  /** AUT-4905: every number of the customer. */
+  phones?: string[]
   plate?: string | null
 }
 
@@ -16,8 +18,9 @@ const textKey = (value: string) => value.trim().toLowerCase()
 export function matchesBookingRequest(request: BookingRequestItem, matcher: BookingRequestMatcher): boolean {
   if (matcher.email && textKey(request.email) === textKey(matcher.email)) return true
   if (matcher.plate && plateKey(request.plate) === plateKey(matcher.plate)) return true
-  const phone = matcher.phone ? digitsKey(matcher.phone) : ''
-  return phone.length >= 6 && request.phone != null && digitsKey(request.phone) === phone
+  const requested = digitsKey(request.phone ?? '')
+  if (requested.length < 6) return false
+  return [matcher.phone, ...(matcher.phones ?? [])].some((phone) => digitsKey(phone ?? '') === requested)
 }
 
 export type BookingRequestPerson = CustomerNameParts & { email?: string | null; phone?: string | null }

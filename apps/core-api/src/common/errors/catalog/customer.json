@@ -236,6 +236,22 @@
     "de": "Zahlungsziel und Rabatt ändern nur Buchhaltung, Admin oder Inhaber.",
     "public": true
   },
+  "CUSTOMER_PHONE_DUPLICATE": {
+    "en": "This phone number is already in the list.",
+    "de": "Diese Telefonnummer steht schon in der Liste.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
+  "CUSTOMER_PHONE_LIMIT": {
+    "en": "A customer can have up to 5 phone numbers.",
+    "de": "Ein Kunde kann höchstens 5 Telefonnummern haben.",
+    "public": true,
+    "structuredParams": [
+      "field_issues"
+    ]
+  },
   "CUSTOMER_PRICE_GROUP_INACTIVE": {
     "en": "Customer price group inactive.",
     "de": "Die Preisgruppe ist inaktiv.",

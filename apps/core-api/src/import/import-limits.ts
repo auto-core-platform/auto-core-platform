@@ -120,8 +120,12 @@ export function readImportJobRowPurgeMaxSequence(): number {
   );
 }
 
+/** `syncMaxRows` is the row limit of an import type; most types have only the byte limit. */
 export function isBackgroundImportCandidate(params: {
   fileBytes: number;
+  rowCount?: number;
+  syncMaxRows?: number;
 }): boolean {
-  return params.fileBytes > readImportSyncMaxFileBytes();
+  const { fileBytes, rowCount = 0, syncMaxRows = Infinity } = params;
+  return fileBytes > readImportSyncMaxFileBytes() || rowCount > syncMaxRows;
 }

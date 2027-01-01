@@ -42,14 +42,26 @@ const LOCKABLE_TENANT_TABLE_SET: ReadonlySet<string> = new Set(
   LOCKABLE_TENANT_TABLES,
 );
 
+/** FOR NO KEY UPDATE does not wait for inserts that only reference the row (foreign key checks). */
+export type TenantRowLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
+
+const TENANT_ROW_LOCK_STRENGTH_SET: ReadonlySet<string> = new Set([
+  'FOR UPDATE',
+  'FOR NO KEY UPDATE',
+]);
+
 async function lockTenantRows(
   tx: Prisma.TransactionClient,
   tableName: LockableTenantTable,
   tenantId: string,
   ids: readonly string[],
+  strength: TenantRowLockStrength = 'FOR UPDATE',
 ): Promise<void> {
   if (!LOCKABLE_TENANT_TABLE_SET.has(tableName)) {
     throw new RangeError(`Disallowed lock table: ${String(tableName)}`);
+  }
+  if (!TENANT_ROW_LOCK_STRENGTH_SET.has(strength)) {
+    throw new RangeError(`Disallowed lock strength: ${String(strength)}`);
   }
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
@@ -63,7 +75,7 @@ async function lockTenantRows(
     WHERE tenant_id = ${tenantId}
       AND id IN (${Prisma.join(sortedIds)})
     ORDER BY id
-    FOR UPDATE
+    ${Prisma.raw(strength)}
   `;
 }
 
@@ -72,8 +84,9 @@ export async function lockSingleTenantTableRow(
   tableName: LockableTenantTable,
   tenantId: string,
   id: string,
+  strength?: TenantRowLockStrength,
 ): Promise<void> {
-  await lockTenantRows(tx, tableName, tenantId, [id]);
+  await lockTenantRows(tx, tableName, tenantId, [id], strength);
 }
 
 export async function lockWorkshopTasks(
@@ -138,6 +151,15 @@ export async function lockPurchaseOrderItems(
   itemIds: readonly string[],
 ): Promise<void> {
   await lockTenantRows(tx, 'purchase_order_items', tenantId, itemIds);
+}
+
+/** Parts of a stock limit change: bulk and import queue on the same rows in the same order. */
+export async function lockCatalogItems(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  itemIds: readonly string[],
+): Promise<void> {
+  await lockTenantRows(tx, 'catalog_items', tenantId, itemIds);
 }
 
 export async function lockPartsReservations(

@@ -57,6 +57,18 @@ describe('InventoryCountHistory (AUT-2122)', () => {
     expect(screen.queryByTestId('inventory-count-history-cancelled')).toBeNull()
   })
 
+  it('shows the posting date next to the real time of posting (AUT-4893)', () => {
+    render(<InventoryCountHistory count={count({ postedAt: '2027-01-05T09:00:00.000Z', postingDate: '2026-12-31' })} />)
+    const posted = screen.getByTestId('inventory-count-history-posted').textContent
+    expect(posted).toContain('05.01.2027')
+    expect(posted).toContain(' · Buchungsdatum 31.12.2026')
+  })
+
+  it('leaves the posting date out on the day of posting (AUT-4893)', () => {
+    render(<InventoryCountHistory count={count({ postedAt: '2027-01-04T23:30:00.000Z', postingDate: '2027-01-05' })} />)
+    expect(screen.getByTestId('inventory-count-history-posted').textContent).not.toContain('Buchungsdatum')
+  })
+
   it('shows the cancelling person for a cancelled count', () => {
     render(<InventoryCountHistory count={count({ cancelledAt: '2026-12-02T09:00:00.000Z', cancelledByName: 'Dora Disponent' })} />)
     expect(screen.getByTestId('inventory-count-history-cancelled').textContent).toContain('von Dora Disponent')

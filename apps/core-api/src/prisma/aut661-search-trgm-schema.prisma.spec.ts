@@ -5,7 +5,14 @@ const schemaPath = join(process.cwd(), 'prisma', 'schema.prisma');
 const schema = readFileSync(schemaPath, 'utf8');
 
 const TRGM_INDEX_COLUMNS: Record<string, readonly string[]> = {
-  Customer: ['first_name', 'last_name', 'company_name', 'email', 'phone'],
+  Customer: [
+    'first_name',
+    'last_name',
+    'company_name',
+    'email',
+    'phone',
+    'further_phone_digits',
+  ],
   Vehicle: ['plate', 'vin'],
   WorkshopOrder: ['order_number'],
   WorkshopEstimate: ['estimate_number'],

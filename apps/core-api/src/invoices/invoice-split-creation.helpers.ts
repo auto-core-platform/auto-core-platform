@@ -11,7 +11,6 @@ import {
   altteilContext,
   buildDraftInvoiceItems,
   buildDraftInvoiceLinesFromOrder,
-  calculateInvoiceTotals,
   type DraftInvoiceLineItemInput,
   loadAndLockWorkshopOrderForInvoice,
   persistDraftInvoice,
@@ -19,6 +18,7 @@ import {
   sortTasksForInvoice,
   type WorkshopOrderForDraftInvoice,
 } from './invoice-creation.helpers.js';
+import { takeOverFromCredited } from './invoice-credited-source.helpers.js';
 import {
   applyPayerLaborRate,
   buildInternalSettlementSummary,
@@ -321,13 +321,21 @@ async function createDraftForGroup(
   tx: Prisma.TransactionClient,
   params: SplitParams,
   group: CostBearerLineGroup,
+  allGroups: CostBearerLineGroup[],
 ) {
   const { order, tenantId, orderSiteId } = params;
   const { payer, lines } = groupLinesAndPayer(params, group);
+  const { totals, takenOver } = takeOverFromCredited({
+    order,
+    bearer: group.costBearer,
+    lines,
+    groups: allGroups,
+  });
   return persistDraftInvoice(tx, {
     order,
     itemsData: buildDraftInvoiceItems(lines, tenantId, params.tax.defaults),
-    totals: calculateInvoiceTotals(lines),
+    totals,
+    takenOver,
     tenantId,
     orderSiteId,
     split: {
@@ -365,7 +373,7 @@ export async function createSplitDraftInvoices(
   const created: NonNullable<DraftInvoice>[] = [];
   for (const group of groups) {
     if (isGroupInvoiced(group, allGroups, params.order)) continue;
-    const invoice = await createDraftForGroup(tx, params, group);
+    const invoice = await createDraftForGroup(tx, params, group, allGroups);
     if (invoice) created.push(invoice);
   }
   if (created.length === 0) {
@@ -427,7 +435,7 @@ export async function executeCreateDraftInvoice(
         tax,
       });
     }
-    const { lineItems, itemsData, totals } = buildDraftInvoiceLinesFromOrder(
+    const { lineItems, itemsData } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
       shopSupplies,
@@ -440,10 +448,17 @@ export async function executeCreateDraftInvoice(
       confirmed:
         'recallBillingConfirmed' in dto && dto.recallBillingConfirmed === true,
     });
+    const { totals, takenOver } = takeOverFromCredited({
+      order,
+      bearer: CostBearer.CUSTOMER,
+      lines: lineItems,
+      groups: [],
+    });
     return persistDraftInvoice(tx, {
       order,
       itemsData,
       totals,
+      takenOver,
       tenantId,
       orderSiteId,
     });
@@ -569,12 +584,19 @@ export async function previewCostBearerTotals(
     const lines = payerMissing
       ? billableLinesOf(group, params.shopSupplies)
       : groupLinesAndPayer(params, group).lines;
+    const { totals, discountTakeover } = takeOverFromCredited({
+      order: params.order,
+      bearer: group.costBearer,
+      lines,
+      groups,
+    });
     return {
       costBearer: group.costBearer,
       payerCustomerId: group.payer?.payerCustomerId ?? null,
       payerMissing,
       lines,
-      totals: calculateInvoiceTotals(lines),
+      totals,
+      discountTakeover,
     };
   });
   return {

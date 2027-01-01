@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRecordCallReason, type CallReason } from '@/api/follow-up'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { PhoneContactBadge } from '@/components/customers/phone-contact-badge'
 import { Button } from '@/components/ui/button'
@@ -36,18 +37,31 @@ export function GewaehrleistungPhoneCell({ row, reason, canChooseReason, onChoos
   const { t } = useTranslation('vehicles')
   // A contact ban (AUT-3681) is named next to the customer: no second badge, and a call only for a stored reason.
   const banned = Boolean(row.customerHint?.do_not_contact)
+  // A consent covers the preferred number only; a stored reason covers the call itself, whatever the number.
+  const others = <CustomerOtherPhones phones={row.furtherPhones} shown={[row.phone]} callable={Boolean(reason)} />
   if (!row.phone || (row.phoneContact === 'GRANTED' && !banned)) {
-    return <CustomerPhoneCell phone={row.phone || null} phoneConsentAllowed emDash={emDash} />
+    return (
+      <div className="flex items-center gap-1">
+        <CustomerPhoneCell phone={row.phone || null} phoneConsentAllowed emDash={emDash} />
+        {others}
+      </div>
+    )
   }
   return (
     <div className="space-y-1">
       {reason ? (
         <>
-          <CustomerPhoneCell phone={row.phone} phoneConsentAllowed emDash={emDash} />
+          <div className="flex items-center gap-1">
+            <CustomerPhoneCell phone={row.phone} phoneConsentAllowed emDash={emDash} />
+            {others}
+          </div>
           <p className="whitespace-normal text-xs text-muted-foreground">{t(`callReason.reasons.${reason}`)}</p>
         </>
       ) : (
-        <div className="text-muted-foreground">{row.phone}</div>
+        <div className="flex items-center gap-1 text-muted-foreground">
+          {row.phone}
+          {others}
+        </div>
       )}
       {banned || row.phoneContact === 'GRANTED' ? null : <PhoneContactBadge state={row.phoneContact} />}
       {canChooseReason && !reason ? (

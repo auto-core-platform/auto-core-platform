@@ -75,6 +75,7 @@
       "createAnyway": "Create anyway"
     },
     "detailSheet": {
+      "otherSite": "Other site: work schedule and leave are only shown for staff of your own sites.",
       "title": "Employee Details",
       "hireDate": "Hire date",
       "leaveAllowance": "Leave allowance",

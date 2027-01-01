@@ -47,6 +47,29 @@ function renderStep(overrides: Partial<DataImportMappingStepProps> = {}) {
 
 const brandSelect = () => screen.queryByRole('combobox', { name: options.fileBrand })
 
+describe('options for existing records', () => {
+  afterEach(cleanup)
+
+  it.each([
+    'PART_SITE_SETTING',
+    'PART_SITE_HISTORY',
+    'PART_SITE_MONTHLY_QUANTITY',
+  ] as const)('WHEN %s is imported THEN the two options without effect are not offered', async (entityType) => {
+    await changeUiLanguage('de')
+    renderStep({ entityType })
+
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('WHEN parts are imported THEN both options are offered', async () => {
+    await changeUiLanguage('de')
+    renderStep({ entityType: 'PART' })
+
+    expect(screen.getByRole('checkbox', { name: options.updateExisting })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: options.fillEmptyOnly })).toBeInTheDocument()
+  })
+})
+
 describe('price list without a brand column (AUT-4668)', () => {
   afterEach(cleanup)
 

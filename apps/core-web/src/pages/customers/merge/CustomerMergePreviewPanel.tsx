@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useCanEditPaymentTerms } from '@/components/customers/use-can-edit-payment-terms'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CustomerMergeFieldSources, CustomerMergePreview } from '@/api/customer-merge'
-import { describeMergeField, differingMergeFields } from './customer-merge-view'
+import { CustomerPhoneLine } from '@/components/customers/CustomerOtherPhones'
+import { describeMergeField, differingMergeFields, phonesAfterMerge } from './customer-merge-view'
 
 type CustomerMergePreviewPanelProps = {
   preview: CustomerMergePreview
@@ -32,6 +33,31 @@ function KeptPaymentTerms({ values }: { values: { side: (typeof SIDES)[number]; 
         ))}
       </dl>
       <p className='text-xs text-muted-foreground'>{t('merge.paymentTermsKept')}</p>
+    </div>
+  )
+}
+
+/** AUT-4905: every number is kept; the ones above the limit are named before the merge. */
+function PhonesAfterMerge({ preview, side }: { preview: CustomerMergePreview; side: (typeof SIDES)[number] | undefined }) {
+  const { t } = useTranslation('customers')
+  const phones = phonesAfterMerge(preview, side)
+  if (phones.length < 2) return null
+  const excess = phones.slice(preview.phoneLimit).map((entry) => entry.phone)
+  return (
+    <div className='space-y-1' data-testid='customer-merge-phones'>
+      <div className='text-sm font-medium'>{t('merge.phonesAfter')}</div>
+      <ol className='space-y-1'>
+        {phones.map((entry) => (
+          <li key={entry.phone}>
+            <CustomerPhoneLine entry={entry} callable={false} />
+          </li>
+        ))}
+      </ol>
+      {excess.length > 0 ? (
+        <p role='status' className='break-words rounded-md border border-warning/50 p-3 text-sm' data-testid='customer-merge-phones-over-limit'>
+          {t('merge.phonesOverLimit', { total: phones.length, limit: preview.phoneLimit, phones: excess.join(', ') })}
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -72,6 +98,7 @@ export function CustomerMergePreviewPanel({ preview, fieldSources, onChange }: C
           </div>
         </fieldset>
       ))}
+      <PhonesAfterMerge preview={preview} side={fieldSources.phone ?? preview.defaultFieldSources.phone} />
       <table className='w-full text-sm' data-testid='customer-merge-counts'>
         <thead>
           <tr className='text-left text-xs text-muted-foreground'>

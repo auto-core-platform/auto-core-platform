@@ -16,6 +16,15 @@ import {
   readImportEmail,
   readImportPhone,
 } from './customer-import.contact.js';
+import {
+  PHONE_KIND_FIELDS,
+  planImportedPhones,
+  readCustomerPhoneKindFields,
+} from './customer-import.phones.js';
+import {
+  customerPhones,
+  type StoredCustomerPhones,
+} from '../customer/customer-phones.js';
 import type { CustomFieldDefinitionLike } from '../custom-fields/custom-fields.validation.js';
 import {
   areCustomFieldsEqual,
@@ -441,6 +450,7 @@ export function normalizeCustomerRow(
     last_name: lastName,
     email,
     phone: readImportPhone(cellValue(record, mapping, 'phone'), warnings),
+    ...readCustomerPhoneKindFields(record, mapping, warnings),
     vat_id: vatResult.vatId,
     address_street: cellValue(record, mapping, 'address_street') || null,
     address_zip: cellValue(record, mapping, 'address_zip') || null,
@@ -501,9 +511,27 @@ function pickTermsFields(row: NormalizedCustomerRow) {
   );
 }
 
+function pickPhoneKindFields(row: NormalizedCustomerRow) {
+  return Object.fromEntries(
+    PHONE_KIND_FIELDS.filter((key) => row[key]).map((key) => [key, row[key]]),
+  );
+}
+
+function planStoredPhones(
+  existing: Record<string, unknown>,
+  payload: Record<string, unknown>,
+  options: ImportJobOptions,
+) {
+  return planImportedPhones(
+    customerPhones(existing as StoredCustomerPhones),
+    payload,
+    options,
+  );
+}
+
 /**
- * Whether an update of this customer would write nothing. The block follows its own rule: the stored
- * NONE counts as empty, and a block is never lowered.
+ * Whether an update of this customer would write nothing. Two parts follow their own rule: the stored
+ * block NONE counts as empty and a block is never lowered, and phone numbers are compared as a list.
  */
 function writesNothing(
   existing: Record<string, unknown>,
@@ -513,10 +541,33 @@ function writesNothing(
   const profile = { ...desired };
   delete profile.block_level;
   delete profile.block_reason;
+  for (const field of ['phone', ...PHONE_KIND_FIELDS]) {
+    delete profile[field];
+  }
   return (
     recordsEqual(existing, profile, options.fill_empty_only === true) &&
-    Object.keys(planBlockUpdate(existing, desired, options)).length === 0
+    Object.keys(planBlockUpdate(existing, desired, options)).length === 0 &&
+    !planStoredPhones(existing, desired, options).changed
   );
+}
+
+/** One warning per column whose number does not fit any more; the stored numbers stay. */
+function warnOnFullPhones(
+  existing: Record<string, unknown> | undefined,
+  payload: Record<string, unknown>,
+  options: ImportJobOptions,
+  warnings: ImportRowIssue[],
+): void {
+  if (!existing) {
+    return;
+  }
+  for (const field of planStoredPhones(existing, payload, options).dropped) {
+    warnings.push({
+      code: 'IMPORT_CUSTOMER_PHONES_FULL',
+      message: 'The customer already has five phone numbers; not imported',
+      field,
+    });
+  }
 }
 
 function warnOnKeptBlock(
@@ -541,6 +592,7 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
     last_name: row.last_name,
     email: row.email,
     phone: row.phone,
+    ...pickPhoneKindFields(row),
     vat_id: row.vat_id,
     address_street: row.address_street,
     address_zip: row.address_zip,
@@ -910,6 +962,7 @@ export function planCustomerDryRunRow(
   }
 
   warnOnKeptBlock(existing, payload, warnings);
+  warnOnFullPhones(existing, payload, options, warnings);
   if (existing) {
     if (writesNothing(existing, comparablePayload, options)) {
       return {

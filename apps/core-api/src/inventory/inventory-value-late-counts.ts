@@ -6,10 +6,35 @@ const SELECT = {
   quantity: true,
   cost_basis: true,
   movement_group_id: true,
+  posting_date: true,
 } as const;
 
 /**
- * Ledger rows of stocktakes dated on or before `date` but booked at or after `cutoff`, including later
+ * AUT-4893: stocktake differences that count for `date` or an earlier day but were entered at or after `cutoff`.
+ * They belong to the stock of that day, at the value they are booked with.
+ */
+export function findBackdatedRows(
+  prisma: PrismaService,
+  input: {
+    tenantId: string;
+    siteIds: string[];
+    date: string;
+    cutoff: Date;
+  },
+) {
+  return prisma.inventoryTransaction.findMany({
+    where: {
+      tenant_id: input.tenantId,
+      site_id: { in: input.siteIds },
+      posting_date: { lte: new Date(`${input.date}T00:00:00.000Z`) },
+      createdAt: { gte: input.cutoff },
+    },
+    select: { item_id: true, quantity: true, cost_basis: true },
+  });
+}
+
+/**
+ * Ledger rows of stocktakes dated on or before `date` but booked on a later day, including later
  * reversals and the valued rows of a revaluation pair (same movement group as its counter-booking).
  */
 export async function findLateCountRows(
@@ -63,9 +88,10 @@ export async function findLateCountRows(
           },
           select: SELECT,
         });
-  return [
-    ...new Map(
-      [...booked, ...reversals, ...revalued].map((row) => [row.id, row]),
-    ).values(),
-  ];
+  // A row booked on the day itself is part of its stock (`findBackdatedRows`).
+  const later = [...booked, ...reversals, ...revalued].filter(
+    (row) =>
+      !row.posting_date || row.posting_date.toISOString().slice(0, 10) > date,
+  );
+  return [...new Map(later.map((row) => [row.id, row])).values()];
 }

@@ -6,6 +6,7 @@ import {
 } from '../online-booking/online-booking-requester.js';
 import { findOtherEmailHolders } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
+import { findStoredPhone } from '../customer/customer-phones.js';
 import { ERASED_BOOKING_EMAIL } from './customer-erasure-residue.js';
 
 const without = (row: object, ...keys: string[]) =>
@@ -106,6 +107,13 @@ async function loadCandidates(
 const isSameName = (name: string, customer: Customer) =>
   deviatingRequester({ customer_name: name, phone: null }, customer) === null;
 
+/** One of the customer's numbers, preferred or further (AUT-4905). */
+const isOwnPhone = (phone: string | null, customer: Customer) =>
+  findStoredPhone(
+    { phone: customer.phone ?? null, further_phones: customer.further_phones },
+    phone,
+  ) !== null;
+
 type Address = { shared: boolean; namesake: boolean };
 
 function isCustomer(
@@ -115,11 +123,10 @@ function isCustomer(
 ): boolean {
   if (request.email_normalized === ERASED_BOOKING_EMAIL) return false;
   if (!isSameName(request.customer_name, customer)) return false;
-  const phone = normalizePhone(request.phone);
   return (
     (!address.namesake &&
       request.email_normalized === customer.email?.trim().toLowerCase()) ||
-    (phone !== null && phone === normalizePhone(customer.phone))
+    isOwnPhone(request.phone, customer)
   );
 }
 
@@ -253,7 +260,7 @@ export function discloseOrder<
   // An unknown origin (null) is withheld unless the number is the customer's own.
   const hideCallback =
     callback !== null &&
-    callback !== normalizePhone(customer.phone) &&
+    !isOwnPhone(order.callback_phone, customer) &&
     (withheldPhones ?? []).some((p) => p === null || p === callback);
   return {
     ...order,

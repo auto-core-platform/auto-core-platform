@@ -5,14 +5,15 @@ import { Link } from 'react-router-dom'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
 import { Button } from '@/components/ui/button'
 import { isWorkshopOrderLockedStatus, isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
 import { formatVehicleLabel } from '@/features/vehicle-incomplete/vehicle-incomplete'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatCustomerName } from '@/lib/format-customer-name'
+import { phoneDigits } from '@/lib/phone-digits'
 import { cn } from '@/lib/utils'
-import { phoneDigits } from '@/pages/vehicles/gewaehrleistung-due-search'
 import type { useWorkshopTechAssignment } from '../hooks/useWorkshopTechAssignment'
 import { OrderIntakeValueField } from './OrderIntakeValueField'
 import { getOrderBillTo } from './OrderParties'
@@ -62,6 +63,7 @@ function CustomerFact({ order }: { order: WorkshopOrder }) {
         t('orderHeader.dealerStock')
       )}
       {customer?.phone ? <CallCustomer phone={customer.phone} /> : null}
+      <CustomerOtherPhones phones={customer?.further_phones} shown={[customer?.phone]} callable />
       {customer ? <OrderPartyChange order={order} party="customer" /> : null}
     </Fact>
   )

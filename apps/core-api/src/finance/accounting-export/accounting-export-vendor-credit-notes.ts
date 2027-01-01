@@ -1,11 +1,17 @@
 import { Prisma } from '@prisma/client';
 import type { PrismaService } from '../../prisma/prisma.service.js';
 import { vendorCreditsPostedIn } from '../../purchase/purchase-posting-date.js';
+import {
+  CREDIT_BILL_LINE_SELECT,
+  CREDIT_COST_TYPE_SELECT,
+  creditCostType,
+} from '../../purchase/vendor-credit-cost-type.js';
 import { netOfGross } from '../../purchase/vendor-credit-note.helpers.js';
 import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import {
   buildPurchaseInvoiceCandidate,
+  costTypeAccount,
   resolvePurchaseInvoiceOwner,
 } from './accounting-export-purchase-invoices.js';
 import type { AccountingExportCandidate } from './accounting-export.types.js';
@@ -21,7 +27,13 @@ const CREDIT_SELECT = {
   export_tax_rate: true,
   legal_entity_id: true,
   vendor: { select: { id: true, name: true, account_number: true } },
-  purchase_invoice: { select: { vendor_invoice_number: true } },
+  ...CREDIT_COST_TYPE_SELECT,
+  purchase_invoice: {
+    select: {
+      vendor_invoice_number: true,
+      lines: { select: CREDIT_BILL_LINE_SELECT },
+    },
+  },
 } satisfies Prisma.VendorCreditNoteSelect;
 
 export type ExportVendorCreditNote = Prisma.VendorCreditNoteGetPayload<{
@@ -30,7 +42,7 @@ export type ExportVendorCreditNote = Prisma.VendorCreditNoteGetPayload<{
 
 /**
  * A supplier credit note is booked like a bill with one negative line, so it gets the same input tax key and
- * account on the opposite booking side, in its own rows (AUT-2779).
+ * account on the opposite booking side, in its own rows (AUT-2779). The account follows its cost type (AUT-4885).
  */
 export function buildVendorCreditNoteCandidate(
   credit: ExportVendorCreditNote,
@@ -57,6 +69,13 @@ export function buildVendorCreditNoteCandidate(
         export_tax_rate: credit.export_tax_rate,
         line_total: gross,
         purchase_order_item: null,
+        cost_type: creditCostType(credit, (type) =>
+          costTypeAccount(type, rules),
+        ),
+        // A derived one stays out of the hash: credits exported before must not look changed.
+        hashed_cost_type: credit.cost_type_chosen
+          ? (credit.cost_type ?? 'NONE')
+          : null,
       },
     ],
   };

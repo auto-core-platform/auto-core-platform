@@ -33,6 +33,9 @@ function show(invoice: Invoice | null, { locked = false, saved = true } = {}) {
 const discountField = () => screen.getByRole('textbox', { name: 'Rabatt gesamt' })
 const priceField = () => screen.getByRole('textbox', { name: 'Endpreis brutto' })
 
+const takeoverLine = () => screen.queryByTestId('checkout-invoice-discount-takeover')
+const tenPercent = { invoice_number: 'R-1', type: 'PERCENTAGE', value: '10.00', taken_over: true } as const
+
 const modeSelect = () => screen.getByRole('combobox', { name: 'Art des Gesamtrabatts' })
 const chooseMode = (value: string) => fireEvent.change(modeSelect(), { target: { value } })
 
@@ -185,10 +188,47 @@ describe('CheckoutInvoiceDiscount (AUT-4064)', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['PERCENTAGE', '10.00', true, 'Rabatt 10 % aus R-1 übernommen'],
+    ['PERCENTAGE', '7.25', true, 'Rabatt 7,25 % aus R-1 übernommen'],
+    ['FLAT_AMOUNT', '50.00', true, 'Rabatt € 50,00 aus R-1 übernommen'],
+    ['FLAT_AMOUNT', '50.00', false, 'Rabatt € 50,00 aus R-1 nicht übernommen: passt nicht zur neuen Rechnung'],
+  ] as const)('WHEN the credited invoice had %s %s (taken over: %s) THEN the draft says "%s"', (type, value, taken_over, text) => {
+    show(draft({ discount_takeover: { invoice_number: 'R-1', type, value, taken_over } }))
+    expect(takeoverLine()).toHaveTextContent(text)
+  })
+
+  it('WHEN the saved draft no longer names a source THEN the line is gone', () => {
+    const view = (over: Partial<Invoice>) => (
+      <CheckoutInvoiceDiscount invoice={draft(over)} locked={false} onSave={vi.fn()} />
+    )
+    const { rerender } = render(view({ discount_takeover: tenPercent }))
+    expect(takeoverLine()).toBeInTheDocument()
+    rerender(view({ global_discount_type: 'PERCENTAGE', global_discount_value: '5.00' }))
+    expect(takeoverLine()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [true, 'Entwurf mit Rabatt 10 % aus R-1: € 143,25'],
+    [false, 'Rabatt 10 % aus R-1 nicht übernommen: passt nicht zur neuen Rechnung'],
+  ])('WHEN there is no draft yet (taken over: %s) THEN the line says "%s"', (taken_over, text) => {
+    render(
+      <CheckoutInvoiceDiscount
+        invoice={null}
+        locked={false}
+        onSave={vi.fn()}
+        upcomingDiscount={{ takeover: { ...tenPercent, taken_over }, gross: '143.25' }}
+      />,
+    )
+    expect(takeoverLine()).toHaveTextContent(text)
+    expect(screen.getByTestId('checkout-invoice-discount-later')).toBeInTheDocument()
+  })
+
   it('has English texts', async () => {
     i18n.addResourceBundle('en', 'workshop', enWorkshop, true, true)
     await i18n.changeLanguage('en')
-    show(draft())
+    show(draft({ discount_takeover: tenPercent }))
+    expect(takeoverLine()).toHaveTextContent('Discount 10 % taken over from R-1')
     expect(screen.getByRole('textbox', { name: 'Total discount' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Final gross price' })).toBeInTheDocument()
   })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/button'
 import { getErrorBody, getErrorCode } from '../../lib/error-utils'
+import { isSamePhone } from '../../lib/phone-digits'
 
 const EMAIL_MATCH_CODE = 'WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH'
 
@@ -38,13 +39,11 @@ interface QuickRegisterCustomerMatchProps {
 
 type Step = 'choose' | 'phone'
 
-const digitsOf = (phone: string) => phone.replace(/\D/g, '')
-
 /** The phone the advisor typed when it differs from the existing customer's one. */
 export function differingPhone(entered: string | undefined, existing: string | undefined): string | null {
     const typed = entered?.trim()
     if (!typed) return null
-    return digitsOf(typed) === digitsOf(existing ?? '') ? null : typed
+    return isSamePhone(typed, existing) ? null : typed
 }
 
 /** Asks whether to use the customer behind the email or create a new one; scrolls the whole prompt into view and focuses the first button. */

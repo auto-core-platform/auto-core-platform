@@ -449,6 +449,7 @@ export class InventoryCountService {
       id,
       userId,
       dto.recountLineIds,
+      dto.postingDay,
     );
     return { ...(await this.load(this.prisma, access, id)), recountCount };
   }
@@ -544,6 +545,8 @@ export class InventoryCountService {
       positionCount: preview.positionCount,
       totalValue: preview.totalValue.toString(),
       effectiveDate: preview.effectiveDate,
+      countDateBookable: preview.countDateBookable,
+      countDateLockedUntil: preview.countDateLockedUntil,
       movementsSinceEffectiveDate: preview.movementsSinceEffectiveDate,
       surplusCount: preview.surplusCount,
       surplusValue: preview.surplusValue.toString(),

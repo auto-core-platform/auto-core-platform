@@ -12,7 +12,7 @@ import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-picker
 import { buildNewEstimateHref } from '@/features/workshop/new-estimate-prefill'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateInvoiceDraft, canCreateSalesOrder, canCreateWorkshopEntry, canDecommissionVehicle, canDeleteVehicle, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canLiftCustomerPrivacyObjection, canResolveVehicleIdentity } from './action-role-predicates'
+import { canCreateVehicle, canCreateVehicleCampaign, canEditVehicle, canCreateCustomer, canCreateInvoiceDraft, canCreateSalesOrder, canCreateWorkshopEntry, canDecommissionVehicle, canDeleteVehicle, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction, canReadCustomerConsent, canMergeCustomers, canUpdateCustomer, canLiftCustomerPrivacyObjection, canResolveVehicleIdentity } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -167,6 +167,11 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     } as EntityActionDefinition<CustomerBlockTarget, RecordActionNavigation>,
     removeAdvertisingBlock: dialogAction(ids.customerRemoveAdvertisingBlock, t('advertisingBlock.mail_stop.remove'), customerPath, canManageCustomerConsent),
     liftPrivacyObjection: dialogAction(ids.customerLiftPrivacyObjection, t('advertisingBlock.privacy_objection.remove'), customerPath, canLiftCustomerPrivacyObjection),
+    editPhones: {
+      ...dialogAction(ids.customerEditPhones, t('phones.action'), customerPath, canUpdateCustomer),
+      paletteLabel: t('phones.paletteLabel'),
+      searchKeywords: t('phones.keywords'),
+    },
     merge: {
       ...dialogAction(ids.customerMerge, t('merge.action'), customerPath, canMergeCustomers, Merge),
       paletteLabel: t('merge.title'),

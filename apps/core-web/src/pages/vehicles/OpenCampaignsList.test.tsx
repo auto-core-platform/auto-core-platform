@@ -655,6 +655,18 @@ describe('OpenCampaignsList contact and appointment (AUT-3661)', () => {
     expect(screen.queryByText(deVehicles.customerContact.doNotContact)).toBeNull()
   })
 
+  it.each([
+    ['RECALL', 1],
+    ['CAMPAIGN', 0],
+  ])('%s: a further number has %i call links, a campaign consent covers the preferred one only (AUT-4905)', (type, links) => {
+    show({ type, customer: { ...contact, further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }] } })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+
+    const numbers = within(screen.getByRole('dialog', { name: deCommon.customerPhones.others }))
+    expect(numbers.getByText('0316 555123')).toBeInTheDocument()
+    expect(numbers.queryAllByRole('link')).toHaveLength(links)
+  })
+
   it('links "Termin planen" to the planner with vehicle, reason and case', () => {
     show({ customer: contact })
 

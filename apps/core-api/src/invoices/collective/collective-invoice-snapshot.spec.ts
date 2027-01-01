@@ -20,6 +20,10 @@ import type {
   CollectiveInvoiceInput,
   CollectiveInvoiceLine,
 } from './collective-invoice.types.js';
+import {
+  asMember,
+  inClosingUntil,
+} from '../../finance/closing-permission.spec.support.js';
 
 const d = (value: string) => new Prisma.Decimal(value);
 
@@ -261,6 +265,20 @@ describe('collectCollectiveInvoiceProblems (AUT-4537)', () => {
     await expect(problemsOf({}, tx)).resolves.toEqual([
       { code: 'FISCAL_PERIOD_LOCKED' },
     ]);
+  });
+
+  it('names a month in closing for a user without the permission only (AUT-4900)', async () => {
+    const tx = collectiveTx();
+    tx.legalEntityFinanceSettings.findFirst.mockResolvedValue(
+      inClosingUntil('2099-12-31'),
+    );
+
+    await expect(asMember('SALES', () => problemsOf({}, tx))).resolves.toEqual([
+      { code: 'FISCAL_PERIOD_IN_CLOSING' },
+    ]);
+    await expect(
+      asMember('ACCOUNTING', () => problemsOf({}, tx)),
+    ).resolves.toEqual([]);
   });
 
   it('asks for the UID of a business above EUR 10,000 gross in Austria', async () => {

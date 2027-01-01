@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { HrSiteScopeService } from './hr-site-scope.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 
 export function assertCanReadSchedules(role: string | undefined): void {
@@ -14,8 +15,10 @@ export function assertCanReadSchedules(role: string | undefined): void {
   }
 }
 
-export async function assertScheduleEmployeeExists(
+/** 404 for an unknown employee and for one of another site. */
+export async function assertScheduleEmployee(
   prisma: PrismaService,
+  siteScope: Pick<HrSiteScopeService, 'assertEmployee'>,
   employeeId: string,
   tenantId: string,
 ): Promise<void> {
@@ -26,6 +29,7 @@ export async function assertScheduleEmployeeExists(
   if (!employee) {
     throw new NotFoundException(`Employee ${employeeId} not found`);
   }
+  await siteScope.assertEmployee(employeeId);
 }
 
 export async function assertAuthorizedScheduleSite(

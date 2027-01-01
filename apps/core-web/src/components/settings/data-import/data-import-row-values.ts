@@ -6,6 +6,7 @@ import { i18n } from "@/lib/i18n";
 import {
   formatCurrency,
   formatIsoDateOnly,
+  formatIsoMonth,
   formatNumber,
   formatQuantity,
 } from "@/lib/format";
@@ -34,7 +35,13 @@ const MONEY_FIELDS = new Set([
 ]);
 
 /** The planners send these as decimal strings ("4.000"). */
-const QUANTITY_FIELDS = new Set(["quantity", "existing_quantity", "delta"]);
+const QUANTITY_FIELDS = new Set([
+  "quantity",
+  "existing_quantity",
+  "delta",
+  "min_stock",
+  "refill_to",
+]);
 
 /** Internal ids: the names behind them show in the changes of an update row. */
 const ID_FIELDS = new Set(["brand_id", "revenue_group_id", "category_id"]);
@@ -93,7 +100,9 @@ export function importValueLabel(
   if (field.startsWith("custom_fields."))
     return field.slice("custom_fields.".length);
   const own = `dataImport.dryRun.fields.${field}`;
-  if (i18n.exists(own, { ns: "settings" }))
+  // The monthly file names its quantity "Abgang", not "Menge".
+  const usesWizardLabel = entityType === "PART_SITE_MONTHLY_QUANTITY";
+  if (!usesWizardLabel && i18n.exists(own, { ns: "settings" }))
     return t(own as "dataImport.dryRun.fields.quantity");
   // Labor files name the make only in the fitment column.
   const wizard =
@@ -127,6 +136,8 @@ export function formatImportValue(
     return field.includes("year") ? String(value) : formatNumber(value);
   }
   if (/^\d{4}-\d{2}-\d{2}($|T)/.test(value)) return formatIsoDateOnly(value);
+  // Only the month column: a part number can look the same.
+  if (field === "month") return formatIsoMonth(value);
   return codeLabel(field, value);
 }
 

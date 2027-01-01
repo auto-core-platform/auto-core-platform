@@ -1,3 +1,4 @@
+import { readFurtherPhones } from '../customer/customer-phones.js';
 import { asPlainRecord } from './custom-fields.validation.js';
 
 /** AUT-4698: the personal columns an erasure empties; a value in one of them means the record was filled again. */
@@ -5,6 +6,8 @@ const EMPTIED_FIELDS = [
   'company_name',
   'email',
   'phone',
+  'phone_kind',
+  'phone_note',
   'vat_id',
   'address_street',
   'address_zip',
@@ -35,6 +38,9 @@ export const REFILLED_CUSTOMER_SELECT = {
   company_name: true,
   email: true,
   phone: true,
+  phone_kind: true,
+  phone_note: true,
+  further_phones: true,
   vat_id: true,
   address_street: true,
   address_zip: true,
@@ -62,6 +68,7 @@ type ErasableCustomer = {
   first_name?: string | null;
   last_name?: string | null;
   custom_fields?: unknown;
+  further_phones?: unknown;
   field_history?: unknown;
   eInvoiceRequirements?: Array<{
     [K in (typeof RECIPIENT_FIELDS)[number]]?: string | null;
@@ -84,6 +91,9 @@ export function refilledCustomerFields(customer: ErasableCustomer): string[] {
   }
   if (Object.keys(asPlainRecord(customer.custom_fields)).length > 0) {
     fields.push('custom_fields');
+  }
+  if (readFurtherPhones(customer.further_phones).length > 0) {
+    fields.push('further_phones');
   }
   if (hasHistory(customer.field_history)) {
     fields.push('field_history');

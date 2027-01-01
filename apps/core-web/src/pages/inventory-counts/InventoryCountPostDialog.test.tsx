@@ -26,6 +26,8 @@ const previewData: InventoryCountPostingPreview = {
   shortageValue: '-10.00',
   topDeviations: [],
   effectiveDate: '2026-12-21',
+  countDateBookable: false,
+  countDateLockedUntil: null,
   movementsSinceEffectiveDate: 0,
   alreadyBooked: [],
   blocked: [],
@@ -60,8 +62,9 @@ function renderDialog(overrides?: {
   onRefetchStatus?: () => Promise<InventoryCount['status'] | undefined>
   onRequestRecount?: (lineIds: string[]) => Promise<unknown>
   preview?: Partial<InventoryCountPostingPreview>
+  refetch?: () => void
 }) {
-  mockUsePreview.mockReturnValue({ data: { ...previewData, ...overrides?.preview }, isError: false })
+  mockUsePreview.mockReturnValue({ data: { ...previewData, ...overrides?.preview }, isError: false, refetch: overrides?.refetch })
   const onPost = overrides?.onPost ?? vi.fn().mockResolvedValue(undefined)
   const onOpenChange = overrides?.onOpenChange ?? vi.fn()
   render(
@@ -203,7 +206,7 @@ describe('InventoryCountPostDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: post.postOthers }))
 
-    await waitFor(() => expect(onPost).toHaveBeenCalledWith(['line-9']))
+    await waitFor(() => expect(onPost).toHaveBeenCalledWith({ recountLineIds: ['line-9'], postingDay: 'TODAY' }))
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
         '2 Korrekturen gebucht. Nachzählung IV-2 angelegt.',
@@ -220,6 +223,54 @@ describe('InventoryCountPostDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.detail.requestRecount }))
 
     await waitFor(() => expect(onRequestRecount).toHaveBeenCalledWith(['line-9']))
+  })
+
+  describe('posting date (AUT-4893)', () => {
+    const countDate = () => screen.getByRole('radio', { name: 'Stichtag 21.12.2026' })
+    const today = () => screen.getByRole('radio', { name: /^Heute / })
+    const submit = () => fireEvent.click(screen.getByRole('button', { name: deInventory.inventoryCounts.actions.post }))
+
+    it.each([
+      { choice: 'nothing', postingDay: 'COUNT_DATE', warns: 0 },
+      { choice: 'today', postingDay: 'TODAY', warns: 1 },
+    ])('proposes the count date in an open month and posts $postingDay after choosing $choice', async ({ choice, postingDay, warns }) => {
+      const { onPost } = renderDialog({ preview: { countDateBookable: true } })
+      expect(countDate()).toBeChecked()
+      if (choice === 'today') fireEvent.click(today())
+      expect(screen.queryAllByTestId('inventory-count-post-stichtag-warning')).toHaveLength(warns)
+
+      submit()
+
+      await waitFor(() => expect(onPost).toHaveBeenCalledWith({ recountLineIds: [], postingDay }))
+    })
+
+    it('says why a locked count date cannot be chosen and posts today', async () => {
+      const { onPost } = renderDialog({ preview: { countDateLockedUntil: '2026-12-31' } })
+
+      expect(countDate()).toBeDisabled()
+      expect(countDate()).toHaveAccessibleDescription('Stichtag nicht wählbar: Zeitraum bis 31.12.2026 ist gesperrt.')
+      expect(today()).toBeChecked()
+      submit()
+
+      await waitFor(() => expect(onPost).toHaveBeenCalledWith({ recountLineIds: [], postingDay: 'TODAY' }))
+    })
+
+    it('offers no choice when the count date is not in the past', () => {
+      renderDialog()
+
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      expect(screen.getByTestId('inventory-count-post-booking-date')).toHaveTextContent('Buchung mit heutigem Datum')
+    })
+
+    it('reads the preview again when the month was locked meanwhile', async () => {
+      const refetch = vi.fn()
+      renderDialog({ onPost: vi.fn().mockRejectedValue({ status: 422, data: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-12-31' } }), preview: { countDateBookable: true }, refetch })
+
+      submit()
+
+      await waitFor(() => expect(refetch).toHaveBeenCalled())
+      expect(screen.getByTestId('inventory-count-post-error')).toBeInTheDocument()
+    })
   })
 
   it('AUT-3152: without blocked lines there is no blocked panel and the button stays "Buchen"', () => {

@@ -18,7 +18,7 @@ import {
   service,
   type UiAuditSeedContext,
 } from './ui-audit-context.js';
-import { viennaDate } from './ui-audit-dates.js';
+import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
 import { ensureLegalEntityFinanceSettings } from '../../finance/legal-entity-finance-settings.helpers.js';
 
@@ -307,8 +307,9 @@ async function backdateLastMonthAdjustment(
         type: TransactionType.ADJUSTMENT,
         note: `${ADJUSTMENT_MARKER} (last month)`,
         // Only a row still in this month moves; a re-run in a later month leaves it in its period.
+        // The month starts at midnight in Vienna, before it does in UTC.
         createdAt: {
-          gte: new Date(`${viennaDate(0).slice(0, 8)}01T00:00:00.000Z`),
+          gte: viennaDateTime(1 - Number(viennaDate(0).slice(8)), 0),
         },
       },
       data: { createdAt },

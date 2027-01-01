@@ -65,6 +65,8 @@ export class InventoryCountProtocolDto {
     string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) postedAt!:
     string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) postingDate!:
+    string | null;
   @ApiPropertyOptional({ type: String, nullable: true }) postedByName!:
     string | null;
   @ApiProperty({ type: [String] }) counterNames!: string[];

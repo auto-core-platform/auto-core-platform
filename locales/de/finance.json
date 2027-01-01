@@ -236,7 +236,6 @@
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto fehlt",
       "MISSING_LEGAL_ENTITY": "Rechtsträger fehlt",
       "EXPORT_AMOUNT_UNWRITABLE": "Betrag nicht exportierbar",
-      "PURCHASE_NUMBER_UNWRITABLE": "Rechnungsnummer nicht exportierbar",
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
@@ -267,6 +266,7 @@
       "VEHICLE_PURCHASE": "Fahrzeugankauf",
       "VEHICLE_PURCHASE_OFFSET": "Verrechnung Fahrzeugankauf",
       "VEHICLE_TRADE_IN_CORRECTION": "Korrektur Inzahlungnahme",
+      "VEHICLE_TRADE_IN_RETURN": "Rückgabe Inzahlungnahme",
       "VEHICLE_PREPARATION_COST": "Fahrzeugaufbereitung",
       "VEHICLE_COST_OF_SALE": "Wareneinsatz Fahrzeug",
       "CUSTOMER_PAYMENT": "Kundenzahlung per Bank",
@@ -306,7 +306,6 @@
       "MISSING_CREDITOR_ACCOUNT": "Kreditorenkonto beim Lieferanten hinterlegen (nur Ziffern).",
       "MISSING_LEGAL_ENTITY": "Beleg einem Rechtsträger zuordnen.",
       "EXPORT_AMOUNT_UNWRITABLE": "Negative Position: in diesem Profil manuell buchen.",
-      "PURCHASE_NUMBER_UNWRITABLE": "Gebuchte Rechnung stornieren und mit gültiger Nummer neu erfassen (kein „;“, „\"“ oder führendes „-“, „+“, „=“, „@“).",
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
@@ -3167,6 +3166,13 @@
       "saved": "Gutschrift verrechnet",
       "saveFailed": "Verrechnung fehlgeschlagen.",
       "max": "Betrag von 0,01 bis {{amount}} eingeben."
+    },
+    "costType": {
+      "change": "Kostenart ändern",
+      "saved": "Kostenart gespeichert",
+      "saveFailed": "Kostenart nicht gespeichert",
+      "several": "Mehrere Kostenarten in der Rechnung. Vorschlag prüfen.",
+      "proposalFailed": "Vorschlag nicht geladen. Ohne Auswahl gilt die Kostenart der Rechnung."
     },
     "expectedTitle": "Erwartete Gutschriften"
   },

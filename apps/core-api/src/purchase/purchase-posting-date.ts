@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import {
   assertNotInLockedFiscalPeriod,
   isInLockedFiscalPeriod,
+  type FiscalLock,
 } from '../finance/fiscal-lock.helpers.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 
@@ -30,28 +31,28 @@ export function assertPostingDateNotBeforeDocument(
   }
 }
 
-/** The chosen day, else the document date, else (its period being locked) the first open day. */
+/** The chosen day, else the document date, else (that day being closed for the caller) the first open day. */
 function defaultedPostingDate(
   documentDate: Date,
   requested: Date | null,
-  lockDate: Date | null,
+  lock: FiscalLock | null,
 ): Date {
   if (requested) return calendarDay(requested);
-  if (!lockDate || !isInLockedFiscalPeriod(documentDate, lockDate)) {
+  if (!lock || !isInLockedFiscalPeriod(documentDate, lock)) {
     return calendarDay(documentDate);
   }
-  return new Date(lockDate.getTime() + 86_400_000);
+  return new Date(lock.day.getTime() + 86_400_000);
 }
 
-/** The day to book on; refuses a day before the document date or in a locked period. */
+/** The day to book on; refuses a day before the document date or on a day closed for the caller. */
 export function resolvePostingDate(
   documentDate: Date,
   requested: Date | null,
-  lockDate: Date | null,
+  lock: FiscalLock | null,
 ): Date {
-  const postingDate = defaultedPostingDate(documentDate, requested, lockDate);
+  const postingDate = defaultedPostingDate(documentDate, requested, lock);
   assertPostingDateNotBeforeDocument(postingDate, documentDate);
-  assertNotInLockedFiscalPeriod(postingDate, lockDate);
+  assertNotInLockedFiscalPeriod(postingDate, lock);
   return postingDate;
 }
 

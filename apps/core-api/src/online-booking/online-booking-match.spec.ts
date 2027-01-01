@@ -52,6 +52,7 @@ describe('plate holder and name variants (AUT-3780)', () => {
     email: null,
     phone: null,
     phone_digits: null,
+    further_phone_digits: null,
     block_level: 'NONE',
     vehicles: [] as Array<{ plate_normalized: string }>,
     ...extra,
@@ -158,6 +159,28 @@ describe('plate holder and name variants (AUT-3780)', () => {
       'c-holder',
       'c-phone',
     ]);
+  });
+
+  it('suggests a customer by a further number, but not by a part of it (AUT-4905)', async () => {
+    const byWork = person('c-work', 'Eva', 'Beispiel', {
+      phone_digits: '06641234567',
+      further_phone_digits: ' 0316555123 ',
+    });
+    const ask = async (phone: string) => {
+      const [status] = await batchMatchStatuses(
+        {
+          auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+          customer: { findMany: jest.fn().mockResolvedValue([byWork]) },
+          vehicle: { findMany: jest.fn().mockResolvedValue([]) },
+        } as never,
+        't-1',
+        [{ ...request('Somebody Else'), phone }],
+      );
+      return status.customerStatus;
+    };
+
+    expect(await ask('+43 316 555123')).toBe('CANDIDATES');
+    expect(await ask('0316 5551')).toBe('NEW');
   });
 
   it('keeps the exact e-mail match and also lists another holder of the plate', async () => {

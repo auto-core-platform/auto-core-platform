@@ -19,10 +19,11 @@ import { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import { RequestContextService } from '../../common/services/request-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { FinanceService } from '../../finance/finance.service.js';
+import { lockFinanceSettings } from '../../finance/fiscal-lock.helpers.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   assertPersistedSiteId,
-  lockSitesAndAssertActive,
+  lockSitesBeforeFinanceSettings,
 } from '../../site/document-retarget.helpers.js';
 import {
   bankPaidException,
@@ -118,7 +119,9 @@ export class TradeInRevaluationApplyService {
       'Vehicle sale site ownership is required',
     );
     await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, scope.tenantId, [siteId]);
+      await lockSitesBeforeFinanceSettings(tx, scope.tenantId, [siteId]);
+      // Before the documents: the check of the receipt day takes this lock, too (AUT-4900).
+      await lockFinanceSettings(tx, scope.tenantId);
       // Lock the sale row, the order finalize and the take-back use.
       await tx.vehicleSale.updateMany({
         where: { id: saleId, tenant_id: scope.tenantId },

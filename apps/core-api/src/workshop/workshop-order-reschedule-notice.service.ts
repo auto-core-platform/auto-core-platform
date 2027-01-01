@@ -45,11 +45,16 @@ import {
   appointmentVisit,
 } from './workshop-appointment-mail.load.js';
 import { effectiveBringAt } from './workshop-bring-time.js';
+import { furtherPhonesField } from '../customer/customer-phones.js';
 
 const ORDER_SELECT = {
   ...APPOINTMENT_ORDER_SELECT,
   customer: {
-    select: { ...APPOINTMENT_ORDER_SELECT.customer.select, phone: true },
+    select: {
+      ...APPOINTMENT_ORDER_SELECT.customer.select,
+      phone: true,
+      further_phones: true,
+    },
   },
   scheduled_end_at: true,
   reschedule_notice_from_start_at: true,
@@ -289,6 +294,7 @@ async function describePendingNotice(
 function contactValues(customer: RescheduleOrder['customer']) {
   return {
     phone: customer?.phone?.trim() || null,
+    ...(customer ? furtherPhonesField(customer) : {}),
     email: customer?.email?.trim() || null,
   };
 }

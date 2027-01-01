@@ -81,6 +81,24 @@ describe('OrderIntakeValueField (AUT-3909)', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', keyTag: null }))
   })
 
+  it('fills the callback number from the numbers of the customer and saves it as plain text (AUT-4905)', async () => {
+    const mutateAsync = mockApi()
+    const customer = { phone: '0664 1000001', further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }] }
+    await edit('callbackPhone', { ...base, customer } as unknown as WorkshopOrder, 'x')
+    fireEvent.click(screen.getByRole('button', { name: /0316 555123.*Arbeit/ }))
+
+    expect(screen.getByRole('textbox')).toHaveValue('0316 555123')
+    expect(mutateAsync).not.toHaveBeenCalled()
+    save()
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'o1', callbackPhone: '0316 555123' }))
+  })
+
+  it('offers no pick buttons with one number (AUT-4905)', async () => {
+    mockApi()
+    await edit('callbackPhone', { ...base, customer: { phone: '0664 1000001', further_phones: [] } } as unknown as WorkshopOrder, 'x')
+    expect(screen.queryByRole('group', { name: deWorkshop.startService.callbackPhonePick })).not.toBeInTheDocument()
+  })
+
   it('shows an error for an invalid value and sends nothing', async () => {
     const mutateAsync = mockApi()
     await edit('fuelLevel', base, '120')

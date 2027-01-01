@@ -20,6 +20,7 @@ const EXPORTS = '/api/finance/accounting-exports';
 
 type Booking = {
   account: string;
+  contra: string;
   side: string;
   amount: string;
   reference: string;
@@ -264,6 +265,7 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
         const at = (index: number) => unquote(fields[index]);
         return {
           account: at(DATEV_DATA_COLUMN_INDEX.KONTO),
+          contra: at(DATEV_DATA_COLUMN_INDEX.GEGENKONTO),
           side: at(DATEV_DATA_COLUMN_INDEX.SOLL_HABEN),
           amount: at(DATEV_DATA_COLUMN_INDEX.UMSATZ).replace(',', '.'),
           reference: at(DATEV_DATA_COLUMN_INDEX.BELEGFELD_1),
@@ -350,7 +352,7 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
     expect(references((await exportNow()).bookings)).toEqual(['RE-2 S']);
   });
 
-  it('books back a supplier bill cancelled after its export', async () => {
+  it('books a supplier bill back on the accounts of its file after both accounts changed (AUT-4888)', async () => {
     const vendor = await prisma.vendor.create({
       data: {
         tenant_id: tenantId,
@@ -389,11 +391,23 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
       .set('Authorization', admin)
       .send({ reason: 'Entered twice' })
       .expect(200);
+    await prisma.vendor.update({
+      where: { id: vendor.id },
+      data: { account_number: '70011' },
+    });
+    await prisma.legalEntityAccountingProfile.updateMany({
+      where: { tenant_id: tenantId, legal_entity_id: entityId },
+      data: { serializer_params: { purchaseExpenseAccount: '3200' } },
+    });
 
     const file2 = await exportNow();
 
     expect(file1.bookings).toEqual([
-      expect.objectContaining({ account: '70000', side: 'H' }),
+      expect.objectContaining({
+        account: '70000',
+        contra: '3400',
+        side: 'H',
+      }),
     ]);
     expect(file2.bookings).toEqual([{ ...file1.bookings[0], side: 'S' }]);
   });
@@ -440,5 +454,67 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
       },
     });
     await withdraw(run.id, accounting).expect(200);
+  });
+
+  // Keep this test last: its stock movement cannot be deleted and would be in the exports of later tests.
+  it('delivers a stocktake difference of an exported month with its next export (AUT-4893)', async () => {
+    await seedDeAccountingExportProfile(base, tenantId, entityId, {
+      isEnabled: true,
+      serializerParams: {
+        stockAdjustmentAccount: '5800',
+        stockAdjustmentStockAccount: '3300',
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: 'COUNT-4893',
+        name: 'Filter',
+        retail_price: 20,
+        unit: 'pcs',
+      },
+    });
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: 'BIN-4893',
+        name: 'Bin',
+        type: 'bin',
+        site_id: fixture.site.id,
+      },
+    });
+    await post(`/api/inventory/${item.id}/receive`, {
+      locationId: bin.id,
+      quantity: 10,
+      unitCost: 4,
+    }).expect(204);
+    await invoice('RE-1');
+    const file1 = await exportNow();
+    await openAccountingExportFinancePeriod(prisma, tenantId);
+
+    const counts = '/api/inventory-counts';
+    const created = await post(counts, {
+      scope: 'ITEM_LIST',
+      itemIds: [item.id],
+      effectiveDate: PERIOD.dateTo,
+    }).expect(201);
+    const count = `${counts}/${created.body.id}`;
+    const opened = await post(`${count}/open`, {}).expect(200);
+    await post(`${count}/lines/${opened.body.lines[0].id}/entries`, {
+      quantity: 8,
+    }).expect(201);
+    await post(`${count}/complete`, {}).expect(200);
+    await post(`${count}/post`, { postingDay: 'COUNT_DATE' }).expect(200);
+    const file2 = await exportNow();
+
+    expect(references(file1.bookings)).toEqual(['RE-1 S']);
+    expect(file2.bookings).toEqual([
+      expect.objectContaining({
+        account: '3300',
+        contra: '5800',
+        side: 'H',
+        amount: '8.00',
+      }),
+    ]);
   });
 });

@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { customerPhoneNumbers } from '@/lib/phone-digits'
 import { ArrowLeft, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -169,7 +170,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
 
       <CustomerReceivablesCredit customerId={customer.id} />
 
-      <OpenBookingRequestsHint matcher={{ email: customer.email, phone: customer.phone }} />
+      <OpenBookingRequestsHint matcher={{ email: customer.email, phones: customerPhoneNumbers(customer).map(({ phone }) => phone) }} />
 
       <CustomerAdvertisingBlock customerId={customer.id} />
 

@@ -294,6 +294,56 @@ describe('AccountingExportSettingsPanel', () => {
     ).toHaveAttribute('href', '/?tab=finance')
   })
 
+  it.each([
+    [[{ number: 'M"<2', numberInFile: 'M-<2' }, { number: '-77', numberInFile: '77' }], '2 Belegnummer(n)', 'M"<2 → M-<2, -77 → 77'],
+    [[], null, null],
+  ])('AUT-4884: names the supplier numbers the file holds differently: %j', async (rewrittenNumbers, count, numbers) => {
+    previewMutateAsync.mockResolvedValue({ ...previewResult, rewrittenNumbers })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByText(deSettings.accountingExport.preview.columns.account)).toBeInTheDocument()
+    const notice = screen.queryByTestId('accounting-export-rewritten-numbers')
+    if (!count || !numbers) {
+      expect(notice).not.toBeInTheDocument()
+      return
+    }
+    expect(notice).toHaveTextContent(count)
+    expect(notice).toHaveTextContent(numbers)
+  })
+
+  it.each([[['ST-1', 'R"77']], [[]]])(
+    'AUT-4888: names the counter bookings on the accounts of today: %j',
+    async (counterBookingsOnCurrentSettings) => {
+      previewMutateAsync.mockResolvedValue({ ...previewResult, counterBookingsOnCurrentSettings })
+      render(
+        <MemoryRouter>
+          <AccountingExportSettingsPanel canManageExports />
+        </MemoryRouter>,
+      )
+
+      fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+      fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+      fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+      expect(await screen.findByText(deSettings.accountingExport.preview.columns.account)).toBeInTheDocument()
+      const notice = screen.queryByTestId('accounting-export-counter-bookings')
+      if (counterBookingsOnCurrentSettings.length === 0) {
+        expect(notice).not.toBeInTheDocument()
+        return
+      }
+      expect(notice).toHaveTextContent('2 Gegenbuchung(en)')
+      expect(notice).toHaveTextContent('ST-1, R"77')
+    },
+  )
+
   it('AUT-2885: names the missing settings fields once per blocker and shows the assumed 19 % notice', async () => {
     previewMutateAsync.mockResolvedValue({
       ...previewResult,

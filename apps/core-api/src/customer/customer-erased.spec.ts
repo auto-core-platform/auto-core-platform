@@ -16,7 +16,11 @@ function prismaMock() {
     update: jest.fn(),
     updateMany: jest.fn().mockResolvedValue({ count: 1 }),
   };
-  const tables = { auditLog, customer };
+  const tables = {
+    auditLog,
+    customer,
+    $queryRaw: jest.fn().mockResolvedValue([]),
+  };
   return {
     ...tables,
     $transaction: jest.fn((fn: (tx: typeof tables) => unknown) => fn(tables)),

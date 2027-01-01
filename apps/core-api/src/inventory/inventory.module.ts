@@ -3,6 +3,8 @@ import { InventoryService } from './inventory.service.js';
 import { InventoryController } from './inventory.controller.js';
 import { CatalogItemLifecycleController } from './catalog-item-lifecycle.controller.js';
 import { CatalogItemLifecycleService } from './catalog-item-lifecycle.service.js';
+import { CatalogItemStockLevelBulkController } from './catalog-item-stock-level-bulk.controller.js';
+import { CatalogItemStockLevelBulkService } from './catalog-item-stock-level-bulk.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { LedgerService } from './ledger.service.js';
@@ -27,6 +29,7 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
 import { InventoryValueController } from './inventory-value.controller.js';
 import { InventoryValueService } from './inventory-value.service.js';
 import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
+import { InventoryMovementSummaryService } from './inventory-movement-summary.service.js';
 
 @Module({
   imports: [
@@ -42,10 +45,12 @@ import { InventoryCostSummaryService } from './inventory-cost-summary.service.js
     InventoryController,
     InventoryValueController,
     CatalogItemLifecycleController,
+    CatalogItemStockLevelBulkController,
   ],
   providers: [
     InventoryService,
     CatalogItemLifecycleService,
+    CatalogItemStockLevelBulkService,
     InventoryItemMutationsService,
     RevalueUnvaluedAdjustmentsService,
     GuardedPriceService,
@@ -62,6 +67,7 @@ import { InventoryCostSummaryService } from './inventory-cost-summary.service.js
     PermissionResolver,
     InventoryValueService,
     InventoryCostSummaryService,
+    InventoryMovementSummaryService,
   ],
   exports: [
     InventoryItemMutationsService,

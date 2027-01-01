@@ -69,7 +69,9 @@ describe('InvoiceWorkshopDraftProposeService split invoicing guard (AUT-640)', (
 });
 
 describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
-  const digestOf = async (percent?: number): Promise<unknown> => {
+  const INPUT = { workshop_order_id: '00000000-0000-4000-8000-000000000001' };
+
+  const serviceFor = (percent?: number, invoices: unknown[] = []) => {
     const line = {
       id: 'line-1',
       type: WorkshopLineItemType.PART,
@@ -100,21 +102,26 @@ describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
             address_country: 'AT',
           },
           tasks: [{ id: 'task-1', line_items: [line] }],
+          invoices,
         }),
       },
       site: { findFirst: jest.fn().mockResolvedValue(null) },
       financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
       revenueGroup: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const service = new InvoiceWorkshopDraftProposeService(
+    return new InvoiceWorkshopDraftProposeService(
       prisma as never,
       { getTenantId: jest.fn().mockResolvedValue('tenant-1') } as never,
       { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
       {} as never,
     );
-    const enriched = await service.enrichInput({
-      workshop_order_id: '00000000-0000-4000-8000-000000000001',
-    });
+  };
+
+  const digestOf = async (
+    percent?: number,
+    invoices?: unknown[],
+  ): Promise<unknown> => {
+    const enriched = await serviceFor(percent, invoices).enrichInput(INPUT);
     return (enriched as Record<string, unknown>).pinned_billable_digest;
   };
 
@@ -123,5 +130,31 @@ describe('InvoiceWorkshopDraftProposeService lines digest (AUT-4354)', () => {
     expect(await digestOf(50)).not.toBe(tenPercent);
     expect(await digestOf(0)).not.toBe(tenPercent);
     expect(await digestOf(0)).toBe(await digestOf());
+  });
+
+  it('counts the discount taken over from the credited invoice (AUT-4829)', async () => {
+    const credited = (percent: number | null) => [
+      {
+        id: 'invoice-1',
+        invoice_number: 'R-1',
+        cost_bearer: CostBearer.CUSTOMER,
+        fully_credited_at: new Date('2027-01-01T00:00:00Z'),
+        global_discount_type: percent && DiscountType.PERCENTAGE,
+        global_discount_value: percent && new Prisma.Decimal(percent),
+        items: [{ workshop_task_line_item_id: 'line-1' }],
+      },
+    ];
+    const grossOf = async (invoices: unknown[]) =>
+      (await serviceFor(undefined, invoices).buildPolicyContext(INPUT))
+        .amount_eur;
+
+    expect(await grossOf(credited(null))).toBe(120);
+    expect(await grossOf(credited(10))).toBe(108);
+
+    const plain = await digestOf();
+    expect(await digestOf(undefined, credited(null))).toBe(plain);
+    const tenPercent = await digestOf(undefined, credited(10));
+    expect(tenPercent).not.toBe(plain);
+    expect(await digestOf(undefined, credited(5))).not.toBe(tenPercent);
   });
 });

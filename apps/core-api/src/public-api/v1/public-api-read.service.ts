@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { OFF_SHELF_LOCATION_TYPES } from '../../inventory/non-sellable-location-types.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { phoneWhere } from '../../customer/customer-search-where.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   PublicCustomerDto,
@@ -210,6 +211,7 @@ export class PublicApiReadService {
     const tenantId = await this.tenantContext.getTenantId();
     const paging = resolvePaging(query);
     const q = normalizeSearch(query.q);
+    const phone = q ? phoneWhere(q) : null;
     const customerWhere: Prisma.CustomerWhereInput = {
       tenant_id: tenantId,
       is_walk_in: false,
@@ -221,6 +223,7 @@ export class PublicApiReadService {
               { company_name: { contains: q, mode: 'insensitive' } },
               { email: { contains: q, mode: 'insensitive' } },
               { phone: { contains: q, mode: 'insensitive' } },
+              ...(phone ? [phone] : []),
               { vat_id: { contains: q, mode: 'insensitive' } },
             ],
           }

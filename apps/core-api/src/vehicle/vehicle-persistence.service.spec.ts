@@ -301,7 +301,7 @@ describe('VehiclePersistenceService', () => {
     expect(prisma.vehicle.findMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, id: { in: ['v-1', 'v-2'] } },
       include: {
-        customer: true,
+        customer: { omit: { further_phones: false } },
         inspection_records: {
           orderBy: [
             { inspected_on: 'desc' },

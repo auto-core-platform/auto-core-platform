@@ -123,6 +123,14 @@ describe('Art. 15 booking requests (AUT-4414)', () => {
         phones,
       ),
     ).toEqual(order(null, '0660 7777777'));
+    const work = {
+      ...customer,
+      phone: '0664 1234567',
+      further_phones: [{ phone: '+43 660 7777777', kind: 'WORK', note: null }],
+    };
+    expect(discloseOrder(order(null, '0660 7777777'), work, phones)).toEqual(
+      order(null, '0660 7777777'),
+    );
   });
 
   it('removes another requester from a note and keeps the text around it', () => {

@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { useCreateDraftInvoice } from '@/api/invoices'
 import type { WorkshopOrder } from '@/api/types'
+import type { WorkshopOrderCheckout } from '@/api/workshop-order-checkout'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import deFinance from '../../../../../locales/de/finance.json'
 import deWorkshop from '../../../../../locales/de/workshop.json'
@@ -51,6 +52,7 @@ const baseSummary = {
   invoice: null as null | { id: string; number: string | null; status: string },
   createsDrafts: true,
   openDrafts: [] as { costBearer: string; gross: string }[],
+  discountTakeover: undefined as WorkshopOrderCheckout['discountTakeover'],
 }
 
 let summary: typeof baseSummary
@@ -208,6 +210,15 @@ describe('Abrechnen und kassieren on the workshop order (AUT-4738)', () => {
     const dialog = await openDialog()
     expect(within(dialog).getByTestId('checkout-open-drafts').textContent).toMatch(/^Garantie.€.312,00 bleibt als Entwurf$/)
     expect(within(dialog).getByTestId('checkout-amount').textContent).toContain('120,00')
+  })
+
+  it('WHEN the draft takes over a discount THEN the dialog names it and the credited invoice (AUT-4829)', async () => {
+    summary.discountTakeover = { invoice_number: 'R-1', type: 'PERCENTAGE', value: '10.00', taken_over: true }
+    renderPage()
+    const dialog = await openDialog()
+    expect(within(dialog).getByTestId('checkout-invoice-discount-takeover')).toHaveTextContent(
+      'Rabatt 10 % aus R-1 übernommen',
+    )
   })
 
   it('WHEN the customer pays nothing THEN it is finished without a payment part', async () => {

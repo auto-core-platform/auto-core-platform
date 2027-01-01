@@ -83,6 +83,7 @@ export function readImportEmail(
 export function readImportPhone(
   raw: string,
   warnings: ImportRowIssue[],
+  field = 'phone',
 ): string | null {
   if (!raw || /\d/.test(raw)) {
     return raw || null;
@@ -90,7 +91,7 @@ export function readImportPhone(
   warnings.push({
     code: 'IMPORT_CUSTOMER_PHONE_INVALID',
     message: 'Phone number has no digit; value not imported',
-    field: 'phone',
+    field,
   });
   return null;
 }

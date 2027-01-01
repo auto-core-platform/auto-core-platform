@@ -61,6 +61,7 @@ import { IDEMPOTENCY_KEY_HEADER } from '../customer/customer-create-idempotency.
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { StockMoveService } from './stock-move.service.js';
 import { InventoryCostSummaryService } from './inventory-cost-summary.service.js';
+import { InventoryMovementSummaryService } from './inventory-movement-summary.service.js';
 import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { AdjustInventoryStockDto } from './dto/adjust-inventory-stock.dto.js';
 import {
@@ -106,6 +107,7 @@ export class InventoryController {
     private readonly stockMove: StockMoveService,
     private readonly defaultLocations: CatalogItemDefaultLocationService,
     private readonly costSummary: InventoryCostSummaryService,
+    private readonly movementSummary: InventoryMovementSummaryService,
   ) {}
 
   @Get('availability/:sku')
@@ -267,8 +269,15 @@ export class InventoryController {
   @ApiOkResponse({ type: InventoryItemDetailResponseDto })
   async findOne(@Param('id', ResourceIdPipe) id: string) {
     const item = await this.inventoryService.findOne(id);
-    const costSummary = await this.costSummary.findForCaller(id);
-    return costSummary ? { ...item, cost_summary: costSummary } : item;
+    const [costSummary, movementSummary] = await Promise.all([
+      this.costSummary.findForCaller(id),
+      this.movementSummary.findForActiveSite(id),
+    ]);
+    return {
+      ...item,
+      ...(costSummary ? { cost_summary: costSummary } : {}),
+      ...(movementSummary ? { movement_summary: movementSummary } : {}),
+    };
   }
 
   @Post(':id/receive')

@@ -46,6 +46,11 @@ import {
   type PostingValueSummary,
 } from './inventory-count-posting-summary.js';
 import {
+  countDateOffer,
+  lockPostingDate,
+  type CountPostingDay,
+} from './inventory-count-posting-date.js';
+import {
   invalidCountState,
   transitionInventoryCount,
   type CountAccess,
@@ -348,14 +353,15 @@ export class InventoryCountPostingService {
   ) {}
 
   /**
-   * Books one ADJUSTMENT per differing line, dated now. The status guard runs
-   * first, so a concurrent second post fails before touching the ledger.
+   * Books one ADJUSTMENT per differing line, on the count date or today (`day`). The status guard runs
+   * before the plan, so a concurrent second post fails before touching the ledger.
    */
   async post(
     access: CountAccess,
     countId: string,
     userId: string | null,
     recountLineIds: readonly string[] = [],
+    day: CountPostingDay = 'TODAY',
   ): Promise<RecountCountRef | null> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -364,6 +370,7 @@ export class InventoryCountPostingService {
           countId,
           userId,
           recountLineIds,
+          day,
         );
       } catch (error) {
         const retry =
@@ -381,9 +388,11 @@ export class InventoryCountPostingService {
     countId: string,
     userId: string | null,
     recountLineIds: readonly string[],
+    day: CountPostingDay,
   ): Promise<RecountCountRef | null> {
     const { tenantId } = access;
     return this.prisma.$transaction(async (tx) => {
+      const postingDate = await lockPostingDate(tx, access, countId, day);
       await assertFourEyes(tx, access, countId, userId);
       await transitionInventoryCount(
         tx,
@@ -391,7 +400,11 @@ export class InventoryCountPostingService {
         countId,
         [InventoryCountStatus.COMPLETED],
         InventoryCountStatus.POSTED,
-        { posted_at: new Date(), posted_by_user_id: userId },
+        {
+          posted_at: new Date(),
+          posted_by_user_id: userId,
+          posting_date: postingDate,
+        },
       );
       const count = await tx.inventoryCount.findFirstOrThrow({
         where: { id: countId, tenant_id: tenantId, site_id: access.siteId },
@@ -439,6 +452,7 @@ export class InventoryCountPostingService {
             costBasis: cost.unitCost,
             valueSource: cost.valueSource,
             createdByUserId: userId,
+            postingDate,
           };
         }),
         tx,
@@ -466,6 +480,7 @@ export class InventoryCountPostingService {
           after: {
             countNumber: count.count_number,
             adjustments: plan.rows.length,
+            postingDate: postingDate.toISOString().slice(0, 10),
             recountCountNumber: recount?.countNumber,
             recountLineIds: plan.blocked.map((line) => line.lineId),
           },
@@ -487,6 +502,8 @@ export class InventoryCountPostingService {
     PostingValueSummary & {
       positionCount: number;
       effectiveDate: string;
+      countDateBookable: boolean;
+      countDateLockedUntil: string | null;
       movementsSinceEffectiveDate: number;
       alreadyBooked: CountPostingBlockedLine[];
       blocked: PreviewBlockedLine[];
@@ -496,7 +513,11 @@ export class InventoryCountPostingService {
     const { tenantId, siteId } = access;
     const count = await this.prisma.inventoryCount.findFirst({
       where: { id: countId, tenant_id: tenantId, site_id: siteId },
-      select: { status: true, effective_date: true },
+      select: {
+        status: true,
+        effective_date: true,
+        site: { select: { legal_entity_id: true } },
+      },
     });
     if (!count) {
       throw new NotFoundException(`Inventory count ${countId} not found`);
@@ -523,7 +544,7 @@ export class InventoryCountPostingService {
     const ordersOf = await loadBlockingOrders(this.prisma, access, blocked);
     const dayAfterEffective = new Date(count.effective_date);
     dayAfterEffective.setUTCDate(dayAfterEffective.getUTCDate() + 1);
-    // Posting books "now" (ADR §8): movements after the Stichtag day sit between the count date and the booking.
+    // Movements after the Stichtag day sit between the count date and the booking.
     const movementsSinceEffectiveDate =
       await this.prisma.inventoryTransaction.count({
         where: {
@@ -536,6 +557,7 @@ export class InventoryCountPostingService {
       ...summary,
       positionCount: rows.length,
       effectiveDate: count.effective_date.toISOString().slice(0, 10),
+      ...(await countDateOffer(this.prisma, tenantId, count)),
       movementsSinceEffectiveDate,
       alreadyBooked,
       blocked: blocked.map((line) => ({ ...line, orders: ordersOf(line) })),

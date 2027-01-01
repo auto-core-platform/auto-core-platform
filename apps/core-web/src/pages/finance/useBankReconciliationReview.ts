@@ -76,6 +76,7 @@ const UNDO_TOAST_DURATION_MS = 6000
 // Undo refusals whose server text names the reason and the next step.
 const UNDO_EXPLAINED_CODES: ReadonlySet<string> = new Set([
   'FISCAL_PERIOD_LOCKED',
+  'FISCAL_PERIOD_IN_CLOSING',
   'BANK_PERIOD_LOCKED',
   'BANK_UNDO_NOT_LATEST',
   'BANK_UNDO_INVOICE_CHANGED',

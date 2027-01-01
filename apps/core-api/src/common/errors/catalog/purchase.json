@@ -640,6 +640,11 @@
     "de": "Der Betrag ist höher als das restliche Guthaben.",
     "public": true
   },
+  "VENDOR_CREDIT_NOTE_EXPORTED": {
+    "en": "The credit note is already exported. The cost type can no longer be changed.",
+    "de": "Die Gutschrift ist bereits exportiert. Die Kostenart ist nicht mehr änderbar.",
+    "public": true
+  },
   "VENDOR_CREDIT_NOTE_LEGAL_ENTITY_MISMATCH": {
     "en": "Credit note and bill belong to different companies.",
     "de": "Gutschrift und Rechnung gehören zu verschiedenen Firmen.",

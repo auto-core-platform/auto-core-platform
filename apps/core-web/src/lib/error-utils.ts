@@ -34,6 +34,12 @@ export function getErrorCode(error: unknown): string | undefined {
   return resolveWireErrorCode(error) ?? undefined
 }
 
+/** The booking day is closed for this user: locked for everyone, or its month is in closing (AUT-4900). */
+export function isFiscalPeriodClosed(error: unknown): boolean {
+  const code = getErrorCode(error)
+  return code === 'FISCAL_PERIOD_LOCKED' || code === 'FISCAL_PERIOD_IN_CLOSING'
+}
+
 /** Message of an error; a fiscal-lock rejection gets the caller's own next step appended (AUT-2878). */
 export function getLockAwareErrorMessage(
   error: unknown,
@@ -42,7 +48,7 @@ export function getLockAwareErrorMessage(
   resolveBaseMessage: (err: unknown, fallback: string) => string = getErrorMessage,
 ): string {
   const message = resolveBaseMessage(error, fallbackMessage)
-  return getErrorCode(error) === 'FISCAL_PERIOD_LOCKED' ? `${message} ${lockedHint}` : message
+  return isFiscalPeriodClosed(error) ? `${message} ${lockedHint}` : message
 }
 
 export function resolveWireErrorCode(error: unknown): string | null {

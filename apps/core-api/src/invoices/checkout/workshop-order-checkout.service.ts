@@ -25,11 +25,12 @@ import { assertEstimateApprovedOrAcknowledged } from '../../workshop/workshop-es
 import { invoicesOfCurrentRound } from '../invoice-billing-rounds.helpers.js';
 import {
   assertOrderInvoiceable,
-  calculateInvoiceTotals,
   draftLineInputsFromOrder,
   findWorkshopOrderForDraftInvoice,
   type WorkshopOrderForDraftInvoice,
 } from '../invoice-creation.helpers.js';
+import { takeOverFromCredited } from '../invoice-credited-source.helpers.js';
+import type { DiscountTakeover } from '../invoice-discount-takeover.js';
 import { assertDraftMatchesOrder } from '../invoice-draft-staleness.helpers.js';
 import { assertInvoicePayerMatchesOrder } from '../invoice-issue.helpers.js';
 import { missingPayerReferences } from '../invoice-payer-reference.helpers.js';
@@ -89,6 +90,8 @@ type Planned = {
   customerGross: Prisma.Decimal | null;
   others: Array<{ costBearer: CostBearer; gross: Prisma.Decimal }>;
   payerMissing: boolean;
+  /** AUT-4829: of the customer invoice still to be created. */
+  discountTakeover?: DiscountTakeover;
 };
 
 function hasSomethingToCreate(planned: Planned): boolean {
@@ -181,6 +184,9 @@ export class WorkshopOrderCheckoutService {
       invoice: invoiceSummary(invoice),
       createsDrafts,
       openDrafts: await this.openDrafts(tenantId, orderId, planned.others),
+      ...(planned.discountTakeover
+        ? { discountTakeover: planned.discountTakeover }
+        : {}),
     };
   }
 
@@ -333,13 +339,17 @@ export class WorkshopOrderCheckoutService {
       if (!split) {
         try {
           const lines = draftLineInputsFromOrder(order, shopSupplies);
-          const { totalGross } = calculateInvoiceTotals(
-            withLineTaxRates(lines, tax),
-          );
+          const { totals, discountTakeover } = takeOverFromCredited({
+            order,
+            bearer: CostBearer.CUSTOMER,
+            lines: withLineTaxRates(lines, tax),
+            groups: [],
+          });
           return {
-            customerGross: new Prisma.Decimal(totalGross),
+            customerGross: new Prisma.Decimal(totals.totalGross),
             others: [],
             payerMissing: false,
+            discountTakeover,
           };
         } catch (error) {
           if (!NOTHING_TO_BILL.includes(errorCodeOf(error) ?? '')) throw error;
@@ -371,6 +381,7 @@ export class WorkshopOrderCheckoutService {
             gross: new Prisma.Decimal(group.totals.totalGross),
           })),
         payerMissing: groups.some((group) => group.payerMissing),
+        discountTakeover: customer[0]?.discountTakeover,
       };
     });
   }

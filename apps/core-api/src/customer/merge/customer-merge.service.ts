@@ -27,6 +27,11 @@ import {
   canChangeCustomerPaymentTerms,
 } from '../customer-payment-terms.access.js';
 import { moveCustomerRecords } from './customer-merge.moves.js';
+import { mergeCustomerPhones } from './customer-merge.phones.js';
+import {
+  CUSTOMER_PHONE_LIMIT,
+  REVEAL_CUSTOMER_PHONES,
+} from '../customer-phones.js';
 import type { CustomerMergePair } from './customer-merge.types.js';
 
 const MERGE_AUDIT_SOURCE = 'customer.merge';
@@ -43,6 +48,7 @@ async function loadPair(
   if (sourceId === targetId) throw mergeSameCustomer();
   const rows = await client.customer.findMany({
     where: { tenant_id: tenantId, id: { in: [sourceId, targetId] } },
+    omit: REVEAL_CUSTOMER_PHONES,
   });
   const source = rows.find((row) => row.id === sourceId);
   const target = rows.find((row) => row.id === targetId);
@@ -165,15 +171,18 @@ export class CustomerMergeService {
       countRecords(this.prisma, tenantId, targetId),
       findMergeBlocker(this.prisma, { tenantId, sourceId, targetId }),
     ]);
+    const defaultFieldSources = resolveFieldSources(
+      source,
+      target,
+      {},
+      this.paymentTermsOption(),
+    );
     return {
       source: { customer: toMasterData(source), counts: sourceCounts },
       target: { customer: toMasterData(target), counts: targetCounts },
-      defaultFieldSources: resolveFieldSources(
-        source,
-        target,
-        {},
-        this.paymentTermsOption(),
-      ),
+      defaultFieldSources,
+      phones: mergeCustomerPhones(source, target, defaultFieldSources.phone),
+      phoneLimit: CUSTOMER_PHONE_LIMIT,
       blockedBy,
     };
   }
@@ -247,9 +256,11 @@ export class CustomerMergeService {
         await tx.customer.deleteMany({
           where: { tenant_id: tenantId, id: sourceId },
         });
-        await tx.customer.updateMany({
-          where: { tenant_id: tenantId, id: targetId },
+        // Not updateMany: only a single update lets the audit name the phone columns that are hidden by default.
+        await tx.customer.update({
+          where: { id: targetId, tenant_id: tenantId },
           data,
+          omit: REVEAL_CUSTOMER_PHONES,
         });
         await this.recordAudit(tx, pair);
       },

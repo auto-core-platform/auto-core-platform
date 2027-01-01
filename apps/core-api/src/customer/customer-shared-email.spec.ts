@@ -12,6 +12,7 @@ const holder = (id: string, first_name: string) => ({
   email: 'familie@example.at',
   phone: null,
   phone_digits: null,
+  further_phone_digits: null,
   block_level: 'NONE',
   vehicles: [],
 });

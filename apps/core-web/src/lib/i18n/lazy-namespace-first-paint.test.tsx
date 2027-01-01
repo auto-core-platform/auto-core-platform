@@ -507,7 +507,11 @@ describe('lazy namespace first paint (AUT-945)', () => {
     } as never)
 
     await ensureNamespaceLoaded('customers')
-    renderWithProviders(<CustomerContactCard customer={EMBED_CUSTOMER as never} />)
+    renderWithProviders(
+      <MemoryRouter>
+        <CustomerContactCard customer={EMBED_CUSTOMER as never} />
+      </MemoryRouter>,
+    )
     expect(document.body.textContent).not.toMatch(/tyreStorage\.summary/)
     await screen.findByText(deInventory.tyreStorage.summary.loading)
     cleanup()

@@ -630,6 +630,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       customerActions.setAdvertisingBlock,
       customerActions.removeAdvertisingBlock,
       customerActions.liftPrivacyObjection,
+      customerActions.editPhones,
       merge,
       actions.create,
       ...noteGroups,

@@ -45,7 +45,7 @@ const reportData: WorkshopKpiReport & { parts_turnover: NonNullable<WorkshopKpiR
   parts_turnover: {
     issued_cost: '40.00', workshop_issued_cost: '25.00', counter_issued_cost: '15.00', average_stock_value: '200.00', turnover: '0.20',
     unvalued_stock_item_count: 0,
-    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_receipt_date: '2026-01-15' }],
+    slow_movers: [{ catalog_item_id: 'part-1', sku: 'FILTER-1', name: 'Filter; Öl', quantity_on_hand: '2.000', stock_value: '40.00', days_since_last_issue: 120, last_issue_unknown: false, last_receipt_date: '2026-01-15' }],
   },
   unbilled_work: { order_count: 1, labor_hours: '0.90', estimated_net: '115.00' },
   open_labor_entries: [],
@@ -355,6 +355,24 @@ describe('WorkshopKpiReportsPage', () => {
     expect(lines[3]).toBe('Artikel-SKU;Artikel;Menge;Lagerwert (EUR);Tage seit Abgang')
     expect(lines[4]).toBe('FILTER-1;"Filter; Öl";2,000;40,00;120')
     expect(lines.join('\n')).not.toContain('Auslastung')
+  })
+
+  it('WHEN a slow mover has no issue THEN table and CSV tell unknown from never', () => {
+    const [known] = reportData.parts_turnover.slow_movers
+    const unknown = { ...known, catalog_item_id: 'part-2', sku: 'OLD-1', days_since_last_issue: null, last_issue_unknown: true, last_receipt_date: null }
+    const never = { ...known, catalog_item_id: 'part-3', sku: 'NEW-1', days_since_last_issue: null }
+    const report: WorkshopKpiReport = { ...reportData, parts_turnover: { ...reportData.parts_turnover, slow_movers: [known, unknown, never] } }
+    mockReport({ isLoading: false, isError: false, data: report })
+    render(<MemoryRouter><WorkshopKpiReportsPage /></MemoryRouter>)
+
+    const cells = (name: RegExp) => within(screen.getByRole('row', { name })).getAllByRole('cell').slice(3).map((cell) => cell.textContent)
+    expect(cells(/FILTER-1/)).toEqual(['15.01.2026', '120'])
+    expect(cells(/OLD-1/)).toEqual(['Unbekannt', 'Unbekannt'])
+    expect(cells(/NEW-1/)).toEqual(['15.01.2026', 'Nie'])
+    expect(screen.getByTestId('kpi-hint-slow-movers').closest('h3')).toBeNull()
+
+    const lines = serializeWorkshopKpiStockCsv(report, reportsT).split('\r\n')
+    expect(lines.slice(4, 7).map((line) => line.split(';').at(-1))).toEqual(['120', 'Unbekannt', 'Nie'])
   })
 
   it('WHEN a credit note makes figures negative THEN all three CSVs carry plain negative numbers without apostrophe', () => {

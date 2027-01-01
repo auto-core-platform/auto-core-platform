@@ -777,6 +777,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },
@@ -1297,6 +1298,7 @@ describe('AUT-1541: incoming bills in the accounting export', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: purchaseInvoiceFindMany },

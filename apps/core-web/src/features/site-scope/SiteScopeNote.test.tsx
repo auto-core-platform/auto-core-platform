@@ -36,7 +36,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('siteReachOfHref (AUT-2866)', () => {
-  it.each(['/purchase-bills?filter_due=overdue', '/customers', '/vendors', '/vehicles', '/vehicles/pickerl-due?filter_window=30', '/hr/leave', '/finance/payables?filter_due=pay_week', '/finance/bank-reconciliation'])(
+  it.each(['/purchase-bills?filter_due=overdue', '/customers', '/vendors', '/vehicles', '/vehicles/pickerl-due?filter_window=30', '/finance/payables?filter_due=pay_week', '/finance/bank-reconciliation'])(
     '%s reads the whole tenant',
     (href) => expect(siteReachOfHref(href, false)).toBe('tenant'),
   )
@@ -46,7 +46,7 @@ describe('siteReachOfHref (AUT-2866)', () => {
     (href) => expect(siteReachOfHref(href, true)).toBeNull(),
   )
 
-  it.each(['/finance/receivables', '/finance/receivables?overdueOnly=true'])('%s reads every site of the user', (href) =>
+  it.each(['/finance/receivables', '/finance/receivables?overdueOnly=true', '/hr/leave'])('%s reads every site of the user', (href) =>
     expect(siteReachOfHref(href, true)).toBe('own-sites'),
   )
 

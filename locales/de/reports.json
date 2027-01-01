@@ -35,6 +35,7 @@
       "assign_other": "{{count}} zuordnen"
     },
     "never": "Nie",
+    "unknown": "Unbekannt",
     "laborPerformance": {
       "rateHintLabel": "Erklärung Stundensätze",
       "rateHint": "Ø Stundensatz = Arbeit netto ÷ fakturierte Std. Erlös/Std. gestempelt = Arbeit netto ÷ gestempelte Std. — bei 0 Std.",
@@ -108,7 +109,9 @@
       },
       "formula": "Umschlag = Verbrauchskosten ÷ durchschnittlicher Lagerwert im Zeitraum.",
       "hintLabel": "Erklärung: Lagerumschlag",
-      "slowMoversEmpty": "Keine passenden Teile im Bestand."
+      "slowMoversEmpty": "Keine passenden Teile im Bestand.",
+      "slowMoversHintLabel": "Erklärung: Teile ohne Abgang",
+      "slowMoversHint": "Unbekannt: kein Abgang aus der Zeit vor ACP übernommen. Anfangsbestand zählt nicht als Zugang. Gezeigt werden je 10 Teile mit dem höchsten Lagerwert."
     },
     "throughput": {
       "title": "Durchlaufzeit",

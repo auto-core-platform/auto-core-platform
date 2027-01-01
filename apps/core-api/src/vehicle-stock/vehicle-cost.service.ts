@@ -16,7 +16,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { VehicleLedgerService } from './vehicle-ledger.service.js';
 import { currentPurchaseReceivedAt } from './vehicle-cost.js';
 import { findSaleForLateCost } from './vehicle-cost-sale.js';
-import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { lockSitesBeforeFinanceSettings } from '../site/document-retarget.helpers.js';
 import type { CreateVehicleCostDto } from './dto/vehicle-cost.dto.js';
 
 const DEALER_ROLES: VehicleInventoryRole[] = [
@@ -92,7 +92,7 @@ export class VehicleCostService {
       return null;
     }
     // A take-back of the sale locks the site too, so it cannot slip in between.
-    await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+    await lockSitesBeforeFinanceSettings(tx, tenantId, [siteId]);
     const sale = await findSaleForLateCost(tx, tenantId, siteId, vehicleId);
     if (!sale) {
       throw new NotFoundException({

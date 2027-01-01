@@ -121,6 +121,7 @@
     "reverseAction": "Counter-booking",
     "reverseInOrder": "Reverse in order",
     "reversedBadge": "Reversed",
+    "postingDate": "Posting date {{date}}",
     "reversalOfBadge": "Counter-booking",
     "reverseConfirmTitle": "Reverse stock adjustment?",
     "reverseReceiptTitle": "Reverse goods receipt?",
@@ -231,7 +232,7 @@
       "newPreview": "New preview",
       "markNotApplied": "Mark as not applied",
       "markingNotApplied": "Marking…",
-      "limit": "At most {{max}} parts per action.",
+      "limit": "Change price: at most {{max}} parts.",
       "result": "{{updated}} of {{total}} changed.",
       "forbiddenHint": "Only owners and administrators can change prices.",
       "failedGroup_one": "{{reason}}: {{count}} part ({{skus}})",
@@ -265,6 +266,47 @@
         "earlierOperations": "Earlier ({{count}})",
         "unknownPart": "Unknown part"
       }
+    },
+    "stockLevel": {
+      "action": "Change stock limits",
+      "paletteDescription_one": "Minimum stock and “Refill up to” for {{count}} part",
+      "paletteDescription_other": "Minimum stock and “Refill up to” for {{count}} parts",
+      "limit": "Change stock limits: at most {{max}} parts.",
+      "title": "Change stock limits",
+      "selected_one": "Applies to {{count}} selected part.",
+      "selected_other": "Applies to {{count}} selected parts.",
+      "info": "They apply to the chosen site only. If “Refill up to” is empty, each part keeps its own value.",
+      "site": "Site",
+      "sitePlaceholder": "Select a site",
+      "siteName": "Site: {{site}}",
+      "mode": "Change",
+      "modeSet": "Set values",
+      "modeRemove": "Remove values",
+      "removeNote": "Minimum stock and “Refill up to” are removed.",
+      "reasons": {
+        "siteMissing": "Select a site",
+        "sitesFailed": "Sites could not be loaded",
+        "minMissing": "Enter the minimum stock",
+        "nothingToChange": "Nothing to change"
+      },
+      "preview": "Review preview",
+      "previewHeading": "Preview",
+      "resultHeading": "Result",
+      "confirm": "Confirm changes",
+      "back": "Back",
+      "close": "Close",
+      "counts": {
+        "created": "New",
+        "changed": "Changed",
+        "removed": "Removed",
+        "unchanged": "Unchanged",
+        "failed": "Not possible"
+      },
+      "failedGroup_one": "{{count}} part ({{skus}}): {{reason}}",
+      "failedGroup_other": "{{count}} parts ({{skus}}): {{reason}}",
+      "requestFailed": "Stock limits could not be changed.",
+      "success_one": "Stock limits of {{count}} part changed",
+      "success_other": "Stock limits of {{count}} parts changed"
     }
   },
   "stockByLocation": {
@@ -289,6 +331,16 @@
     "request": "Request transfer",
     "requestAria": "Request transfer from {{site}}",
     "failed": "Stock at other sites could not be loaded"
+  },
+  "movementHistory": {
+    "title": "Issues and receipts",
+    "acp": "ACP",
+    "beforeAcp": "before ACP",
+    "lastIssue": "Last issue",
+    "lastReceipt": "Last receipt",
+    "firstReceipt": "First receipt",
+    "issuedPerMonth": "Issued per month",
+    "month": "Month"
   },
   "moveStock": {
     "action": "Move",
@@ -591,6 +643,7 @@
         "completed": "Completed",
         "posted": "Posted",
         "cancelled": "Cancelled",
+        "postingDate": "Posting date {{date}}",
         "by": "by {{name}}",
         "at": "on {{date}}"
       },
@@ -614,6 +667,10 @@
       "uncounted_one": "{{count}} line not counted, it will not be posted.",
       "uncounted_other": "{{count}} lines not counted, they will not be posted.",
       "bookingDate": "Posted with today's date {{date}}.",
+      "postingDay": "Posting date",
+      "postingDayCountDate": "Count date {{date}}",
+      "postingDayToday": "Today {{date}}",
+      "postingDayLocked": "Count date not available: period up to {{date}} is locked.",
       "stichtagWarning_one": "Count date {{stichtag}}: {{count}} stock movement since.",
       "stichtagWarning_other": "Count date {{stichtag}}: {{count}} stock movements since.",
       "stichtagWarningNone": "Count date {{stichtag}} differs from today. No stock movement since.",
@@ -719,6 +776,7 @@
         "opened": "Opened",
         "completed": "Completed",
         "posted": "Posted",
+        "postingDate": "Posting date",
         "counters": "Counted by",
         "valuation": "Valuation"
       },

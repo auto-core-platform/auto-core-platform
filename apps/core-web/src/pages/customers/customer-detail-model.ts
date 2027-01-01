@@ -1,5 +1,6 @@
 import { formatCustomerName } from '@/lib/format-customer-name'
 import type { components } from '@/api/generated/openapi'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 import type {
   Customer,
   InvoiceStatus,
@@ -88,6 +89,8 @@ export type InvoiceSummary = {
 }
 
 export type CustomerDetailResponse = Customer & {
+  /** AUT-4905: all numbers, preferred first. */
+  phone_numbers?: CustomerPhoneNumber[]
   /** The different payer, prefilled on new workshop orders. */
   default_bill_to_customer?: components['schemas']['CustomerBillToSummaryDto'] | null
   sales_orders?: SalesOrderSummary[]

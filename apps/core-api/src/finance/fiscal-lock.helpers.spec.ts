@@ -1,11 +1,15 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { asMember } from './closing-permission.spec.support.js';
 import {
   isInLockedFiscalPeriod,
+  loadFiscalLock,
   lockFinanceSettingsAndAssertOpen,
 } from './fiscal-lock.helpers.js';
 
 describe('isInLockedFiscalPeriod (AUT-2225)', () => {
-  const lock = new Date('2026-11-30T00:00:00.000Z');
+  const day = new Date('2026-11-30T00:00:00.000Z');
+  const lock = { day, lockDate: day };
 
   it.each([
     '2026-11-30T00:00:00.000Z',
@@ -35,6 +39,9 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
       findFirst: jest.fn(),
     },
     legalEntityFinanceSettings: {
+      findFirst: jest.fn(),
+    },
+    legalEntity: {
       findFirst: jest.fn(),
     },
   };
@@ -95,7 +102,7 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
       ).resolves.toEqual(new Date('2026-06-01'));
       expect(tx.legalEntityFinanceSettings.findFirst).toHaveBeenCalledWith({
         where: { tenant_id: 'tenant-1', legal_entity_id: 'le-workshop' },
-        select: { lock_date: true },
+        select: { lock_date: true, closing_date: true },
       });
     });
 
@@ -175,4 +182,111 @@ describe('lockFinanceSettingsAndAssertOpen', () => {
       ),
     ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
   });
+});
+
+describe('a month in closing (AUT-4900)', () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  /** November is locked, December is in closing. */
+  const both = {
+    lock_date: day('2026-11-30'),
+    closing_date: day('2026-12-31'),
+  };
+  const database = (row: object, primary: string | null = 'le-1') => ({
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    financeSettings: {
+      findFirst: jest.fn().mockResolvedValue({ lock_date: both.lock_date }),
+    },
+    legalEntity: {
+      findFirst: jest.fn().mockResolvedValue(primary && { id: primary }),
+    },
+    legalEntityFinanceSettings: { findFirst: jest.fn().mockResolvedValue(row) },
+  });
+  const book = (row: object, iso: string, entity: string | null = 'le-1') =>
+    lockFinanceSettingsAndAssertOpen(
+      database(row) as never,
+      'tenant-1',
+      day(iso),
+      entity,
+    );
+  const refused = (code: string, lockDay: string) => ({
+    status: 422,
+    response: { code, lockDay },
+  });
+
+  it.each(['SALES', 'TECH', 'DEMO'])(
+    'refuses %s with FISCAL_PERIOD_IN_CLOSING and the closing day',
+    async (role) => {
+      await expect(
+        asMember(role, () => book(both, '2026-12-31')),
+      ).rejects.toMatchObject(
+        refused('FISCAL_PERIOD_IN_CLOSING', '2026-12-31'),
+      );
+      await expect(
+        asMember(role, () => book(both, '2027-01-01')),
+      ).resolves.toEqual(day('2027-01-01'));
+    },
+  );
+
+  it.each(['ACCOUNTING', 'ADMIN', 'OWNER'])(
+    'lets %s book in the closing month, never in the locked one',
+    async (role) => {
+      await expect(
+        asMember(role, () => book(both, '2026-12-31')),
+      ).resolves.toEqual(day('2026-12-31'));
+      await expect(
+        asMember(role, () => book(both, '2026-11-30')),
+      ).rejects.toMatchObject(refused('FISCAL_PERIOD_LOCKED', '2026-11-30'));
+    },
+  );
+
+  it('names a locked day as locked for everyone, with the lock date', async () => {
+    await expect(
+      asMember('SALES', () => book(both, '2026-11-15')),
+    ).rejects.toMatchObject(refused('FISCAL_PERIOD_LOCKED', '2026-11-30'));
+  });
+
+  it('refuses a call without member permissions: job, API key, connector, MCP', async () => {
+    const asPrincipal = (user: object) =>
+      TenantContextStorage.run(() => {
+        TenantContextStorage.setUser(user as never);
+        return book(both, '2026-12-31');
+      });
+    const attempts = [
+      book(both, '2026-12-31'),
+      asPrincipal({ role: 'worker', servicePrincipal: { kind: 'worker' } }),
+      asPrincipal({ role: 'API_KEY', apiKeyId: 'key-1' }),
+      // An MCP call runs with the user of the member but never passes the guard of a route.
+      asPrincipal({ role: 'OWNER', userId: 'uid-1', tenantId: 'tenant-1' }),
+    ];
+    for (const attempt of attempts) {
+      await expect(attempt).rejects.toMatchObject({
+        response: { code: 'FISCAL_PERIOD_IN_CLOSING' },
+      });
+    }
+  });
+
+  it('drops the permissions of a member when the request changes its user', async () => {
+    await expect(
+      asMember('OWNER', () => {
+        TenantContextStorage.setUser({ role: 'worker' } as never);
+        return book(both, '2026-12-31');
+      }),
+    ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_IN_CLOSING' } });
+  });
+
+  it('uses the closing date of the primary company for a booking without one', async () => {
+    await expect(
+      asMember('SALES', () => book(both, '2026-12-31', null)),
+    ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_IN_CLOSING' } });
+  });
+
+  it.each([null, day('2026-11-30'), day('2026-10-31')])(
+    'behaves as before with the closing date %s',
+    async (closing_date) => {
+      const row = { ...both, closing_date };
+      await expect(
+        loadFiscalLock(database(row) as never, 'tenant-1', 'le-1'),
+      ).resolves.toEqual({ day: both.lock_date, lockDate: both.lock_date });
+    },
+  );
 });

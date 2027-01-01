@@ -113,6 +113,30 @@ export async function anonymizeVehicleOrderTexts(
 }
 
 /**
+ * AUT-4905: the callback number of the customer's orders, which may be one of their own numbers, and the intake
+ * snapshot that repeats it. Open orders block the erasure, so no order still needs them. The audit rows of this
+ * write leave both values out (AUTOMATIC_AUDIT_TABLES).
+ */
+export async function clearOrderCallbackPhones(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+): Promise<void> {
+  // site-scope-exempt: an erasure covers the records of every site
+  await tx.workshopOrder.updateMany({
+    where: {
+      tenant_id: tenantId,
+      customer_id: customerId,
+      OR: [
+        { callback_phone: { not: null } },
+        { intake_snapshot: { not: Prisma.DbNull } },
+      ],
+    },
+    data: { callback_phone: null, intake_snapshot: Prisma.DbNull },
+  });
+}
+
+/**
  * AUT-4530: who picked the parts up is a name, and the reason of a return (AUT-4534) is free text. The rest of
  * the delivery is a business record and stays.
  */

@@ -929,7 +929,10 @@ export class InventoryService {
   ): Promise<void> {
     if (!hasStockLevelInput(input)) return;
     const siteId = await this.siteContext.getSiteId();
-    await writeStockLevel(db, { tenantId, siteId, itemId }, input, unit);
+    await writeStockLevel(db, { tenantId, siteId, itemId }, input, {
+      unit,
+      deactivated_at: null,
+    });
   }
 
   /** Brand and revenue group of a new item must belong to the tenant; the group must be active. */

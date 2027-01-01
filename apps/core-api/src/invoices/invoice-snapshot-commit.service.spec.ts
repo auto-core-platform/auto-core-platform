@@ -13,6 +13,7 @@ import {
   calendarDateInTimeZone,
 } from '../sales/helpers/invoice-number.helpers.js';
 import { customerRow } from './invoice-fixtures.spec.support.js';
+import { asMember } from '../finance/closing-permission.spec.support.js';
 
 describe('InvoiceSnapshotCommitService', () => {
   const originalWriterFlag = process.env.INVOICE_BRANDING_WRITER_ENABLED;
@@ -365,6 +366,7 @@ describe('InvoiceSnapshotCommitService', () => {
         cost_bearer: 'CUSTOMER' as const,
         warranty_claim_id: null,
         claim_group: null,
+        discount_source_invoice_id: null,
         invoice_number: null,
         draft_number: 'RE-D-1',
         draft_number_seq: 1,
@@ -766,6 +768,7 @@ describe('InvoiceSnapshotCommitService', () => {
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
           claim_group: null,
+          discount_source_invoice_id: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -837,6 +840,7 @@ describe('InvoiceSnapshotCommitService', () => {
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
           claim_group: null,
+          discount_source_invoice_id: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -908,6 +912,7 @@ describe('InvoiceSnapshotCommitService', () => {
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
           claim_group: null,
+          discount_source_invoice_id: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -988,6 +993,7 @@ describe('InvoiceSnapshotCommitService', () => {
       cost_bearer: 'CUSTOMER' as const,
       warranty_claim_id: null,
       claim_group: null,
+      discount_source_invoice_id: null,
       invoice_number: null,
       draft_number: 'RE-D-1',
       draft_number_seq: 1,
@@ -1107,6 +1113,7 @@ describe('InvoiceSnapshotCommitService', () => {
           cost_bearer: 'CUSTOMER' as const,
           warranty_claim_id: null,
           claim_group: null,
+          discount_source_invoice_id: null,
           invoice_number: null,
           draft_number: 'RE-D-1',
           draft_number_seq: 1,
@@ -1215,6 +1222,30 @@ describe('InvoiceSnapshotCommitService', () => {
           invoiceNumber: '',
         }),
       ).rejects.toMatchObject({ response: { code: 'FISCAL_PERIOD_LOCKED' } });
+    });
+
+    it('issues into a month in closing only with the permission (AUT-4900)', async () => {
+      tx.legalEntityFinanceSettings.findFirst.mockResolvedValue({
+        lock_date: null,
+        closing_date: new Date(Date.now() + 5 * DAY_MS),
+      });
+      const issueAs = (role: string) =>
+        asMember(role, () =>
+          service.prepareV2Snapshot({
+            tx: tx as never,
+            tenantId: 'tenant-1',
+            invoice: lockedDraft(),
+            invoiceNumber: '',
+            issueNow: true,
+          }),
+        );
+
+      await expect(issueAs('SALES')).rejects.toMatchObject({
+        response: { code: 'FISCAL_PERIOD_IN_CLOSING' },
+      });
+      await expect(issueAs('ACCOUNTING')).resolves.toMatchObject({
+        snapshot: { date: calendarDateInTimeZone(new Date()) },
+      });
     });
 
     it('still rejects when today is inside the lock too', async () => {
@@ -1346,6 +1377,7 @@ describe('InvoiceSnapshotCommitService', () => {
         cost_bearer: 'CUSTOMER' as const,
         warranty_claim_id: null,
         claim_group: null,
+        discount_source_invoice_id: null,
         invoice_number: null,
         draft_number: 'RE-D-1',
         draft_number_seq: 1,

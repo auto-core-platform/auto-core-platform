@@ -7,6 +7,7 @@ import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { contactHref, hasPhoneDigits } from '@/components/contact/contact-href'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
@@ -31,6 +32,7 @@ import { usePublishPageActions } from '@/features/actions/use-current-record-act
 import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estimate-permissions'
 import { formatDateTime } from '@/lib/format/display'
 import { parseFindingLines } from '@/lib/mechanic-finding-lines'
+import { withFurtherPhones } from '@/lib/phone-digits'
 
 export const ORDER_ESTIMATE_ANCHOR_ID = 'order-estimate'
 
@@ -99,6 +101,8 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
 
   if (open.length === 0) return null
   const phone = (order.callback_phone || order.customer?.phone || '').trim()
+  // With a callback number on the button, the customer's own number is one of the others.
+  const customerPhones = withFurtherPhones(order.customer?.phone, order.customer?.further_phones)
 
   return (
     <Card className='border-warning/40' data-testid='open-findings-banner'>
@@ -158,7 +162,12 @@ export function OpenFindingsBanner({ order }: { order: WorkshopOrder }) {
                   aria-describedby={disabledReasonDescribedBy(reasonId, reason)}
                   data-testid={`finding-phone-${finding.proposal_id}`}
                 />
-                <CallCustomerButton phone={phone} />
+                {phone ? (
+                  <div className='flex items-center gap-1'>
+                    <CallCustomerButton phone={phone} />
+                    <CustomerOtherPhones phones={customerPhones} shown={[phone]} callable />
+                  </div>
+                ) : null}
                 <RegistryActionButton
                   action={rejectAction}
                   record={record}
@@ -191,7 +200,7 @@ function CallCustomerButton({ phone }: { phone: string }) {
   const { t } = useTranslation('workshop')
   if (!hasPhoneDigits(phone)) return null
   return (
-    <Button variant='outline' className='min-h-11' asChild>
+    <Button variant='outline' className='min-h-11 flex-1' asChild>
       <a href={contactHref('phone', phone)}>
         <Phone className='mr-2 h-4 w-4' aria-hidden='true' />
         {t('openFindings.banner.call')}

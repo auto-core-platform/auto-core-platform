@@ -11,6 +11,7 @@ import {
   loadScheduledHoursForDate,
   resolveStaffAvailabilityDate,
 } from './hr-staff-availability.loaders.js';
+import type { HrSiteScopeService } from './hr-site-scope.service.js';
 import type { HrWorkScheduleService } from './hr-work-schedule.service.js';
 import type {
   StaffAvailabilityEmployeeRow,
@@ -24,6 +25,7 @@ export async function runGetStaffAvailability(
     siteContext: SiteContextService;
     workSchedule: HrWorkScheduleService;
     workshopSettings: WorkshopSettingsService;
+    siteScope: HrSiteScopeService;
   },
   query: StaffAvailabilityQuery,
 ): Promise<{
@@ -46,6 +48,7 @@ export async function runGetStaffAvailability(
   const employees = await deps.prisma.employee.findMany({
     where: {
       tenant_id: tenantId,
+      id: await deps.siteScope.employeeFilter(),
       is_active: true,
       ...(query.role ? { role: query.role } : {}),
     },

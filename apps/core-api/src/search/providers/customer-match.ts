@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { escapeLike } from '../../common/utils/like-escape.util.js';
 import { normalizePhone } from '../../customer/customer-phone.util.js';
+import { customerPhoneDigitsWhere } from '../../customer/customer-search-where.js';
 import { foldSearchText } from '../phonetic.js';
 import { tierFilter, type MatchTier } from '../search-ranking.js';
 import type { ParsedSearchQuery } from '../search.types.js';
@@ -37,13 +38,7 @@ function phoneDigitsWhere(
   tier: MatchTier,
   digits: string,
 ): Prisma.CustomerWhereInput | null {
-  if (tier === 'contains') {
-    return null;
-  }
-  return {
-    phone_digits:
-      tier === 'exact' ? { equals: digits } : { startsWith: digits },
-  };
+  return tier === 'contains' ? null : customerPhoneDigitsWhere(tier, digits);
 }
 
 function phoneWhere(tier: MatchTier, text: string): Prisma.CustomerWhereInput {

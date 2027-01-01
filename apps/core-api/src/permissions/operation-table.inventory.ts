@@ -106,6 +106,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     ['fiscal_lock'],
   ),
   'InventoryController.updateItem': op('stock.item.update', ADMINS, 'site'),
+  // AUT-4903: the same right as editing one part.
+  'CatalogItemStockLevelBulkController.bulkUpdate': op(
+    'stock.item.update',
+    ADMINS,
+    'site',
+  ),
   // AUT-3143: deactivate and delete are master-data changes, like editing the item.
   'CatalogItemLifecycleController.describeItem': op(
     'stock.item.update',

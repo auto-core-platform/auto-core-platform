@@ -595,6 +595,26 @@
     "callLabel": "Call",
     "mailLabel": "Send email"
   },
+  "customerPhones": {
+    "kind": {
+      "MOBILE": "Mobile",
+      "HOME": "Home",
+      "WORK": "Work",
+      "OTHER": "Other",
+      "none": "Not specified"
+    },
+    "others": "Other numbers",
+    "preferred": "Preferred",
+    "add": "Add number",
+    "remove": "Remove",
+    "numberN": "Number {{n}}",
+    "number": "Number",
+    "kindLabel": "Type",
+    "note": "Note",
+    "duplicate": "This number is already in the list.",
+    "invalid": "Please enter a valid phone number (at least 6 digits).",
+    "limitReason": "{{max}} numbers at most"
+  },
   "dateField": {
     "placeholder": "DD.MM.YYYY",
     "openCalendar": "Open calendar",

@@ -7,6 +7,7 @@ import { accessForRole } from '@/access/test-access'
 import type { TyreSet } from '@/api/tyre-storage'
 import { createTyreSetDetailActions } from '@/features/actions/tyre-set-row-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deCommon from '../../../../../locales/de/common.json'
 import { TyreReplacementCard } from './TyreReplacementCard'
 import { tyreQuoteHref, tyreQuoteNote } from './tyre-quote-link'
 
@@ -75,6 +76,12 @@ describe('TyreReplacementCard (AUT-4196)', () => {
   it('WHEN there is no phone number THEN no call button is offered', () => {
     renderCard({ ...worn, customerPhone: null } as unknown as TyreSet)
     expect(screen.queryByRole('link', { name: /Anrufen/ })).toBeNull()
+  })
+
+  it('WHEN the customer has a further number THEN it is one click away as a call link (AUT-4905)', () => {
+    renderCard({ ...worn, customerFurtherPhones: [{ phone: '0316 555123', kind: 'WORK', note: null }] })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('WHEN a technician looks at the set THEN quote and "Kunde informiert" are absent', () => {

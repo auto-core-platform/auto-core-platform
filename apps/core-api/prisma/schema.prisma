@@ -313,6 +313,8 @@ model Tenant {
   scannerStorageMappings           ScannerStorageMapping[]
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   catalogItemStockLevels           CatalogItemStockLevel[]
+  catalogItemSiteHistory           CatalogItemSiteHistory[]
+  catalogItemMonthlyHistory        CatalogItemMonthlyHistory[]
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
   scannerReceipts                  ScannerReceipt[]
@@ -2225,6 +2227,8 @@ model Site {
   scannerStorageMappings         ScannerStorageMapping[]
   catalogItemDefaultLocations    CatalogItemDefaultLocation[]
   catalogItemStockLevels         CatalogItemStockLevel[]
+  catalogItemSiteHistory         CatalogItemSiteHistory[]
+  catalogItemMonthlyHistory      CatalogItemMonthlyHistory[]
   scannerRequestLogs             ScannerRequestLog[]
   workshopOrders                 WorkshopOrder[]
   registrationDocumentIntakes    RegistrationDocumentIntake[]
@@ -2761,6 +2765,8 @@ model CatalogItem {
   stocks                   InventoryStock[]
   defaultLocations         CatalogItemDefaultLocation[]
   stockLevels              CatalogItemStockLevel[]
+  siteHistory              CatalogItemSiteHistory[]
+  monthlyHistory           CatalogItemMonthlyHistory[]
   transactions             InventoryTransaction[]
   purchase_order_items     PurchaseOrderItem[]
   invoice_items            InvoiceItem[]
@@ -2941,6 +2947,46 @@ model CatalogItemStockLevel {
   @@map("catalog_item_stock_levels")
 }
 
+/// AUT-4904: last movements of an article at one site before ACP. No stock movement.
+model CatalogItemSiteHistory {
+  id                 String      @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant      @relation(fields: [tenant_id], references: [id])
+  site_id            String
+  site               Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id    String
+  catalog_item       CatalogItem @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  last_issue_date    DateTime?   @db.Date
+  last_receipt_date  DateTime?   @db.Date
+  first_receipt_date DateTime?   @db.Date
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@unique([tenant_id, site_id, catalog_item_id])
+  @@index([tenant_id, catalog_item_id])
+  @@map("catalog_item_site_history")
+}
+
+/// AUT-4904: quantity sold or used per month before ACP, net of returns; may be negative.
+model CatalogItemMonthlyHistory {
+  id              String      @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant      @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  site            Site        @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id String
+  catalog_item    CatalogItem @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: Cascade)
+  /// First day of the month.
+  month           DateTime    @db.Date
+  quantity        Decimal     @db.Decimal(10, 3)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([tenant_id, site_id, catalog_item_id, month])
+  @@index([tenant_id, catalog_item_id])
+  @@map("catalog_item_monthly_history")
+}
+
 enum TransactionType {
   PURCHASE_RECEIPT
   SALE_ISSUE
@@ -3006,6 +3052,8 @@ model InventoryTransaction {
   movement_group_id          String? // Pairs transfer ledger movements (ship/receive/return)
   stock_transfer_id          String?
   stock_transfer             StockTransfer?              @relation(fields: [tenant_id, stock_transfer_id], references: [tenant_id, id])
+  /// AUT-4893: accounting day of a stocktake difference; null = the day of createdAt. Never the order of bookings.
+  posting_date               DateTime?                   @db.Date
   createdAt                  DateTime                    @default(now())
   sales_delivery_booking     SalesDeliveryStockBooking?
 
@@ -3021,6 +3069,7 @@ model InventoryTransaction {
   @@index([movement_group_id])
   @@index([created_by_user_id])
   @@index([tenant_id, location_id])
+  @@index([tenant_id, posting_date])
   @@map("inventory_transactions")
 }
 
@@ -4240,6 +4289,14 @@ enum CustomerSalutation {
   COMPANY
 }
 
+/// AUT-4905: kind of a customer's phone number.
+enum CustomerPhoneKind {
+  MOBILE
+  HOME
+  WORK
+  OTHER
+}
+
 /// AUT-4520: pays immediately or on account.
 enum CustomerPaymentMode {
   IMMEDIATE
@@ -4258,6 +4315,13 @@ model Customer {
   phone        String?
   /// AUT-698: normalizePhone(phone), kept in sync by every phone write path; backs phone search.
   phone_digits String?
+  /// AUT-4905: kind and note of the preferred number (`phone`).
+  phone_kind           CustomerPhoneKind?
+  phone_note           String?            @db.VarChar(100)
+  /// AUT-4905: the other numbers, [{ phone, kind, note }]. Written only through customer-phones.ts.
+  further_phones       Json               @default("[]")
+  /// Search key of further_phones: " 0664123 0316555 " (normalizePhone, space before and after each).
+  further_phone_digits String?
   vat_id       String? // UID-Nummer
 
   /// AUT-1250: folded first/last/company name (ß→ss, umlauts and accents removed), kept by DB trigger; backs name search.
@@ -4380,6 +4444,7 @@ model Customer {
   @@index([company_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_company_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_email_trgm_idx")
   @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_phone_trgm_idx")
+  @@index([further_phone_digits(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_further_phone_digits_trgm_idx")
   @@index([tenant_id, phone_digits])
   @@index([tenant_id, createdAt, id])
   @@map("customers")
@@ -7001,6 +7066,11 @@ model Invoice {
   global_discount_value Decimal?      @db.Decimal(10, 2)
   /// AUT-4064: agreed final price; the cent VAT rounding cannot reach goes into the rounding row.
   global_discount_target_gross Decimal? @db.Decimal(10, 2)
+  /// AUT-4829: credited invoice whose document discount this draft took over, or could not take over (then the
+  /// draft has none). Cleared when the user changes the document discount.
+  discount_source_invoice_id String?
+  discount_source_invoice    Invoice?  @relation("InvoiceDiscountSource", fields: [tenant_id, discount_source_invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  discount_taken_over_by     Invoice[] @relation("InvoiceDiscountSource")
 
   total_net   Decimal @db.Decimal(10, 2)
   total_tax   Decimal @db.Decimal(10, 2)
@@ -7068,6 +7138,7 @@ model Invoice {
   @@index([tenant_id, date_day, invoice_number, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "invoices_invoice_number_trgm_idx")
   @@index([vehicle_id, tenant_id])
+  @@index([tenant_id, discount_source_invoice_id])
   @@map("invoices")
 }
 
@@ -7147,6 +7218,8 @@ model LegalEntityFinanceSettings {
   /// AUT-4530: number series of the counter delivery notes.
   delivery_note_prefix String     @default("LS-{YYYY}-")
   lock_date           DateTime?
+  /// AUT-4900: days after `lock_date` up to this one are in closing: only `finance.closing.post` may book there.
+  closing_date        DateTime?
   updatedAt           DateTime    @updatedAt
 
   @@unique([tenant_id, legal_entity_id]) // tenant-scoped
@@ -7532,6 +7605,10 @@ model VendorCreditNote {
   tax_code                 PurchaseTaxCode  @default(DOMESTIC)
   /// DATEV reference rate (19/7) of intra-community and reverse-charge notes, as on bill lines.
   export_tax_rate          Decimal?         @db.Decimal(5, 2)
+  /// AUT-4885: from the bill when recorded, or chosen. Read it through `creditCostType`.
+  cost_type                PurchaseCostType?
+  /// The user picked `cost_type`; null then means the default expense account on purpose.
+  cost_type_chosen         Boolean          @default(false)
 
   document_storage_bucket String
   document_storage_key    String
@@ -10651,6 +10728,9 @@ enum ImportEntityType {
   LABOR_PACKAGE
   VEHICLE_STOCK_OPENING
   VEHICLE_STOCK_OPENING_COST
+  PART_SITE_SETTING
+  PART_SITE_HISTORY
+  PART_SITE_MONTHLY_QUANTITY
 }
 
 enum ShopSuppliesBase {
@@ -11805,6 +11885,8 @@ model InventoryCount {
   completed_by_user_id String?
   completed_by         User?                @relation("InventoryCountCompletedBy", fields: [completed_by_user_id], references: [id])
   posted_at            DateTime?
+  /// AUT-4893: day the differences are booked on: the count date or the day of posting.
+  posting_date         DateTime?            @db.Date
   posted_by_user_id    String?
   posted_by            User?                @relation("InventoryCountPostedBy", fields: [posted_by_user_id], references: [id])
   cancelled_at         DateTime?

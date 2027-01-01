@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { currentScheduleByEmployee } from '../employee/employee-leave.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import type {
@@ -15,6 +14,7 @@ import type {
   LeaveYearEndResponseDto,
 } from './dto/hr-leave-year-end.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import { loadLeaveCountry, type LeaveCountry } from './hr-leave.entitlement.js';
 import { lockEmployeeForLeave, toUtcDateOnly } from './hr-leave.helpers.js';
 import {
@@ -29,6 +29,7 @@ import {
   spreadNewestFirst,
   withoutStruck,
 } from './hr-leave-lots.js';
+import { currentScheduleByEmployee } from './hr-work-schedule.mapper.js';
 import {
   averageExpectedMinutesPerWorkday,
   FALLBACK_AVG_WORKDAY_MINUTES,
@@ -50,6 +51,7 @@ export class HrLeaveYearEndService {
     private readonly tenantContext: TenantContextService,
     private readonly identityService: HrIdentityService,
     private readonly workdayService: HrWorkdayService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   async getOverview(queryYear?: number): Promise<LeaveYearEndResponseDto> {
@@ -78,6 +80,7 @@ export class HrLeaveYearEndService {
     const byId = new Map(employees.map((employee) => [employee.id, employee]));
     const missing = ids.find((id) => !byId.has(id));
     if (missing) throw new NotFoundException(`Employee ${missing} not found`);
+    await this.siteScope.assertEmployees(ids);
 
     const userId = await this.resolveUserId();
     const year = fromYear + 1;
@@ -230,6 +233,10 @@ export class HrLeaveYearEndService {
       where: { id, tenant_id: tenantId },
     });
     if (!row) throw new NotFoundException(`Strike ${id} not found`);
+    await this.siteScope.assertEmployee(
+      row.employee_id,
+      () => new NotFoundException(`Strike ${id} not found`),
+    );
     const userId = await this.resolveUserId();
     await this.prisma.$transaction(async (tx) => {
       await lockEmployeeForLeave(tx, tenantId, row.employee_id);
@@ -260,7 +267,11 @@ export class HrLeaveYearEndService {
   ): Promise<LeaveYearEndResponseDto> {
     const { tenantId, currentYear, country } = clock;
     const employees = await this.prisma.employee.findMany({
-      where: { tenant_id: tenantId, is_active: true },
+      where: {
+        tenant_id: tenantId,
+        id: await this.siteScope.employeeFilter(),
+        is_active: true,
+      },
       orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
     });
     const scope = {
@@ -389,6 +400,7 @@ export class HrLeaveYearEndService {
     if (!employee) {
       throw new NotFoundException(`Employee ${employeeId} not found`);
     }
+    await this.siteScope.assertEmployee(employeeId);
     return employee;
   }
 

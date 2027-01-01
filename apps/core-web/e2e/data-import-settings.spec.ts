@@ -2229,7 +2229,7 @@ test.describe('AUT-3483: columns the import leaves out', () => {
       .replace('{{count}}', String(count))
       .replace('{{columns}}', columns)
   const trigger = (page: Page, field: string) =>
-    page.getByRole('combobox', { name: mapping.mapAria.replace('{{field}}', field) })
+    page.getByRole('combobox', { name: mapping.mapAria.replace('{{field}}', field), exact: true })
 
   async function openMapping(page: Page, csv: string, job?: ImportJobMock) {
     await page.setViewportSize({ width: 375, height: 812 })

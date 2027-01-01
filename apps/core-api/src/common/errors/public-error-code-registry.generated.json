@@ -1464,6 +1464,20 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_PHONE_DUPLICATE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
+    "CUSTOMER_PHONE_LIMIT": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
       "public": false,
       "params": []
@@ -2247,6 +2261,18 @@
       "public": false,
       "params": []
     },
+    "FISCAL_CLOSING_DATE_MUST_BE_PAST": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_CLOSING_DATE_NOT_AFTER_LOCK": {
+      "public": true,
+      "params": []
+    },
+    "FISCAL_CLOSING_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "FISCAL_LOCK_DATE_CANNOT_REWIND": {
       "public": true,
       "params": []
@@ -2270,6 +2296,12 @@
     "FISCAL_PATH_DISABLED": {
       "public": true,
       "params": []
+    },
+    "FISCAL_PERIOD_IN_CLOSING": {
+      "public": true,
+      "params": [
+        "lockDay"
+      ]
     },
     "FISCAL_PERIOD_LOCKED": {
       "public": true,
@@ -2583,6 +2615,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_PHONES_FULL": {
       "public": true,
       "params": []
     },
@@ -3133,6 +3169,26 @@
         "brand"
       ]
     },
+    "IMPORT_PART_HISTORY_AFTER_CUTOVER": {
+      "public": true,
+      "params": [
+        "last"
+      ]
+    },
+    "IMPORT_PART_HISTORY_NO_CUTOVER": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_MONTH_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_MONTH_TOO_OLD": {
+      "public": true,
+      "params": [
+        "first"
+      ]
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -3152,6 +3208,14 @@
       "params": [
         "brand"
       ]
+    },
+    "IMPORT_PART_SITE_DUPLICATE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_PART_SITE_UNKNOWN_SITE": {
+      "public": true,
+      "params": []
     },
     "IMPORT_PLATE_IN_USE": {
       "public": true,
@@ -5603,10 +5667,6 @@
       "params": [
         "purchaseNumber"
       ]
-    },
-    "PURCHASE_NUMBER_UNWRITABLE": {
-      "public": false,
-      "params": []
     },
     "PURCHASE_ORDER_BILLED_NOT_RECEIVED": {
       "public": true,
@@ -8886,6 +8946,10 @@
       "params": []
     },
     "VENDOR_CREDIT_NOTE_EXCEEDS_REMAINING": {
+      "public": true,
+      "params": []
+    },
+    "VENDOR_CREDIT_NOTE_EXPORTED": {
       "public": true,
       "params": []
     },

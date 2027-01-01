@@ -2169,6 +2169,7 @@
       "past": "Zeitpunkt liegt in der Vergangenheit"
     },
     "callbackPhone": "Rückruf unter",
+    "callbackPhonePick": "Nummer des Kunden übernehmen",
     "approvalLimit": "Freigabegrenze ohne Rückruf (€)",
     "limitInvalid": "Betrag ungültig"
   },
@@ -2613,6 +2614,9 @@
     "hintLabel": "Info zu Gesamtrabatt und Endpreis",
     "info": "Gilt für die ganze Rechnung, zusätzlich zu den Rabatten je Zeile. Beim Endpreis berechnet das System den Rabatt; ein Restcent steht unter Rundung.",
     "afterDraft": "Gesamtrabatt und Endpreis ab Rechnungsentwurf",
+    "takenOver": "Rabatt {{discount}} aus {{number}} übernommen",
+    "upcoming": "Entwurf mit Rabatt {{discount}} aus {{number}}: {{gross}}",
+    "notTakenOver": "Rabatt {{discount}} aus {{number}} nicht übernommen: passt nicht zur neuen Rechnung",
     "invalid": "0–100 % oder Betrag, max. 2 Nachkommastellen",
     "invalidPrice": "Betrag über 0, max. 2 Nachkommastellen"
   },

@@ -1090,6 +1090,20 @@ describe('HrClockPage page states and side effects', () => {
     expect(apiMocks.useEmployees).toHaveBeenCalledWith(expect.objectContaining({ includeInactive: true, fetchAll: true }))
   })
 
+  it('AUT-4928: staff of another site is missing in the selection, the day overview, the month and the limits', () => {
+    setupMocks('OWNER')
+    apiMocks.useEmployees.mockImplementation((options: { ownSites?: boolean }) =>
+      createQueryResult({ data: options.ownSites ? [linkedEmployee] : [linkedEmployee, secondEmployee], meta: { total: 1 } }),
+    )
+    renderPage()
+
+    expect(screen.getByTestId('team-attendance-overview')).toHaveTextContent(linkedEmployee.name)
+    for (const view of [deHr.clock.view.day, deHr.clock.view.month, deHr.clock.view.rules]) {
+      fireEvent.click(screen.getByRole('button', { name: view }))
+      expect(screen.queryAllByText(new RegExp(secondEmployee.name))).toEqual([])
+    }
+  })
+
   it('AUT-3010: the manager switches to the limits view and back to the day', () => {
     setupMocks('OWNER')
     renderPage()

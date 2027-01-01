@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { VehiclePartyRole, VehicleRecordSource } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { lockedPreferredPhoneColumns } from '../customer/customer-phones.js';
 import { CUSTOMER_CREATE_IDEMPOTENCY_SCOPE } from '../customer/customer-create-idempotency.service.js';
 
 function parseDateOrNull(value: unknown): Date | null {
@@ -15,12 +16,39 @@ type EntityRestorer = (
   snapshot: Record<string, unknown>,
 ) => Promise<unknown>;
 
+/**
+ * A snapshot from before AUT-4905 knows only `phone`. The list of today stays then, without the same number twice
+ * and without the kind of another number.
+ */
+async function customerRestoreData(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  snapshot: Record<string, unknown>,
+): Promise<Prisma.CustomerUpdateManyMutationInput> {
+  const { phone, ...rest } = snapshot;
+  if (phone === undefined || snapshot.further_phones !== undefined) {
+    return withPhoneDigits(snapshot);
+  }
+  return {
+    ...rest,
+    ...(await lockedPreferredPhoneColumns(
+      tx,
+      tenantId,
+      customerId,
+      typeof phone === 'string' ? phone : null,
+    )),
+  };
+}
+
 const ENTITY_RESTORERS: Record<string, EntityRestorer> = {
-  CUSTOMER: (tx, tenantId, id, data) =>
-    tx.customer.updateMany({
+  CUSTOMER: async (tx, tenantId, id, snapshot) => {
+    const data = await customerRestoreData(tx, tenantId, id, snapshot);
+    return tx.customer.updateMany({
       where: { tenant_id: tenantId, id },
-      data: withPhoneDigits(data as Prisma.CustomerUpdateManyMutationInput),
-    }),
+      data,
+    });
+  },
   VEHICLE: (tx, tenantId, id, data) =>
     tx.vehicle.updateMany({
       where: { tenant_id: tenantId, id },

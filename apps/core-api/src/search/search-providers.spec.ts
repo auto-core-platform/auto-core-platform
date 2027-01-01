@@ -1254,11 +1254,21 @@ describe('customer provider and the TECH restriction', () => {
       'customer',
     ).search(ctx('+43 664 1234567'));
     const phoneDigitFilters = findMany.mock.calls.map(([{ where }]) =>
-      where.OR?.find((c: { phone_digits?: unknown }) => c.phone_digits),
+      where.OR?.find((c: { OR?: unknown }) => c.OR),
     );
     expect(phoneDigitFilters).toEqual([
-      { phone_digits: { equals: '06641234567' } },
-      { phone_digits: { startsWith: '06641234567' } },
+      {
+        OR: [
+          { phone_digits: { equals: '06641234567' } },
+          { further_phone_digits: { contains: ' 06641234567 ' } },
+        ],
+      },
+      {
+        OR: [
+          { phone_digits: { startsWith: '06641234567' } },
+          { further_phone_digits: { contains: ' 06641234567' } },
+        ],
+      },
       undefined,
     ]);
   });
@@ -1275,10 +1285,12 @@ describe('customer provider and the TECH restriction', () => {
         'customer',
       ).search(ctx(q));
       const exactWhere = findMany.mock.calls[0][0].where;
-      const digitsClause = exactWhere.OR?.find(
-        (c: { phone_digits?: { equals?: string } }) => c.phone_digits?.equals,
-      );
-      expect(digitsClause?.phone_digits?.equals).toBe('06641234567');
+      expect(exactWhere.OR).toContainEqual({
+        OR: [
+          { phone_digits: { equals: '06641234567' } },
+          { further_phone_digits: { contains: ' 06641234567 ' } },
+        ],
+      });
     },
   );
 
@@ -1292,11 +1304,12 @@ describe('customer provider and the TECH restriction', () => {
       'customer',
     ).search(ctx('0664 12'));
     const prefixWhere = findMany.mock.calls[1][0].where;
-    const prefixClause = prefixWhere.OR?.find(
-      (c: { phone_digits?: { startsWith?: string } }) =>
-        c.phone_digits?.startsWith,
-    );
-    expect(prefixClause?.phone_digits?.startsWith).toBe('066412');
+    expect(prefixWhere.OR).toContainEqual({
+      OR: [
+        { phone_digits: { startsWith: '066412' } },
+        { further_phone_digits: { contains: ' 066412' } },
+      ],
+    });
   });
 });
 

@@ -13,6 +13,7 @@ import { PickerlStatusBadge } from './PickerlStatusBadge'
 import { formatIsoDateOnly, formatIsoDateOnlyLocalized, formatIsoMonth } from '@/lib/format/display'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatDate } from '@/lib/format'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 import {
   PickerlContactCell,
   PickerlPhoneCell,
@@ -45,6 +46,7 @@ export type PickerlDueRow = {
   phoneConsentAllowed: boolean
   phoneContact: PhoneContact
   phone: string
+  furtherPhones?: CustomerPhoneNumber[]
   email: string
   openPickerlOrder: {
     id: string
@@ -218,6 +220,7 @@ export function mapPickerlDueRow(
     phoneConsentAllowed: Boolean(vehicle.phone_consent_allowed),
     phoneContact: vehicle.phone_contact ?? (vehicle.phone_consent_allowed ? 'GRANTED' : 'UNKNOWN'),
     phone: vehicle.customer?.phone || '',
+    furtherPhones: vehicle.customer?.further_phones,
     email: vehicle.customer?.email || '',
     openPickerlOrder: vehicle.open_pickerl_order ?? null,
     hidden: mapHiddenInfo(vehicle.pickerl_hidden),
@@ -393,6 +396,7 @@ export function buildPickerlDueColumns({
       cell: ({ row }) => (
         <PickerlPhoneCell
           phone={row.original.phone}
+          furtherPhones={row.original.furtherPhones}
           phoneContact={row.original.phoneContact}
           doNotContact={row.original.customerHint?.do_not_contact}
           emDash={emDash}

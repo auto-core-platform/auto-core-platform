@@ -28,7 +28,7 @@ function row(rowNo: number, normalized: Record<string, unknown> | null): ImportJ
 }
 
 function renderRows(
-  entityType: 'LABOR_OPERATION' | 'CUSTOMER' | 'VENDOR',
+  entityType: ImportEntityTypeUi,
   rows: ImportJobRow[],
   sameCustomer?: SameCustomerChoice,
 ) {
@@ -358,6 +358,15 @@ describe('DataImportDryRunRows readable records (AUT-3482)', () => {
   })
 
   it.each([
+    ['PART_SITE_HISTORY', 'last_issue_date', '2021-03-14', 'Letzter Abgang: 14.03.2021 → —'],
+    ['PART_SITE_MONTHLY_QUANTITY', 'quantity', '12.000', 'Abgang: 12 → —'],
+  ] as const)('WHEN a %s row removes %s THEN the removal shows as a change', (type, field, old, expected) => {
+    renderRows(type, [{ ...row(1, { [field]: null }), action: 'UPDATE', changes: [{ field, old, new: null }] } as unknown as ImportJobRow])
+
+    expect(screen.getByTestId('dry-run-changes-1').textContent).toBe(expected)
+  })
+
+  it.each([
     ['CREATE', 'Neu'],
     ['SKIP', 'Überspringen'],
     ['ERROR', 'Fehler'],
@@ -454,6 +463,12 @@ describe('DataImportDryRunRows read values of other types (AUT-3482 review)', ()
     ['LEGACY_OPEN_ITEM', { original_amount: '1200.50' }, '€ 1.200,50'],
     ['VEHICLE_STOCK_OPENING', { net_value: '10416.67' }, '€ 10.416,67'],
     ['CUSTOMER', { quantity: '4.000' }, 'Menge4'],
+    ['PART_SITE_SETTING', { min_stock: '4.000', refill_to: null }, 'Mindestbestand4'],
+    ['PART_SITE_SETTING', { min_stock: 2, refill_to: 2.5 }, 'Auffüllen auf2,5'],
+    ['PART_SITE_HISTORY', { last_issue_date: '2021-03-14' }, 'Letzter Abgang14.03.2021'],
+    ['PART_SITE_MONTHLY_QUANTITY', { month: '2026-11' }, 'Monat11/2026'],
+    ['PART_SITE_MONTHLY_QUANTITY', { quantity: '-3.000' }, 'Abgang-3'],
+    ['PART_SITE_MONTHLY_QUANTITY', { part_number: '2026-11' }, 'Artikelnummer2026-11'],
     ['CUSTOMER', { name: '1987-43-2123' }, '1987-43-2123'],
   ] as const)('WHEN a %s row sends %j THEN it reads %s', (type, normalized, expected) => {
     expect(readValues(type, normalized)).toContain(expected)

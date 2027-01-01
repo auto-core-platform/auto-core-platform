@@ -595,6 +595,26 @@
     "callLabel": "Anrufen",
     "mailLabel": "E-Mail schreiben"
   },
+  "customerPhones": {
+    "kind": {
+      "MOBILE": "Mobil",
+      "HOME": "Privat",
+      "WORK": "Arbeit",
+      "OTHER": "Sonstige",
+      "none": "Keine Angabe"
+    },
+    "others": "Weitere Nummern",
+    "preferred": "Bevorzugt",
+    "add": "Nummer hinzufügen",
+    "remove": "Entfernen",
+    "numberN": "Nummer {{n}}",
+    "number": "Nummer",
+    "kindLabel": "Art",
+    "note": "Notiz",
+    "duplicate": "Diese Nummer steht schon in der Liste.",
+    "invalid": "Bitte eine gültige Telefonnummer eingeben (mind. 6 Ziffern).",
+    "limitReason": "Höchstens {{max}} Nummern"
+  },
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",

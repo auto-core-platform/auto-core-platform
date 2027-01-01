@@ -1,5 +1,8 @@
 import type { Prisma } from '@prisma/client';
-import { lockFinanceSettingsAndLoadLockDate } from '../../finance/fiscal-lock.helpers.js';
+import {
+  type FiscalLock,
+  lockFinanceSettingsAndLoadFiscalLock,
+} from '../../finance/fiscal-lock.helpers.js';
 import {
   resolveInvoiceOwnershipFromSource,
   type ResolvedInvoiceOwnership,
@@ -15,7 +18,7 @@ import { lockSalesOrderRow } from '../helpers/sales-order-invoice.helpers.js';
 export async function lockDeliveryOrder(
   tx: Prisma.TransactionClient,
   request: { tenantId: string; orderId: string; authorizedSiteIds: string[] },
-): Promise<ResolvedInvoiceOwnership & { lockDate: Date | null }> {
+): Promise<ResolvedInvoiceOwnership & { lock: FiscalLock | null }> {
   const { tenantId, orderId, authorizedSiteIds } = request;
   const source = {
     sales_order_id: orderId,
@@ -30,7 +33,7 @@ export async function lockDeliveryOrder(
   );
   await lockLegalEntityAndAssertActive(tx, tenantId, initial.legalEntityId);
   await lockSitesBeforeFinanceSettings(tx, tenantId, [initial.siteId]);
-  const lockDate = await lockFinanceSettingsAndLoadLockDate(
+  const lock = await lockFinanceSettingsAndLoadFiscalLock(
     tx,
     tenantId,
     initial.legalEntityId,
@@ -45,7 +48,7 @@ export async function lockDeliveryOrder(
       source,
     ),
   );
-  return { ...initial, lockDate };
+  return { ...initial, lock };
 }
 
 /**

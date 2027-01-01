@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -27,6 +28,9 @@ import {
   CreateVendorCreditNoteDto,
   ExpectedSupplierCreditListDto,
   OffsetVendorCreditNoteDto,
+  SetVendorCreditCostTypeDto,
+  VendorCreditCostTypeProposalDto,
+  VendorCreditCostTypeProposalQueryDto,
   VendorCreditNoteListResponseDto,
   VendorCreditNoteResponseDto,
 } from './dto/vendor-credit-note.dto.js';
@@ -89,6 +93,27 @@ export class VendorCreditNoteController {
   @ApiOkResponse({ type: ExpectedSupplierCreditListDto })
   expected(@Query('vendorId') vendorId?: string) {
     return this.service.listExpected(single(vendorId));
+  }
+
+  @Get('cost-type-proposal')
+  @ApiOperation({
+    summary: 'Cost type a credit note takes over from its bill (AUT-4885)',
+  })
+  @ApiOkResponse({ type: VendorCreditCostTypeProposalDto })
+  costTypeProposal(@Query() query: VendorCreditCostTypeProposalQueryDto) {
+    return this.service.proposeCostType(query);
+  }
+
+  @Patch(':id/cost-type')
+  @ApiOperation({
+    summary: 'Change the cost type of a credit note that is not exported yet',
+  })
+  @ApiOkResponse({ type: VendorCreditNoteResponseDto })
+  setCostType(
+    @Param('id') id: string,
+    @Body() dto: SetVendorCreditCostTypeDto,
+  ) {
+    return this.service.setCostType(id, dto.costType);
   }
 
   @Post()

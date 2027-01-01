@@ -1335,6 +1335,29 @@ describe("WorkshopOrderDetails Characterization", () => {
       expect(within(row).getByTestId("task-details-task-1")).toBeInTheDocument();
     });
 
+    it("switches to the table only where the name keeps 15rem beside the fixed columns", () => {
+      renderComponent();
+
+      const table = screen.getByRole("table", { name: taskListCopy.tableLabel });
+      const headers = within(table).getAllByRole("columnheader");
+      /** The number in the one class of the element that matches, or undefined. */
+      const classNumber = (element: HTMLElement, pattern: RegExp) => {
+        const match = [...element.classList].map((name) => pattern.exec(name)).find(Boolean);
+        return match ? Number(match[1]) : undefined;
+      };
+      const compact = headers.map((header) => classNumber(header, /^w-(\d+)$/));
+      const wide = headers.map(
+        (header, index) => classNumber(header, /^@min-\[54rem\]\/lines:w-(\d+)$/) ?? compact[index],
+      );
+      const inRem = (widths: (number | undefined)[]) =>
+        widths.reduce<number>((sum, width) => sum + (width ?? 0) / 4, 0);
+
+      // Only the name has no fixed width.
+      expect(compact.map((width) => width === undefined)).toEqual([true, false, false, false, false, false]);
+      expect(classNumber(table, /^@min-\[([\d.]+)rem\]\/lines:table$/)).toBe(inRem(compact) + 15);
+      expect(inRem(wide) + 15).toBe(54);
+    });
+
     it("places the context column (Zahler, Notizen, weitere Angaben) next to the main column's task table", () => {
       renderComponent();
 
@@ -1389,6 +1412,27 @@ describe("WorkshopOrderDetails Characterization", () => {
       const withNote = screen.getByRole("button", { name: /Brake Inspection/ });
       expect(withNote).toHaveTextContent(taskListCopy.hasMechanicNote);
       expect(screen.getByRole("button", { name: /Oil Change/ })).not.toHaveTextContent(taskListCopy.hasMechanicNote);
+    });
+
+    it("keeps the safety badge and the note mark in the title, so that they wrap below it", () => {
+      setupDefaultMocks({
+        ...multiTaskOrder,
+        openSafetyDefects: [
+          { id: "defect-1", finding_text: "Bremsleitung undicht", workshop_task_id: "task-2" },
+        ],
+      });
+      renderComponent();
+
+      const row = screen.getByRole("button", {
+        name: `Brake Inspection ${taskListCopy.safetyDefect} ${taskListCopy.hasMechanicNote}`,
+      });
+      const title = within(row).getByText("Brake Inspection");
+      expect(title).toHaveClass("break-words");
+      expect(within(title).getByText(taskListCopy.safetyDefect)).toBeInTheDocument();
+      expect(within(title).getByTitle(taskListCopy.hasMechanicNote)).toBeInTheDocument();
+      expect(title).toHaveTextContent(
+        `Brake Inspection ${taskListCopy.safetyDefect} ${taskListCopy.hasMechanicNote}`,
+      );
     });
 
     it("does not render an Open button on task rows", () => {
@@ -3925,6 +3969,36 @@ describe("WorkshopOrderDetails Characterization", () => {
           expect(toast.error).toHaveBeenCalledWith(orderDetailToast.vehicleIdentityResolveFailed),
         );
       });
+    });
+  });
+
+  describe("discount of the credited invoice (AUT-4829)", () => {
+    afterEach(() => {
+      asMock(fetchWithAuth).mockReset();
+    });
+
+    it("WHEN the next draft takes it over THEN the open billing says so before the draft exists", async () => {
+      const preview = {
+        gross: "143.25",
+        amountToPay: "143.25",
+        paymentWay: "EXTERNAL_KASSE",
+        invoice: null,
+        openDrafts: [],
+        discountTakeover: { invoice_number: "R-1", type: "PERCENTAGE", value: "10.00", taken_over: true },
+      };
+      asMock(fetchWithAuth).mockImplementation(async (url: string) => ({
+        ok: true,
+        json: async () => (url.endsWith("/workshop-orders/order-1/checkout") ? preview : { data: [] }),
+      }));
+      setupDefaultMocks(completedOrder);
+      renderComponent();
+
+      fireEvent.click(screen.getByRole("button", { name: checkoutCopy.primaryAction }));
+
+      const billing = within(document.getElementById("order-checkout") as HTMLElement);
+      expect(await billing.findByTestId("checkout-invoice-discount-takeover")).toHaveTextContent(
+        "Entwurf mit Rabatt 10 % aus R-1: € 143,25",
+      );
     });
   });
 

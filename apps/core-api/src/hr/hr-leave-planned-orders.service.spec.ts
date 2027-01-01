@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { HrIdentityService } from './hr-identity.service.js';
 import { HrLeavePlannedOrdersService } from './hr-leave-planned-orders.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const EMPLOYEE_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -51,6 +52,7 @@ function build({ role = 'ADMIN', rows = [orderRow()] } = {}) {
         .mockResolvedValue(['site-vie', 'site-grz']),
       tryGetSite: jest.fn().mockResolvedValue({ id: 'site-vie' }),
     } as never,
+    allSitesScope(),
   );
   return { service, prisma };
 }

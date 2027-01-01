@@ -1,3 +1,4 @@
+import { getExplicitSiteId } from '../../common/services/explicit-site.storage.js';
 import type { UiAuditSeedContext } from './ui-audit-context.js';
 import { seedUiAuditHr } from './ui-audit-hr.js';
 import type { UiAuditMasterData } from './ui-audit-master-data.js';
@@ -31,7 +32,10 @@ function buildContext(markedEmployeeIds: string[]) {
         Promise.resolve(markedEmployeeIds.includes(where.employee_id) ? 3 : 0),
       ),
     },
-    employeeWorkSchedule: { count: jest.fn().mockResolvedValue(1) },
+    employeeWorkSchedule: {
+      count: jest.fn().mockResolvedValue(1),
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     leaveRequest: { findFirst: jest.fn().mockResolvedValue({ id: 'x' }) },
   };
   const ctx = {
@@ -60,6 +64,27 @@ describe('seedUiAuditHr clock times (AUT-1277)', () => {
       attendance.punchEmployee.mock.calls.map(([dto]) => dto.employeeId),
     );
     expect(punched).toEqual(new Set(['e-mech', 'e-adv']));
+  });
+
+  it('punches each employee at the site of their schedule (AUT-4928)', async () => {
+    const { ctx, attendance, prisma } = buildContext([]);
+    prisma.employeeWorkSchedule.findFirst.mockImplementation(({ where }) =>
+      Promise.resolve(
+        where.employee_id === 'e-mech' ? { site_id: 'site-graz' } : null,
+      ),
+    );
+    const siteOf = new Map<string, string | undefined>();
+    attendance.punchEmployee.mockImplementation(({ employeeId }) => {
+      siteOf.set(employeeId, getExplicitSiteId());
+      return Promise.resolve({});
+    });
+
+    await seedUiAuditHr(ctx, master);
+
+    expect(Object.fromEntries(siteOf)).toEqual({
+      'e-mech': 'site-graz',
+      'e-adv': 'site-main',
+    });
   });
 
   it('completes an interrupted run: skips the marked employee, punches the other', async () => {

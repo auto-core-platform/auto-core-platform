@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { mockBookablePreview } from './fixtures/hr-leave'
+import { mockBookablePreview, viennaYear } from './fixtures/hr-leave'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deHr from '../../../locales/de/hr.json' with { type: 'json' }
 
 /** AUT-1426: a mechanic sees the remaining leave and own bookings, books and cancels leave. */
 const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 const EMPLOYEE_ID = '11111111-1111-4111-8111-111111111111'
-const YEAR = new Date().getUTCFullYear()
+const YEAR = viennaYear()
 const FUTURE = `${YEAR + 1}-03-02`
 
 type Booking = { id: string; employeeId: string; startOn: string; endOn: string; status: string; minutesCharged: number; note: string | null; leaveType?: string }

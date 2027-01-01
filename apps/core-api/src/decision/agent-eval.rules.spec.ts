@@ -36,9 +36,7 @@ describe('agent evaluation deterministic rules', () => {
           email: 'demo-1@example.org',
           address_country: 'DE',
         },
-        candidates: [
-          { id: 'candidate-1', email: 'demo-1@example.org' },
-        ],
+        candidates: [{ id: 'candidate-1', email: 'demo-1@example.org' }],
       },
     });
 
@@ -64,9 +62,7 @@ describe('agent evaluation deterministic rules', () => {
           email: 'row-2@example.org',
           address_country: 'DE',
         },
-        candidates: [
-          { id: 'candidate-2', email: 'other-2@example.org' },
-        ],
+        candidates: [{ id: 'candidate-2', email: 'other-2@example.org' }],
       },
     });
 
@@ -74,6 +70,35 @@ describe('agent evaluation deterministic rules', () => {
       choice: '__create_new__',
       confidence: 0.5,
       ambiguous: true,
+    });
+  });
+
+  it('matches a candidate whose fields all equal the row (AUT-4905)', () => {
+    const person = {
+      type: 'PRIVATE',
+      first_name: 'Erika',
+      last_name: 'Beispiel',
+      email: 'demo-4@example.org',
+      phone: '0664 1000001',
+      address_country: 'DE',
+    };
+    const result = evaluateExampleWithRules({
+      id: 'import-demo-4',
+      use_case: DECISION_USE_CASES.IMPORT_ROW_MATCHING,
+      difficulty: 'easy',
+      label: 'candidate-4',
+      choices: ['candidate-4', '__create_new__'],
+      input: {
+        entity_type: 'customer',
+        row: { external_id: 'EXT-DEMO-4', ...person },
+        candidates: [{ id: 'candidate-4', ...person }],
+      },
+    });
+
+    expect(result).toMatchObject({
+      choice: 'candidate-4',
+      confidence: 1,
+      ambiguous: false,
     });
   });
 

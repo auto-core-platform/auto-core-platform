@@ -658,6 +658,95 @@ describe('executeUpdateInvoiceDiscounts', () => {
     expect(written[1]).not.toHaveProperty('discount_overridden');
   });
 
+  describe('discount of the credited invoice (AUT-4829)', () => {
+    const writtenHeader = async (
+      dto: Parameters<typeof executeUpdateInvoiceDiscounts>[1]['dto'],
+      stored: Record<string, unknown> = {
+        global_discount_type: DiscountType.PERCENTAGE,
+        global_discount_value: d('10.00'),
+      },
+    ) => {
+      const { tx, auditService, tenantContext } = createMocks(
+        buildDraftInvoice({ discount_source_invoice_id: 'inv-0', ...stored }),
+      );
+      await executeUpdateInvoiceDiscounts(tx as never, {
+        tenantId: 'tenant-1',
+        siteId: 'site-1',
+        invoiceId: 'inv-1',
+        dto,
+        auditService,
+        tenantContext,
+      });
+      const [args] = tx.invoice.updateMany.mock.calls[0] as unknown as [
+        { data: Record<string, unknown> },
+      ];
+      return args.data;
+    };
+    const percent = (value: number) => ({
+      globalDiscountType: DiscountType.PERCENTAGE,
+      globalDiscountValue: value,
+    });
+    const agreed = {
+      global_discount_type: DiscountType.FLAT_AMOUNT,
+      global_discount_value: d('33.33'),
+      global_discount_target_gross: d('200.01'),
+    };
+    const none = { global_discount_type: null, global_discount_value: null };
+
+    it.each([
+      ['another value', percent(5), undefined],
+      [
+        'another type',
+        {
+          globalDiscountType: DiscountType.FLAT_AMOUNT,
+          globalDiscountValue: 10,
+        },
+        undefined,
+      ],
+      [
+        'no discount',
+        { globalDiscountType: null, globalDiscountValue: null },
+        undefined,
+      ],
+      [
+        'no agreed price any more',
+        {
+          globalDiscountType: DiscountType.FLAT_AMOUNT,
+          globalDiscountValue: 33.33,
+        },
+        agreed,
+      ],
+      ['a discount where none was taken over', percent(10), none],
+    ])('drops the link with %s', async (_name, dto, stored) => {
+      expect(await writtenHeader(dto, stored)).toHaveProperty(
+        'discount_source_invoice_id',
+        null,
+      );
+    });
+
+    it.each([
+      [
+        'only a line changes',
+        {
+          lineItems: [
+            {
+              id: 'line-1',
+              discountType: DiscountType.PERCENTAGE,
+              discountValue: 10,
+            },
+          ],
+        },
+        undefined,
+      ],
+      ['the same value is saved again', percent(10), undefined],
+      ['nothing is sent for an agreed price', {}, agreed],
+    ])('keeps the link when %s', async (_name, dto, stored) => {
+      expect(await writtenHeader(dto, stored)).not.toHaveProperty(
+        'discount_source_invoice_id',
+      );
+    });
+  });
+
   describe('final price (AUT-4064)', () => {
     const run = (
       mocks: ReturnType<typeof createMocks>,

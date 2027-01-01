@@ -28,10 +28,14 @@ export async function seedTenantLockDate(
   for (const { id } of entities) {
     await ensureLegalEntityFinanceSettings(db, tenantId, id);
   }
-  const args = {
-    where: { tenant_id: tenantId },
+  const where = { tenant_id: tenantId };
+  await db.financeSettings.updateMany({
+    where,
     data: { lock_date: lockDate },
-  };
-  await db.financeSettings.updateMany(args);
-  await db.legalEntityFinanceSettings.updateMany(args);
+  });
+  // An unlock leaves a closing date behind (AUT-4900).
+  await db.legalEntityFinanceSettings.updateMany({
+    where,
+    data: { lock_date: lockDate, closing_date: null },
+  });
 }

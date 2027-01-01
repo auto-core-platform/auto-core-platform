@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { REVEAL_CUSTOMER_PHONES } from './customer-phones.js';
 import { CustomerService } from './customer.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 
@@ -280,6 +281,7 @@ describe('CustomerService', () => {
   it('returns every source number on customer detail without exposing mapping internals', async () => {
     customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [],
       workshop_orders: [],
       invoices: [],
@@ -313,6 +315,7 @@ describe('CustomerService', () => {
     };
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [vehicle],
       sales_orders: [],
       workshop_orders: [{ vehicle }],
@@ -336,6 +339,7 @@ describe('CustomerService', () => {
   it('returns paginated history metadata for workshop orders and invoices', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [],
       sales_orders: [],
       workshop_orders: [],
@@ -356,7 +360,7 @@ describe('CustomerService', () => {
         workshop_orders: expect.objectContaining({ skip: 10, take: 10 }),
         invoices: expect.objectContaining({ skip: 10, take: 10 }),
       }),
-      omit: { counter_collective_billing: true },
+      omit: { counter_collective_billing: true, ...REVEAL_CUSTOMER_PHONES },
     });
     expect(result.workshop_orders_meta).toEqual({
       page: 2,
@@ -377,6 +381,7 @@ describe('CustomerService', () => {
   it('redacts unauthorized dealer operational fields from customer vehicles', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [
         {
           id: 'vehicle-1',
@@ -413,6 +418,7 @@ describe('CustomerService', () => {
   it('scopes customer detail histories and counts to authorized sites', async () => {
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [],
       sales_orders: [],
       workshop_orders: [],
@@ -448,6 +454,7 @@ describe('CustomerService', () => {
     const openWorkshop = { id: 'wo-7', status: 'INTAKE', vehicle: null };
     mockPrisma.customer.findFirst.mockResolvedValue({
       id: 'customer-1',
+      further_phones: [],
       vehicles: [],
       sales_orders: [],
       workshop_orders: [],
@@ -1179,6 +1186,8 @@ describe('CustomerService', () => {
       id: 'c-1',
       address_country: 'AT',
       vat_id: 'LEGACY',
+      phone: null,
+      further_phones: [],
     });
     mockPrisma.customer.update.mockResolvedValue({ id: 'c-1' });
 
@@ -1187,6 +1196,76 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.update).toHaveBeenCalledWith({
       where: { id: 'c-1' },
       data: expect.objectContaining({ phone: '123', phone_digits: '123' }),
+      omit: REVEAL_CUSTOMER_PHONES,
+    });
+  });
+
+  describe('several phone numbers (AUT-4905)', () => {
+    const work = { phone: '0316 555123', kind: 'WORK', note: 'Büro' } as const;
+    const mobile = { phone: '0664 1234567', kind: null, note: null } as const;
+
+    beforeEach(() => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        id: 'c-1',
+        address_country: 'AT',
+        vat_id: null,
+        phone: mobile.phone,
+        phone_kind: null,
+        phone_note: null,
+        // jsonb does not keep the key order.
+        further_phones: [{ note: 'Büro', kind: 'WORK', phone: work.phone }],
+      });
+      mockPrisma.customer.update.mockReset();
+      mockPrisma.customer.update.mockImplementation(({ data }) =>
+        Promise.resolve({ id: 'c-1', ...data }),
+      );
+    });
+
+    it('writes the list, which wins over a phone in the same edit, and answers without the hidden columns', async () => {
+      const result = await service.update('c-1', {
+        phone: '0699 9999999',
+        phone_numbers: [work, mobile],
+      });
+
+      const [{ data }] = mockPrisma.customer.update.mock.calls[0];
+      expect(data).toMatchObject({
+        phone: '0316 555123',
+        phone_digits: '0316555123',
+        phone_kind: 'WORK',
+        phone_note: 'Büro',
+        further_phones: [mobile],
+        further_phone_digits: ' 06641234567 ',
+      });
+      expect(data).not.toHaveProperty('phone_numbers');
+      expect(result).toMatchObject({ phone: '0316 555123' });
+      expect(result).not.toHaveProperty('further_phones');
+      expect(result).not.toHaveProperty('phone_note');
+    });
+
+    it('keeps the further numbers when only the preferred one changes', async () => {
+      await service.update('c-1', { phone: '0699 9999999' });
+
+      const [{ data }] = mockPrisma.customer.update.mock.calls[0];
+      expect(data).toMatchObject({
+        phone: '0699 9999999',
+        further_phones: [work],
+        further_phone_digits: ' 0316555123 ',
+      });
+    });
+
+    it('accepts the list its editor saw and refuses a stale one', async () => {
+      const save = (seen: object[]) =>
+        service.update('c-1', {
+          phone_numbers: [work, mobile],
+          expected_values: { phone_numbers: seen },
+        });
+
+      await expect(save([mobile, work])).resolves.toMatchObject({ id: 'c-1' });
+      mockPrisma.customer.update.mockClear();
+      await expect(save([mobile])).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_FIELD_CONFLICT' },
+      });
+      expect(mockPrisma.customer.update).not.toHaveBeenCalled();
     });
   });
 

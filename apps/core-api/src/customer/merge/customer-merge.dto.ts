@@ -10,6 +10,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { CustomerPhoneNumberDto } from '../dto/customer-phone-number.dto.js';
 
 const SIDES = ['source', 'target'] as const;
 type Side = (typeof SIDES)[number];
@@ -149,6 +150,11 @@ export class CustomerMergePartyDto {
   counts!: CustomerMergeRecordCountsDto;
 }
 
+export class CustomerMergePhoneDto extends CustomerPhoneNumberDto {
+  @ApiProperty({ enum: SIDES, description: 'The record it comes from.' })
+  side!: Side;
+}
+
 export class CustomerMergePreviewDto {
   @ApiProperty({ type: CustomerMergePartyDto })
   source!: CustomerMergePartyDto;
@@ -158,6 +164,16 @@ export class CustomerMergePreviewDto {
 
   @ApiProperty({ type: CustomerMergeFieldSourcesDto })
   defaultFieldSources!: CustomerMergeFieldSourcesDto;
+
+  @ApiProperty({
+    type: [CustomerMergePhoneDto],
+    description:
+      'All different numbers after the merge with the default sources, preferred first. Also more than `phoneLimit`.',
+  })
+  phones!: CustomerMergePhoneDto[];
+
+  @ApiProperty({ description: 'Numbers a customer may have without a merge.' })
+  phoneLimit!: number;
 
   @ApiProperty({
     nullable: true,

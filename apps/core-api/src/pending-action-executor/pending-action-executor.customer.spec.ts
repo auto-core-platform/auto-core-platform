@@ -21,6 +21,7 @@ function customerRow(overrides: Record<string, unknown> = {}) {
     company_name: null,
     email: 'max@example.at',
     phone: '+43 664 123456',
+    further_phones: [],
     vat_id: null,
     address_street: 'Mustergasse 1',
     address_zip: '1010',
@@ -42,7 +43,7 @@ function createDeps(rows: Record<string, unknown>[] = []) {
       return found ?? null;
     },
   );
-  const prisma = {
+  const prisma: PrismaService = {
     site: {
       findFirst: jest
         .fn()
@@ -69,6 +70,8 @@ function createDeps(rows: Record<string, unknown>[] = []) {
     },
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     agentProposal: { findFirst: jest.fn().mockResolvedValue(null) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $transaction: jest.fn((write: (tx: unknown) => unknown) => write(prisma)),
   } as unknown as PrismaService;
 
   return {
@@ -209,8 +212,12 @@ describe('customer pending action executors (AUT-613)', () => {
       expect(result).toMatchObject({ id: CUSTOMER_ID });
     });
 
-    it('derives phone_digits on the legacy payload when phone is updated', async () => {
-      const deps = createDeps([customerRow()]);
+    it('swaps the preferred number on the legacy payload and keeps the others (AUT-4905)', async () => {
+      const work = { phone: '0316 555123', kind: 'WORK', note: null };
+      const german = { phone: '+49 123456789', kind: 'OTHER', note: null };
+      const deps = createDeps([
+        customerRow({ further_phones: [work, german] }),
+      ]);
       const executor = customerUpdateExecutor(deps, 'customer.update');
 
       await executor.execute({
@@ -223,6 +230,13 @@ describe('customer pending action executors (AUT-613)', () => {
         data: {
           phone: '+49123456789',
           phone_digits: '49123456789',
+          phone_kind: 'OTHER',
+          phone_note: null,
+          further_phones: [
+            work,
+            { phone: '+43 664 123456', kind: null, note: null },
+          ],
+          further_phone_digits: ' 0316555123 0664123456 ',
         },
       });
     });

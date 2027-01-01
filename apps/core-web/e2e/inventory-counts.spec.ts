@@ -96,7 +96,7 @@ type Mock = {
   completeBodies: unknown[]
   blockPost: boolean | string
   forceUncounted: boolean
-  preview: { positionCount: number; totalValue: string; effectiveDate: string; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[]; blocked?: InventoryCountPostingPreview['blocked']; blockedValue?: string } | 'fail'
+  preview: { positionCount: number; totalValue: string; effectiveDate: string; countDateBookable?: boolean; countDateLockedUntil?: string | null; movementsSinceEffectiveDate: number; surplusCount?: number; surplusValue?: string; shortageCount?: number; shortageValue?: string; topDeviations?: { lineId: string; difference: string; value: string }[]; alreadyBooked?: { lineId: string; sku: string; locationCode: string; bookedByCountNumber: string }[]; blocked?: InventoryCountPostingPreview['blocked']; blockedValue?: string } | 'fail'
   recounts: string[][]
   postBodies: unknown[]
   cancelBodies: unknown[]
@@ -170,7 +170,7 @@ async function mockCounts(page: Page, initial: MockCount | null, options: { crea
     if (key === `GET /${COUNT_ID}`) return route.fulfill(json(mock.count))
     if (key === `GET /${COUNT_ID}/protocol`) return route.fulfill(json(protocolOf(mock.count)))
     if (key === `GET /${COUNT_ID}/posting-preview`) {
-      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], blocked: [], blockedValue: '0', ...mock.preview }))
+      return route.fulfill(mock.preview === 'fail' ? json({ code: 'INTERNAL_ERROR' }, 500) : json({ surplusCount: 0, surplusValue: '0', shortageCount: 0, shortageValue: '0', topDeviations: [], alreadyBooked: [], blocked: [], blockedValue: '0', countDateBookable: false, countDateLockedUntil: null, ...mock.preview }))
     }
     if (key === `POST /${COUNT_ID}/open`) mock.count = countIn('OPEN', { lines: linesFor('OPEN').map((l) => ({ ...l, countedQty: null, entries: [] })), countedLineCount: 0 })
     else if (key === `POST /${COUNT_ID}/complete`) {
@@ -553,7 +553,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
 
     await dialog.getByRole('button', { name: deInventory.inventoryCounts.post.postOthers, exact: true }).click()
     await expect(page.getByText(/IV-2026-0002/)).toBeVisible()
-    expect(mock.postBodies).toEqual([{ recountLineIds: ['count-line-2'] }])
+    expect(mock.postBodies).toEqual([{ recountLineIds: ['count-line-2'], postingDay: 'TODAY' }])
     expect(errors).toEqual([])
   })
 
@@ -1635,6 +1635,22 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
     expect(await controlsShorterThan44(page.getByRole('dialog'))).toEqual([])
     await attach(page, testInfo, 'inventory-count-post-stichtag-no-movements-de-375')
+  })
+
+  test('AUT-4893: a count for 31.12. posted in January proposes the count date at 375 px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.clock.setFixedTime(new Date('2027-01-05T10:00:00.000Z'))
+    const mock = await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }), {
+      preview: { positionCount: 2, totalValue: '122', effectiveDate: '2026-12-31', countDateBookable: true, countDateLockedUntil: null, movementsSinceEffectiveDate: 4 },
+    })
+    await page.goto(`/inventory-counts/${COUNT_ID}`)
+    await page.getByRole('button', { name: T.actions.post, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('radio', { name: 'Stichtag 31.12.2026' })).toBeChecked()
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await attach(page, testInfo, 'inventory-count-posting-date-de-375')
+    await dialog.getByRole('button', { name: T.actions.post, exact: true }).click()
+    await expect.poll(() => mock.postBodies).toEqual([{ recountLineIds: [], postingDay: 'COUNT_DATE' }])
   })
 
   test('AUT-2126 anti-criterion: on the Stichtag itself the dialog shows the booking date and no warning', async ({ page }, testInfo) => {
