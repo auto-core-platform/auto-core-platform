@@ -665,6 +665,7 @@ describe('Vehicle stock trading (e2e)', () => {
       name: 'Erika Muster',
       phone: '+43 660 1234567',
       email: 'erika@example.test',
+      further_phones: [],
     };
     // Without any consent entry: the recall may be called, the campaign may not.
     expect(

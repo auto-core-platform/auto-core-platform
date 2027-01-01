@@ -834,7 +834,8 @@ describe('PurchaseInvoiceService', () => {
       // Old and new items are locked together, sorted, before the first change (AUT-4880).
       const { calls, invocationCallOrder } = mockPrisma.$queryRaw.mock;
       expect(calls).toHaveLength(1);
-      expect(calls[0].at(-1).values).toEqual(['poi-new', 'poi-old']);
+      const ids = calls[0].at(-2);
+      expect(ids.values).toEqual(['poi-new', 'poi-old']);
       expect(invocationCallOrder[0]).toBeLessThan(
         mockPrisma.purchaseOrderItem.updateMany.mock.invocationCallOrder[0],
       );
