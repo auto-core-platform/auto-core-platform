@@ -25,11 +25,14 @@ describe('inventory guarded price PATCH (e2e)', () => {
   let authTokenAdmin: string;
   let testTenant: Awaited<ReturnType<typeof createTestTenant>>;
 
+  beforeAll(async () => {
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    prisma = app.get(PrismaService);
+  });
+
   beforeEach(async () => {
     guardedPriceTestHooks.failTxEAfterJournalLock = false;
     guardedPriceTestHooks.failTxEAfterCatalogUpdate = false;
-    app = await createE2eApp(undefined, { productionErrorFilter: true });
-    prisma = app.get(PrismaService);
     testTenant = await createTestTenant(prisma, 'guarded-price');
     tenantId = testTenant.tenantId;
     authTokenAdmin = createTestAuthToken(app.get(AuthService), testTenant);
@@ -42,6 +45,9 @@ describe('inventory guarded price PATCH (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 
