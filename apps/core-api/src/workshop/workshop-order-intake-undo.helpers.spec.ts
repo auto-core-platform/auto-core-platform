@@ -68,7 +68,10 @@ function build(overrides: Record<string, unknown> = {}) {
       findFirst: found(null),
       updateMany: found({ count: 1 }),
     },
-    workshopRepairOrder: { findFirst: found(null) },
+    workshopRepairOrder: {
+      findFirst: found(null),
+      deleteMany: found({ count: 1 }),
+    },
     signatureRequest: { findFirst: found(null) },
     invoice: { findFirst: found(null) },
     partsReservation: {
@@ -142,6 +145,26 @@ describe('taking back an accepted appointment (AUT-3915)', () => {
       where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'DRAFT' },
       data: { key_tag: '', revision: { increment: 1 } },
     });
+  });
+
+  it('drops printed repair orders when the payer is taken back (AUT-4909)', async () => {
+    const { db, services } = build({ bill_to_customer_id: 'intake-payer' });
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(db.workshopRepairOrder.deleteMany).toHaveBeenCalledWith({
+      where: { tenant_id: 't-1', workshop_order_id: 'wo-1', status: 'PRINTED' },
+    });
+  });
+
+  it('keeps printed repair orders when the payer stays (AUT-4909)', async () => {
+    const { db, services } = build({
+      bill_to_customer_id: SNAPSHOT.order.bill_to_customer_id,
+    });
+
+    await executeUndoIntake(services, 'wo-1', {});
+
+    expect(db.workshopRepairOrder.deleteMany).not.toHaveBeenCalled();
   });
 
   it('removes only the service adviser the intake filled in (AUT-4906)', async () => {

@@ -20,6 +20,7 @@ import {
   hasStartedWork,
   loadActiveSiteOrderForCancel,
 } from './workshop-order-cancel.helpers.js';
+import { dropPrintedRepairOrders } from './workshop-order-payer.helpers.js';
 import { hasSignedRepairOrder } from './workshop-repair-order.gate.js';
 import { lockReservationsForRelease } from '../purchase/purchase-lock.helpers.js';
 import { syncLinkedCoreLines } from './workshop-core-lines.js';
@@ -310,6 +311,10 @@ export async function executeUndoIntake(
       },
     });
     if (updated.count === 0) throw unavailable();
+    // A sheet printed since the intake names the payer that is now taken back (AUT-4909).
+    if (restored.bill_to_customer_id !== order.bill_to_customer_id) {
+      await dropPrintedRepairOrders(tx, tenantId, id);
+    }
     const block = await findBlock(tx, tenantId, order, snapshot);
     if (block) throw new ConflictException(BLOCK_ERRORS[block]);
     await clearFilledAdvisor(tx, { tenantId, siteId, orderId: id }, snapshot);
