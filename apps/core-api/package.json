@@ -94,7 +94,7 @@
     "class-validator": "^0.15.1",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
-    "fast-xml-parser": "5.12.1",
+    "fast-xml-parser": "5.12.2",
     "firebase-admin": "^14.7.0",
     "google-auth-library": "^11.1.0",
     "heic-decode": "^2.1.0",
