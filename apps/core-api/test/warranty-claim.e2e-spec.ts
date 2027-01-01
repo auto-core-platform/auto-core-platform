@@ -1369,6 +1369,44 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
     });
 
+    it('answers a save made on a draft that was submitted meanwhile as outdated (AUT-4236)', async () => {
+      const fixture = await seedOrder();
+      const claimId = await createClaim(
+        fixture.orderId,
+        completeClaimBody(fixture),
+      );
+      await patchClaim(fixture.orderId, claimId, {
+        status: 'SUBMITTED_EXTERNALLY',
+        base: { status: 'DRAFT' },
+      });
+
+      const refused = await patchClaim(
+        fixture.orderId,
+        claimId,
+        { complaint: 'Zu spät', base: { status: 'DRAFT' } },
+        409,
+      );
+      expect(refused.body).toMatchObject({ code: 'WARRANTY_CLAIM_STALE' });
+    });
+
+    it('refuses a submission of a text the advisor never saw (AUT-4236)', async () => {
+      const fixture = await seedOrder();
+      const body = completeClaimBody(fixture);
+      const claimId = await createClaim(fixture.orderId, body);
+      await patchClaim(fixture.orderId, claimId, { complaint: 'Neuer Text' });
+
+      const refused = await patchClaim(
+        fixture.orderId,
+        claimId,
+        {
+          status: 'SUBMITTED_EXTERNALLY',
+          base: { status: 'DRAFT', complaint: 'Alter Text' },
+        },
+        409,
+      );
+      expect(refused.body).toMatchObject({ code: 'WARRANTY_CLAIM_STALE' });
+    });
+
     it('refuses to delete a task whose line is on a claim', async () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(fixture.orderId, {

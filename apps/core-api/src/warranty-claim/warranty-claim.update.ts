@@ -145,7 +145,8 @@ export async function nextClaimFields(
 ): Promise<NextClaimFields> {
   const data: Prisma.WarrantyClaimUpdateManyMutationInput = {};
   const dataChanged =
-    dto.data !== undefined && sortedClaimData(dto.data) !== sortedClaimData(current.claim_data);
+    dto.data !== undefined &&
+    sortedClaimData(dto.data) !== sortedClaimData(current.claim_data);
   // A submitted claim is locked anyway, so its values are not checked against today's setting.
   if (dataChanged && isWarrantyClaimContentEditable(current.status)) {
     const order = await tx.workshopOrder.findFirst({

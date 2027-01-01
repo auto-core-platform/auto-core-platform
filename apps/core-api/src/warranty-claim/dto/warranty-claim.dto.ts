@@ -224,6 +224,14 @@ export class WarrantyClaimValuesDto {
   decisionNote?: string | null;
 }
 
+/** The state an edit started from: the values it changes, and the status it was made under. */
+export class WarrantyClaimBaseDto extends WarrantyClaimValuesDto {
+  @ApiPropertyOptional({ enum: WarrantyClaimStatus })
+  @IsOptional()
+  @IsEnum(WarrantyClaimStatus)
+  status?: WarrantyClaimStatus;
+}
+
 /**
  * Every field is optional. Content fields are accepted only while the claim is DRAFT; that rule
  * lives in the service, which can see the stored status.
@@ -235,15 +243,15 @@ export class UpdateWarrantyClaimDto extends WarrantyClaimValuesDto {
   status?: WarrantyClaimStatus;
 
   @ApiPropertyOptional({
-    type: () => WarrantyClaimValuesDto,
+    type: () => WarrantyClaimBaseDto,
     description:
-      'The values the edit started from (AUT-4236). When a stored value differs from both this and the new value, nothing is saved: 409 WARRANTY_CLAIM_STALE. Omit to overwrite.',
+      'The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite.',
   })
   @ValidateIf((_dto, value: unknown) => value !== undefined)
   @IsObject()
   @ValidateNested()
-  @Type(() => WarrantyClaimValuesDto)
-  base?: WarrantyClaimValuesDto;
+  @Type(() => WarrantyClaimBaseDto)
+  base?: WarrantyClaimBaseDto;
 }
 
 export class ListWarrantyClaimsQueryDto {

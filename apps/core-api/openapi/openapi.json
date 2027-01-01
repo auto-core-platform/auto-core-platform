@@ -108884,7 +108884,7 @@
           "type"
         ]
       },
-      "WarrantyClaimValuesDto": {
+      "WarrantyClaimBaseDto": {
         "type": "object",
         "properties": {
           "type": {
@@ -108967,6 +108967,16 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
           }
         }
       },
@@ -109065,10 +109075,10 @@
             ]
           },
           "base": {
-            "description": "The values the edit started from (AUT-4236). When a stored value differs from both this and the new value, nothing is saved: 409 WARRANTY_CLAIM_STALE. Omit to overwrite.",
+            "description": "The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite.",
             "allOf": [
               {
-                "$ref": "#/components/schemas/WarrantyClaimValuesDto"
+                "$ref": "#/components/schemas/WarrantyClaimBaseDto"
               }
             ]
           }

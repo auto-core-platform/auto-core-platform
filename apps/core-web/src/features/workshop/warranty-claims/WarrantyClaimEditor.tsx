@@ -123,12 +123,11 @@ export function WarrantyClaimEditor({
   const contentLocked = !contentEditable || isBusy;
   const metadataLocked = !metadataEditable || isBusy;
 
-  // The diff is taken when a save runs, against the last draft the API acknowledged.
-  const sendDraft = async (snapshot: WarrantyClaimDraft) => {
+  // The diff is taken when a save runs, against the last draft the API acknowledged. The draft is read then
+  // too: since this save was queued, an import or a reload may have changed fields (AUT-4236).
+  const sendDraft = async () => {
     const acknowledged = savedDraftRef.current;
-    // Amount and bearer are read now: an import may have changed them since this save was queued.
-    const { approvedAmount, differenceBearer } = latestDraftRef.current;
-    const current = { ...snapshot, approvedAmount, differenceBearer };
+    const current = latestDraftRef.current;
     // An amount the server would refuse stays out, like an unreadable claimed amount.
     const sendable = draftPromisedAmountIssue(claim, current.approvedAmount)
       ? { ...current, approvedAmount: acknowledged.approvedAmount }
@@ -144,8 +143,8 @@ export function WarrantyClaimEditor({
 
   // Saves run one after another, so a slow earlier save cannot land after a newer one.
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const persistDraft = (snapshot: WarrantyClaimDraft): Promise<void> => {
-    const run = saveQueueRef.current.then(() => sendDraft(snapshot));
+  const persistDraft = (): Promise<void> => {
+    const run = saveQueueRef.current.then(sendDraft);
     saveQueueRef.current = run.catch(() => undefined);
     return run;
   };
@@ -186,7 +185,7 @@ export function WarrantyClaimEditor({
       return false;
     }
     try {
-      await persistDraft(snapshot);
+      await persistDraft();
       return true;
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
@@ -207,7 +206,7 @@ export function WarrantyClaimEditor({
       }
       const promised = promisedMessage(draftPromisedAmountIssue(claim, snapshot.approvedAmount), claim.claimedAmountNet);
       if (promised) toast.error(promised);
-      persistDraft(snapshot).catch((error: unknown) => {
+      persistDraft().catch((error: unknown) => {
         toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
       });
     };
@@ -366,7 +365,7 @@ export function WarrantyClaimEditor({
         mine={draft}
         rows={rows}
         onSave={() => {
-          persistDraft(latestDraftRef.current).catch((error: unknown) => {
+          persistDraft().catch((error: unknown) => {
             if (!saving.isHeld()) toast.error(getErrorMessage(error, t("warranty.editor.saveFailed")));
           });
         }}

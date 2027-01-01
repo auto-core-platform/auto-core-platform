@@ -1,12 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import type { UpdateWarrantyClaimPayload, WarrantyClaim } from '@/api/types'
-import { fetchWarrantyClaim, useUpdateWarrantyClaim } from '@/api/warranty-claims'
+import { fetchWarrantyClaim, useUpdateWarrantyClaim, warrantyClaimKeys } from '@/api/warranty-claims'
 import { ClientValidationError } from '@/api/api-error'
-import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
-import { baseAfterSave, baseFor, claimValues, reloadEditState, type ClaimBase } from './claim-save-base'
+import { getClientSessionGeneration } from '@/auth/client-session-reset'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import {
+  baseAfterSave,
+  baseAfterUnanswered,
+  baseFor,
+  canStillEdit,
+  claimValues,
+  reloadEditState,
+  takeOverEditState,
+  type ClaimBase,
+} from './claim-save-base'
 import { holdClaimEdit, readHeldClaimEdit, releaseClaimEdit, useHeldClaimEdit } from './claim-stale-store'
 import { draftFromClaim, type WarrantyClaimDraft } from './warranty-claim-form'
 
@@ -32,22 +43,40 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
   const baseRef = useRef<ClaimBase>(initial.base)
   const [draft, setDraft] = useState<WarrantyClaimDraft>(initial.latest)
   const [reloading, setReloading] = useState(false)
+  /** A save without a verdict of the server: it may have been stored. */
+  const unansweredRef = useRef<UpdateWarrantyClaimPayload | null>(null)
+  const queryClient = useQueryClient()
   const refs = { latest: latestDraftRef, saved: savedDraftRef, base: baseRef }
 
   // A save of the editor before this one can be refused after this one is on screen: its entries are taken over.
   useEffect(() => {
     if (!held || held.refs.latest === latestDraftRef) return
-    latestDraftRef.current = held.refs.latest.current
-    savedDraftRef.current = held.refs.saved.current
-    baseRef.current = held.refs.base.current
+    const taken = takeOverEditState(
+      { latest: held.refs.latest.current, saved: held.refs.saved.current, base: held.refs.base.current },
+      { latest: latestDraftRef.current, saved: savedDraftRef.current, base: baseRef.current },
+    )
+    latestDraftRef.current = taken.latest
+    savedDraftRef.current = taken.saved
+    baseRef.current = taken.base
     setDraft(latestDraftRef.current)
     holdClaimEdit(claim.id, { latest: latestDraftRef, saved: savedDraftRef, base: baseRef }, held.review)
   }, [held, claim.id])
 
   const staleError = () => new ClientValidationError(t('errors:codes.WARRANTY_CLAIM_STALE'))
 
+  /** Before the next save: learns whether a save without an answer was stored after all. */
+  const settleUnanswered = async () => {
+    const payload = unansweredRef.current
+    if (!payload) return
+    const fresh = await fetchWarrantyClaim(orderId, claim.id)
+    baseRef.current = baseAfterUnanswered(baseRef.current, payload, fresh)
+    unansweredRef.current = null
+  }
+
   const send = async (payload: UpdateWarrantyClaimPayload) => {
     if (readHeldClaimEdit(claim.id)) throw staleError()
+    await settleUnanswered()
+    const generation = getClientSessionGeneration()
     try {
       const saved = await updateClaim.mutateAsync({
         orderId,
@@ -56,7 +85,12 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
       })
       baseRef.current = baseAfterSave(baseRef.current, payload, saved)
     } catch (error: unknown) {
-      if (getErrorCode(error) === WARRANTY_CLAIM_STALE_CODE) holdClaimEdit(claim.id, refs)
+      const status = getErrorStatus(error)
+      if (status === null || status >= 500) unansweredRef.current = payload
+      // A refusal that arrives after a sign-out or tenant switch is not kept for whoever comes next.
+      if (getErrorCode(error) === WARRANTY_CLAIM_STALE_CODE && generation === getClientSessionGeneration()) {
+        holdClaimEdit(claim.id, refs)
+      }
       throw error
     }
   }
@@ -83,6 +117,8 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
         return true
       }
       holdClaimEdit(claim.id, refs, { conflicts: next.conflicts, status: fresh.status, theirs: next.saved })
+      // The page shows the claim as it was just read; a new status mounts the editor anew, which keeps the draft.
+      queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), fresh)
       return false
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('workshop:warranty.stale.reloadFailed')))
@@ -92,14 +128,17 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     }
   }
 
-  /** Ends the choice. With `keepMine` false the overtaken entries take the reloaded values. */
+  /**
+   * Ends the choice. The overtaken entries take the reloaded values; with `keepMine` only those that can
+   * no longer be edited do.
+   */
   const resolve = (keepMine: boolean) => {
-    if (!keepMine) {
-      const server: Partial<WarrantyClaimDraft> = Object.fromEntries(
-        (held?.review?.conflicts ?? []).map((field) => [field, savedDraftRef.current[field]]),
-      )
-      show({ ...latestDraftRef.current, ...server })
-    }
+    const review = held?.review
+    const dropped = review?.conflicts.filter((field) => !keepMine || !canStillEdit(field, review.status)) ?? []
+    const server: Partial<WarrantyClaimDraft> = Object.fromEntries(
+      dropped.map((field) => [field, savedDraftRef.current[field]]),
+    )
+    show({ ...latestDraftRef.current, ...server })
     releaseClaimEdit(claim.id)
   }
 

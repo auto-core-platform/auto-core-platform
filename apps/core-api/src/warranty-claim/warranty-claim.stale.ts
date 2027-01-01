@@ -70,24 +70,27 @@ const FIELDS: {
 
 /**
  * True when someone else stored another value since the edit started. A stored value that already
- * reads as the new one passes, so a repeated save after a lost answer is not refused.
+ * reads as the new one passes, so a repeated save after a lost answer is not refused. A value that
+ * is not written counts only for a status change, which is decided on what the advisor saw.
  */
 function isStale<K extends Field>(
   field: K,
   row: WarrantyClaimRow,
   next: WarrantyClaimValuesDto,
   base: WarrantyClaimValuesDto,
+  changesStatus: boolean,
 ): boolean {
-  if (next[field] === undefined || base[field] === undefined) return false;
+  if (base[field] === undefined) return false;
+  const written = next[field] !== undefined;
+  if (!written && !changesStatus) return false;
   // The table pairs each field with its own value type; TypeScript loses the pairing in a lookup by key.
   const [comparable, stored] = FIELDS[field] as [
     (value: WarrantyClaimValuesDto[K]) => unknown,
     (claim: WarrantyClaimRow) => unknown,
   ];
   const current = stored(row);
-  return (
-    current !== comparable(base[field]) && current !== comparable(next[field])
-  );
+  if (current === comparable(base[field])) return false;
+  return !written || current !== comparable(next[field]);
 }
 
 /** AUT-4236: a save based on an older value than the stored one is refused as a whole. */
@@ -97,8 +100,17 @@ export function assertWarrantyClaimNotStale(
 ): void {
   const { base } = dto;
   if (!base) return;
+  // Somebody else moved the claim on: what was editable then may be locked now.
+  const moved =
+    base.status !== undefined &&
+    base.status !== row.status &&
+    dto.status !== row.status;
+  const changesStatus = dto.status !== undefined && dto.status !== row.status;
   const fields = Object.keys(FIELDS) as Field[];
-  if (!fields.some((field) => isStale(field, row, dto, base))) return;
+  const overtaken = fields.some((field) =>
+    isStale(field, row, dto, base, changesStatus),
+  );
+  if (!moved && !overtaken) return;
   throw new ConflictException({
     code: WARRANTY_CLAIM_ERROR_CODES.STALE,
     message: 'The warranty claim was changed since it was loaded.',

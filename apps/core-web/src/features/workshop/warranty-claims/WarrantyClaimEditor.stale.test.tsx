@@ -62,12 +62,12 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
 
     type(we.complaint, "Neu");
     await waitFor(() => expect(patches()).toHaveLength(1), { timeout: 2000 });
-    expect(baseOf(patches()[0])).toEqual({ complaint: "Kupplung rutscht" });
+    expect(baseOf(patches()[0])).toEqual({ status: "DRAFT", complaint: "Kupplung rutscht" });
 
     await settle();
     type(we.complaint, "Noch neuer");
     await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
-    expect(baseOf(patches()[1])).toEqual({ complaint: "Neu" });
+    expect(baseOf(patches()[1])).toEqual({ status: "DRAFT", complaint: "Neu" });
   });
 
   it("keeps the own text, says so without a toast and sends nothing more", async () => {
@@ -98,7 +98,7 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
 
     await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
     expect(payloadOf(patches()[1])).toEqual({ complaint: "Mein Text" });
-    expect(baseOf(patches()[1])).toEqual({ complaint: "Fremder Text" });
+    expect(baseOf(patches()[1])).toEqual({ status: "DRAFT", complaint: "Fremder Text" });
     expect(screen.queryByText(ws.title)).not.toBeInTheDocument();
     expect(screen.getByLabelText(we.complaint)).toHaveValue("Mein Text");
   });
@@ -195,6 +195,99 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
     await screen.findByText(ws.title);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByLabelText(we.decisionNote)).toHaveValue("Abgelehnt: Verschleiß");
+  });
+
+  it("does not write the old value back when reload is pressed while a save is still waiting", async () => {
+    refuseFirstSave({ causeCorrection: "Fremde Ursache" });
+    renderEditor(claimFixture());
+    await typeAndBeRefused();
+
+    type(we.complaint, "Mein Text!");
+    reload();
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(patches().slice(1).map((call) => payloadOf(call))).toEqual([{ complaint: "Mein Text!" }]);
+    expect(screen.getByLabelText(we.cause)).toHaveValue("Fremde Ursache");
+  });
+
+  it("does not refuse the own next edit after a save whose answer was lost", async () => {
+    let stored = "Kupplung rutscht";
+    let lost = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (init?.method !== "PATCH") return jsonResponse(claimFixture({ complaint: stored }));
+      stored = String(payloadOf([input, init]).complaint);
+      if (lost) {
+        lost = false;
+        throw new TypeError("Failed to fetch");
+      }
+      return jsonResponse(claimFixture({ complaint: stored }));
+    });
+    renderEditor(claimFixture());
+
+    type(we.complaint, "AB");
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalled(), { timeout: 2000 });
+    type(we.complaint, "ABC");
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
+
+    expect(baseOf(patches()[1])).toMatchObject({ complaint: "AB" });
+  });
+
+  it("keeps what was typed here when an earlier editor's save is refused late", async () => {
+    let answer!: (response: Response) => void;
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const first = renderEditor(claimFixture());
+    type(we.complaint, "Von vorher");
+    first.unmount();
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    renderEditor(claimFixture());
+    type(we.cause, "Neu getippt");
+
+    answer(refusal());
+
+    await screen.findByText(ws.title);
+    expect(screen.getByLabelText(we.cause)).toHaveValue("Neu getippt");
+    expect(screen.getByLabelText(we.complaint)).toHaveValue("Von vorher");
+  });
+
+  it("saves the still editable entries and drops only the locked ones", async () => {
+    refuseFirstSave({ status: "SUBMITTED_EXTERNALLY", complaint: "Fremder Text", decisionNote: "Fremde Notiz" });
+    renderEditor(claimFixture());
+    type(we.decisionNote, "Meine Notiz");
+    await typeAndBeRefused();
+
+    reload();
+    await screen.findByTestId("claim-conflict-decisionNote-mine");
+    fireEvent.click(screen.getByRole("button", { name: conflict.saveMine }));
+
+    await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });
+    expect(payloadOf(patches()[1])).toEqual({ decisionNote: "Meine Notiz" });
+    expect(screen.getByLabelText(we.complaint)).toHaveValue("Fremder Text");
+  });
+
+  it("sends what a status change is decided on, so that an unseen text refuses it", async () => {
+    renderEditor(claimFixture());
+
+    fireEvent.click(screen.getByRole("button", { name: we.markSubmitted }));
+
+    await waitFor(() => expect(patches()).toHaveLength(1));
+    expect(baseOf(patches()[0])).toMatchObject({
+      status: "DRAFT",
+      complaint: "Kupplung rutscht",
+      claimedAmountNet: 250,
+      lineItemIds: ["item-labor"],
+    });
+  });
+
+  it("does not list the same amount typed in German notation", async () => {
+    refuseFirstSave({ complaint: "Fremder Text", claimedAmountNet: "1250.50" });
+    renderEditor(claimFixture());
+    type(we.amountLabel, "1.250,50");
+    await typeAndBeRefused();
+
+    reload();
+
+    await screen.findByTestId("claim-conflict-complaint-theirs");
+    expect(screen.queryByTestId("claim-conflict-claimedAmount-theirs")).not.toBeInTheDocument();
   });
 
   it("stays refused and reports it when the reload fails", async () => {

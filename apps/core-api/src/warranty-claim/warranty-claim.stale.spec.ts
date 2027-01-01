@@ -5,6 +5,7 @@ import type { WarrantyClaimRow } from './warranty-claim.mapper.js';
 import { assertWarrantyClaimNotStale } from './warranty-claim.stale.js';
 
 const row = {
+  status: 'DRAFT',
   type: 'GARANTIE',
   complaint: 'Kupplung rutscht',
   cause_correction: null,
@@ -67,11 +68,31 @@ describe('assertWarrantyClaimNotStale (AUT-4236)', () => {
     ],
     ['a save without a base', { complaint: 'neu' }],
     ['a field without a base', { complaint: 'neu', base: {} }],
+    ['an unwritten field of a plain save', { base: { complaint: 'alt' } }],
+    [
+      'a status change on the values that are stored',
+      {
+        status: 'SUBMITTED_EXTERNALLY',
+        base: { status: 'DRAFT', complaint: 'Kupplung rutscht' },
+      },
+    ],
+    [
+      'a repeated status change',
+      { status: 'DRAFT', base: { status: 'CLOSED' } },
+    ],
   ])('accepts %s', (_name, dto) => {
     expect(save(dto)).not.toThrow();
   });
 
   it.each<[string, UpdateWarrantyClaimDto]>([
+    [
+      'save on a claim that moved on',
+      { complaint: 'x', base: { status: 'SUBMITTED_EXTERNALLY' } },
+    ],
+    [
+      'status change on a text that changed',
+      { status: 'SUBMITTED_EXTERNALLY', base: { complaint: 'alt' } },
+    ],
     ['type', { type: 'KULANZ', base: { type: 'GEWAEHRLEISTUNG' } }],
     ['cause', { causeCorrection: 'x', base: { causeCorrection: 'y' } }],
     ['amount', { claimedAmountNet: 300, base: { claimedAmountNet: 200 } }],

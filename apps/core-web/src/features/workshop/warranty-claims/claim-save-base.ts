@@ -1,5 +1,10 @@
 import type { UpdateWarrantyClaimPayload, WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
-import { draftFromClaim, isWarrantyClaimContentEditable, type WarrantyClaimDraft } from './warranty-claim-form'
+import {
+  draftFromClaim,
+  isWarrantyClaimContentEditable,
+  parseClaimedAmount,
+  type WarrantyClaimDraft,
+} from './warranty-claim-form'
 
 /** AUT-4236: the values of a claim as the server last gave them to this editor. A save sends those it changes. */
 export type ClaimBase = NonNullable<UpdateWarrantyClaimPayload['base']>
@@ -12,6 +17,7 @@ function amountOf(value: string | number | null | undefined): number | null {
 
 export function claimValues(claim: WarrantyClaim): Required<ClaimBase> {
   return {
+    status: claim.status,
     type: claim.type,
     complaint: claim.complaint,
     causeCorrection: claim.causeCorrection,
@@ -36,18 +42,34 @@ function pick(values: ClaimBase, fields: ReadonlyArray<keyof ClaimBase>): ClaimB
   return Object.fromEntries(fields.map((field) => [field, values[field]])) as ClaimBase
 }
 
-/** The values the sent changes started from. */
+/** What a status change is decided on, sent along even when it does not change it. */
+const DECIDED_ON: ReadonlyArray<keyof ClaimBase> = [
+  'type',
+  'complaint',
+  'causeCorrection',
+  'claimedAmountNet',
+  'lineItemIds',
+  'data',
+  'causingPartLineItemId',
+  'mainLabourLineItemId',
+]
+
+/** The state the sent changes started from. */
 export function baseFor(base: ClaimBase, payload: UpdateWarrantyClaimPayload): ClaimBase {
-  return pick(base, sentFields(payload))
+  return pick(base, ['status', ...sentFields(payload), ...(payload.status ? DECIDED_ON : [])])
 }
 
-/** What the server may change on its own with a save: removed lines and a closed difference clear choices. */
-function sideEffects(payload: UpdateWarrantyClaimPayload): Array<keyof ClaimBase> {
+/**
+ * What the server may clear on its own with a save: removed lines and a closed difference drop choices.
+ * Only a cleared value is taken over; another person's new one stays unknown to the base.
+ */
+function cleared(payload: UpdateWarrantyClaimPayload, values: ClaimBase): Array<keyof ClaimBase> {
   const amounts = ['approvedAmountNet', 'claimedAmountNet', 'type', 'status']
-  return [
+  const dropped: Array<keyof ClaimBase> = [
     ...(payload.lineItemIds ? (['causingPartLineItemId', 'mainLabourLineItemId'] as const) : []),
     ...(amounts.some((field) => field in payload) ? (['differenceBearer'] as const) : []),
   ]
+  return dropped.filter((field) => values[field] === null)
 }
 
 /**
@@ -55,7 +77,15 @@ function sideEffects(payload: UpdateWarrantyClaimPayload): Array<keyof ClaimBase
  * this editor did not send stays unknown to the base, so a later edit of that field is still refused.
  */
 export function baseAfterSave(base: ClaimBase, payload: UpdateWarrantyClaimPayload, saved: WarrantyClaim): ClaimBase {
-  return { ...base, ...pick(claimValues(saved), [...sentFields(payload), ...sideEffects(payload)]) }
+  const values = claimValues(saved)
+  return { ...base, ...pick(values, ['status', ...sentFields(payload), ...cleared(payload, values)]) }
+}
+
+/** After a save whose answer was lost: the sent values the claim now holds were stored by that save. */
+export function baseAfterUnanswered(base: ClaimBase, payload: UpdateWarrantyClaimPayload, claim: WarrantyClaim): ClaimBase {
+  const values = claimValues(claim)
+  const sent: Array<keyof ClaimBase> = [...sentFields(payload), ...(payload.status ? (['status'] as const) : [])]
+  return { ...base, ...pick(values, sent.filter((field) => same(values[field], payload[field]))) }
 }
 
 /** One text for values the claim stores the same way. */
@@ -69,6 +99,13 @@ function comparable(value: unknown): string {
 }
 
 const same = (a: unknown, b: unknown) => comparable(a) === comparable(b)
+
+/** Two draft values that save the same: amounts count by their number, not by how they are typed. */
+function sameEntry(field: DraftField, a: unknown, b: unknown): boolean {
+  if (field !== 'claimedAmount' && field !== 'approvedAmount') return same(a, b)
+  const [left, right] = [parseClaimedAmount(String(a)), parseClaimedAmount(String(b))]
+  return left.valid && right.valid ? left.value === right.value : same(a, b)
+}
 
 const BASE_FIELD: Partial<Record<DraftField, keyof ClaimBase>> = {
   claimedAmount: 'claimedAmountNet',
@@ -112,7 +149,17 @@ export function reloadEditState(state: ClaimEditState, claim: WarrantyClaim): Cl
     }
     const key = BASE_FIELD[field] ?? (field as keyof ClaimBase)
     const overtaken = !same(state.base[key], base[key]) || !canStillEdit(field, claim.status)
-    if (overtaken && !same(state.latest[field], server[field])) conflicts.push(field)
+    if (overtaken && !sameEntry(field, state.latest[field], server[field])) conflicts.push(field)
   }
   return { latest: latest as WarrantyClaimDraft, saved: server, base, conflicts }
+}
+
+/**
+ * Takes over the draft of an editor that was refused after this one came up. What was typed here stays;
+ * everything else, and what the values started from, comes from the refused editor.
+ */
+export function takeOverEditState(refused: ClaimEditState, own: ClaimEditState): ClaimEditState {
+  const typedHere = (Object.keys(own.latest) as DraftField[]).filter((field) => !same(own.latest[field], own.saved[field]))
+  const kept = Object.fromEntries(typedHere.map((field) => [field, own.latest[field]]))
+  return { latest: { ...refused.latest, ...kept }, saved: refused.saved, base: refused.base }
 }

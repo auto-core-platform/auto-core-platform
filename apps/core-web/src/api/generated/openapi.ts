@@ -34666,7 +34666,7 @@ export interface components {
             /** @description Labor and part lines of this workshop order that the claim covers. */
             lineItemIds?: string[];
         };
-        WarrantyClaimValuesDto: {
+        WarrantyClaimBaseDto: {
             /** @enum {string} */
             type?: "GARANTIE" | "KULANZ" | "GEWAEHRLEISTUNG";
             complaint?: string | null;
@@ -34698,6 +34698,8 @@ export interface components {
              */
             decisionDate?: string | null;
             decisionNote?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
         };
         UpdateWarrantyClaimDto: {
             /** @enum {string} */
@@ -34733,8 +34735,8 @@ export interface components {
             decisionNote?: string | null;
             /** @enum {string} */
             status?: "DRAFT" | "SUBMITTED_EXTERNALLY" | "APPROVED" | "REJECTED" | "CLOSED";
-            /** @description The values the edit started from (AUT-4236). When a stored value differs from both this and the new value, nothing is saved: 409 WARRANTY_CLAIM_STALE. Omit to overwrite. */
-            base?: components["schemas"]["WarrantyClaimValuesDto"];
+            /** @description The state the edit started from (AUT-4236). When the stored status, or a stored value, differs from both this and the new one, nothing is saved: 409 WARRANTY_CLAIM_STALE. A status change also compares the values sent only here. Omit to overwrite. */
+            base?: components["schemas"]["WarrantyClaimBaseDto"];
         };
         WarrantyClaimDocumentDto: {
             id: string;

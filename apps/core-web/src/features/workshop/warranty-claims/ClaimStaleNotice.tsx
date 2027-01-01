@@ -11,6 +11,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button, buttonVariants } from '@/components/ui/button'
+import type { WarrantyFieldKey } from '@/api/warranty-brands'
+import { useWarrantyFieldName } from '@/components/warranty/use-field-name'
 import { formatDate } from '@/lib/format'
 import { canStillEdit, type DraftField } from './claim-save-base'
 import type { ClaimReview } from './claim-stale-store'
@@ -35,6 +37,7 @@ const FIELD_LABELS = {
 /** One field of a draft as the advisor reads it. */
 function useFieldText(rows: readonly ClaimLineRow[]) {
   const { t } = useTranslation('workshop')
+  const fieldName = useWarrantyFieldName()
   const line = (id: string) => {
     const row = rows.find((entry) => entry.id === id)
     return row ? `${row.itemNo} · ${row.description}` : id
@@ -47,7 +50,7 @@ function useFieldText(rows: readonly ClaimLineRow[]) {
         case 'lineItemIds':
           return draft.lineItemIds.map(line).join('\n')
         case 'data':
-          return Object.entries(draft.data).map(([key, value]) => `${key}: ${value}`).join('\n')
+          return Object.entries(draft.data).map(([key, value]) => `${fieldName(key as WarrantyFieldKey)}: ${value}`).join('\n')
         case 'causingPartLineItemId':
         case 'mainLabourLineItemId':
           return draft[field] ? line(draft[field]) : ''
@@ -84,9 +87,10 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
   const fieldText = useFieldText(rows)
   if (!stale.held) return null
   const { review } = stale
-  const canKeepMine = review?.conflicts.every((field) => canStillEdit(field, review.status)) ?? false
+  const canKeepMine = review?.conflicts.some((field) => canStillEdit(field, review.status)) ?? false
 
   const reload = async () => {
+    if (stale.reloading) return
     if (review) setOpen(true)
     else if (await stale.reload()) onSave()
     else setOpen(true)
@@ -106,7 +110,8 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
       <Button
         variant="outline"
         className="min-h-11"
-        disabled={stale.reloading}
+        // Not `disabled`: the focus must stay here, so the dialog can give it back.
+        aria-busy={stale.reloading}
         data-action-exempt="ui-state"
         onClick={() => void reload()}
       >
