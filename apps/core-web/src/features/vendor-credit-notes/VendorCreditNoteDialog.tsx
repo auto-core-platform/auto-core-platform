@@ -34,8 +34,9 @@ function saveBlockedKey(complete: boolean, postingInvalid: boolean) {
     return postingInvalid ? ('postingDate.blocked' as const) : null
 }
 
-function costTypeNote(t: TFunction<'finance'>, { several, error }: { several: boolean; error: Error | null }) {
-    if (error) return getErrorMessage(error, t('vendorCredit.costType.proposalFailed'))
+function costTypeNote(t: TFunction<'finance'>, { picked, several, error }: Pick<ReturnType<typeof useCreditCostType>, 'picked' | 'several' | 'error'>) {
+    if (picked !== undefined) return null
+    if (error) return t('vendorCredit.costType.proposalFailed')
     return several ? t('vendorCredit.costType.several') : null
 }
 

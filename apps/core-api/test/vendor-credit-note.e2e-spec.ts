@@ -368,11 +368,18 @@ describe('Vendor credit notes (e2e)', () => {
         cost_type: index === 0 ? ('PARTS' as const) : ('FREIGHT' as const),
       })),
     });
-    const proposal = await http()
-      .get('/api/vendor-credit-notes/cost-type-proposal')
-      .query({ purchaseInvoiceId: bill.id, taxCode: 'DOMESTIC', taxRate: '20' })
-      .set('Authorization', accounting)
-      .expect(200);
+    const propose = (bearer: string) =>
+      http()
+        .get('/api/vendor-credit-notes/cost-type-proposal')
+        .query({
+          purchaseInvoiceId: bill.id,
+          taxCode: 'DOMESTIC',
+          taxRate: '20',
+        })
+        .set('Authorization', bearer);
+    await propose(tech).expect(403);
+    await propose(stranger).expect(404);
+    const proposal = await propose(accounting).expect(200);
     expect(proposal.body).toEqual({ cost_type: 'PARTS', several: true });
 
     const linked = { purchaseInvoiceId: bill.id };

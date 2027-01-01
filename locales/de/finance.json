@@ -3172,7 +3172,7 @@
       "saved": "Kostenart gespeichert",
       "saveFailed": "Kostenart nicht gespeichert",
       "several": "Mehrere Kostenarten in der Rechnung. Vorschlag prüfen.",
-      "proposalFailed": "Vorschlag konnte nicht geladen werden."
+      "proposalFailed": "Vorschlag nicht geladen. Ohne Auswahl gilt die Kostenart der Rechnung."
     },
     "expectedTitle": "Erwartete Gutschriften"
   },

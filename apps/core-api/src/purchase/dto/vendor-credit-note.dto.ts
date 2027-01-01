@@ -192,7 +192,8 @@ export class VendorCreditNoteResponseDto {
     enum: PurchaseCostType,
     enumName: 'PurchaseCostType',
     nullable: true,
-    description: 'AUT-4885 cost type it is booked with; null = default account',
+    description:
+      'AUT-4885 cost type the next export books it with; null = default account',
   })
   cost_type!: PurchaseCostType | null;
 

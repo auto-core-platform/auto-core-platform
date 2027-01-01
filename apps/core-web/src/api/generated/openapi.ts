@@ -21094,7 +21094,7 @@ export interface components {
             tax_rate: string;
             /** @enum {string} */
             tax_code: "DOMESTIC" | "INTRA_COMMUNITY" | "REVERSE_CHARGE" | "THIRD_COUNTRY";
-            /** @description AUT-4885 cost type it is booked with; null = default account */
+            /** @description AUT-4885 cost type the next export books it with; null = default account */
             cost_type: components["schemas"]["PurchaseCostType"] | null;
             purchase_invoice_id: string | null;
             purchase_invoice_number: string | null;

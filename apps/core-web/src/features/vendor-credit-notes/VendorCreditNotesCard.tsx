@@ -5,20 +5,21 @@ import { useAccess } from '@/access/use-access'
 import { downloadVendorCreditDocument, useVendorCreditNotes, type VendorCreditNote } from '@/api/vendor-credit-notes'
 import { Button } from '@/components/ui/button'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { usePublishCurrentRecordActions, usePublishPageActions } from '@/features/actions/use-current-record-actions'
 import { useCostTypeLabels } from '@/features/purchase-bills/cost-type'
-import { createVendorCreditNoteActions } from '@/features/actions/vendor-credit-note-actions'
+import { createCreditCostTypeListAction, createVendorCreditNoteActions } from '@/features/actions/vendor-credit-note-actions'
 import { parseLocalDate } from '@/lib/date-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { VendorCreditCostTypeDialog } from './VendorCreditCostTypeDialog'
 import { VendorCreditNoteDialog } from './VendorCreditNoteDialog'
 
-function CreditRow({ note, showVendor }: { note: VendorCreditNote; showVendor: boolean }) {
+type CreditRowProps = { note: VendorCreditNote; showVendor: boolean; onEditCostType: (note: VendorCreditNote) => void }
+
+function CreditRow({ note, showVendor, onEditCostType }: CreditRowProps) {
     const { t } = useTranslation('finance')
     const access = useAccess()
     const costTypeLabels = useCostTypeLabels()
-    const [editing, setEditing] = useState(false)
     const { costType } = useMemo(() => createVendorCreditNoteActions(t), [t])
     const date = parseLocalDate(note.credit_date)
     const open = () => {
@@ -43,14 +44,26 @@ function CreditRow({ note, showVendor }: { note: VendorCreditNote; showVendor: b
                 </p>
             </div>
             <div className="flex flex-wrap gap-2">
-                <RegistryActionButton action={costType} record={note} runContext={{ open: () => setEditing(true) }} access={access} size="sm" variant="outline" showIcon={false} className="min-h-11" />
+                <RegistryActionButton action={costType} record={note} runContext={{ open: () => onEditCostType(note) }} access={access} size="sm" variant="outline" showIcon={false} className="min-h-11" />
                 <Button type="button" variant="outline" size="sm" className="min-h-11" data-action-exempt="ui-state" onClick={open}>
                     {t('vendorCredit.document')}
                 </Button>
             </div>
-            {editing && <VendorCreditCostTypeDialog note={note} onClose={() => setEditing(false)} />}
         </li>
     )
+}
+
+const NO_RECORD = {}
+
+/** Offers "Kostenart ändern" of the listed credits in Cmd+K; it opens the same dialog as the row button. */
+function useCostTypeEditor(notes: VendorCreditNote[]) {
+    const { t } = useTranslation('finance')
+    const access = useAccess()
+    const [editing, setEditing] = useState<VendorCreditNote | null>(null)
+    const definitions = useMemo(() => [createCreditCostTypeListAction(t, notes)], [t, notes])
+    const context = useMemo(() => ({ edit: setEditing }), [])
+    usePublishPageActions(definitions, NO_RECORD, context, access)
+    return { editing, setEditing }
 }
 
 type CreditListProps = {
@@ -61,11 +74,12 @@ type CreditListProps = {
 
 function CreditList({ notes, showVendor, query }: CreditListProps) {
     const { t } = useTranslation('finance')
+    const { editing, setEditing } = useCostTypeEditor(notes)
     return (
         <>
             <ul className="divide-y">
                 {notes.map((note) => (
-                    <CreditRow key={note.id} note={note} showVendor={showVendor} />
+                    <CreditRow key={note.id} note={note} showVendor={showVendor} onEditCostType={setEditing} />
                 ))}
             </ul>
             {query.hasNextPage && (
@@ -73,6 +87,7 @@ function CreditList({ notes, showVendor, query }: CreditListProps) {
                     {t('vendorCredit.showMore')}
                 </Button>
             )}
+            {editing && <VendorCreditCostTypeDialog note={editing} onClose={() => setEditing(null)} />}
         </>
     )
 }

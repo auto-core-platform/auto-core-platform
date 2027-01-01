@@ -73,6 +73,7 @@ describe('cost type of a new supplier credit (AUT-4885)', () => {
         fireEvent.change(costType(), { target: { value } })
 
         expect(costType()).toHaveValue(value)
+        expect(costType()).not.toHaveAccessibleDescription()
         expect((await save()).get('costType')).toBe(sent)
     })
 
