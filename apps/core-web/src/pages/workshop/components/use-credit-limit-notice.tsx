@@ -17,7 +17,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import { createWorkOrderCreditLimitActions } from '@/features/actions/work-order-credit-limit-actions'
 import { askCreditLimitReason, isCreditLimitWarningOpen } from '@/features/credit-limit/credit-limit-warning-store'
-import { creditPayersOf } from '@/features/workshop/credit-limit'
+import { creditPayersOf } from '@/features/workshop/credit-limit-ask'
 
 export const CREDIT_LIMIT_NOTICE_ID = 'credit-limit'
 
