@@ -27,5 +27,6 @@ describe('isRzlSafeText', () => {
 
   it('rejects characters outside Windows-1252', () => {
     expect(isRzlSafeText('Test 😀')).toBe(false);
+    expect(isRzlSafeText('M\uFFFDller')).toBe(false);
   });
 });
