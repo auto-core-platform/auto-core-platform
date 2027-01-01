@@ -101,6 +101,48 @@ describe('readCachedWorkshopPdfMetadata', () => {
     ).toBeNull();
   });
 
+  it.each([
+    [
+      'the same name',
+      { service_advisor_name: 'Eva Berger' },
+      'Eva Berger',
+      true,
+    ],
+    [
+      'another name',
+      { service_advisor_name: 'Eva Berger' },
+      'Eva Huber',
+      false,
+    ],
+    ['the switch off', { service_advisor_name: 'Eva Berger' }, null, false],
+    ['the switch on', { service_advisor_name: null }, 'Eva Berger', false],
+    ['an old PDF without the key', {}, null, true],
+  ])(
+    'AUT-4906: compares the printed service advisor (%s)',
+    (_case, stored, serviceAdvisorName, isCached) => {
+      const cached = readCachedWorkshopPdfMetadata(
+        {
+          pdf_storage_bucket: 'bucket',
+          pdf_storage_key: 'workshop-orders/123.pdf',
+          pdf_generated_at: generatedAt,
+          updatedAt: freshUpdatedAt,
+          pdf_render_input: {
+            schema_version: 2,
+            check_in_content_sha256: null,
+            ...stored,
+          },
+        },
+        {
+          checkInContentSha256: null,
+          checkInCompletedAt: null,
+          serviceAdvisorName,
+        },
+      );
+
+      expect(cached !== null).toBe(isCached);
+    },
+  );
+
   it('returns null when the stored render input check-in hash does not match', () => {
     expect(
       readCachedWorkshopPdfMetadata(

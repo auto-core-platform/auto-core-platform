@@ -54,10 +54,11 @@ describe('loaner damage claim deadline (AUT-3992)', () => {
 });
 
 /** A transaction over one booking and its tasks, as far as the claim sync reads and writes them. */
-function fakeClaimTx() {
+function fakeClaimTx(advisorId: string | null = null) {
   const booking: Record<string, unknown> = {
     customer_id: 'c1',
-    workshop_order_id: null,
+    workshop_order_id: advisorId && 'order-1',
+    workshop_order: advisorId ? { service_advisor_id: advisorId } : null,
     returned_at: new Date('2027-03-20T10:00:00.000Z'),
     damage_notes_in: 'Kratzer',
     damage_claim_due_on: null,
@@ -72,6 +73,13 @@ function fakeClaimTx() {
     },
   };
   const tasks: Record<string, unknown>[] = [];
+  const people = ['advisor', 'actor'].map((name) => ({
+    id: `m-${name}`,
+    user_id: `u-${name}`,
+    role: 'SALES',
+    is_active: true,
+    user: { firstName: null, lastName: null, email: `${name}@example.at` },
+  }));
   const tx = {
     loanerBooking: {
       findFirstOrThrow: async () => ({ ...booking }),
@@ -80,7 +88,20 @@ function fakeClaimTx() {
     },
     loanerVehicleDamage: { count: async () => 0 },
     tenant: { findFirst: async () => ({ default_locale: 'de' }) },
-    tenantMember: { findFirst: async () => null },
+    tenantMember: {
+      findFirst: async ({ where }: { where: { user_id: string } }) =>
+        people.find((person) => person.user_id === where.user_id) ?? null,
+      findMany: async () => people,
+    },
+    employee: {
+      findFirst: async () => ({ user_id: 'u-advisor' }),
+      findMany: async () => [
+        { user_id: 'u-advisor', is_active: true, leaveRequests: [] },
+      ],
+    },
+    siteMembership: {
+      findMany: async () => [{ user_id: 'u-advisor', site_id: 's1' }],
+    },
     staffTask: {
       create: async ({ data }: { data: object }) => {
         const task = { id: `t${tasks.length + 1}`, status: 'OPEN', ...data };
@@ -101,14 +122,51 @@ function fakeClaimTx() {
       },
     },
   };
-  const sync = () =>
+  const sync = (actorUserId: string | null = null) =>
     syncLoanerDamageClaim(tx as never, {
       tenantId: 't',
       bookingId: 'b1',
-      actorUserId: null,
+      actorUserId,
     });
   return { booking, tasks, sync };
 }
+
+describe('who gets the claim reminder (AUT-4906)', () => {
+  it('goes to the service advisor of the order, else to whoever recorded the return', async () => {
+    const withAdvisor = fakeClaimTx('e-advisor');
+    await withAdvisor.sync('u-actor');
+    expect(withAdvisor.tasks[0]).toMatchObject({
+      assignee_member_id: 'm-advisor',
+      workshop_order_id: 'order-1',
+    });
+
+    const withoutOrder = fakeClaimTx();
+    await withoutOrder.sync('u-actor');
+    expect(withoutOrder.tasks[0]).toMatchObject({
+      assignee_member_id: 'm-actor',
+    });
+  });
+
+  it.each([
+    [
+      'the advisor of an order someone else recorded',
+      'e-advisor',
+      'u-actor',
+      ['m-advisor'],
+    ],
+    [
+      'nobody when the advisor recorded the return',
+      'e-advisor',
+      'u-advisor',
+      [],
+    ],
+    ['nobody when the task stays with who recorded it', null, 'u-actor', []],
+  ])('gives the notice to %s', async (_who, advisorId, actor, unread) => {
+    const claim = fakeClaimTx(advisorId);
+    await claim.sync(actor);
+    expect(claim.tasks[0]?.unread_member_ids).toEqual(unread);
+  });
+});
 
 describe('claim reminder after a return correction (AUT-3992)', () => {
   it('moves the text and date of the task with an earlier return', async () => {

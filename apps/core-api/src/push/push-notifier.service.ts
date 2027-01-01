@@ -59,7 +59,7 @@ export class PushNotifierService {
     event: OrderPushEvent,
     now: Date = new Date(),
   ): Promise<string[]> {
-    const recipients = await resolvePushRecipients(tx, event);
+    const recipients = await resolvePushRecipients(tx, event, now);
     const written = await this.outbox.enqueueInternalManyInTx(
       tx,
       recipients.map((userId) => ({

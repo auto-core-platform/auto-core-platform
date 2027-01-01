@@ -33,6 +33,7 @@ import {
   loadAndLockOrderForWrite,
 } from './workshop-estimate-order-access.js';
 import type { OrderForEstimate } from './workshop-estimate-order.select.js';
+import { printedServiceAdvisorName } from './workshop-service-advisor.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { orderPayerRecordOf } from '../invoices/payer/order-payer.js';
 
@@ -185,10 +186,7 @@ export async function buildEstimateSnapshotInTx(
       vin: order.vehicle.vin,
       plate: order.vehicle.plate,
     },
-    order: {
-      order_number: order.order_number,
-      odometer: order.odometer,
-    },
+    order: snapshotOrder(order, legalEntity),
     lines,
     selection: buildEstimateSnapshotSelection(
       order.tasks,
@@ -217,6 +215,22 @@ export async function buildEstimateSnapshotInTx(
     issuedAt,
     validFrom,
     validUntil,
+  };
+}
+
+/** The order facts on the estimate; the key of the advisor is absent when the name is not printed. */
+function snapshotOrder(
+  order: OrderForEstimate,
+  legalEntity: { print_service_advisor: boolean },
+): WorkshopEstimateSnapshot['order'] {
+  const advisorName = printedServiceAdvisorName(
+    legalEntity,
+    order.service_advisor,
+  );
+  return {
+    order_number: order.order_number,
+    odometer: order.odometer,
+    ...(advisorName ? { service_advisor: advisorName } : {}),
   };
 }
 

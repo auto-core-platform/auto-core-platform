@@ -1006,6 +1006,8 @@ model LegalEntity {
   small_amount_invoice_limit       Decimal?                              @db.Decimal(10, 2)
   /// AUT-3275: freight and packaging billed with goods are part of their stock value.
   freight_in_inventory_cost        Boolean                               @default(true)
+  /// AUT-4906: print the service advisor of the order on the job card and on new estimates.
+  print_service_advisor            Boolean                               @default(false)
   cash_limits                      CashLimits?
   cash_registers                   CashRegister[]
   sites                            Site[]

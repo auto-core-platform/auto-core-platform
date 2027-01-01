@@ -651,6 +651,65 @@ describe('WorkshopPdfService', () => {
     }, 15000);
   });
 
+  describe('printed service advisor (AUT-4906)', () => {
+    it.each([
+      ['switch on', true, true, 'Eva Berger'],
+      ['switch off', false, true, null],
+      ['person left', true, false, null],
+    ])(
+      'hands the name to the renderer and stores what was printed (%s)',
+      async (_case, print_service_advisor, is_active, printed) => {
+        prisma.client.workshopOrder.findFirst.mockResolvedValue({
+          ...generationOrderRow,
+          service_advisor: { name: 'Eva Berger', is_active },
+          site: {
+            legal_entity_id: null,
+            timezone: 'Europe/Vienna',
+            legal_entity: { print_service_advisor },
+          },
+        });
+
+        await service.generateNow(workshopOrderId);
+
+        expect(renderer.render).toHaveBeenCalledWith(
+          expect.objectContaining({ service_advisor_name: printed }),
+          expect.anything(),
+        );
+        expect(prisma.client.workshopOrder.updateMany).toHaveBeenCalledWith({
+          where: { id: workshopOrderId, tenant_id: tenantId },
+          data: expect.objectContaining({
+            pdf_render_input: expect.objectContaining({
+              service_advisor_name: printed,
+            }),
+          }),
+        });
+      },
+    );
+
+    it('does not serve the old PDF after the company switched the name on', async () => {
+      prisma.client.workshopOrder.findFirst.mockResolvedValue({
+        ...requestOrderRow,
+        pdf_storage_bucket: 'cached-bucket',
+        pdf_storage_key: 'cached-key.pdf',
+        pdf_generated_at: new Date('2026-04-01T10:00:00.000Z'),
+        service_advisor: { name: 'Eva Berger', is_active: true },
+        site: { legal_entity: { print_service_advisor: true } },
+      });
+      process.env.NODE_ENV = 'test';
+      cloudTasks.isEnabled.mockReturnValue(false);
+      jest.spyOn(service, 'generateNow').mockResolvedValue({
+        workshopOrderId,
+        bucket: 'bucket',
+        key: 'workshop-orders/workshop-1.pdf',
+        generatedAt: new Date(),
+      });
+
+      await expect(
+        service.requestGeneration(workshopOrderId, { targetBaseUrl: '' }),
+      ).resolves.toMatchObject({ mode: 'generated' });
+    });
+  });
+
   describe('getPdf', () => {
     it('streams PDF successfully when available', async () => {
       prisma.client.workshopOrder.findFirst.mockResolvedValue({
