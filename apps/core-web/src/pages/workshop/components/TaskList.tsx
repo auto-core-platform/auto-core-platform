@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronRight, Pencil, Plus, Search, StickyNote } from 'lucide-react'
 import { NEW_TASK_INPUT_ID } from '@/features/workshop/task-capture-anchor'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -22,10 +22,12 @@ import { useNow } from '@/hooks/use-now'
 import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/workshop/clocked-time'
 import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
-import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import type { WorkshopInvoiceSummary, WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import { efficiencyTone } from '@/components/status/tones'
 import type { ReduceIssuedPartLineInput } from '@/api/workshop-part-lines'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
+import { useLineEntries } from '@/components/workshop/line-entries-context'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
@@ -38,6 +40,9 @@ import { TASK_FACT_LABEL, TASK_TOOL } from '@/components/workshop/task-detail-lo
 import { DocumentMoreMenu, menuEntry, type MenuEntry } from '@/components/document/DocumentMoreMenu'
 import { TaskLaborEntries } from '@/components/workshop/TaskLaborEntries'
 import { TaskMandatoryControl } from '@/components/workshop/TaskMandatoryControl'
+import { useFinanceSettings } from '@/api/useFinance'
+import { invoiceOfBilledTask, otherCostBearers } from './cost-bearer-view'
+import { BilledTaskNote } from './BilledTaskNote'
 import { TaskCostBearerControl } from '@/components/workshop/TaskCostBearerControl'
 import { TaskFindingNote } from '@/components/workshop/TaskFindingNote'
 import { TaskRecallPayerNote } from '@/components/workshop/TaskRecallPayerNote'
@@ -152,6 +157,9 @@ export function TaskList({
   afterTasks,
   ...sections
 }: TaskListProps) {
+  const { order, tasks, isLocked } = sections
+  /** Tasks that can still change: what an issued invoice bills cannot. */
+  const openTasks = useMemo(() => tasks.filter((task) => !invoiceOfBilledTask(order, task)), [order, tasks])
   const actions = {
     onTaskStatusChange,
     onExpandedTaskIdChange,
@@ -166,8 +174,8 @@ export function TaskList({
       <TaskCostBearerPaletteActions
         workshopOrderId={sections.order.id}
         orderLabel={sections.order.order_number ?? sections.order.id}
-        tasks={sections.tasks}
-        readOnly={sections.isLocked}
+        tasks={openTasks}
+        readOnly={isLocked}
       />
       <TaskMechanicPaletteActions order={sections.order} tasks={sections.tasks} />
       <TaskOrderPaletteActions order={sections.order} tasks={sections.tasks} readOnly={sections.isLocked} />
@@ -183,7 +191,7 @@ export function TaskList({
             workshopOrderId={sections.order.id}
             laborContext={laborContextOf(sections.order)}
             tasks={sections.tasks}
-            isLocked={sections.isLocked}
+            isLocked={(taskId) => isLocked || !openTasks.some((task) => task.id === taskId)}
             updateLines={(taskId, update) => onUpdateTaskLines(taskId, (lineItems) => update(toTaskLineItems({ id: taskId, lineItems })))}
             showScans={(taskId) => {
               onExpandedTaskIdChange(taskId)
@@ -257,7 +265,7 @@ function RepairTasksCard({
         <div className='min-w-0'>
           <TaskTitleCell
             orderId={order.id}
-            readOnly={isLocked}
+            readOnly={isLocked || invoiceOfBilledTask(order, task) !== null}
             task={task}
             unsafe={unsafeTasks.has(task.id)}
             expanded={state.expanded}
@@ -336,6 +344,7 @@ function RepairTasksCard({
               laborContext={laborContext}
               lineItems={toTaskLineItems(task)}
               isLocked={isLocked}
+              billedBy={isLocked ? null : invoiceOfBilledTask(order, task)}
               onTaskLineItemsChange={actions.onTaskLineItemsChange}
               onReduceIssued={actions.onReduceIssued}
               onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
@@ -391,7 +400,7 @@ function TaskTitleCell({
       <button
         type='button'
         data-row-toggle=''
-        className='flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 pointer-coarse:min-h-11'
+        className='group/title flex min-h-8 min-w-0 flex-1 items-center gap-1 rounded-sm border-0 bg-transparent p-0 text-left focus-visible:outline-none max-md:min-h-11 pointer-coarse:min-h-11'
         aria-expanded={expanded}
         aria-controls={expanded ? detailId : undefined}
         onClick={onToggleExpanded}
@@ -400,10 +409,12 @@ function TaskTitleCell({
           className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none', expanded && 'rotate-90')}
           aria-hidden='true'
         />
-        <span className='min-w-0 break-words text-sm font-medium'>
+        {/* The keyboard focus is a line below the title: a frame around it looked like a text field. */}
+        <span className='min-w-0 break-words text-sm font-medium decoration-ring decoration-2 underline-offset-4 group-focus-visible/title:underline'>
           {task.title}{' '}
           {expanded ? null : <OpenScansMark taskId={task.id} />}{' '}
           {unsafe ? <Badge variant='destructive' className='whitespace-nowrap align-middle'>{t('taskList.safetyDefect')}</Badge> : null}{' '}
+          <TaskPayerMark task={task} />{' '}
           <TaskNoteMark notes={task.mechanicNotes} />
         </span>
       </button>
@@ -425,6 +436,16 @@ function TaskTitleCell({
   )
 }
 
+/** Who pays a task that is not for the customer: the amounts at the bottom leave it out. */
+function TaskPayerMark({ task }: { task: WorkshopTask }) {
+  const { t } = useTranslation('enums')
+  const split = useFinanceSettings().data?.split_invoicing_enabled === true
+  if (!split) return null
+  return otherCostBearers(task).map((bearer) => (
+    <Badge key={bearer} variant='secondary' className='mr-1 whitespace-nowrap align-middle'>{t(`costBearer.${bearer}`)}</Badge>
+  ))
+}
+
 /** AUT-4463: the row says that the mechanic wrote a note, without opening the task. */
 function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   const { t } = useTranslation('workshop')
@@ -437,20 +458,20 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   )
 }
 
-/** Worked and planned hours; from the planned time on in yellow. */
+/** Worked and planned hours; marked once the planned time is exceeded. */
 function TaskHoursCell({ task, totals: { laborStandardHours: standard } }: { task: WorkshopTask; totals: TaskTotals }) {
   const { t } = useTranslation('workshop')
   const actual = actualHoursNow(task, useNow(isClockRunning(task)))
   if (!(standard > 0) && !(actual > 0)) return <span data-nothing='' aria-label={t('taskList.noHours')}>–</span>
   const hours = { actual: formatNumber(actual, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
-  const over = standard > 0 && actual >= standard
+  const over = standard > 0 && actual > standard
   return (
     <span
-      className={cn('whitespace-nowrap tabular-nums', over && 'text-warning')}
+      className={cn('whitespace-nowrap tabular-nums', over && '-mr-1.5 inline-block rounded-md border px-1.5', over && efficiencyTone.low)}
       title={over ? t('taskList.hoursOver', hours) : undefined}
     >
       <span className='font-medium'>{hours.actual}</span>
-      <span className={cn(!over && 'text-muted-foreground')}> / {hours.standard}</span>
+      <span className={cn(!over && 'text-muted-foreground')}> / {standard > 0 ? hours.standard : '–'}</span>
     </span>
   )
 }
@@ -672,9 +693,21 @@ function TaskMoreMenu({ task, taskIds, workshopOrderId, isLocked, onTaskDelete, 
 }
 
 /** Below the entry line, quiet: parts that fit, a package, a deduction, and what is needed now and then. */
-function TaskTools({ vehicleId, onAddDeduction, ...props }: TaskRowActionsProps & { taskIds: string[]; vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
+function TaskTools({ vehicleId, onAddDeduction, onOpenEntry, ...props }: TaskRowActionsProps & { onOpenEntry?: () => void; taskIds: string[]; vehicleId?: string | null; onAddDeduction: (line: TaskLineItem) => void; workshopOrderId: string }) {
   const { t } = useTranslation('workshop')
   const { task, isLocked, onOpenFitmentSearch, actionBinding, workshopOrderId } = props
+  if (onOpenEntry) {
+    return (
+      <>
+        <Button type='button' variant='ghost' size='sm' className={TASK_TOOL} data-line-entry='' data-action-exempt='ui-state' onClick={onOpenEntry}>
+          <Plus className='size-4' aria-hidden='true' />
+          {t('taskLineEditor.addLine')}
+        </Button>
+        <TaskMoreMenu {...props} />
+        <TaskLineItemsSavingStatus taskId={task.id} />
+      </>
+    )
+  }
   return (
     <>
       {!isLocked && onOpenFitmentSearch && (
@@ -706,7 +739,7 @@ function MechanicNotes({ task, isLocked, onSave }: { task: WorkshopTask; isLocke
   const editStart = useRef<string | undefined>(undefined)
   if (isLocked && !task.mechanicNotes) return null
   return (
-    <div className='flex min-w-56 flex-1 items-start gap-2'>
+    <div className={cn('flex items-start gap-2', task.mechanicNotes ? 'basis-full max-md:flex-col max-md:items-stretch max-md:gap-0' : 'min-w-56 flex-1')}>
       <span className={TASK_FACT_LABEL}>{t('taskList.mechanicNotes')}</span>
       <div className='min-w-0 flex-1'>
         <InlineEdit
@@ -790,6 +823,8 @@ export function toTaskLineItems(task: Pick<WorkshopTask, 'id'> & { lineItems?: U
 }
 
 type TaskRowDetailsProps = TaskRowActionsProps & {
+  /** The issued invoice that bills this task: its lines and payer are fixed, notes and clocked times are not. */
+  billedBy: WorkshopInvoiceSummary | null
   workshopOrderId: string
   taskIds: string[]
   laborContext: LaborResolveContext
@@ -799,13 +834,29 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
 }
 
+/**
+ * A finished task rarely takes another line: opened as finished, its entry field waits behind "+ Position hinzufügen",
+ * except for a scan. A field that is on the screen stays, so finishing the task loses no text.
+ */
+function useLateEntry(task: WorkshopTask, isLocked: boolean) {
+  const [opened, setOpened] = useState(task.status !== 'DONE')
+  const scanned = useLineEntries().scans.some((scan) => scan.taskId === task.id)
+  if (scanned && !opened) setOpened(true)
+  const open = () => {
+    setOpened(true)
+    revealOpenScan(task.id)
+  }
+  return { closed: !isLocked && !opened && !scanned, open }
+}
+
 function TaskRowDetails({
   task,
   taskIds,
   workshopOrderId,
   laborContext,
   lineItems,
-  isLocked,
+  isLocked: orderLocked,
+  billedBy,
   onTaskLineItemsChange,
   onReduceIssued,
   onTaskMechanicNotesChange,
@@ -815,6 +866,8 @@ function TaskRowDetails({
   isDeletingTask,
   actionBinding,
 }: TaskRowDetailsProps) {
+  const isLocked = orderLocked || billedBy !== null
+  const entry = useLateEntry(task, isLocked)
   const rowActions = { task, isLocked, onOpenFitmentSearch, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }
   return (
     <div className='space-y-2.5 border-t border-l-2 border-l-primary/40 bg-muted/60 p-3 @min-[51.75rem]/lines:pl-6' data-testid={`task-details-${task.id}`}>
@@ -822,7 +875,7 @@ function TaskRowDetails({
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}
           taskId={task.id}
-          readOnly={isLocked}
+          readOnly={orderLocked}
         />
       ) : null}
 
@@ -835,17 +888,19 @@ function TaskRowDetails({
           lineItems={lineItems}
           readOnly={isLocked}
           taskDone={task.status === 'DONE'}
+          entryClosed={entry.closed}
           onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
           onReduceIssued={onReduceIssued && ((input) => onReduceIssued(task.id, input))}
-          tools={
+          tools={billedBy ? <BilledTaskNote invoice={billedBy} /> : (
             <TaskTools
               {...rowActions}
+              onOpenEntry={entry.closed ? entry.open : undefined}
               taskIds={taskIds}
               workshopOrderId={workshopOrderId}
               vehicleId={laborContext.vehicleId}
               onAddDeduction={(line) => onTaskLineItemsChange(task.id, [...lineItems, line])}
             />
-          }
+          )}
         />
       </TaskCoreLinesContext.Provider>
 
@@ -853,7 +908,7 @@ function TaskRowDetails({
         <TaskMandatoryControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskCostBearerControl workshopOrderId={workshopOrderId} task={task} readOnly={isLocked} />
         <TaskLaborEntries orderId={workshopOrderId} taskId={task.id} taskTitle={task.title} />
-        <MechanicNotes task={task} isLocked={isLocked} onSave={onTaskMechanicNotesChange} />
+        <MechanicNotes task={task} isLocked={orderLocked} onSave={onTaskMechanicNotesChange} />
       </div>
       <TaskRecallPayerNote workshopOrderId={workshopOrderId} task={task} />
       <TaskFindingNote workshopOrderId={workshopOrderId} task={task} />

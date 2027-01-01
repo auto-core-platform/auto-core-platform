@@ -283,4 +283,40 @@ describe('scans on the order page (AUT-4056)', () => {
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.orderPage.finish.picked))
     expect(finishDialog()).toBeNull()
   })
+
+  it('hides the entry field of a finished task behind a button that puts the cursor into it (AUT-4962)', async () => {
+    server.tasks[0].status = 'DONE'
+    await openPage()
+    const add = await screen.findByRole('button', { name: copy.addLine })
+    expect(screen.queryByRole('combobox', { name: copy.searchPlaceholder })).toBeNull()
+    fireEvent.click(add)
+    await waitFor(() => expect(field()).toHaveFocus())
+    expect(screen.queryByRole('button', { name: copy.addLine })).toBeNull()
+  })
+
+  /** The page reads the order again after the task was finished, here or by somebody else. */
+  const finishTask = () =>
+    act(async () => {
+      server.tasks[0].status = 'DONE'
+      await client.invalidateQueries()
+    })
+
+  it('shows the entry field of a finished task while a scan is open (AUT-4962)', async () => {
+    await openPage()
+    scan('ZZ-9999')
+    await waitFor(() => expect(field()).toHaveValue('ZZ-9999'))
+    toggle('Service')
+    await finishTask()
+    toggle('Bremsen')
+    expect(field()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: copy.addLine })).toBeNull()
+  })
+
+  it('keeps a typed text when the task is set to finished (AUT-4962)', async () => {
+    await openPage()
+    fireEvent.change(field(), { target: { value: 'Klemme' } })
+    await finishTask()
+    await waitFor(() => expect(screen.getByTestId('task-status-picker-task-1')).toHaveTextContent('Erledigt'))
+    expect(field()).toHaveValue('Klemme')
+  })
 })

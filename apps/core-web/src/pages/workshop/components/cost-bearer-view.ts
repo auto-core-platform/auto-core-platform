@@ -1,4 +1,4 @@
-import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopOrder } from '@/api/types'
+import type { CostBearer, Invoice, OrderCostBearerSummary, WorkshopInvoiceSummary, WorkshopOrder } from '@/api/types'
 import { customerShare } from '@/features/workshop/customer-share'
 import { parseDecimalInput } from '@/lib/decimal-input'
 import { lineNetBeforeGlobalDiscount, roundMoney } from '@/lib/money'
@@ -16,6 +16,45 @@ export function hasOtherCostBearers(order: WorkshopOrder): boolean {
     (task.lineItems ?? []).some((line) => bearerOf(task, line) !== 'CUSTOMER'),
   )
   return lines || (order.invoices ?? []).some((invoice) => (invoice.cost_bearer ?? 'CUSTOMER') !== 'CUSTOMER')
+}
+
+/** Who pays the lines of a task, except the customer. */
+export function otherCostBearers(task: BearerTask): CostBearer[] {
+  const lines = task.lineItems ?? []
+  const bearers = lines.length > 0 ? lines.map((line) => bearerOf(task, line)) : [task.cost_bearer ?? 'CUSTOMER']
+  return [...new Set(bearers)].filter((bearer) => bearer !== 'CUSTOMER')
+}
+
+/** Everybody who gets an invoice for the line; the customer and the dealer share a goodwill line. */
+function invoicedTo(task: BearerTask, line: BearerLine): CostBearer[] {
+  const bearer = bearerOf(task, line)
+  if (bearer !== 'GOODWILL') return [bearer]
+  const share = line.customerSharePct ?? 0
+  return [...(share > 0 ? ['CUSTOMER' as const] : []), ...(share < 100 ? ['GOODWILL' as const] : [])]
+}
+
+/**
+ * The issued invoice that bills a task, once every line of it is for somebody who has their invoice of this billing
+ * round: the server refuses changes to such a task (AUT-4050). Null while a line can still change.
+ */
+export function invoiceOfBilledTask(
+  order: Pick<WorkshopOrder, 'invoices' | 'billing_round'>,
+  task: BearerTask,
+): WorkshopInvoiceSummary | null {
+  const issued = new Map(
+    (order.invoices ?? [])
+      .filter(
+        (invoice) =>
+          invoice.status !== 'DRAFT' &&
+          invoice.status !== 'CANCELLED' &&
+          !invoice.fully_credited_at &&
+          (invoice.billing_round ?? 0) === (order.billing_round ?? 0),
+      )
+      .map((invoice) => [invoice.cost_bearer ?? 'CUSTOMER', invoice]),
+  )
+  const bearers = (task.lineItems ?? []).flatMap((line) => invoicedTo(task, line))
+  if (bearers.length === 0 || !bearers.every((bearer) => issued.has(bearer))) return null
+  return issued.get(bearers[0]!) ?? null
 }
 
 /** Changes whenever the amounts per cost bearer can have changed. */

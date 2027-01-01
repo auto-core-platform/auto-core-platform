@@ -3064,7 +3064,10 @@ describe("WorkshopOrderDetails Characterization", () => {
             expectedWorkshopNote: "",
           }),
         );
-        expect(toast.success).toHaveBeenCalledWith(orderDetailToast.workshopNoteSaved);
+        expect(toast.success).toHaveBeenCalledWith(
+          orderDetailToast.workshopNoteSaved,
+          expect.objectContaining({ action: expect.anything() }),
+        );
       });
 
       it("toasts when the note was not saved", async () => {

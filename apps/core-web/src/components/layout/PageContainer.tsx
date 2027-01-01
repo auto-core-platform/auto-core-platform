@@ -13,10 +13,13 @@ type PageContainerProps = {
 /** A record page brings its own way back: on a phone its lines matter more than the trail. */
 const RECORD_ON_PHONE = 'max-sm:has-[[data-testid=record-page-header]]:pt-2 max-sm:has-[[data-testid=record-page-header]]:[&>nav]:hidden'
 
+/** Two columns read well on a very wide screen too: a document takes more of it, most of it for the side column. */
+const DOCUMENT_ON_WIDE = 'min-[130rem]:has-data-document-canvas:max-w-[110rem]'
+
 /** Shared shell wrapper for admin routes — width from `--container-page` in index.css */
 export function PageContainer({ children, className, breadcrumbs }: PageContainerProps) {
   return (
-    <div className={cn('w-full max-w-page mx-auto p-4 md:p-6', RECORD_ON_PHONE, className)}>
+    <div className={cn('w-full max-w-page mx-auto p-4 md:p-6', RECORD_ON_PHONE, DOCUMENT_ON_WIDE, className)}>
       {breadcrumbs?.length ? <Breadcrumbs items={breadcrumbs} /> : null}
       {children}
     </div>

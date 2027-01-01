@@ -107,6 +107,8 @@ export interface TaskLineItemEditorProps {
   readOnly: boolean
   /** The task is finished. */
   taskDone?: boolean
+  /** No entry field now; a button among the tools opens it. */
+  entryClosed?: boolean
   onLineItemsChange: (items: TaskLineItem[], options?: { returnLocationId?: string }) => void
   /** Lowers an issued part and returns the difference; without it every quantity is a plain edit. */
   onReduceIssued?: (input: ReduceIssuedPartLineInput) => Promise<void>
@@ -216,6 +218,7 @@ export function TaskLineItemEditor({
   lineItems,
   readOnly,
   taskDone,
+  entryClosed = false,
   onLineItemsChange,
   onReduceIssued,
   tools,
@@ -257,7 +260,7 @@ export function TaskLineItemEditor({
         </div>
         {lines.length === 0 && <p className="px-3 py-3 text-sm text-muted-foreground">{t('taskLineEditor.empty')}</p>}
         <LineListEnd
-          readOnly={readOnly}
+          readOnly={readOnly || entryClosed}
           taskId={taskId}
           workshopOrderId={workshopOrderId}
           laborContext={laborContext}

@@ -109,7 +109,9 @@ function footerTotalLines(
   }
   const totals = view?.customer ?? fixedTotals ?? liveTotals(summaryProps)
   const vat = [...vatLines(t, totals.vat, totals.tax), ...roundingLines(t, totals.net, totals.tax, totals.gross)]
-  return totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCheckoutAmount(totals.gross))
+  const lines = totalLines(t, grossLabel, formatCurrency(totals.net), vat, formatCheckoutAmount(totals.gross))
+  // The task table above lists the work of every payer, so the net amount says whose part it is.
+  return view ? { ...lines, net: { ...lines.net, label: t('checkout.totals.netCustomer') } } : lines
 }
 
 /** What the customer pays; null while their share is not known. */
@@ -137,7 +139,7 @@ function useFooterAmounts(
   const { due, state } = useAmountDue({ source: { workshopOrderId: id }, gross: cancelled ? 0 : customerGross(props, fixedTotals), outstanding })
   if (cancelled) return { due: receivedCredit(due) }
   const { net, vat, gross } = footerTotalLines(t, props, fixedTotals)
-  return { net, vat, gross: state ? { ...gross, badge: <StatusBadge status={state} /> } : gross, due }
+  return { net, vat, gross: state ? { ...gross, badge: <StatusBadge status={state} label={state === 'OPEN' ? t('sales:orders.totals.unpaid') : undefined} /> } : gross, due }
 }
 
 /** The first reason the invoice cannot be created or issued; it stands under the main action. */

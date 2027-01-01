@@ -171,7 +171,7 @@ describe('TaskLineItemEditor labor metadata', () => {
     )
     const twoDecimals = (value: number) => formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     expect(
-      screen.getByText(i18n.t('taskLineEditor.actualPair', { ns: 'workshop', actual: twoDecimals(0), standard: twoDecimals(1.2) })),
+      screen.getByText(i18n.t('taskLineEditor.actualPair', { ns: 'workshop', actual: '–', standard: twoDecimals(1.2) })),
     ).toBeInTheDocument()
     expect(screen.queryByText(/\b12\b/)).toBeNull()
   })
@@ -280,6 +280,26 @@ describe('TaskLineItemEditor labor metadata', () => {
     expect(screen.queryByText('N/A · Dichtung')).toBeNull()
     expect(screen.getByText('Filter N/A · vorn')).toBeTruthy()
     expect(screen.getByText('ZF · Bremse')).toBeTruthy()
+  })
+
+  it('shows the item number once when the text starts with it, with or without the brand', () => {
+    renderWithQueryClient(
+      <TaskLineItemEditor
+        workshopOrderId='wo-1'
+        taskId='task-1'
+        lineItems={[
+          { id: 'a', type: 'PART', itemNo: 'W-100', description: 'W-100 - Wischerblatt', qty: 1, unitPrice: 5, catalogItemId: 'c1' },
+          { id: 'b', type: 'PART', itemNo: 'W-200', description: 'ZF · W-200 - Wischerarm', qty: 1, unitPrice: 5, catalogItemId: 'c2' },
+          { id: 'c', type: 'PART', itemNo: 'W-3', description: 'W-300 Motor', qty: 1, unitPrice: 5, catalogItemId: 'c3' },
+        ]}
+        readOnly
+        onLineItemsChange={vi.fn()}
+      />,
+    )
+    expect(screen.getByText('W-100 - Wischerblatt')).toBeInTheDocument()
+    expect(screen.queryByText('W-100')).toBeNull()
+    expect(screen.queryByText('W-200')).toBeNull()
+    expect(screen.getByText('W-3')).toBeInTheDocument()
   })
 
   it('stages a master-part hit without a stock link so it stays free text', async () => {

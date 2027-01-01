@@ -40,6 +40,9 @@ export const workshopDefaults: Readonly<Record<string, unknown>> = {
   // AUT-4038: the order page lists the files of the order; there are none.
   '/api/workshop/orders/:id/documents': { documents: [], photos: [] },
 
+  // AUT-4962: the line "Verlauf" of the order page names the newest change; there is none.
+  '/api/workshop/orders/:id/history': { data: [] },
+
   // AUT-4058: the order page asks for successors of its parts; no number is superseded.
   '/api/workshop/orders/:id/part-successors': { data: [] },
 

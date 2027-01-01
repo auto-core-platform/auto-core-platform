@@ -129,7 +129,7 @@ function DiscountMark({ item: { lineDiscountPercent: percent, lineDiscountAmount
 function LineDescription({ item, readOnly, open, onSave }: { item: TaskLineItem; readOnly: boolean; open: boolean; onSave: TaskLineUpdates['onDescription'] }) {
   const { t } = useTranslation('workshop')
   const shown = stripLeadingNoBrand(item.description) || item.itemNo
-  const clamp = cn('min-w-0', !open && 'line-table:line-clamp-1')
+  const clamp = cn('min-w-0', !open && 'line-table:line-clamp-1 line-table:break-all')
   if (readOnly) return <span className={clamp} title={lineName(item)}>{shown}</span>
   return (
     <div className="min-w-0 flex-1">
@@ -139,7 +139,7 @@ function LineDescription({ item, readOnly, open, onSave }: { item: TaskLineItem;
         onSave={(description) => onSave(item.id, description)}
         ariaLabel={t('taskLineEditor.descriptionAria', { name: lineName(item) })}
         className="min-h-6 py-0 font-medium max-md:min-h-11 pointer-coarse:min-h-11"
-        displayClassName={cn('font-medium', !open && 'line-table:line-clamp-1')}
+        displayClassName={cn('font-medium', !open && 'line-table:line-clamp-1 line-table:break-all')}
       />
     </div>
   )
@@ -151,13 +151,19 @@ function fixedPriceMark(item: TaskLineItem, t: TFunction<'workshop'>): ReactNode
   return <span key="fixed">{t(item.unitPrice === 0 ? 'taskLineEditor.freeOfCharge' : 'taskLineEditor.fixedPrice')}</span>
 }
 
+/** The text starts with the part number already, with or without the brand before it. */
+function namesItemNo(description: string, itemNo: string): boolean {
+  const withoutBrand = description.split(' · ').slice(1).join(' · ')
+  return [description, withoutBrand].some((text) => text === itemNo || text.startsWith(`${itemNo} `))
+}
+
 /** Number once and what kind of line it is, on one line below the description. */
 function LineMeta({ item, mixedVat, taskCostBearer, onEnterPrice }: Pick<TaskLineRowProps, 'item' | 'mixedVat' | 'taskCostBearer'> & { onEnterPrice?: () => void }) {
   const { t } = useTranslation('workshop')
   const description = stripLeadingNoBrand(item.description)
   const showVat = item.taxRate !== undefined && (mixedVat || item.taxRate === 0)
   const marks: ReactNode[] = [
-    item.itemNo && item.itemNo !== description ? <span key="no" className="[overflow-wrap:anywhere]">{item.itemNo}</span> : null,
+    item.itemNo && !namesItemNo(description, item.itemNo) ? <span key="no" className="[overflow-wrap:anywhere]">{item.itemNo}</span> : null,
     isFreeText(item) ? <span key="free">{t('taskLineEditor.freeText')}</span> : null,
     fixedPriceMark(item, t),
     <DiscountMark key="discount" item={item} />,
@@ -286,7 +292,7 @@ function LaborState({ item, readOnly, lineError, updates }: CellProps) {
   const standard = laborStandardHours(item) ?? 0
   const over = standard > 0 && (item.actualHours ?? 0) >= standard
   if (readOnly) {
-    const hours = { actual: formatNumber(item.actualHours ?? 0, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
+    const hours = { actual: item.actualHours == null ? '–' : formatNumber(item.actualHours, HOURS_FORMAT), standard: formatNumber(standard, HOURS_FORMAT) }
     return <span className={cn(LINE_TEXT, 'tabular-nums', over && 'font-medium text-warning')}>{t('taskLineEditor.actualPair', hours)}</span>
   }
   return (
