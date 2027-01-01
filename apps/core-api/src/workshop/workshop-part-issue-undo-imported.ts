@@ -13,17 +13,23 @@ import type { InventoryValuationService } from '../inventory/inventory-valuation
 import type { LedgerService } from '../inventory/ledger.service.js';
 import { lockRequisitionReservations } from '../parts-requisition/parts-requisition-lifecycle.locking.js';
 import { assertReturnBinAvailable } from '../parts-requisition/parts-requisition-lifecycle.release.js';
+import { changedDuringReturn } from './workshop-part-issue-errors.js';
 
 type ReturnImportedIssueParams = {
   tenantId: string;
   siteId: string;
   lineItemId: string;
   returnLocationId: string | null;
+  /** Less than the issued quantity leaves the rest issued (AUT-4827). Default: all of it. */
+  quantity?: Prisma.Decimal;
   ledger: LedgerService;
   valuation: Pick<InventoryValuationService, 'resolveLastEk'>;
 };
 
-/** Issued before the cutover (AUT-631): the import wrote the slice, and no ledger row ever moved its stock. */
+/**
+ * Issued before the cutover (AUT-631): the import wrote the slice, and no ledger row ever issued its stock. Only the
+ * return of a part of it books an ADJUSTMENT on the slice (AUT-4827).
+ */
 export async function findImportedIssue(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -41,7 +47,9 @@ export async function findImportedIssue(
       kind: PartsReservationKind.ON_HAND,
       status: PartsReservationStatus.FULFILLED,
       quantity_consumed: { gt: 0 },
-      inventory_transactions: { none: {} },
+      inventory_transactions: {
+        none: { type: { not: TransactionType.ADJUSTMENT } },
+      },
     },
     select: {
       id: true,
@@ -67,7 +75,7 @@ export async function findImportedIssue(
 
 /**
  * Takes back a part that was issued before the cutover. There is no booking to reverse and the opening stock was
- * counted without the part, so exactly the issued quantity is received into the bin it is put back in. Returns the
+ * counted without the part, so exactly the returned quantity is received into the bin it is put back in. Returns the
  * quantity, or null when the line has no such issue.
  */
 export async function returnImportedIssue(
@@ -87,7 +95,9 @@ export async function returnImportedIssue(
   }
   await assertReturnBinAvailable(tx, tenantId, siteId, returnLocationId);
   await lockRequisitionReservations(tx, tenantId, [slice.id]);
-  const quantity = slice.quantity_consumed;
+  const quantity = params.quantity ?? slice.quantity_consumed;
+  const consumed = slice.quantity_consumed.sub(quantity);
+  if (consumed.isNegative()) throw changedDuringReturn();
   const site = await tx.site.findFirstOrThrow({
     where: { tenant_id: tenantId, id: siteId },
     select: { legal_entity_id: true },
@@ -118,13 +128,20 @@ export async function returnImportedIssue(
     ],
     tx,
   );
-  await tx.partsReservation.updateMany({
-    where: { tenant_id: tenantId, id: slice.id },
+  const { count } = await tx.partsReservation.updateMany({
+    where: {
+      tenant_id: tenantId,
+      id: slice.id,
+      quantity_consumed: slice.quantity_consumed,
+    },
     data: {
-      quantity_consumed: 0,
+      quantity_consumed: consumed,
       quantity_returned: { increment: quantity },
-      status: PartsReservationStatus.CANCELLED,
+      ...(consumed.isZero()
+        ? { status: PartsReservationStatus.CANCELLED }
+        : {}),
     },
   });
+  if (count !== 1) throw changedDuringReturn();
   return quantity;
 }

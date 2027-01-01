@@ -64,6 +64,7 @@ describe('PurchaseInvoiceService', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
       tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
       purchaseInvoiceLine: {
+        count: jest.fn().mockResolvedValue(0),
         createMany: jest.fn(),
         deleteMany: jest.fn(),
         findMany: jest.fn().mockResolvedValue([]),
@@ -348,6 +349,26 @@ describe('PurchaseInvoiceService', () => {
         });
       },
     );
+  });
+
+  it('AUT-4881: refuses the company when a line names a car of another one', async () => {
+    mockPrisma.purchaseInvoice.findFirst.mockResolvedValue({
+      status: PurchaseInvoiceStatus.POSTED,
+      legal_entity: null,
+    });
+    mockPrisma.legalEntity.findFirst.mockResolvedValue({
+      id: 'le-a',
+      country_iso: 'AT',
+    });
+    mockPrisma.site.findMany.mockResolvedValue([{ legal_entity_id: 'le-a' }]);
+    mockPrisma.purchaseInvoiceLine.count.mockResolvedValue(1);
+
+    await expect(
+      service.assignLegalEntity('inv-1', 'le-a'),
+    ).rejects.toMatchObject({
+      response: { code: 'PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE' },
+    });
+    expect(mockPrisma.purchaseInvoice.updateMany).not.toHaveBeenCalled();
   });
 
   describe('create', () => {

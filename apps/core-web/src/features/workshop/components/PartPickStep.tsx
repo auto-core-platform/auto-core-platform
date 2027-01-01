@@ -29,12 +29,13 @@ function PickHere({ orderId }: { orderId: string }) {
 
 /**
  * "Kommissionieren" of a blocking part: with the KVA state, and without the step once the KVA was declined (AUT-3875).
- * On the line of the part it opens the picking of the order; in a dialog it leads to the queue.
+ * On the line of the part it opens the picking of the order, which a finished order refuses; in a dialog it leads to the queue.
  */
 export function PartPickStep({ orderId, onNavigate, inLine = false }: { orderId: string; onNavigate?: () => void; inLine?: boolean }) {
   const { t } = useTranslation('workshop')
   const { data: order } = useQuery(workshopOrderDetailQueryOptions(orderId))
   const approval = order?.pick_approval
+  const pickHere = order?.status === 'COMPLETED' ? null : <PickHere orderId={orderId} />
   const link = (
     <Button asChild variant='outline' className='min-h-11'>
       <Link to={APP_ROUTE_PATHS.workshopPickList} onClick={onNavigate}>
@@ -45,7 +46,7 @@ export function PartPickStep({ orderId, onNavigate, inLine = false }: { orderId:
   return (
     <>
       {approval ? <PickApprovalBadge approval={approval} /> : null}
-      {approval === 'DECLINED' ? null : inLine ? <PickHere orderId={orderId} /> : link}
+      {approval === 'DECLINED' ? null : inLine ? pickHere : link}
     </>
   )
 }

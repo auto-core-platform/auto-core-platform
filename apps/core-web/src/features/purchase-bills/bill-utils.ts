@@ -5,6 +5,7 @@ import { parseEuroInput } from '@/lib/euro-input'
 import { deliveryOffer, type DeliveryOffer } from './delivered-until'
 import { grossCents, lineQuantityIssue, netCents } from './bill-line-signs'
 import type { BillLine, PurchaseTaxCode, ReceiptSummary } from './types'
+import { vehicleLabel } from './vehicle-lines'
 import { parseUnitPrice } from '@/lib/unit-price'
 
 export const DEFAULT_TAX_CODE: PurchaseTaxCode = 'DOMESTIC'
@@ -330,7 +331,25 @@ export function mapInvoiceLinesToBillLines(lines: PurchaseInvoiceLine[]): BillLi
     ...(line.cost_type === undefined ? {} : { costType: line.cost_type }),
     ...(line.e_invoice_line_no == null ? {} : { eInvoiceLineNo: line.e_invoice_line_no }),
     ...(line.assignment_open ? { assignmentOpen: true } : {}),
+    ...linkedVehicleOf(line),
   }))
+}
+
+function linkedVehicleOf(line: PurchaseInvoiceLine): Pick<BillLine, 'vehiclePurchaseId' | 'vehicleLabel'> {
+  if (!line.vehicle_purchase_id) return {}
+  const car = line.vehicle_purchase
+  return {
+    vehiclePurchaseId: line.vehicle_purchase_id,
+    ...(car
+      ? { vehicleLabel: vehicleLabel({ vehicle: `${car.make} ${car.model}`, purchase_number: car.purchase_number }) }
+      : {}),
+  }
+}
+
+/** A line that bills a car has no cost type. Still unknown (supplier not loaded) is left out: the API then presets its default. */
+function costFields(costType: BillLine['costType'], vehiclePurchaseId: string | undefined) {
+  if (vehiclePurchaseId) return { vehiclePurchaseId, costType: null }
+  return costType === undefined ? {} : { costType }
 }
 
 /** Like `tax_rate`, the stored reference rate arrives as a string ("7"). */
@@ -352,8 +371,7 @@ export function buildInvoiceItems(
     taxRate: Number(line.taxRate),
     taxCode: line.taxCode,
     ...(line.exportTaxRate != null ? { exportTaxRate: line.exportTaxRate } : {}),
-    // Still unknown (supplier not loaded) is left out: the API then presets its default.
-    ...(costType === undefined ? {} : { costType }),
+    ...costFields(costType, line.vehiclePurchaseId),
     ...(line.eInvoiceLineNo == null
       ? {}
       : { eInvoiceLineNo: line.eInvoiceLineNo, assignmentOpen: Boolean(line.assignmentOpen) }),

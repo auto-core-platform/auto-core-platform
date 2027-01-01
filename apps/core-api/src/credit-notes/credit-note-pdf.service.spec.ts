@@ -28,9 +28,10 @@ describe('CreditNotePdfService.getPdf', () => {
   };
 
   beforeEach(() => {
-    // Reads are gated by the shared credit-note read check; OWNER passes the role check and
-    // skips the site lookup, so these fixtures do not need site membership rows.
-    getAuthenticatedUser = jest.fn().mockReturnValue({ role: 'OWNER' });
+    // S23: even OWNER must pass the active site membership check.
+    getAuthenticatedUser = jest
+      .fn()
+      .mockReturnValue({ userId: 'fb-owner', role: 'OWNER' });
     storage = {
       getPdfStream: jest.fn().mockResolvedValue({
         bucket: 'bucket',
@@ -41,13 +42,27 @@ describe('CreditNotePdfService.getPdf', () => {
       }),
     };
     prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+      tenantMember: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+      },
+      siteMembership: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+      },
       client: {
         creditNote: {
           findFirst: jest.fn(),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+        tenantMember: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+        },
+        siteMembership: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        },
       },
-    };
+    } as never;
 
     service = new CreditNotePdfService(
       prisma as unknown as PrismaService,
@@ -201,22 +216,40 @@ describe('CreditNotePdfService.requestGeneration', () => {
       getPdfStream: jest.fn(),
     };
     prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+      tenantMember: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+      },
+      siteMembership: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+      },
       client: {
         creditNote: {
           findFirst: jest.fn(),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-owner' }) },
+        tenantMember: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'member-owner' }),
+        },
+        siteMembership: {
+          findFirst: jest.fn().mockResolvedValue({ id: 'sm-1' }),
+        },
       },
-    };
+    } as never;
 
     service = new CreditNotePdfService(
       prisma as unknown as PrismaService,
       {} as InvoicePdfRenderer,
       asFake<PdfStorage>(storage),
-      asFake<CloudTasksService>({ isEnabled: jest.fn().mockReturnValue(false) }),
+      asFake<CloudTasksService>({
+        isEnabled: jest.fn().mockReturnValue(false),
+      }),
       {
         getTenantId: jest.fn().mockResolvedValue(tenantId),
-        getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
+        getAuthenticatedUser: jest
+          .fn()
+          .mockReturnValue({ userId: 'fb-owner', role: 'OWNER' }),
       } as unknown as TenantContextService,
     );
   });
@@ -249,14 +282,12 @@ describe('CreditNotePdfService.requestGeneration', () => {
       new NotFoundException('PDF not found in storage'),
     );
 
-    jest
-      .spyOn(service, 'generateNow')
-      .mockResolvedValue({
-        creditNoteId,
-        bucket: 'bucket',
-        key: 'credit-notes/credit-note-1.pdf',
-        generatedAt: new Date('2026-04-02T00:00:00.000Z'),
-      });
+    jest.spyOn(service, 'generateNow').mockResolvedValue({
+      creditNoteId,
+      bucket: 'bucket',
+      key: 'credit-notes/credit-note-1.pdf',
+      generatedAt: new Date('2026-04-02T00:00:00.000Z'),
+    });
 
     const result = await service.requestGeneration(creditNoteId, {
       targetBaseUrl: 'http://localhost:3000/api/',
@@ -278,7 +309,9 @@ describe('CreditNotePdfService.requestGeneration', () => {
       prisma as unknown as PrismaService,
       {} as InvoicePdfRenderer,
       asFake<PdfStorage>(storage),
-      asFake<CloudTasksService>({ isEnabled: jest.fn().mockReturnValue(false) }),
+      asFake<CloudTasksService>({
+        isEnabled: jest.fn().mockReturnValue(false),
+      }),
       {
         getTenantId: jest.fn().mockResolvedValue(tenantId),
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'SALES' }),
@@ -312,64 +345,72 @@ describe('CreditNotePdfService.requestGeneration', () => {
     const shaA = createHash('sha256').update(logoA).digest('hex');
     const shaB = createHash('sha256').update(logoB).digest('hex');
 
-    const renderer = { render: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')) };
+    const renderer = {
+      render: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4')),
+    };
     const uploadStorage = {
       getPdfStream: jest.fn().mockRejectedValue(new Error('not found')),
-      uploadPdf: jest.fn().mockResolvedValue({ bucket: 'pdf-bucket', key: 'credit-notes/cn.pdf' }),
+      uploadPdf: jest.fn().mockResolvedValue({
+        bucket: 'pdf-bucket',
+        key: 'credit-notes/cn.pdf',
+      }),
     };
     const brandingStorage = {
       readGeneration: jest.fn(async (_bucket: string, key: string) =>
         key === 'logos/a.png' ? logoA : logoB,
       ),
     };
-    const { DEFAULT_DOCUMENT_BRAND_THEME } = await import(
-      '../document-branding/theme-v1.js'
-    );
+    const { DEFAULT_DOCUMENT_BRAND_THEME } =
+      await import('../document-branding/theme-v1.js');
     const assetIdA = '11111111-1111-4111-8111-111111111111';
     const assetIdB = '22222222-2222-4222-8222-222222222222';
     const multiPrisma = {
       $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn({
           documentBrandProfile: {
-            findFirst: jest.fn(async ({ where }: { where: { legal_entity_id: string } }) => {
-              const assetId = where.legal_entity_id === 'le-a' ? assetIdA : assetIdB;
-              return {
-                id: `profile-${where.legal_entity_id}`,
-                active_revision: 1,
-                active_theme: {
-                  ...DEFAULT_DOCUMENT_BRAND_THEME,
-                  logoAssetId: assetId,
-                  headerBand: 'primary',
-                  headerText: where.legal_entity_id,
-                  footerText: where.legal_entity_id,
-                },
-                active_logo_asset_id: assetId,
-              };
-            }),
+            findFirst: jest.fn(
+              async ({ where }: { where: { legal_entity_id: string } }) => {
+                const assetId =
+                  where.legal_entity_id === 'le-a' ? assetIdA : assetIdB;
+                return {
+                  id: `profile-${where.legal_entity_id}`,
+                  active_revision: 1,
+                  active_theme: {
+                    ...DEFAULT_DOCUMENT_BRAND_THEME,
+                    logoAssetId: assetId,
+                    headerBand: 'primary',
+                    headerText: where.legal_entity_id,
+                    footerText: where.legal_entity_id,
+                  },
+                  active_logo_asset_id: assetId,
+                };
+              },
+            ),
           },
           documentBrandAsset: {
-            findFirst: jest.fn(async ({ where }: { where: { legal_entity_id: string } }) =>
-              where.legal_entity_id === 'le-a'
-                ? {
-                    id: assetIdA,
-                    bucket: 'brand-bucket',
-                    object_key: 'logos/a.png',
-                    object_generation: '1',
-                    sha256: shaA,
-                    detected_mime_type: 'image/png',
-                    pixel_width: 100,
-                    pixel_height: 40,
-                  }
-                : {
-                    id: assetIdB,
-                    bucket: 'brand-bucket',
-                    object_key: 'logos/b.png',
-                    object_generation: '1',
-                    sha256: shaB,
-                    detected_mime_type: 'image/png',
-                    pixel_width: 100,
-                    pixel_height: 40,
-                  },
+            findFirst: jest.fn(
+              async ({ where }: { where: { legal_entity_id: string } }) =>
+                where.legal_entity_id === 'le-a'
+                  ? {
+                      id: assetIdA,
+                      bucket: 'brand-bucket',
+                      object_key: 'logos/a.png',
+                      object_generation: '1',
+                      sha256: shaA,
+                      detected_mime_type: 'image/png',
+                      pixel_width: 100,
+                      pixel_height: 40,
+                    }
+                  : {
+                      id: assetIdB,
+                      bucket: 'brand-bucket',
+                      object_key: 'logos/b.png',
+                      object_generation: '1',
+                      sha256: shaB,
+                      detected_mime_type: 'image/png',
+                      pixel_width: 100,
+                      pixel_height: 40,
+                    },
             ),
           },
         }),
@@ -386,7 +427,9 @@ describe('CreditNotePdfService.requestGeneration', () => {
       multiPrisma as unknown as PrismaService,
       renderer as unknown as InvoicePdfRenderer,
       asFake<PdfStorage>(uploadStorage),
-      asFake<CloudTasksService>({ isEnabled: jest.fn().mockReturnValue(false) }),
+      asFake<CloudTasksService>({
+        isEnabled: jest.fn().mockReturnValue(false),
+      }),
       {
         getTenantId: jest.fn().mockResolvedValue(tenantId),
         getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'OWNER' }),
@@ -498,7 +541,9 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
       prisma as unknown as PrismaService,
       {} as InvoicePdfRenderer,
       asFake<PdfStorage>({ getPdfStream: jest.fn() }),
-      asFake<CloudTasksService>({ isEnabled: jest.fn().mockReturnValue(false) }),
+      asFake<CloudTasksService>({
+        isEnabled: jest.fn().mockReturnValue(false),
+      }),
       {
         getTenantId: jest.fn().mockResolvedValue(tenantId),
         getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
@@ -523,7 +568,9 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
 
   it('stores the error and does not throw when generation fails', async () => {
     const { service, prisma } = build('OWNER');
-    jest.spyOn(service, 'generateNow').mockRejectedValue(new Error('render boom'));
+    jest
+      .spyOn(service, 'generateNow')
+      .mockRejectedValue(new Error('render boom'));
 
     await expect(
       service.requestGenerationAfterFinalize(creditNoteId),
@@ -531,7 +578,10 @@ describe('CreditNotePdfService.requestGenerationAfterFinalize', () => {
 
     expect(prisma.client.creditNote.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ id: creditNoteId, tenant_id: tenantId }),
+        where: expect.objectContaining({
+          id: creditNoteId,
+          tenant_id: tenantId,
+        }),
         data: expect.objectContaining({ pdf_generation_error: 'render boom' }),
       }),
     );

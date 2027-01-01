@@ -23,20 +23,27 @@ export async function reverseSaleCorrections(
     where: { tenant_id: tenantId, vehicle_sale_id: sale.id },
     select: { difference: true },
   });
-  const rows = await tx.vehicleLedgerEntry.findMany({
+  const { COST_OF_SALE_CORRECTION, PURCHASE_CORRECTION } =
+    VehicleLedgerEntryType;
+  const entries = await tx.vehicleLedgerEntry.findMany({
     where: {
       tenant_id: tenantId,
       vehicle_sale_id: sale.id,
-      entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+      entry_type: { in: [COST_OF_SALE_CORRECTION, PURCHASE_CORRECTION] },
       reversal_of_id: null,
     },
-    select: { id: true, amount: true, cost_category: true },
+    select: { id: true, entry_type: true, amount: true, cost_category: true },
   });
+  // AUT-4881: the difference of a supplier bill; the rows of a cancelled bill sum up to zero.
+  const isBillRow = (row: (typeof entries)[number]) =>
+    row.entry_type === PURCHASE_CORRECTION;
+  const billRows = entries.filter(isBillRow);
+  const rows = entries.filter((row) => !isBillRow(row));
   for (const row of rows) {
     await ledger.append(
       {
         vehicleId: sale.vehicle_id,
-        entryType: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+        entryType: COST_OF_SALE_CORRECTION,
         amount: row.amount.negated(),
         vehicleSaleId: sale.id,
         reversalOfId: row.id,
@@ -50,7 +57,10 @@ export async function reverseSaleCorrections(
   const total = (values: Prisma.Decimal[]) =>
     values.reduce((sum, value) => sum.add(value), new Prisma.Decimal(0));
   return {
-    billDifference: total(bills.map((bill) => bill.difference)),
+    billDifference: total([
+      ...bills.map((bill) => bill.difference),
+      ...billRows.map((row) => row.amount),
+    ]),
     // A late cost has a category; the correction row of a bill has none.
     lateCost: total(
       rows.filter((row) => row.cost_category).map((row) => row.amount),

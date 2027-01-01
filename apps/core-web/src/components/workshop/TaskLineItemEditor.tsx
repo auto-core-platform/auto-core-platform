@@ -2,10 +2,12 @@ import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import type { CostBearer, WorkshopLineItemType } from '@/api/types'
+import type { ReduceIssuedPartLineInput } from '@/api/workshop-part-lines'
 import { OnOrderRemoveDialog } from '@/features/part-cancellations/OnOrderRemoveDialog'
 import { withoutCancelledLineItems } from '@/lib/cancelled-line-item'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { formatCurrency } from '@/lib/utils'
+import { IssuedQuantityReduceDialog } from './IssuedQuantityReduceDialog'
 import type { LaborResolveContext, LaborStandardTimeSource } from './labor-resolution'
 import { PartScanList } from './PartScanList'
 import { StagedLineRemoveDialog } from './StagedLineRemoveDialog'
@@ -15,6 +17,7 @@ import { TaskLineEntry } from './TaskLineEntry'
 import { useLineArrangement } from './use-line-arrangement'
 import { useLineMarks } from './use-line-marks'
 import { TaskLineHeader, TaskLineRow, type TaskLineUpdates } from './TaskLineRow'
+import { useIssuedQuantityReduce } from './useIssuedQuantityReduce'
 import { LineItemTableError, useLineItemFieldError } from './useLineItemFieldError'
 import { useLineItemUpdates } from './useLineItemUpdates'
 import { useOnOrderPartLineRemoval } from './useOnOrderPartLineRemoval'
@@ -105,6 +108,8 @@ export interface TaskLineItemEditorProps {
   /** The task is finished. */
   taskDone?: boolean
   onLineItemsChange: (items: TaskLineItem[], options?: { returnLocationId?: string }) => void
+  /** Lowers an issued part and returns the difference; without it every quantity is a plain edit. */
+  onReduceIssued?: (input: ReduceIssuedPartLineInput) => Promise<void>
   /** Quiet buttons below the entry line. */
   tools?: ReactNode
 }
@@ -145,28 +150,45 @@ function Subtotals({ lines }: { lines: TaskLineItem[] }) {
   )
 }
 
-/** What a row may change, and the questions asked before a staged or ordered part is removed. */
-function useLineUpdates({ lineItems, readOnly, onLineItemsChange }: Pick<TaskLineItemEditorProps, 'lineItems' | 'readOnly' | 'onLineItemsChange'>) {
+/** What a row may change, and the questions asked before a staged or ordered part is removed or an issued one is lowered. */
+function useLineUpdates({
+  workshopOrderId,
+  taskId,
+  lineItems,
+  readOnly,
+  onLineItemsChange,
+  onReduceIssued,
+}: Pick<TaskLineItemEditorProps, 'workshopOrderId' | 'taskId' | 'lineItems' | 'readOnly' | 'onLineItemsChange' | 'onReduceIssued'>) {
   const edits = useLineItemUpdates({ lineItems, readOnly, onLineItemsChange })
   const staged = useStagedLineRemove(lineItems, edits.removeLineItem, onLineItemsChange)
   const onOrder = useOnOrderPartLineRemoval(lineItems, !readOnly)
+  const issued = useIssuedQuantityReduce({
+    orderId: workshopOrderId,
+    taskId,
+    lineItems,
+    readOnly,
+    updateQuantity: edits.updateLineItemQuantity,
+    onReduceIssued,
+  })
   const updates: TaskLineUpdates = {
     onRemove: (id) => onOrder.remove(id, () => staged.handleRemoveLineItem(id)),
     onDescription: edits.updateLineItemDescription,
-    onQuantity: edits.updateLineItemQuantity,
+    onQuantity: issued.onQuantity,
+    pendingQuantity: issued.pendingQuantity,
     onUnitPrice: edits.updateLineItemUnitPrice,
     onDiscount: edits.updateLineItemDiscount,
     onVat: edits.updateLineItemVat,
     onActualHours: edits.updateLaborActualHours,
     onBearer: edits.updateLineItemBearer,
   }
-  const removeDialogs = (
+  const dialogs = (
     <>
       <StagedLineRemoveDialog line={staged.linePendingReturnRemove} onClose={staged.closeReturnRemove} onConfirm={staged.confirmReturnRemove} />
       <OnOrderRemoveDialog {...onOrder.dialog} />
+      <IssuedQuantityReduceDialog {...issued.dialog} />
     </>
   )
-  return { updates, removeDialogs }
+  return { updates, dialogs }
 }
 
 /** The lines have more than one VAT rate, so each names its own. */
@@ -195,6 +217,7 @@ export function TaskLineItemEditor({
   readOnly,
   taskDone,
   onLineItemsChange,
+  onReduceIssued,
   tools,
 }: TaskLineItemEditorProps) {
   const { t } = useTranslation('workshop')
@@ -203,7 +226,7 @@ export function TaskLineItemEditor({
     void ensureNamespaceLoaded('workshop')
   }, [])
   const [mergedId, flash] = useMergeFlash()
-  const { updates, removeDialogs } = useLineUpdates({ lineItems, readOnly, onLineItemsChange })
+  const { updates, dialogs } = useLineUpdates({ workshopOrderId, taskId, lineItems, readOnly, onLineItemsChange, onReduceIssued })
   const lines = withoutCancelledLineItems(lineItems)
   const mixedVat = hasMixedVat(lines)
   const arrangementOf = useLineArrangement(workshopOrderId, taskId, lines)
@@ -248,7 +271,7 @@ export function TaskLineItemEditor({
       </div>
       <LineItemTableError taskId={taskId} />
       <LineConflictNotice taskId={taskId} lines={lines} updates={updates} readOnly={readOnly} />
-      {removeDialogs}
+      {dialogs}
     </div>
   )
 }

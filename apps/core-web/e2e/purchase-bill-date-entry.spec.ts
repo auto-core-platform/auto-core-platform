@@ -91,7 +91,8 @@ test.describe('Purchase bill date entry (AUT-3256)', () => {
 
       await expect(dateInput).toHaveValue('31.11.2026')
       await expect(dateInput).toHaveAttribute('aria-invalid', 'true')
-      await expect(dateInput).toHaveAccessibleDescription(common.dateField.nonexistent)
+      // From 2027 on a hint on the saved date of last year stands before the reason.
+      await expect(dateInput).toHaveAccessibleDescription(new RegExp(`${common.dateField.nonexistent}$`))
       await expect(page.getByText(common.documentSave.invalid)).toBeVisible()
       // Another edit must not save the old date as the new state.
       await page.getByLabel(finance.purchaseBills.form.documentTotal).fill('120,00')

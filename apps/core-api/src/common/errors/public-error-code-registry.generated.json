@@ -5594,6 +5594,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_VEHICLE_NOT_LINKABLE": {
+      "public": true,
+      "params": []
+    },
     "PURCHASE_INVOICE_VEHICLE_PURCHASE_SETTLED": {
       "public": true,
       "params": [
@@ -8249,6 +8253,10 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_NOT_LINKED": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_PURCHASE_PRICE_BELOW_REDUCTIONS": {
       "public": true,
       "params": []
@@ -8278,6 +8286,10 @@
       "params": []
     },
     "VEHICLE_PURCHASE_REVERSAL_RESERVED": {
+      "public": true,
+      "params": []
+    },
+    "VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL": {
       "public": true,
       "params": []
     },
@@ -9460,6 +9472,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_ORDER_CLOSED_WITHOUT_INVOICE": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_ORDER_FIELD_STALE": {
       "public": true,
       "params": []
@@ -9578,6 +9594,10 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PART_ISSUE_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PART_NOT_ISSUED": {
       "public": true,
       "params": []
@@ -9590,7 +9610,15 @@
       "public": true,
       "params": []
     },
+    "WORKSHOP_PART_RETURN_ORDER_COMPLETED": {
+      "public": true,
+      "params": []
+    },
     "WORKSHOP_PART_RETURN_QUANTITY_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_PART_UNDO_ORDER_COMPLETED": {
       "public": true,
       "params": []
     },
@@ -9767,6 +9795,10 @@
       ]
     },
     "WORKSHOP_SORT_STALE": {
+      "public": true,
+      "params": []
+    },
+    "WORKSHOP_STOCK_PREP_COMPLETED": {
       "public": true,
       "params": []
     },

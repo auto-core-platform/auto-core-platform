@@ -504,20 +504,32 @@ describe('Vehicle stock opening import (e2e, AUT-4384)', () => {
     const day = daysAgo(0);
     await closeFinancePeriod(suite.basePrisma, suite.tenantId, day);
 
-    const readiness = await request(suite.app.getHttpServer())
-      .get('/api/finance/accounting-export-readiness')
-      .set('Authorization', bearer())
-      .query({
-        legalEntityId: suite.legalEntityId,
-        dateFrom: received,
-        dateTo: day,
-        limit: 100,
-      })
-      .expect(200);
+    // An export stays within one fiscal year, and early in the year the cars were received in the last one.
+    const startOfYear = `${day.slice(0, 4)}-01-01`;
+    const ranges =
+      received < startOfYear
+        ? [
+            [received, `${received.slice(0, 4)}-12-31`],
+            [startOfYear, day],
+          ]
+        : [[received, day]];
+    const rows: { id: string; kind: string }[] = [];
+    for (const [dateFrom, dateTo] of ranges) {
+      const readiness = await request(suite.app.getHttpServer())
+        .get('/api/finance/accounting-export-readiness')
+        .set('Authorization', bearer())
+        .query({
+          legalEntityId: suite.legalEntityId,
+          dateFrom,
+          dateTo,
+          limit: 100,
+        })
+        .expect(200);
+      rows.push(...readiness.body.data);
+    }
 
     // AUT-4528: the three sale invoices, their cost of sale, and the cost rows booked or cancelled
     // in ACP above. Nothing for the opening purchases and costs: the opening balance holds them.
-    const rows = readiness.body.data as { id: string; kind: string }[];
     expect(rows.map((row) => row.kind).sort()).toEqual([
       'INVOICE',
       'INVOICE',

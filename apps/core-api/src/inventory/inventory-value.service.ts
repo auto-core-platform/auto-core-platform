@@ -5,12 +5,11 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { viennaDayStart } from '../cash-register/austria/register-periods.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { chunkArray } from '../common/utils/promise.util.js';
-import { loadMemberSiteIds } from '../finance/receivables/member-site-ids.js';
 import { viennaToday } from '../finance/receivables/receivables-bucket.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { addCalendarDays } from '../sales/helpers/invoice-number.helpers.js';
 import type {
   InventoryValueQueryDto,
@@ -88,6 +87,10 @@ interface Scope {
   entitySiteIds: string[];
   /** Sites of the legal entity the member may select. */
   sites: { id: string; name: string }[];
+  /** The member works at every active site of the legal entity. */
+  coversEntity: boolean;
+  /** Without a chosen site: all sites, closed ones too, or only the member's. */
+  stockSiteIds: string[];
 }
 
 /** Stock value at a Stichtag (AUT-3146). Read only. */
@@ -107,7 +110,7 @@ export class InventoryValueService {
     const date = stichtag(query.date, today);
     const scope = await this.resolveScope(query);
     const siteId = query.siteId ?? null;
-    const stockSiteIds = siteId ? [siteId] : scope.entitySiteIds;
+    const stockSiteIds = siteId ? [siteId] : scope.stockSiteIds;
     const cutoff = viennaDayStart(addCalendarDays(date, 1));
 
     const stock = await this.stockAt(scope.tenantId, stockSiteIds, cutoff);
@@ -115,7 +118,11 @@ export class InventoryValueService {
       date === today
         ? await this.currentPools(scope)
         : await this.poolsAt(scope, cutoff);
-    const lines = buildValueLines(pools, stock, siteId !== null);
+    const lines = buildValueLines(
+      pools,
+      stock,
+      siteId !== null || !scope.coversEntity,
+    );
     const items = await this.itemsById(
       scope.tenantId,
       lines.map((line) => line.itemId),
@@ -157,11 +164,7 @@ export class InventoryValueService {
   /** Legal entities the member works in; an unknown or foreign entity or site answers 404. */
   private async resolveScope(query: InventoryValueQueryDto): Promise<Scope> {
     const tenantId = await this.tenantContext.getTenantId();
-    const memberSiteIds = await loadMemberSiteIds(
-      this.prisma,
-      this.tenantContext,
-      tenantId,
-    );
+    const memberSiteIds = await this.siteContext.listAuthorizedSiteIds();
     const memberSites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId, id: { in: memberSiteIds } },
       select: {
@@ -175,7 +178,7 @@ export class InventoryValueService {
     const entities = new Map(
       memberSites.map((s) => [s.legal_entity_id, s.legal_entity.name]),
     );
-    const activeSiteId = await this.siteContext.findSiteId();
+    const activeSiteId = await this.siteContext.resolveSiteId();
     const legalEntityId =
       query.legalEntityId ??
       memberSites.find((s) => s.id === activeSiteId)?.legal_entity_id ??
@@ -191,16 +194,23 @@ export class InventoryValueService {
     }
     const entitySites = await this.prisma.site.findMany({
       where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
-      select: { id: true },
+      select: { id: true, is_active: true },
     });
+    const entitySiteIds = entitySites.map((s) => s.id);
+    const memberIds = sites.map((s) => s.id);
+    const coversEntity = entitySites.every(
+      (s) => !s.is_active || memberIds.includes(s.id),
+    );
     return {
       tenantId,
       legalEntityId,
       legalEntities: [...entities]
         .map(([id, name]) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name, 'de')),
-      entitySiteIds: entitySites.map((s) => s.id),
+      entitySiteIds,
       sites,
+      coversEntity,
+      stockSiteIds: coversEntity ? entitySiteIds : memberIds,
     };
   }
 

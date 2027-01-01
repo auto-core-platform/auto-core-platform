@@ -16,6 +16,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 describe('HrAttendanceService', () => {
   let service: HrAttendanceService;
@@ -115,6 +117,7 @@ describe('HrAttendanceService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HrAttendanceService,
+        { provide: HrSiteScopeService, useValue: allSitesScope() },
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
         { provide: TenantContextService, useValue: tenantContext },
@@ -1813,9 +1816,9 @@ describe('HrAttendanceService', () => {
 
       await service.punchMe(AttendanceEventType.CLOCK_IN);
 
-      expect(prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type).toBe(
-        'VACATION',
-      );
+      expect(
+        prisma.leaveRequest.findMany.mock.calls[0][0].where.leave_type,
+      ).toBe('VACATION');
     });
 
     it('WHEN the day summary looks up absences THEN every type counts', async () => {

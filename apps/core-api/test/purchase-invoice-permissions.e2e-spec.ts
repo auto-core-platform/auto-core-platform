@@ -164,7 +164,7 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
   });
 
   type Method = 'get' | 'post' | 'patch' | 'delete';
-  /** Every route under /purchase-invoices plus the unbilled receipts. */
+  /** Every route under /purchase-invoices plus what a bill line of a supplier can be linked to. */
   const endpoints: Array<[string, Method, () => string, boolean]> = [
     ['offset list', 'get', () => `${BILLS}?status=DRAFT&page=1`, false],
     ['capped count', 'get', () => `${BILLS}/capped-count`, false],
@@ -229,6 +229,12 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       () => `/api/vendors/${vendorId}/unbilled-receipts`,
       false,
     ],
+    [
+      'linkable vehicle purchases',
+      'get',
+      () => `/api/vendors/${vendorId}/vehicle-purchases`,
+      false,
+    ],
   ];
 
   describe('role TECH', () => {
@@ -282,6 +288,11 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       await call(
         'get',
         `/api/vendors/${vendorId}/unbilled-receipts`,
+        auth,
+      ).expect(200);
+      await call(
+        'get',
+        `/api/vendors/${vendorId}/vehicle-purchases`,
         auth,
       ).expect(200);
     });
@@ -484,12 +495,15 @@ describe('Purchase invoice permissions (AUT-1520, AUT-1521 e2e)', () => {
       await call('get', `${BILLS}/${created.body.id}`, auth).expect(404);
     });
 
-    it('reads unbilled receipts', async () => {
-      await call(
-        'get',
-        `/api/vendors/${vendorId}/unbilled-receipts`,
-        bearers[role],
-      ).expect(200);
-    });
+    it.each(['unbilled-receipts', 'vehicle-purchases'])(
+      'reads %s of a supplier',
+      async (list) => {
+        await call(
+          'get',
+          `/api/vendors/${vendorId}/${list}`,
+          bearers[role],
+        ).expect(200);
+      },
+    );
   });
 });

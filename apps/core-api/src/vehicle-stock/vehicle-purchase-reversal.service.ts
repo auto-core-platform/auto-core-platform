@@ -54,6 +54,7 @@ import {
   bankPaidException,
   findBankPayment,
 } from './loan/vehicle-bank-payment.queries.js';
+import { isOnPostedBill } from './payables/vehicle-payable.queries.js';
 import type { VehiclePurchaseReversalStatusDto } from './dto/vehicle-purchase-reversal-status.dto.js';
 
 const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
@@ -70,6 +71,8 @@ const BLOCKED_MESSAGES: Record<VehiclePurchaseReversalRuleCode, string> = {
     'Workshop costs were booked on the vehicle.',
   VEHICLE_PURCHASE_REVERSAL_MOVED: 'The vehicle was moved.',
   VEHICLE_PURCHASE_REVERSAL_BANK_PAID: 'The bank was already paid.',
+  VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL:
+    'A posted supplier bill names this purchase. Cancel the bill first.',
 };
 
 type Db = Prisma.TransactionClient | PrismaService;
@@ -341,7 +344,13 @@ export class VehiclePurchaseReversalService {
       vehicle: purchase.vehicle,
       salesSinceReceipt,
     });
-    return block ?? (await this.findBankBlock(db, purchase, tenantId));
+    return (
+      block ??
+      (await this.findBankBlock(db, purchase, tenantId)) ??
+      ((await isOnPostedBill(db, tenantId, purchase.id))
+        ? VEHICLE_PURCHASE_REVERSAL_BLOCKED.supplierBill
+        : null)
+    );
   }
 
   /** AUT-4601: the bank was paid for this car, so the payment has to come back first. */
@@ -637,6 +646,8 @@ export class VehiclePurchaseReversalService {
           ],
         },
         reversal_of_id: null,
+        // AUT-4881: a supplier bill takes its own difference back when it is cancelled.
+        purchase_invoice_id: null,
       },
       select: { id: true, amount: true, entry_type: true },
     });

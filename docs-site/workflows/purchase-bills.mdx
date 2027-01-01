@@ -52,6 +52,14 @@ Rechnet ein Lieferant alle Lieferungen eines Zeitraums in einer Rechnung ab, geb
 
 **Alle übernehmen** übernimmt alle gezeigten Lieferungen auf einmal. Ein Filter nach Bestellnummer oder Lieferschein gilt auch dafür. Positionen, die schon auf der Rechnung stehen, bleiben unverändert. Nur bestellte Ware und Ware mit **Lieferdatum unbekannt** (ohne Wareneingangsbeleg gebucht) wählen Sie einzeln. Steht die Bestellung schon auf der Rechnung, gibt es dafür ein eigenes Kästchen unter der Bestellung. Eine Position, die teils mit und teils ohne Lieferdatum geliefert ist, hat kein eigenes Kästchen. Summe, Betrag laut Beleg und Differenz bleiben unter der Liste sichtbar.
 
+## Rechnung über gekaufte Autos
+
+Ein Auto, das schon als Fahrzeugankauf eingebucht ist, verknüpfen Sie in der Position der Lieferantenrechnung unter **Fahrzeugankauf**. Die Auswahl zeigt die eingebuchten, noch nicht bezahlten, exportierten oder abgerechneten Ankäufe dieses Lieferanten. Passt die Rechnungsnummer zu einem Ankauf, schlägt ACP die Verknüpfung vor: **Verknüpfen**. Hat keine Position den Kaufpreis, wählen Sie das Auto selbst in der richtigen Position. Eine Rechnung kann mehrere Autos und weitere Positionen wie Transport mit eigener Kostenart enthalten. Eine verknüpfte Position hat keine Kostenart, sie geht auf das Fahrzeugbestandskonto.
+
+ACP vergleicht den Nettobetrag der Position mit dem Kaufpreis. Bei ausgewiesener USt gilt der normale Steuersatz, bei jedem anderen Ankauf 0 %. Ein steuerfrei aus der EU gekauftes Auto braucht den Steuercode für den innergemeinschaftlichen Erwerb. ACP setzt beides beim Verknüpfen. Fehlt der Steuerfall des Ankaufs, tragen Sie ihn vor dem Buchen am Ankauf nach. Weicht die Rechnung nach oben oder unten ab, wählen Sie beim Buchen **Preis in Ordnung** oder **Reklamation**. Ein übernommener Unterschied ändert Kosten und Marge des Autos wie unter [Rechnung eines Fahrzeugankaufs abgleichen](/workflows/vehicle-stock). Kostet ein Auto netto mehr als 99.999,99 €, erfassen Sie Menge 2 zum halben Preis.
+
+Nach dem Buchen zahlen Sie die Rechnung wie jede Eingangsrechnung; der Fahrzeugankauf ist damit nicht mehr extra offen. Den Ankauf stornieren Sie erst nach der Rechnung.
+
 ## Mehr berechnet als geliefert
 
 Erfassen Sie immer Menge und Preis der Papierrechnung, auch vor dem Wareneingang. Weicht die Menge ab, steht an der Position **… Stück noch nicht geliefert**. Beim Buchen wählen Sie je Abweichung:

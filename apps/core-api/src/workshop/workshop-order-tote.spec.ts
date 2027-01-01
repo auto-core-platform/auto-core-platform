@@ -1,4 +1,3 @@
-import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { jest } from '@jest/globals';
 import {
@@ -50,6 +49,9 @@ describe('order staging tote (AUT-4436)', () => {
 
     await expect(
       claimOrderTote(db, 'tenant-1', 'order-1', 'tote-1'),
-    ).rejects.toThrow(ConflictException);
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'WORKSHOP_PART_ISSUE_CHANGED' },
+    });
   });
 });

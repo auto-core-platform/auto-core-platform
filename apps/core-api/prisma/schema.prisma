@@ -5156,6 +5156,7 @@ model VehiclePurchase {
   /// AUT-4601: open financing on the bought car; the bank is paid before the car is free.
   loan                        VehiclePurchaseLoan?
   supplier_bill               VehiclePurchaseBill?
+  purchase_invoice_lines      PurchaseInvoiceLine[]
   createdAt                   DateTime                       @default(now())
   updatedAt                   DateTime                       @updatedAt
 
@@ -5616,6 +5617,9 @@ model VehicleLedgerEntry {
   vehicle_sale        VehicleSale?           @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: SetNull)
   workshop_order_id   String?
   workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
+  /// AUT-4881: the supplier bill that books this price difference itself, so the row is not exported.
+  purchase_invoice_id String?
+  purchase_invoice    PurchaseInvoice?       @relation(fields: [tenant_id, purchase_invoice_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
   // Manually booked external cost (AUT-1706): kind, supplier and receipt of an ADJUSTMENT entry.
   cost_category       VehicleCostCategory?
@@ -5632,6 +5636,7 @@ model VehicleLedgerEntry {
   @@index([tenant_id, vehicle_id])
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id, vehicle_purchase_id])
+  @@index([tenant_id, purchase_invoice_id])
   @@map("vehicle_ledger_entries")
 }
 
@@ -7445,6 +7450,7 @@ model PurchaseInvoice {
   lines    PurchaseInvoiceLine[]
   payments PurchaseInvoicePayment[]
   inventoryRevaluations InventoryRevaluation[]
+  vehicle_ledger_entries VehicleLedgerEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -7583,6 +7589,11 @@ model PurchaseInvoiceLine {
   purchase_invoice       PurchaseInvoice    @relation(fields: [purchase_invoice_id], references: [id], onDelete: Cascade)
   purchase_order_item_id String?
   purchase_order_item    PurchaseOrderItem? @relation(fields: [purchase_order_item_id], references: [id])
+  /// AUT-4881: the received car this line bills; it books on the vehicle stock account.
+  vehicle_purchase_id    String?
+  vehicle_purchase       VehiclePurchase?   @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: Restrict)
+  /// AUT-4881: a higher price was accepted after the car was sold under the margin scheme.
+  tax_check_required     Boolean            @default(false)
 
   description String
   quantity    Decimal         @db.Decimal(10, 3)
@@ -7620,6 +7631,7 @@ model PurchaseInvoiceLine {
 
   @@index([tenant_id])
   @@index([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, vehicle_purchase_id])
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoice_lines_description_trgm_idx")
   @@index([purchase_invoice_id, tenant_id])
   @@map("purchase_invoice_lines")

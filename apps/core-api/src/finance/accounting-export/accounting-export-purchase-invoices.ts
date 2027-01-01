@@ -16,6 +16,13 @@ import {
 } from './accounting-export-delivery.js';
 import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import { billsPostedIn } from '../../purchase/purchase-posting-date.js';
+import {
+  ACTIVE_REVERSAL_SELECT,
+  findBillsWithUnlinkedVehicle,
+  splitComplainedVehicleLine,
+  VEHICLE_LINE_SELECT,
+  type VehicleLineFacts,
+} from './accounting-export-vehicle-bill-lines.js';
 import type {
   AccountingExportBlocker,
   AccountingExportBookingRow,
@@ -27,7 +34,7 @@ const EXPORTABLE_STATUSES: PurchaseInvoiceStatus[] = [
   PurchaseInvoiceStatus.PAID,
 ];
 
-type PurchaseInvoiceLineFacts = {
+type PurchaseInvoiceLineFacts = VehicleLineFacts & {
   id: string;
   quantity: Prisma.Decimal;
   unit_price: Prisma.Decimal;
@@ -55,6 +62,8 @@ export type ExportPurchaseInvoice = {
   legal_entity_id: string | null;
   vendor: { id: string; name: string; account_number: string | null };
   lines: PurchaseInvoiceLineFacts[];
+  /** Active counter-entries of the bill. */
+  reversals?: { id: string }[];
 };
 
 export type OwnedPurchaseInvoice = {
@@ -127,6 +136,7 @@ export async function loadOwnedPurchaseInvoices(
         total_amount: true,
         legal_entity_id: true,
         vendor: { select: { id: true, name: true, account_number: true } },
+        reversals: ACTIVE_REVERSAL_SELECT,
         lines: {
           select: {
             id: true,
@@ -138,6 +148,7 @@ export async function loadOwnedPurchaseInvoices(
             line_total: true,
             cost_type: true,
             is_rounding: true,
+            ...VEHICLE_LINE_SELECT,
             purchase_order_item: {
               select: {
                 purchase_order: {
@@ -291,12 +302,14 @@ function resolveDatevThirdCountryTarget(
 
 /**
  * AUT-3274: the account of the line's cost type, without one the profile's
- * default. A line of a purchase order is parts, also on bills saved before.
+ * default. A line of a purchase order is parts, also on bills saved before. A line
+ * that names a car is vehicle stock (AUT-4881).
  */
 function lineExpenseAccount(
   line: PurchaseInvoiceLineFacts,
   rules: AccountingExportAllocationRules,
 ): string {
+  if (line.vehicle_purchase) return rules.vehiclePurchaseStockAccount ?? '';
   const costType = line.purchase_order_item
     ? PurchaseCostType.PARTS
     : line.cost_type;
@@ -342,7 +355,10 @@ function resolveDatevPurchaseLineTarget(
       'reverse charge',
     );
   }
-  return resolveDatevThirdCountryTarget(rate, rules);
+  // An imported car is stock like any other; it has no input tax key either.
+  return line.vehicle_purchase
+    ? { expenseAccount: baseExpenseAccount, buKey: null, groupRate: rate }
+    : resolveDatevThirdCountryTarget(rate, rules);
 }
 
 /**
@@ -394,6 +410,26 @@ function roundingBlockers(
       invoice,
       'ROUNDING_ACCOUNT_MISSING',
       'The export profile is missing a non-VAT rounding mapping.',
+    ),
+  ];
+}
+
+/** A line that names a car needs the vehicle stock account (AUT-4881). */
+function vehicleStockBlockers(
+  invoice: ExportPurchaseInvoice,
+  rules: AccountingExportAllocationRules,
+): AccountingExportBlocker[] {
+  if (
+    rules.vehiclePurchaseStockAccount ||
+    !invoice.lines.some((line) => line.vehicle_purchase)
+  ) {
+    return [];
+  }
+  return [
+    blocker(
+      invoice,
+      'VEHICLE_STOCK_ACCOUNT_MISSING',
+      'The vehicle stock account is missing in the export profile.',
     ),
   ];
 }
@@ -466,7 +502,10 @@ export function collectBlockersForPurchaseInvoice(
       );
     }
   }
-  blockers.push(...roundingBlockers(invoice, rules));
+  blockers.push(
+    ...roundingBlockers(invoice, rules),
+    ...vehicleStockBlockers(invoice, rules),
+  );
   if (
     !ACCOUNT_NUMBER_PATTERN.test((invoice.vendor.account_number ?? '').trim())
   ) {
@@ -502,7 +541,7 @@ function purchaseBookingText(
   return text.slice(0, room).concat(marker);
 }
 
-/** One credit row per VAT rate, tax code and expense account: creditor (Konto) against the expense account; negative sums are debit rows. */
+/** One credit row per VAT rate, tax code, expense account and car: creditor (Konto) against the expense account; negative sums are debit rows. */
 export function buildPurchaseInvoiceRows(
   invoice: ExportPurchaseInvoice,
   documentDate: string,
@@ -524,7 +563,7 @@ export function buildPurchaseInvoiceRows(
   for (const line of invoice.lines) {
     const rate = line.tax_rate.toFixed(2);
     const target = resolvePurchaseLineTarget(line, rules);
-    const key = `${rate}|${line.tax_code}|${target.groupRate}|${target.expenseAccount}|${target.buKey ?? ''}`;
+    const key = `${rate}|${line.tax_code}|${target.groupRate}|${target.expenseAccount}|${target.buKey ?? ''}|${line.vehicle_purchase?.id ?? ''}`;
     const bucket = buckets.get(key) ?? {
       rate,
       taxCode: line.tax_code,
@@ -578,7 +617,10 @@ export function buildPurchaseInvoiceCandidate(
   owned: OwnedPurchaseInvoice,
   rules: AccountingExportAllocationRules,
 ): AccountingExportCandidate {
-  const { invoice } = owned;
+  const invoice = {
+    ...owned.invoice,
+    lines: owned.invoice.lines.flatMap(splitComplainedVehicleLine),
+  };
   const blockers = collectBlockersForPurchaseInvoice(invoice, rules);
   if (owned.legalEntityId === null) {
     blockers.unshift(
@@ -612,6 +654,7 @@ export function buildPurchaseInvoiceCandidate(
         // Only when set, so bills without one keep the hash they were exported with.
         ...(line.cost_type ? { costType: line.cost_type } : {}),
         ...(line.is_rounding ? { rounding: true } : {}),
+        ...(line.vehicle_purchase ? { vehicle: line.vehicle_purchase.id } : {}),
         gross: line.line_total.toFixed(2),
       })),
     }),
@@ -667,7 +710,36 @@ export async function loadPurchaseInvoiceCandidates(
     dateFrom,
     dateTo,
   );
-  return owned.map((entry) => buildPurchaseInvoiceCandidate(entry, rules));
+  const unlinked = await findBillsWithUnlinkedVehicle(
+    prisma,
+    tenantId,
+    owned.map((entry) => entry.invoice),
+  );
+  return owned.map((entry) => {
+    const candidate = buildPurchaseInvoiceCandidate(entry, rules);
+    return unlinked.has(entry.invoice.id)
+      ? withUnlinkedVehicle(candidate, entry.invoice)
+      : candidate;
+  });
+}
+
+/** AUT-4881: never booked silently as an expense; the bill has to name the car. */
+function withUnlinkedVehicle(
+  candidate: AccountingExportCandidate,
+  invoice: ExportPurchaseInvoice,
+): AccountingExportCandidate {
+  return {
+    ...candidate,
+    rows: [],
+    blockers: [
+      ...candidate.blockers,
+      blocker(
+        invoice,
+        'VEHICLE_PURCHASE_NOT_LINKED',
+        'The bill belongs to a received vehicle purchase, but no line names the vehicle. Cancel the bill, copy it as a draft and link the line.',
+      ),
+    ],
+  };
 }
 
 /** AUT-4672: cancelled bills that are already in a file; the caller books them back. */

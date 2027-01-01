@@ -46,7 +46,7 @@ const baseItem = {
 } as TaskLineItem
 
 const noError = { fieldError: () => undefined, refusedValue: () => undefined, dismiss: () => {} } as never
-const updates = { onRemove() {}, onQuantity() {}, onUnitPrice() {}, onDiscount() {}, onVat() {}, onBearer() {}, onActualHours() {}, onDescription() {} }
+const updates = { onRemove() {}, onQuantity() {}, pendingQuantity: () => undefined, onUnitPrice() {}, onDiscount() {}, onVat() {}, onBearer() {}, onActualHours() {}, onDescription() {} }
 const arrangement = { canCopy: false, canMoveUp: false, canMoveDown: false, copy() {}, move() {} }
 const marks = { canToggleFree: false, toggleFree() {}, confirmFitment() {}, pending: false }
 

@@ -228,7 +228,6 @@ export function toMcpTaxRates(groups: McpRevenueGroupRecord[]): McpTaxRate[] {
  */
 export function toMcpNumberRanges(input: {
   calendarYear: number;
-  estimateYear: number;
   invoice: McpSequenceRecord | null;
   creditNote: McpSequenceRecord | null;
   /** Credit note prefix of the legal entity (AUT-2948); the default when it has no settings yet. */
@@ -278,7 +277,7 @@ export function toMcpNumberRanges(input: {
     yearly(
       'workshop_estimate',
       'KV-',
-      input.estimateYear,
+      input.calendarYear,
       input.workshopEstimate,
     ),
     counter(

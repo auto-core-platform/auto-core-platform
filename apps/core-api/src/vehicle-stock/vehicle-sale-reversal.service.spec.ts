@@ -187,8 +187,18 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
       { difference: dec('230.00') },
     ]);
     tx.vehicleLedgerEntry.findMany.mockResolvedValue([
-      { id: 'bill-row', amount: dec('191.67'), cost_category: null },
-      { id: 'late-row', amount: dec('250.00'), cost_category: 'PAINT' },
+      {
+        id: 'bill-row',
+        entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+        amount: dec('191.67'),
+        cost_category: null,
+      },
+      {
+        id: 'late-row',
+        entry_type: VehicleLedgerEntryType.COST_OF_SALE_CORRECTION,
+        amount: dec('250.00'),
+        cost_category: 'PAINT',
+      },
     ]);
 
     await service.reverse('sale-1');
@@ -202,6 +212,32 @@ describe('VehicleSaleReversalService (AUT-2946)', () => {
         tx,
       );
     }
+  });
+
+  it('AUT-4881: adds the difference of a supplier bill to the purchase price and does not book it back', async () => {
+    const { service, tx, ledger } = setup(buildSale());
+    tx.vehicleLedgerEntry.findMany.mockResolvedValue([
+      {
+        id: 'supplier-bill-row',
+        entry_type: VehicleLedgerEntryType.PURCHASE_CORRECTION,
+        amount: dec('230.00'),
+        cost_category: null,
+      },
+    ]);
+
+    await service.reverse('sale-1');
+
+    expect(ledger.append).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryType: VehicleLedgerEntryType.PURCHASE,
+        amount: dec('12230'),
+      }),
+      tx,
+    );
+    expect(ledger.append).not.toHaveBeenCalledWith(
+      expect.objectContaining({ reversalOfId: 'supplier-bill-row' }),
+      tx,
+    );
   });
 
   it('reads the purchase price of a sale invoiced before the snapshot from its ledger cycle', async () => {

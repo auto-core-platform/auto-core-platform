@@ -160,7 +160,7 @@ describe('Site detail permissions (AUT-3396 e2e)', () => {
   });
 
   it('keeps sites of another tenant closed', async () => {
-    await getSite(foreignSiteId, bearers.OWNER).expect(404);
+    await getSite(foreignSiteId, bearers.OWNER).expect(403);
     await getSite(siteId, outsider).expect(403);
   });
 });

@@ -85,6 +85,10 @@ import {
   type AttendanceDayWindow,
 } from './hr-attendance-summary.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import {
+  HrSiteScopeService,
+  type EmployeeIdFilter,
+} from './hr-site-scope.service.js';
 import { toScheduleDateOnly } from './hr-work-schedule.mapper.js';
 import { averageExpectedMinutesPerWorkday } from './hr-work-schedule.time.js';
 
@@ -137,6 +141,7 @@ export class HrAttendanceService {
     private readonly tenantContext: TenantContextService,
     private readonly realtime: DashboardRealtimeService,
     private readonly audit: AuditService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   private async getClockForEmployee(
@@ -436,6 +441,7 @@ export class HrAttendanceService {
         `Employee ${employeeId} not found in this tenant`,
       );
     }
+    await this.siteScope.assertEmployee(employeeId);
 
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -449,10 +455,11 @@ export class HrAttendanceService {
   async getAttendanceReportContext(): Promise<AttendanceReportContextDto> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
+    const visible = await this.siteScope.employeeFilter();
     const [timezone, employees] = await Promise.all([
       loadAttendanceTimezone(this.prisma, tenantId),
       this.prisma.employee.findMany({
-        where: { tenant_id: tenantId },
+        where: { tenant_id: tenantId, id: visible },
         orderBy: { name: 'asc' },
         select: { id: true, name: true, is_active: true },
       }),
@@ -480,6 +487,9 @@ export class HrAttendanceService {
     if (!employee) {
       throw employeeNotFound(query.employeeId);
     }
+    await this.siteScope.assertEmployee(query.employeeId, () =>
+      employeeNotFound(query.employeeId),
+    );
     const timezone = await loadAttendanceTimezone(
       this.prisma,
       tenantId,
@@ -529,11 +539,11 @@ export class HrAttendanceService {
   ): Promise<AttendanceEventResponseDto[]> {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
-    return this.loadAttendance(tenantId, {
-      from: query.from,
-      to: query.to,
-      employeeId: me.id,
-    });
+    return this.loadAttendance(
+      tenantId,
+      { from: query.from, to: query.to, employeeId: me.id },
+      me.id,
+    );
   }
 
   /** AUT-3021: own day totals, same rule as the team view. */
@@ -542,11 +552,11 @@ export class HrAttendanceService {
   ): Promise<AttendanceDayTotalsDto[]> {
     const me = await this.identity.resolveMe();
     const tenantId = await this.tenantContext.getTenantId();
-    return this.loadAttendanceDayTotals(tenantId, {
-      from: query.from,
-      to: query.to,
-      employeeId: me.id,
-    });
+    return this.loadAttendanceDayTotals(
+      tenantId,
+      { from: query.from, to: query.to, employeeId: me.id },
+      me.id,
+    );
   }
 
   /**
@@ -558,12 +568,17 @@ export class HrAttendanceService {
   ): Promise<AttendanceDayTotalsDto[]> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    return this.loadAttendanceDayTotals(tenantId, query);
+    return this.loadAttendanceDayTotals(
+      tenantId,
+      query,
+      await this.siteScope.employeeFilter(query.employeeId),
+    );
   }
 
   private async loadAttendanceDayTotals(
     tenantId: string,
     query: QueryHrAttendanceDto,
+    employees: EmployeeIdFilter,
   ): Promise<AttendanceDayTotalsDto[]> {
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -609,7 +624,7 @@ export class HrAttendanceService {
     const margin = 3 * 24 * 3_600_000;
     const base = {
       tenant_id: tenantId,
-      ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+      employee_id: employees,
       ...EFFECTIVE_ATTENDANCE_WHERE,
     };
     const select = { employee_id: true, type: true, occurred_at: true };
@@ -665,7 +680,11 @@ export class HrAttendanceService {
   ): Promise<AttendanceEventResponseDto[]> {
     this.identity.assertAttendanceReportReader();
     const tenantId = await this.tenantContext.getTenantId();
-    const events = await this.loadAttendance(tenantId, query);
+    const events = await this.loadAttendance(
+      tenantId,
+      query,
+      await this.siteScope.employeeFilter(query.employeeId),
+    );
     if (this.identity.isOwnerAdmin()) return events;
     // The month report needs times only: entry notes, void reasons and the change history stay with OWNER/ADMIN (AUT-3018).
     return events.map((event) => ({
@@ -679,6 +698,7 @@ export class HrAttendanceService {
   private async loadAttendance(
     tenantId: string,
     query: QueryHrAttendanceDto,
+    employees: EmployeeIdFilter,
   ): Promise<AttendanceEventResponseDto[]> {
     const timezone = await loadAttendanceTimezone(
       this.prisma,
@@ -715,7 +735,7 @@ export class HrAttendanceService {
     const events = await this.prisma.attendanceEvent.findMany({
       where: {
         tenant_id: tenantId,
-        ...(query.employeeId ? { employee_id: query.employeeId } : {}),
+        employee_id: employees,
         occurred_at: {
           gte: rangeStart,
           lte: rangeEnd,
@@ -874,6 +894,7 @@ export class HrAttendanceService {
         `Employee ${dto.employeeId} not found in this tenant`,
       );
     }
+    await this.siteScope.assertEmployee(dto.employeeId);
 
     if (!employee.is_active && dto.type === AttendanceEventType.CLOCK_IN) {
       throw new NotFoundException(

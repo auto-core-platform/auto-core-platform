@@ -127,6 +127,10 @@ describe('invoice-issue.helpers', () => {
       jest.clearAllMocks();
     });
 
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('throws NotFoundException when invoice does not exist', async () => {
       mockTx.invoice.findFirst.mockResolvedValue(null);
 
@@ -167,6 +171,7 @@ describe('invoice-issue.helpers', () => {
     });
 
     it('reloads invoice header and items after lockInvoiceRow before preparing snapshot', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-06T10:00:00.000Z') });
       const initialDraft = {
         id: 'inv-1',
         tenant_id: 'tenant-1',

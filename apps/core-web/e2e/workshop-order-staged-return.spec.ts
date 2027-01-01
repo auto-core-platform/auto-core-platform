@@ -6,7 +6,7 @@ import { openLineDetails, openTaskMenu } from './utils/workshop-order-page'
 /**
  * AUT-3125: Staged and consumed workshop parts return to stock.
  * Covers partial/full return ("Zurück ins Lager"), 1-step line removal with returnLocationId,
- * consumed-part rejection ("Entnahme zuerst zurücknehmen") instead of fake version conflict,
+ * consumed-part rejection ("Es sind Teile entnommen") instead of fake version conflict,
  * and task deletion rejection with specific error codes.
  */
 
@@ -16,6 +16,7 @@ const LINE_ID = 'l-1'
 const BIN_ID = '11111111-1111-4111-8111-111111111111'
 
 const RETURN_STAGED_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/line-items/${LINE_ID}/return-staged$`)
+const REDUCE_ISSUED_POST = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/line-items/${LINE_ID}/reduce-issued$`)
 const LINE_ITEMS_PATCH = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}/line-items$`)
 const TASK_DELETE = new RegExp(`/api/workshop/orders/${ORDER_ID}/tasks/${TASK_ID}$`)
 
@@ -26,7 +27,10 @@ function buildLocations() {
   ]
 }
 
-function buildOrder(state: 'STAGED' | 'CONSUMED' | 'REMOVED', qty = 2) {
+type OrderStatus = 'IN_PROGRESS' | 'COMPLETED'
+
+function buildOrder(state: 'STAGED' | 'CONSUMED' | 'REMOVED', qty = 2, status: OrderStatus = 'IN_PROGRESS') {
+  const done = status === 'COMPLETED'
   const lineItems =
     state === 'REMOVED'
       ? []
@@ -50,13 +54,13 @@ function buildOrder(state: 'STAGED' | 'CONSUMED' | 'REMOVED', qty = 2) {
         ]
 
   return {
-    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0070', status: 'IN_PROGRESS' }),
+    ...createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0070', status }),
     tasks: [
       {
         id: TASK_ID,
         title: 'Bremsen vorne',
-        done: false,
-        status: 'IN_PROGRESS' as const,
+        done,
+        status: done ? ('DONE' as const) : ('IN_PROGRESS' as const),
         lineItemsVersion: 1,
         lineItems,
         mechanicNotes: '',
@@ -65,17 +69,45 @@ function buildOrder(state: 'STAGED' | 'CONSUMED' | 'REMOVED', qty = 2) {
   }
 }
 
-async function setupRoutes(page: Page, initialState: 'STAGED' | 'CONSUMED') {
+async function setupRoutes(
+  page: Page,
+  initialState: 'STAGED' | 'CONSUMED',
+  { qty: initialQty = 2, status = 'IN_PROGRESS' }: { qty?: number; status?: OrderStatus } = {},
+) {
   let state: 'STAGED' | 'CONSUMED' | 'REMOVED' = initialState
-  let qty = 2
+  let qty = initialQty
   const calls = {
     returnStaged: [] as unknown[],
+    reduceIssued: [] as unknown[],
     lineItemsPatch: [] as unknown[],
   }
   const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) })
 
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}`), (route) =>
-    route.fulfill(json(buildOrder(state, qty))),
+    route.fulfill(json(buildOrder(state, qty, status))),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/cancel-preview`), (route) =>
+    route.fulfill(
+      json({
+        stagedParts: [],
+        issuedParts: [
+          {
+            reservationId: 'res-1',
+            lineItemId: LINE_ID,
+            itemNo: 'BP-1014-ZF',
+            description: 'Bremsbelag vorne',
+            quantity: qty,
+            unit: 'pcs',
+            originLocation: null,
+            defaultLocation: null,
+            resolvedLocation: { id: BIN_ID, code: 'A-01', name: 'Regal A, Fach 01' },
+            resolutionSource: 'origin',
+            issueSource: 'LEDGER',
+          },
+        ],
+        customerNotice: null,
+      }),
+    ),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/estimates`), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/communications`), (route) => route.fulfill(json({ data: [] })))
@@ -90,6 +122,13 @@ async function setupRoutes(page: Page, initialState: 'STAGED' | 'CONSUMED') {
     await route.fulfill(json({ id: LINE_ID, returned, remainingStaged: qty }))
   })
 
+  await page.route(REDUCE_ISSUED_POST, async (route) => {
+    const body = route.request().postDataJSON() as { quantity: number; issuedQuantity: number }
+    calls.reduceIssued.push(body)
+    qty = body.quantity
+    await route.fulfill(json({ id: LINE_ID, quantity: qty, returned: body.issuedQuantity - qty }))
+  })
+
   await page.route(LINE_ITEMS_PATCH, async (route) => {
     const body = route.request().postDataJSON() as { returnLocationId?: string; items: unknown[] }
     calls.lineItemsPatch.push(body)
@@ -99,7 +138,7 @@ async function setupRoutes(page: Page, initialState: 'STAGED' | 'CONSUMED') {
           {
             statusCode: 409,
             code: 'WORKSHOP_LINE_CONSUMED_PARTS_MUST_BE_UNDONE',
-            message: 'Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.',
+            message: 'Parts were issued.',
           },
           409,
         ),
@@ -225,7 +264,7 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
     await removeLine(page)
 
     await expect(
-      page.getByText('Entnahme zuerst zurücknehmen, bevor die Menge gesenkt oder die Position entfernt wird.').first(),
+      page.getByText(/Es sind Teile entnommen\. Menge an der Position senken und zurückbuchen\./).first(),
     ).toBeVisible()
     await expect(page.getByText(/von einer anderen Person geändert/)).toHaveCount(0)
 
@@ -251,6 +290,36 @@ test.describe('Workshop order: 1-step remove and consumed rejections (AUT-3125)'
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
+  })
+})
+
+test.describe('Workshop order: lower quantity of an issued part (AUT-4827)', () => {
+  test.use({ viewport: { width: 375, height: 812 } })
+
+  test('WHEN 6 issued parts become 4 on a finished order THEN one question returns 2 and the line shows 4', async ({
+    page,
+  }, testInfo) => {
+    const calls = await setupRoutes(page, 'CONSUMED', { qty: 6, status: 'COMPLETED' })
+    await openExpandedTask(page)
+
+    const quantity = page.getByLabel('Menge für Position Bremsbelag vorne')
+    await quantity.fill('4')
+    await quantity.press('Enter')
+
+    const dialog = page.getByRole('dialog', { name: '2 Stk. zurück ins Lager?' })
+    await expect(dialog).toContainText('Menge 6 Stk. → 4 Stk.')
+    await expect(dialog.getByRole('combobox', { name: 'Lagerplatz' })).toContainText('A-01')
+    await testInfo.attach('issued-part-reduce-question-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: 'Zurückbuchen' }).click()
+
+    await expect(page.getByText('2 Stk. zurück im Lager.')).toBeVisible()
+    await expect(dialog).toHaveCount(0)
+    await expect(quantity).toHaveValue('4')
+    await expect(page.locator(`[data-line-item-id="${LINE_ID}"]`)).toBeFocused()
+    await expect
+      .poll(() => calls.reduceIssued)
+      .toEqual([{ quantity: 4, issuedQuantity: 6, returnLocationId: BIN_ID }])
+    expect(calls.lineItemsPatch).toEqual([])
   })
 })
 

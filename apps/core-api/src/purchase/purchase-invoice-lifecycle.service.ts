@@ -10,7 +10,11 @@ import {
   applyBilledCosts,
   markCostsEstimatedAgain,
 } from './direct-receipt/direct-receipt.bill-cost.js';
-import { Prisma, PurchaseInvoiceStatus } from '@prisma/client';
+import {
+  Prisma,
+  PurchaseInvoiceStatus,
+  type PurchaseInvoiceLine,
+} from '@prisma/client';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   assertPurchaseInvoiceTotalPositive,
@@ -44,6 +48,7 @@ import {
   assertBillPeriodOpen,
   lockBillLockDate,
 } from './purchase-invoice-period.js';
+import { VehicleBillLineService } from '../vehicle-stock/bills/vehicle-bill-line.service.js';
 import { assertNotSettledVehiclePurchase } from '../vehicle-stock/payables/vehicle-payable-bill-guard.js';
 import {
   assertBillInScope,
@@ -199,9 +204,22 @@ async function storeDifferenceChoices(
   );
 }
 
+/** AUT-4881: the counter-entry splits a car line between stock and complaint like the bill did. */
+function reversedVehicleLine(line: PurchaseInvoiceLine) {
+  return line.vehicle_purchase_id
+    ? {
+        vehicle_purchase_id: line.vehicle_purchase_id,
+        price_choice: line.price_choice,
+      }
+    : {};
+}
+
 @Injectable()
 export class PurchaseInvoiceLifecycleService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly vehicleLines: VehicleBillLineService,
+  ) {}
 
   async post(
     tenantId: string,
@@ -249,13 +267,19 @@ export class PurchaseInvoiceLifecycleService {
               reason: null,
             };
 
+      const vehiclePurchaseIds = await this.vehicleLines.lock(tx, tenantId, id);
       const postingDate = resolvePostingDate(
         invoice.invoice_date,
         invoice.posting_date,
         await lockBillLockDate(tx, tenantId, id),
       );
       // After the finance settings lock, which the accounting export takes too.
-      await assertNotSettledVehiclePurchase(tx, tenantId, invoice);
+      await assertNotSettledVehiclePurchase(
+        tx,
+        tenantId,
+        invoice,
+        vehiclePurchaseIds,
+      );
 
       // 2. Count lines atomically
       const lineCount = await tx.purchaseInvoiceLine.count({
@@ -273,6 +297,7 @@ export class PurchaseInvoiceLifecycleService {
         invoice.legal_entity_id,
       );
       await storeDifferenceChoices(tx, tenantId, id, choices);
+      await this.vehicleLines.book(tx, tenantId, invoice, postingDate, choices);
       if (rounding) {
         await addRoundingLine(tx, tenantId, id, invoice.total_amount, rounding);
       }
@@ -338,11 +363,14 @@ export class PurchaseInvoiceLifecycleService {
       const bill = await tx.purchaseInvoice.findFirstOrThrow({
         where: { id, tenant_id: tenantId },
         select: {
+          id: true,
+          vendor_invoice_number: true,
           invoice_date: true,
           posting_date: true,
           reverses_invoice_id: true,
         },
       });
+      const postingDate = bill.posting_date ?? bill.invoice_date;
       if (bill.reverses_invoice_id) {
         fail(
           PURCHASE_INVOICE_CANCEL_ERROR_CODES.NOT_CANCELLABLE,
@@ -363,12 +391,8 @@ export class PurchaseInvoiceLifecycleService {
           'The bill has a counter-entry and cannot be cancelled.',
         );
       }
-      await assertBillPeriodOpen(
-        tx,
-        tenantId,
-        id,
-        bill.posting_date ?? bill.invoice_date,
-      );
+      await this.vehicleLines.lock(tx, tenantId, id, { takeBack: true });
+      await assertBillPeriodOpen(tx, tenantId, id, postingDate);
 
       const activePayments = await tx.purchaseInvoicePayment.count({
         where: {
@@ -390,6 +414,7 @@ export class PurchaseInvoiceLifecycleService {
       await releaseOrderQuantities(tx, tenantId, lines);
       await markCostsEstimatedAgain(tx, tenantId, id);
       await reverseBillRevaluation(tx, tenantId, id);
+      await this.vehicleLines.takeBack(tx, tenantId, bill, postingDate);
 
       const result = await tx.purchaseInvoice.updateMany({
         where: {
@@ -549,6 +574,7 @@ export class PurchaseInvoiceLifecycleService {
         );
       }
 
+      await this.vehicleLines.lock(tx, tenantId, id, { takeBack: true });
       // Check that the target booking date is in an open fiscal period for the bill's legal entity/entities.
       await assertBillPeriodOpen(tx, tenantId, id, invoiceDate);
 
@@ -585,6 +611,7 @@ export class PurchaseInvoiceLifecycleService {
               tax_code: line.tax_code,
               export_tax_rate: line.export_tax_rate,
               cost_type: line.cost_type,
+              ...reversedVehicleLine(line),
               is_rounding: line.is_rounding,
               line_total: new Prisma.Decimal(line.line_total).neg(),
             })),
@@ -596,6 +623,7 @@ export class PurchaseInvoiceLifecycleService {
       await releaseOrderQuantities(tx, tenantId, original.lines);
       await markCostsEstimatedAgain(tx, tenantId, original.id);
       await reverseBillRevaluation(tx, tenantId, original.id);
+      await this.vehicleLines.takeBack(tx, tenantId, original, invoiceDate);
 
       return created;
     });

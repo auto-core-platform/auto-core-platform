@@ -36,6 +36,17 @@ export class CreatePurchaseInvoiceLineDto {
   @IsOptional()
   purchaseOrderItemId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    type: String,
+    nullable: true,
+    description:
+      'AUT-4881: the received car purchase of the same supplier this line bills. The line then has no cost type.',
+  })
+  @IsUUID()
+  @IsOptional()
+  vehiclePurchaseId?: string | null;
+
   @ApiProperty()
   // Blank after trim is rejected in the service with a dedicated error code.
   @TrimText()
@@ -200,9 +211,19 @@ export class UpdatePurchaseInvoiceDto extends CreatePurchaseInvoiceDto {
 }
 
 export class PurchaseInvoiceDifferenceChoiceDto {
-  @ApiProperty({ format: 'uuid' })
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
   @IsUUID()
-  purchaseOrderItemId!: string;
+  purchaseOrderItemId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'AUT-4881: instead of the order line, for a car billed above its purchase price.',
+  })
+  @IsOptional()
+  @IsUUID()
+  vehiclePurchaseId?: string;
 
   @ApiPropertyOptional({
     enum: PurchaseShortageChoice,

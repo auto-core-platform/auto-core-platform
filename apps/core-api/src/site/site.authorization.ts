@@ -102,11 +102,6 @@ export async function assertSiteReadAccess(
   tenantId: string,
   siteId: string,
 ): Promise<void> {
-  const user = tenantContext.getAuthenticatedUser() as
-    TenantAdminUser | undefined;
-  if (user && (user.role === 'OWNER' || user.role === 'ADMIN')) {
-    return;
-  }
   const currentUser = await requireActiveCurrentUser(
     prisma,
     tenantContext,

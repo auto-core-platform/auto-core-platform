@@ -5409,7 +5409,11 @@
       "confirmRemove": "Return & remove",
       "returning": "Returning …",
       "locationRequired": "Select a storage bin first.",
-      "quantityInvalid": "Enter a quantity between 0.001 and {{max}}."
+      "quantityInvalid": "Enter a quantity between 0.001 and {{max}}.",
+      "reduceTitle": "Return {{quantity}} to stock?",
+      "reduceDescription": "{{part}}: quantity {{from}} → {{to}}",
+      "reduceDone": "{{quantity}} returned to stock.",
+      "reduceFailed": "The return failed. Please try again."
     },
     "cancelled": "Request cancelled.",
     "cancelFailed": "Cancelling failed.",
@@ -5420,7 +5424,9 @@
     "partReady": "{{ready}} of {{open}} ready",
     "partReadyTote": "{{ready}} of {{open}} ready in {{code}}",
     "issueQty": "Issue {{qty}}",
-    "issueQtyAria": "Issue {{qty}}: {{label}}"
+    "issueQtyAria": "Issue {{qty}}: {{label}}",
+    "finishedOrderNote": "The order is finished. Set the task to “In Progress”, then pick and issue the part.",
+    "finishedOrderLink": "Go to task"
   },
   "intakeUndo": {
     "action": "Undo check-in",

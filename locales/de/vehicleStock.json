@@ -255,6 +255,7 @@
         "periodLocked": "Die Periode ist gesperrt",
         "workshopCost": "Werkstattkosten wurden gebucht",
         "moved": "Das Auto wurde umgebucht",
+        "supplierBill": "Lieferantenrechnung gebucht: Rechnung zuerst stornieren",
         "bankPaid": "{{bank}} bekam {{amount}} am {{date}}. Zahlung zuerst stornieren."
       }
     },

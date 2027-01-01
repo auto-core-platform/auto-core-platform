@@ -657,6 +657,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO_ACCOUNTING,
     'site',
   ),
+  'VendorUnbilledController.getVehiclePurchases': op(
+    'vendor.unbilled_receipts.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'site',
+  ),
   'BrandController.create': op('brand.create', BACK_OFFICE, 'tenant'),
   'BrandController.findAll': op('brand.read', BACK_OFFICE_DEMO, 'tenant'),
   'BrandController.findOne': op('brand.read', BACK_OFFICE_DEMO, 'tenant'),

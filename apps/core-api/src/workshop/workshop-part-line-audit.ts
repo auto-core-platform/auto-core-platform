@@ -48,14 +48,20 @@ export async function writePartReturnOrderAudit(
     tenantId: string;
     orderId: string;
     lineId: string;
+    source: string;
     quantityBefore: number;
     quantityAfter: number;
     returned: number;
-    stillNeeded: boolean;
+    /** Only for staged parts: whether the line still needs them. */
+    stillNeeded?: boolean;
   },
 ): Promise<void> {
   const user = TenantContextStorage.getUser();
   const meta = TenantContextStorage.getRequestMeta();
+  const stillNeeded =
+    params.stillNeeded === undefined
+      ? {}
+      : { part_still_needed: params.stillNeeded };
   await tx.auditLog.create({
     data: {
       tenant_id: params.tenantId,
@@ -66,15 +72,19 @@ export async function writePartReturnOrderAudit(
       actor_role: user?.role ?? null,
       actor_type: user ? AuditActorType.USER : AuditActorType.SYSTEM,
       request_id: meta?.auditCorrelationId ?? meta?.requestId ?? null,
-      source: 'workshop-part-return-staged',
+      source: params.source,
       before: { part_quantity: params.quantityBefore },
       after: {
         part_quantity: params.quantityAfter,
         part_returned: params.returned,
-        part_still_needed: params.stillNeeded,
+        ...stillNeeded,
         line_item_id: params.lineId,
       },
-      changed_fields: ['part_quantity', 'part_returned', 'part_still_needed'],
+      changed_fields: [
+        'part_quantity',
+        'part_returned',
+        ...Object.keys(stillNeeded),
+      ],
     },
   });
 }

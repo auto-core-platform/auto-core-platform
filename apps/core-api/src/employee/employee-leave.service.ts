@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
+import { currentScheduleByEmployee } from '../hr/hr-work-schedule.mapper.js';
 import { HrWorkScheduleService } from '../hr/hr-work-schedule.service.js';
 import {
   averageExpectedMinutesPerWorkday,
@@ -272,20 +273,4 @@ function homeSiteOf(
     homeSiteId: schedule?.site_id,
     homeSiteName: schedule?.site?.name,
   };
-}
-
-/**
- * Versions come ascending by effective_from: the last one already in effect is current; without one (hire date in
- * the future) the earliest future version applies.
- */
-export function currentScheduleByEmployee<
-  T extends { employee_id: string; effective_from: Date },
->(schedules: T[], today: Date): Map<string, T> {
-  const chosen = new Map<string, T>();
-  for (const schedule of schedules) {
-    const existing = chosen.get(schedule.employee_id);
-    const inEffect = schedule.effective_from.getTime() <= today.getTime();
-    if (!existing || inEffect) chosen.set(schedule.employee_id, schedule);
-  }
-  return chosen;
 }

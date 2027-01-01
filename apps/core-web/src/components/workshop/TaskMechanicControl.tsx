@@ -39,7 +39,7 @@ export function TaskMechanicControl({ order, task }: TaskMechanicControlProps) {
   const ariaLabel = t('taskList.mechanic.aria', { name })
 
   return (
-    <div className="inline-flex min-w-0 max-w-full items-center text-sm @min-[44rem]/lines:flex" data-testid={`task-mechanic-${task.id}`}>
+    <div className="inline-flex min-w-0 max-w-full items-center text-sm @min-[51.75rem]/lines:flex" title={name} data-testid={`task-mechanic-${task.id}`}>
       {editable ? (
         <InlineEditCommandPicker
           // No own mechanic is no option of the list, so the closed control shows the name of the order's one.
@@ -55,7 +55,7 @@ export function TaskMechanicControl({ order, task }: TaskMechanicControlProps) {
           ariaLabel={ariaLabel}
           listLabel={label}
           emptyText={assignHint ?? name}
-          className={cn('h-8 w-auto @min-[44rem]/lines:-ml-2 @min-[44rem]/lines:max-w-[calc(100%+0.5rem)] min-w-0 max-w-full gap-1 border-transparent bg-transparent pl-2 pr-1 hover:border-input pointer-coarse:h-11', tone)}
+          className={cn('h-8 w-auto @min-[51.75rem]/lines:-ml-2 @min-[51.75rem]/lines:max-w-[calc(100%+0.5rem)] min-w-0 max-w-full gap-1 border-transparent bg-transparent pl-2 pr-1 hover:border-input pointer-coarse:h-11', tone)}
           testId={`task-mechanic-picker-${task.id}`}
           onSave={(next) => change(task.id, next === LIKE_ORDER ? null : next)}
         />

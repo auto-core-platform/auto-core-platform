@@ -61,6 +61,20 @@ describe('PurchaseReversalPanel plate hint (AUT-4446)', () => {
   })
 })
 
+describe('PurchaseReversalPanel with a supplier bill (AUT-4881)', () => {
+  it('says that the bill has to be cancelled first', () => {
+    status.value = { eligible: false, blockedCode: 'VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL' }
+
+    render(
+      <MemoryRouter>
+        <PurchaseReversalPanel purchaseId="p1" purchase={{ status: 'RECEIVED' }} draft={null} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(texts.blocked.supplierBill)).toBeInTheDocument()
+  })
+})
+
 describe('PurchaseReversalPanel with a paid bank (AUT-4601)', () => {
   it('names the payment that has to come back first', () => {
     status.value = {

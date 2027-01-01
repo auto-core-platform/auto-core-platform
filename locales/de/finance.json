@@ -240,6 +240,7 @@
       "PURCHASE_PROFILE_UNSUPPORTED": "Profil ohne Eingangsrechnungen",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Steuersatz ohne Vorsteuerschlüssel",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Ältere Rechnung mit Umsatzsteuer",
+      "VEHICLE_PURCHASE_NOT_LINKED": "Rechnung ohne Fahrzeugankauf",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Aufwandskonto Drittland fehlt",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto fehlt",
       "PASS_THROUGH_ACCOUNT_MISSING": "Konto für durchlaufende Posten fehlt",
@@ -309,6 +310,7 @@
       "PURCHASE_PROFILE_UNSUPPORTED": "Im Exportprofil ein Aufwandskonto für Eingangsrechnungen hinterlegen. BMD unterstützt keine Eingangsrechnungen: manuell buchen.",
       "PURCHASE_TAX_RATE_UNSUPPORTED": "Im Exportprofil Steuercode für den Satz hinterlegen. Sonst manuell buchen.",
       "PURCHASE_RATED_LINE_NOT_EXPORTABLE": "Manuell buchen.",
+      "VEHICLE_PURCHASE_NOT_LINKED": "Rechnung stornieren, als Entwurf kopieren und in der Position den Fahrzeugankauf wählen. Dann neu buchen.",
       "PURCHASE_THIRD_COUNTRY_ACCOUNT_MISSING": "Im Exportprofil das Feld „Aufwandskonto Drittland“ ausfüllen.",
       "ROUNDING_ACCOUNT_MISSING": "Rundungskonto im Exportprofil eintragen (RZL/BMD: auch Steuercode ohne USt).",
       "PASS_THROUGH_ACCOUNT_MISSING": "Konto für durchlaufende Posten im Exportprofil eintragen.",
@@ -1638,6 +1640,15 @@
       "postedBy": "Von {{name}} um {{time}} gebucht",
       "unsaved": "Ihre letzten Eingaben sind nicht gespeichert.",
       "reload": "Neu laden"
+    },
+    "vehicle": {
+      "label": "Fahrzeugankauf",
+      "none": "Kein Fahrzeugankauf",
+      "proposal": "Diese Rechnungsnummer gehört zum Fahrzeugankauf {{vehicle}}.",
+      "link": "Verknüpfen",
+      "chooseLine": "Bitte in der passenden Position wählen.",
+      "priceAbove": "{{amount}} netto über Kaufpreis",
+      "priceBelow": "{{amount}} netto unter Kaufpreis"
     },
     "costType": {
       "label": "Kostenart",

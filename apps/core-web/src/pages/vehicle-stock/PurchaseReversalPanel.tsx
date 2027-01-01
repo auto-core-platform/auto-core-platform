@@ -56,6 +56,8 @@ function codeReason(t: TFunction<'vehicleStock'>, code: BlockedCode | null | und
       return t('purchase.reversal.blocked.workshopCost')
     case 'VEHICLE_PURCHASE_REVERSAL_MOVED':
       return t('purchase.reversal.blocked.moved')
+    case 'VEHICLE_PURCHASE_REVERSAL_SUPPLIER_BILL':
+      return t('purchase.reversal.blocked.supplierBill')
     case 'FISCAL_PERIOD_LOCKED':
       return t('purchase.reversal.blocked.periodLocked')
     default:

@@ -372,6 +372,11 @@
     "de": "Das Konto für private Fahrzeugverkäufer fehlt im Exportprofil.",
     "public": false
   },
+  "VEHICLE_PURCHASE_NOT_LINKED": {
+    "en": "The bill belongs to a received vehicle purchase, but no line names the vehicle. Cancel the bill, copy it as a draft and link the line.",
+    "de": "Die Rechnung gehört zu einem Fahrzeugankauf, aber keine Zeile nennt das Fahrzeug. Rechnung stornieren, als Entwurf kopieren und die Zeile verknüpfen.",
+    "public": false
+  },
   "VEHICLE_STOCK_ACCOUNT_MISSING": {
     "en": "The vehicle stock account is missing in the export profile.",
     "de": "Das Fahrzeugbestandskonto fehlt im Exportprofil.",

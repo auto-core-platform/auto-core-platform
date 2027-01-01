@@ -23,6 +23,7 @@ import { actualHoursNow, HOURS_FORMAT, isClockRunning } from '@/features/worksho
 import { TaskClockedLine } from './TaskClockedLine'
 import { formatCurrency } from '@/lib/utils'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
+import type { ReduceIssuedPartLineInput } from '@/api/workshop-part-lines'
 import { CoreLineSettingsContext, LineTaxRatesContext, TaskCoreLinesContext } from '@/components/workshop/line-tax-rates-context'
 import { LineEntriesProvider } from '@/components/workshop/LineEntriesProvider'
 import { OpenScansMark } from '@/components/workshop/PartScanList'
@@ -119,6 +120,8 @@ export interface TaskListProps {
     taskId: string,
     update: (lineItems: WorkshopTask['lineItems']) => TaskLineItem[],
   ) => Promise<boolean>
+  /** Lowers the quantity of an issued part and returns the difference (AUT-4827). */
+  onReduceIssued?: (taskId: string, input: ReduceIssuedPartLineInput) => Promise<void>
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
   onTaskDelete: (taskId: string) => void
   canDeleteTask: boolean
@@ -142,6 +145,7 @@ export function TaskList({
   onExpandedTaskIdChange,
   onTaskLineItemsChange,
   onUpdateTaskLines,
+  onReduceIssued,
   onTaskMechanicNotesChange,
   onTaskDelete,
   onOpenFitmentSearch,
@@ -152,6 +156,7 @@ export function TaskList({
     onTaskStatusChange,
     onExpandedTaskIdChange,
     onTaskLineItemsChange,
+    onReduceIssued,
     onTaskMechanicNotesChange,
     onTaskDelete,
     onOpenFitmentSearch,
@@ -199,6 +204,7 @@ type TaskRowActions = Pick<
   | 'onTaskStatusChange'
   | 'onExpandedTaskIdChange'
   | 'onTaskLineItemsChange'
+  | 'onReduceIssued'
   | 'onTaskMechanicNotesChange'
   | 'onTaskDelete'
   | 'onOpenFitmentSearch'
@@ -241,6 +247,7 @@ function RepairTasksCard({
 
   const unsafeTasks = new Set((order.openSafetyDefects ?? []).map((defect) => defect.workshop_task_id))
 
+  // Compact below 54rem so that the name keeps 15rem. The sum of the fixed widths sets the switch point in LineGroupTable.
   const columns: LineGroupColumn<WorkshopTask>[] = [
     {
       id: 'task',
@@ -264,14 +271,14 @@ function RepairTasksCard({
     {
       id: 'who',
       header: t('taskList.columns.who'),
-      className: 'w-40',
+      className: 'w-32 @min-[54rem]/lines:w-40',
       cell: (task) => <TaskMechanicControl order={order} task={task} />,
     },
     {
       id: 'hours',
       header: t('taskList.columns.hoursShort'),
       align: 'end',
-      className: 'w-26',
+      className: 'w-25 @min-[54rem]/lines:w-26',
       cell: (task) => <TaskHoursCell task={task} totals={totalsOf(task)} />,
     },
     {
@@ -330,6 +337,7 @@ function RepairTasksCard({
               lineItems={toTaskLineItems(task)}
               isLocked={isLocked}
               onTaskLineItemsChange={actions.onTaskLineItemsChange}
+              onReduceIssued={actions.onReduceIssued}
               onTaskMechanicNotesChange={actions.onTaskMechanicNotesChange}
               onOpenFitmentSearch={actions.onOpenFitmentSearch}
               onTaskDelete={actions.onTaskDelete}
@@ -394,10 +402,10 @@ function TaskTitleCell({
         />
         <span className='min-w-0 break-words text-sm font-medium'>
           {task.title}{' '}
-          {expanded ? null : <OpenScansMark taskId={task.id} />}
+          {expanded ? null : <OpenScansMark taskId={task.id} />}{' '}
+          {unsafe ? <Badge variant='destructive' className='whitespace-nowrap align-middle'>{t('taskList.safetyDefect')}</Badge> : null}{' '}
+          <TaskNoteMark notes={task.mechanicNotes} />
         </span>
-        {unsafe ? <Badge variant='destructive' className='ml-1 shrink-0'>{t('taskList.safetyDefect')}</Badge> : null}
-        <TaskNoteMark notes={task.mechanicNotes} />
       </button>
       {expanded && !readOnly ? (
         <Button
@@ -422,7 +430,7 @@ function TaskNoteMark({ notes }: { notes: string | null | undefined }) {
   const { t } = useTranslation('workshop')
   if (!notes?.trim()) return null
   return (
-    <Badge variant='outline' className='ml-1 shrink-0 px-1.5' title={t('taskList.hasMechanicNote')}>
+    <Badge variant='outline' className='px-1.5 align-middle' title={t('taskList.hasMechanicNote')}>
       <StickyNote className='h-3 w-3' aria-hidden='true' />
       <span className='sr-only'>{t('taskList.hasMechanicNote')}</span>
     </Badge>
@@ -787,6 +795,7 @@ type TaskRowDetailsProps = TaskRowActionsProps & {
   laborContext: LaborResolveContext
   lineItems: TaskLineItem[]
   onTaskLineItemsChange: (taskId: string, items: TaskLineItem[], options?: { returnLocationId?: string }) => void
+  onReduceIssued: TaskListProps['onReduceIssued']
   onTaskMechanicNotesChange: (taskId: string, notes: string, knownValue?: string) => Promise<void> | void
 }
 
@@ -798,6 +807,7 @@ function TaskRowDetails({
   lineItems,
   isLocked,
   onTaskLineItemsChange,
+  onReduceIssued,
   onTaskMechanicNotesChange,
   onOpenFitmentSearch,
   onTaskDelete,
@@ -807,7 +817,7 @@ function TaskRowDetails({
 }: TaskRowDetailsProps) {
   const rowActions = { task, isLocked, onOpenFitmentSearch, onTaskDelete, canDeleteTask, isDeletingTask, actionBinding }
   return (
-    <div className='space-y-2.5 border-t border-l-2 border-l-primary/40 bg-muted/60 p-3 @min-[44rem]/lines:pl-6' data-testid={`task-details-${task.id}`}>
+    <div className='space-y-2.5 border-t border-l-2 border-l-primary/40 bg-muted/60 p-3 @min-[51.75rem]/lines:pl-6' data-testid={`task-details-${task.id}`}>
       {task.has_pickerl_checklist ? (
         <WorkshopTaskInspectionChecklist
           orderId={workshopOrderId}
@@ -826,6 +836,7 @@ function TaskRowDetails({
           readOnly={isLocked}
           taskDone={task.status === 'DONE'}
           onLineItemsChange={(items, options) => onTaskLineItemsChange(task.id, items, options)}
+          onReduceIssued={onReduceIssued && ((input) => onReduceIssued(task.id, input))}
           tools={
             <TaskTools
               {...rowActions}

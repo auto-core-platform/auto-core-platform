@@ -42,7 +42,7 @@ tags: [implementation-notes, platform, site]
   - `updateSite` — name/address updates and reactivation (requires active parent); **`isActive=false` is rejected** until the serialized deactivation guard (ruling 41) lands with the SiteContext issue.
   - `deleteSite` — pristine-only; removes empty system transit location + hours/holiday config internally.
   - `listSites` — default names-only active directory requires an active `TenantMember` **and** at least one active `SiteMembership` (rulings 12/53); `includeInactive=true` is OWNER/ADMIN and returns full rows.
-  - `getSite` — requires an active `SiteMembership` on that site OR OWNER/ADMIN (ruling 53).
+  - `getSite` — requires an active `SiteMembership` on that site, also for OWNER/ADMIN (AUT-4924; before that ruling 53 let them in without one).
   - `listSiteMemberships` — OWNER/ADMIN.
   - `addSiteMembership` (requires active `TenantMember` — service check + composite FK; 422 when inactive), `removeSiteMembership` (clears `active_site_id` atomically).
   - `resolveDefaultSiteId` / `resolveDefaultSite` — only ACTIVE sites; throws when the tenant has no active site so bay/location/purchase services never stamp into an inactive target.

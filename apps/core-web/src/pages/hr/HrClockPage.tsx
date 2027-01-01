@@ -580,6 +580,7 @@ function resolveClockView(
 function useClockEmployeeOptions(me: HrMeResponse | undefined) {
   const { data: employeeResponse, isLoading: isEmployeesLoading, isError, error: employeesError } = useEmployees({
     includeInactive: true,
+    ownSites: true,
     fetchAll: true,
     enabled: canReadEmployees(useAccess()),
   })

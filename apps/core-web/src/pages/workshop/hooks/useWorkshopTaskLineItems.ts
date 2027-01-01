@@ -6,6 +6,7 @@ import {
   workshopKeys,
   type ReplaceWorkshopTaskLineItemPayload,
 } from '@/api/workshop'
+import { useReduceIssuedWorkshopPartLine, type ReduceIssuedPartLineInput } from '@/api/workshop-part-lines'
 import type {
   WorkshopLineItemType,
   WorkshopOrder,
@@ -295,6 +296,7 @@ export function useWorkshopTaskLineItems({
 }: UseWorkshopTaskLineItemsOptions) {
   const queryClient = useQueryClient()
   const replaceTaskLineItems = useReplaceWorkshopTaskLineItems()
+  const reduceIssued = useReduceIssuedWorkshopPartLine()
   const [taskLineItemOverrides, setTaskLineItemOverrides] = useState<LineOverrides>({})
   /** The same overrides, also between two renders: a scan can add a line right after another change. */
   const overrides = useRef<LineOverrides>({})
@@ -486,6 +488,20 @@ export function useWorkshopTaskLineItems({
     return saveTaskLineItems(task, taskId, items, { isAdd: true })
   }
 
+  /** AUT-4827: lowers an issued part and returns the difference; throws the refusal. Resolves once the order is reloaded. */
+  const reduceIssuedQuantity = async (taskId: string, input: ReduceIssuedPartLineInput): Promise<void> => {
+    if (!orderId) throw new Error('No workshop order')
+    // Earlier edits are saved first; one that is refused has told so itself.
+    await saveChainByTaskRef.current[taskId]?.catch(() => null)
+    try {
+      await reduceIssued.mutateAsync({ orderId, taskId, ...input })
+      // Lines pinned by an earlier refused save would keep showing the old quantity.
+      forgetSaves(taskId)
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: workshopKeys.order(orderId) })
+    }
+  }
+
   const clearTaskLineItemOverrides = (taskId: string) => {
     forgetSaves(taskId)
     delete lineItemSaveSeq.current[taskId]
@@ -497,6 +513,7 @@ export function useWorkshopTaskLineItems({
     taskLineItemOverrides,
     handleTaskLineItemsChange,
     updateTaskLineItems,
+    reduceIssuedQuantity,
     clearTaskLineItemOverrides,
     isReplacingLineItems: replaceTaskLineItems.isPending,
   }

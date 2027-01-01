@@ -14,6 +14,8 @@ export async function assertNotSettledVehiclePurchase(
   tx: Prisma.TransactionClient,
   tenantId: string,
   bill: { vendor_id: string; vendor_invoice_number: string },
+  /** AUT-4881: purchases a line of the bill names, whatever number the seller invoice had. */
+  linkedIds: readonly string[] = [],
 ): Promise<void> {
   // Bills belong to the tenant, so the purchases of every site count.
   const sites = await tx.site.findMany({
@@ -32,6 +34,7 @@ export async function assertNotSettledVehiclePurchase(
       OR: [
         { seller_invoice_number: { not: null } },
         { supplier_bill: { isNot: null } },
+        { id: { in: [...linkedIds] } },
       ],
     },
     select: {
@@ -43,11 +46,15 @@ export async function assertNotSettledVehiclePurchase(
   if (purchases.length === 0) return;
   const wanted = billKey(bill.vendor_id, bill.vendor_invoice_number);
   const ids = purchases
-    .filter((purchase) =>
-      [
-        purchase.seller_invoice_number,
-        purchase.supplier_bill?.invoice_number,
-      ].some((number) => number && billKey(bill.vendor_id, number) === wanted),
+    .filter(
+      (purchase) =>
+        linkedIds.includes(purchase.id) ||
+        [
+          purchase.seller_invoice_number,
+          purchase.supplier_bill?.invoice_number,
+        ].some(
+          (number) => number && billKey(bill.vendor_id, number) === wanted,
+        ),
     )
     .map((purchase) => purchase.id);
   if (ids.length === 0) return;
