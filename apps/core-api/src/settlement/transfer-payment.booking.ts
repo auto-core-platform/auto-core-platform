@@ -17,6 +17,7 @@ import {
   computeInvoiceBalance,
   invoiceBalanceSelect,
 } from '../finance/receivables/invoice-balance.js';
+import { recordBadDebtRecovery } from '../finance/write-off/bad-debt.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
@@ -65,8 +66,15 @@ function transferPaymentPending() {
   );
 }
 
-/** Status gate shared by the pre-check and the re-check under the lock. */
-export function assertInvoiceOpen(status: InvoiceStatus) {
+/**
+ * Status gate shared by the pre-check and the re-check under the lock. A paid invoice still takes money while a
+ * part of it is written off as bad debt (AUT-4237).
+ */
+export function assertInvoiceOpen(
+  status: InvoiceStatus,
+  badDebt: Prisma.Decimal,
+) {
+  if (status === InvoiceStatus.PAID && badDebt.gt(0)) return;
   if (status === InvoiceStatus.PAID) {
     throw transferConflict(
       TRANSFER_ERROR_CODES.INVOICE_ALREADY_PAID,
@@ -92,7 +100,8 @@ function assertTransferAmount(invoice: FreshInvoice, amount: Prisma.Decimal) {
       'The amount must be greater than zero.',
     );
   }
-  if (amount.gt(balance.outstanding)) {
+  // AUT-4237: money for a written-off receivable is accepted on top of the open amount.
+  if (amount.gt(balance.outstanding.plus(balance.badDebt))) {
     throw transferConflict(
       TRANSFER_ERROR_CODES.TRANSFER_AMOUNT_EXCEEDS_OUTSTANDING,
       'The amount exceeds the open amount.',
@@ -187,7 +196,7 @@ export async function bookTransferLine(
 ): Promise<void> {
   const { tenantId, siteId, invoiceId, amount } = line;
   const fresh = await loadTransferInvoice(tx, tenantId, siteId, invoiceId);
-  assertInvoiceOpen(fresh.status);
+  assertInvoiceOpen(fresh.status, computeInvoiceBalance(fresh).badDebt);
   const balance = assertTransferAmount(fresh, amount);
   if (await hasUnfinishedPayment(tx, tenantId, invoiceId)) {
     throw transferPaymentPending();
@@ -213,8 +222,16 @@ export async function bookTransferLine(
       bank_reopen_status: fresh.status,
     },
   });
-  const remaining = balance.outstanding.minus(amount);
-  if (remaining.lte(0)) {
+  const recovered = Prisma.Decimal.max(0, amount.minus(balance.outstanding));
+  if (recovered.gt(0)) {
+    await recordBadDebtRecovery(tx, {
+      payment,
+      amount: recovered,
+      bookedOn: new Date(line.bookingDate),
+    });
+  }
+  const remaining = balance.outstanding.plus(balance.badDebt).minus(amount);
+  if (remaining.lte(0) && fresh.status !== InvoiceStatus.PAID) {
     await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
       id: invoiceId,
       tenantId,
@@ -233,7 +250,11 @@ export async function bookTransferLine(
       amount: amount.toFixed(2),
       transfer_date: line.bookingDate,
       transfer_reference: line.reference,
-      outstanding_after: Prisma.Decimal.max(0, remaining).toFixed(2),
+      outstanding_after: Prisma.Decimal.max(
+        0,
+        balance.outstanding.minus(amount),
+      ).toFixed(2),
+      ...(recovered.gt(0) ? { bad_debt_recovered: recovered.toFixed(2) } : {}),
     },
   });
 }

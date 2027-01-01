@@ -4,7 +4,6 @@ import {
   AuditLogAction,
   BankTransactionStatus,
   InvoiceStatus,
-  InvoiceWriteOffReason,
   PaymentMethod,
   PaymentStatus,
   Prisma,
@@ -102,6 +101,7 @@ import {
   recordedTransferWhere,
 } from './bank-recorded-transfers.js';
 import { exportedAsManual } from './bank-export-csv.js';
+import type { BankWriteOffReason } from '../finance/write-off/write-off-limits.js';
 import {
   planWriteOffs,
   balanceAfterWriteOff,
@@ -128,7 +128,7 @@ type ActionContext = {
 type Allocation = {
   invoiceId: string;
   amount: string | null;
-  writeOff?: InvoiceWriteOffReason;
+  writeOff?: BankWriteOffReason;
 };
 type ConfirmCommand = {
   version: number;

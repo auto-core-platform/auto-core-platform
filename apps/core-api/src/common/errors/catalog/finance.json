@@ -428,5 +428,40 @@
     "params": [
       "filename"
     ]
+  },
+  "BAD_DEBT_ALREADY_REVERSED": {
+    "en": "This write-off was already taken back.",
+    "de": "Diese Ausbuchung wurde schon zurückgenommen.",
+    "public": true
+  },
+  "BAD_DEBT_AMOUNT_INVALID": {
+    "en": "The amount must be above zero and at most the open amount.",
+    "de": "Der Betrag muss über null und höchstens der offene Betrag sein.",
+    "public": true
+  },
+  "BAD_DEBT_DATE_INVALID": {
+    "en": "The date must not be before the invoice date or in the future.",
+    "de": "Das Datum darf nicht vor dem Rechnungsdatum oder in der Zukunft liegen.",
+    "public": true
+  },
+  "BAD_DEBT_HAS_RECOVERY": {
+    "en": "Money already came in on this write-off. Reverse that payment first.",
+    "de": "Zu dieser Ausbuchung ging schon Geld ein. Bitte zuerst die Zahlung stornieren.",
+    "public": true
+  },
+  "BAD_DEBT_NOT_FOUND": {
+    "en": "Write-off not found.",
+    "de": "Ausbuchung nicht gefunden.",
+    "public": true
+  },
+  "BAD_DEBT_NOT_POSSIBLE": {
+    "en": "This invoice cannot be written off as bad debt.",
+    "de": "Diese Rechnung kann nicht als uneinbringlich ausgebucht werden.",
+    "public": true
+  },
+  "BAD_DEBT_PAYMENT_PENDING": {
+    "en": "A payment of this invoice is still open.",
+    "de": "Eine Zahlung zu dieser Rechnung ist noch offen.",
+    "public": true
   }
 }

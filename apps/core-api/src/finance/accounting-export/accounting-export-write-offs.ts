@@ -14,6 +14,10 @@ import type { AccountingExportBookingRow } from './accounting-export.types.js';
 const REASON_LABEL: Record<InvoiceWriteOffReason, string> = {
   SKONTO: 'Skonto',
   SMALL_AMOUNT: 'Kleinbetrag',
+  INSOLVENCY: 'Forderungsverlust',
+  SETTLEMENT_OR_JUDGEMENT: 'Forderungsverlust',
+  OWN_WAIVER: 'Forderungsverlust',
+  RECOVERY: 'Zahlungseingang ausgebucht',
 };
 
 type LoadedWriteOff = Awaited<ReturnType<typeof findWriteOffs>>[number];

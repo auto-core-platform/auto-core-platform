@@ -51173,6 +51173,207 @@
         ]
       }
     },
+    "/api/invoices/{id}/bad-debts/preview": {
+      "get": {
+        "operationId": "BadDebtController_preview",
+        "parameters": [
+          {
+            "name": "amount",
+            "required": false,
+            "in": "query",
+            "description": "Gross amount to split into loss and VAT correction.",
+            "schema": {
+              "example": "1200.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadDebtPreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "What can be written off and its VAT correction (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts": {
+      "post": {
+        "operationId": "BadDebtController_record",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file",
+                  "requestId",
+                  "reason",
+                  "uncollectibleOn",
+                  "amount"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "uncollectibleOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string"
+                  },
+                  "feeAmount": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write off an uncollectable receivable with evidence (OWNER/ADMIN/ACCOUNTING)",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts/{writeOffId}/reverse": {
+      "post": {
+        "operationId": "BadDebtController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "writeOffId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseBadDebtDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Take a write-off back with a counter entry",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
+    "/api/invoices/{id}/bad-debts/{writeOffId}/evidence": {
+      "get": {
+        "operationId": "BadDebtController_evidence",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "writeOffId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The proof stored with a write-off",
+        "tags": [
+          "BadDebt"
+        ]
+      }
+    },
     "/api/fiscal-receipts/{id}/cancellation": {
       "post": {
         "operationId": "FiscalReceiptsController_cancelFiscalReceipt",
@@ -71654,7 +71855,8 @@
           "PARTIAL",
           "PAID",
           "OVERPAID",
-          "CREDITED"
+          "CREDITED",
+          "WRITTEN_OFF"
         ],
         "description": "Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices)."
       },
@@ -133092,6 +133294,74 @@
           }
         }
       },
+      "BadDebtEntryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INSOLVENCY",
+              "SETTLEMENT_OR_JUDGEMENT",
+              "OWN_WAIVER",
+              "RECOVERY"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "description": "Gross, without sign."
+          },
+          "net": {
+            "type": "string",
+            "description": "Loss without VAT, without sign."
+          },
+          "tax": {
+            "type": "string",
+            "description": "VAT correction, without sign."
+          },
+          "feeAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "uncollectibleOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "bookedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reversedOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "evidenceFileName": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "amount",
+          "net",
+          "tax",
+          "feeAmount",
+          "uncollectibleOn",
+          "bookedOn",
+          "reversedOn",
+          "createdByName",
+          "evidenceFileName"
+        ]
+      },
       "FiscalReceiptSummaryDto": {
         "type": "object",
         "properties": {
@@ -133421,6 +133691,16 @@
           "invoiceCredit": {
             "type": "string",
             "description": "Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only."
+          },
+          "badDebtOpen": {
+            "type": "string",
+            "description": "AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted."
+          },
+          "badDebts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BadDebtEntryDto"
+            }
           },
           "payment": {
             "nullable": true,
@@ -133775,6 +134055,60 @@
         "required": [
           "idempotencyKey"
         ]
+      },
+      "BadDebtPreviewDto": {
+        "type": "object",
+        "properties": {
+          "maxAmount": {
+            "type": "string",
+            "description": "Highest amount that can be written off."
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AT",
+              "DE"
+            ]
+          },
+          "invoiceDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "closedThrough": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last closed day. A date up to it needs a corrected VAT return; ACP books the entry today."
+          },
+          "marginScheme": {
+            "type": "boolean"
+          },
+          "net": {
+            "type": "string",
+            "description": "Loss without VAT of `amount`."
+          },
+          "tax": {
+            "type": "string",
+            "description": "VAT correction of `amount`."
+          }
+        },
+        "required": [
+          "maxAmount",
+          "country",
+          "invoiceDate",
+          "closedThrough",
+          "marginScheme"
+        ]
+      },
+      "ReverseBadDebtDto": {
+        "type": "object",
+        "properties": {
+          "reversalDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Booking day of the counter entry, today if omitted."
+          }
+        }
       },
       "CancelFiscalReceiptDto": {
         "type": "object",

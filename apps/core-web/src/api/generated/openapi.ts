@@ -16748,6 +16748,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invoices/{id}/bad-debts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What can be written off and its VAT correction (OWNER/ADMIN/ACCOUNTING) */
+        get: operations["BadDebtController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write off an uncollectable receivable with evidence (OWNER/ADMIN/ACCOUNTING) */
+        post: operations["BadDebtController_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts/{writeOffId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Take a write-off back with a counter entry */
+        post: operations["BadDebtController_reverse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invoices/{id}/bad-debts/{writeOffId}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The proof stored with a write-off */
+        get: operations["BadDebtController_evidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fiscal-receipts/{id}/cancellation": {
         parameters: {
             query?: never;
@@ -23353,7 +23421,7 @@ export interface components {
          * @description Payment state derived from paid and credited amounts, never stored (omitted on drafts and cancelled invoices).
          * @enum {string}
          */
-        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED";
+        InvoicePaymentState: "OPEN" | "PARTIAL" | "PAID" | "OVERPAID" | "CREDITED" | "WRITTEN_OFF";
         InvoiceDiscountShareDto: {
             /** @example 20.00 */
             rate: string;
@@ -42140,6 +42208,26 @@ export interface components {
              */
             is_active?: boolean;
         };
+        BadDebtEntryDto: {
+            id: string;
+            /** @enum {string} */
+            reason: "INSOLVENCY" | "SETTLEMENT_OR_JUDGEMENT" | "OWN_WAIVER" | "RECOVERY";
+            /** @description Gross, without sign. */
+            amount: string;
+            /** @description Loss without VAT, without sign. */
+            net: string;
+            /** @description VAT correction, without sign. */
+            tax: string;
+            feeAmount: string | null;
+            /** Format: date */
+            uncollectibleOn: string | null;
+            /** Format: date */
+            bookedOn: string;
+            /** Format: date */
+            reversedOn: string | null;
+            createdByName: string | null;
+            evidenceFileName: string | null;
+        };
         FiscalReceiptSummaryDto: {
             id: string;
             providerReceiptId: string;
@@ -42244,6 +42332,9 @@ export interface components {
             outstanding?: string;
             /** @description Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only. */
             invoiceCredit?: string;
+            /** @description AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted. */
+            badDebtOpen?: string;
+            badDebts?: components["schemas"]["BadDebtEntryDto"][];
             /** @description The most recent individual payment. Its amount is the value of that payment. */
             payment?: components["schemas"]["SettlementPaymentSummaryDto"] | null;
             /** @description Payment history: all bank allocations plus external and reversed cash/card payments. Sum SETTLED entries for the active bank payment total. */
@@ -42390,6 +42481,31 @@ export interface components {
         ReconcileSettlementDto: {
             /** Format: uuid */
             idempotencyKey: string;
+        };
+        BadDebtPreviewDto: {
+            /** @description Highest amount that can be written off. */
+            maxAmount: string;
+            /** @enum {string} */
+            country: "AT" | "DE";
+            /** Format: date */
+            invoiceDate: string;
+            /**
+             * Format: date
+             * @description Last closed day. A date up to it needs a corrected VAT return; ACP books the entry today.
+             */
+            closedThrough: string | null;
+            marginScheme: boolean;
+            /** @description Loss without VAT of `amount`. */
+            net?: string;
+            /** @description VAT correction of `amount`. */
+            tax?: string;
+        };
+        ReverseBadDebtDto: {
+            /**
+             * Format: date
+             * @description Booking day of the counter entry, today if omitted.
+             */
+            reversalDate?: string;
         };
         CancelFiscalReceiptDto: {
             /** Format: uuid */
@@ -75437,6 +75553,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_preview: {
+        parameters: {
+            query?: {
+                /** @description Gross amount to split into loss and VAT correction. */
+                amount?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BadDebtPreviewDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** Format: uuid */
+                    requestId: string;
+                    reason: string;
+                    /** Format: date */
+                    uncollectibleOn: string;
+                    amount: string;
+                    feeAmount?: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_reverse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                writeOffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseBadDebtDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponseDto"];
+                };
+            };
+        };
+    };
+    BadDebtController_evidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                writeOffId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
         };

@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { assertBankReconciliationRole } from '../bank-reconciliation/bank-access.js';
+import { reverseWriteOffs } from '../bank-reconciliation/bank-write-off.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   bindStatusUpdateMany,
@@ -204,7 +205,7 @@ export class TransferPaymentService {
       siteId,
       invoiceId,
     );
-    assertInvoiceOpen(pre.status);
+    assertInvoiceOpen(pre.status, computeInvoiceBalance(pre).badDebt);
 
     const { id: userId } = await requireActiveCurrentUser(
       this.prisma,
@@ -330,9 +331,14 @@ export class TransferPaymentService {
       if (updated.count !== 1) {
         throw rule.refuse('The payment was already reversed.');
       }
+      // AUT-4237: a reversed payment takes back what it had booked on a written-off receivable.
+      await reverseWriteOffs(tx, tenantId, [paymentId], reversedOn ?? lockDay);
       const fresh = await loadTransferInvoice(tx, tenantId, siteId, invoiceId);
       const balance = computeInvoiceBalance(fresh);
-      if (fresh.status === InvoiceStatus.PAID && balance.outstanding.gt(0)) {
+      if (
+        fresh.status === InvoiceStatus.PAID &&
+        balance.outstanding.plus(balance.badDebt).gt(0)
+      ) {
         await guardedStatusUpdate(bindStatusUpdateMany(tx.invoice), {
           id: invoiceId,
           tenantId,

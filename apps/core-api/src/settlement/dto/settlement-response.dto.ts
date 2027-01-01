@@ -1,3 +1,4 @@
+import { BadDebtEntryDto } from './bad-debt.dto.js';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class FiscalReceiptSummaryDto {
@@ -258,6 +259,15 @@ export class SettlementResponseDto {
       'Customer credit of this invoice (paid beyond gross minus credit notes), the cap for a payout or offset. Set on GET only.',
   })
   invoiceCredit?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'AUT-4237: still written off as bad debt; a payment up to the open amount plus this is accepted.',
+  })
+  badDebtOpen?: string;
+
+  @ApiPropertyOptional({ type: [BadDebtEntryDto] })
+  badDebts?: BadDebtEntryDto[];
 
   @ApiPropertyOptional({
     type: SettlementPaymentSummaryDto,

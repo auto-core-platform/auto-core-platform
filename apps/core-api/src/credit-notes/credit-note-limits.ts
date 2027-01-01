@@ -124,7 +124,7 @@ export async function assertCreditLeavesWriteOff(
     .plus(credited._sum.total_gross ?? 0);
   if (total.gt(invoice.total_gross)) {
     throw limitExceeded(
-      'Part of this invoice is written off (Skonto or small amount). Undo the bank allocation before crediting it.',
+      'Part of this invoice is written off. Take the write-off back before crediting it (Skonto or small amount: undo the bank allocation).',
     );
   }
 }

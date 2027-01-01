@@ -30,20 +30,22 @@ export type WriteOffInvoice = {
   snapshot: unknown;
   items: { id: string; accounting_snapshot: unknown }[];
   credit_notes: { snapshot: unknown }[];
+  /** AUT-4237: VAT lines of the standing write-offs; what came in on a bad debt later is negative. */
+  standing?: WriteOffTaxLine[];
 };
 
-type Bucket = { rate: Prisma.Decimal; gross: Prisma.Decimal };
+export type Bucket = { rate: Prisma.Decimal; gross: Prisma.Decimal };
 
-const ZERO = new Prisma.Decimal(0);
+export const ZERO = new Prisma.Decimal(0);
 
-const cents = (value: Prisma.Decimal) =>
+export const cents = (value: Prisma.Decimal) =>
   value.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 
 /** VAT contained in a gross amount: 1/6 at 20 %, 19/119 at 19 %. */
-const containedTax = (gross: Prisma.Decimal, rate: Prisma.Decimal) =>
+export const containedTax = (gross: Prisma.Decimal, rate: Prisma.Decimal) =>
   cents(gross.mul(rate).div(rate.plus(100)));
 
-function allocationsOf(
+export function allocationsOf(
   invoice: Pick<WriteOffInvoice, 'items'>,
   snapshot: IssuedInvoiceSnapshot,
 ) {
@@ -59,7 +61,7 @@ function allocationsOf(
 }
 
 /** The account of the largest line with this rate (any line in margin documents). */
-function allocationFor(
+export function allocationFor(
   allocations: ReturnType<typeof allocationsOf>,
   rate: Prisma.Decimal | null,
 ): ResolvedAccountingAllocation | null {
@@ -113,7 +115,7 @@ function openBuckets(
 }
 
 /** Split by the gross share of each rate; the rounding rest goes to the largest amount. */
-function splitByRate(amount: Prisma.Decimal, buckets: Bucket[]): Bucket[] {
+export function splitByRate(amount: Prisma.Decimal, buckets: Bucket[]): Bucket[] {
   const total = buckets.reduce((sum, { gross }) => sum.plus(gross), ZERO);
   const shares = [...buckets]
     .sort((left, right) => right.gross.comparedTo(left.gross))
@@ -126,7 +128,7 @@ function splitByRate(amount: Prisma.Decimal, buckets: Bucket[]): Bucket[] {
   return shares.filter(({ gross }) => !gross.isZero());
 }
 
-function taxLine(
+export function taxLine(
   gross: Prisma.Decimal,
   tax: Prisma.Decimal,
   rate: Prisma.Decimal,
@@ -143,8 +145,14 @@ function taxLine(
   };
 }
 
-/** Margin VAT that earlier price reductions (AUT-2947) have not already taken back. */
-function remainingMarginTax(
+export function standingTaxLines(
+  writeOffs: readonly { tax_lines: unknown }[] | undefined,
+): WriteOffTaxLine[] {
+  return (writeOffs ?? []).flatMap((row) => row.tax_lines as WriteOffTaxLine[]);
+}
+
+/** Margin VAT that earlier price reductions (AUT-2947) and write-offs have not already taken back. */
+export function remainingMarginTax(
   invoice: WriteOffInvoice,
   marginTax: string,
 ): Prisma.Decimal {
@@ -152,7 +160,10 @@ function remainingMarginTax(
     const credit = snapshot as { margin?: { margin_tax: string } } | null;
     return left.minus(credit?.margin?.margin_tax ?? 0);
   }, new Prisma.Decimal(marginTax));
-  return Prisma.Decimal.max(rest, ZERO);
+  const written = (invoice.standing ?? [])
+    .filter((line) => line.margin)
+    .reduce((sum, line) => sum.plus(line.tax), ZERO);
+  return Prisma.Decimal.max(rest.minus(written), ZERO);
 }
 
 function marginLines(

@@ -330,6 +330,34 @@
       "public": true,
       "params": []
     },
+    "BAD_DEBT_ALREADY_REVERSED": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_AMOUNT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_DATE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_HAS_RECOVERY": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_NOT_POSSIBLE": {
+      "public": true,
+      "params": []
+    },
+    "BAD_DEBT_PAYMENT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "BANK_ALLOCATION_EXCEEDS_BALANCE": {
       "public": true,
       "params": []

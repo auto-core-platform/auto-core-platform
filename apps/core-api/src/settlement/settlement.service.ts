@@ -60,6 +60,7 @@ import {
 } from './settlement-snapshot.validation.js';
 import { BANK_USER_NAME_SELECT } from '../bank-reconciliation/bank-user-display-name.js';
 import { hashSettlementRecordRequest } from './settlement-request-hash.js';
+import { loadBadDebtHistory } from './bad-debt-history.js';
 import { SETTLEMENT_ERROR_CODES } from './settlement.constants.js';
 import {
   mapPaymentHistoryItem,
@@ -241,6 +242,9 @@ export class SettlementService {
         siteTimezone: site?.timezone,
       }),
       outstanding: computeInvoiceBalance(invoice).outstanding.toFixed(2),
+      // AUT-4237: written off as bad debt; money for it is still accepted.
+      badDebtOpen: computeInvoiceBalance(invoice).badDebt.toFixed(2),
+      badDebts: await loadBadDebtHistory(this.prisma, tenantId, invoiceId),
       // AUT-2945: credit of this invoice, the cap for a payout or offset.
       invoiceCredit: computeInvoiceCredit(
         computeInvoiceBalance(invoice),
