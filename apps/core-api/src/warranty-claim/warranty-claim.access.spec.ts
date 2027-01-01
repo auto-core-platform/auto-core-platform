@@ -1,4 +1,5 @@
 import type { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import type { VehicleDocumentStorage } from '../vehicle-document/vehicle-document.storage.js';
 import { jest } from '@jest/globals';
 import { ForbiddenException } from '@nestjs/common';
 import type { AuditService } from '../audit/audit.service.js';
@@ -27,6 +28,8 @@ jest.unstable_mockModule('../invoices/invoice-pdf-branding.helpers.js', () => ({
 const { WarrantyClaimPdfService } =
   await import('./warranty-claim-pdf.service.js');
 const { WarrantyClaimService } = await import('./warranty-claim.service.js');
+const { WarrantyClaimDocumentService } =
+  await import('./warranty-claim-document.service.js');
 
 /**
  * A dependency that fails the test as soon as anything touches it. The access check must run before
@@ -56,6 +59,14 @@ describe('warranty claim access for technicians', () => {
     untouched<SiteContextService>(),
     untouched<AuditService>(),
     untouched<WarrantyClaimFieldsService>(),
+    untouched<VehicleDocumentStorage>(),
+  );
+  const documents = new WarrantyClaimDocumentService(
+    untouched<PrismaService>(),
+    technician,
+    untouched<SiteContextService>(),
+    untouched<AuditService>(),
+    untouched<VehicleDocumentStorage>(),
   );
   const pdf = new WarrantyClaimPdfService(
     untouched<PrismaService>(),
@@ -73,6 +84,24 @@ describe('warranty claim access for technicians', () => {
     ['create', () => service.create('order-1', { type: 'GARANTIE' })],
     ['update', () => service.update('order-1', 'claim-1', {})],
     ['delete', () => service.delete('order-1', 'claim-1')],
+    ['document list', () => documents.list('order-1', 'claim-1')],
+    [
+      'document upload',
+      () => documents.upload('order-1', 'claim-1', undefined),
+    ],
+    [
+      'photo attach',
+      () => documents.attachPhoto('order-1', 'claim-1', 'media-1'),
+    ],
+    [
+      'document removal',
+      () => documents.remove('order-1', 'claim-1', 'document-1'),
+    ],
+    [
+      'document download',
+      () => documents.content('order-1', 'claim-1', 'document-1'),
+    ],
+    ['document archive', () => documents.archive('order-1', 'claim-1')],
     ['download the PDF', () => pdf.getPdf('order-1', 'claim-1')],
     [
       'enqueue PDF generation',

@@ -701,6 +701,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.voiceTranslationSettings.deleteMany(),
   },
   {
+    table: 'warranty_claim_documents',
+    clean: (p) => p.warrantyClaimDocument.deleteMany(),
+  },
+  {
     table: 'warranty_claim_lines',
     clean: (p) => p.warrantyClaimLine.deleteMany(),
   },
