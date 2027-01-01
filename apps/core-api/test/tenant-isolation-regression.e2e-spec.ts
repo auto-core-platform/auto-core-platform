@@ -194,6 +194,36 @@ describe('Tenant Isolation Regression (e2e)', () => {
     expect(countB).toBe(1);
   });
 
+  it('limits lists and counts below the global tenant row to the calling tenant', async () => {
+    await tenantAPrisma.brand.create({
+      data: { ...brandData(`${prefix}-nested-a`), tenant_id: tenantAId },
+    });
+    await tenantBPrisma.brand.create({
+      data: { ...brandData(`${prefix}-nested-b`), tenant_id: tenantBId },
+    });
+    const readBrands = (tenantId: string) =>
+      tenantAPrisma.tenant.findFirstOrThrow({
+        where: { id: tenantId },
+        include: { brands: true, _count: { select: { brands: true } } },
+      });
+
+    const own = await readBrands(tenantAId);
+    expect(own.brands.map((brand) => brand.name)).toContain(
+      `${prefix}-nested-a`,
+    );
+    expect(own._count.brands).toBe(own.brands.length);
+
+    const foreign = await readBrands(tenantBId);
+    expect(foreign.brands).toEqual([]);
+    expect(foreign._count.brands).toBe(0);
+
+    const countAll = await tenantAPrisma.tenant.findFirstOrThrow({
+      where: { id: tenantBId },
+      include: { _count: true },
+    });
+    expect(countAll._count.brands).toBe(0);
+  });
+
   it('stamps tenant_id on create and prevents cross-tenant visibility', async () => {
     const created = await tenantAPrisma.brand.create({
       data: {
