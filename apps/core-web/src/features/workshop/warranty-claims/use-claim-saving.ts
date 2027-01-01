@@ -54,13 +54,14 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     const taken = takeOverEditState(
       { latest: held.refs.latest.current, saved: held.refs.saved.current, base: held.refs.base.current },
       { latest: latestDraftRef.current, saved: savedDraftRef.current, base: baseRef.current },
+      initial.saved,
     )
     latestDraftRef.current = taken.latest
     savedDraftRef.current = taken.saved
     baseRef.current = taken.base
     setDraft(latestDraftRef.current)
     holdClaimEdit(claim.id, { latest: latestDraftRef, saved: savedDraftRef, base: baseRef }, held.review)
-  }, [held, claim.id])
+  }, [held, claim.id, initial])
 
   const staleError = () => new ClientValidationError(t('errors:codes.WARRANTY_CLAIM_STALE'))
 
@@ -116,7 +117,12 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
         releaseClaimEdit(claim.id)
         return true
       }
-      holdClaimEdit(claim.id, refs, { conflicts: next.conflicts, status: fresh.status, theirs: next.saved })
+      holdClaimEdit(claim.id, refs, {
+        conflicts: next.conflicts,
+        status: fresh.status,
+        theirs: next.saved,
+        open: true,
+      })
       // The page shows the claim as it was just read; a new status mounts the editor anew, which keeps the draft.
       queryClient.setQueryData(warrantyClaimKeys.detail(orderId, claim.id), fresh)
       return false
@@ -126,6 +132,11 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     } finally {
       setReloading(false)
     }
+  }
+
+  const setOpen = (open: boolean) => {
+    const current = readHeldClaimEdit(claim.id)
+    if (current?.review) holdClaimEdit(claim.id, current.refs, { ...current.review, open })
   }
 
   /**
@@ -151,6 +162,6 @@ export function useClaimSaving(orderId: string, claim: WarrantyClaim) {
     show,
     send,
     isHeld: () => readHeldClaimEdit(claim.id) !== null,
-    stale: { held: held !== null, review: held?.review ?? null, reloading, reload, resolve },
+    stale: { held: held !== null, review: held?.review ?? null, reloading, reload, setOpen, resolve },
   }
 }

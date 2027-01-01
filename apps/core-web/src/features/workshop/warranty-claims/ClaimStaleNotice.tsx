@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -72,6 +71,7 @@ type ClaimStaleNoticeProps = {
     review: ClaimReview | null
     reloading: boolean
     reload: () => Promise<boolean>
+    setOpen: (open: boolean) => void
     resolve: (keepMine: boolean) => void
   }
   mine: WarrantyClaimDraft
@@ -83,7 +83,6 @@ type ClaimStaleNoticeProps = {
 /** AUT-4236: tells that somebody else saved the claim first, and lets the advisor choose per reload. */
 export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNoticeProps) {
   const { t } = useTranslation('workshop')
-  const [open, setOpen] = useState(false)
   const fieldText = useFieldText(rows)
   if (!stale.held) return null
   const { review } = stale
@@ -91,12 +90,10 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
 
   const reload = async () => {
     if (stale.reloading) return
-    if (review) setOpen(true)
+    if (review) stale.setOpen(true)
     else if (await stale.reload()) onSave()
-    else setOpen(true)
   }
   const choose = (keepMine: boolean) => {
-    setOpen(false)
     stale.resolve(keepMine)
     onSave()
   }
@@ -117,7 +114,7 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
       >
         {t('warranty.stale.reload')}
       </Button>
-      <AlertDialog open={open && review !== null} onOpenChange={setOpen}>
+      <AlertDialog open={review?.open === true} onOpenChange={stale.setOpen}>
         <AlertDialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{t('warranty.stale.title')}</AlertDialogTitle>
@@ -125,6 +122,7 @@ export function ClaimStaleNotice({ stale, mine, rows, onSave }: ClaimStaleNotice
           {review?.conflicts.map((field) => (
             <section key={field} className="space-y-1 text-sm" data-testid={`claim-conflict-${field}`}>
               <h3 className="font-medium">{t(FIELD_LABELS[field])}</h3>
+              {!canStillEdit(field, review.status) && <p className="text-destructive">{t('warranty.stale.locked')}</p>}
               {[
                 { key: 'theirs', label: t('orderDetail.conflict.theirs'), draft: review.theirs },
                 { key: 'mine', label: t('orderDetail.conflict.mine'), draft: mine },

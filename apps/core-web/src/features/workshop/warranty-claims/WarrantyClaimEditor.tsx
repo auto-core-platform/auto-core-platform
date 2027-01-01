@@ -198,6 +198,8 @@ export function WarrantyClaimEditor({
   const saveOnUnmount = useRef<() => void>(() => undefined);
   useEffect(() => {
     saveOnUnmount.current = () => {
+      // A refused draft is kept for the next editor of this claim; there is nothing to send.
+      if (saving.isHeld()) return;
       const snapshot = latestDraftRef.current;
       // The save leaves an amount that cannot be read out, so the other edits still go through. The
       // advisor is told, because this editor is gone and cannot show the field error any more.
@@ -261,6 +263,7 @@ export function WarrantyClaimEditor({
       if (saving.isHeld()) {
         saving.show({ ...latestDraftRef.current, ...dialogDraft(extra) });
         setDecisionOutcome(null);
+        claimBrand.setSubmitOpen(false);
       }
       setBusyAction(null);
     }

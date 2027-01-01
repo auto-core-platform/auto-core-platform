@@ -85,20 +85,27 @@ export function baseAfterSave(base: ClaimBase, payload: UpdateWarrantyClaimPaylo
 export function baseAfterUnanswered(base: ClaimBase, payload: UpdateWarrantyClaimPayload, claim: WarrantyClaim): ClaimBase {
   const values = claimValues(claim)
   const sent: Array<keyof ClaimBase> = [...sentFields(payload), ...(payload.status ? (['status'] as const) : [])]
-  return { ...base, ...pick(values, sent.filter((field) => same(values[field], payload[field]))) }
+  const stored = sent.filter((field) => same(values[field], payload[field]))
+  return { ...base, ...pick(values, stored.length > 0 ? [...stored, ...cleared(payload, values)] : []) }
 }
 
 /** One text for values the claim stores the same way. */
 function comparable(value: unknown): string {
   if (Array.isArray(value)) return JSON.stringify([...value].sort())
   if (value && typeof value === 'object') {
-    const entries = Object.entries(value).filter(([, entry]) => String(entry).trim() !== '')
+    const entries = Object.entries(value)
+      .map(([key, entry]) => [key, String(entry).trim()])
+      .filter(([, entry]) => entry !== '')
     return JSON.stringify(entries.sort(([a], [b]) => a.localeCompare(b)))
   }
   return JSON.stringify(typeof value === 'string' ? value.trim() : (value ?? ''))
 }
 
 const same = (a: unknown, b: unknown) => comparable(a) === comparable(b)
+
+function baseField(field: DraftField): keyof ClaimBase {
+  return BASE_FIELD[field] ?? (field as keyof ClaimBase)
+}
 
 /** Two draft values that save the same: amounts count by their number, not by how they are typed. */
 function sameEntry(field: DraftField, a: unknown, b: unknown): boolean {
@@ -147,7 +154,7 @@ export function reloadEditState(state: ClaimEditState, claim: WarrantyClaim): Cl
       latest[field] = server[field]
       continue
     }
-    const key = BASE_FIELD[field] ?? (field as keyof ClaimBase)
+    const key = baseField(field)
     const overtaken = !same(state.base[key], base[key]) || !canStillEdit(field, claim.status)
     if (overtaken && !sameEntry(field, state.latest[field], server[field])) conflicts.push(field)
   }
@@ -155,11 +162,22 @@ export function reloadEditState(state: ClaimEditState, claim: WarrantyClaim): Cl
 }
 
 /**
- * Takes over the draft of an editor that was refused after this one came up. What was typed here stays;
- * everything else, and what the values started from, comes from the refused editor.
+ * Takes over the draft of an editor that was refused after this one came up. What was typed or saved here
+ * since `mounted` stays; everything else, and what the values started from, comes from the refused editor.
  */
-export function takeOverEditState(refused: ClaimEditState, own: ClaimEditState): ClaimEditState {
-  const typedHere = (Object.keys(own.latest) as DraftField[]).filter((field) => !same(own.latest[field], own.saved[field]))
-  const kept = Object.fromEntries(typedHere.map((field) => [field, own.latest[field]]))
-  return { latest: { ...refused.latest, ...kept }, saved: refused.saved, base: refused.base }
+export function takeOverEditState(
+  refused: ClaimEditState,
+  own: ClaimEditState,
+  mounted: WarrantyClaimDraft,
+): ClaimEditState {
+  const fields = Object.keys(own.latest) as DraftField[]
+  const savedHere = fields.filter((field) => !same(own.saved[field], mounted[field]))
+  const typedHere = fields.filter((field) => !same(own.latest[field], own.saved[field]))
+  const from = <T extends object>(source: T, keys: ReadonlyArray<keyof T>) =>
+    Object.fromEntries(keys.map((key) => [key, source[key]])) as Partial<T>
+  return {
+    latest: { ...refused.latest, ...from(own.latest, [...savedHere, ...typedHere]) },
+    saved: { ...refused.saved, ...from(own.saved, savedHere) },
+    base: { ...refused.base, ...from(own.base, savedHere.map(baseField)) },
+  }
 }

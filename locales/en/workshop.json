@@ -1932,7 +1932,8 @@
       "back": "Back",
       "brandData": "Manufacturer fields",
       "causingPart": "Causing part",
-      "mainLabour": "Main labour"
+      "mainLabour": "Main labour",
+      "locked": "Locked: copy it now."
     }
   },
   "orderHeader": {

@@ -257,6 +257,8 @@ describe("WarrantyClaimEditor: saved by someone else (AUT-4236)", () => {
 
     reload();
     await screen.findByTestId("claim-conflict-decisionNote-mine");
+    expect(screen.getByTestId("claim-conflict-complaint")).toHaveTextContent(ws.locked);
+    expect(screen.getByTestId("claim-conflict-decisionNote")).not.toHaveTextContent(ws.locked);
     fireEvent.click(screen.getByRole("button", { name: conflict.saveMine }));
 
     await waitFor(() => expect(patches()).toHaveLength(2), { timeout: 2000 });

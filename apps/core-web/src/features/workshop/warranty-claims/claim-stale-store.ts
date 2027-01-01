@@ -18,6 +18,8 @@ export type ClaimReview = {
   status: WarrantyClaimStatus
   /** The reloaded claim as a draft: the other person's values. */
   theirs: WarrantyClaimDraft
+  /** Whether the choice is on screen. Kept here: a new status mounts the editor anew. */
+  open: boolean
 }
 
 export type HeldClaimEdit = { refs: ClaimEditRefs; review: ClaimReview | null; generation: number }
