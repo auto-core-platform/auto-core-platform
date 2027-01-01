@@ -2,6 +2,7 @@ import { test, expect } from './fixtures/test'
 import { readFile } from 'node:fs/promises'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { mockCheckInPage } from './utils/check-in-mocks'
 import { expectPaletteActions } from './utils/palette'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
@@ -613,3 +614,90 @@ for (const width of [375, 1280]) {
     })
   })
 }
+
+// AUT-4909: at drop-off the customer signs the condition and then the repair order, on the same device.
+test.describe('AUT-4909: condition and repair order signed one after the other (375px)', () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
+
+  test('WHEN the condition is signed THEN the repair order is signed next', async ({ page }, testInfo) => {
+    await page.addInitScript((siteId) => window.localStorage.setItem('e2e-active-site-id', siteId), E2E_SITE_ID)
+    const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-4909', status: 'INTAKE', odometer: 88000, fuel_level: 60 })
+    await mockCheckInPage(page, order, order.vehicle)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/media`), (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 201, json: { id: 'media-signature-1', purpose: 'CHECK_IN_SIGNATURE' } })
+        : route.fulfill({ json: { data: [] } }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/check-in/complete`), (route) =>
+      route.fulfill({
+        json: {
+          id: CHECK_IN_ID, workshop_order_id: ORDER_ID, status: 'COMPLETED', revision: 3, odometer: 88000, fuel_level: 60,
+          condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+          damage_markers_json: [], items_left: '', key_count: 0, warning_lights: [], completed_at: new Date().toISOString(),
+        },
+      }),
+    )
+    let signed: Record<string, unknown> | undefined
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/repair-orders`), (route) =>
+      route.fulfill({
+        json: {
+          requirement: 'REMIND',
+          isInternal: false,
+          needed: !signed,
+          signed: Boolean(signed),
+          approvedEstimate: false,
+          waiver: null,
+          documents: [],
+          unsignedTaskIds: [],
+          draft: {
+            contentSha256: 'a'.repeat(64),
+            customer: { name: 'Alex Muster', address_street: 'Testweg 1', address_zip: '1010', address_city: 'Wien', phone: null, email: null, preferred_language: 'de' },
+            payer: null,
+            vehicle: { make: 'VW', model: 'Golf', plate: 'W-TEST 1', vin: 'VINSYNTH000000001', mileage: 88000 },
+            reportedIssue: 'Geräusch vorne links',
+            tasks: [{ id: 'task-1', title: 'Bremsen prüfen' }],
+            linesTotalGrossCents: 24000,
+            approvalLimitCents: null,
+            wishedDateDefault: null,
+            terms: null,
+          },
+        },
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/repair-orders/sign`), (route) => {
+      signed = route.request().postDataJSON() as Record<string, unknown>
+      return route.fulfill({ status: 201, json: { id: 'repair-order-1' } })
+    })
+
+    const draw = async () => {
+      const canvas = page.getByTestId('check-in-signature-canvas')
+      await canvas.scrollIntoViewIfNeeded()
+      const box = (await canvas.boundingBox())!
+      await page.mouse.move(box.x + 30, box.y + 40)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 140, box.y + 90, { steps: 6 })
+      await page.mouse.up()
+    }
+
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}/check-in`)
+    await expect(page.getByTestId('check-in-step-vehicle')).toBeVisible()
+    await page.getByTestId('check-in-next').click()
+    await page.getByTestId('check-in-next').click()
+    await page.getByTestId('check-in-signed-by-name').fill('Alex Muster')
+    await page.getByRole('checkbox', { name: deWorkshop.checkIn.review.signatureAcknowledgementAria }).check()
+    await draw()
+    await page.getByTestId('check-in-complete').click()
+
+    const dialog = page.getByRole('dialog', { name: deWorkshop.repairOrder.title })
+    await expect(dialog).toBeVisible({ timeout: 15_000 })
+    await expect(dialog).toContainText('Bremsen prüfen')
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await testInfo.attach('repair-order-dialog-de-375', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' })
+
+    await draw()
+    await dialog.getByRole('button', { name: deWorkshop.repairOrder.sign }).click()
+    await expect(dialog).toHaveCount(0)
+    expect(signed).toMatchObject({ channel: 'CHECK_IN', priceMode: 'LINES', signedByName: 'Alex Muster' })
+    await expect(page).toHaveURL(new RegExp(`/workshop/orders/${ORDER_ID}$`))
+  })
+})

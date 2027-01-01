@@ -25,35 +25,39 @@ export function RepairOrderDialog(props: {
   const dialog = useRepairOrderSubmit(props)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92svh] max-w-2xl overflow-y-auto" aria-describedby={undefined}>
+      <DialogContent fullScreenOnPhone className="max-h-[92svh] max-w-2xl" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t('repairOrder.title')}</DialogTitle>
         </DialogHeader>
-        <RepairOrderSummary draft={draft} />
-        <RepairOrderFields draft={draft} form={dialog.form} set={dialog.set} />
-        <CheckInSignaturePad
-          readOnly={false}
-          signedByName={dialog.form.name}
-          onSignedByNameChange={(name) => dialog.set({ name })}
-          acknowledged={false}
-          onAcknowledgedChange={() => undefined}
-          padRef={dialog.padRef}
-          onInkChange={dialog.setHasInk}
-          intro={<h3 className="text-sm font-medium">{t('repairOrder.signatureTitle')}</h3>}
-        />
+        <div className="space-y-4">
+          <RepairOrderSummary draft={draft} />
+          <RepairOrderFields draft={draft} form={dialog.form} set={dialog.set} />
+          <CheckInSignaturePad
+            readOnly={false}
+            signedByName={dialog.form.name}
+            onSignedByNameChange={(name) => dialog.set({ name })}
+            acknowledged={false}
+            onAcknowledgedChange={() => undefined}
+            padRef={dialog.padRef}
+            onInkChange={dialog.setHasInk}
+            intro={<h3 className="text-sm font-medium">{t('repairOrder.signatureTitle')}</h3>}
+          />
+        </div>
         <DialogFooter className="gap-2 sm:items-start">
-          <Button variant="ghost" className="min-h-11" onClick={onClose}>
-            {t('repairOrder.later')}
-          </Button>
-          <Button
-            variant="outline"
-            className="min-h-11"
-            disabled={!dialog.canPrint || dialog.busy}
-            aria-describedby={dialog.canPrint ? undefined : disabledReasonDescribedBy(REASON_ID, dialog.reason)}
-            onClick={() => void dialog.printSheet()}
-          >
-            {t('repairOrder.print')}
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" className="min-h-11 flex-1" onClick={onClose}>
+              {t('repairOrder.later')}
+            </Button>
+            <Button
+              variant="outline"
+              className="min-h-11 flex-1"
+              disabled={!dialog.canPrint || dialog.busy}
+              aria-describedby={dialog.canPrint ? undefined : disabledReasonDescribedBy(REASON_ID, dialog.reason)}
+              onClick={() => void dialog.printSheet()}
+            >
+              {t('repairOrder.print')}
+            </Button>
+          </div>
           <div className="flex flex-col gap-1 sm:items-end">
             <Button
               className="min-h-11"

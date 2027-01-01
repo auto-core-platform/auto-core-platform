@@ -1,5 +1,6 @@
 import type { PrintRepairOrderPayload, RepairOrderDraft, RepairOrderPriceMode } from '@/api/workshop-repair-order'
-import { amountToText, readAmount } from '@/lib/amount-input'
+import { amountToText } from '@/lib/amount-input'
+import { parseEuroToCents } from '@/lib/euro-input'
 
 export type RepairOrderLocale = PrintRepairOrderPayload['locale']
 
@@ -33,8 +34,7 @@ export function initialRepairOrderForm(draft: RepairOrderDraft, language: string
 
 /** The typed upper limit in cents; null while it is empty, unreadable or not above zero. */
 export function limitCents(text: string): number | null {
-  const amount = readAmount(text)
-  return amount ? Math.round(amount * 100) : null
+  return parseEuroToCents(text) || null
 }
 
 /** What is still missing of the price choice, as a `repairOrder.missing` key. */
