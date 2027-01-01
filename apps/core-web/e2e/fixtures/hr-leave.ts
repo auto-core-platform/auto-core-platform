@@ -40,6 +40,11 @@ export function addIsoDays(iso: string, days: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
+/** The year of the leave pages: Vienna starts a new year before UTC does. */
+export function viennaYear(): number {
+  return Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna', year: 'numeric' }).format(new Date()))
+}
+
 export function isoDaysFromNow(days: number): string {
   return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
 }
