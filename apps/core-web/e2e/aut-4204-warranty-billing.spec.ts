@@ -119,6 +119,8 @@ async function mockOrderWithClaim(page: Page, scenario: Scenario) {
     [`/api/workshop/orders/${ORDER_ID}/mechanic-findings`, { data: [] }],
     ['/api/workshop/resources', { mechanics: [], bays: [] }],
     ['/api/sales/invoices/inv-draft-1', { id: 'inv-draft-1', status: 'DRAFT', items: [] }],
+    [`/api/workshop/orders/${ORDER_ID}/documents`, { documents: [], photos: [] }],
+    [`/api/workshop/orders/${ORDER_ID}/warranty-claims/${CLAIM_ID}/documents`, { data: [] }],
   ]
   for (const [path, body] of empty) await page.route(route(path), (r) => r.fulfill(json(body)))
 

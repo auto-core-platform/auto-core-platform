@@ -201,10 +201,10 @@ export class WarrantyClaimService {
 
     return this.prisma.$transaction(async (tx) => {
       const actorUserId = await findWarrantyAuditActorId(
-      tx,
-      this.tenantContext,
-      tenantId,
-    );
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
       const created = await tx.warrantyClaim.create({
         data: {
           tenant_id: tenantId,
@@ -362,10 +362,10 @@ export class WarrantyClaimService {
       assertWarrantyClaimDecisionDate(next.status, next.decisionDate);
 
       const actorUserId = await findWarrantyAuditActorId(
-      tx,
-      this.tenantContext,
-      tenantId,
-    );
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
 
       // A save that changes nothing writes nothing, so updatedAt and the list date stay as they were.
       if (contentChanged || metadataChanged || statusChanged) {
@@ -460,10 +460,10 @@ export class WarrantyClaimService {
       await this.assertClaimUnreferenced(tx, tenantId, claimId);
 
       const actorUserId = await findWarrantyAuditActorId(
-      tx,
-      this.tenantContext,
-      tenantId,
-    );
+        tx,
+        this.tenantContext,
+        tenantId,
+      );
       // The rows cascade with the claim; their objects are removed once that is committed.
       const documents = await tx.warrantyClaimDocument.findMany({
         where: { tenant_id: tenantId, warranty_claim_id: claimId },
