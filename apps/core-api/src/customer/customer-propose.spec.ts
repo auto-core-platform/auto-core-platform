@@ -34,6 +34,7 @@ function customerRow(overrides: Record<string, unknown> = {}) {
     company_name: null,
     email: 'max@example.at',
     phone: '+43 664 123456',
+    further_phones: [],
     vat_id: null,
     address_street: 'Mustergasse 1',
     address_zip: '1010',
@@ -81,7 +82,7 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
       ),
   };
   const agentProposal = { findFirst: jest.fn().mockResolvedValue(null) };
-  const prisma = {
+  const prisma: PrismaService = {
     site: {
       findFirst: jest
         .fn()
@@ -90,6 +91,8 @@ function createHarness(rows: Record<string, unknown>[] = []): Harness {
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer,
     agentProposal,
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    $transaction: jest.fn((write: (tx: unknown) => unknown) => write(prisma)),
   } as unknown as PrismaService;
   return { prisma, customer, agentProposal };
 }
@@ -915,6 +918,32 @@ describe('customer update submit path (AUT-2788)', () => {
       response: { code: 'CUSTOMER_STALE_PROPOSAL' },
     });
     expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('swaps with a further number and keeps the others (AUT-4905)', async () => {
+    const work = { phone: '0316 555123', kind: 'WORK', note: 'Büro' };
+    const home = { phone: '01 7654321', kind: 'HOME', note: null };
+    const harness = createHarness([
+      customerRow({ phone_kind: 'MOBILE', further_phones: [work, home] }),
+    ]);
+    const proposal = await enrichCustomerUpdateSubmit(context(harness), {
+      customer_id: CUSTOMER_ID,
+      phone: '+43 316 555123',
+    });
+
+    await applyCustomerUpdateProposal(context(harness), proposal);
+
+    expect(harness.customer.update.mock.calls[0][0].data).toMatchObject({
+      phone: '+43 316 555123',
+      phone_digits: '0316555123',
+      phone_kind: 'WORK',
+      phone_note: 'Büro',
+      further_phones: [
+        { phone: '+43 664 123456', kind: 'MOBILE', note: null },
+        home,
+      ],
+      further_phone_digits: ' 0664123456 017654321 ',
+    });
   });
 
   it('refuses a blank phone with its own code', async () => {

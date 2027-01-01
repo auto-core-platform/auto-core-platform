@@ -14,6 +14,7 @@ import {
   ApiCreditLimit,
   ApiPaymentMode,
 } from './customer-payment-fields.decorators.js';
+import { CustomerPhoneNumberDto } from './customer-phone-number.dto.js';
 
 export class CustomerHistoryMetaDto {
   @ApiProperty()
@@ -73,6 +74,12 @@ export class CustomerDetailResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+
+  @ApiProperty({
+    type: () => [CustomerPhoneNumberDto],
+    description: 'All phone numbers, the preferred one (`phone`) first.',
+  })
+  phone_numbers!: CustomerPhoneNumberDto[];
 
   @ApiProperty({ type: String, required: false, nullable: true })
   vat_id?: string | null;

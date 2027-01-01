@@ -7,6 +7,7 @@ import type { PhoneContact } from '@/components/customers/phone-contact-badge'
 import type { CustomerContactHint } from '@/components/customers/CustomerContactHintBadges'
 import { formatDateUtcMedium, localeCompareDisplay } from '@/lib/format'
 import { companyContactPerson } from '@/lib/format-customer-name'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 import { viennaToday } from '@/lib/remaining-days'
 import { matchesDueSearch, type DueSearchFields } from './gewaehrleistung-due-search'
 
@@ -43,6 +44,7 @@ export type DueRow = {
   customerId: string | null
   customerHint?: CustomerContactHint | null
   phone: string
+  furtherPhones?: CustomerPhoneNumber[]
   phoneConsentAllowed: boolean
   phoneContact: PhoneContact
   email: string
@@ -79,6 +81,7 @@ function dueSearchFields(row: VehicleGewaehrleistungDueRow): DueSearchFields {
     saleNumber: row.sale_number,
     customer: customerName(row),
     phone: row.customer.phone ?? '',
+    furtherPhones: row.customer.further_phones?.map((entry) => entry.phone),
     dateLabels: [
       optionalDueDate(row.handed_over_at, ''),
       formatDueDate(row.gewaehrleistung_ends_on),
@@ -114,6 +117,7 @@ export function mapDueRow(row: VehicleGewaehrleistungDueRow, emDash: string, not
     contactPerson: companyContactPerson(row.customer),
     customerId: row.customer_id || null,
     phone: row.customer.phone ?? '',
+    furtherPhones: row.customer.further_phones,
     customerHint: row.customer_hint,
     phoneConsentAllowed: row.phone_consent_allowed,
     phoneContact: row.phone_contact ?? (row.phone_consent_allowed ? 'GRANTED' : 'UNKNOWN'),

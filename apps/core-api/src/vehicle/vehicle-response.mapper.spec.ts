@@ -86,6 +86,28 @@ describe('vehicle response mapper', () => {
   });
 
   describe('toVehicleDetailResponse', () => {
+    it('lists the further numbers of the customer, and no key when they were not loaded (AUT-4905)', () => {
+      const answer = (customer: object) =>
+        toVehicleDetailResponse(
+          {
+            id: 'vehicle-1',
+            first_registration_date: null,
+            customer,
+            inspection_records: [],
+            sales: [],
+          } as never,
+          [siteId],
+          new Date('2026-10-13T12:00:00.000Z'),
+        ).customer;
+      const work = { note: null, kind: 'WORK', phone: '0316 555123' };
+
+      expect(answer({ id: 'c-1', further_phones: [work] })).toEqual({
+        id: 'c-1',
+        further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+      });
+      expect(answer({ id: 'c-1' })).not.toHaveProperty('further_phones');
+    });
+
     it('omits Kaufvertrag archive internals from nested sales and attaches the Pickerl due state', () => {
       const response = toVehicleDetailResponse(
         {

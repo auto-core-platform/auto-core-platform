@@ -17,7 +17,15 @@ import {
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import { confirmationAfterEmailWrite } from '../customer/customer-contact-email.js';
 import { withMarketingContactFlags } from '../customer/customer-marketing-flags.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import {
+  customerPhones,
+  readFurtherPhones,
+  REVEAL_CUSTOMER_PHONES,
+  toPhoneColumns,
+  type StoredCustomerPhones,
+} from '../customer/customer-phones.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
+import { planImportedPhones } from './customer-import.phones.js';
 import {
   recordImportRowBeforeSnapshot,
   recordImportRowEntityId,
@@ -41,13 +49,12 @@ export type CustomerApplyContext = {
   audit: ImportAuditWriter;
 };
 
-export type CustomerSnapshotFields = {
+export type CustomerSnapshotFields = StoredCustomerPhones & {
   type: string;
   company_name: string | null;
   first_name: string;
   last_name: string;
   email: string | null;
-  phone: string | null;
   vat_id: string | null;
   address_street: string | null;
   address_zip: string | null;
@@ -84,7 +91,6 @@ export function buildCustomerUpdateData(
       ['first_name', payload.first_name],
       ['last_name', payload.last_name],
       ['email', payload.email],
-      ['phone', payload.phone],
       ['vat_id', payload.vat_id],
       ['address_street', payload.address_street],
       ['address_zip', payload.address_zip],
@@ -116,7 +122,8 @@ export function buildCustomerUpdateData(
       Object.assign(data, implied);
     }
   }
-  return withPhoneDigits(data);
+  const phones = planImportedPhones(customerPhones(existing), payload, options);
+  return phones.changed ? { ...data, ...toPhoneColumns(phones.next) } : data;
 }
 
 function billToContext(ctx: CustomerApplyContext) {
@@ -212,7 +219,7 @@ async function createCustomer(
       : 'GDPR_INACTIVE_3Y';
   const priceGroupId = await resolvePriceGroupId(tx, ctx.tenantId, payload);
   const created = await tx.customer.create({
-    data: withPhoneDigits({
+    data: {
       tenant_id: ctx.tenantId,
       ...(priceGroupId ? { labor_price_group_id: priceGroupId } : {}),
       type: payload.type as Prisma.CustomerCreateInput['type'],
@@ -220,7 +227,7 @@ async function createCustomer(
       first_name: String(payload.first_name),
       last_name: String(payload.last_name),
       email: payload.email as string | null,
-      phone: payload.phone as string | null,
+      ...toPhoneColumns(planImportedPhones([], payload, {}).next),
       vat_id: payload.vat_id as string | null,
       address_street: payload.address_street as string | null,
       address_zip: payload.address_zip as string | null,
@@ -240,7 +247,7 @@ async function createCustomer(
             legacy_restricted_reason: legacyRestrictedReason,
           }
         : {}),
-    }),
+    },
   });
   await createExternalMapping(
     tx,
@@ -321,8 +328,17 @@ async function updateCustomer(
   externalId: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
+  // The numbers are planned again on the locked row: a change after the preview must not be lost.
+  await lockSingleTenantTableRow(
+    tx,
+    'customers',
+    ctx.tenantId,
+    entityId,
+    'FOR NO KEY UPDATE',
+  );
   const before = await tx.customer.findFirst({
     where: { tenant_id: ctx.tenantId, id: entityId },
+    omit: REVEAL_CUSTOMER_PHONES,
   });
   if (!before) {
     throw new Error('Customer not found');
@@ -344,6 +360,10 @@ async function updateCustomer(
   const restriction = planLegacyRestriction(before, payload);
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
+    phone_kind: before.phone_kind,
+    phone_note: before.phone_note,
+    further_phones: readFurtherPhones(before.further_phones),
+    further_phone_digits: before.further_phone_digits,
     ...priceGroup.before,
     ...restriction.before,
     default_bill_to_customer_id: before.default_bill_to_customer_id,
@@ -368,6 +388,8 @@ async function updateCustomer(
   const after = await tx.customer.update({
     where: { id: entityId },
     data: updateData,
+    // Revealed, so the audit names a change of further numbers only.
+    omit: REVEAL_CUSTOMER_PHONES,
   });
   await applyBillToLinks(
     tx,

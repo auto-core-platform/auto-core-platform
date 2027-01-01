@@ -1,4 +1,5 @@
 import type { CustomerMergeFieldGroup, CustomerMergePreview } from '@/api/customer-merge'
+import { isSamePhone } from '@/lib/phone-digits'
 import { formatCurrency } from '@/lib/utils'
 
 type MergeCustomer = CustomerMergePreview['source']['customer']
@@ -31,6 +32,13 @@ export function describeMergeField(
   return PARTS[group](customer, formatDays)
     .filter((part) => part !== null && part !== undefined && part !== '')
     .join(group === 'name' ? ' ' : ', ')
+}
+
+/** The numbers after the merge: the preferred number of the chosen side first, then the order of the preview. */
+export function phonesAfterMerge(preview: CustomerMergePreview, side: 'source' | 'target' | undefined) {
+  const preferred = side ? preview[side].customer.phone : null
+  const isPreferred = (entry: CustomerMergePreview['phones'][number]) => isSamePhone(entry.phone, preferred)
+  return [...preview.phones.filter(isPreferred), ...preview.phones.filter((entry) => !isPreferred(entry))]
 }
 
 /** Only the groups that differ need a choice. */

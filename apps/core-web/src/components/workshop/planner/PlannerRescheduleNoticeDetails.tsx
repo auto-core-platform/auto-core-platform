@@ -2,6 +2,7 @@ import { Mail, Phone, BellOff, PhoneCall, PhoneMissed } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { RescheduleNoticeDecision, RescheduleNoticeStatus } from '@/api/workshop-reschedule-notice'
 import { contactHref, hasPhoneDigits, type ContactKind } from '@/components/contact/contact-href'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { Button } from '@/components/ui/button'
 import { DisabledReason } from '@/components/ui/disabled-reason'
 import { formatDateTime } from '@/lib/format/display'
@@ -46,7 +47,10 @@ export function RescheduleNoticeContact({ status }: { status?: RescheduleNoticeS
   if (!status) return null
   return (
     <div className="min-w-0">
-      <ContactLine kind="phone" value={status.phone} />
+      <div className="flex items-center gap-1">
+        <ContactLine kind="phone" value={status.phone} />
+        <CustomerOtherPhones phones={status.further_phones} shown={[status.phone]} callable />
+      </div>
       <ContactLine kind="email" value={status.email} />
     </div>
   )

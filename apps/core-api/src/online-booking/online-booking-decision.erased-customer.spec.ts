@@ -39,6 +39,7 @@ describe('online booking and an erased customer (AUT-4698)', () => {
       ...holder,
       email: 'anna@example.com',
       phone_digits: null,
+      further_phone_digits: null,
       vehicles: [],
     };
 

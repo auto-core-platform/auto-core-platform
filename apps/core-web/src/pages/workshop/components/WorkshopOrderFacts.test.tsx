@@ -1,10 +1,11 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import type { WorkshopOrder } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deCommon from '../../../../../../locales/de/common.json'
 import { WorkshopOrderFacts } from './WorkshopOrderFacts'
 
 const auth = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
@@ -64,6 +65,20 @@ describe('WorkshopOrderFacts', () => {
     cleanup()
     renderFacts({ callback_phone: '0660 1234567' })
     expect(screen.queryByTestId('order-fact-callback')).not.toBeInTheDocument()
+  })
+
+  it('opens the work number of the customer next to the preferred one (AUT-4905)', () => {
+    renderFacts({ customer: { ...base.customer!, further_phones: [{ phone: '0316 555123', kind: 'WORK' as const, note: 'ab 17 Uhr' }] } })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+    const numbers = screen.getByRole('dialog', { name: deCommon.customerPhones.others })
+    expect(numbers).toHaveTextContent('Arbeit, ab 17 Uhr')
+    expect(within(numbers).getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
+  })
+
+  it.each([undefined, []])('renders no extra button with one number (%o)', (further_phones) => {
+    renderFacts({ customer: { ...base.customer!, further_phones } })
+    expect(screen.getByTestId('order-call-customer-link')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCommon.customerPhones.others })).not.toBeInTheDocument()
   })
 
   it('says dealer stock and offers no call without a customer', () => {

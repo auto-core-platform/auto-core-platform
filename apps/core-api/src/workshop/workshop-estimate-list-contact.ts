@@ -8,6 +8,7 @@ import {
   isPhoneCallAllowed,
   type PhoneContactState,
 } from '../customer-consent/phone-call-permission.js';
+import { furtherPhonesField } from '../customer/customer-phones.js';
 import { estimateFollowUpCallBlockReason } from './workshop-estimate-follow-up-call.js';
 import type {
   WorkshopEstimateListBaseRow,
@@ -49,7 +50,7 @@ export async function attachEstimateListContact(
         ? Promise.resolve([])
         : db.customer.findMany({
             where: { tenant_id: tenantId, id: { in: customerIds } },
-            select: { id: true, phone: true },
+            select: { id: true, phone: true, further_phones: true },
           }),
       db.followUpEntry.findMany({
         where: {
@@ -86,7 +87,7 @@ export async function attachEstimateListContact(
         select: { workshop_estimate_version_id: true, text: true },
       }),
     ]);
-  const phoneByCustomer = new Map(customers.map((c) => [c.id, c.phone]));
+  const customerById = new Map(customers.map((c) => [c.id, c]));
   const requestedByVersion = new Map(
     requested.map((v) => [v.id, v.estimate.requested_by_customer]),
   );
@@ -95,9 +96,9 @@ export async function attachEstimateListContact(
   );
   return rows.map((row) => {
     const entry = entryByVersion.get(row.version_id);
-    const phone = row.customer_id
-      ? (phoneByCustomer.get(row.customer_id)?.trim() ?? null)
-      : null;
+    const customer = row.customer_id
+      ? customerById.get(row.customer_id)
+      : undefined;
     const call = followUpCallFields(
       row,
       row.customer_id ? stateByCustomer.get(row.customer_id) : 'BLOCKED',
@@ -106,7 +107,8 @@ export async function attachEstimateListContact(
     );
     return {
       ...row,
-      customer_phone: phone || null,
+      customer_phone: customer?.phone?.trim() || null,
+      ...furtherPhonesField(customer ?? {}),
       ...call,
       follow_up: entry ? toFollowUpEntryResponse(entry) : null,
       customer_questions: questions

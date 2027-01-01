@@ -13,6 +13,7 @@ const PII_KEYS = [
   'customerId',
   'customerName',
   'customerPhone',
+  'customerFurtherPhones',
   'customerEmail',
 ] as const;
 
@@ -47,6 +48,7 @@ function row(): any {
       first_name: 'Test',
       last_name: 'Kunde',
       phone: '+43 660 0000000',
+      further_phones: [{ phone: '+43 660 0000001', kind: 'WORK', note: null }],
       email: 'kunde@example.test',
     },
     vehicle: { plate: 'W-TEST1' },
@@ -129,6 +131,9 @@ describe('tyre set customer data needs customer.read (AUT-2493)', () => {
         customerId: 'cust-1',
         customerName: 'Test Kunde',
         customerPhone: '+43 660 0000000',
+        customerFurtherPhones: [
+          { phone: '+43 660 0000001', kind: 'WORK', note: null },
+        ],
         customerEmail: 'kunde@example.test',
         number: 'TS-000007',
         vehiclePlate: 'W-TEST1',

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAccess } from '@/access/use-access'
 import { CustomerContactHintBadges } from '@/components/customers/CustomerContactHintBadges'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { CustomerEmailCell, CustomerNameLink, CustomerPhoneCell } from '@/components/customers/customer-contact-cells'
 import { Button } from '@/components/ui/button'
 import { canCreateWorkshopEntry } from '@/features/actions/action-role-predicates'
@@ -19,12 +20,20 @@ export function CampaignContact({ row }: { row: OpenCampaignRow }) {
     <div className='mt-1 flex flex-wrap items-center gap-x-4 gap-y-1' data-testid='open-campaign-contact'>
       <CustomerNameLink customerId={customer.id} name={customer.name} />
       <CustomerContactHintBadges hint={row.customer_hint} />
-      <CustomerPhoneCell
-        phone={customer.phone}
-        phoneConsentAllowed={customer.phone_consent_allowed}
-        showNoCallBadge={!doNotContact}
-        emDash={emDash}
-      />
+      <div className='flex items-center gap-1'>
+        <CustomerPhoneCell
+          phone={customer.phone}
+          phoneConsentAllowed={customer.phone_consent_allowed}
+          showNoCallBadge={!doNotContact}
+          emDash={emDash}
+        />
+        {/* A consent covers the preferred number only; a safety recall needs none. */}
+        <CustomerOtherPhones
+          phones={customer.further_phones}
+          shown={[customer.phone]}
+          callable={row.type === 'RECALL' && customer.phone_consent_allowed}
+        />
+      </div>
       <CustomerEmailCell email={customer.email} linked={!doNotContact} emDash={emDash} />
     </div>
   )

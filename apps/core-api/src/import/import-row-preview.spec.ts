@@ -1,4 +1,5 @@
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   buildImportRowPreviews,
@@ -72,6 +73,9 @@ const storedCustomer = {
   last_name: 'Groessl',
   email: 'anna@example.test',
   phone: '0664 1',
+  phone_kind: null,
+  phone_note: null,
+  further_phones: [],
   payment_mode: null,
   block_level: 'NONE',
   credit_limit: new Prisma.Decimal('100.00'),
@@ -102,7 +106,48 @@ describe('buildImportRowPreviews', () => {
     ]);
     expect(result.prisma.customer.findMany).toHaveBeenCalledWith({
       where: { tenant_id: TENANT, id: { in: ['e1'] } },
+      omit: REVEAL_CUSTOMER_PHONES,
     });
+  });
+
+  it('WHEN a customer gets a work number and a new preferred one THEN each column is listed', async () => {
+    const result = await preview(
+      ImportEntityType.CUSTOMER,
+      row(ImportRowAction.UPDATE, {
+        phone: '0664 2',
+        phone_mobile: '0664 2',
+        phone_work: '0316 5',
+      }),
+      { customer: [storedCustomer] },
+    );
+
+    expect(result.changes).toEqual([
+      { field: 'phone', old: '0664 1', new: '0664 2' },
+      { field: 'phone_mobile', old: null, new: '0664 2' },
+      { field: 'phone_work', old: null, new: '0316 5' },
+    ]);
+  });
+
+  it('WHEN the customer already has the numbers of the row THEN no change is listed', async () => {
+    const result = await preview(
+      ImportEntityType.CUSTOMER,
+      row(ImportRowAction.UPDATE, {
+        phone: '0664 1',
+        phone_work: '+43 316 5',
+      }),
+      {
+        customer: [
+          {
+            ...storedCustomer,
+            further_phones: [
+              { phone: '0316 5', kind: 'WORK', note: 'ab 17 Uhr' },
+            ],
+          },
+        ],
+      },
+    );
+
+    expect(result.changes).toEqual([]);
   });
 
   it('WHEN only empty fields are filled THEN filled values are not listed as changes', async () => {
@@ -385,6 +430,7 @@ describe('buildImportRowPreviews', () => {
             id: 'e1',
             labor_price_group_id: 'g-a',
             default_bill_to_customer_id: null,
+            further_phones: [],
           },
         ],
         laborPriceGroup: [

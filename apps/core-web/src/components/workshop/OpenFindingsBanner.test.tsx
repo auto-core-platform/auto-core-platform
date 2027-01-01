@@ -10,6 +10,7 @@ import { useMountedPageActions } from '@/features/actions/use-current-record-act
 import { changeUiLanguage } from '@/lib/i18n'
 import { orderFindingsQuery } from './MechanicFindingAdvisorPanel'
 import { OpenFindingsBanner } from './OpenFindingsBanner'
+import deCommon from '../../../../../locales/de/common.json'
 import deWorkshop from '../../../../../locales/de/workshop.json'
 import enWorkshop from '../../../../../locales/en/workshop.json'
 
@@ -359,5 +360,25 @@ describe('OpenFindingsBanner', () => {
       expect(accept).toBeDefined()
       expect(accept?.children).toBeUndefined()
     })
+  })
+})
+
+describe('OpenFindingsBanner: several numbers (AUT-4905)', () => {
+  const further_phones = [{ phone: '0316 555123', kind: 'WORK', note: null }]
+  const others = deCommon.customerPhones.others
+
+  it('offers the own number of the customer too when the button calls the callback number', async () => {
+    renderBanner(order({ callback_phone: '0699 1112223', customer: { phone: '0660 12345', further_phones } }))
+    expect(await screen.findByRole('link', { name: copy.call })).toHaveAttribute('href', 'tel:06991112223')
+    fireEvent.click(screen.getByRole('button', { name: others }))
+
+    expect(screen.getByRole('link', { name: /0660 12345/ })).toHaveAttribute('href', 'tel:066012345')
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
+  })
+
+  it('renders no extra button with one number', async () => {
+    renderBanner()
+    expect(await screen.findByRole('link', { name: copy.call })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: others })).not.toBeInTheDocument()
   })
 })

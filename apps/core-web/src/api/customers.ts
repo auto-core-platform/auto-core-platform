@@ -19,6 +19,7 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { isCustomerUpdateOptimisticEligible } from '@/features/interaction/customer-vehicle-update-eligibility'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { infiniteListQueryOptions, refreshInfiniteLists, removeRowFromInfiniteLists } from '@/lib/infinite-list-query'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 
@@ -128,9 +129,12 @@ export function useCustomers(
     })
 }
 
+/** One customer as the detail route answers it: with all phone numbers, preferred first (AUT-4905). */
+export type CustomerRecord = NormalizedCustomer & { phone_numbers?: CustomerPhoneNumber[] }
+
 export const CUSTOMER_DETAIL_STALE_MS = DETAIL_PREFETCH_STALE_MS
 
-export function customerDetailQueryOptions<TCustomer = NormalizedCustomer>(id: string) {
+export function customerDetailQueryOptions<TCustomer = CustomerRecord>(id: string) {
     return {
         queryKey: customerKeys.detail(id),
         queryFn: async () => {
@@ -161,7 +165,7 @@ export async function fetchCustomerInvoiceHistoryPage(id: string, page: number):
     return { invoices: json.invoices ?? [], invoices_meta: json.invoices_meta }
 }
 
-export function useCustomer<TCustomer = NormalizedCustomer>(id: string) {
+export function useCustomer<TCustomer = CustomerRecord>(id: string) {
     return useQuery<TCustomer>({
         ...customerDetailQueryOptions<TCustomer>(id),
         enabled: !!id,
@@ -192,7 +196,8 @@ export function useCreateCustomer() {
 
 type UpdateCustomerVariables = {
     id: string
-    data: Partial<Customer>
+    /** `phone_numbers` is the complete list, preferred first (AUT-4905). */
+    data: Partial<Customer> & { phone_numbers?: CustomerPhoneNumber[] }
     /** AUT-4447: the record as the editor showed it; a field changed meanwhile then asks instead of overwriting. */
     seen?: object
     shown?: Record<string, string>
@@ -266,7 +271,7 @@ export function useUpdateCustomer() {
         // An optimistic edit is reconciled by the helper on settle; a server-confirmed one (e-mail, tax id, type) refetches here.
         onSuccess: (_data, variables) => {
             // SMS and phone permission depend on the stored number, whatever is answered about the new one (AUT-4700).
-            if ('phone' in variables.data) {
+            if ('phone' in variables.data || 'phone_numbers' in variables.data) {
                 void queryClient.invalidateQueries({ queryKey: consentPreferencesKey(variables.id) })
             }
             // An invoice draft shows the customer's address and UID: it reads them again when reopened.

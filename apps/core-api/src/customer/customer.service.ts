@@ -50,6 +50,15 @@ import {
 } from './customer-price-group.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import {
+  customerPhoneWriteColumns,
+  phoneListForConflict,
+  type CustomerPhoneWrite,
+} from './customer-phone-write.js';
+import {
+  REVEAL_CUSTOMER_PHONES,
+  withoutHiddenPhoneColumns,
+} from './customer-phones.js';
+import {
   assertNoCustomerFieldConflict,
   customerHistoryWrite,
 } from './customer-field-changes.js';
@@ -667,7 +676,10 @@ export class CustomerService {
           tenantId,
         ),
         // AUT-4526: while the flag is off, the answer does not have the key.
-        omit: { counter_collective_billing: !collectiveBilling },
+        omit: {
+          counter_collective_billing: !collectiveBilling,
+          ...REVEAL_CUSTOMER_PHONES,
+        },
       }),
       this.prisma.workshopOrder.count({
         where: {
@@ -766,18 +778,17 @@ export class CustomerService {
         ? updateCustomerDto.custom_fields
         : undefined;
     const buildData = (validatedCustomFields?: Prisma.InputJsonValue) =>
-      withPhoneDigits(
-        buildCustomerUpdateData(
-          existing,
-          write,
-          blockUpdate,
-          validatedCustomFields,
-        ),
+      buildCustomerUpdateData(
+        existing,
+        write,
+        blockUpdate,
+        validatedCustomFields,
       );
 
     const updated = await this.writeLocked(id, tenantId, {
       customFields: customFieldsIncoming,
       expected: updateCustomerDto.expected_values,
+      phones: updateCustomerDto,
       buildData,
     });
     return this.maskCustomerCustomFields(updated);
@@ -847,6 +858,7 @@ export class CustomerService {
     write: {
       customFields?: Record<string, unknown>;
       expected?: Record<string, unknown>;
+      phones?: CustomerPhoneWrite;
       buildData: (
         validated?: Prisma.InputJsonValue,
       ) => Prisma.CustomerUncheckedUpdateInput;
@@ -867,27 +879,41 @@ export class CustomerService {
       }
       const stored = await tx.customer.findFirst({
         where: { id, tenant_id: tenantId },
-        omit: { field_history: false, counter_collective_billing: false },
+        omit: {
+          field_history: false,
+          counter_collective_billing: false,
+          ...REVEAL_CUSTOMER_PHONES,
+        },
       });
       if (!stored) {
         throw customerNotFound();
       }
       await assertCustomerNotErased(tx, tenantId, id);
-      const data = write.buildData(validated);
+      const phones = write.phones ?? {};
+      const written = write.buildData(validated);
+      const compared = phoneListForConflict(stored, written, phones);
       assertNoCustomerFieldConflict(
-        stored,
-        data,
+        compared.stored,
+        compared.data,
         write.customFields,
         write.expected,
       );
-      return tx.customer.update({
-        where: { id },
-        data: { ...data, ...customerHistoryWrite(stored, data) },
+      const phoneColumns = customerPhoneWriteColumns(stored, phones);
+      const data = { ...written, ...phoneColumns };
+      const revealed = {
         // AUT-4526: only the write of this setting returns it.
         ...('counter_collective_billing' in data && {
-          omit: { counter_collective_billing: false },
+          counter_collective_billing: false as const,
         }),
+        // AUT-4905: the audit row names only the columns the write reveals.
+        ...(phoneColumns && REVEAL_CUSTOMER_PHONES),
+      };
+      const updated = await tx.customer.update({
+        where: { id },
+        data: { ...data, ...customerHistoryWrite(stored, data) },
+        ...(Object.keys(revealed).length > 0 && { omit: revealed }),
       });
+      return withoutHiddenPhoneColumns(updated);
     });
   }
 

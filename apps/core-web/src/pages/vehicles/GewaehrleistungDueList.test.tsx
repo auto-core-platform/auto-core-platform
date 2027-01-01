@@ -577,7 +577,7 @@ describe('row actions (AUT-1768)', () => {
 
 describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
   const PHONE = '+43 660 1234'
-  const show = (phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED', banned = false) => {
+  const show = (phoneContact: 'GRANTED' | 'UNKNOWN' | 'BLOCKED', banned = false, further_phones: object[] = []) => {
     vi.mocked(dueListApi.useGewaehrleistungDueListState).mockReturnValue({
       infinite: false,
       rows: [
@@ -589,7 +589,7 @@ describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
           handed_over_at: '2026-08-01T00:00:00.000Z',
           gewaehrleistung_ends_on: '2027-01-15',
           presumption_ends_on: null,
-          customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: PHONE },
+          customer: { company_name: 'Example GmbH', first_name: '', last_name: '', phone: PHONE, further_phones },
           vehicle: { id: 'vehicle-1', plate: 'W-1', make: 'Example', model: 'Car', year: 2020 },
         },
       ],
@@ -632,6 +632,27 @@ describe('GewaehrleistungDueList calls without consent (AUT-3688)', () => {
     expect(callReason.mutateAsync).toHaveBeenCalledWith({ sale_id: 'sale-1', reason: 'SAFETY_RECALL' })
     expect(screen.getByText(deVehicles.callReason.reasons.SAFETY_RECALL)).toBeInTheDocument()
     expect(screen.getByTestId(testId)).toHaveTextContent(words)
+  })
+
+  it.each([
+    ['UNKNOWN', true],
+    ['GRANTED', false],
+  ] as const)('%s: a further number is a call link only after a stored reason (AUT-4905)', async (state, asksReason) => {
+    callReason.mutateAsync.mockResolvedValue({})
+    show(state, false, [{ phone: '0316 555123', kind: 'WORK', note: null }])
+    const openOthers = () => {
+      fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+      return within(screen.getByRole('dialog', { name: deCommon.customerPhones.others }))
+    }
+    expect(openOthers().getByText('0316 555123')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /0316 555123/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+    if (!asksReason) return
+
+    await chooseReason(deVehicles.callReason.reasons.SAFETY_RECALL)
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(link()).toBeInTheDocument())
+    expect(openOthers().getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('links a banned customer only after a reason, without a second phone badge (AUT-3681)', async () => {

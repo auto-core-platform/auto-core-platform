@@ -1,11 +1,14 @@
 import { useTranslation } from 'react-i18next'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { PhoneContactBadge, type PhoneContact } from '@/components/customers/phone-contact-badge'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 
 export type DueCaseSummaryProps = {
   customer: string
   /** Null for private customers; '' for a company without a contact person. */
   contactPerson: string | null
   phone: string
+  furtherPhones?: CustomerPhoneNumber[]
   phoneConsentAllowed: boolean
   /** Tells a customer who was never asked from one who objected (AUT-3688). */
   phoneContact: PhoneContact
@@ -55,7 +58,16 @@ export function DueCaseSummary(props: DueCaseSummaryProps) {
     ...(contactPerson === null
       ? []
       : [{ label: t('dueCase.contactPerson'), value: contactPerson || t('dueCase.noContactPerson') }]),
-    { label: t('dueCase.phone'), value: <CasePhone {...props} /> },
+    {
+      label: t('dueCase.phone'),
+      value: (
+        <span className="flex flex-wrap items-center gap-1">
+          <CasePhone {...props} />
+          {/* A consent covers the preferred number only. */}
+          <CustomerOtherPhones phones={props.furtherPhones} shown={[props.phone]} callable={false} />
+        </span>
+      ),
+    },
     ...(vehicle ? [{ label: t('dueCase.vehicle'), value: vehicle }] : []),
     ...deadlines,
   ]

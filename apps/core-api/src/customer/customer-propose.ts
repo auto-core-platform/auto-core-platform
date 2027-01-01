@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { Customer } from '@prisma/client';
+import type { Customer, Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { resolveCompanyCountry } from './customer-company-country.js';
@@ -48,6 +48,8 @@ import {
   type CustomerMatchCandidate,
 } from './customer-match.util.js';
 import { assertCustomerNotErased } from './customer-erased.js';
+import { lockedPreferredPhoneColumns } from './customer-phones.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
 
 /** What a customer proposal returns to the caller; it carries masked values only. */
 export type CustomerProposalOutcome = {
@@ -222,15 +224,10 @@ export async function applyCustomerUpdateProposal(
       proposal.changes.default_bill_to_customer_id,
     );
   }
-  const data = toCustomerUpdateData(
-    customer,
-    proposal.changes,
-    await companyOf(context),
+  const companyCountry = await companyOf(context);
+  const updated = await context.prisma.$transaction((tx) =>
+    writeCustomerUpdate(tx, context.tenantId, proposal, companyCountry),
   );
-  const updated = await context.prisma.customer.update({
-    where: { id: customer.id },
-    data,
-  });
   return proposalOutcome(
     context,
     'update',
@@ -238,6 +235,36 @@ export async function applyCustomerUpdateProposal(
     currentFields(customer, proposal.changes),
     proposal.changes,
   );
+}
+
+/** Locks the customer, checks the proposal against the row as it is now and writes it. */
+async function writeCustomerUpdate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  proposal: CustomerUpdateProposalPayload,
+  companyCountry: string,
+): Promise<Customer> {
+  await lockSingleTenantTableRow(
+    tx,
+    'customers',
+    tenantId,
+    proposal.customer_id,
+    'FOR NO KEY UPDATE',
+  );
+  const current = await loadCustomer(
+    { prisma: tx, tenantId },
+    proposal.customer_id,
+  );
+  assertProposalIsCurrent(current, proposal);
+  const data = toCustomerUpdateData(current, proposal.changes, companyCountry);
+  const phoneColumns =
+    typeof data.phone === 'string'
+      ? await lockedPreferredPhoneColumns(tx, tenantId, current.id, data.phone)
+      : {};
+  return tx.customer.update({
+    where: { id: current.id },
+    data: { ...data, ...phoneColumns },
+  });
 }
 
 /** The UID stays free per tenant, also when the proposal is applied. A shared e-mail is allowed (AUT-4311). */
@@ -337,7 +364,10 @@ function asRecord(payload: unknown): Record<string, unknown> {
 }
 
 async function loadCustomer(
-  context: ProposalContext,
+  context: {
+    prisma: Pick<PrismaService, 'customer' | 'auditLog'>;
+    tenantId: string;
+  },
   customerId: string,
 ): Promise<Customer> {
   const customer = await context.prisma.customer.findFirst({

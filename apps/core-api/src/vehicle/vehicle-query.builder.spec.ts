@@ -319,7 +319,12 @@ describe('VehicleQueryBuilder', () => {
 
     it('WHEN a phone number is typed THEN the owner phone digits are searched', () => {
       expect(where('0660 1234567', true).OR).toContainEqual({
-        customer: { phone_digits: { contains: '06601234567' } },
+        customer: {
+          OR: [
+            { phone_digits: { contains: '06601234567' } },
+            { further_phone_digits: { contains: '06601234567' } },
+          ],
+        },
       });
     });
 

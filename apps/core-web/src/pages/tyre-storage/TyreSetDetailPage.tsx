@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
@@ -123,6 +124,7 @@ function TyreSetLinkedRecords({ tyreSet }: { tyreSet: TyreSet }) {
           <a href={`tel:${tyreSet.customerPhone}`} className={RECORD_LINK_CLASS}>
             {tyreSet.customerPhone}
           </a>
+          <CustomerOtherPhones phones={tyreSet.customerFurtherPhones} shown={[tyreSet.customerPhone]} callable />
         </>
       ) : null}
     </div>

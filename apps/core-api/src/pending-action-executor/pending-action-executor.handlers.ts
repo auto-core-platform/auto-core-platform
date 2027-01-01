@@ -6,7 +6,8 @@ import {
 } from '@nestjs/common';
 import { ImportJobStatus, Prisma } from '@prisma/client';
 import { confirmationAfterEmailWrite } from '../customer/customer-contact-email.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { lockedPreferredPhoneColumns } from '../customer/customer-phones.js';
+import { lockSingleTenantTableRow } from '../purchase/purchase-lock.helpers.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
@@ -183,7 +184,6 @@ export async function updateCustomer(
   });
   if (!customer)
     throw new NotFoundException(`Customer ${customerId} not found`);
-  await assertCustomerNotErased(deps.prisma, tenantId, customer.id);
   const data: Prisma.CustomerUpdateManyMutationInput = {};
   if (typeof record.first_name === 'string')
     data.first_name = record.first_name;
@@ -192,10 +192,28 @@ export async function updateCustomer(
   if (confirmationAfterEmailWrite(customer.email, data) === false) {
     data.contact_email_ok = false;
   }
-  if (typeof record.phone === 'string') data.phone = record.phone;
-  await deps.prisma.customer.updateMany({
-    where: { id: customer.id, tenant_id: tenantId },
-    data: withPhoneDigits(data),
+  await deps.prisma.$transaction(async (tx) => {
+    await lockSingleTenantTableRow(
+      tx,
+      'customers',
+      tenantId,
+      customer.id,
+      'FOR NO KEY UPDATE',
+    );
+    await assertCustomerNotErased(tx, tenantId, customer.id);
+    const phoneColumns =
+      typeof record.phone === 'string'
+        ? await lockedPreferredPhoneColumns(
+            tx,
+            tenantId,
+            customer.id,
+            record.phone,
+          )
+        : {};
+    await tx.customer.updateMany({
+      where: { id: customer.id, tenant_id: tenantId },
+      data: { ...data, ...phoneColumns },
+    });
   });
   return { id: customer.id, entityId: customer.id };
 }

@@ -3,6 +3,7 @@ import {
   ImportRowAction,
   VehiclePartyRole,
 } from '@prisma/client';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import {
   applyCustomerImportRow,
   CustomerApplyContext,
@@ -106,6 +107,10 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
         last_name: 'OldLast',
         email: 'old@example.com',
         phone: '+43123456',
+        phone_kind: 'MOBILE',
+        phone_note: null,
+        further_phones: [{ phone: '0316 555', kind: 'WORK', note: null }],
+        further_phone_digits: ' 0316555 ',
         vat_id: null,
         address_street: 'Str 1',
         address_zip: '1010',
@@ -127,6 +132,7 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             .fn()
             .mockResolvedValue({ ...existingCustomer, first_name: 'NewFirst' }),
         },
+        $queryRaw: jest.fn().mockResolvedValue([]),
         externalIdMapping: {
           upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
         },
@@ -166,9 +172,77 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
             last_name: 'OldLast',
             email: 'old@example.com',
             contact_email_ok: true,
+            phone: '+43123456',
+            phone_kind: 'MOBILE',
+            phone_note: null,
+            further_phones: [{ phone: '0316 555', kind: 'WORK', note: null }],
+            further_phone_digits: ' 0316555 ',
           }),
         },
       });
+    });
+
+    it('locks the customer, adds a new number to the stored list and reveals the columns for the audit', async () => {
+      const stored = {
+        id: 'cust-123',
+        type: 'PRIVATE',
+        first_name: 'Max',
+        last_name: 'Muster',
+        email: null,
+        phone: '0664 1',
+        phone_kind: null,
+        phone_note: 'ab 17 Uhr',
+        further_phones: [],
+        further_phone_digits: null,
+      };
+      const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        auditLog: { findMany: jest.fn().mockResolvedValue([]) },
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(stored),
+          update: jest.fn().mockResolvedValue(stored),
+        },
+        externalIdMapping: {
+          upsert: jest.fn().mockResolvedValue({ id: 'map-1' }),
+        },
+        importJobRow: { update: jest.fn().mockResolvedValue({}) },
+      } as any;
+
+      await applyCustomerImportRow(
+        tx,
+        {
+          tenantId: 'tenant-1',
+          job: baseJob,
+          actorUserId: 'user-1',
+          audit: dummyAudit,
+        },
+        {
+          row_no: 1,
+          action: ImportRowAction.UPDATE,
+          entity_id: 'cust-123',
+          external_id: 'EXT-1',
+          normalized_json: { phone_work: '0316 555' },
+        },
+      );
+
+      expect(tx.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ omit: REVEAL_CUSTOMER_PHONES }),
+      );
+      expect(tx.customer.update).toHaveBeenCalledWith({
+        where: { id: 'cust-123' },
+        data: {
+          phone: '0664 1',
+          phone_digits: '06641',
+          phone_kind: null,
+          phone_note: 'ab 17 Uhr',
+          further_phones: [{ phone: '0316 555', kind: 'WORK', note: null }],
+          further_phone_digits: ' 0316555 ',
+        },
+        omit: REVEAL_CUSTOMER_PHONES,
+      });
+      expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        tx.customer.findFirst.mock.invocationCallOrder[0],
+      );
     });
 
     it('includes custom_fields in writeEntityAudit on CREATE and UPDATE', async () => {
@@ -188,9 +262,11 @@ describe('Import Apply Snapshot & Entity Tracking (AUT-813)', () => {
         address_country: 'AT',
         contact_email_ok: true,
         custom_fields: { tier: 'Silver' },
+        further_phones: [],
       };
 
       const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
         auditLog: { findMany: jest.fn().mockResolvedValue([]) },
         site: {
           findFirst: jest

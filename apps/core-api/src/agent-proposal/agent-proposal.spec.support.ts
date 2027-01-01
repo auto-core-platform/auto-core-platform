@@ -95,7 +95,9 @@ export function createAgentProposalSpecHarness() {
     auditLog: { findMany: jest.fn().mockResolvedValue([]) },
     customer: {
       findMany: jest.fn().mockResolvedValue([]),
-      findFirst: jest.fn().mockResolvedValue({ id: 'cust-1' }),
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'cust-1', phone: null, further_phones: [] }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     vehicle: { findMany: jest.fn().mockResolvedValue([]) },

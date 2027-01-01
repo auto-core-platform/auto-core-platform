@@ -2,6 +2,7 @@ import { ERASED_BOOKING_EMAIL } from '../custom-fields/customer-erasure-residue.
 import {
   deviatingRequester,
   newRequesterPhone,
+  unknownRequesterPhone,
 } from './online-booking-requester.js';
 
 const MAX = {
@@ -31,6 +32,18 @@ describe('online booking requester (AUT-3778)', () => {
     expect(newRequesterPhone(same, MAX)).toBeNull();
     expect(deviatingRequester(same, MAX)).toBeNull();
     expect(deviatingRequester(request('Mustermann Max', null), MAX)).toBeNull();
+  });
+
+  it('knows a further number, but still names it as the one to call back (AUT-4905)', () => {
+    const atWork = request('Max Mustermann', '+43 316 555123');
+    const holder = {
+      ...MAX,
+      further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+    };
+    expect(newRequesterPhone(atWork, holder)).toBe('+43 316 555123');
+    expect(unknownRequesterPhone(atWork, holder)).toBeNull();
+    expect(deviatingRequester(atWork, holder)).toBeNull();
+    expect(unknownRequesterPhone(atWork, MAX)).toBe('+43 316 555123');
   });
 
   it('matches a company customer by its company name', () => {

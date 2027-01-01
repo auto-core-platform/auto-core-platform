@@ -328,7 +328,11 @@
       "requires_order_number": "Bestellnummer verlangt",
       "requires_approval": "Freigabe verlangt",
       "parts_discount_percent": "Teilerabatt",
-      "counter_collective_billing": "Sammelrechnung monatlich"
+      "counter_collective_billing": "Sammelrechnung monatlich",
+      "phone_numbers": "Telefonnummern",
+      "phone_kind": "Telefon-Art",
+      "phone_note": "Telefon-Notiz",
+      "further_phones": "Weitere Nummern"
     },
     "legacyOpenItems": "Vorsystem offen: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} überfällig)",
@@ -813,6 +817,12 @@
       "cancel": "Abbrechen"
     }
   },
+  "phones": {
+    "action": "Nummern bearbeiten",
+    "title": "Telefonnummern",
+    "paletteLabel": "Telefonnummern bearbeiten",
+    "keywords": "telefon handy mobil nummer arbeit privat hinzufügen"
+  },
   "merge": {
     "action": "Zusammenführen",
     "title": "Mit anderem Kunden zusammenführen",
@@ -840,7 +850,7 @@
     "groups": {
       "name": "Name",
       "email": "E-Mail",
-      "phone": "Telefon",
+      "phone": "Bevorzugte Nummer",
       "address": "Adresse",
       "vatId": "UID",
       "paymentTerms": "Zahlungsbedingungen",
@@ -855,6 +865,8 @@
       "tyreSets": "Reifensätze",
       "notes": "Notizen"
     },
+    "phonesAfter": "Telefonnummern danach",
+    "phonesOverLimit": "Alle {{total}} Nummern bleiben erhalten. Über der Grenze von {{limit}}: {{phones}}",
     "paymentTermsKept": "Die Zielakte behält ihre Werte.",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage"

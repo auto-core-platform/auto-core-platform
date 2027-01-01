@@ -1,3 +1,4 @@
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import { isStockLevelAudit } from '../inventory/catalog-item-stock-level.js';
 import {
   UNDO_BLOCKED_REASONS,
@@ -228,7 +229,7 @@ async function findEntityRows(
   const where = { tenant_id: tenantId, id: { in: ids } };
   switch (entityType) {
     case 'CUSTOMER':
-      return client.customer.findMany({ where });
+      return client.customer.findMany({ where, omit: REVEAL_CUSTOMER_PHONES });
     case 'VEHICLE':
       return client.vehicle.findMany({ where });
     case 'LABOR_OPERATION':

@@ -12,6 +12,10 @@ import {
 } from '../common/utils/history-pagination.util.js';
 import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
 import { toCustomerVehiclePartyResponse } from '../vehicle/vehicle-party-response.mapper.js';
+import {
+  customerPhones,
+  withoutHiddenPhoneColumns,
+} from './customer-phones.js';
 import type { CustomerDetailRecord } from './customer-detail.query.js';
 
 export interface CustomerDetailCounts {
@@ -46,7 +50,8 @@ export function projectCustomerDetail(
   const { communication_states, ...customerRest } = customer;
 
   return {
-    ...customerRest,
+    ...withoutHiddenPhoneColumns(customerRest),
+    phone_numbers: customerPhones(customer),
     // The snapshot is private: a margin-scheme invoice carries the Einstand in it (AUT-3578).
     invoices: customerRest.invoices?.map((invoice) =>
       omitInvoiceSnapshot(invoice),

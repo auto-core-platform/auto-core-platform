@@ -9,6 +9,7 @@ import {
 } from './custom-fields-gdpr.service.js';
 import { canContact } from '../customer-consent/customer-consent.permissions.js';
 import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 
 describe('CustomFieldsGdprService', () => {
   const signatureRequests = {
@@ -65,7 +66,12 @@ describe('CustomFieldsGdprService', () => {
           first_name: 'Max',
           last_name: 'Mustermann',
           email: 'max@example.com',
-          phone: null,
+          phone: '0664 1234567',
+          phone_kind: 'MOBILE',
+          phone_note: null,
+          further_phones: [
+            { phone: '0316 555123', kind: 'WORK', note: 'Büro' },
+          ],
           vat_id: null,
           address_street: null,
           address_zip: null,
@@ -241,6 +247,14 @@ describe('CustomFieldsGdprService', () => {
     );
 
     const pkg = await service.exportCustomerArt15Package(customerId);
+    const phoneNumbers = [
+      { phone: '0664 1234567', kind: 'MOBILE', note: null },
+      { phone: '0316 555123', kind: 'WORK', note: 'Büro' },
+    ];
+    expect(pkg.customer.phone_numbers).toEqual(phoneNumbers);
+    expect(prisma.customer.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ omit: REVEAL_CUSTOMER_PHONES }),
+    );
     expect(pkg.customer.custom_fields).toEqual([
       expect.objectContaining({
         key: 'flottennummer',
@@ -308,6 +322,7 @@ describe('CustomFieldsGdprService', () => {
     const art20 = await service.exportCustomerArt20Package(customerId);
     expect(art20).not.toHaveProperty('change_history');
     expect(art20.art20_subset).toBe(true);
+    expect(art20.customer.phone_numbers).toEqual(phoneNumbers);
     expect(art20).not.toHaveProperty('customer_notes');
     expect(JSON.stringify(art20)).not.toContain(
       'Customer prefers afternoon calls',
@@ -398,6 +413,7 @@ describe('CustomFieldsGdprService', () => {
       },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
       loanerBooking: {
         findMany: jest.fn().mockResolvedValue([]),
         updateMany: jest.fn().mockResolvedValue({ count: 0 }),
@@ -463,9 +479,17 @@ describe('CustomFieldsGdprService', () => {
           block_reason: null,
           legacy_restricted_reason: null,
           payment_terms_text: null,
+          phone: null,
+          phone_digits: null,
+          phone_kind: null,
+          phone_note: null,
+          further_phones: [],
+          further_phone_digits: null,
         }),
       }),
     );
+    // The callback number and the intake snapshot of the orders (AUT-4905).
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
     expect(prisma.customerContactPoint.updateMany).toHaveBeenCalledWith({
       where: { tenant_id: tenantId, customer_id: customerId },
       data: { encrypted_address: 'ERASED', is_current: false },
@@ -493,7 +517,12 @@ describe('CustomFieldsGdprService', () => {
         action: AuditLogAction.UPDATE,
         source: 'GDPR_ERASURE',
         after: { erased: true },
-        redactedFields: expect.arrayContaining(['email', 'last_name', 'phone']),
+        redactedFields: expect.arrayContaining([
+          'email',
+          'last_name',
+          'phone',
+          'further_phones',
+        ]),
       }),
       prisma,
     );
@@ -600,6 +629,7 @@ describe('CustomFieldsGdprService', () => {
           .mockResolvedValueOnce({ id: 'erasure-1' }),
       },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = { recordTenantMutation: jest.fn() };
@@ -799,6 +829,7 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const auditService = { recordTenantMutation: jest.fn() };
@@ -902,6 +933,7 @@ describe('CustomFieldsGdprService', () => {
       tyreSet: { findMany: jest.fn().mockResolvedValue([]) },
       loanerBooking: { findMany: jest.fn().mockResolvedValue([]) },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn().mockImplementation(async (fn) => fn(prisma)),
     };
     const service = new CustomFieldsGdprService(
@@ -967,6 +999,7 @@ describe('CustomFieldsGdprService', () => {
       customerContactPoint: { updateMany: jest.fn() },
       auditLog: { findFirst: jest.fn().mockResolvedValue(null) },
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(0),
       $transaction: jest.fn(),
       ...overrides,
     };

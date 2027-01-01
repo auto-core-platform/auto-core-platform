@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TyreSet } from '@/api/tyre-storage'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -38,13 +39,17 @@ function RemindedBadge({ remindedAt }: { remindedAt: string }) {
   )
 }
 
-function DueRowContact({ phone, email }: { phone?: string | null; email?: string | null }) {
+function DueRowContact({ row }: { row: TyreSet }) {
+  const { customerPhone: phone, customerEmail: email, customerFurtherPhones } = row
   return (
     <>
       {phone ? (
-        <a href={`tel:${phone}`} className={`${LINK_CLASS} whitespace-nowrap`}>
-          {phone}
-        </a>
+        <span className="inline-flex items-center gap-1">
+          <a href={`tel:${phone}`} className={`${LINK_CLASS} whitespace-nowrap`}>
+            {phone}
+          </a>
+          <CustomerOtherPhones phones={customerFurtherPhones} shown={[phone]} callable />
+        </span>
       ) : null}
       {email ? <span className="hidden min-w-0 break-all text-sm text-muted-foreground @lg:inline">{email}</span> : null}
     </>
@@ -93,7 +98,7 @@ function DueRow({ row, select }: { row: TyreSet; select: RowSelect | null }) {
               </Link>
             ) : null}
           </div>
-          <DueRowContact phone={row.customerPhone} email={row.customerEmail} />
+          <DueRowContact row={row} />
         </div>
       </div>
     </li>

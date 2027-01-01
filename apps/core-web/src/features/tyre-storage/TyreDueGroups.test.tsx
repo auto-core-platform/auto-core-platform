@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,6 +7,7 @@ import type { TyreSet } from '@/api/tyre-storage'
 import { deInventory } from '@/test/de-inventory'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
+import deCommon from '../../../../../locales/de/common.json'
 import { TyreDueGroups } from './TyreDueGroups'
 
 const state = vi.hoisted(() => ({ role: 'SALES' as 'SALES' | 'TECH', fetchWithAuth: vi.fn() }))
@@ -48,12 +49,12 @@ function row(id: string, plate: string, extra: Partial<TyreSet> = {}): TyreSet {
 
 const ROWS = [row('a', 'W-1A'), row('b', 'W-2B'), row('c', 'W-3C', { swapRemindedAt: '2026-12-09T08:00:00.000Z' })]
 
-function renderGroups() {
+function renderGroups(rows = ROWS) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <TyreDueGroups rows={ROWS} now={new Date('2026-12-11T09:00:00.000Z')} isLoading={false} />
+        <TyreDueGroups rows={rows} now={new Date('2026-12-11T09:00:00.000Z')} isLoading={false} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -80,6 +81,19 @@ describe('TyreDueGroups swap reminder (AUT-2100)', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: copy.selectAll }))
     expect(screen.getByText('3 ausgewählt')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: copy.send })).toBeEnabled()
+  })
+
+  it('offers the further numbers of a customer as call links (AUT-4905)', () => {
+    renderGroups([
+      row('a', 'W-1A', { customerPhone: '0664 1000001', customerFurtherPhones: [{ phone: '0316 555123', kind: 'WORK' as const, note: 'ab 17 Uhr' }] }),
+      row('b', 'W-2B', { customerPhone: '0664 1000002' }),
+    ])
+
+    expect(screen.getByRole('link', { name: '0664 1000002' })).toBeInTheDocument()
+    // Only the customer with a second number gets the button.
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+    const numbers = screen.getByRole('dialog', { name: deCommon.customerPhones.others })
+    expect(within(numbers).getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('offers no selection or send to a role without the tyre set update permission', () => {

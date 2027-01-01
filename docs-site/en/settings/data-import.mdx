@@ -81,6 +81,9 @@ For vehicles, the dry run warns when a license plate already belongs to another 
   <Accordion title="Customers: country, email, phone and type">
     Country names and the abbreviations **A**, **D**, **CH** and **I** become the country code. The dry run reports an unknown country, an invalid email or a phone number without a digit, and does not import that value. A new customer without an imported country gets your company's country, as with an empty cell; an existing customer keeps the stored country. An unknown customer type with a company name is imported as a company.
   </Accordion>
+  <Accordion title="Customers: several phone numbers">
+    **Phone** is the preferred number. Further numbers go into **Mobile phone**, **Home phone**, **Work phone** and **Other phone**, one per kind. Without **Phone**, the first filled one of these columns becomes the preferred number of a customer without a number. A number that is already stored is not added twice, also not on a repeated import; a different number in **Phone** replaces the preferred one. Other numbers that the file does not contain stay. When a customer already has five numbers, the dry run reports each further one and does not import it. With **Fill empty only**, further numbers are added only to customers that have no further number yet.
+  </Accordion>
   <Accordion title="Customers: shared email">
     Several customers may have the same email. The import keeps the address, and the dry run counts those rows under **Shared email**. When several existing customers fit one row, the dry run reports an error and picks none.
   </Accordion>

@@ -29,6 +29,36 @@ describe('saveWithConflictChoice (AUT-4447)', () => {
     })
   })
 
+  it('compares phone lists by their entries, whatever the key order (AUT-4905)', async () => {
+    const asked = vi.fn()
+    cleanups.push(customerConflictStore.subscribe(asked))
+    const refused = refusal()
+    const send = vi.fn().mockRejectedValue(refused)
+
+    await expect(
+      saveWithConflictChoice({
+        data: { phone_numbers: [{ phone: '2', kind: null, note: null }] },
+        seen: { phone_numbers: [{ phone: '1', kind: 'WORK', note: null }] },
+        send,
+        readCurrent: vi.fn().mockResolvedValue({ phone_numbers: [{ note: null, kind: 'WORK', phone: '1' }] }),
+      }),
+    ).rejects.toBe(refused)
+    // Nothing differs, so there is nothing to ask and nothing is sent again.
+    expect(asked).not.toHaveBeenCalled()
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a missing and an empty phone list as the same value (AUT-4905)', async () => {
+    const refused = refusal()
+    const save = saveWithConflictChoice({
+      data: { phone_numbers: [{ phone: '2', kind: null, note: null }] },
+      seen: { phone_numbers: [] },
+      send: vi.fn().mockRejectedValue(refused),
+      readCurrent: vi.fn().mockResolvedValue({ phone_numbers: null }),
+    })
+    await expect(save).rejects.toBe(refused)
+  })
+
   it('keeps the other entries when the user keeps the stored value of the changed one', async () => {
     cleanups.push(answerWith('theirs'))
     const send = vi.fn().mockRejectedValueOnce(refusal()).mockResolvedValue({ id: 'c' })

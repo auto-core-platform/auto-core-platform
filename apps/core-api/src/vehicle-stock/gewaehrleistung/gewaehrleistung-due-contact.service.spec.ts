@@ -34,6 +34,24 @@ describe('GewaehrleistungDueContactService', () => {
     ]);
   });
 
+  it('answers the further numbers in one key order (AUT-4905)', async () => {
+    loadPhoneContactStateBySite.mockResolvedValue(['GRANTED']);
+
+    const [row] = await service.withPhoneConsent('tenant-1', [
+      {
+        customer_id: 'c-1',
+        customer: {
+          phone: '0664 1234567',
+          further_phones: [{ note: null, kind: 'WORK', phone: '0316 555123' }],
+        },
+      },
+    ]);
+
+    expect(JSON.stringify(row.customer)).toBe(
+      '{"phone":"0664 1234567","further_phones":[{"phone":"0316 555123","kind":"WORK","note":null}]}',
+    );
+  });
+
   it('marks rows by phone consent of their customer, tenant-scoped', async () => {
     loadPhoneContactStateBySite.mockResolvedValue([
       'GRANTED',

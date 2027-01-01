@@ -183,7 +183,12 @@ describe('ImportService job lifecycle — listJobRows', () => {
         }),
       ]);
       h.prisma.customer.findMany.mockResolvedValue([
-        { id: 'c1', first_name: 'Anna', last_name: 'Groessl' },
+        {
+          id: 'c1',
+          first_name: 'Anna',
+          last_name: 'Groessl',
+          further_phones: [],
+        },
       ]);
 
       const result = await h.service.listJobRows(JOB_ID, {});

@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { readFurtherPhones } from './customer-phones.js';
 
 /**
  * AUT-4447: two people editing one customer record. A save names the values its editor saw
@@ -23,6 +24,9 @@ const HISTORY_FIELDS = [
   'email',
   'contact_email_ok',
   'phone',
+  'phone_kind',
+  'phone_note',
+  'further_phones',
   'vat_id',
   'address_street',
   'address_zip',
@@ -61,11 +65,19 @@ const asRecord = (value: unknown): Values =>
     : {};
 
 const NUMERIC_FIELDS = new Set(['credit_limit', 'parts_discount_percent']);
+const PHONE_LIST_FIELDS = new Set(['phone_numbers', 'further_phones']);
+
+/** jsonb keeps no key order, so phone lists compare in their canonical form. No numbers is an empty value. */
+function plainPhoneList(value: unknown) {
+  const list = readFurtherPhones(value);
+  return list.length > 0 ? list : null;
+}
 
 /** The value as the page knows it: blank is empty, a Decimal is a number, an unset payment mode is "on account". */
 function plain(field: string, value: unknown): unknown {
   if (field === 'payment_mode' && (value ?? null) === null) return 'ON_ACCOUNT';
   if (value === undefined || value === null || value === '') return null;
+  if (PHONE_LIST_FIELDS.has(field)) return plainPhoneList(value);
   return NUMERIC_FIELDS.has(field) ? Number(value) : value;
 }
 

@@ -3,6 +3,8 @@ import {
   readMarketingContactFlags,
   withMarketingContactFlags,
 } from '../customer-marketing-flags.js';
+import { toPhoneColumns } from '../customer-phones.js';
+import { mergeCustomerPhones } from './customer-merge.phones.js';
 
 /** Master data the user picks side by side; each group moves as one (AUT-2821). */
 export const CUSTOMER_MERGE_FIELD_GROUPS = {
@@ -147,6 +149,8 @@ export function buildMergedCustomerData(
   const restricted = target.legacy_restricted_at ? target : source;
   return {
     ...picked,
+    // AUT-4905: the picked side gives the preferred number, no number of either record is lost.
+    ...toPhoneColumns(mergeCustomerPhones(source, target, sources.phone)),
     block_level: stricter.block_level,
     block_reason: stricter.block_reason,
     legacy_restricted_at: restricted.legacy_restricted_at,

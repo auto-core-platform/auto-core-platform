@@ -132,6 +132,17 @@ function planVehicleMatch(
     : CREATE_NEW;
 }
 
+/** The import planner reads the whole phone list (AUT-4905); examples hold at most the preferred number. */
+function customerRecord(candidate: Candidate): Record<string, unknown> {
+  return {
+    phone: null,
+    phone_kind: null,
+    phone_note: null,
+    further_phones: [],
+    ...candidate,
+  };
+}
+
 function createCustomerContext(
   row: NormalizedCustomerRow,
   candidates: Candidate[],
@@ -143,12 +154,13 @@ function createCustomerContext(
   const candidatesById = new Map<string, Record<string, unknown>>();
   const mappingByExternalId = new Map<string, string>();
   for (const candidate of candidates) {
-    candidatesById.set(candidate.id, candidate);
+    const record = customerRecord(candidate);
+    candidatesById.set(candidate.id, record);
     const email = optionalString(candidate.email)?.toLowerCase();
     if (email) {
       candidatesByEmail.set(email, [
         ...(candidatesByEmail.get(email) ?? []),
-        { id: candidate.id, record: candidate },
+        { id: candidate.id, record },
       ]);
     }
     if (candidate.external_id === row.external_id) {

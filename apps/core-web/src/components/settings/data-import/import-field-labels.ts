@@ -58,6 +58,26 @@ export const CUSTOMER_IMPORT_FIELDS: ImportFieldDefinition[] = [
     headerAliases: ['telefon', 'phone', 'tel', 'mobile', 'handy'],
   },
   {
+    key: 'phone_mobile',
+    required: false,
+    headerAliases: ['telefon mobil', 'mobiltelefon', 'mobile phone', 'phone mobile', 'phone_mobile'],
+  },
+  {
+    key: 'phone_home',
+    required: false,
+    headerAliases: ['telefon privat', 'private phone', 'home phone', 'phone home', 'phone_home'],
+  },
+  {
+    key: 'phone_work',
+    required: false,
+    headerAliases: ['telefon arbeit', 'telefon geschäftlich', 'work phone', 'phone work', 'phone_work'],
+  },
+  {
+    key: 'phone_other',
+    required: false,
+    headerAliases: ['telefon sonstige', 'other phone', 'phone other', 'phone_other'],
+  },
+  {
     key: 'vat_id',
     required: false,
     headerAliases: ['uid', 'vat', 'vat id', 'vat_id', 'ust-id', 'ust id', 'tax id'],

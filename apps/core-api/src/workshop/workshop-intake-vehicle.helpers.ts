@@ -23,6 +23,7 @@ import {
 } from '../vehicle/vehicle-party.writer.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { normalizeMatchVatId } from '../customer/customer-match.util.js';
+import { findStoredPhone } from '../customer/customer-phones.js';
 import {
   findCompanyIdentityMatch,
   findIntakeCustomerMatch,
@@ -249,6 +250,7 @@ interface EmailMatchCandidate {
   last_name: string;
   company_name: string | null;
   phone: string | null;
+  further_phones: unknown;
   email?: string | null;
   vat_id?: string | null;
 }
@@ -287,8 +289,11 @@ function isSameCustomerName(
 /** An existing customer matches by email (AUT-1943), phone or name (AUT-1945): the client must pick explicitly. */
 function matchConflict(
   customer: EmailMatchCandidate,
+  typedPhone: string | undefined,
   emailMatch = false,
 ): ConflictException {
+  // The number that matched, else the preferred one (AUT-4905).
+  const phone = findStoredPhone(customer, typedPhone) ?? customer.phone;
   return new ConflictException({
     code: EMAIL_MATCH_CODE,
     message: 'A matching customer already exists.',
@@ -296,7 +301,7 @@ function matchConflict(
     candidateName: customerNameWithContact(customer),
     // Only set when the typed email belongs to the candidate (AUT-2403): phone and name matches leave it out.
     ...(emailMatch ? { candidateEmailMatch: true } : {}),
-    ...(customer.phone ? { candidatePhone: customer.phone } : {}),
+    ...(phone ? { candidatePhone: phone } : {}),
   });
 }
 
@@ -315,6 +320,7 @@ async function resolveEmailOwner(
       email: { equals: dto.email, mode: 'insensitive' },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    omit: { further_phones: false },
   });
   const sameName = holders.filter((holder) => isSameCustomerName(holder, dto));
   if (sameName.length === 1) {
@@ -322,7 +328,7 @@ async function resolveEmailOwner(
   }
   const offered = sameName[0] ?? holders[0];
   if (offered) {
-    throw matchConflict(offered, true);
+    throw matchConflict(offered, dto.phone, true);
   }
   return undefined;
 }
@@ -348,7 +354,7 @@ async function resolveCompanyOwner(
   if (holdsEmail && isSameCustomerName(match, dto)) {
     return match.id;
   }
-  throw matchConflict(match, holdsEmail);
+  throw matchConflict(match, dto.phone, holdsEmail);
 }
 
 export async function computeCustomerId(
@@ -377,7 +383,7 @@ export async function computeCustomerId(
   if (!dto.createNewCustomer) {
     const match = await findIntakeCustomerMatch(prisma, tenantId, dto);
     if (match) {
-      throw matchConflict(match);
+      throw matchConflict(match, dto.phone);
     }
   }
 

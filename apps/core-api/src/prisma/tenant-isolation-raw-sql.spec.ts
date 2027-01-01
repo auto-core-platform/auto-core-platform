@@ -12,6 +12,9 @@ const approvedRawSql: Record<string, string[]> = {
   'customer-consent/customer-consent.service.ts': [
     'lockCommunicationState:$queryRaw',
   ],
+  'custom-fields/customer-erasure-residue.ts': [
+    'clearOrderCallbackPhones:$executeRaw',
+  ],
   'domain-event-store/domain-event-visibility.ts': [
     'queryVisibleDomainEvents:query',
   ],

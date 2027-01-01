@@ -57,16 +57,30 @@ describe('lockSingleTenantTableRow', () => {
         ...unknown[],
       ];
       const sql = strings.join('?');
-      expect(sql).toContain('FOR UPDATE');
       expect(sql).toContain('tenant_id =');
       expect(values).toEqual(
         expect.arrayContaining([
           expect.objectContaining({ strings: [table] }),
           'tenant-1',
+          expect.objectContaining({ strings: ['FOR UPDATE'] }),
         ]),
       );
     },
   );
+
+  it('locks with the weaker strength when the caller asks for it', async () => {
+    const { tx, queryRaw } = createTx();
+    await lockSingleTenantTableRow(
+      tx,
+      'customers',
+      'tenant-1',
+      'row-1',
+      'FOR NO KEY UPDATE',
+    );
+    expect(queryRaw.mock.calls[0]).toContainEqual(
+      expect.objectContaining({ strings: ['FOR NO KEY UPDATE'] }),
+    );
+  });
 
   it('keeps the allowlist free of duplicates', () => {
     expect(new Set(LOCKABLE_TENANT_TABLES).size).toBe(

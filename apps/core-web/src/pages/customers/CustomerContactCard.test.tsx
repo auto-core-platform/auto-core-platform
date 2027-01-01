@@ -1,6 +1,7 @@
 import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
 import { toast } from 'sonner'
 import { MemoryRouter } from 'react-router-dom'
 import * as customersApi from '@/api/customers'
@@ -73,6 +74,9 @@ const EDITABLE_FIELDS = [
   readonly [keyof typeof deCustomers.detail.aria, CustomerField]
 >
 
+/** The phone editor opens through the address bar, so the card needs a router. */
+const renderCard = (ui: ReactElement) => render(ui, { wrapper: MemoryRouter })
+
 const editLabel = (field: string) => deCommon.contactValue.editContact.replace('{{field}}', field)
 
 function mockUpdate(result: { mutateAsync: ReturnType<typeof vi.fn> }) {
@@ -100,7 +104,7 @@ describe('CustomerContactCard', () => {
   })
 
   it('renders phone and e-mail as tel:/mailto: links and opens no editor on click', () => {
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     const phone = screen.getByRole('link', { name: /\+43 660 1234567/ })
     expect(phone).toHaveAttribute('href', 'tel:+436601234567')
@@ -113,7 +117,7 @@ describe('CustomerContactCard', () => {
   it('edits the phone only through the explicit edit button', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     fireEvent.click(
       screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.phone) }),
@@ -159,7 +163,7 @@ describe('CustomerContactCard', () => {
   it('marks an empty Ort as needed for orders and the card as incomplete, and saves the empty value (AUT-2711)', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
-    const { rerender } = render(<CustomerContactCard customer={CUSTOMER as never} />)
+    const { rerender } = renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
     expect(screen.queryByTestId('customer-address-incomplete')).not.toBeInTheDocument()
     expect(screen.queryByText(deCustomers.detail.neededForOrders)).not.toBeInTheDocument()
 
@@ -176,14 +180,14 @@ describe('CustomerContactCard', () => {
   })
 
   it('shows a hint at every empty address field', () => {
-    render(<CustomerContactCard customer={{ ...CUSTOMER, address_street: null, address_zip: ' ', address_city: null } as never} />)
+    renderCard(<CustomerContactCard customer={{ ...CUSTOMER, address_street: null, address_zip: ' ', address_city: null } as never} />)
 
     expect(screen.getAllByText(deCustomers.detail.neededForOrders)).toHaveLength(3)
     expect(screen.getByTestId('customer-address-incomplete')).toBeInTheDocument()
   })
 
   it('keeps the address directly after the contact data and the tyre section behind the address (AUT-2467)', () => {
-    render(
+    renderCard(
       <CustomerContactCard
         customer={{ ...CUSTOMER, address_street: '', address_zip: '', address_city: '' } as never}
       />,
@@ -206,7 +210,7 @@ describe('CustomerContactCard', () => {
 
   it('leaves the address/UID block followed directly by the bill-to field when the tyre section is hidden (AUT-2467)', () => {
     tyreSummary.hidden = true
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     expect(screen.queryByTestId('tyre-sets')).not.toBeInTheDocument()
     const uid = screen.getByText(CUSTOMER.vat_id)
@@ -215,14 +219,14 @@ describe('CustomerContactCard', () => {
   })
 
   it('shows the add prompt for an empty phone', () => {
-    render(<CustomerContactCard customer={{ ...CUSTOMER, phone: '' } as never} />)
+    renderCard(<CustomerContactCard customer={{ ...CUSTOMER, phone: '' } as never} />)
 
     expect(screen.queryByRole('link', { name: /Anrufen/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deCustomers.detail.empty.phone })).toBeInTheDocument()
   })
 
   it('caps every editable field at the length the API accepts', () => {
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     for (const [ariaKey, field] of EDITABLE_FIELDS) {
       const label = deCustomers.detail.aria[ariaKey]
@@ -242,7 +246,7 @@ describe('CustomerContactCard', () => {
   it('refuses to clear the last name at the field, without a request, toast or retry marker', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
-    render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: '', last_name: 'Kombi' } as never} />)
+    renderCard(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: '', last_name: 'Kombi' } as never} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Kombi' }))
     const input = screen.getByLabelText(deCustomers.detail.aria.lastName)
@@ -258,7 +262,7 @@ describe('CustomerContactCard', () => {
   it('refuses to clear the first name of a private customer at the field, without a request', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockUpdate({ mutateAsync })
-    render(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: 'Klaus', last_name: 'Kombi' } as never} />)
+    renderCard(<CustomerContactCard customer={{ ...CUSTOMER, type: 'PRIVATE', first_name: 'Klaus', last_name: 'Kombi' } as never} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Klaus' }))
     const input = screen.getByLabelText(deCustomers.detail.aria.firstName)
@@ -273,7 +277,7 @@ describe('CustomerContactCard', () => {
   it('requires the company name for a company', async () => {
     const mutateAsync = vi.fn()
     mockUpdate({ mutateAsync })
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Acme GmbH' }))
     const input = screen.getByLabelText(deCustomers.detail.aria.companyName)
@@ -287,7 +291,7 @@ describe('CustomerContactCard', () => {
   it('reports a refused edit in German, not with the API text', async () => {
     mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to update customer')) })
 
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
     fireEvent.click(screen.getByRole('button', { name: 'Wien' }))
     const city = screen.getByLabelText(deCustomers.detail.aria.city)
     fireEvent.change(city, { target: { value: 'Bratislava' } })
@@ -311,7 +315,7 @@ describe('CustomerContactCard', () => {
     // Scenario 2: the editor closes at once; a rejection leaves a marker that names the record and the field.
     it('closes the editor at once and keeps a marker with the record and field until dismissed', async () => {
       mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to update customer')) })
-      render(<CustomerContactCard customer={CUSTOMER as never} />)
+      renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
       await editCity('Bratislava')
 
@@ -325,7 +329,7 @@ describe('CustomerContactCard', () => {
     it('retries the rejected value from the marker', async () => {
       const mutateAsync = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ id: 'cust-1' })
       mockUpdate({ mutateAsync })
-      render(<CustomerContactCard customer={CUSTOMER as never} />)
+      renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
       await editCity('Bratislava')
       fireEvent.click(await screen.findByRole('button', { name: deCommon.dataTable.loading.retry }))
@@ -340,7 +344,7 @@ describe('CustomerContactCard', () => {
       mockUpdate({
         mutateAsync: vi.fn().mockRejectedValue(Object.assign(new Error('Forbidden resource'), { status: 403 })),
       })
-      render(<CustomerContactCard customer={CUSTOMER as never} />)
+      renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
       await editCity('Bratislava')
 
@@ -351,7 +355,7 @@ describe('CustomerContactCard', () => {
     // The e-mail change resets the consent flag on the server, so it is not optimistic: the editor waits and no marker shows.
     it('keeps the editor open and shows no marker while a server-confirmed e-mail edit is rejected', async () => {
       mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to update customer')) })
-      render(<CustomerContactCard customer={CUSTOMER as never} />)
+      renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
       fireEvent.click(
         screen.getByRole('button', { name: editLabel(deCustomers.detail.aria.email) }),
@@ -476,7 +480,7 @@ describe('CustomerContactCard', () => {
   it('shows the collective invoice setting only when the API sends it, also to accounting (AUT-4526)', () => {
     signedIn.role = 'ACCOUNTING'
     vi.mocked(customersApi.useUpdateCustomerCollectiveBilling).mockReturnValue({ mutateAsync: vi.fn(), isPending: false } as never)
-    const { rerender } = render(<CustomerContactCard customer={CUSTOMER as never} />)
+    const { rerender } = renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
     expect(screen.queryByText(deCustomers.collectiveBilling.label)).not.toBeInTheDocument()
 
     rerender(<CustomerContactCard customer={{ ...CUSTOMER, counter_collective_billing: false } as never} />)
@@ -484,7 +488,7 @@ describe('CustomerContactCard', () => {
   })
 
   it('labels every contact and address value and shows the country as a name (AUT-2676)', () => {
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
 
     for (const label of [
       deCustomers.detail.fields.email,
@@ -516,7 +520,7 @@ describe('CustomerContactCard', () => {
     ])('shows the state $stored and changes it to $sent with one click', async ({ stored, name, sent }) => {
       const mutateAsync = vi.fn().mockResolvedValue({ id: 'cust-1' })
       mockUpdate({ mutateAsync })
-      render(card({ contact_email_ok: stored }))
+      renderCard(card({ contact_email_ok: stored }))
 
       const box = screen.getByRole('checkbox', { name })
       expect(box).toHaveAttribute('aria-checked', String(stored))
@@ -527,14 +531,14 @@ describe('CustomerContactCard', () => {
     })
 
     it('asks again when the address changes and the server withdrew the confirmation', () => {
-      const { rerender } = render(card({ contact_email_ok: true }))
+      const { rerender } = renderCard(card({ contact_email_ok: true }))
       rerender(card({ email: 'neu@example.test', contact_email_ok: false }))
 
       expect(screen.getByRole('checkbox', { name: copy.confirmNew })).toHaveAttribute('aria-checked', 'false')
     })
 
     it('asks right after the first address is entered', () => {
-      const { rerender } = render(card({ email: null, contact_email_ok: false }))
+      const { rerender } = renderCard(card({ email: null, contact_email_ok: false }))
       expect(screen.queryByTestId('customer-email-confirmation')).not.toBeInTheDocument()
       rerender(card({ email: 'neu@example.test', contact_email_ok: false }))
 
@@ -543,7 +547,7 @@ describe('CustomerContactCard', () => {
 
     it('keeps the stored state and reports a refused save', async () => {
       mockUpdate({ mutateAsync: vi.fn().mockRejectedValue(new Error('Failed to fetch')) })
-      render(card({ contact_email_ok: false }))
+      renderCard(card({ contact_email_ok: false }))
       fireEvent.click(screen.getByRole('checkbox', { name: copy.confirm }))
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.detail.updateFailed))
@@ -555,11 +559,73 @@ describe('CustomerContactCard', () => {
       { stored: false, text: copy.unconfirmed },
     ])('shows a role without write access only the state $stored', ({ stored, text }) => {
       signedIn.role = 'ACCOUNTING'
-      render(card({ contact_email_ok: stored }))
+      renderCard(card({ contact_email_ok: stored }))
 
       expect(screen.getByTestId('customer-email-confirmation')).toHaveTextContent(text)
       expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('CustomerContactCard: several numbers (AUT-4905)', () => {
+  const WORK = { phone: '0316 555123', kind: 'WORK', note: 'ab 17 Uhr' }
+  const plain = { phone: CUSTOMER.phone, kind: null, note: null }
+  const withNumbers = (...phone_numbers: object[]) => ({ ...CUSTOMER, phone_numbers }) as never
+  const inlineEdit = () => screen.queryByRole('button', { name: editLabel(deCustomers.detail.aria.phone) })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    signedIn.role = 'ADMIN'
+    newAddress.pending = []
+    vi.mocked(findCustomersByEmail).mockResolvedValue([])
+    mockUpdate({ mutateAsync: vi.fn().mockResolvedValue({ id: 'cust-1' }) })
+  })
+  afterEach(cleanup)
+
+  it('shows the preferred number first and the others as call links with kind and note', () => {
+    renderCard(<CustomerContactCard customer={withNumbers({ ...plain, kind: 'MOBILE' }, WORK)} />)
+
+    const calls = screen.getAllByRole('link', { name: new RegExp(deCommon.contactValue.callLabel) })
+    expect(calls.map((link) => link.getAttribute('href'))).toEqual(['tel:+436601234567', 'tel:0316555123'])
+    expect(screen.getByText('Mobil')).toBeInTheDocument()
+    expect(screen.getByTestId('customer-further-phones')).toHaveTextContent('Arbeit, ab 17 Uhr')
+  })
+
+  it.each([
+    { title: 'one plain number', numbers: [plain], inline: true },
+    { title: 'one number with a kind', numbers: [{ ...plain, kind: 'MOBILE' }], inline: false },
+    { title: 'one number with a note', numbers: [{ ...plain, note: 'Partner' }], inline: false },
+    { title: 'several numbers', numbers: [plain, WORK], inline: false },
+  ])('edits $title inline: $inline; the dialog is always offered', ({ numbers, inline }) => {
+    renderCard(<CustomerContactCard customer={withNumbers(...numbers)} />)
+
+    expect(inlineEdit() !== null).toBe(inline)
+    expect(screen.getByRole('button', { name: deCustomers.phones.action })).toBeEnabled()
+  })
+
+  it('shows all numbers but no way to change them without customer.update', () => {
+    signedIn.role = 'ACCOUNTING'
+    renderCard(<CustomerContactCard customer={withNumbers(plain, WORK)} />)
+
+    expect(screen.getByTestId('customer-further-phones')).toHaveTextContent(WORK.phone)
+    expect(screen.queryByRole('button', { name: deCustomers.phones.action })).not.toBeInTheDocument()
+  })
+
+  it('asks about consent when the dialog saved another preferred number, not for a kind', async () => {
+    newAddress.pending = [{ purpose: 'SERVICE_REMINDER', channel: 'PHONE', company_name: 'Demo GmbH' }]
+    renderCard(<CustomerContactCard customer={withNumbers(plain, WORK)} />)
+    const save = () => fireEvent.click(screen.getByRole('button', { name: deCommon.actions.save }))
+
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.phones.action }))
+    fireEvent.change(screen.getAllByLabelText(deCommon.customerPhones.kindLabel)[0], { target: { value: 'MOBILE' } })
+    save()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByRole('button', { name: deCustomers.phones.action }))
+    fireEvent.click(screen.getAllByRole('radio')[1])
+    save()
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(WORK.phone)
   })
 })
 
@@ -576,7 +642,7 @@ describe('CustomerContactCard of a company without a contact person (AUT-2994)',
   afterEach(cleanup)
 
   it('says so, and opens the name fields with the first one focused on request', async () => {
-    render(<CustomerContactCard customer={lonely as never} />)
+    renderCard(<CustomerContactCard customer={lonely as never} />)
     expect(screen.getByText(deCustomers.detail.noContactPerson)).toBeInTheDocument()
     expect(firstNameEdit()).not.toBeInTheDocument()
 
@@ -588,13 +654,13 @@ describe('CustomerContactCard of a company without a contact person (AUT-2994)',
 
   it('offers nothing to add without customer.update', () => {
     signedIn.role = 'ACCOUNTING'
-    render(<CustomerContactCard customer={lonely as never} />)
+    renderCard(<CustomerContactCard customer={lonely as never} />)
     expect(screen.getByText(deCustomers.detail.noContactPerson)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deCustomers.detail.addContactPerson })).not.toBeInTheDocument()
   })
 
   it('keeps a real contact person', () => {
-    render(<CustomerContactCard customer={CUSTOMER as never} />)
+    renderCard(<CustomerContactCard customer={CUSTOMER as never} />)
     expect(screen.queryByText(deCustomers.detail.noContactPerson)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Max' })).toBeInTheDocument()
   })

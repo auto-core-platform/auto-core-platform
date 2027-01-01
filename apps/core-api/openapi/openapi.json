@@ -69801,6 +69801,40 @@
           "external_id"
         ]
       },
+      "CustomerPhoneKind": {
+        "type": "string",
+        "enum": [
+          "MOBILE",
+          "HOME",
+          "WORK",
+          "OTHER"
+        ]
+      },
+      "CustomerPhoneNumberDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "phone",
+          "kind",
+          "note"
+        ]
+      },
       "CustomerBlockLevel": {
         "type": "string",
         "enum": [
@@ -69889,6 +69923,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "vat_id": {
             "type": "string",
@@ -74622,6 +74663,13 @@
             "type": "string",
             "nullable": true
           },
+          "phone_numbers": {
+            "description": "All phone numbers, the preferred one (`phone`) first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "vat_id": {
             "type": "string",
             "nullable": true
@@ -74824,9 +74872,35 @@
           "type",
           "first_name",
           "last_name",
+          "phone_numbers",
           "workshop_orders_meta",
           "invoices_meta",
           "block_level"
+        ]
+      },
+      "CustomerPhoneNumberInputDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "phone"
         ]
       },
       "UpdateCustomerDto": {
@@ -75002,6 +75076,14 @@
           },
           "contact_email_ok": {
             "type": "boolean"
+          },
+          "phone_numbers": {
+            "maxItems": 50,
+            "description": "The complete list of phone numbers, preferred number first. An empty list removes all. Wins over `phone` when both are sent.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberInputDto"
+            }
           },
           "expected_values": {
             "type": "object",
@@ -75498,6 +75580,40 @@
           }
         }
       },
+      "CustomerMergePhoneDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerPhoneKind"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "source",
+              "target"
+            ],
+            "description": "The record it comes from."
+          }
+        },
+        "required": [
+          "phone",
+          "kind",
+          "note",
+          "side"
+        ]
+      },
       "CustomerMergePreviewDto": {
         "type": "object",
         "properties": {
@@ -75510,6 +75626,17 @@
           "defaultFieldSources": {
             "$ref": "#/components/schemas/CustomerMergeFieldSourcesDto"
           },
+          "phones": {
+            "description": "All different numbers after the merge with the default sources, preferred first. Also more than `phoneLimit`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerMergePhoneDto"
+            }
+          },
+          "phoneLimit": {
+            "type": "number",
+            "description": "Numbers a customer may have without a merge."
+          },
           "blockedBy": {
             "type": "string",
             "nullable": true,
@@ -75520,6 +75647,8 @@
           "source",
           "target",
           "defaultFieldSources",
+          "phones",
+          "phoneLimit",
           "blockedBy"
         ]
       },
@@ -88712,6 +88841,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "vat_id": {
             "type": "string",
             "nullable": true
@@ -90099,6 +90235,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "contact_email_ok": {
             "type": "boolean",
             "description": "AUT-2624: true when the email address is confirmed for order communication (the ready email needs it)."
@@ -90147,6 +90290,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "contact_email_ok": {
             "type": "boolean",
@@ -97177,6 +97327,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "phone_consent_allowed": {
             "type": "boolean"
           },
@@ -97867,6 +98024,13 @@
             "type": "string",
             "nullable": true
           },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
+          },
           "email": {
             "type": "string",
             "nullable": true,
@@ -98331,6 +98495,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "email": {
             "type": "string",
@@ -105135,6 +105306,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           }
         },
         "required": [
@@ -117195,6 +117373,13 @@
           "phone": {
             "type": "string",
             "nullable": true
+          },
+          "further_phones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "email": {
             "type": "string",
@@ -129768,6 +129953,13 @@
           "customerPhone": {
             "type": "string",
             "nullable": true
+          },
+          "customerFurtherPhones": {
+            "description": "The other phone numbers, without the preferred one. Missing = not loaded on this answer.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerPhoneNumberDto"
+            }
           },
           "customerEmail": {
             "type": "string",

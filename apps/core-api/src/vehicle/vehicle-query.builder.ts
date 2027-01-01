@@ -1,6 +1,7 @@
 import { Prisma, VehicleInventoryRole } from '@prisma/client';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
+import { customerPhoneDigitsWhere } from '../customer/customer-search-where.js';
 import { foldSearchText } from '../search/phonetic.js';
 import {
   normalizePlate,
@@ -176,7 +177,7 @@ function termFilters(term: string): Prisma.VehicleWhereInput[] {
 function ownerPhoneFilters(search: string): Prisma.VehicleWhereInput[] {
   const digits = PHONE_INPUT_RE.test(search) ? normalizePhone(search) : null;
   return digits && digits.length >= MIN_PHONE_SEARCH_DIGITS
-    ? [{ customer: { phone_digits: { contains: digits } } }]
+    ? [{ customer: customerPhoneDigitsWhere('contains', digits) }]
     : [];
 }
 

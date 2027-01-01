@@ -17,6 +17,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service.js';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
+import { furtherPhonesField } from '../customer/customer-phones.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
@@ -65,6 +66,7 @@ const ORDER_SELECT = {
     select: {
       id: true,
       phone: true,
+      further_phones: true,
       contact_email_ok: true,
       email: true,
       preferred_language: true,
@@ -113,6 +115,7 @@ export class WorkshopOrderCustomerContactService {
     const prepared = await this.prepareEmail(scope, order, stage);
     return {
       phone,
+      ...(order.customer ? furtherPhonesField(order.customer) : {}),
       email: prepared ? prepared.input.email.recipientEmail : null,
       emailKind: prepared?.kind ?? null,
     };

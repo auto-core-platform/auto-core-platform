@@ -394,6 +394,10 @@ describe('AgentProposalService approve execution', () => {
           first_name: 'Jane',
           phone: '+49123456789',
           phone_digits: '49123456789',
+          phone_kind: null,
+          phone_note: null,
+          further_phones: [],
+          further_phone_digits: null,
         },
       });
 

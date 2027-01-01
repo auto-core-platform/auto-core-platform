@@ -1,3 +1,4 @@
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 import { normalizeApiError } from './api-error'
 
 /**
@@ -68,11 +69,17 @@ const fieldsOf = (body: CustomerValues) =>
     )
 
 const NUMERIC_FIELDS = new Set(['credit_limit', 'parts_discount_percent'])
+const PHONE_LIST_FIELDS = new Set(['phone_numbers', 'further_phones'])
 
-/** Blank is empty, a stored amount may come as text, an unset payment mode is "on account" (as the server compares). */
+/** Stored lists keep no key order: each entry is read in the same one. */
+const plainPhones = (phones: Partial<CustomerPhoneNumber>[]) =>
+    phones.length === 0 ? null : phones.map(({ phone, kind, note }) => ({ phone, kind: kind ?? null, note: note || null }))
+
+/** Blank and an empty phone list are empty, a stored amount may come as text, an unset payment mode is "on account" (as the server compares). */
 function plain(field: string, value: unknown): unknown {
     if (field === 'payment_mode' && (value ?? null) === null) return 'ON_ACCOUNT'
     if (value === undefined || value === null || value === '') return null
+    if (PHONE_LIST_FIELDS.has(field)) return Array.isArray(value) ? plainPhones(value) : value
     return NUMERIC_FIELDS.has(field) ? Number(value) : value
 }
 

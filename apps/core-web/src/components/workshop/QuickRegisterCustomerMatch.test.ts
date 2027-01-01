@@ -31,10 +31,11 @@ describe('customerMatchFromError', () => {
 })
 
 describe('differingPhone', () => {
-    it('is null when nothing typed or the digits match', () => {
+    it('is null when nothing typed or it is the same number in another spelling', () => {
         expect(differingPhone(undefined, '+43 664 1234567')).toBeNull()
         expect(differingPhone('  ', '+43 664 1234567')).toBeNull()
         expect(differingPhone('+43 664 1234567', '436641234567')).toBeNull()
+        expect(differingPhone('0664 1234567', '+43 664 1234567')).toBeNull()
     })
 
     it('returns the trimmed typed phone when it differs or the customer has none', () => {

@@ -45,6 +45,14 @@ The wizard can download entity templates and error-row CSVs. Marketing-consent c
 - Supplier brands: `VW, Audi` (a JSON array is still read).
 - Tyre sets: season, rim type and status as German words; days as `TT.MM.JJJJ`; tread depth and DOT per wheel in the columns `tread_depth_fl…rr` and `dot_code_fl…rr`, as an alternative to `positions_json` (not both).
 
+**Customer phone numbers (AUT-4905).** `phone` is the preferred number; `phone_mobile`, `phone_home`, `phone_work` and `phone_other` each add one number with its kind. One function (`planImportedPhones` in `customer-import.phones.ts`) decides for create, update, dry run and preview:
+
+- Numbers are compared by their digits (+43 equals 0). A known number never gets a second entry; only its kind is written. An unknown number in `phone` replaces the preferred one, a known one swaps places with it.
+- A customer without a number gets the first filled column as preferred number. Numbers missing in the file are not removed.
+- At five numbers the stored ones stay and each further column gets the row warning `IMPORT_CUSTOMER_PHONES_FULL`. This includes `phone` when its new number would push out a preferred number that a kind column of the same row names.
+- `fill_empty_only` keeps a stored preferred number and a stored kind, and adds numbers only to a customer without further ones.
+- Undo restores the whole list. A job applied before AUT-4905 stored only `phone`: undo then makes that number the preferred one and keeps the other numbers of today.
+
 ### Dry-run mapping lookups
 
 Vehicle party and vehicle due date imports load external ID mappings for the current planning slice. They trim and deduplicate IDs per entity type and query up to 1,000 keys at a time within the tenant and import source. Vehicle party imports also look up mappings by stored party ID for vehicles in the slice so an owner mapped under another external ID cannot be adopted again. This applies to synchronous dry runs and background replanning and preserves row results and order.

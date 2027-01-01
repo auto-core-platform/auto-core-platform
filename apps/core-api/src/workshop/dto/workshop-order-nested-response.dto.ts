@@ -12,6 +12,10 @@ import {
   WorkshopTaskStatus,
 } from '@prisma/client';
 import { LoanerBookingStatus, LoanerVehicleStatus } from '@prisma/client';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
 
 export class WorkshopCustomerSummaryDto {
   @ApiProperty()
@@ -34,6 +38,9 @@ export class WorkshopCustomerSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   @ApiProperty({
     required: false,

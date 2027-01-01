@@ -348,7 +348,14 @@ describe('workshop-intake.helpers', () => {
         const digits = query.startsWith('664') ? '6641234567' : '06641234567';
         expect(where.tenant_id).toBe('tenant-1');
         expect(where.OR).toEqual(
-          expect.arrayContaining([{ phone_digits: { contains: digits } }]),
+          expect.arrayContaining([
+            {
+              OR: [
+                { phone_digits: { contains: digits } },
+                { further_phone_digits: { contains: digits } },
+              ],
+            },
+          ]),
         );
       },
     );
@@ -1405,6 +1412,42 @@ describe('workshop-intake.helpers', () => {
         tenant_id: 'tenant-1',
       });
       expect(prisma.customer.create).not.toHaveBeenCalled();
+    });
+
+    it('409 names the further number that matched (AUT-4905)', async () => {
+      const create = jest.fn();
+      const findMany = jest.fn().mockResolvedValue([
+        {
+          ...phoneOwner,
+          further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+        },
+      ]);
+      const prisma = {
+        site: {
+          findFirst: jest
+            .fn()
+            .mockResolvedValue({ legal_entity: { country_iso: 'AT' } }),
+        },
+        customer: { findMany, create },
+      } as any;
+
+      await expect(
+        computeCustomerId(
+          prisma,
+          'tenant-1',
+          asFake<RegisterIntakeDto>({
+            firstName: 'Anna',
+            lastName: 'Neu',
+            phone: '+43 316 555123',
+          }),
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          candidateCustomerId: 'c-phone',
+          candidatePhone: '0316 555123',
+        },
+      });
+      expect(create).not.toHaveBeenCalled();
     });
 
     it('409 with candidate when only the name matches (AUT-1945)', async () => {

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { useAccess } from '@/access/use-access'
 import { ContactValue } from '@/components/contact/ContactValue'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -42,8 +43,9 @@ export function VehicleHolderCard({ vehicle }: { vehicle: VehicleDetailResponse 
           <span className='font-medium'>{t('shared.unassigned')}</span>
         )}
         {customer?.phone ? (
-          <div>
+          <div className='flex items-center gap-1'>
             <ContactValue kind='phone' value={customer.phone} ariaLabel={t('detail.customer')} onSave={noopSave} readOnly />
+            <CustomerOtherPhones phones={customer.further_phones} shown={[customer.phone]} callable />
           </div>
         ) : null}
         {customer?.email ? (

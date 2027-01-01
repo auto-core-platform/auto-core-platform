@@ -4,6 +4,7 @@ import {
   CUSTOMER_MATCH_REASONS,
   type CustomerMatchReason,
 } from './customer-match.util.js';
+import { findStoredPhone } from './customer-phones.js';
 import type {
   CustomerDuplicateCheckQueryDto,
   CustomerDuplicateCheckResponseDto,
@@ -57,6 +58,7 @@ export async function lookupCustomerDuplicates(
       last_name: true,
       company_name: true,
       phone: true,
+      further_phones: true,
       vat_id: true,
     },
   });
@@ -65,7 +67,7 @@ export async function lookupCustomerDuplicates(
       id: row.id,
       display_name:
         row.company_name?.trim() || `${row.first_name} ${row.last_name}`.trim(),
-      phone: row.phone,
+      phone: findStoredPhone(row, probe.phone) ?? row.phone,
       vat_id: row.vat_id,
       match_reasons: reasons.get(row.id) ?? [],
     })),

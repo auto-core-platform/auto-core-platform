@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { PhoneContactState } from '../../customer-consent/phone-call-permission.js';
 import { CustomerConsentService } from '../../customer-consent/customer-consent.service.js';
 import { CustomerContactHintService } from '../../customer-consent/customer-contact-hint.service.js';
+import { withCanonicalPhones } from '../../customer/customer-phones.js';
 import type { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 
 /**
@@ -18,7 +19,11 @@ export class GewaehrleistungDueContactService {
   ) {}
 
   async withPhoneConsent<
-    T extends { customer_id: string; site?: { id: string } | null },
+    T extends {
+      customer_id: string;
+      site?: { id: string } | null;
+      customer?: { further_phones?: unknown } | null;
+    },
   >(
     tenantId: string,
     rows: T[],
@@ -41,6 +46,7 @@ export class GewaehrleistungDueContactService {
     ]);
     return rows.map((row, index) => ({
       ...row,
+      ...(row.customer && { customer: withCanonicalPhones(row.customer) }),
       phone_consent_allowed: states[index] === 'GRANTED',
       phone_contact: states[index],
       customer_hint: hints[index],

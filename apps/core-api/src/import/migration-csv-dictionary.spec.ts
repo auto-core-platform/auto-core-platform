@@ -135,6 +135,50 @@ describe('legacy_documents.csv due_date column (AUT-4370)', () => {
   });
 });
 
+describe('customers.csv phone columns per kind (AUT-4905)', () => {
+  const headers = expectedHeadersForFile('customers.csv');
+  const kinds = ['phone_mobile', 'phone_home', 'phone_work', 'phone_other'];
+  const names = (of: string[]) =>
+    columnsForHeaders('customers.csv', of).map((column) => column.name);
+
+  it('follow phone in the order of the spec', () => {
+    const md = readFileSync(join(specDir, 'migration-csv-format.md'), 'utf8');
+    const section = md.split('### `customers.csv`')[1].split('\n### ')[0];
+    const documented = [...section.matchAll(/^\| ([a-z_]+) \|/gm)].map(
+      (match) => match[1],
+    );
+    expect(headers).toEqual(documented);
+    const first = headers.indexOf('phone') + 1;
+    expect(headers.slice(first, first + 4)).toEqual(kinds);
+  });
+
+  it('may be left out together or one by one', () => {
+    const without = headers.filter((name) => !kinds.includes(name));
+    const onlyWork = headers.filter(
+      (name) => name === 'phone_work' || !kinds.includes(name),
+    );
+    expect(names(headers)).toEqual(headers);
+    expect(names(without)).toEqual(without);
+    expect(names(onlyWork)).toEqual(onlyWork);
+  });
+
+  it('accept the published file without the columns', () => {
+    const csv = readFileSync(
+      join(process.cwd(), 'test/fixtures/migration-csv-v1/customers.csv'),
+    );
+    const issues: MigrationValidationIssue[] = [];
+    validateMigrationCsvFile(
+      'customers.csv',
+      csv,
+      { name: 'customers.csv', sha256: sha256Buffer(csv), row_count: 8 },
+      issues,
+    );
+    expect(issues.filter((issue) => /COLUMN|HEADER/.test(issue.code))).toEqual(
+      [],
+    );
+  });
+});
+
 describe('legacy_documents.csv corrected_doc_no column (AUT-4371)', () => {
   const headers = expectedHeadersForFile('legacy_documents.csv');
   const names = (of: string[]) =>

@@ -4,6 +4,7 @@ import {
   anonymizeBookingRequests,
   anonymizeImportRows,
   anonymizeSalesDeliveries,
+  clearOrderCallbackPhones,
 } from './customer-erasure-residue.js';
 
 const TENANT = 'tenant-1';
@@ -70,6 +71,21 @@ describe('customer erasure residue (AUT-2818)', () => {
       },
       data: { reason: null },
     });
+  });
+
+  it('clears callback number and intake snapshot of the customer’s orders without an audited update (AUT-4905)', async () => {
+    const $executeRaw = jest.fn().mockResolvedValue(2);
+
+    await clearOrderCallbackPhones({ $executeRaw } as never, TENANT, CUSTOMER);
+
+    const [sql, ...values] = $executeRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    expect(sql.join('?').replace(/\s+/g, ' ').trim()).toBe(
+      'UPDATE workshop_orders SET callback_phone = NULL, intake_snapshot = NULL WHERE tenant_id = ? AND customer_id = ? AND (callback_phone IS NOT NULL OR intake_snapshot IS NOT NULL)',
+    );
+    expect(values).toEqual([TENANT, CUSTOMER]);
   });
 
   it('anonymises the booking requests of the customer, tenant-scoped, matching by order link and e-mail', async () => {

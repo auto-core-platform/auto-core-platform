@@ -44,6 +44,7 @@ function record(id: string, firstName: string, email: string | null) {
       first_name: firstName,
       last_name: 'Mayr',
       email,
+      further_phones: [],
     },
   };
 }

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 export function pickLaborAuditSnapshot(operation: {
   code: string;
   description: string;
@@ -99,7 +101,8 @@ export function buildImportAuditDiff(
   const afterRecord = after as Record<string, unknown>;
   const diff: Record<string, { before: unknown; after: unknown }> = {};
   for (const key of Object.keys(afterRecord)) {
-    if (beforeRecord[key] !== afterRecord[key]) {
+    // By value: an equal list (phone numbers of a customer) is no change.
+    if (!isDeepStrictEqual(beforeRecord[key], afterRecord[key])) {
       diff[key] = { before: beforeRecord[key], after: afterRecord[key] };
     }
   }

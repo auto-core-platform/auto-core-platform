@@ -18,6 +18,7 @@ The search returned 83 matching lines in 49 files after advisory lock consolidat
 |---|---|---|---|
 | `src/credit-notes/credit-notes.service.ts:1849` | `$queryRaw` | Lock the original invoice for crediting | T |
 | `src/customer-consent/customer-consent.service.ts:766` | `$queryRaw` | Lock consent state by controller and customer | T |
+| `src/custom-fields/customer-erasure-residue.ts:126` | `$executeRaw` | Clear callback numbers and intake snapshots on the orders of an erased customer without an audit copy (AUT-4905) | T + customer ID |
 | `src/finance/fiscal-lock.helpers.ts:48` | `$queryRaw` | Lock fiscal settings | T |
 | `src/hr/hr-attendance-lock.ts:4,27` | `$executeRaw` | Resolve and lock the employee of an attendance event in one statement | T |
 | `src/import/import-apply-sequence-fill.ts:23,44` | `$executeRaw` | Fill apply order for both import modes | T in both inner and outer predicates |
