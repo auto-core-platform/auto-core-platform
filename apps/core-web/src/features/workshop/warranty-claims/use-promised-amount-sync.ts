@@ -1,12 +1,13 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 
 import type { WarrantyClaim } from '@/api/types'
-import type { WarrantyClaimDraft } from './warranty-claim-form'
+import { parseClaimedAmount, type WarrantyClaimDraft } from './warranty-claim-form'
 
 type DraftRef = MutableRefObject<WarrantyClaimDraft>
 
 function sameAmountText(a: string, b: string): boolean {
-  return a === b || (a !== '' && b !== '' && Number(a.replace(',', '.')) === Number(b))
+  const [left, right] = [parseClaimedAmount(a), parseClaimedAmount(b)]
+  return a === b || (left.valid && right.valid && left.value === right.value)
 }
 
 /**

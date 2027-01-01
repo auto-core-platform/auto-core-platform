@@ -138,10 +138,13 @@ export function WarrantyClaimEditor({
   // The diff is taken when a save runs, against the last draft the API acknowledged.
   const sendDraft = async (snapshot: WarrantyClaimDraft) => {
     const acknowledged = savedDraftRef.current;
+    // Amount and bearer are read now: an import may have changed them since this save was queued.
+    const { approvedAmount, differenceBearer } = latestDraftRef.current;
+    const current = { ...snapshot, approvedAmount, differenceBearer };
     // An amount the server would refuse stays out, like an unreadable claimed amount.
-    const sendable = draftPromisedAmountIssue(claim, snapshot.approvedAmount)
-      ? { ...snapshot, approvedAmount: acknowledged.approvedAmount }
-      : snapshot;
+    const sendable = draftPromisedAmountIssue(claim, current.approvedAmount)
+      ? { ...current, approvedAmount: acknowledged.approvedAmount }
+      : current;
     const payload = buildClaimPatch(acknowledged, sendable);
     if (!payload) return;
     await updateClaim.mutateAsync({ orderId, claimId: claim.id, payload });

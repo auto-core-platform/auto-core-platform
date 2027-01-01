@@ -208,6 +208,28 @@ describe("partly approved claim (AUT-4229)", () => {
     expect(saves()).toHaveLength(0);
   });
 
+  it("does not send the old amount with an edit that was waiting when the import arrived", async () => {
+    const { rerender } = renderEditor(claimFixture(partly));
+
+    type(screen.getByLabelText(we.decisionNote), "laut Datei");
+    rerender(editorElement(claimFixture({ ...partly, approvedAmountNet: "700.00" })));
+
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 3000 });
+    expect(payloadOf(saves()[0])).toEqual({ decisionNote: "laut Datei" });
+  });
+
+  it("leaves a typed amount alone when its own save comes back", async () => {
+    const { rerender } = renderEditor(claimFixture(partly));
+
+    type(screen.getByLabelText(wdiff.promisedLabel), "1.100,5");
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 3000 });
+    await settle();
+    rerender(editorElement(claimFixture({ ...partly, approvedAmountNet: "1100.50" })));
+    await settle();
+
+    expect(screen.getByLabelText(wdiff.promisedLabel)).toHaveValue("1.100,5");
+  });
+
   it("shows the list row with both amounts, also after closing", () => {
     render(
       <WarrantyClaimList
