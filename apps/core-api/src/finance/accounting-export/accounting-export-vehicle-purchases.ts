@@ -19,6 +19,10 @@ import {
   buildTradeInCorrectionCandidates,
   findExportCorrections,
 } from './accounting-export-trade-in-corrections.js';
+import {
+  buildTradeInReturnCandidates,
+  findExportTradeInReturns,
+} from './accounting-export-trade-in-returns.js';
 import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
 import {
   buildExportDocumentDateFilter,
@@ -767,13 +771,15 @@ async function findExportOffsets(
 async function findVehicleBookings(
   ...args: Parameters<typeof findExportPurchases>
 ) {
-  const [purchases, offsets, differences, corrections] = await Promise.all([
-    findExportPurchases(...args),
-    findExportOffsets(...args),
-    findExportBillDifferences(...args),
-    findExportCorrections(...args),
-  ]);
-  return { purchases, offsets, differences, corrections };
+  const [purchases, offsets, differences, corrections, returns] =
+    await Promise.all([
+      findExportPurchases(...args),
+      findExportOffsets(...args),
+      findExportBillDifferences(...args),
+      findExportCorrections(...args),
+      findExportTradeInReturns(...args),
+    ]);
+  return { purchases, offsets, differences, corrections, returns };
 }
 
 export async function loadVehiclePurchaseCandidates(
@@ -784,7 +790,7 @@ export async function loadVehiclePurchaseCandidates(
   dateTo: Date,
   rules: AccountingExportAllocationRules,
 ): Promise<AccountingExportCandidate[]> {
-  const { purchases, offsets, differences, corrections } =
+  const { purchases, offsets, differences, corrections, returns } =
     await findVehicleBookings(
       prisma,
       tenantId,
@@ -826,6 +832,12 @@ export async function loadVehiclePurchaseCandidates(
       ),
     ),
     ...buildTradeInCorrectionCandidates(corrections, rules),
+    ...(await buildTradeInReturnCandidates(
+      prisma,
+      { tenantId, legalEntityId },
+      returns,
+      rules,
+    )),
     ...differences.map((row) =>
       written(buildVehicleBillCandidate(row, rules), row.export_booked_at),
     ),
@@ -840,7 +852,7 @@ export async function listVehiclePurchaseSiteIds(
   dateFrom: Date,
   dateTo: Date,
 ): Promise<string[]> {
-  const { purchases, offsets, differences, corrections } =
+  const { purchases, offsets, differences, corrections, returns } =
     await findVehicleBookings(
       prisma,
       tenantId,
@@ -856,6 +868,7 @@ export async function listVehiclePurchaseSiteIds(
       (offset) => offset.vehicle_purchase,
     ),
     ...corrections.map((row) => row.vehicle_purchase),
+    ...returns.flatMap((sale) => sale.invoice ?? []),
   ].flatMap((purchase) => (purchase.site_id ? [purchase.site_id] : []));
 }
 

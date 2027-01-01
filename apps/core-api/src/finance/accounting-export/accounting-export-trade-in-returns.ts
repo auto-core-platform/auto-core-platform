@@ -1,0 +1,296 @@
+import { Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
+import { ACCOUNT_NUMBER_PATTERN } from '../revenue-group.rules.js';
+import type { AccountingExportAllocationRules } from './accounting-export-allocation-rules.js';
+import { buildBookingText } from './accounting-export-booking-rows.js';
+import { debtorAccountOf } from './accounting-export-customer-payments.js';
+import {
+  type DatevFileRecord,
+  readDatevRecords,
+} from './accounting-export-delivered-credits.js';
+import { computeSnapshotHash } from './accounting-export-hash.js';
+import { manifestKey, readManifest } from './accounting-export-manifest.js';
+import { TRADE_IN_ACCOUNT_MISSING_MESSAGE } from './accounting-export-margin.js';
+import { buildExportInstantFilter } from './accounting-export-period.js';
+import { creditDifference } from './accounting-export-trade-in-corrections.js';
+import {
+  plainRow,
+  toBlockers,
+} from './accounting-export-vehicle-booking-row.js';
+import type {
+  AccountingExportBlockerCode,
+  AccountingExportCandidate,
+} from './accounting-export.types.js';
+import { toDatevBelegfeld1 } from './datev-belegfeld.js';
+import { formatDatevMoney } from './datev-csv.util.js';
+import { DATEV_DATA_COLUMN_INDEX as COLUMN } from './datev-format.constants.js';
+
+/**
+ * AUT-4883: a sale taken back with its traded-in car returned. The credit note takes back the sale only, so the
+ * trade-in value the invoice booked against the trade-in account gets one counter row on the day of the return.
+ * The manifest of the run is the record that it was written (AUT-4672).
+ */
+
+/** The ledger row that takes the sale back; it names the day of the return. */
+const TAKE_BACK_ENTRY = {
+  entry_type: 'SALE',
+  reversal_of_id: { not: null },
+} satisfies Prisma.VehicleLedgerEntryWhereInput;
+
+const RETURN_SELECT = {
+  id: true,
+  ledger_entries: {
+    where: TAKE_BACK_ENTRY,
+    select: { posting_date: true },
+    take: 1,
+  },
+  trade_in_revaluations: {
+    where: { applied_at: { not: null }, invoiced: true },
+    select: { old_value: true, new_value: true },
+  },
+  trade_in_purchase: { select: { loan: { select: { amount: true } } } },
+  invoice: {
+    select: {
+      id: true,
+      invoice_number: true,
+      site_id: true,
+      snapshot: true,
+      items: { select: { accounting_snapshot: true } },
+      customer: {
+        select: { company_name: true, first_name: true, last_name: true },
+      },
+    },
+  },
+} satisfies Prisma.VehicleSaleSelect;
+
+export type ExportTradeInReturn = Prisma.VehicleSaleGetPayload<{
+  select: typeof RETURN_SELECT;
+}>;
+
+const logger = new Logger('AccountingExportTradeInReturns');
+
+/** A kept car leaves its part payment settled, a returned one has none left. */
+export function findExportTradeInReturns(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  dateFrom: Date,
+  dateTo: Date,
+): Promise<ExportTradeInReturn[]> {
+  const offset = { method: 'TRADE_IN_OFFSET' } as const;
+  return prisma.vehicleSale.findMany({
+    where: {
+      tenant_id: tenantId,
+      status: 'REVERSED',
+      trade_in_purchase: { is: { tenant_id: tenantId, status: 'CANCELLED' } },
+      ledger_entries: {
+        some: {
+          ...TAKE_BACK_ENTRY,
+          posting_date: buildExportInstantFilter(dateFrom, dateTo),
+        },
+      },
+      invoice: {
+        is: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntityId,
+          payments: {
+            some: { ...offset, status: 'REVERSED' },
+            none: { ...offset, status: 'SETTLED' },
+          },
+        },
+      },
+    },
+    select: RETURN_SELECT,
+    orderBy: [{ sale_number: 'asc' }, { id: 'asc' }],
+  });
+}
+
+type Invoice = NonNullable<ExportTradeInReturn['invoice']>;
+
+function invoicedOffset(invoice: Invoice): Prisma.Decimal {
+  const { in_kind_offset: offset } = (invoice.snapshot ?? {}) as {
+    in_kind_offset?: { amount: string };
+  };
+  return new Prisma.Decimal(offset?.amount ?? 0);
+}
+
+/**
+ * What the exported rows still hold on the trade-in account: the value frozen on the invoice less the corrections
+ * booked since (AUT-4602). Not the part payment: a loan changed later moves that without a row in any file.
+ */
+function openValue(sale: ExportTradeInReturn, invoice: Invoice) {
+  const loan = sale.trade_in_purchase?.loan ?? null;
+  return sale.trade_in_revaluations.reduce(
+    (rest, { old_value, new_value }) =>
+      rest.sub(
+        creditDifference({ old_value, new_value, vehicle_purchase: { loan } }),
+      ),
+    invoicedOffset(invoice),
+  );
+}
+
+/** The account the invoice's trade-in row has in the file, or null when the file holds no such row. */
+function writtenAccount(
+  records: DatevFileRecord[],
+  invoice: Invoice,
+  currentAccount: string,
+): string | null {
+  const number = invoice.invoice_number ?? '';
+  const amount = formatDatevMoney(invoicedOffset(invoice).toFixed(2));
+  const text = buildBookingText({
+    documentKind: 'INVOICE',
+    documentNumber: number,
+  });
+  const accounts = records
+    .filter(
+      (fields) =>
+        fields[COLUMN.UMSATZ] === amount &&
+        fields[COLUMN.SOLL_HABEN] === 'H' &&
+        fields[COLUMN.KONTO] === debtorAccountOf(invoice) &&
+        fields[COLUMN.BELEGFELD_1] === toDatevBelegfeld1(number) &&
+        fields[COLUMN.BUCHUNGSTEXT] === text,
+    )
+    .map((fields) => fields[COLUMN.GEGENKONTO] ?? '');
+  if (accounts.includes(currentAccount)) return currentAccount;
+  // The invoice appends its trade-in row last, after every other credited line.
+  return accounts.at(-1) ?? null;
+}
+
+/** The trade-in account per invoice that is already in a file, read from that file. */
+async function loadWrittenAccounts(
+  client: Pick<Prisma.TransactionClient, 'accountingExport'>,
+  scope: { tenantId: string; legalEntityId: string },
+  invoices: readonly Invoice[],
+  currentAccount: string,
+): Promise<Map<string, string>> {
+  if (invoices.length === 0) return new Map();
+  const runs = await client.accountingExport.findMany({
+    where: {
+      tenant_id: scope.tenantId,
+      legal_entity_id: scope.legalEntityId,
+      withdrawn_at: null,
+      OR: invoices.map(({ id }) => ({
+        document_manifest: { array_contains: [{ id, kind: 'INVOICE' }] },
+      })),
+    },
+    select: { document_manifest: true, file_bytes: true },
+  });
+  return new Map(
+    runs.flatMap((run) => {
+      const keys = new Set(
+        readManifest(run.document_manifest).map(manifestKey),
+      );
+      const records = readDatevRecords(run.file_bytes);
+      return invoices
+        .filter(({ id }) => keys.has(manifestKey({ kind: 'INVOICE', id })))
+        .flatMap((invoice): [string, string][] => {
+          const account = writtenAccount(records, invoice, currentAccount);
+          if (account) return [[invoice.id, account]];
+          logger.warn(
+            `Invoice ${invoice.id} is delivered, but its trade-in row was not found in the file.`,
+          );
+          return [];
+        });
+    }),
+  );
+}
+
+function returnIssues(
+  invoice: Invoice,
+  debtorAccount: string,
+  tradeInAccount: string,
+): { code: AccountingExportBlockerCode; message: string }[] {
+  const issues: { code: AccountingExportBlockerCode; message: string }[] = [];
+  if (!ACCOUNT_NUMBER_PATTERN.test(tradeInAccount)) {
+    issues.push({
+      code: 'TRADE_IN_ACCOUNT_MISSING',
+      message: TRADE_IN_ACCOUNT_MISSING_MESSAGE,
+    });
+  }
+  if (!debtorAccount) {
+    issues.push({
+      code: 'ACCOUNTING_MAPPING_INCOMPLETE',
+      message: `Invoice ${invoice.invoice_number ?? ''} has no frozen debtor account.`,
+    });
+  }
+  return issues;
+}
+
+function returnCandidate(
+  sale: ExportTradeInReturn,
+  invoice: Invoice,
+  amount: Prisma.Decimal,
+  tradeInAccount: string,
+): AccountingExportCandidate {
+  const number = invoice.invoice_number ?? '';
+  const date = calendarDateInTimeZone(sale.ledger_entries[0].posting_date);
+  const debtorAccount = debtorAccountOf(invoice);
+  const head = {
+    id: sale.id,
+    kind: 'VEHICLE_TRADE_IN_RETURN' as const,
+    number,
+  };
+  const blockers = toBlockers(
+    returnIssues(invoice, debtorAccount, tradeInAccount),
+    head,
+  );
+  const { customer } = invoice;
+  return {
+    ...head,
+    date,
+    siteId: invoice.site_id ?? '',
+    linkedId: sale.id,
+    snapshotHash: computeSnapshotHash({
+      id: sale.id,
+      date,
+      total: amount.toFixed(2),
+      debtorAccount,
+    }),
+    rows:
+      blockers.length > 0
+        ? []
+        : [
+            plainRow({
+              ...head,
+              date,
+              amount,
+              account: debtorAccount,
+              counterAccount: tradeInAccount,
+              text: `Storno Inzahlungnahme ${number}`,
+            }),
+          ],
+    blockers,
+    partyName:
+      customer?.company_name ||
+      [customer?.first_name, customer?.last_name].filter(Boolean).join(' '),
+    grossTotal: amount.toFixed(2),
+  };
+}
+
+/** Profiles without trade-in postings (RZL, BMD) get the return by hand, like the sale itself. */
+export async function buildTradeInReturnCandidates(
+  client: Pick<Prisma.TransactionClient, 'accountingExport'>,
+  scope: { tenantId: string; legalEntityId: string },
+  sales: readonly ExportTradeInReturn[],
+  rules: AccountingExportAllocationRules,
+): Promise<AccountingExportCandidate[]> {
+  if (!rules.marginScheme.switchable) return [];
+  const open = sales.flatMap((sale) => {
+    const { invoice } = sale;
+    if (!invoice) return [];
+    const amount = openValue(sale, invoice);
+    return amount.gt(0) ? [{ sale, invoice, amount }] : [];
+  });
+  const current = rules.marginScheme.tradeInAccount ?? '';
+  const written = await loadWrittenAccounts(
+    client,
+    scope,
+    open.map(({ invoice }) => invoice),
+    current,
+  );
+  return open.map(({ sale, invoice, amount }) =>
+    returnCandidate(sale, invoice, amount, written.get(invoice.id) ?? current),
+  );
+}

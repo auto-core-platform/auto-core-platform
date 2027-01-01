@@ -117,6 +117,7 @@ describe('buildAccountingExportReadiness', () => {
       ['VEHICLE_PURCHASE', 0, 0, 0],
       ['VEHICLE_PURCHASE_OFFSET', 0, 0, 0],
       ['VEHICLE_TRADE_IN_CORRECTION', 0, 0, 0],
+      ['VEHICLE_TRADE_IN_RETURN', 0, 0, 0],
       ['VEHICLE_PREPARATION_COST', 0, 0, 0],
       ['VEHICLE_COST_OF_SALE', 0, 0, 0],
       ['CUSTOMER_PAYMENT', 0, 0, 0],
