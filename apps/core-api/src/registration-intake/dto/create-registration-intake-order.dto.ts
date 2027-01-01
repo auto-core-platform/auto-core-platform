@@ -33,5 +33,7 @@ export class CreateRegistrationIntakeOrderDto extends PickType(
     // AUT-3922: the due §57a ticked on this tab too.
     'createPickerlTask',
     'pickerlWithIntake',
+    // AUT-4907: taking over an appointment on this tab releases its work too.
+    'creditLimitReason',
   ] as const,
 ) {}

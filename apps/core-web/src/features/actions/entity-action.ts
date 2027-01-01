@@ -182,6 +182,7 @@ export const ENTITY_ACTION_IDS = {
   workOrderPlanNextVisit: 'workOrder.planNextVisit',
   workOrderCarAwayUndo: 'workOrder.carAwayUndo',
   workOrderInformRescheduledCustomer: 'workOrder.informRescheduledCustomer',
+  workOrderConfirmCreditLimit: 'workOrder.confirmCreditLimit',
   workOrderCreateEstimate: 'workOrder.createEstimate',
   workOrderReviseEstimate: 'workOrder.reviseEstimate',
   workOrderNotifyEstimateOverrun: 'workOrder.notifyEstimateOverrun',

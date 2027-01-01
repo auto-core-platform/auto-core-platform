@@ -242,11 +242,11 @@ describe('DashboardWidgetsGrid data fetching (AUT-776)', () => {
     [
       'donut',
       { displayType: 'donut' as const, groupByField: 'make' },
-      // The chart draws no text in jsdom: the donut shows a chart, not the empty state.
+      // The donut shows a chart, not the empty state.
       () => {
         expect(screen.queryByText('Keine Daten für dieses Widget.')).not.toBeInTheDocument()
         expect(screen.queryByText('Widget wird geladen…')).not.toBeInTheDocument()
-        expect(document.querySelector('.recharts-responsive-container, svg.recharts-surface, [data-chart]')).not.toBeNull()
+        expect(screen.getAllByTestId('widget-donut-slice')).toHaveLength(1)
       },
     ],
   ])('WHEN a %s widget has the search "VW Golf" THEN the rows the server returned are all kept (AUT-2845)', async (_name, overrides, expectResult) => {
@@ -441,7 +441,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
 
     expect(await screen.findByTestId('widget-partial-withheld')).toHaveTextContent(message)
     expect(screen.getByRole('link', { name: 'Alle anzeigen' })).toHaveAttribute('href', '/vehicles')
-    expect(document.querySelector('.recharts-responsive-container')).toBeNull()
+    expect(screen.queryByTestId('widget-donut-chart')).not.toBeInTheDocument()
     expect(screen.queryByText('101.200')).not.toBeInTheDocument()
   })
 
@@ -469,6 +469,7 @@ describe('DashboardWidgetsGrid built-in widget titles (AUT-970)', () => {
     await waitFor(() => expect(screen.getByText('Zuletzt angelegte Fahrzeuge')).toBeInTheDocument())
     expect(screen.getByText('Fahrzeuge gesamt')).toBeInTheDocument()
     expect(screen.getByText('Fahrzeuge nach Marke')).toBeInTheDocument()
+    expect(await screen.findByRole('application', { name: 'Fahrzeuge nach Marke' })).toBeInTheDocument()
     expect(screen.queryByText('Vehicles List')).not.toBeInTheDocument()
   })
 })

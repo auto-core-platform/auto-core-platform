@@ -18,7 +18,8 @@ tags:
 
 **Accepted** — 2026-08-18 (original 5.9 pin)  
 **Amended** — 2026-08-25 (TypeScript 7 side-by-side migration)  
-**Amended** — 2026-12-30 (compiler updated to TypeScript 7.1)
+**Amended** — 2026-12-30 (compiler updated to TypeScript 7.1)  
+**Amended** — 2027-01-01 (native lint backend for local checks only)
 
 ## Context
 
@@ -66,6 +67,14 @@ Adopt Microsoft’s side-by-side layout at the workspace root:
 * `apps/core-api` emits the same JavaScript as with 7.0.2, including decorator metadata.
 * Number of checkers for `apps/core-web`: with the `t()` signatures from PR #4210, `--checkers 1` stays the best value. One, two and four checkers take about the same time (28–30 s) and need 2.2, 2.7 and 3.1 GB.
 
+**Native lint backend, local only (2027-01-01, AUT-4946)**
+
+* `npm run check -- api-lint`, `npm run lint:changed` and `npm run verify:changed` run the type-aware backend rules with the experimental TypeScript 7 backend of `typescript-eslint` 8.79 (`TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=tsgo`). It is set in one place, `tools/checks/check-catalog.mjs`; how to switch it off is in the [runbook](../05-Runbooks/local-checks.md#lint).
+* CI and the npm scripts of the workspaces keep the classic backend: it is the reference, and the experimental one may change in any release, including a patch.
+* Both backends reported the same findings for all 7,655 linted backend files and for sample files that break each of the 23 type-aware rules. Only the order of types or properties inside two message texts differed. No rule of this repository uses type information itself, and the frontend lint has no type-aware rules.
+* Compare both backends again with every update of `typescript-eslint` or `@typescript/native`.
+* The TS 6 shim stays: the native backend needs it as well.
+
 Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this shim layout.
 
 **Architectural Components Affected:**
@@ -73,7 +82,7 @@ Do **not** merge raw Dependabot major bumps of `typescript` to 7.x without this 
 * Root `package.json` devDependencies and `overrides`
 * `apps/core-api` / `apps/core-web` build scripts
 * `cloudbuild*.yaml` migration helpers (`tsx`)
-* ESLint in both apps (unchanged config; uses TS 6 shim via peer resolution)
+* ESLint in both apps (unchanged config; uses TS 6 shim via peer resolution; local type-aware lint also uses `@typescript/native`)
 
 **Interface Changes:**
 

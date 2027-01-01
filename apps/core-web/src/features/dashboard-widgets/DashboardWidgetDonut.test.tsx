@@ -1,27 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
-import type { ReactNode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { WidgetBody } from './DashboardWidgetBodies'
 import { WidgetDonutBody } from './DashboardWidgetDonut'
 import { dashboardWidgetSourcesByKey } from './sources'
 import type { DashboardWidget } from './types'
-
-// jsdom gives the chart no size, so Recharts draws no slices: each slice is a button here, clicked with its index.
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: ReactNode }) => children,
-  PieChart: ({ children }: { children: ReactNode }) => children,
-  Pie: ({ data, onClick }: { data: { name: string }[]; onClick: (entry: unknown, index: number) => void }) =>
-    data.map((slice, index) => (
-      <button key={slice.name} type="button" onClick={() => onClick(slice, index)}>
-        Segment {slice.name}
-      </button>
-    )),
-  Cell: () => null,
-  Tooltip: () => null,
-}))
 
 function CurrentUrl() {
   const { pathname, search } = useLocation()
@@ -67,13 +52,13 @@ describe('donut widget legend (AUT-2864)', () => {
 
   it.each([0, 1, 2, 3, 4])('WHEN the slice of value %i is clicked THEN its filtered list opens', (index) => {
     renderDonut('vehicles', 'model', MODELS)
-    fireEvent.click(screen.getByRole('button', { name: `Segment Modell ${index + 1}` }))
+    fireEvent.click(screen.getAllByTestId('widget-donut-slice')[index])
     expect(screen.getByTestId('url')).toHaveTextContent(`/vehicles?filter_model=Modell+${index + 1}`)
   })
 
   it('WHEN the "Weitere" slice is clicked THEN the other values are listed and no list opens', () => {
     renderDonut('vehicles', 'model', MODELS)
-    fireEvent.click(screen.getByRole('button', { name: 'Segment Weitere (3)' }))
+    fireEvent.click(screen.getAllByTestId('widget-donut-slice')[5])
     expect(within(screen.getByTestId('widget-donut-rest')).getByRole('link', { name: 'Modell 6 1' })).toHaveAttribute('href', '/vehicles?filter_model=Modell+6')
     expect(screen.getByTestId('url')).toHaveTextContent(/^\/$/)
   })

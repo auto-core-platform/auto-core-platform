@@ -178,7 +178,7 @@ export function declaredMax(className: string, property: string): number {
     if (target.name !== className) continue;
     const meta = storage
       .getTargetValidationMetadatas(
-        target as never,
+        target,
         undefined as unknown as string,
         false,
         false,

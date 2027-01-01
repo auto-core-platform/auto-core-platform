@@ -1,6 +1,9 @@
-import type { INestApplication } from '@nestjs/common';
-import cors from 'cors';
-import type { NextFunction, Request, Response } from 'express';
+import type {
+  CorsOptions,
+  CorsOptionsDelegate,
+  INestApplication,
+} from '@nestjs/common';
+import type { Request } from 'express';
 import { isLandingDemoAccessRequest } from '../../landing-demo-access/landing-demo-access.constants.js';
 
 export function resolveLandingPageOrigins(
@@ -24,16 +27,16 @@ export function configureHttpCors(
   },
 ): void {
   const landingOrigins = options.landingPageOrigins ?? [];
-  const landingCors =
+  const landingCors: CorsOptions | null =
     landingOrigins.length > 0
-      ? cors({
+      ? {
           origin: landingOrigins,
           credentials: false,
           methods: ['POST', 'OPTIONS'],
-        })
+        }
       : null;
 
-  const dashboardCors = cors({
+  const dashboardCors: CorsOptions = {
     origin: options.dashboardOrigins,
     credentials: true,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
@@ -44,12 +47,14 @@ export function configureHttpCors(
       'Content-Disposition',
       'X-Order-Signal-File',
     ],
-  });
+  };
 
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (landingCors && isLandingDemoAccessRequest(req)) {
-      return landingCors(req, res, next);
-    }
-    return dashboardCors(req, res, next);
-  });
+  const corsFor: CorsOptionsDelegate<Request> = (req, callback) =>
+    callback(
+      null,
+      landingCors && isLandingDemoAccessRequest(req)
+        ? landingCors
+        : dashboardCors,
+    );
+  app.enableCors(corsFor);
 }

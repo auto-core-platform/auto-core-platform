@@ -18,6 +18,9 @@ updates:
         update-types: ["version-update:semver-major"]
       # Updated by hand together with the action, its `version` in build.yaml and .fallowrc.json (tools/checks/health.test.mjs).
       - dependency-name: "fallow"
+      # 1.x writes other bytes: a euro sign in an ISO-8859-1 order file becomes 0x80, and the check in order-file.formatter.ts no longer catches it.
+      - dependency-name: "iconv-lite"
+        update-types: ["version-update:semver-major"]
     groups:
       prisma-stack:
         patterns:
@@ -39,6 +42,20 @@ updates:
         update-types:
           - "minor"
           - "patch"
+      sentry:
+        patterns:
+          - "@sentry/*"
+      tanstack:
+        patterns:
+          - "@tanstack/*"
+        update-types:
+          - "minor"
+          - "patch"
+      # barcode-detector pins an exact zxing-wasm version: apart, two versions get installed.
+      barcode-scanner:
+        patterns:
+          - "barcode-detector"
+          - "zxing-wasm"
   - package-ecosystem: "docker"
     directory: "/apps/core-api"
     schedule:
@@ -61,6 +78,31 @@ updates:
     ignore:
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]
+  # Python packages of the PDF worker. The requirements of the typst-spike document stay as they were measured.
+  - package-ecosystem: "pip"
+    directory: "/apps/core-api/pdf-packager"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+  - package-ecosystem: "terraform"
+    directories:
+      - "/infra"
+      - "/infra/einvoice-validator"
+      - "/infra/runtime-accounts"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    groups:
+      # All roots use the same provider version.
+      terraform-providers:
+        patterns:
+          - "*"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

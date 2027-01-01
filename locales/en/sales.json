@@ -779,6 +779,7 @@
     },
     "creditLimit": {
       "title": "Credit limit exceeded",
+      "payer": "Payer",
       "limit": "Limit",
       "used": "Already used",
       "document": "This document",

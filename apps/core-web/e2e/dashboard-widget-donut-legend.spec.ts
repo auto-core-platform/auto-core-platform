@@ -53,7 +53,7 @@ async function openDashboard(page: Page, donut: ReturnType<typeof widget>, rows:
   await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/reports/stock-age'), (route) =>
     route.fulfill(json({ data: [], summary: { over_90_count: 0, over_90_cost_basis: '0.00' }, meta: { total: 0 } })),
   )
-  // No entry animation: a slice is where its value puts it from the first frame.
+  // No page or card transition moves the chart while it is measured.
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/dashboard')
   return errors
@@ -74,10 +74,10 @@ async function shot(page: Page, target: Locator) {
   return page.screenshot()
 }
 
-/** Waits until the entry animation has drawn all slices and the whole circle. */
+/** Waits until all slices and the whole circle are drawn. */
 async function drawnCircle(page: Page, slices: number) {
-  await expect(page.locator('.recharts-pie-sector')).toHaveCount(slices)
-  const circle = page.locator('.recharts-pie')
+  await expect(page.getByTestId('widget-donut-slice')).toHaveCount(slices)
+  const circle = page.getByTestId('widget-donut-circle')
   await circle.scrollIntoViewIfNeeded()
   await expect.poll(async () => Math.round((await box(circle)).width)).toBeGreaterThanOrEqual(168)
   return circle
@@ -112,7 +112,7 @@ test.describe('AUT-2864 donut with many values', () => {
         expect(Math.round(circleBox.y + circleBox.height)).toBeLessThanOrEqual(Math.round(legendBox.y))
       }).toPass()
 
-      const colors = await page.locator('.recharts-pie-sector path').evaluateAll((paths) => paths.map((path) => getComputedStyle(path).fill))
+      const colors = await page.getByTestId('widget-donut-slice').evaluateAll((paths) => paths.map((path) => getComputedStyle(path).fill))
       expect(colors).toHaveLength(6)
       expect(new Set(colors).size).toBe(6)
 

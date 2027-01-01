@@ -15,9 +15,12 @@ describe('inventory_price_operations (e2e)', () => {
   let tenantId: string;
   let itemId: string;
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await createE2eApp();
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
     const testTenant = await createTestTenant(prisma, 'price-ops-journal');
     tenantId = testTenant.tenantId;
 
@@ -40,6 +43,9 @@ describe('inventory_price_operations (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

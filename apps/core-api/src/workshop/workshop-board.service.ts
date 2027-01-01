@@ -1,4 +1,9 @@
 import { PLANNABLE_WHERE } from '../employee/employee-plannable.js';
+import { AuditService } from '../audit/audit.service.js';
+import {
+  assertWorkshopCreditAcknowledged,
+  CREDIT_LIMIT_OPEN_STATUSES,
+} from './workshop-credit-limit.js';
 import { applyShare, loadProductiveShares } from './workshop-capacity.share.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { appendWorkshopOrderRescheduledIfMoved } from './workshop-domain-event.helpers.js';
@@ -193,6 +198,7 @@ export class WorkshopBoardService {
     private readonly settingsService: WorkshopSettingsService,
     @Inject(WorkshopScheduleService)
     private readonly scheduleService: WorkshopScheduleService,
+    @Inject(AuditService) private readonly auditService: AuditService,
   ) {}
 
   async getBoardResources(date?: string) {
@@ -674,6 +680,22 @@ export class WorkshopBoardService {
         ? await findRunningBoardWork(tx, tenantId, order.id)
         : NO_RUNNING_BOARD_WORK;
       assertHandoverConfirmed(running, dto.handover);
+      // AUT-4907: giving a released order a mechanic releases its work.
+      if (
+        mechanicChanges &&
+        dto.mechanicId &&
+        CREDIT_LIMIT_OPEN_STATUSES.includes(order.status)
+      ) {
+        await assertWorkshopCreditAcknowledged({
+          tx,
+          tenantId,
+          siteId,
+          orderId: order.id,
+          reason: dto.creditLimitReason,
+          firebaseUid: this.tenantContext.getAuthenticatedUser()?.userId,
+          auditService: this.auditService,
+        });
+      }
       if (dto.handover) {
         await applyBoardHandover(tx, {
           tenantId,

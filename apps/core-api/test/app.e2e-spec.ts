@@ -13,12 +13,12 @@ describe('AppController (e2e)', () => {
   let prisma: PrismaService;
   let tenantId: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    app = await createE2eApp();
+    prisma = app.get(PrismaService);
   });
 
   beforeEach(async () => {
-    app = await createE2eApp();
-    prisma = app.get(PrismaService);
     const testTenant = await createTestTenant(prisma, 'app-root');
     tenantId = testTenant.tenantId;
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -29,6 +29,9 @@ describe('AppController (e2e)', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

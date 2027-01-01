@@ -11,6 +11,7 @@ import { workshopKeys } from './keys'
 import { normalizeOrder } from './normalize-order'
 import { WORKSHOP_API, parseErrorResponse } from './request'
 import { withBringQuestions } from '@/features/workshop/bring-time/bring-questions'
+import { withCreditLimitReason } from '@/features/workshop/credit-limit'
 
 /**
  * A booked or cancelled order changes the stand of a warranty-due case (AUT-3663). The infinite list never refetches by
@@ -48,16 +49,21 @@ function updateStoredOrderDetail(queryClient: QueryClient, order: WorkshopOrder)
 export const useCreateWorkshopOrder = () => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload: CreateWorkshopOrderPayload) =>
-      withBringQuestions(async (answer) => {
-        const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, ...answer }),
-        })
-        if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
-        return normalizeOrder(await response.json())
-      }),
+    mutationFn: (payload: CreateWorkshopOrderPayload) => {
+      // AUT-4907: a given reason stays when the step is sent again for another question.
+      const held = {}
+      return withBringQuestions((answer) =>
+        withCreditLimitReason(async (credit) => {
+          const response = await fetchWithAuth(`${WORKSHOP_API}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, ...answer, ...credit }),
+          })
+          if (!response.ok) throw await parseErrorResponse(response, 'Failed to create workshop order')
+          return normalizeOrder(await response.json())
+        }, held),
+      )
+    },
     onSuccess: (order) => {
       updateStoredOrderDetail(queryClient, order)
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
@@ -154,8 +160,10 @@ export const useUpdateWorkshopOrder = () => {
       restoreBringManual?: boolean
       /** Undo of a move whose earlier start has passed meanwhile. */
       allowPastStart?: boolean
-    }) =>
-      withBringQuestions(async (answer) => {
+    }) => {
+      const held = {}
+      return withBringQuestions((answer) =>
+        withCreditLimitReason(async (credit) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -174,6 +182,7 @@ export const useUpdateWorkshopOrder = () => {
           expectedPickupPromisedAt,
           ...intakeValues,
           ...answer,
+          ...credit,
         }),
       })
       if (!response.ok) {
@@ -181,7 +190,9 @@ export const useUpdateWorkshopOrder = () => {
       }
       const json = await response.json()
       return normalizeOrder(json)
-      }),
+        }, held),
+      )
+    },
     onSuccess: (order, { serviceAdvisorId }) => {
       queryClient.invalidateQueries({ queryKey: workshopKeys.orders() })
       if (serviceAdvisorId !== undefined) refreshAdvisorLists(queryClient)

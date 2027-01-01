@@ -60,7 +60,6 @@ Read from files only. The deployed services were not inspected.
 - Demo, QA and UAT share one project, database secret (`DATABASE_URL_UAT`), identities, buckets and queues. There is no separate production environment.
 - `cloudbuild.staging.yaml` uses the same Firebase project and `DATABASE_URL_UAT`. Its trigger must stay off (see [environments.md](./environments.md)).
 - `cloudbuild.yaml` deploys the backend to `auto-core-platform-vande`; `environments.md` and `infra/` name `auto-core-platform`.
-- `infra/` defaults to 1 minimum instance and continuous CPU; `cloudbuild.yaml` deploys 0 and throttled CPU. Memory is 2 GiB in both.
 - `_CORE_API_RUNTIME_SA` and `_PDF_WORKER_RUNTIME_SA` are empty, so the least-privilege accounts of `infra/runtime-accounts` are not used unless the trigger sets them.
 - The landing demo tenant lives in the same database as real tenants.
 

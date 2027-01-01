@@ -14,6 +14,7 @@ import { Type } from 'class-transformer';
 import { SafetyDefectAnswerDto } from './safety-defect.dto.js';
 import { WorkshopPriceDecisionDto } from './workshop-payer-prices.dto.js';
 import { EXPECTED_TASK_NOTES_MAX_LENGTH } from '../workshop-task-notes-conflict.helpers.js';
+import { CreditLimitReasonField } from './workshop-credit-limit.dto.js';
 
 export class UpdateWorkshopTaskDto {
   @IsString()
@@ -134,4 +135,7 @@ export class UpdateWorkshopTaskDto {
   @IsBoolean()
   @IsOptional()
   endOpenLabor?: boolean;
+
+  @CreditLimitReasonField()
+  creditLimitReason?: string;
 }

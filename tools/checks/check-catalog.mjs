@@ -15,12 +15,20 @@ const TSC = ['node_modules/@typescript/native/bin/tsc']
 
 const eslintCache = (folder) => ['--cache', '--cache-strategy', 'content', '--cache-location', `node_modules/.cache/${folder}/`]
 
+/**
+ * ADR-0017: only the local type-aware lint uses the experimental native backend of typescript-eslint; CI and
+ * `npm run lint` keep the classic one. Off for one run: TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=classic. Off for all:
+ * remove `env` from 'api-lint'.
+ */
+const NATIVE_LINT_BACKEND = Object.freeze({ TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND: 'tsgo' })
+
 export const CHECKS = Object.freeze({
   'api-lint': {
     description: 'Type-aware ESLint for backend files',
     cwd: 'apps/core-api',
     bin: { package: 'eslint', file: 'bin/eslint.js' },
     needsArguments: 'files below apps/core-api, for example src/health.controller.ts',
+    env: NATIVE_LINT_BACKEND,
     memoryMb: 4608,
   },
   'api-lint-fast': {
@@ -147,7 +155,7 @@ export function buildCheckCommand(name, extraArgs = []) {
     throw new Error(`"${name}" needs arguments: ${check.needsArguments}`)
   }
   const cwd = path.join(REPO_ROOT, check.cwd)
-  return lazyArgs({ name, cwd, extraArgs, memoryMb: check.memoryMb, reusePass: check.reusePass }, () => [
+  return lazyArgs({ name, cwd, extraArgs, env: check.env, memoryMb: check.memoryMb, reusePass: check.reusePass }, () => [
     ...(check.nodeArgs ?? []),
     ...startArgs(check, cwd),
     ...(check.args ?? []),

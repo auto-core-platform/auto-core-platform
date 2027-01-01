@@ -166,6 +166,10 @@ describe('TaskLineItemEditor same part again (AUT-4074)', () => {
     const onChange = addPart(10, [stored])
     expect(onChange).toHaveBeenCalledWith([{ ...stored, qty: 2 }])
     expect(success).toHaveBeenCalledWith(tle.mergedQty.replace('{{qty}}', '2'))
+    // The quantity grows for a moment, but not for users who want less motion.
+    expect(document.querySelector('.animate-quantity-pop-slow')).toHaveClass('motion-reduce:animate-none')
+    act(() => vi.advanceTimersByTime(500))
+    expect(document.querySelector('.animate-quantity-pop-slow')).toBeNull()
   })
 
   it('WHEN the list price differs THEN a second line keeps the list price and no toast shows', () => {

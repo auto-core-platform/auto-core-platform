@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 
-/** Part of the startup bundle: animated with CSS, so no page has to load framer-motion first (AUT-4927). */
+/** Part of the startup bundle: animated with CSS, so it needs no animation library (AUT-4927). */
 export function PageLoader() {
   const { t } = useTranslation('common')
   return (
