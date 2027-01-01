@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { can, isMechanicProfile } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { useRealtimeConnected } from '@/features/realtime/realtime-connection'
+import { withCreditLimitReason } from '@/features/workshop/credit-limit'
 import { fetchWithAuth } from '../client'
 import type { components } from '../generated/openapi'
 import type { WorkshopOrder } from '../types'
@@ -90,15 +91,16 @@ export function useAssignBoard() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...boardKeys.active(), 'assign'],
-    mutationFn: async (payload: AssignBoardPayload) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/board/assign`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!response.ok) throw await parseErrorResponse(response, 'Failed to assign board')
-      return response.json()
-    },
+    mutationFn: (payload: AssignBoardPayload) =>
+      withCreditLimitReason(async (credit) => {
+        const response = await fetchWithAuth(`${WORKSHOP_API}/board/assign`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...payload, ...credit }),
+        })
+        if (!response.ok) throw await parseErrorResponse(response, 'Failed to assign board')
+        return response.json()
+      }),
     onSuccess: (
       updated: Partial<BoardOrder> & { id?: string; stagingLocationId?: string | null; updatedAt?: string; bayNextBookedAt?: string | null },
     ) => {

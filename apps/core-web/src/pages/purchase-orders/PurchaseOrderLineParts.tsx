@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { usePartCancellations, type PartCancellation } from "@/api/part-cancellations";
@@ -11,7 +10,7 @@ import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CancelLineButton } from "@/features/part-cancellations/CancelLineButton";
-import { motionDurationMs } from "@/lib/motion-tokens";
+import { cn } from "@/lib/utils";
 import { LineJobTarget } from "./JobReservationLink";
 import { ReplacementNotes } from "./ReplacementNotes";
 import { fieldInvalidProps } from "@/components/ui/field-error";
@@ -46,11 +45,7 @@ export function QuantityCell({
   } = editing;
 
   return (
-    <motion.div
-      animate={popped ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-      transition={{ duration: motionDurationMs.ui / 1000, ease: "easeOut" }}
-      className="origin-center"
-    >
+    <div className={cn("origin-center", popped && "animate-quantity-pop motion-reduce:animate-none")}>
       {!editable ? (
         <span>{formatQuantity(item.quantity)}</span>
       ) : editingItemId === item.id ? (
@@ -86,7 +81,7 @@ export function QuantityCell({
       {editable && editingItemId === item.id ? (
         <QuantityErrorMessage id={errorId} error={editingQtyError} className="mt-1" />
       ) : null}
-    </motion.div>
+    </div>
   );
 }
 

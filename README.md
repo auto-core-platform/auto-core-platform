@@ -717,7 +717,6 @@ Press `Ctrl+K` (Windows/Linux) or `Cmd+K` (Mac) to open the global search.
 - **Tailwind CSS 4** - Styling
 - **shadcn/ui** - UI components
 - **cmdk** - Command palette
-- **Framer Motion** - Animations
 
 ---
 

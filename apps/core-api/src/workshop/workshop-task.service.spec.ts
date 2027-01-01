@@ -12,6 +12,7 @@ import { InventoryValuationService } from '../inventory/inventory-valuation.serv
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
@@ -47,6 +48,10 @@ describe('WorkshopTaskService', () => {
     module = await Test.createTestingModule({
       providers: [
         WorkshopTaskService,
+        {
+          provide: AuditService,
+          useValue: { recordTenantMutation: jest.fn() },
+        },
         { provide: AtpService, useValue: mockAtp },
         WorkshopIntakeService,
         workshopPrismaProvider,

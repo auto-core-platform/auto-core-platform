@@ -63,7 +63,7 @@ for (const [label, width] of [['de-375', 375], ['de-1280', 1280]] as const) {
       await dialog.locator('#name').fill('Autoteile Berger GmbH')
       await dialog.locator('#email').fill('office@berger.test')
       await dialog.locator('#accountNumber').fill('K-4711')
-      const created = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().includes('/api/vendors'))
+      const created = page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/vendors')
       await dialog.getByRole('button', { name: 'Lieferant speichern' }).click()
 
       const row = page.locator('[data-table-row="true"]').filter({ hasText: 'Autoteile Berger GmbH' })

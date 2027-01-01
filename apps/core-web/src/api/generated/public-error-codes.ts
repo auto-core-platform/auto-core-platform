@@ -2155,7 +2155,7 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   BRAND_NAME_EXISTS: ["existingName"],
   CREDIT_NOTE_NUMBER_ALREADY_USED: ["takenNumber","nextFreeNumber","legalEntityId"],
   CREDIT_NOTE_STOCK_RETURN_EXCEEDED: ["remaining"],
-  CUSTOMER_CREDIT_LIMIT_EXCEEDED: ["limit","used","documentAmount","currency"],
+  CUSTOMER_CREDIT_LIMIT_EXCEEDED: ["limit","used","documentAmount","currency","payerName","orderId"],
   CUSTOMER_ERASE_LOANER_OUT: ["plates","reservations"],
   CUSTOMER_ERASE_OPEN_RESERVATIONS: ["reservations"],
   CUSTOMER_ERASE_TYRE_SETS_STORED: ["count","numbers"],

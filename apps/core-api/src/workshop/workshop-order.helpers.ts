@@ -506,9 +506,7 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             qty: Number(line.quantity),
             ...pickedQuantityField(line as LineWithReservations),
             ...onOrderQuantityField(line as LineWithReservations),
-            ...blocksCompletionField(
-              line as Parameters<typeof blocksCompletionField>[0],
-            ),
+            ...blocksCompletionField(line),
             unitPrice: Number(line.unit_price),
             ...belowCostField(line),
             ...(line.gross_unit_price != null

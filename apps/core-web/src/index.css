@@ -194,6 +194,34 @@
   --animate-page-loader-mark: page-loader-mark 2s ease-in-out infinite;
   --animate-page-loader-bar: page-loader-bar 1.5s linear infinite;
 
+  /* A quantity grows for a moment when a line takes more of the same part */
+  --animate-quantity-pop: quantity-pop 150ms ease-out;
+  --animate-quantity-pop-slow: quantity-pop 200ms ease-out;
+
+  /* Article page: the header row comes in first, the postings follow */
+  --animate-ledger-header-in: slide-fade-in 200ms ease-in-out backwards;
+  --animate-ledger-postings-in: slide-fade-in-up 200ms ease-in-out 350ms backwards;
+
+  @keyframes quantity-pop {
+    50% {
+      transform: scale(1.2);
+    }
+  }
+
+  @keyframes slide-fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+
+  @keyframes slide-fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+  }
+
   @keyframes page-loader-mark {
     0%,
     100% {

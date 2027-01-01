@@ -779,6 +779,7 @@
     },
     "creditLimit": {
       "title": "Kreditlimit überschritten",
+      "payer": "Zahler",
       "limit": "Limit",
       "used": "Bereits genutzt",
       "document": "Dieser Beleg",

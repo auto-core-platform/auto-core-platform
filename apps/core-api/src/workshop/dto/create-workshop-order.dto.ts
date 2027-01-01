@@ -23,6 +23,7 @@ import {
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
 } from '@prisma/client';
+import { CreditLimitReasonField } from './workshop-credit-limit.dto.js';
 
 /** Generous: the stored texts these are compared with have no limit of their own. */
 const EXPECTED_TEXT_MAX_LENGTH = 100_000;
@@ -273,4 +274,7 @@ export class CreateWorkshopOrderDto extends BringTimeFieldsDto {
 
   @AllowPastStartField()
   allowPastStart?: boolean;
+
+  @CreditLimitReasonField()
+  creditLimitReason?: string;
 }

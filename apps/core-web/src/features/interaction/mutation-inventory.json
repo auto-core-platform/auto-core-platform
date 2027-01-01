@@ -2,6 +2,13 @@
   "schemaVersion": 1,
   "entries": [
     {
+      "operationId": "workshop.order.credit-limit-confirm",
+      "owningHook": "useCreditLimitNotice",
+      "sourceFile": "pages/workshop/components/use-credit-limit-notice.tsx",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server calculates the used amount and logs who confirmed which amount; the hint goes only once it has."
+    },
+    {
       "operationId": "workshop.pick-line.not-found",
       "owningHook": "useReportPickNotFound",
       "sourceFile": "api/workshop-pick-not-found.ts",

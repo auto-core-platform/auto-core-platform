@@ -5975,6 +5975,13 @@
     "closeFailed": "Closing failed"
   },
   "orderPage": {
+    "creditLimit": {
+      "notice": "Credit limit exceeded",
+      "confirm": "Give reason",
+      "action": "Confirm credit limit",
+      "none": "No credit limit to confirm.",
+      "failed": "Could not confirm."
+    },
     "appointmentSaved": "Appointment saved",
     "back": "Back to the work orders",
     "changeStatus": "Status: {{status}}, change",

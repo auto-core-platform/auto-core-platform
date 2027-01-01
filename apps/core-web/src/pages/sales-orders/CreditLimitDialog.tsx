@@ -12,9 +12,18 @@ import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
 import { Textarea } from '@/components/ui/textarea'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { requestInvoiceDraftEditorNavigation } from '@/pages/sales/invoice-draft-editor-navigation'
-import { setCreditLimitWarning, useCreditLimitWarning, type CreditLimitWarning } from './credit-limit-warning-store'
+import { dismissCreditLimitWarning, setCreditLimitWarning, useCreditLimitWarning, type CreditLimitWarning } from '@/features/credit-limit/credit-limit-warning-store'
 
 const REASON_MAX = 500
+
+function AmountRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 break-words text-right font-medium tabular-nums">{value}</dd>
+    </div>
+  )
+}
 
 /** Mounted only while a warning is open, so the reason starts empty each time. */
 function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning; onClose: () => void }) {
@@ -25,11 +34,7 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
   const advance = useAdvanceSalesOrderStatus()
   const createInvoice = useCreateInvoiceFromOrder()
   const missingReason = reason.trim() === '' ? t('orders.creditLimit.reasonRequired') : null
-  const amounts = [
-    ['limit', warning.limit],
-    ['used', warning.used],
-    ['document', warning.documentAmount],
-  ] as const
+  const payers = warning.payers ?? [warning]
 
   /** Repeats the refused step with the reason. */
   const goOn = async () => {
@@ -46,6 +51,12 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
   }
 
   const submit = async () => {
+    if (warning.answer) {
+      // AUT-4907: the caller repeats its own request with the reason and reports its failure.
+      setCreditLimitWarning(null)
+      warning.answer(reason.trim())
+      return
+    }
     try {
       await goOn()
       onClose()
@@ -61,14 +72,14 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
       <DialogHeader>
         <DialogTitle>{t('orders.creditLimit.title')}</DialogTitle>
       </DialogHeader>
-      <dl className="space-y-1 text-sm">
-        {amounts.map(([key, value]) => (
-          <div key={key} className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{t(`orders.creditLimit.${key}`)}</dt>
-            <dd className="font-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {payers.map((payer, index) => (
+        <dl key={index} className="space-y-1 text-sm">
+          {'payerName' in payer && payer.payerName && <AmountRow label={t('orders.creditLimit.payer')} value={payer.payerName} />}
+          <AmountRow label={t('orders.creditLimit.limit')} value={payer.limit} />
+          <AmountRow label={t('orders.creditLimit.used')} value={payer.used} />
+          <AmountRow label={t('orders.creditLimit.document')} value={payer.documentAmount} />
+        </dl>
+      ))}
       <div className="space-y-2">
         <Label htmlFor={reasonId} className={REQUIRED_LABEL_CLASS}>
           {t('orders.creditLimit.reasonLabel')}
@@ -106,7 +117,7 @@ function CreditLimitContent({ warning, onClose }: { warning: CreditLimitWarning;
 /** AUT-4520: a warning, not a block. The user goes on with a reason, which the server logs. */
 export function CreditLimitDialog() {
   const warning = useCreditLimitWarning()
-  const close = () => setCreditLimitWarning(null)
+  const close = dismissCreditLimitWarning
   return (
     <Dialog open={warning !== null} onOpenChange={(open) => !open && close()}>
       {warning && <CreditLimitContent warning={warning} onClose={close} />}

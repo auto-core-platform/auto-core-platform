@@ -1323,7 +1323,9 @@
         "limit",
         "used",
         "documentAmount",
-        "currency"
+        "currency",
+        "payerName",
+        "orderId"
       ]
     },
     "CUSTOMER_EMAIL_IN_USE": {

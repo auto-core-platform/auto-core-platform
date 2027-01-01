@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { useAdvanceSalesOrderStatus } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
-import { openCreditLimitWarning } from './credit-limit-warning-store'
+import { openCreditLimitWarning } from '@/features/credit-limit/credit-limit-warning-store'
 import { flushOrderEdits } from './sales-order-edit-flush'
 
 /**

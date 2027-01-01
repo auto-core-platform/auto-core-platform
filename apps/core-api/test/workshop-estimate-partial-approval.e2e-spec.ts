@@ -19,7 +19,6 @@ import {
 import { seedReadySellerAndAccountingProfile } from './invoice-snapshot-v2-test-utils.js';
 import { sendWhileWorkHoldsTask } from './helpers/workshop-lock-order.js';
 import { teardownTestApp } from './test-lifecycle.js';
-import { ThrottlerStorageService } from './support/throttler.shim.js';
 
 const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
 const APPROVAL_BASE = 'https://portal.example.at';

@@ -21348,6 +21348,78 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/credit-limit": {
+      "get": {
+        "operationId": "WorkshopCreditLimitController_check",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCreditLimitCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Payers this order takes above their credit limit",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/credit-limit/confirm": {
+      "post": {
+        "operationId": "WorkshopCreditLimitController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmWorkshopCreditLimitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopCreditLimitCheckDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Go on above the credit limit, with a logged reason",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/service-advisor/bulk": {
       "post": {
         "operationId": "WorkshopOrderServiceAdvisorController_assign",
@@ -90313,6 +90385,11 @@
             "type": "string",
             "description": "Bay the caller saw on the order (null = none). If the order has another one now, the request fails with 409 and changes nothing. Omit to skip the check.",
             "nullable": true
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         },
         "required": [
@@ -90635,6 +90712,11 @@
           "allowPastStart": {
             "type": "boolean",
             "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         },
         "required": [
@@ -93020,6 +93102,11 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },
@@ -93701,6 +93788,63 @@
         "required": [
           "id",
           "status"
+        ]
+      },
+      "WorkshopCreditExcessDto": {
+        "type": "object",
+        "properties": {
+          "payerId": {
+            "type": "string"
+          },
+          "payerName": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "string",
+            "description": "Gross, EUR"
+          },
+          "used": {
+            "type": "string",
+            "description": "Gross, EUR, without this order"
+          },
+          "documentAmount": {
+            "type": "string",
+            "description": "Gross, EUR, this order"
+          }
+        },
+        "required": [
+          "payerId",
+          "payerName",
+          "limit",
+          "used",
+          "documentAmount"
+        ]
+      },
+      "WorkshopCreditLimitCheckDto": {
+        "type": "object",
+        "properties": {
+          "payers": {
+            "description": "Payers above their limit whom nobody confirmed yet",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkshopCreditExcessDto"
+            }
+          }
+        },
+        "required": [
+          "payers"
+        ]
+      },
+      "ConfirmWorkshopCreditLimitDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "BulkServiceAdvisorOrderDto": {
@@ -95081,6 +95225,11 @@
           "endOpenLabor": {
             "type": "boolean",
             "description": "AUT-3185: true ends the time a mechanic still has running on this task in the same transaction. Without it, a status change away from IN_PROGRESS or a change of the mechanic (AUT-4739) is refused with 409 WORKSHOP_TASK_LABOR_RUNNING."
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },
@@ -108700,6 +108849,11 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "creditLimitReason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "AUT-4907: reason to release work above the credit limit of the payer; it is logged."
           }
         }
       },

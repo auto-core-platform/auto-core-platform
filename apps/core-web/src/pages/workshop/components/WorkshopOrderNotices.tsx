@@ -24,6 +24,7 @@ import { hasOpenLoanerAtClosing, OrderOpenLoanerNotice } from './OrderOpenLoaner
 import { OrderDamageReleaseButton } from './OrderDamageReleaseButton'
 import { useOrderDamageRepair, type OrderDamageRepair } from './use-order-damage-repair'
 import { REPAIR_ORDER_NOTICE_ID, useRepairOrderNotice } from '@/features/workshop/repair-order/use-repair-order-notice'
+import { CREDIT_LIMIT_NOTICE_ID, useCreditLimitNotice } from './use-credit-limit-notice'
 import { NOT_INFORMED_NOTICE_ID, useNotInformedNotice } from './use-not-informed-notice'
 
 const STOPPED_STATUSES = ['COMPLETED', 'INVOICED', 'CANCELLED']
@@ -106,12 +107,14 @@ function useOrderNotices(order: WorkshopOrder, checkInHref: string | null, notIn
   const checkInOpen = useCheckInOpen(order, checkInHref)
   const damageRepair = useOrderDamageRepair(order)
   const repairOrder = useRepairOrderNotice(order)
+  const creditLimit = useCreditLimitNotice(order)
   const readiness = useWarrantyReadiness(can(access, 'warranty_claim.read') ? order.id : '')
   const vehicleNotices = selectIntakeNotices(useVehicleNotices(order.vehicle.id, 'OPEN').data?.data ?? [])
   return [
     ...safetyNotices(t, order),
     ...abortNotice(t, order),
     ...notInformed,
+    ...creditLimit,
     ...countNotice('findings', findings, (count) => t('orderPage.notice.findings', { count })),
     ...checkInNotice(t, checkInOpen ? checkInHref : null),
     ...repairOrder,
@@ -133,7 +136,7 @@ export function WorkshopOrderNotices({ order, checkInHref }: { order: WorkshopOr
   // These two say everything in their line.
   const lineOnly = notices.length === 1 && ['check-in', REPAIR_ORDER_NOTICE_ID, NOT_INFORMED_NOTICE_ID].includes(notices[0].id)
   // Behind a more serious notice its line and its step stand with the details.
-  const behind = notices.slice(1).filter(({ id }) => ['check-in', REPAIR_ORDER_NOTICE_ID, 'damage-repair', NOT_INFORMED_NOTICE_ID].includes(id))
+  const behind = notices.slice(1).filter(({ id }) => ['check-in', REPAIR_ORDER_NOTICE_ID, 'damage-repair', CREDIT_LIMIT_NOTICE_ID, NOT_INFORMED_NOTICE_ID].includes(id))
   const details = (
     <>
       {behind.map((notice) => (

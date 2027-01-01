@@ -24,11 +24,14 @@ describe('InventoryController (e2e) Security', () => {
     checkAvailability: jest.fn(),
   };
 
-  beforeEach(async () => {
+  beforeAll(async () => {
     app = await createE2eApp((builder) =>
       builder.overrideProvider(InventoryService).useValue(mockInventoryService),
     );
     prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
     const testTenant = await createTestTenant(prisma, 'inventory-security');
     tenantId = testTenant.tenantId;
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
@@ -39,6 +42,9 @@ describe('InventoryController (e2e) Security', () => {
       await cleanupTestTenantGraph(prisma, tenantId);
       tenantId = '';
     }
+  });
+
+  afterAll(async () => {
     await teardownTestApp(app, prisma);
   });
 

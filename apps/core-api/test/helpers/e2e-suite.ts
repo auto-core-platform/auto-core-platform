@@ -24,10 +24,28 @@ export type E2eAppOptions = {
   productionErrorFilter?: boolean;
 };
 
+/**
+ * Jest keeps every started app in memory until its process ends, so a suite that starts many fills the heap
+ * (AUT-4947, AUT-4948). Jest loads this module anew for each suite, so the count is per suite.
+ */
+const MAX_APP_STARTS_PER_SUITE = 3;
+let appStarts = 0;
+
+function countAppStart(): void {
+  appStarts += 1;
+  if (appStarts > MAX_APP_STARTS_PER_SUITE) {
+    throw new Error(
+      `This suite starts the app more than ${MAX_APP_STARTS_PER_SUITE} times, which fills the heap in CI. ` +
+        'Start it once in beforeAll and create a new tenant per test in beforeEach.',
+    );
+  }
+}
+
 export async function createE2eApp(
   configureModule?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
   options: E2eAppOptions = {},
 ): Promise<INestApplication> {
+  countAppStart();
   const builder = Test.createTestingModule({
     imports: [AppModule],
   });

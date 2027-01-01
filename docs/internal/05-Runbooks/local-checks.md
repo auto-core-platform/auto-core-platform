@@ -36,6 +36,7 @@ npm run verify:changed -- --quick   # steps 1 to 3
 
 - `apps/core-api/eslint.fast.config.mjs` is derived from `eslint.config.mjs`, so a new rule is in both. `scripts/eslint-fast-config.spec.ts` fails if a rule without type information is missing in the fast one.
 - The fast check keeps a cache. The type-aware one has none, here and in CI: a changed type in one file can cause an error in an unchanged one.
+- The type-aware rules use the native TypeScript backend of `typescript-eslint` here, and the classic one in CI and in `npm run lint` (ADR-0017). The findings are the same. The native one is experimental: if it crashes or reports something that CI does not, run `TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND=classic npm run lint:changed`. To switch it off for everyone, remove `env` from `api-lint` in `tools/checks/check-catalog.mjs`.
 - Formatting is no longer an ESLint rule. CI checks it with `npm run format:check` in the job "Backend Typecheck, Build and Guards". The files are the same as before: `apps/core-api/src` without specs.
 
 ## Code health: Fallow
@@ -61,7 +62,7 @@ The npm scripts of the workspaces (`npm run lint`, `npm test`, `npm run build`) 
 
 Each run prints time and peak memory of all its processes and appends them to `.checks/metrics.jsonl` (not in git).
 
-The workflow `Check Baseline` measures the scenarios of `tools/checks/measure-baseline.mjs` on clean GitHub runners (4 cores, 16 GB), three runs each, and lists the first run apart from the later ones, because the tools keep state between runs. It runs when the runner changes, or by hand:
+The workflow `Check Baseline` measures the scenarios of `tools/checks/measure-baseline.mjs` on clean GitHub runners (4 cores, 16 GB), three runs each, and lists the first run apart from the later ones, because the tools keep state between runs. It uses the settings for local runs, so also the native lint backend. It runs when the runner changes, or by hand:
 
 ```bash
 gh workflow run check-baseline.yaml --ref <branch>
@@ -99,7 +100,22 @@ Compare only results of this workflow with each other. Times on a developer comp
 
 First runs differ by up to 50 % between runners.
 
+### Classic and native lint backend, 2027-01-01
+
+One run each on the same computer (4 cores, 16 GB), so compare only the two columns with each other:
+
+| Backend files | Classic | Native |
+|---:|---:|---:|
+| 1 | 22.4 s, 3974 MB | 3.9 s, 2036 MB |
+| 5 | 24.9 s, 4032 MB | 10.4 s, 3918 MB |
+| 20 | 23.5 s, 4058 MB | 11.1 s, 3967 MB |
+| 60 | 27.8 s, 4990 MB | 16.1 s, 4181 MB |
+| 150 | 36.5 s, 5266 MB | 19.8 s, 4628 MB |
+| 340 | 36.5 s, 5280 MB | 24.7 s, 4650 MB |
+
+The reservation of `api-lint` stays at 4608 MB: it covers the native backend up to about 150 files, and two such checks still fit next to each other on 16 GB.
+
 What follows from it:
 
-- Type-aware ESLint loads the whole backend program even for one file. That is 4 GB and most of the 18 seconds.
+- Type-aware ESLint with the classic backend loads the whole backend program even for one file. That is 4 GB and most of the 18 seconds. The native backend saves most of the time, but memory only for a single file.
 - The type checks are fast from the second run on because TypeScript keeps its state, so `api-types` keeps one as well. One checker saves 1 to 2 GB and costs time only on a first run.
