@@ -317,9 +317,9 @@ sessions can jump between instances. With `VITE_SOCKET_BASE_URL` set to the core
 (Cloud Run) origin the client connects straight to it, WebSocket first with polling
 as the fallback; the Firebase ID token travels in the handshake, so no Hosting cookie
 is needed. `FRONTEND_URL` on core-api must list the exact web origin(s) (no wildcard;
-the gateway's CORS uses the same list, with credentials). The repository sets no
-Content-Security-Policy today; if one is added, `connect-src` needs exactly that
-core-api origin as `https://` and `wss://`. After a reconnect and when a hidden tab
+the gateway's CORS uses the same list, with credentials). The
+Content-Security-Policy in `firebase.json` (report-only) lists exactly that core-api
+origin as `https://` and `wss://` in `connect-src`; change both together. After a reconnect and when a hidden tab
 shows again, the client invalidates the realtime-backed queries by their targeted
 keys to catch up on missed events. Because the token is only checked in the
 handshake, core-api closes every realtime session after a maximum age

@@ -33,6 +33,28 @@ chunks under `/assets/` therefore return **404** instead of the HTML shell
 (from `VITE_APP_VERSION`, `Cache-Control: no-cache`) so long-lived tabs can
 show a non-blocking reload banner when a new tag is deployed.
 
+**Content Security Policy (AUT-4951):** `firebase.json` sends
+`Content-Security-Policy-Report-Only` for every path. It blocks nothing and has
+no report destination: violations only show in the browser console. Do not add a
+destination without an owner decision, because the page URL of a public link can
+contain its token. `apps/core-web/scripts/hosting-csp.test.ts` keeps the policy
+in step with the inline scripts and with `cloudbuild.yaml`. Where the sources
+come from:
+
+| Source | Needed for |
+|---|---|
+| two `sha256-...` hashes | inline scripts in `index.html` (theme) and `offline.html` (language) |
+| `'wasm-unsafe-eval'` | fallback decoder of the label scanner (`features/tyre-qr`) |
+| `'unsafe-inline'` for styles | print styles and UI libraries that add `<style>` elements |
+| `apis.google.com`, `auto-core-platform-vande.firebaseapp.com` | script and hidden frame of the Google sign-in |
+| `identitytoolkit`, `securetoken.googleapis.com` | Firebase Auth |
+| `firebaseinstallations`, `fcmregistrations.googleapis.com` | web push registration |
+| `core-api-...run.app` (`https` and `wss`) | `_VITE_SOCKET_BASE_URL`: realtime and search stream |
+| `storage.googleapis.com` | direct uploads of imports and workshop photos |
+| `*.ingest.sentry.io`, `*.ingest.de.sentry.io`, `*.ingest.us.sentry.io` | Sentry; the region is part of the secret DSN |
+| `https:` for images | brand logos with a free URL, signed photo links |
+| `blob:` for frames, images and workers | PDF views, photo previews, Sentry Replay worker |
+
 **Pre-deploy chunk manifest check (AUT-347):** Firebase Hosting releases are
 **atomic** — once `deploy-firebase-hosting` finishes, the new `index.html` and
 hashed assets are live. A post-deploy smoke cannot abort or roll back traffic,
