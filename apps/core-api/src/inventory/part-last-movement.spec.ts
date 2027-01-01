@@ -1,5 +1,6 @@
 import { Prisma, TransactionType } from '@prisma/client';
 import {
+  groupPartMovements,
   type PartHistoryRow,
   type PartLedgerRow,
   summarizePartMovements,
@@ -37,7 +38,11 @@ const history = (
 };
 
 const summarize = (rows: PartLedgerRow[], historyRows: PartHistoryRow[] = []) =>
-  summarizePartMovements(rows, historyRows, 'Europe/Vienna').get('part-1');
+  summarizePartMovements(
+    groupPartMovements(rows),
+    historyRows,
+    'Europe/Vienna',
+  ).get('part-1');
 
 describe('summarizePartMovements (AUT-4904)', () => {
   it('takes the later last dates and the earlier first receipt of ACP and history', () => {
