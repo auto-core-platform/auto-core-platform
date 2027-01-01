@@ -89,5 +89,6 @@ steps:
           --concurrency 40 \
           --min-instances 0 \
           --max-instances 2 \
-          --startup-probe "httpGet.path=/api/health,httpGet.port=8080,initialDelaySeconds=10,timeoutSeconds=5,periodSeconds=10,failureThreshold=12" \
+          --cpu-boost \
+          --startup-probe "httpGet.path=/api/health,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=2,periodSeconds=2,failureThreshold=60" \
           --quiet
