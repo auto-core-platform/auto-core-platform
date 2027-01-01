@@ -3,7 +3,7 @@ import type { components } from '@/api/generated/openapi'
 import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { WarrantyClaimStatus } from './types'
-import { warrantyClaimOverviewKey } from './warranty-claims'
+import { warrantyClaimOverviewKeys } from './warranty-claims'
 
 export type WarrantyClaimOverviewRow = components['schemas']['WarrantyClaimOverviewRowDto']
 type WarrantyClaimOverviewResponse = components['schemas']['WarrantyClaimOverviewResponseDto']
@@ -22,7 +22,7 @@ async function fetchWarrantyClaimOverview(
 /** AUT-4231: claims of all orders of the own sites, next deadline first. An empty filter reads every status. */
 export function useWarrantyClaimOverview(statuses: readonly WarrantyClaimStatus[]) {
   return useInfiniteQuery({
-    queryKey: [...warrantyClaimOverviewKey, statuses.join(',')],
+    queryKey: warrantyClaimOverviewKeys.list(statuses.join(',')),
     queryFn: ({ pageParam }) => fetchWarrantyClaimOverview(statuses, pageParam),
     initialPageParam: 1,
     getNextPageParam: ({ meta }) => (meta.page * meta.pageSize < meta.total ? meta.page + 1 : undefined),

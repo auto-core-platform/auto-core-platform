@@ -1056,6 +1056,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     const overviewPath = '/api/workshop/warranty-claims';
     type Row = { id: string; siteName: string; orderNumber: string };
 
+    // The days are only compared with each other, so they are counted from today.
+    const inDays = (days: number) =>
+      new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
     async function overview(query = '', token = adminToken) {
       const response = await request(app.getHttpServer())
         .get(`${overviewPath}${query}`)
@@ -1078,10 +1082,10 @@ describe('Warranty claims (AUT-464, e2e)', () => {
 
     it('lists claims of three orders by their next deadline, those without one last, and filters by status', async () => {
       const none = await claimOnNewOrder();
-      const later = await claimOnNewOrder({ submitByDate: '2031-05-20' });
+      const later = await claimOnNewOrder({ submitByDate: inDays(20) });
       const sooner = await claimOnNewOrder({
-        submitByDate: '2031-06-01',
-        followUpDate: '2031-05-02',
+        submitByDate: inDays(30),
+        followUpDate: inDays(2),
       });
 
       const all = await overview();
@@ -1096,8 +1100,8 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         vehicleName: 'Demo Roadster',
         vehiclePlate: 'W-DEMO-1',
         status: 'DRAFT',
-        submitByDate: '2031-06-01',
-        followUpDate: '2031-05-02',
+        submitByDate: inDays(30),
+        followUpDate: inDays(2),
       });
 
       const second = await overview('?page=2&pageSize=2');
@@ -1199,30 +1203,32 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         status: 'SUBMITTED_EXTERNALLY',
       });
 
+      const submitByDate = inDays(10);
+      const followUpDate = inDays(24);
       const saved = await patchClaim(fixture.orderId, claimId, {
-        submitByDate: '2031-03-01',
-        followUpDate: '2031-03-15',
+        submitByDate,
+        followUpDate,
       });
       expect(saved.body).toMatchObject({
-        submitByDate: '2031-03-01',
-        followUpDate: '2031-03-15',
+        submitByDate,
+        followUpDate,
       });
       const diff = (await auditEntries(claimId)).at(-1)?.diff;
       expect(diff).toMatchObject({
-        followUpDate: { from: null, to: '2031-03-15' },
+        followUpDate: { from: null, to: followUpDate },
       });
 
       const cleared = await patchClaim(fixture.orderId, claimId, {
         followUpDate: null,
       });
       expect(cleared.body).toMatchObject({
-        submitByDate: '2031-03-01',
+        submitByDate,
         followUpDate: null,
       });
       await patchClaim(
         fixture.orderId,
         claimId,
-        { followUpDate: '2031-02-30' },
+        { followUpDate: `${submitByDate.slice(0, 4)}-02-30` },
         422,
       );
 
@@ -1230,7 +1236,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       await patchClaim(
         fixture.orderId,
         claimId,
-        { followUpDate: '2031-04-01' },
+        { followUpDate: inDays(40) },
         409,
       );
     });

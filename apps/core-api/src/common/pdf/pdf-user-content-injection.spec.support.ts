@@ -204,6 +204,8 @@ export function buildWarrantyClaimInjectionDocument(): TypstDocument {
       externalReference: PDF_XML_INJECTION_PAYLOAD,
       decisionDate: null,
       decisionNote: PDF_SCRIPT_INJECTION_PAYLOAD,
+      submitByDate: null,
+      followUpDate: null,
       decisionOutcome: null,
       submittedAt: null,
       closedAt: null,

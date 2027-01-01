@@ -19,11 +19,17 @@ export class ListWarrantyClaimOverviewQueryDto {
   @IsEnum(WarrantyClaimStatus, { each: true })
   status?: WarrantyClaimStatus[];
 
-  @ApiPropertyOptional({ type: Number, minimum: 1, default: 1 })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    maximum: 10_000,
+    default: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(10_000)
   page?: number;
 
   @ApiPropertyOptional({

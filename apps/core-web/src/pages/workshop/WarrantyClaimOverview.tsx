@@ -38,7 +38,7 @@ export default function WarrantyClaimOverview() {
   const opener = useOpenClaimRow()
   const queryClient = useQueryClient()
   // The table's own page and sort state; the API already orders the rows and hands them over in blocks.
-  const { queryParams: _queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 50 })
+  const tableState = useDataTableQuery({ defaultPageSize: 50 })
   const columns = useMemo(
     () => createWarrantyClaimOverviewColumns(t, { today, showSite }),
     [t, today, showSite],

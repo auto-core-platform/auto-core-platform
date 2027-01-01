@@ -24,10 +24,13 @@ export const warrantyClaimKeys = {
 }
 
 /** AUT-4231: the list over all orders. Outside `lists(orderId)`, so a write has to refresh it on its own. */
-export const warrantyClaimOverviewKey = [...warrantyClaimKeys.all, 'overview'] as const
+export const warrantyClaimOverviewKeys = {
+  all: [...warrantyClaimKeys.all, 'overview'] as const,
+  list: (statuses: string) => [...warrantyClaimOverviewKeys.all, statuses] as const,
+}
 
 function invalidateOverview(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: warrantyClaimOverviewKey })
+  void queryClient.invalidateQueries({ queryKey: warrantyClaimOverviewKeys.all })
 }
 
 /** AUT-4228: a claim names its invoices, so billing an order makes its cached claims stale. */
