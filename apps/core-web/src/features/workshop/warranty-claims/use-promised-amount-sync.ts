@@ -1,7 +1,7 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 
 import type { WarrantyClaim } from '@/api/types'
-import { draftFromClaim, type WarrantyClaimDraft } from './warranty-claim-form'
+import type { WarrantyClaimDraft } from './warranty-claim-form'
 
 type DraftRef = MutableRefObject<WarrantyClaimDraft>
 
@@ -21,7 +21,7 @@ export function usePromisedAmountSync(
 ) {
   const { approvedAmountNet, differenceBearer } = claim
   useEffect(() => {
-    const server = draftFromClaim({ ...claim, approvedAmountNet, differenceBearer })
+    const server = { approvedAmount: approvedAmountNet ?? '', differenceBearer: differenceBearer ?? ('' as const) }
     const saved = savedRef.current
     const latest = latestRef.current
     const untouched =
@@ -30,10 +30,8 @@ export function usePromisedAmountSync(
       sameAmountText(saved.approvedAmount, server.approvedAmount) &&
       saved.differenceBearer === server.differenceBearer
     if (!untouched || same) return
-    const next = { approvedAmount: server.approvedAmount, differenceBearer: server.differenceBearer }
-    savedRef.current = { ...saved, ...next }
-    latestRef.current = { ...latest, ...next }
+    savedRef.current = { ...saved, ...server }
+    latestRef.current = { ...latest, ...server }
     setDraft(latestRef.current)
-    // Only a change of these two values is of interest.
-  }, [approvedAmountNet, differenceBearer])
+  }, [approvedAmountNet, differenceBearer, savedRef, latestRef, setDraft])
 }
