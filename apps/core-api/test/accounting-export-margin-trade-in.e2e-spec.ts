@@ -428,4 +428,69 @@ describe('Accounting export of a margin sale with trade-in (e2e, AUT-4361)', () 
     expect(reversal).toContain('1000,00 "H" 3980');
     expect(reversal).not.toContain('1000,00 "H" 8600');
   });
+
+  /** A credited sale with a received 3,600.00 trade-in, taken back with this choice. */
+  async function takeBackSale(tradeInChoice: 'KEEP' | 'RETURN') {
+    await seedTenantLockDate(prisma, tenantId, null);
+    const suffix = randomUUID().slice(0, 7).toUpperCase();
+    const saleId = await createDraftSale(`WVWAUT4883${suffix}`);
+    const tradeIn = await api()
+      .put(`/api/vehicle-sales/${saleId}/trade-in`)
+      .set('Authorization', bearer())
+      .send({
+        allowance: 3600,
+        vin: `TRDAUT4883${suffix}`,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2016,
+      })
+      .expect(200);
+    const sale = await post(`/vehicle-sales/${saleId}/finalize`).expect(201);
+    await post(
+      `/vehicle-purchases/${tradeIn.body.trade_in_purchase.id}/receive`,
+    ).expect(201);
+    const draft = await post(`/invoices/${sale.body.invoice.id}/credit-notes`, {
+      date: day,
+      reason: 'Customer return',
+      mode: 'FULL',
+    }).expect(201);
+    await post(`/credit-notes/${draft.body.id}/finalize`, {
+      expectedVersion: 1,
+      idempotencyKey: `aut4883-${draft.body.id}`,
+    }).expect(201);
+    const exportNow = async () => {
+      await closeFinancePeriod(basePrisma, tenantId, day);
+      const ready = await preview();
+      expect(ready.blockers).toEqual([]);
+      const lines = await exportedLines(
+        ready.previewHash,
+        ready.profileVersion,
+      );
+      return lines.filter((line) => line.startsWith('3600,00 '));
+    };
+    const withSale = await exportNow();
+    await seedTenantLockDate(prisma, tenantId, null);
+    await post(`/vehicle-sales/${saleId}/reverse`, {
+      trade_in: tradeInChoice,
+    }).expect(201);
+    return { withSale, exportNow };
+  }
+
+  it('AUT-4883: WHEN an exported sale is taken back and the trade-in returned THEN one later file takes its value back once', async () => {
+    const { withSale, exportNow } = await takeBackSale('RETURN');
+    // The offset of the sale and the receipt of the traded-in car.
+    expect(withSale).toEqual(['3600,00 "H" 3980', '3600,00 "S" 3980']);
+
+    // The receipt is cancelled (H) and the offset taken back (S).
+    expect(await exportNow()).toEqual(['3600,00 "H" 3980', '3600,00 "S" 3980']);
+
+    const again = await preview();
+    expect(again.documentCount).toBe(0);
+  });
+
+  it('AUT-4883: WHEN the trade-in is kept THEN the take-back adds no row for it', async () => {
+    const { exportNow } = await takeBackSale('KEEP');
+
+    expect(await exportNow()).toEqual([]);
+  });
 });

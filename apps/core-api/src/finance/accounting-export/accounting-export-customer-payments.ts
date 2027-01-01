@@ -220,7 +220,10 @@ export async function loadPaymentEvents(
 }
 
 /** The customer account frozen on the invoice lines. */
-function debtorAccountOf(invoice: ExportCustomerPayment['invoice']): string {
+export function debtorAccountOf(invoice: {
+  snapshot: unknown;
+  items: { accounting_snapshot: unknown }[];
+}): string {
   const snapshotItems =
     (
       invoice.snapshot as {

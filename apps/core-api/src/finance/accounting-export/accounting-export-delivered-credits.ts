@@ -45,16 +45,16 @@ function downPaymentLineIdsOf(creditNote: CreditNote): Set<string> {
   );
 }
 
-type FileRecord = (string | undefined)[];
+export type DatevFileRecord = (string | undefined)[];
 
-const readRecords = (fileBytes: Uint8Array): FileRecord[] =>
+export const readDatevRecords = (fileBytes: Uint8Array): DatevFileRecord[] =>
   decodeDatevCsv(Buffer.from(fileBytes))
     .split('\r\n')
     .map((record) => record.split(';').map(unquote));
 
 /** The contra accounts of the rows a DATEV file holds for the lines a credit note took back on the debit side. */
 function writtenAccounts(
-  records: FileRecord[],
+  records: DatevFileRecord[],
   creditNumber: string,
   row: AccountingExportBookingRow,
 ): string[] {
@@ -82,7 +82,7 @@ function writtenAccounts(
  */
 function asWritten(
   { candidate, creditNote, lineIds }: Reversal,
-  records: FileRecord[],
+  records: DatevFileRecord[],
 ): AccountingExportCandidate {
   return {
     ...candidate,
@@ -153,7 +153,7 @@ export async function reverseDownPaymentsAsDelivered(
     ),
   );
   const recordsOf = new Map(
-    runs.map((run) => [run, readRecords(run.file_bytes)] as const),
+    runs.map((run) => [run, readDatevRecords(run.file_bytes)] as const),
   );
   const corrected = new Map(
     reversals.flatMap((reversal) => {

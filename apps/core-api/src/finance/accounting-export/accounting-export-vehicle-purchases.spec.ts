@@ -239,6 +239,7 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
         vehiclePurchasePayment: { findMany: async () => [] },
         vehicleTradeInRevaluation: { findMany: async () => [] },
         vehicleLedgerEntry: { findMany: async () => [] },
+        vehicleSale: { findMany: async () => [] },
       } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
 
       const candidates = await loadVehiclePurchaseCandidates(
@@ -318,6 +319,7 @@ describe('vehicle purchase bookings (AUT-4417)', () => {
       vehiclePurchasePayment: { findMany: async () => [] },
       vehicleTradeInRevaluation: { findMany: async () => [] },
       vehicleLedgerEntry: { findMany: async () => [] },
+      vehicleSale: { findMany: async () => [] },
     } as unknown as Parameters<typeof loadVehiclePurchaseCandidates>[0];
 
     const candidates = await loadVehiclePurchaseCandidates(

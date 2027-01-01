@@ -186,6 +186,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       vehiclePurchasePayment: table(),
       accountingExport: table(),
       vehicleTradeInRevaluation: table(),
+      vehicleSale: table(),
       vehicleLedgerEntry: table(),
       payment: table(),
     };
@@ -277,6 +278,7 @@ describe('AUT-2888: tenant-scoped loads', () => {
       vehicleLedgerEntry: table(),
       accountingExport: table(),
       vehicleTradeInRevaluation: table(),
+      vehicleSale: table(),
       payment: table(),
     };
     const month = (id: string, number: number) => ({
