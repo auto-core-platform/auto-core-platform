@@ -4,6 +4,9 @@ import { acquireTenantAuthorizationLock } from './authorization-lock.js';
 import { shadowStateOfLegacyRole } from './shadow-roles.js';
 import { ensureSystemRoles, type SystemRoleKey } from './system-roles.js';
 
+/** Steps of this backfill: 1 seeds roles, assignments and flags (AUT-867), 2 assigns ACCOUNTING (AUT-4916). */
+export const SHADOW_BACKFILL_REVISION = 2;
+
 export type ShadowBackfillSummary = {
   tenantsCompleted: number;
   membersSeeded: number;
