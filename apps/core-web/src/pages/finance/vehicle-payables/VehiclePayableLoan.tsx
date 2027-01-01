@@ -5,7 +5,9 @@ import { toast } from 'sonner'
 
 import { usePayVehicleBank, type VehiclePayableDetail } from '@/api/vehicle-payables'
 import { Button } from '@/components/ui/button'
-import { DateField, guardDateSubmit } from '@/components/ui/date-field'
+import { useBookingLock } from '@/api/usePostingLock'
+import { guardDateSubmit } from '@/components/ui/date-field'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
@@ -60,6 +62,7 @@ export function VehiclePayableLoan({ loan }: { loan: VehiclePayableDetail['open_
 export function VehicleBankPaymentForm({ payableId, loan, onDone }: { payableId: string; loan: Loan; onDone: () => void }) {
     const { t } = useTranslation('finance')
     const pay = usePayVehicleBank(payableId)
+    const lock = useBookingLock({ vehiclePurchaseId: payableId })
     const today = format(new Date(), 'yyyy-MM-dd')
     const [paidAt, setPaidAt] = useState(today)
     const reason = paidAt ? null : t('vehiclePayables.form.reason.date')
@@ -82,7 +85,7 @@ export function VehicleBankPaymentForm({ payableId, loan, onDone }: { payableId:
             </div>
             <div className="space-y-1">
                 <Label htmlFor="vehicle-bank-date" className={REQUIRED_LABEL_CLASS}>{t('vehiclePayables.loan.date')}</Label>
-                <DateField id="vehicle-bank-date" required maxDate={today} value={paidAt} onChange={setPaidAt} />
+                <BookingDateField lock={lock} id="vehicle-bank-date" required maxDate={today} value={paidAt} onChange={setPaidAt} />
             </div>
             {pay.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(pay.error)}</p>}
             <Button type="submit" className="min-h-11 w-full" disabled={Boolean(reason) || pay.isPending} aria-describedby={disabledReasonDescribedBy('vehicle-bank-reason', reason)}>

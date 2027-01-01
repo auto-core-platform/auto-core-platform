@@ -37,7 +37,7 @@ test.describe(`Bill post in a locked month (AUT-2878) ${VIEWPORT.width}px`, () =
       lockDay: '2026-11-30',
       statusCode: 422,
     }, 422);
-    await json(page, '/api/purchase-invoices/posting-lock', { lockDay: '2026-10-31' });
+    await json(page, '/api/purchase-invoices/posting-lock', { lockDay: '2026-10-31', lockedUntil: '2026-10-31', closingUntil: null });
     await json(page, `/api/vendors/${VENDOR_ID}`, vendor);
     await json(page, '/api/vendors', createMockListResponse([vendor]));
     await json(page, `/api/vendors/${VENDOR_ID}/unbilled-receipts`, []);

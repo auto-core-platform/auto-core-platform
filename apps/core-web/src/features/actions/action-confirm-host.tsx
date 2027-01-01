@@ -14,6 +14,30 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+const MISSING_REASON_ID = 'entity-action-confirm-missing'
+
+/**
+ * Looks like `DisabledReason`, but does not import it: this host is in the startup bundle, and each module it shares with
+ * lazy pages becomes one more file to load at the start.
+ */
+function MissingReasonLine({ reason }: { reason: string | undefined }) {
+  if (!reason) return null
+  return (
+    <p
+      id={MISSING_REASON_ID}
+      data-testid="disabled-reason"
+      className="pt-1 text-xs text-muted-foreground max-sm:text-center sm:order-last sm:basis-full sm:text-right"
+    >
+      {reason}
+    </p>
+  )
+}
+
+/** What the disabled confirm button waits for, when the action names it. */
+function missingReasonOf(pending: EntityActionConfirmRequest | null, reason: string): string | undefined {
+  return pending?.reason?.required && !reason.trim() ? pending.reason.missing : undefined
+}
+
 export type EntityActionConfirmRequest = {
   title: string
   description: string
@@ -22,8 +46,8 @@ export type EntityActionConfirmRequest = {
   destructive?: boolean
   /** Shown under the description; following a link in it closes the dialog. */
   details?: ReactNode
-  /** Free-text field shown in the dialog (optional); its trimmed, non-empty value is passed to `onConfirm`. */
-  reason?: { label: string; placeholder?: string; maxLength: number; required?: boolean }
+  /** Free-text field shown in the dialog (optional); `missing` says below the button that it has to be filled. Its trimmed, non-empty value is passed to `onConfirm`. */
+  reason?: { label: string; placeholder?: string; maxLength: number; required?: boolean; missing?: string }
   onConfirm: (reason?: string) => void
   /** Runs when the dialog is closed; also after a confirm, so a caller that already settled ignores it. */
   onCancel?: () => void
@@ -63,6 +87,8 @@ export function EntityActionConfirmHost() {
   useEffect(() => {
     setReason('')
   }, [pending])
+
+  const missingReason = missingReasonOf(pending, reason)
 
   const handleConfirm = () => {
     const callback = pending?.onConfirm
@@ -105,6 +131,7 @@ export function EntityActionConfirmHost() {
               <input
                 id="entity-action-confirm-reason"
                 type="text"
+                aria-required={pending.reason.required || undefined}
                 className="flex h-9 max-sm:min-h-11 pointer-coarse:min-h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
                 value={reason}
                 maxLength={pending.reason.maxLength}
@@ -113,7 +140,7 @@ export function EntityActionConfirmHost() {
               />
             </div>
           ) : null}
-          <AlertDialogFooter>
+          <AlertDialogFooter className="sm:flex-wrap">
             <AlertDialogCancel
               className="max-sm:min-h-11"
               onClick={() => {
@@ -123,12 +150,15 @@ export function EntityActionConfirmHost() {
             >
               {pending.cancelLabel ?? t('actions.cancel')}
             </AlertDialogCancel>
+            {/* Stacked on a phone it stands between both buttons, else in a row of its own below them. */}
+            <MissingReasonLine reason={missingReason} />
             <AlertDialogAction
               className={cn(
                 'max-sm:min-h-11',
                 pending.destructive && buttonVariants({ variant: 'destructive' }),
               )}
               disabled={Boolean(pending.reason?.required) && !reason.trim()}
+              aria-describedby={missingReason && MISSING_REASON_ID}
               onClick={handleConfirm}
             >
               {pending.confirmLabel ?? t('actions.confirm')}

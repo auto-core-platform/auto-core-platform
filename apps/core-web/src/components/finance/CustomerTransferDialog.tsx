@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useCustomerTransferCandidates, type CustomerTransferCandidate } from '@/api/useCustomerTransfer'
 import { Button } from '@/components/ui/button'
 import { guardDateSave } from '@/components/ui/date-guard'
-import { DateField } from '@/components/ui/date-field'
+import { useBookingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -80,6 +81,8 @@ function CustomerTransferFields({ candidates, customerId, held, onHold, onDone }
   const [typedShares, setShares] = useState<TransferShares | null>(null)
   const shares = typedShares ?? allocateOldestFirst(amount, candidates)
   const blocker = customerTransferBlocker({ date, amount, reference, shares }, today, candidates)
+  // All open invoices are of the active site, so the first one stands for their company; the server checks each.
+  const lock = useBookingLock({ invoiceId: candidates[0]?.invoiceId })
   const booking = useCustomerTransferBooking(customerId, onHold, onDone)
   // An unresolved transfer is sent again as it was, whatever the form would say about it now.
   const blocked = booking.unresolved ? null : blocker
@@ -108,7 +111,7 @@ function CustomerTransferFields({ candidates, customerId, held, onHold, onDone }
         />
         <div className="space-y-1">
           <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
-          <DateField value={date} onChange={setDate} maxDate={today} />
+          <BookingDateField value={date} onChange={setDate} maxDate={today} lock={lock} />
         </div>
         <TransferReferenceField value={reference} onChange={setReference} />
         <ul aria-label={t('receivables.customerPayment.shares')}>

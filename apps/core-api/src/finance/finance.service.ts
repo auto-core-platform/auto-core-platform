@@ -27,7 +27,10 @@ import {
   resolveLegalEntityId,
   type LegalEntityFinanceSettingsRow,
 } from './legal-entity-finance-settings.helpers.js';
-import { recordEntityLockDateAudit } from './finance-lock-date-audit.js';
+import {
+  periodChangeStamp,
+  recordEntityLockDateAudit,
+} from './finance-lock-date-audit.js';
 import { withNormalizedInvoicePrefix } from './finance-invoice-prefix.helpers.js';
 import { setNextInvoiceNumber } from './invoice-number-series.helpers.js';
 import type { RevenueGroupWarningDto as RevenueGroupWarning } from './dto/finance-response.dto.js';
@@ -472,6 +475,9 @@ async function updateEntitySettings(
     data: {
       ...entityData,
       ...closingDateMovedAlong(current.closing_date, entityData.lock_date),
+      ...(entityData.lock_date &&
+        entityData.lock_date.getTime() !== current.lock_date?.getTime() &&
+        periodChangeStamp()),
     },
   });
   await mirrorPrimaryToTenantSettings(tx, tenantId, legalEntityId, entityData);

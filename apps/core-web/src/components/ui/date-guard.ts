@@ -9,6 +9,9 @@ export const DATE_FIELD_ATTRIBUTE = 'data-date-field'
  */
 export const DATE_UNREAD_ATTRIBUTE = 'data-date-unread'
 
+/** Set on that input while its date is closed for booking (AUT-4901): the reason stands at the field, nothing is sent. */
+export const DATE_REFUSED_ATTRIBUTE = 'data-date-refused'
+
 type DateScope = Element | Document
 
 function dateFields(scope: DateScope | null | undefined): HTMLInputElement[] {
@@ -26,6 +29,11 @@ function unreadDateField(scope: DateScope): HTMLInputElement | undefined {
   return dateFields(scope).find((field) => field.hasAttribute(DATE_UNREAD_ATTRIBUTE))
 }
 
+/** The field that holds a submit: its text is no date, or its day is closed. */
+function heldDateField(scope: DateScope): HTMLInputElement | undefined {
+  return dateFields(scope).find((field) => field.hasAttribute(DATE_UNREAD_ATTRIBUTE) || field.hasAttribute(DATE_REFUSED_ATTRIBUTE))
+}
+
 /**
  * Submit guard for forms with `noValidate`: when a date field in the form is invalid it shows the reason at that field
  * and returns true, so the caller must not send anything. An invalid text is never dropped silently (AUT-2574).
@@ -41,14 +49,14 @@ export function hasInvalidDateText(scope: DateScope = document): boolean {
 
 /**
  * Submit guard for a `noValidate` form that checks date ranges itself: it prevents the default and holds the handler
- * only while a date text is no date.
+ * only while a date text is no date or its day is closed for booking.
  */
 export function guardDateTextSubmit(
   handler: (event: FormEvent<HTMLFormElement>) => unknown,
 ): (event: FormEvent<HTMLFormElement>) => void {
   return (event) => {
     event.preventDefault()
-    if (!showAt(unreadDateField(event.currentTarget))) void handler(event)
+    if (!showAt(heldDateField(event.currentTarget))) void handler(event)
   }
 }
 
@@ -67,7 +75,7 @@ function activeDateScope(): DateScope {
  */
 export function holdsForInvalidDate(): boolean {
   const scope = activeDateScope()
-  return showAt(unreadDateField(scope))
+  return showAt(heldDateField(scope))
 }
 
 /** Wraps a save that has no form: it does not run while {@link holdsForInvalidDate}. */

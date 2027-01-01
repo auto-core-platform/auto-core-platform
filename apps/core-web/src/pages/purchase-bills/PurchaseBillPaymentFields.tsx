@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { DateField } from '@/components/ui/date-field'
+import { usePostingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -8,6 +9,7 @@ import type { PaymentFormValues } from './purchase-payment-form'
 type Props = {
     values: PaymentFormValues
     onChange: (key: keyof PaymentFormValues) => (value: string) => void
+    invoiceId: string
     /** ISO day: earlier payment dates are rejected. */
     invoiceDate?: string
     /** A deviating Skonto needs a note (holder of the override right). */
@@ -15,13 +17,15 @@ type Props = {
 }
 
 /** Date, amount, Skonto and note inputs of the payment dialog. */
-export function PurchaseBillPaymentFields({ values, onChange: set, invoiceDate, noteRequired }: Props) {
+export function PurchaseBillPaymentFields({ values, onChange: set, invoiceDate, noteRequired, invoiceId }: Props) {
+    const lock = usePostingLock({ billId: invoiceId })
     const { t } = useTranslation('finance')
     return (
         <>
                     <div className="space-y-2">
                         <Label htmlFor="payment-date" className={REQUIRED_LABEL_CLASS}>{t('purchaseBills.payment.date')}</Label>
-                        <DateField
+                        <BookingDateField
+                            lock={lock}
                             value={values.paidAt}
                             onChange={set('paidAt')}
                             minDate={invoiceDate}

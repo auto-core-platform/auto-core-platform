@@ -346,8 +346,6 @@
       }
     },
     "lockTitle": "Periodensperre",
-    "lockLocked": "Gesperrt",
-    "lockNotLocked": "Nicht gesperrt",
     "lockUntil": "Gesperrt bis {{date}}",
     "lockNoDate": "Kein Sperrdatum gesetzt",
     "lockExportRule": "Export nur bei gesperrtem Zeitraum",
@@ -371,14 +369,35 @@
       "exportedAt": "Exportiert am {{date}}",
       "changed": "Seitdem geändert"
     },
-    "askOwnerOrAdmin": "Sperren: bitte Inhaber oder Admin",
+    "askOwnerOrAdmin": "Abschluss: bitte Buchhaltung, Inhaber oder Admin",
     "profileOwnerHint": "Exportprofil: bitte Inhaber oder Admin.",
-    "closeMonth": {
-      "label": "Vormonat abschließen",
-      "action": "{{month}} abschließen",
-      "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
-      "confirmButton": "Abschließen",
-      "done": "{{month}} ist abgeschlossen"
+    "monthEnd": {
+      "state": {
+        "open": "Offen",
+        "inClosing": "Im Abschluss",
+        "locked": "Gesperrt"
+      },
+      "monthState": "{{month}}: {{state}}",
+      "named": "{{month}}: {{action}}",
+      "closingUntil": "Im Abschluss bis {{date}}",
+      "begin": {
+        "action": "Abschluss beginnen",
+        "confirm": "Ab jetzt bucht nur noch die Buchhaltung in den {{month}}. Alle anderen buchen in den {{nextMonth}}.",
+        "done": "{{month}} ist im Abschluss"
+      },
+      "lock": {
+        "action": "Endgültig sperren",
+        "confirm": "Sperrt alle Buchungen bis {{date}}. Entsperren können nur Inhaber oder Admin.",
+        "done": "{{month}} ist gesperrt"
+      },
+      "reopen": {
+        "action": "Für alle wieder öffnen",
+        "confirm": "Danach dürfen wieder alle buchen: {{months}}.",
+        "confirmButton": "Wieder öffnen",
+        "reason": "Begründung *",
+        "reasonMissing": "Bitte Begründung eingeben.",
+        "done": "Wieder offen: {{months}}"
+      }
     },
     "supplyPeriodOff": {
       "text": "Leistungsdatum wird nicht exportiert.",
@@ -527,7 +546,6 @@
       "infoText": "Kaufmännische Korrektur. Kein Lager-Rücklauf und keine Erstattung.",
       "creditDate": "Gutschriftsdatum",
       "beforeInvoiceDateHint": "Datum liegt vor dem Rechnungsdatum {{date}}",
-      "lockedDateHint": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
       "futureDateHint": "Datum liegt in der Zukunft",
       "reasonPlaceholder": "Begründen Sie die Korrektur",
       "correctionType": "Korrekturart",
@@ -1241,6 +1259,12 @@
       "booked": "Lieferung eingebucht"
     }
   },
+  "bookingDay": {
+    "locked": "Bis {{date}} gesperrt",
+    "lockedDay": "Bis {{date}} gesperrt. Bitte ein späteres Datum wählen.",
+    "inClosing": "{{month}} ist im Abschluss, Buchung ab {{date}}",
+    "counts": "{{month}} ist im Abschluss, Buchung zählt noch zum {{month}}."
+  },
   "postingDate": {
     "label": "Buchungsdatum",
     "unknown": "Sperre nicht geladen, Tag gilt ab Buchung",
@@ -1248,7 +1272,8 @@
     "monthClosed": "{{month}} ist abgeschlossen, Buchung am {{date}}",
     "lockedUntil": "Bis {{lockDay}} gesperrt, Buchung am {{date}}",
     "beforeDocument": "Liegt vor dem Belegdatum",
-    "locked": "Dieser Tag ist gesperrt"
+    "locked": "Dieser Tag ist gesperrt",
+    "monthInClosing": "{{month}} ist im Abschluss, Buchung am {{date}}"
   },
   "purchaseBills": {
     "leave": {

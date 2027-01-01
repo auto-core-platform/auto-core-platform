@@ -1092,7 +1092,11 @@ describe('PurchaseInvoice (e2e)', () => {
         .get('/purchase-invoices/posting-lock')
         .set('Authorization', `Bearer ${authToken}`)
         .expect(200);
-      expect(res.body).toEqual({ lockDay });
+      expect(res.body).toEqual({
+        lockDay,
+        lockedUntil: lockDay,
+        closingUntil: null,
+      });
     });
   });
 

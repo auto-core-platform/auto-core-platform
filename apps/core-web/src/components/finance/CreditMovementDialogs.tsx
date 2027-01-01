@@ -9,7 +9,8 @@ import {
   useReverseCreditMovement,
 } from '@/api/useCreditMovements'
 import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
+import { type BookingLock, useBookingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { InfoHint } from '@/components/ui/info-hint'
@@ -40,16 +41,17 @@ type DateAmountProps = {
   onDate: (value: string) => void
   amount: string
   onAmount: (value: string) => void
+  lock: BookingLock | undefined
 }
 
 /** Booking date (not in the future) and amount: the two fields both credit dialogs share. */
-function DateAmountFields({ amountId, date, today, onDate, amount, onAmount }: DateAmountProps) {
+function DateAmountFields({ amountId, date, today, onDate, amount, onAmount, lock }: DateAmountProps) {
   const { t } = useTranslation('finance')
   return (
     <>
       <div className="space-y-1">
         <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.credit.date')}</Label>
-        <DateField value={date} onChange={onDate} maxDate={today} />
+        <BookingDateField value={date} onChange={onDate} maxDate={today} lock={lock} />
       </div>
       <div className="space-y-1">
         <Label htmlFor={amountId} className={REQUIRED_LABEL_CLASS}>
@@ -109,6 +111,7 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
   const payout = usePayoutCredit(invoiceId)
   const shownAmount = amount ?? credit.toFixed(2)
   const way = usePayoutWay(invoiceId, open)
+  const lock = useBookingLock({ invoiceId }, open)
   const blocker =
     creditBlocker('payout', { date, amount: shownAmount, reference }, today, credit) ??
     payoutWayBlocker(way.values, way.options, today)
@@ -149,6 +152,7 @@ export function PayoutCreditDialog({ invoiceId, credit, open, onOpenChange }: Pr
             onDate={setDate}
             amount={shownAmount}
             onAmount={setAmount}
+            lock={lock}
           />
           <PayoutWayFields form={way} today={today} />
           <div className="space-y-1">
@@ -299,6 +303,7 @@ export function OffsetCreditDialog(props: Props) {
   const { t } = useTranslation('finance')
   const ids = { target: useId(), amount: useId(), reason: useId() }
   const form = useOffsetForm(props)
+  const lock = useBookingLock({ invoiceId: props.invoiceId }, props.open)
   const reason = form.blockerKey ? t(`settlement.credit.disabled.${form.blockerKey}`) : null
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
@@ -321,6 +326,7 @@ export function OffsetCreditDialog(props: Props) {
                 onDate={form.setDate}
                 amount={form.shownAmount}
                 onAmount={form.setAmount}
+                lock={lock}
               />
             </>
           )}

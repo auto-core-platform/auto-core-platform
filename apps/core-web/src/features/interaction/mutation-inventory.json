@@ -1503,6 +1503,13 @@
       "serverConfirmedReason": "Moving the lock date forward seals bookings; the server enforces the permission, the tenant and legal-entity scope, and refuses a rewind or a date that is not in the past."
     },
     {
+      "operationId": "finance.closing-date.set",
+      "owningHook": "useSetClosingDate",
+      "sourceFile": "api/useFinance.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Moving the closing date decides who may book in a month; the server enforces the permission, the company scope, the order of both dates and the reason for moving it back."
+    },
+    {
       "operationId": "finance.period-unlock",
       "owningHook": "useUnlockFiscalPeriod",
       "sourceFile": "api/useFiscalPeriodUnlock.ts",

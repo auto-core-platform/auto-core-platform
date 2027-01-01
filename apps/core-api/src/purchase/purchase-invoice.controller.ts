@@ -57,9 +57,9 @@ import {
   PurchaseInvoiceDocumentResponseDto,
   PurchaseInvoiceResponseDto,
   PurchaseInvoiceSummaryResponseDto,
-  PurchasePostingLockResponseDto,
   PurchaseTaxPolicyResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
+import { BookingLockResponseDto } from '../finance/dto/booking-lock.dto.js';
 import {
   CancelPurchaseInvoiceDto,
   CancelPurchaseInvoicePaymentDto,
@@ -178,7 +178,7 @@ export class PurchaseInvoiceController {
     required: false,
     schema: { type: 'string' },
   })
-  @ApiOkResponse({ type: PurchasePostingLockResponseDto })
+  @ApiOkResponse({ type: BookingLockResponseDto })
   postingLock(
     @Query('billId') billId?: string,
     @Query('legalEntityId') legalEntityId?: string,

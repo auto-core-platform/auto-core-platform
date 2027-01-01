@@ -944,16 +944,16 @@ function mergeQueuedBillFields(
   return { ...current, ...changed }
 }
 
-/** Bill date, and the posting date the user picked (AUT-4613, null = default) with the lock day that shapes it. */
+/** Bill date, and the posting date the user picked (AUT-4613, null = default) with the closed days that shape it. */
 function usePurchaseBillDates(initialInvoiceDate: string, initialData: PurchaseInvoice | undefined) {
   const [invoiceDate, setInvoiceDate] = useState(initialInvoiceDate)
   const [choice, setChoice] = useState<string | null>(() => initialData?.posting_date?.slice(0, 10) ?? null)
   const newBillEntity = useLegalEntityChoice()
-  const lockDay = usePostingLock({
+  const lock = usePostingLock({
     billId: initialData?.id,
     legalEntityId: initialData ? (initialData.legal_entity_id ?? undefined) : newBillEntity || undefined,
   })
-  return { invoiceDate, setInvoiceDate, posting: { choice, setChoice, lockDay } }
+  return { invoiceDate, setInvoiceDate, posting: { choice, setChoice, lock } }
 }
 
 /** Site VAT policy and the line defaults it gives for the chosen supplier (AUT-2883). */

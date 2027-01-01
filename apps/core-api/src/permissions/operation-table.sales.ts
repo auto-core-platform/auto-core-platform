@@ -654,6 +654,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'tenant',
     ['fiscal_lock'],
   ),
+  // AUT-4901: read by every dialog with a booking day.
+  'BookingLockController.getBookingLock': op(
+    'finance.settings.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
   'FinanceController.listCostBearerPayers': op(
     'finance.settings.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

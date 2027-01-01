@@ -91,7 +91,7 @@ for (const width of [375, 1280] as const) {
       await unlockButton(page).click();
 
       const dialog = page.getByRole('alertdialog');
-      await expect(dialog.getByText('Wieder offen: November 2026')).toBeVisible();
+      await expect(dialog.getByText('Wieder offen, nur für die Buchhaltung: November 2026')).toBeVisible();
       await expect(dialog.getByRole('alert')).toContainText(unlock.exported);
       const confirm = dialog.getByRole('button', { name: unlock.confirm, exact: true });
       await expect(confirm).toBeDisabled();
@@ -130,7 +130,7 @@ test('admin removes the lock entirely: the dialog names everything up to the loc
   await unlockButton(page).click();
   const dialog = page.getByRole('alertdialog');
   await dialog.getByRole('checkbox', { name: unlock.removeLock }).click();
-  await expect(dialog.getByText('Wieder offen: alles bis November 2026')).toBeVisible();
+  await expect(dialog.getByText('Wieder offen, nur für die Buchhaltung: alles bis November 2026')).toBeVisible();
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await dialog.getByLabel(unlock.reason).fill('Falsche Sperre');
   await testInfo.attach('period-unlock-remove-lock-de-1280', { body: await page.screenshot(), contentType: 'image/png' });

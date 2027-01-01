@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Input } from '@/components/ui/input'
-import { DATE_FIELD_ATTRIBUTE, DATE_UNREAD_ATTRIBUTE, reportInvalidDateField } from './date-guard'
+import { DATE_FIELD_ATTRIBUTE, DATE_REFUSED_ATTRIBUTE, DATE_UNREAD_ATTRIBUTE, reportInvalidDateField } from './date-guard'
 import { completeDateText } from '@/components/ui/date-text'
 import { cn } from '@/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -98,6 +98,8 @@ interface DateFieldProps {
   minDate?: string
   /** Optional maximum ISO `yyyy-MM-dd` date; later dates are disabled in the calendar and rejected on input. */
   maxDate?: string
+  /** The chosen day is closed for booking: the parent shows why, and the date guards hold the submit. */
+  refused?: boolean
   /** Passes a real date of any year on, for a parent that refuses implausible years with its own reason. */
   anyYear?: boolean
   id?: string
@@ -228,6 +230,7 @@ export function DateField({
   minDate,
   maxDate,
   anyYear,
+  refused,
   id,
   className,
   disabled,
@@ -280,7 +283,7 @@ export function DateField({
       <div className="relative flex items-center gap-1">
         <Input
           ref={inputRef}
-          {...{ [DATE_FIELD_ATTRIBUTE]: '' }}
+          {...{ [DATE_FIELD_ATTRIBUTE]: '', [DATE_REFUSED_ATTRIBUTE]: refused ? '' : undefined }}
           id={id}
           type="text"
           inputMode="numeric"

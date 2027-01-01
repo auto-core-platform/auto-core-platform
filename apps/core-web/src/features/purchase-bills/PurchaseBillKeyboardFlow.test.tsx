@@ -56,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   create.mockResolvedValue(draft)
   post.mockResolvedValue({ ...draft, status: 'POSTED' })
-  asMock(postingLockApi.usePostingLock).mockReturnValue(null)
+  asMock(postingLockApi.usePostingLock).mockReturnValue({ lockDay: null, lockedUntil: null, closingUntil: null })
   asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
   asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [vendor] }, isLoading: false })
   asMock(vendorApi.useVendor).mockImplementation((id: string) => ({ data: id ? vendor : undefined, isLoading: false }))

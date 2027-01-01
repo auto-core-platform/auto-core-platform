@@ -1,22 +1,18 @@
+import { addLocalDays } from '@/lib/format'
+
 /**
  * AUT-4613: posting date of a supplier bill or credit, all days as `yyyy-MM-dd`. The default is the document date,
  * or the first open day when that is locked. The server applies the same rule.
  */
-export function dayAfter(day: string): string {
-    const date = new Date(`${day}T00:00:00.000Z`)
-    date.setUTCDate(date.getUTCDate() + 1)
-    return date.toISOString().slice(0, 10)
-}
-
 export function isDayLocked(day: string, lockDay: string | null): boolean {
     return lockDay !== null && day !== '' && day <= lockDay
 }
 
 export function defaultPostingDate(documentDate: string, lockDay: string | null): string {
-    return lockDay !== null && isDayLocked(documentDate, lockDay) ? dayAfter(lockDay) : documentDate
+    return lockDay !== null && isDayLocked(documentDate, lockDay) ? addLocalDays(lockDay, 1) : documentDate
 }
 
-/** Why a chosen day cannot be booked on, or null. */
+/** Why a chosen day cannot be booked on, or null. `locked`: closed for this person, by the lock or a month in closing. */
 export function postingDateIssue(choice: string | null, documentDate: string, lockDay: string | null): 'beforeDocument' | 'locked' | null {
     if (!choice) return null
     if (documentDate && choice < documentDate) return 'beforeDocument'

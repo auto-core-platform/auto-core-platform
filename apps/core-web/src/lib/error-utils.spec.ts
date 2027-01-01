@@ -365,7 +365,7 @@ describe('getPermissionAwareErrorMessage', () => {
     )
     const inClosing = { response: { status: 422, data: { code: 'FISCAL_PERIOD_IN_CLOSING', lockDay: '2026-12-31' } } }
     expect(getLockAwareErrorMessage(inClosing, 'fallback', 'Hinweis.')).toBe(
-      'Der Monat ist im Abschluss (bis 31.12.2026). Bitte ein späteres Datum wählen oder an die Buchhaltung wenden. Hinweis.',
+      'Der Dezember ist im Abschluss. Bitte mit einem Datum ab 01.01. buchen oder an die Buchhaltung wenden. Hinweis.',
     )
     const other = { response: { status: 409, data: { code: 'PURCHASE_INVOICE_NOT_CANCELLABLE' } } }
     expect(getLockAwareErrorMessage(other, 'fallback', 'Hinweis.')).toBe(

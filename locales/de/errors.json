@@ -6,7 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiskalperiode ist gesperrt (Sperrdatum {{lockDay}}).",
-    "FISCAL_PERIOD_IN_CLOSING": "Der Monat ist im Abschluss (bis {{lockDay}}). Bitte ein späteres Datum wählen oder an die Buchhaltung wenden.",
+    "FISCAL_PERIOD_IN_CLOSING": "Der {{month}} ist im Abschluss. Bitte mit einem Datum ab {{firstOpenDay}} buchen oder an die Buchhaltung wenden.",
     "BANK_PERIOD_LOCKED": "Buchungstag ist gesperrt (Sperrdatum {{lockDay}}). In offener Periode buchen."
   },
   "taxCaseAccountMissing": {

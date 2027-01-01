@@ -346,8 +346,6 @@
       }
     },
     "lockTitle": "Period lock",
-    "lockLocked": "Locked",
-    "lockNotLocked": "Not locked",
     "lockUntil": "Locked until {{date}}",
     "lockNoDate": "No lock date set",
     "lockExportRule": "Export only for a locked period",
@@ -371,14 +369,35 @@
       "exportedAt": "Exported on {{date}}",
       "changed": "Changed since"
     },
-    "askOwnerOrAdmin": "Locking: ask the owner or an admin",
+    "askOwnerOrAdmin": "Closing: ask accounting, the owner or an admin",
     "profileOwnerHint": "Export profile: ask the owner or an admin.",
-    "closeMonth": {
-      "label": "Close previous month",
-      "action": "Close {{month}}",
-      "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
-      "confirmButton": "Close month",
-      "done": "{{month}} is closed"
+    "monthEnd": {
+      "state": {
+        "open": "Open",
+        "inClosing": "In closing",
+        "locked": "Locked"
+      },
+      "monthState": "{{month}}: {{state}}",
+      "named": "{{month}}: {{action}}",
+      "closingUntil": "In closing until {{date}}",
+      "begin": {
+        "action": "Begin closing",
+        "confirm": "From now on only accounting books into {{month}}. Everyone else books into {{nextMonth}}.",
+        "done": "{{month}} is in closing"
+      },
+      "lock": {
+        "action": "Lock for good",
+        "confirm": "Locks all bookings up to {{date}}. Only an owner or admin can unlock them.",
+        "done": "{{month}} is locked"
+      },
+      "reopen": {
+        "action": "Open again for everyone",
+        "confirm": "After this everyone may book again: {{months}}.",
+        "confirmButton": "Open again",
+        "reason": "Reason *",
+        "reasonMissing": "Enter a reason.",
+        "done": "Open again: {{months}}"
+      }
     },
     "supplyPeriodOff": {
       "text": "The date of supply is not exported.",
@@ -527,7 +546,6 @@
       "infoText": "Commercial correction. No stock return and no refund.",
       "creditDate": "Credit date",
       "beforeInvoiceDateHint": "Date is before the invoice date {{date}}",
-      "lockedDateHint": "Locked through {{date}}. Please pick a later date.",
       "futureDateHint": "Date is in the future",
       "reasonPlaceholder": "Describe why this correction is needed",
       "correctionType": "Correction type",
@@ -1241,6 +1259,12 @@
       "booked": "Delivery received"
     }
   },
+  "bookingDay": {
+    "locked": "Locked until {{date}}",
+    "lockedDay": "Locked through {{date}}. Please pick a later date.",
+    "inClosing": "{{month}} is being closed, book from {{date}}",
+    "counts": "{{month}} is being closed, the booking still counts for {{month}}."
+  },
   "postingDate": {
     "label": "Posting date",
     "unknown": "Lock not loaded, day is set when posting",
@@ -1248,7 +1272,8 @@
     "monthClosed": "{{month}} is closed, posted on {{date}}",
     "lockedUntil": "Locked until {{lockDay}}, posted on {{date}}",
     "beforeDocument": "Before the document date",
-    "locked": "This day is locked"
+    "locked": "This day is locked",
+    "monthInClosing": "{{month}} is being closed, posted on {{date}}"
   },
   "purchaseBills": {
     "leave": {

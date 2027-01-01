@@ -132,7 +132,7 @@ export class AutoCorePage {
         route.fulfill({
           status: 200,
           contentType: "application/json",
-          body: '{"lockDay":null}',
+          body: '{"lockDay":null,"lockedUntil":null,"closingUntil":null}',
         }),
     );
     // AUT-4881: the bill form asks for received cars of the supplier; specs not about them have none.

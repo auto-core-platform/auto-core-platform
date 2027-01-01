@@ -12,7 +12,10 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
 import type { UnlockFiscalPeriodDto } from './dto/fiscal-period-unlock.dto.js';
 import { FinanceService } from './finance.service.js';
-import { recordPeriodChange } from './finance-lock-date-audit.js';
+import {
+  periodChangeStamp,
+  recordPeriodChange,
+} from './finance-lock-date-audit.js';
 import { lockFinanceSettings } from './fiscal-lock.helpers.js';
 import {
   ensureLegalEntityFinanceSettings,
@@ -122,7 +125,11 @@ export class FiscalPeriodUnlockService {
           : oldLockDate;
       await tx.legalEntityFinanceSettings.update({
         where: { id: current.id, tenant_id: tenantId },
-        data: { lock_date: lockDate, closing_date: closingDate },
+        data: {
+          lock_date: lockDate,
+          closing_date: closingDate,
+          ...periodChangeStamp(),
+        },
       });
       await mirrorPrimaryUnlockToTenantSettings(
         tx,

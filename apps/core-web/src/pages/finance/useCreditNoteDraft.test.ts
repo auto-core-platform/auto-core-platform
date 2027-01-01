@@ -5,6 +5,7 @@ import { useCreditNoteDraft } from './useCreditNoteDraft'
 
 const mutateAsync = vi.fn()
 
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: () => undefined }))
 vi.mock('@/api/useCreditNotes', () => ({
   useUpdateCreditNoteDraft: () => ({ mutateAsync }),
 }))

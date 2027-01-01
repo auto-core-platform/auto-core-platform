@@ -213,17 +213,19 @@ describe('AccountingExportReadinessPage', () => {
   })
 
   it.each([
-    ['locked', true, '2026-03-31T00:00:00.000Z', 'lockLocked', 'Gesperrt bis 31. März 2026'],
-    ['open with a lock date', false, '2026-02-28T00:00:00.000Z', 'lockNotLocked', 'Sperrdatum: 28. Feb. 2026'],
-    ['no lock date', false, null, 'lockNotLocked', deFinance.accountingExportReadiness.lockNoDate],
+    ['locked', true, '2026-03-31T00:00:00.000Z', null, 'locked', 'Gesperrt bis 31. März 2026'],
+    ['in closing', false, '2026-02-28T00:00:00.000Z', '2026-03-31', 'inClosing', 'Im Abschluss bis 31. März 2026'],
+    ['open after a month in closing', false, '2026-01-31T00:00:00.000Z', '2026-02-28', 'open', 'Sperrdatum: 31. Jän. 2026'],
+    ['open with a lock date', false, '2026-02-28T00:00:00.000Z', null, 'open', 'Sperrdatum: 28. Feb. 2026'],
+    ['no lock date', false, null, null, 'open', deFinance.accountingExportReadiness.lockNoDate],
   ] as const)(
     'AUT-1307: WHEN the period is %s THEN the card states status and lock date without contradiction',
-    (_state, periodClosed, lockDate, statusKey, detail) => {
-      mockReadiness({ data: { ...readinessResponse, periodClosed, lockDate } })
+    (_state, periodClosed, lockDate, closingDate, state, detail) => {
+      mockReadiness({ data: { ...readinessResponse, periodClosed, lockDate, closingDate } })
       renderPage()
 
       const summary = screen.getByRole('region', { name: deFinance.accountingExportReadiness.summaryRegion })
-      expect(within(summary).getByText(deFinance.accountingExportReadiness[statusKey])).toBeInTheDocument()
+      expect(within(summary).getByText(deFinance.accountingExportReadiness.monthEnd.state[state])).toBeInTheDocument()
       expect(within(summary).getByText(detail)).toBeInTheDocument()
       expect(Boolean(within(summary).queryByText(/^Gesperrt bis/))).toBe(periodClosed)
       expect(
@@ -233,6 +235,16 @@ describe('AccountingExportReadinessPage', () => {
       expect(Boolean(rule)).toBe(!periodClosed)
     },
   )
+
+  it.each([
+    ['a person', 'Anna Berger', /^Anna Berger, .*02.*2026.*10:30/],
+    ['nobody by name', null, /^(?!,).*02.*2026.*10:30/],
+  ])('AUT-4901: WHEN %s moved the month last THEN the card names who and when', (_case, periodChangedByName, text) => {
+    mockReadiness({ data: { ...readinessResponse, periodChangedAt: '2026-04-02T08:30:00.000Z', periodChangedByName } })
+    renderPage()
+
+    expect(screen.getByTestId('period-last-change')).toHaveTextContent(text)
+  })
 
   it('WHEN a document has no customer or gross THEN the placeholder shows, and a credit note keeps its minus sign', () => {
     mockReadiness({

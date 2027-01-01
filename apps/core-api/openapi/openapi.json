@@ -3505,7 +3505,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PurchasePostingLockResponseDto"
+                  "$ref": "#/components/schemas/BookingLockResponseDto"
                 }
               }
             }
@@ -12094,6 +12094,46 @@
         },
         "tags": [
           "Finance"
+        ]
+      }
+    },
+    "/api/finance/booking-lock": {
+      "get": {
+        "operationId": "BookingLockController_getBookingLock",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "required": false,
+            "in": "query",
+            "description": "Invoice the booking belongs to; its company applies.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehiclePurchaseId",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle purchase the payment belongs to.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingLockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "BookingLock"
         ]
       }
     },
@@ -63599,18 +63639,32 @@
           "defaultRate"
         ]
       },
-      "PurchasePostingLockResponseDto": {
+      "BookingLockResponseDto": {
         "type": "object",
         "properties": {
           "lockDay": {
             "type": "string",
             "nullable": true,
             "example": "2026-01-31",
-            "description": "Last locked day (yyyy-MM-dd), or null when nothing is locked."
+            "description": "Last day closed for the caller (yyyy-MM-dd), or null when every day is open."
+          },
+          "lockedUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2025-12-31",
+            "description": "Lock date: last day closed for everyone."
+          },
+          "closingUntil": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-01-31",
+            "description": "Last day of the month in closing. Days up to it are open only to members who may book there."
           }
         },
         "required": [
-          "lockDay"
+          "lockDay",
+          "lockedUntil",
+          "closingUntil"
         ]
       },
       "PurchaseInvoiceSummaryBucketDto": {
@@ -80551,6 +80605,23 @@
             "type": "string",
             "nullable": true
           },
+          "closingDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day of the month in closing (AUT-4901), or null when no month after the lock date is in closing."
+          },
+          "periodChangedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the lock or closing date was last moved; null for changes before AUT-4901."
+          },
+          "periodChangedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who last moved the lock or closing date."
+          },
           "fiscalYearStartMonth": {
             "type": "number",
             "minimum": 1,
@@ -80586,6 +80657,9 @@
           "dateTo",
           "periodClosed",
           "lockDate",
+          "closingDate",
+          "periodChangedAt",
+          "periodChangedByName",
           "fiscalYearStartMonth",
           "exportProfile",
           "summary",

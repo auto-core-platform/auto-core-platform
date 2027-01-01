@@ -1,5 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import type { InventoryCountPostingPreview, PostInventoryCountInput } from '@/api/inventory-counts'
+import { useBookingLock } from '@/api/usePostingLock'
+import { BookingDayText } from '@/features/posting-date/BookingDayText'
+import { bookingDayNote } from '@/features/posting-date/booking-lock'
 import { formatIsoDateOnly } from '@/lib/format'
 
 export type PostingDay = PostInventoryCountInput['postingDay']
@@ -16,6 +19,9 @@ type Props = {
 export function InventoryCountPostingDayField({ preview, today, value, onChange, disabled }: Props) {
   const { t } = useTranslation('inventory')
   const { effectiveDate, countDateBookable, countDateLockedUntil } = preview
+  // The count is always of the active site.
+  const lock = useBookingLock()
+  const note = value === 'COUNT_DATE' || countDateLockedUntil ? bookingDayNote(effectiveDate, lock) : null
   if (!countDateBookable && !countDateLockedUntil) {
     return (
       <p className="text-sm" data-testid="inventory-count-post-booking-date">
@@ -46,7 +52,9 @@ export function InventoryCountPostingDayField({ preview, today, value, onChange,
           </label>
         ))}
       </div>
-      {countDateLockedUntil ? (
+      {note?.kind === 'inClosing' || note?.kind === 'counts' ? (
+        <BookingDayText id="inventory-count-posting-day-locked" note={{ ...note, refused: false }} />
+      ) : countDateLockedUntil ? (
         <p id="inventory-count-posting-day-locked" className="text-warning">
           {t('inventoryCounts.post.postingDayLocked', { date: formatIsoDateOnly(countDateLockedUntil) })}
         </p>

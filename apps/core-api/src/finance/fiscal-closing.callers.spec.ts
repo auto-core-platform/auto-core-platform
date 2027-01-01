@@ -309,7 +309,6 @@ const callers: Caller[] = [
     name: 'undone bank matching',
     write: ['purchaseInvoicePayment', 'updateMany'],
     rows: bankRows({ ...debit, status: 'MATCHED' }),
-    code: 'BANK_PERIOD_LOCKED',
     book: (db, written) =>
       bank(db, written).undo('bt-1', { expectedVersion: 1 }),
   },

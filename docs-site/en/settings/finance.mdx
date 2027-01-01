@@ -40,14 +40,30 @@ When the tenant has more than one legal entity, **Legal entity** sits at the top
 Leave it empty while no lock date is set.
 
 <Warning>
-Setting a lock date for the first time or moving it **later** opens **Confirm Fiscal Lock**. Confirming permanently blocks changes on or before that date and can affect finalized reports. Cancel if you are not ready. Once set, a lock date cannot be cleared or moved to an earlier date.
+Setting a lock date for the first time or moving it **later** opens **Confirm Fiscal Lock**. Confirming permanently blocks changes on or before that date and can affect finalized reports. Cancel if you are not ready. The only way back is **Unlock period** (owner or admin, with a reason).
 </Warning>
 
 | You do this | What happens |
 | --- | --- |
 | Pick a date (first lock) and save | **Confirm Fiscal Lock**, then **Confirm Lock**; dates on or before that day are locked for this tenant |
 | Pick a **later** date than the current lock date and save | **Confirm Fiscal Lock**, then **Confirm Lock** |
-| Clear the date or pick an earlier date once set | Not allowed — a set lock date cannot be cleared or moved back |
+| Clear the date or pick an earlier date once set | Not possible in the field. Owners and admins use **Unlock period**; the month is then open again for accounting only |
+
+Below the lock date you see whether a month is **in closing**: up to that day only accounting books.
+
+## Close a month
+
+Under **Export Readiness**, accounting, owners and admins close a month in two steps. The card shows the state of the chosen legal entity and who changed it last.
+
+| State | Who books | Next step |
+| --- | --- | --- |
+| **Open** | everyone with the right to the document | **Begin closing** |
+| **In closing** | accounting, owner and admin | **Lock for good** or **Open again for everyone** (with a reason) |
+| **Locked** | nobody | **Unlock period** (owner or admin) |
+
+You can also **lock** an open month **for good** directly. The accounting file is only available for a locked month.
+
+While a month is in closing, date fields offer everyone else only later days and say why. Whoever may still book sees at the field that the booking counts for the month in closing.
 
 ## Invoice Numbering
 
@@ -89,7 +105,7 @@ Export Readiness is a page in the sidebar, not a tab on this screen. Open it bef
     Pick the legal entity, then set **From** and **To**. The page starts on the previous calendar month.
   </Step>
   <Step title="Read the cards">
-    **Exportable** counts documents with no blocking reason. **Blocked** counts documents with at least one. **Period** reads **Closed** when the lock date covers the period end.
+    **Exportable** counts documents with no blocking reason. **Blocked** counts documents with at least one. **Period lock** shows the state of the month: **Open**, **In closing** or **Locked** (see [Close a month](#close-a-month)).
   </Step>
   <Step title="Open a blocked document">
     Click its row. The invoice, credit note or purchase bill opens, so you can fix the cause there.

@@ -1,4 +1,4 @@
-import { CalendarDays, FileDown, FileSpreadsheet, FilterX, Hand, Hash, ListPlus, Lock, Undo2 } from 'lucide-react'
+import { CalendarClock, CalendarDays, FileDown, FileSpreadsheet, FilterX, Hand, Hash, ListPlus, Lock, LockOpen, Undo2 } from 'lucide-react'
 import { canUpdateVendor } from './action-role-predicates'
 import type { TFunction } from 'i18next'
 import type { ReactNode } from 'react'
@@ -88,29 +88,77 @@ export function createSetCreditorAccountAction(
   }
 }
 
-export type CloseMonthRecord = { month: string; lockDateLabel: string; details?: ReactNode }
+/** `month` is "Dezember 2026"; `monthName` and `nextMonthName` go into a sentence without the year. */
+export type MonthEndRecord = {
+  month: string
+  monthName: string
+  nextMonthName: string
+  lockDateLabel: string
+  /** Months that open again for everyone; empty while none is in closing. */
+  reopened: string
+  details?: ReactNode
+}
 
-/** Moves the lock date to the end of the previous month (AUT-2891); it cannot be moved back, so it asks first. */
-export function createAccountingExportCloseMonthAction(
-  t: TFunction<'finance'>,
-): EntityActionDefinition<CloseMonthRecord, { closeMonth: () => void }> {
-  return {
-    id: ids.accountingExportReadinessCloseMonth,
+/** The steps of a month on the readiness page (AUT-4901): begin closing, lock for good (AUT-2891), or open it again. */
+export function createMonthEndActions(t: TFunction<'finance'>) {
+  const isAllowed: EntityActionDefinition<MonthEndRecord, object>['isAllowed'] = (access) => can(access, 'finance.lock_date.advance')
+  const named = (key: 'begin' | 'lock') => ({ month }: MonthEndRecord) =>
+    t('accountingExportReadiness.monthEnd.named', { month, action: t(`accountingExportReadiness.monthEnd.${key}.action`) })
+  const begin: EntityActionDefinition<MonthEndRecord, { beginClosing: () => void }> = {
+    id: ids.accountingExportReadinessBeginClosing,
     kind: 'run',
-    label: t('accountingExportReadiness.closeMonth.label'),
-    labelFor: ({ month }) => t('accountingExportReadiness.closeMonth.action', { month }),
-    icon: Lock,
-    confirm: ({ month, lockDateLabel, details }) => ({
-      details,
-      title: t('accountingExportReadiness.closeMonth.action', { month }),
-      description: t('accountingExportReadiness.closeMonth.confirm', { date: lockDateLabel }),
-      confirmLabel: t('accountingExportReadiness.closeMonth.confirmButton'),
+    label: t('accountingExportReadiness.monthEnd.begin.action'),
+    labelFor: named('begin'),
+    icon: CalendarClock,
+    confirm: (record) => ({
+      title: named('begin')(record),
+      description: t('accountingExportReadiness.monthEnd.begin.confirm', { month: record.monthName, nextMonth: record.nextMonthName }),
+      confirmLabel: t('accountingExportReadiness.monthEnd.begin.action'),
       cancelLabel: t('actions.cancel'),
     }),
-    isAllowed: (access) => can(access, 'finance.lock_date.advance'),
+    isAllowed,
+    isEnabled: () => true,
+    run: (_record, { beginClosing }) => beginClosing(),
+  }
+  const lock: EntityActionDefinition<MonthEndRecord, { closeMonth: () => void }> = {
+    id: ids.accountingExportReadinessCloseMonth,
+    kind: 'run',
+    label: t('accountingExportReadiness.monthEnd.lock.action'),
+    labelFor: named('lock'),
+    icon: Lock,
+    confirm: (record) => ({
+      details: record.details,
+      title: named('lock')(record),
+      description: t('accountingExportReadiness.monthEnd.lock.confirm', { date: record.lockDateLabel }),
+      confirmLabel: t('accountingExportReadiness.monthEnd.lock.action'),
+      cancelLabel: t('actions.cancel'),
+    }),
+    isAllowed,
     isEnabled: () => true,
     run: (_record, { closeMonth }) => closeMonth(),
   }
+  const reopen: EntityActionDefinition<MonthEndRecord, { reopenMonth: (reason: string) => void }> = {
+    id: ids.accountingExportReadinessReopenMonth,
+    kind: 'run',
+    label: t('accountingExportReadiness.monthEnd.reopen.action'),
+    icon: LockOpen,
+    confirm: ({ reopened }) => ({
+      title: t('accountingExportReadiness.monthEnd.reopen.action'),
+      description: t('accountingExportReadiness.monthEnd.reopen.confirm', { months: reopened }),
+      confirmLabel: t('accountingExportReadiness.monthEnd.reopen.confirmButton'),
+      cancelLabel: t('actions.cancel'),
+      reason: {
+        label: t('accountingExportReadiness.monthEnd.reopen.reason'),
+        maxLength: 500,
+        required: true,
+        missing: t('accountingExportReadiness.monthEnd.reopen.reasonMissing'),
+      },
+    }),
+    isAllowed,
+    isEnabled: ({ reopened }) => reopened !== '',
+    run: (_record, { reopenMonth }, input) => reopenMonth(input?.reason ?? ''),
+  }
+  return { begin, lock, reopen }
 }
 
 /** A row of "not in the booking file"; `label` names kind and month for the Cmd+K entry. */

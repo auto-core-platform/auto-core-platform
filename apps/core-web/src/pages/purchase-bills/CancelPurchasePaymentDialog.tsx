@@ -5,7 +5,8 @@ import type { PurchaseInvoicePayment } from '@/api/types'
 import { useCancelPurchaseInvoicePayment } from '@/api/usePurchaseInvoices'
 import { Button } from '@/components/ui/button'
 import { guardDateTextSubmit } from '@/components/ui/date-guard'
-import { DateField } from '@/components/ui/date-field'
+import { usePostingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import {
     Dialog,
     DialogContent,
@@ -35,6 +36,7 @@ export function CancelPaymentDialog({
 }) {
     const { t } = useTranslation('finance')
     const cancelMutation = useCancelPurchaseInvoicePayment()
+    const lock = usePostingLock({ billId: invoiceId }, payment !== null)
     const [reason, setReason] = useState('')
     const [day, setDay] = useState(() => formatLocalDateInZone(new Date(), DEFAULT_SITE_TIMEZONE))
     const [error, setError] = useState<string | null>(null)
@@ -85,7 +87,8 @@ export function CancelPaymentDialog({
                         <Label htmlFor="payment-cancel-date" className={REQUIRED_LABEL_CLASS}>
                             {t('purchaseBills.payment.cancelDate')}
                         </Label>
-                        <DateField
+                        <BookingDateField
+                            lock={lock}
                             value={day}
                             onChange={setDay}
                             minDate={payment?.paid_at.slice(0, 10)}

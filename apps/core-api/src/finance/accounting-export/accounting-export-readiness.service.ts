@@ -42,6 +42,10 @@ import { exportProfileCountryMismatch } from './accounting-export-profile-countr
 import type { AccountingExportDraftsQueryDto } from './dto/accounting-export-drafts.dto.js';
 import type { AccountingExportReadinessQueryDto } from './dto/accounting-export-readiness.dto.js';
 import { REVENUE_GROUPS_REQUIRING_MAPPING } from '../revenue-group.mapper.js';
+import {
+  actorLabel,
+  resolveAuditActors,
+} from '../../audit/audit-actor.resolver.js';
 import { loadExportLockDate } from '../legal-entity-finance-settings.helpers.js';
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -53,6 +57,10 @@ export type AccountingExportReadinessResponse =
     dateTo: string;
     periodClosed: boolean;
     lockDate: string | null;
+    /** AUT-4901: last day of the month in closing; null when nothing after the lock date is in closing. */
+    closingDate: string | null;
+    periodChangedAt: string | null;
+    periodChangedByName: string | null;
     fiscalYearStartMonth: number;
     exportProfile: {
       configured: boolean;
@@ -282,10 +290,41 @@ async function loadPeriodSettings(
       mapping_rules: true,
     },
   });
+  const lockDate = await loadExportLockDate(prisma, tenantId, legalEntityId);
   return {
-    lock_date: await loadExportLockDate(prisma, tenantId, legalEntityId),
+    lock_date: lockDate,
+    period: await loadPeriodChange(prisma, tenantId, legalEntityId, lockDate),
     fiscal_year_start_month: settings?.fiscal_year_start_month,
     profile,
+  };
+}
+
+/** AUT-4901: the month in closing, and who last moved one of the two dates of this company. */
+async function loadPeriodChange(
+  prisma: PrismaService,
+  tenantId: string,
+  legalEntityId: string,
+  lockDate: Date | null,
+) {
+  const row = await prisma.legalEntityFinanceSettings.findFirst({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: {
+      closing_date: true,
+      period_changed_at: true,
+      period_changed_by_user_id: true,
+    },
+  });
+  const closing = row?.closing_date ?? null;
+  const userId = row?.period_changed_by_user_id ?? null;
+  const actors = await resolveAuditActors(prisma, tenantId, [userId]);
+  const actor = userId ? actors.get(userId) : undefined;
+  return {
+    closingDate:
+      closing && (!lockDate || closing > lockDate)
+        ? closing.toISOString().slice(0, 10)
+        : null,
+    periodChangedAt: row?.period_changed_at?.toISOString() ?? null,
+    periodChangedByName: actor ? actorLabel(actor) : null,
   };
 }
 
@@ -347,6 +386,7 @@ function toReadinessResponse(
     dateTo: period.dateTo.toISOString().slice(0, 10),
     periodClosed: isExportPeriodClosed(period.dateTo, lockDate),
     lockDate: lockDate ? lockDate.toISOString() : null,
+    ...period.settings.period,
     fiscalYearStartMonth: resolveFiscalYearStartMonth(
       profile?.fiscal_year_start_month,
       period.settings.fiscal_year_start_month,

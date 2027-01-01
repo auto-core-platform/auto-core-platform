@@ -114,6 +114,16 @@ describe('api-error decoder', () => {
     expect(translateApiError(error)).toBe(expected)
   })
 
+  it.each([
+    ['de', '2026-12-31', 'Der Dezember ist im Abschluss. Bitte mit einem Datum ab 01.01. buchen oder an die Buchhaltung wenden.'],
+    ['de', '2027-01-31', 'Der Jänner ist im Abschluss. Bitte mit einem Datum ab 01.02. buchen oder an die Buchhaltung wenden.'],
+    ['en', '2026-12-31', 'December is being closed. Please book with a date from 01/01 or ask accounting.'],
+  ] as const)('AUT-4901: a month in closing is named with the first open day (%s, %s)', async (language, lockDay, expected) => {
+    await changeUiLanguage(language)
+    const error = { response: { status: 422, data: { code: 'FISCAL_PERIOD_IN_CLOSING', message: 'ignored', lockDay } } }
+    expect(translateApiError(error)).toBe(expected)
+  })
+
   it('AUT-1560: names the part number and open remainder for an over-receipt', () => {
     const error = {
       response: {

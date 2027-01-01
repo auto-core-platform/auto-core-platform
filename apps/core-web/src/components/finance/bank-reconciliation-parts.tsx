@@ -27,6 +27,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { guardDateSave } from '@/components/ui/date-guard'
+import { useBookingLock } from '@/api/usePostingLock'
 import { ReversalDateField } from '@/components/finance/reversal-date-field'
 import { chosenReversalDate } from '@/components/finance/reversal-date'
 import { todayInputValue } from '@/lib/date-utils'
@@ -1006,6 +1007,7 @@ function UndoDialogBody({ target, isUndoing, onConfirm }: Omit<UndoDialogProps, 
   const { t } = useTranslation(['finance', 'common'])
   const copy = useUndoDialogCopy(target)
   const [date, setDate] = useState(todayInputValue)
+  const lock = useBookingLock({}, Boolean(target?.paymentDay))
   const confirm = guardDateSave((allocationId?: string) => onConfirm(allocationId, chosenReversalDate(date)))
 
   return (
@@ -1014,7 +1016,7 @@ function UndoDialogBody({ target, isUndoing, onConfirm }: Omit<UndoDialogProps, 
         <AlertDialogTitle>{copy.title}</AlertDialogTitle>
         <AlertDialogDescription>{copy.message}</AlertDialogDescription>
       </AlertDialogHeader>
-      {target?.paymentDay ? <ReversalDateField value={date} onChange={setDate} minDate={target.paymentDay} /> : null}
+      {target?.paymentDay ? <ReversalDateField value={date} onChange={setDate} minDate={target.paymentDay} lock={lock} /> : null}
       {target?.allocations ? (
         <UndoAllocationList allocations={target.allocations} disabled={isUndoing} onUndo={confirm} />
       ) : null}

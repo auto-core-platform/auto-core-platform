@@ -19,7 +19,7 @@ export function VendorCreditDateFields({ dates }: { dates: ReturnType<typeof use
                     className="min-h-11"
                     documentDate={dates.creditDate}
                     choice={dates.postingChoice}
-                    lockDay={dates.lockDay}
+                    lock={dates.lock}
                     onChange={dates.setPostingChoice}
                     onInvalidChange={dates.setPostingInvalid}
                 />
