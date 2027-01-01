@@ -66,8 +66,7 @@ async function guardDecision(
   const guard = new PermissionGuard(new PermissionResolver(database(member)));
   const context = {
     getClass: () => controller,
-    getHandler: () =>
-      (controller.prototype as Record<string, Handler>)[method],
+    getHandler: () => (controller.prototype as Record<string, Handler>)[method],
     switchToHttp: () => ({
       getRequest: () => ({
         user: { userId: 'uid-1', tenantId: 'tenant-1', role: '' },
@@ -127,9 +126,8 @@ describe('permission guard with site-bound assignments (AUT-4917)', () => {
   });
 
   it('does not narrow or read site assignments when the role without a site allows it', async () => {
-    const member = memberRow('ADMIN') as never;
     const decision = await guardDecision(
-      member,
+      memberRow('ADMIN'),
       InvoicesController,
       'updateDiscounts',
     );
