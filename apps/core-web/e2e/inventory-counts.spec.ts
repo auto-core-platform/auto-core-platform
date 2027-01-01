@@ -1637,7 +1637,7 @@ test.describe('Inventory counts (AUT-1197): create, open, count, review, complet
     await attach(page, testInfo, 'inventory-count-post-stichtag-no-movements-de-375')
   })
 
-  test('AUT-4893: a count for 31.12. posted in January proposes the count date; targets are 44 px', async ({ page }, testInfo) => {
+  test('AUT-4893: a count for 31.12. posted in January proposes the count date at 375 px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.clock.setFixedTime(new Date('2027-01-05T10:00:00.000Z'))
     const mock = await mockCounts(page, countIn('COMPLETED', { effectiveDate: '2026-12-31' }), {

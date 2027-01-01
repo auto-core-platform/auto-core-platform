@@ -70,7 +70,7 @@ export interface ValueLine {
   itemId: string;
   quantity: Prisma.Decimal;
   averageUnitCost: Prisma.Decimal | null;
-  /** Null when the item has no average price yet. */
+  /** Null when the item has no average price yet and no difference was booked on a past day. */
   value: Prisma.Decimal | null;
   /** Ledger stock of the same scope; differs from `quantity` when units never got a price. */
   stockQuantity: Prisma.Decimal;
@@ -110,9 +110,22 @@ export function buildValueLines(
   return lines;
 }
 
+function averageAfter(
+  line: ValueLine | undefined,
+  row: LateDifferenceRow,
+  quantity: Prisma.Decimal,
+  value: Prisma.Decimal,
+): Prisma.Decimal | null {
+  if (line?.averageUnitCost === null) return null;
+  return quantity.isZero()
+    ? (line?.averageUnitCost ?? row.cost_basis)
+    : value.div(quantity).toDecimalPlaces(4);
+}
+
 /**
  * AUT-4893: adds the differences booked on a past day to its lines. They enter with their booked value, as in the
- * accounting export, not with the average of that day; the average of the line follows.
+ * accounting export, not with the average of that day; the average of the line follows. Stock that never got a price
+ * keeps its quantity and stays without an average, so the report still counts it as unvalued.
  */
 export function addBackdatedRows(
   lines: readonly ValueLine[],
@@ -121,8 +134,7 @@ export function addBackdatedRows(
   const byItem = new Map(lines.map((line) => [line.itemId, line]));
   for (const row of rows) {
     const line = byItem.get(row.item_id);
-    const isValued = line?.value != null;
-    const quantity = (isValued ? line.quantity : ZERO).add(row.quantity);
+    const quantity = (line?.quantity ?? ZERO).add(row.quantity);
     const value = (line?.value ?? ZERO).add(
       computeExtendedValue(row.quantity, row.cost_basis ?? ZERO),
     );
@@ -130,9 +142,7 @@ export function addBackdatedRows(
       itemId: row.item_id,
       quantity,
       value,
-      averageUnitCost: quantity.isZero()
-        ? (line?.averageUnitCost ?? row.cost_basis)
-        : value.div(quantity).toDecimalPlaces(4),
+      averageUnitCost: averageAfter(line, row, quantity, value),
       stockQuantity: (line?.stockQuantity ?? ZERO).add(row.quantity),
     });
   }
