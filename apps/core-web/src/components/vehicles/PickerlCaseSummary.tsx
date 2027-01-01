@@ -10,6 +10,7 @@ export function PickerlCaseSummary({ row }: { row: PickerlDueRow }) {
       customer={row.customer}
       contactPerson={row.contactPerson}
       phone={row.phone}
+      furtherPhones={row.furtherPhones}
       phoneConsentAllowed={row.phoneConsentAllowed}
       phoneContact={row.phoneContact}
       doNotContact={row.customerHint?.do_not_contact}

@@ -2,6 +2,7 @@ import { formatVehicleLabel, joinLabelParts } from '@/features/vehicle-incomplet
 import type { TFunction } from 'i18next'
 
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { WorkshopOrderListRow } from '@/features/actions/work-order-row-actions'
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
@@ -76,13 +77,16 @@ function PeekPhone({ order }: { order: WorkshopOrder }) {
   const phone = workshopOrderPeekPhone(order)
   if (!phone) return null
   return (
-    <a
-      href={phone.href}
-      data-testid="peek-order-phone"
-      className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline"
-    >
-      {phone.label}
-    </a>
+    <span className="flex items-center gap-1">
+      <a
+        href={phone.href}
+        data-testid="peek-order-phone"
+        className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline"
+      >
+        {phone.label}
+      </a>
+      <CustomerOtherPhones phones={order.customer?.further_phones} shown={[phone.label]} callable />
+    </span>
   )
 }
 

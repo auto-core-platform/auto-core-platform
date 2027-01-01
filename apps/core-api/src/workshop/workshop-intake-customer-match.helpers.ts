@@ -8,9 +8,9 @@ import {
   foldMatchName,
   isSameCustomerName,
   normalizeMatchEmail,
-  normalizeMatchPhone,
   normalizeMatchVatId,
 } from '../customer/customer-match.util.js';
+import { findStoredPhone } from '../customer/customer-phones.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 
 const PROBE_LIMIT = 50;
@@ -22,6 +22,7 @@ export interface IntakeCustomerMatch {
   last_name: string;
   company_name: string | null;
   phone: string | null;
+  further_phones: unknown;
 }
 
 const MATCH_SELECT = {
@@ -31,6 +32,7 @@ const MATCH_SELECT = {
   last_name: true,
   company_name: true,
   phone: true,
+  further_phones: true,
 } as const;
 
 interface MatchProbe {
@@ -57,10 +59,7 @@ async function findPhoneMatch(
     orderBy: { createdAt: 'asc' },
     select: MATCH_SELECT,
   });
-  const national = normalizeMatchPhone(phone);
-  return (
-    rows.find((row) => normalizeMatchPhone(row.phone) === national) ?? null
-  );
+  return rows.find((row) => findStoredPhone(row, phone) !== null) ?? null;
 }
 
 async function findNameMatch(

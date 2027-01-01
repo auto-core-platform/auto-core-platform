@@ -374,7 +374,11 @@ describe('WorkshopOrderRescheduleNoticeService.preview (AUT-4132)', () => {
 });
 
 describe('WorkshopOrderRescheduleNoticeService.status (AUT-4147)', () => {
-  const contactable = { ...CUSTOMER, phone: '+43 660 1234567' };
+  const contactable = {
+    ...CUSTOMER,
+    phone: '+43 660 1234567',
+    further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+  };
 
   function withConsent(
     customer: Record<string, unknown>,
@@ -401,6 +405,7 @@ describe('WorkshopOrderRescheduleNoticeService.status (AUT-4147)', () => {
       newStartAt: CURRENT.toISOString(),
       timeZone: 'Europe/Vienna',
       phone: '+43 660 1234567',
+      further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
       email: 'susi@example.at',
       emailBlock: null,
     });

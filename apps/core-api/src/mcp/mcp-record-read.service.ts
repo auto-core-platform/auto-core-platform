@@ -10,6 +10,7 @@ import { WorkshopIntakeService } from '../workshop/workshop-intake.service.js';
 import { WorkshopTaskService } from '../workshop/workshop-task.service.js';
 import { clampMcpPage, clampMcpPageSize } from './mcp-output.util.js';
 import { McpWorkshopOrderReadService } from './mcp-workshop-order-read.service.js';
+import { withoutFurtherPhones } from './mcp-workshop-order-mechanic-findings.read.js';
 import type { listWorkshopOrdersInputSchema } from './mcp-tool-schemas.js';
 import type { z } from 'zod';
 import { withIdTieBreak } from '../common/utils/stable-order-by.js';
@@ -177,6 +178,8 @@ export class McpRecordReadService {
   }
 
   async getWorkshopOrder(input: { workshop_order_id: string }) {
-    return this.workshopIntakeService.findOne(input.workshop_order_id);
+    return withoutFurtherPhones(
+      await this.workshopIntakeService.findOne(input.workshop_order_id),
+    );
   }
 }

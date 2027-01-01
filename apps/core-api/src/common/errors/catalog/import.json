@@ -133,6 +133,12 @@
     "public": true,
     "note": "AUT-2261: was public only by a prefix rule and never allowlisted, so clients saw HTTP_<status>."
   },
+  "IMPORT_CUSTOMER_PHONES_FULL": {
+    "en": "The customer already has 5 phone numbers – further numbers not imported.",
+    "de": "Der Kunde hat schon 5 Telefonnummern – weitere nicht übernommen.",
+    "public": true,
+    "note": "AUT-4905: customer import row warning."
+  },
   "IMPORT_CUSTOMER_PHONE_INVALID": {
     "en": "Phone number has no digit – not imported.",
     "de": "Telefonnummer ohne Ziffer – nicht übernommen.",

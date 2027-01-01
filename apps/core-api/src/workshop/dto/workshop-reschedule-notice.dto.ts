@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn } from 'class-validator';
 import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
+import {
   RESCHEDULE_NOTICE_DECISIONS,
   type RescheduleNoticeDecision,
 } from '../workshop-reschedule-notice.helpers.js';
@@ -35,6 +39,9 @@ export class WorkshopRescheduleNoticeStatusDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   phone?: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   @ApiPropertyOptional({ type: String, nullable: true })
   email?: string | null;

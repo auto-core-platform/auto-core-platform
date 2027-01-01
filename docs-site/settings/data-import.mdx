@@ -81,6 +81,9 @@ Bei Fahrzeugen warnt der Testlauf, wenn ein Kennzeichen schon zu einem anderen F
   <Accordion title="Kunden: Land, E-Mail, Telefon und Typ">
     Ländernamen und die Kürzel **A**, **D**, **CH** und **I** werden zum Ländercode. Ein unbekanntes Land, eine ungültige E-Mail oder eine Telefonnummer ohne Ziffer meldet der Probelauf und übernimmt den Wert nicht. Ein neuer Kunde ohne übernommenes Land erhält das Land Ihrer Firma, wie bei einer leeren Zelle; bei bestehenden Kunden bleibt das gespeicherte Land. Ein unbekannter Kundentyp mit Firmenname wird als Firma importiert.
   </Accordion>
+  <Accordion title="Kunden: mehrere Telefonnummern">
+    **Telefon** ist die bevorzugte Nummer. Weitere Nummern kommen in **Telefon mobil**, **Telefon privat**, **Telefon Arbeit** und **Telefon sonstige**, je Art eine. Ohne **Telefon** wird bei einem Kunden ohne Nummer die erste gefüllte dieser Spalten die bevorzugte Nummer. Eine schon gespeicherte Nummer wird nicht doppelt angelegt, auch nicht bei einem erneuten Import; eine andere Nummer in **Telefon** ersetzt die bevorzugte. Nummern, die in der Datei fehlen, bleiben sonst erhalten. Hat ein Kunde schon fünf Nummern, meldet der Probelauf jede weitere und übernimmt sie nicht. Mit **Nur leere Felder füllen** kommen weitere Nummern nur zu Kunden, die noch keine weitere haben.
+  </Accordion>
   <Accordion title="Kunden: gemeinsame E-Mail">
     Mehrere Kunden dürfen dieselbe E-Mail haben. Der Import behält die Adresse und der Probelauf zählt die Zeilen unter **Gemeinsame E-Mail**. Passen mehrere vorhandene Kunden zu einer Zeile, meldet der Probelauf einen Fehler und wählt keinen aus.
   </Accordion>

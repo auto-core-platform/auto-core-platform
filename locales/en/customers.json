@@ -328,7 +328,11 @@
       "requires_order_number": "Order number required",
       "requires_approval": "Approval required",
       "parts_discount_percent": "Parts discount",
-      "counter_collective_billing": "Monthly collective invoice"
+      "counter_collective_billing": "Monthly collective invoice",
+      "phone_numbers": "Phone numbers",
+      "phone_kind": "Phone type",
+      "phone_note": "Phone note",
+      "further_phones": "Other numbers"
     },
     "legacyOpenItems": "Legacy open items: {{amount}}",
     "legacyOpenItemsOverdue": "({{overdue}} overdue)",
@@ -813,6 +817,12 @@
       "cancel": "Cancel"
     }
   },
+  "phones": {
+    "action": "Edit numbers",
+    "title": "Phone numbers",
+    "paletteLabel": "Edit phone numbers",
+    "keywords": "phone mobile cell number work home add"
+  },
   "merge": {
     "action": "Merge",
     "title": "Merge with another customer",
@@ -840,7 +850,7 @@
     "groups": {
       "name": "Name",
       "email": "Email",
-      "phone": "Phone",
+      "phone": "Preferred number",
       "address": "Address",
       "vatId": "VAT ID",
       "paymentTerms": "Payment terms",
@@ -855,6 +865,8 @@
       "tyreSets": "Tyre sets",
       "notes": "Notes"
     },
+    "phonesAfter": "Phone numbers after",
+    "phonesOverLimit": "All {{total}} numbers are kept. Above the limit of {{limit}}: {{phones}}",
     "paymentTermsKept": "The target keeps its values.",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days"

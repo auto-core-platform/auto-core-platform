@@ -130,6 +130,7 @@ function applyDefaults(harness: ImportHarness): void {
   );
   harness.prisma.importJob.updateMany.mockResolvedValue({ count: 1 });
   harness.prisma.$executeRaw = jest.fn(async () => 0);
+  harness.prisma.$queryRaw = jest.fn(async () => []);
   harness.prisma.$transaction.mockImplementation(
     (callback: (tx: MockPrisma) => unknown) =>
       callback(

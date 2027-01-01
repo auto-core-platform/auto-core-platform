@@ -177,7 +177,8 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {
-  customer: true,
+  // AUT-4905: the order page offers every number of the customer; lists load the preferred one only.
+  customer: { omit: { further_phones: false } },
   site: {
     select: {
       legal_entity: {

@@ -22787,6 +22787,13 @@ export interface components {
             external_id: string;
         };
         /** @enum {string} */
+        CustomerPhoneKind: "MOBILE" | "HOME" | "WORK" | "OTHER";
+        CustomerPhoneNumberDto: {
+            phone: string;
+            kind: components["schemas"]["CustomerPhoneKind"] | null;
+            note: string | null;
+        };
+        /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         /** @enum {string} */
         CustomerPaymentMode: "IMMEDIATE" | "ON_ACCOUNT";
@@ -22814,6 +22821,8 @@ export interface components {
             is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
@@ -24324,6 +24333,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description All phone numbers, the preferred one (`phone`) first. */
+            phone_numbers: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
@@ -24372,6 +24383,11 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+        };
+        CustomerPhoneNumberInputDto: {
+            phone: string;
+            kind?: components["schemas"]["CustomerPhoneKind"] | null;
+            note?: string | null;
         };
         UpdateCustomerDto: {
             type?: components["schemas"]["CustomerType"];
@@ -24431,6 +24447,8 @@ export interface components {
                 [key: string]: unknown;
             };
             contact_email_ok?: boolean;
+            /** @description The complete list of phone numbers, preferred number first. An empty list removes all. Wins over `phone` when both are sent. */
+            phone_numbers?: components["schemas"]["CustomerPhoneNumberInputDto"][];
             /** @description The values the editor saw for the fields it changes. A field changed by someone else meanwhile refuses the save (CUSTOMER_FIELD_CONFLICT). */
             expected_values?: {
                 [key: string]: unknown;
@@ -24564,10 +24582,24 @@ export interface components {
             /** @enum {string} */
             language?: "source" | "target";
         };
+        CustomerMergePhoneDto: {
+            phone: string;
+            kind: components["schemas"]["CustomerPhoneKind"] | null;
+            note: string | null;
+            /**
+             * @description The record it comes from.
+             * @enum {string}
+             */
+            side: "source" | "target";
+        };
         CustomerMergePreviewDto: {
             source: components["schemas"]["CustomerMergePartyDto"];
             target: components["schemas"]["CustomerMergePartyDto"];
             defaultFieldSources: components["schemas"]["CustomerMergeFieldSourcesDto"];
+            /** @description All different numbers after the merge with the default sources, preferred first. Also more than `phoneLimit`. */
+            phones: components["schemas"]["CustomerMergePhoneDto"][];
+            /** @description Numbers a customer may have without a merge. */
+            phoneLimit: number;
             /** @description Error code that would refuse this merge, if any. */
             blockedBy: string | null;
         };
@@ -28589,6 +28621,8 @@ export interface components {
             is_walk_in?: boolean;
             contact_email_ok?: boolean;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
             labor_price_group_id?: string | null;
@@ -29018,6 +29052,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
             requires_order_number?: boolean;
@@ -29032,6 +29068,8 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description AUT-2624: true when the email address is confirmed for order communication (the ready email needs it). */
             contact_email_ok?: boolean;
             requires_order_number?: boolean;
@@ -31247,6 +31285,8 @@ export interface components {
             draft_preview_total_gross: string | null;
             draft_line_count: number | null;
             customer_phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             phone_consent_allowed: boolean;
             phone_contact: components["schemas"]["PhoneContactState"];
             requested_by_customer: boolean;
@@ -31472,6 +31512,8 @@ export interface components {
         };
         WorkshopCustomerContactDto: {
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             /** @description The confirmed address, only when an email may be sent right now. */
             email: string | null;
             /**
@@ -31604,6 +31646,8 @@ export interface components {
             newStartAt?: string;
             timeZone?: string;
             phone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             email?: string | null;
             /**
              * @description Why no email can be sent; null when it can.
@@ -33546,6 +33590,8 @@ export interface components {
             company_name: string | null;
             email: string | null;
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
         };
         GewaehrleistungDueWorkOrderDto: {
             id: string;
@@ -36999,6 +37045,8 @@ export interface components {
             id: string;
             name: string;
             phone: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            further_phones?: components["schemas"]["CustomerPhoneNumberDto"][];
             email: string | null;
             /** @description May this customer be called about this notice? Safety recalls always, campaigns only with phone consent. */
             phone_consent_allowed: boolean;
@@ -40998,6 +41046,8 @@ export interface components {
             otherHolder?: boolean;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
+            /** @description The other phone numbers, without the preferred one. Missing = not loaded on this answer. */
+            customerFurtherPhones?: components["schemas"]["CustomerPhoneNumberDto"][];
             customerEmail?: string | null;
         };
         TyreSetListEnvelopeDto: {

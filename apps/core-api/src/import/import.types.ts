@@ -206,6 +206,10 @@ export type NormalizedCustomerRow = CustomerTermsFields & {
   last_name: string;
   email: string | null;
   phone: string | null;
+  phone_mobile?: string;
+  phone_home?: string;
+  phone_work?: string;
+  phone_other?: string;
   vat_id: string | null;
   address_street: string | null;
   address_zip: string | null;

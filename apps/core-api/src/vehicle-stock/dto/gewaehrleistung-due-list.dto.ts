@@ -1,6 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CustomerContactHintDto } from '../../customer-consent/dto/customer-contact-hint.dto.js';
 import { Type } from 'class-transformer';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import {
   FOLLOW_UP_STAND_FILTERS,
@@ -158,6 +162,9 @@ export class GewaehrleistungDueCustomerDto {
 
   @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 }
 
 export class GewaehrleistungDueWorkOrderDto {

@@ -370,7 +370,7 @@ test.describe('Customer Notes (AUT-1040)', () => {
     await expect(legalHint).toHaveCount(0);
     await expect(notesList).toBeInViewport();
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.addAction })).toBeInViewport();
-    await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.editAction }).first()).toBeInViewport();
+    await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.editAction, exact: true }).first()).toBeInViewport();
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.deleteAction }).first()).toBeInViewport();
     await testInfo.attach('customer-notes-mobile-de-375', {
       body: await page.screenshot(),
@@ -1189,6 +1189,45 @@ test.describe('Customer contact links (AUT-1766)', () => {
       expect(errors).toEqual([]);
     });
   }
+});
+
+// AUT-4905: a second number with kind and note, added in the dialog on a phone.
+test('WHEN a work number is added at 375px THEN the dialog fits the screen and the customer shows both numbers', async ({ page }, testInfo) => {
+  const copy = deCommon.customerPhones;
+  const mobile = { phone: '+43 660 1234567', kind: null, note: null };
+  const work = { phone: '0316 555123', kind: 'WORK', note: 'ab 17 Uhr' };
+  let numbers: object[] = [mobile];
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) => route.fulfill({ json: [] }));
+  await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+    route.fulfill({ json: { data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } } }),
+  );
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) => {
+    if (route.request().method() === 'PATCH') {
+      numbers = (route.request().postDataJSON() as { phone_numbers: object[] }).phone_numbers;
+    }
+    return route.fulfill({
+      json: { ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, phone: mobile.phone }), phone_numbers: numbers },
+    });
+  });
+  await page.goto(`/customers/${CUSTOMER_ID}`);
+
+  await page.getByRole('button', { name: DE_CUSTOMERS.phones.action }).click();
+  const dialog = page.getByRole('dialog', { name: DE_CUSTOMERS.phones.title });
+  await dialog.getByRole('button', { name: copy.add }).click();
+  const row = dialog.getByRole('group', { name: copy.numberN.replace('{{n}}', '2') });
+  await row.getByLabel(copy.number, { exact: true }).fill(work.phone);
+  await row.getByLabel(copy.kindLabel, { exact: true }).selectOption('WORK');
+  await row.getByLabel(copy.note, { exact: true }).fill(work.note);
+  await expect.poll(heightOf(row.getByRole('button', { name: copy.remove }))).toBeGreaterThanOrEqual(44);
+  await expect.poll(() => dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await expectNoPageScroll(page);
+  await testInfo.attach('customer-phones-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+
+  await dialog.getByRole('button', { name: deCommon.actions.save }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('customer-further-phones')).toContainText(work.phone);
+  expect(numbers).toEqual([mobile, work]);
 });
 
 test.describe('Customer detail header action hierarchy (AUT-2482)', () => {

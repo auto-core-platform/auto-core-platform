@@ -1,4 +1,7 @@
-import { buildCustomerSearchWhere } from './customer-search-where.js';
+import {
+  buildCustomerSearchWhere,
+  customerPhoneDigitsWhere,
+} from './customer-search-where.js';
 
 const vehicleClause = (tenantId: string, or: unknown[]) => ({
   vehicles: { some: { tenant_id: tenantId, OR: expect.arrayContaining(or) } },
@@ -47,10 +50,28 @@ describe('buildCustomerSearchWhere', () => {
     'normalizes the phone input %s to the same digits key',
     (input) => {
       expect(branches(input)).toContainEqual({
-        phone_digits: { contains: '06641234567' },
+        OR: [
+          { phone_digits: { contains: '06641234567' } },
+          { further_phone_digits: { contains: '06641234567' } },
+        ],
       });
     },
   );
+
+  it('keeps exact and prefix search at the start of a further number (AUT-4905)', () => {
+    expect(customerPhoneDigitsWhere('exact', '0316555')).toEqual({
+      OR: [
+        { phone_digits: { equals: '0316555' } },
+        { further_phone_digits: { contains: ' 0316555 ' } },
+      ],
+    });
+    expect(customerPhoneDigitsWhere('prefix', '0316')).toEqual({
+      OR: [
+        { phone_digits: { startsWith: '0316' } },
+        { further_phone_digits: { contains: ' 0316' } },
+      ],
+    });
+  });
 
   it('matches plates normalized like plate_normalized, tenant-scoped', () => {
     for (const input of ['W-12345AB', 'W12345AB', 'w 12345 ab']) {

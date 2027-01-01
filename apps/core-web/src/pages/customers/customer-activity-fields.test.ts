@@ -13,6 +13,11 @@ describe('customer activity audit fields (AUT-2676)', () => {
     expect(auditChangedFieldNames(summary)).toEqual(['phone'])
   })
 
+  it('names a change of the further numbers, not their search key (AUT-4905)', () => {
+    const summary = { action: 'UPDATE', changed_fields: ['further_phones', 'further_phone_digits', 'phone_kind'] }
+    expect(auditChangedFieldNames(summary)).toEqual(['further_phones', 'phone_kind'])
+  })
+
   it('hides an update card with only technical changes', () => {
     expect(hasVisibleChange({ type: 'audit', summary: { action: 'UPDATE', changed_fields: ['updatedAt', 'search_key'] } })).toBe(false)
   })

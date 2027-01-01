@@ -12,6 +12,10 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'last_name', label_de: 'Nachname', required: false },
     { key: 'email', label_de: 'E-Mail', required: false },
     { key: 'phone', label_de: 'Telefon', required: false },
+    { key: 'phone_mobile', label_de: 'Telefon mobil', required: false },
+    { key: 'phone_home', label_de: 'Telefon privat', required: false },
+    { key: 'phone_work', label_de: 'Telefon Arbeit', required: false },
+    { key: 'phone_other', label_de: 'Telefon sonstige', required: false },
     { key: 'vat_id', label_de: 'UID', required: false },
     { key: 'address_street', label_de: 'Straße', required: false },
     { key: 'address_zip', label_de: 'PLZ', required: false },
@@ -37,9 +41,9 @@ export const CUSTOMER_TEMPLATE: ImportTemplateDefinition = {
     { key: 'credit_limit', label_de: 'Kreditlimit', required: false },
   ],
   csv_header:
-    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit',
+    'Kunden-Nr;Typ;Firmenname;Vorname;Nachname;E-Mail;Telefon;Telefon mobil;Telefon privat;Telefon Arbeit;Telefon sonstige;UID;Straße;PLZ;Ort;Land;Anrede;Titel;Titel nachgestellt;Briefanrede;Sperrstufe;Sperrgrund;Zahlungsziel Tage;Zahlungsbedingung;Zahlung;Kreditlimit',
   example_row:
-    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;',
+    'K-1001;Privat;;Anna;Muster;anna.muster@example.com;01 2345678;;;;;;Musterstraße 1;1010;Wien;Österreich;;;;;;;;;;',
 };
 
 export const VEHICLE_TEMPLATE: ImportTemplateDefinition = {

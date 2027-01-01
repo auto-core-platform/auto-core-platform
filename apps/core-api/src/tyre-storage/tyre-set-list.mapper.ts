@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
 import { hasOtherHolder } from './tyre-set-owner.js';
 import { customerNameWithContact } from '../common/format/customer-name.js';
+import { furtherPhonesField } from '../customer/customer-phones.js';
 import {
   billedStorageFeePeriod,
   type StorageFeeState,
@@ -16,6 +17,7 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
         last_name: true;
         company_name: true;
         phone: true;
+        further_phones: true;
         email: true;
       };
     };
@@ -59,6 +61,8 @@ export function toTyreSetListRowDto(
       ? {
           customerName: customerNameWithContact(row.customer),
           customerPhone: row.customer.phone,
+          customerFurtherPhones: furtherPhonesField(row.customer)
+            .further_phones,
           customerEmail: row.customer.email,
         }
       : {}),

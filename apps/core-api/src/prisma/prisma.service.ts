@@ -149,6 +149,11 @@ export class PrismaService
           field_history: true,
           // AUT-4526: only read where the platform flag was checked.
           counter_collective_billing: true,
+          // AUT-4905: many answers spread whole customer rows; readers of the numbers reveal them.
+          phone_kind: true,
+          phone_note: true,
+          further_phones: true,
+          further_phone_digits: true,
         },
       },
     });

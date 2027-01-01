@@ -19,7 +19,11 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { auditEntityTypeSpellings } from '../audit/audit-entity-type.util.js';
 import { assertTenantAdmin } from '../site/site.authorization.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import {
+  REVEAL_CUSTOMER_PHONES,
+  customerPhones,
+  toPhoneColumns,
+} from '../customer/customer-phones.js';
 import {
   MARKETING_FLAGS,
   withMarketingFlagSet,
@@ -30,6 +34,7 @@ import {
   anonymizeImportRows,
   anonymizeSalesDeliveries,
   anonymizeVehicleOrderTexts,
+  clearOrderCallbackPhones,
 } from './customer-erasure-residue.js';
 import {
   assertNoCustomerErasureBlockers,
@@ -70,6 +75,9 @@ const ERASED_CUSTOMER_FIELDS = [
   'last_name',
   'email',
   'phone',
+  'phone_kind',
+  'phone_note',
+  'further_phones',
   'vat_id',
   'address_street',
   'address_zip',
@@ -162,6 +170,7 @@ export class CustomFieldsGdprService {
       await Promise.all([
         this.prisma.customer.findFirst({
           where: { id: customerId, tenant_id: tenantId },
+          omit: REVEAL_CUSTOMER_PHONES,
         }),
         this.prisma.vehicle.findMany({
           where: { tenant_id: tenantId, customer_id: customerId },
@@ -219,6 +228,7 @@ export class CustomFieldsGdprService {
 
     return {
       customer,
+      phoneNumbers: customerPhones(customer),
       customerDefs,
       vehicles: vehicles.map((v) => ({
         id: v.id,
@@ -412,6 +422,7 @@ export class CustomFieldsGdprService {
         last_name: customer.last_name,
         email: customer.email,
         phone: customer.phone,
+        phone_numbers: portable.phoneNumbers,
         vat_id: customer.vat_id,
         address_street: customer.address_street,
         address_zip: customer.address_zip,
@@ -483,6 +494,7 @@ export class CustomFieldsGdprService {
         last_name: customer.last_name,
         email: customer.email,
         phone: customer.phone,
+        phone_numbers: portable.phoneNumbers,
         vat_id: customer.vat_id,
         address_street: customer.address_street,
         address_zip: customer.address_zip,
@@ -576,12 +588,12 @@ export class CustomFieldsGdprService {
 
         await tx.customer.updateMany({
           where: { id: customerId, tenant_id: tenantId },
-          data: withPhoneDigits({
+          data: {
             company_name: null,
             first_name: ERASED_FIRST_NAME,
             last_name: ERASED_LAST_NAME,
             email: null,
-            phone: null,
+            ...toPhoneColumns([]),
             vat_id: null,
             address_street: null,
             address_zip: null,
@@ -600,7 +612,7 @@ export class CustomFieldsGdprService {
             erasure_response_completed_at: null,
             custom_fields: {},
             field_history: Prisma.DbNull,
-          }),
+          },
         });
 
         // Re-check under the row lock: an invoice, order, stored tyre set (AUT-4169) or loaner hand-over that was
@@ -647,6 +659,7 @@ export class CustomFieldsGdprService {
         );
         await anonymizeImportRows(tx, tenantId, customerId);
         await anonymizeVehicleOrderTexts(tx, tenantId, customerId);
+        await clearOrderCallbackPhones(tx, tenantId, customerId);
         await anonymizeSalesDeliveries(tx, tenantId, customerId);
         // Records merged into this one (AUT-2821): their import rows and older log entries are erased with it.
         const merged = await tx.customerMerge.findMany({

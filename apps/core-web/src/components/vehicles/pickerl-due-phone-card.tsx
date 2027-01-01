@@ -22,6 +22,7 @@ function PickerlCardPhone({ row, emDash }: { row: PickerlDueRow; emDash: string 
       {row.customerHint?.do_not_contact || row.phoneContact === 'GRANTED' ? (
         <PickerlPhoneCell
           phone={row.phone}
+          furtherPhones={row.furtherPhones}
           phoneContact={row.phoneContact}
           doNotContact={row.customerHint?.do_not_contact}
           emDash={emDash}

@@ -14,6 +14,7 @@ import {
 } from '@/api/workshop-customer-contact'
 import { Button } from '@/components/ui/button'
 import { contactHref, hasPhoneDigits } from '@/components/contact/contact-href'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
@@ -59,16 +60,19 @@ function ContactSteps({ orderId, contact, onDone }: { orderId: string; contact: 
   const phone = contact.phone
   return (
     <div className="space-y-3">
-      {phone && hasPhoneDigits(phone) ? (
-        <Button asChild variant="outline" className="min-h-11 w-full">
-          <a href={contactHref('phone', phone)}>
-            <Phone className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t('customerContact.call', { phone })}
-          </a>
-        </Button>
-      ) : (
-        <p className="text-sm text-muted-foreground break-words">{phone ?? t('customerContact.noPhone')}</p>
-      )}
+      <div className="flex items-center gap-1">
+        {phone && hasPhoneDigits(phone) ? (
+          <Button asChild variant="outline" className="min-h-11 min-w-0 flex-1">
+            <a href={contactHref('phone', phone)}>
+              <Phone className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t('customerContact.call', { phone })}
+            </a>
+          </Button>
+        ) : (
+          <p className="min-w-0 text-sm text-muted-foreground break-words">{phone ?? t('customerContact.noPhone')}</p>
+        )}
+        <CustomerOtherPhones phones={contact.further_phones} shown={[phone]} callable />
+      </div>
       {contact.emailKind ? (
         <div className="space-y-1">
           <RegistryActionByIdButton

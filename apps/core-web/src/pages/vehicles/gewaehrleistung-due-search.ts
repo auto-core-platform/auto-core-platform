@@ -1,4 +1,7 @@
+import { phoneDigits } from '@/lib/phone-digits'
 import { matchesSearchFields } from '@/lib/search-normalize'
+
+export { phoneDigits }
 
 export type DueSearchFields = {
   plate: string
@@ -8,26 +11,19 @@ export type DueSearchFields = {
   saleNumber: string
   customer: string
   phone: string
+  furtherPhones?: string[]
   dateLabels: string[]
-}
-
-/** Digits only; a leading `+43`/`0043` becomes the national `0`, like the API's `phone_digits`. */
-export function phoneDigits(value: string): string {
-  const digits = value.replace(/\D/g, '')
-  const international = /^\s*(\+|00)/.test(value)
-  if (international && digits.startsWith('0043')) return `0${digits.slice(4)}`
-  if (international && digits.startsWith('43') && digits.length > 2) return `0${digits.slice(2)}`
-  return digits
 }
 
 /**
  * A due-list row matches by the shared list search (whole query as plate/VIN/number or every word in any field),
- * or when the query is a phone number written with another prefix or spacing.
+ * or when the query is one of the customer's phone numbers written with another prefix or spacing.
  */
 export function matchesDueSearch(fields: DueSearchFields, search: string): boolean {
   const term = search.trim()
   if (!term) return true
-  const phone = phoneDigits(fields.phone)
+  const phones = [fields.phone, ...(fields.furtherPhones ?? [])]
+  const phoneKeys = phones.map(phoneDigits)
   const searchable = [
     fields.plate,
     fields.make,
@@ -36,11 +32,11 @@ export function matchesDueSearch(fields: DueSearchFields, search: string): boole
     fields.vin,
     fields.saleNumber,
     fields.customer,
-    fields.phone,
-    phone,
+    ...phones,
+    ...phoneKeys,
     ...fields.dateLabels,
   ]
   if (matchesSearchFields(searchable, term)) return true
   const digits = phoneDigits(term)
-  return digits.length >= 3 && /^[\d\s+()/.-]+$/.test(term) && phone.includes(digits)
+  return digits.length >= 3 && /^[\d\s+()/.-]+$/.test(term) && phoneKeys.some((phone) => phone.includes(digits))
 }

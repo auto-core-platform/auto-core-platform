@@ -7,7 +7,6 @@ import {
   foldMatchName,
   isSameCustomerName,
   normalizeMatchEmail,
-  normalizeMatchPhone,
   normalizeMatchVatId,
   normalizeMatchZip,
   type CustomerMatchCandidate,
@@ -18,6 +17,7 @@ import {
   buildPhoneCandidateWhere,
   buildVatIdCandidateWhere,
 } from './customer-duplicate-check.where.js';
+import { findStoredPhone } from './customer-phones.js';
 
 const CANDIDATE_LIMIT = 50;
 
@@ -28,6 +28,7 @@ type CustomerMatchRow = {
   company_name: string | null;
   email: string | null;
   phone: string | null;
+  further_phones: unknown;
   vat_id: string | null;
   address_zip: string | null;
 };
@@ -39,6 +40,7 @@ const MATCH_ROW_SELECT = {
   company_name: true,
   email: true,
   phone: true,
+  further_phones: true,
   vat_id: true,
   address_zip: true,
 } as const;
@@ -149,11 +151,7 @@ async function findByPhone(
     take: CANDIDATE_LIMIT,
     select: MATCH_ROW_SELECT,
   });
-  const national = normalizeMatchPhone(probe.phone);
-  return rows.filter((row) => {
-    const rowNational = normalizeMatchPhone(row.phone);
-    return rowNational !== null && rowNational === national;
-  });
+  return rows.filter((row) => matchesPhone(row, probe));
 }
 
 async function findByVatId(
@@ -302,11 +300,7 @@ function matchesPhone(
   row: CustomerMatchRow,
   probe: CustomerMatchProbe,
 ): boolean {
-  const probePhone = normalizeMatchPhone(probe.phone);
-  if (!probePhone) {
-    return false;
-  }
-  return normalizeMatchPhone(row.phone) === probePhone;
+  return findStoredPhone(row, probe.phone) !== null;
 }
 
 function matchesVatId(

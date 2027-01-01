@@ -21,6 +21,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 import { IsCalendarDate } from '../../common/validation/calendar-date.js';
 
@@ -371,6 +375,9 @@ export class OpenVehicleNoticeCustomerDto {
 
   @ApiProperty({ type: String, nullable: true })
   phone!: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   @ApiProperty({ type: String, nullable: true })
   email!: string | null;

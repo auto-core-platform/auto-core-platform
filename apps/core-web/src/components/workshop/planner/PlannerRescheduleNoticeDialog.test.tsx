@@ -123,6 +123,14 @@ describe('PlannerRescheduleNoticeDialog (AUT-2078)', () => {
     expect(screen.getByTestId('planner-reschedule-notice-EMAIL')).toBeEnabled()
   })
 
+  it('AUT-4905: offers the other numbers of the customer as call links', () => {
+    status.current = { ...pending, further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }] }
+    renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: /Weitere Nummern|Other numbers/ }))
+
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
+  })
+
   it('AUT-4147: says when phone and email are missing', () => {
     status.current = { ...pending, phone: null, email: null, emailBlock: 'NO_ADDRESS' }
     renderDialog()

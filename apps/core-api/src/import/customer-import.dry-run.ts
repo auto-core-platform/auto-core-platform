@@ -18,6 +18,7 @@ import {
   warnOnUnknownBillTo,
 } from './customer-import.logic.js';
 import { pickCustomerAuditSnapshot } from './import-audit.util.js';
+import { REVEAL_CUSTOMER_PHONES } from '../customer/customer-phones.js';
 import { normalizeMatchEmail } from '../customer/customer-match.util.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
@@ -84,7 +85,10 @@ async function loadCustomerMatchContext(
   );
 
   const [customers, erasedCustomerIds, priceGroups] = await Promise.all([
-    prisma.customer.findMany({ where: { tenant_id: tenantId } }),
+    prisma.customer.findMany({
+      where: { tenant_id: tenantId },
+      omit: REVEAL_CUSTOMER_PHONES,
+    }),
     findErasedCustomerIds(prisma, tenantId),
     includePriceGroups
       ? prisma.laborPriceGroup.findMany({
@@ -107,7 +111,12 @@ async function loadCustomerMatchContext(
   const duplicateNameKeys = new Set<string>();
 
   for (const customer of customers) {
-    const snapshot = pickCustomerAuditSnapshot(customer);
+    const snapshot: Record<string, unknown> = {
+      ...pickCustomerAuditSnapshot(customer),
+      phone_kind: customer.phone_kind,
+      phone_note: customer.phone_note,
+      further_phones: customer.further_phones,
+    };
     if (includeCustomFields) {
       snapshot.custom_fields = customer.custom_fields;
     }

@@ -1464,6 +1464,20 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_PHONE_DUPLICATE": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
+    "CUSTOMER_PHONE_LIMIT": {
+      "public": true,
+      "params": [],
+      "structuredParams": [
+        "field_issues"
+      ]
+    },
     "CUSTOMER_PRICE_GROUP_INACTIVE": {
       "public": false,
       "params": []
@@ -2583,6 +2597,10 @@
       "params": []
     },
     "IMPORT_CUSTOMER_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_PHONES_FULL": {
       "public": true,
       "params": []
     },

@@ -60,6 +60,9 @@ describe('VehiclePickerlQueryBuilder', () => {
       expect(JSON.stringify(where)).toContain(
         '"phone_digits":{"contains":"0123456"}',
       );
+      expect(JSON.stringify(where)).toContain(
+        '"further_phone_digits":{"contains":"0123456"}',
+      );
     });
   });
 

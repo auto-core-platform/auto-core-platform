@@ -17,6 +17,7 @@ const EXPECTED_TRGM_INDEXES = [
   'customers_company_name_trgm_idx',
   'customers_email_trgm_idx',
   'customers_phone_trgm_idx',
+  'customers_further_phone_digits_trgm_idx',
   'vehicles_plate_trgm_idx',
   'vehicles_vin_trgm_idx',
   'workshop_orders_order_number_trgm_idx',
@@ -59,18 +60,50 @@ type TrgmExplainProbe = {
 };
 
 const SEARCHED_TEXT_COLUMN_PROBES: readonly TrgmExplainProbe[] = [
-  { table: 'customers', column: 'first_name', index: 'customers_first_name_trgm_idx' },
-  { table: 'customers', column: 'last_name', index: 'customers_last_name_trgm_idx' },
-  { table: 'customers', column: 'company_name', index: 'customers_company_name_trgm_idx' },
+  {
+    table: 'customers',
+    column: 'first_name',
+    index: 'customers_first_name_trgm_idx',
+  },
+  {
+    table: 'customers',
+    column: 'last_name',
+    index: 'customers_last_name_trgm_idx',
+  },
+  {
+    table: 'customers',
+    column: 'company_name',
+    index: 'customers_company_name_trgm_idx',
+  },
   { table: 'customers', column: 'email', index: 'customers_email_trgm_idx' },
   { table: 'customers', column: 'phone', index: 'customers_phone_trgm_idx' },
   { table: 'vehicles', column: 'plate', index: 'vehicles_plate_trgm_idx' },
   { table: 'vehicles', column: 'vin', index: 'vehicles_vin_trgm_idx' },
-  { table: 'workshop_orders', column: 'order_number', index: 'workshop_orders_order_number_trgm_idx' },
-  { table: 'invoices', column: 'invoice_number', index: 'invoices_invoice_number_trgm_idx' },
-  { table: 'catalog_items', column: 'name', index: 'catalog_items_name_trgm_idx' },
-  { table: 'catalog_items', column: 'sku', index: 'catalog_items_sku_trgm_idx' },
-  { table: 'catalog_items', column: 'sku_search', index: 'catalog_items_sku_search_trgm_idx' },
+  {
+    table: 'workshop_orders',
+    column: 'order_number',
+    index: 'workshop_orders_order_number_trgm_idx',
+  },
+  {
+    table: 'invoices',
+    column: 'invoice_number',
+    index: 'invoices_invoice_number_trgm_idx',
+  },
+  {
+    table: 'catalog_items',
+    column: 'name',
+    index: 'catalog_items_name_trgm_idx',
+  },
+  {
+    table: 'catalog_items',
+    column: 'sku',
+    index: 'catalog_items_sku_trgm_idx',
+  },
+  {
+    table: 'catalog_items',
+    column: 'sku_search',
+    index: 'catalog_items_sku_search_trgm_idx',
+  },
   { table: 'tyre_sets', column: 'label', index: 'tyre_sets_label_trgm_idx' },
 ];
 

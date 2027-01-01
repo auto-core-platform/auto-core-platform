@@ -303,7 +303,7 @@ export class VehiclePersistenceService {
     const vehicle = await this.prisma.vehicle.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
-        customer: true,
+        customer: { omit: { further_phones: false } },
         location: true,
         reserved_for_customer: true,
         sales_orders: {
@@ -571,7 +571,7 @@ export class VehiclePersistenceService {
     return this.prisma.vehicle.findMany({
       where: { tenant_id: tenantId, id: { in: ids } },
       include: {
-        customer: true,
+        customer: { omit: { further_phones: false } },
         inspection_records: {
           // Same-day tie-break as the persisted due state: the attach step sorts ascending by day and keeps
           // the tie order, so the later expiry must come last here to be the record SQL ranked by.

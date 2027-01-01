@@ -7,6 +7,10 @@ import {
   CustomerPaymentMode,
 } from '@prisma/client';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from './customer-phone-number.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 import {
   ApiCreditLimit,
@@ -55,6 +59,9 @@ export class CustomerResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   @ApiProperty({ type: String, required: false, nullable: true })
   vat_id?: string | null;

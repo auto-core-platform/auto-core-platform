@@ -33,6 +33,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { checkPayerBlock } from '../workshop/workshop-payer-block.helpers.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { lockedPreferredPhoneColumns } from '../customer/customer-phones.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -53,6 +54,7 @@ import {
   deviatingRequester,
   newRequesterPhone,
   requesterMatchesCustomer,
+  unknownRequesterPhone,
   type RequesterCustomer,
 } from './online-booking-requester.js';
 import { createAppointmentTypeTask } from './online-booking-accept-task.helpers.js';
@@ -786,15 +788,13 @@ export class OnlineBookingDecisionService {
           targetEntityId: customer.id,
         });
       }
-      // AUT-3778: a number the customer record lacks becomes the order's callback number.
-      const newPhone = newRequesterPhone(
+      createDto.callbackPhone = await this.applyRequesterPhone(
+        tx,
+        tenantId,
         requesterWithCorrectedPhone(request, dto),
         customer,
+        dto.savePhoneToCustomer,
       );
-      createDto.callbackPhone = newPhone ?? undefined;
-      if (dto.savePhoneToCustomer && newPhone && customer) {
-        await this.saveCustomerPhone(tx, tenantId, customer, newPhone);
-      }
       const payer = await resolveOrderPayer(
         tx,
         tenantId,
@@ -893,6 +893,7 @@ export class OnlineBookingDecisionService {
             last_name: true,
             company_name: true,
             phone: true,
+            further_phones: true,
             email: true,
           },
         },
@@ -1117,6 +1118,32 @@ export class OnlineBookingDecisionService {
     return row;
   }
 
+  /**
+   * AUT-3778: a number other than the preferred one becomes the order's callback number. On the advisor's click it is
+   * saved too, but only when the customer does not have it yet (AUT-4905).
+   */
+  private async applyRequesterPhone(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    requester: Parameters<typeof newRequesterPhone>[0],
+    customer: { id: string; phone: string | null } | null,
+    save: boolean | undefined,
+  ): Promise<string | undefined> {
+    const callbackPhone = newRequesterPhone(requester, customer);
+    if (!callbackPhone) return undefined;
+    if (save && customer) {
+      const stored = await tx.customer.findFirst({
+        where: { id: customer.id, tenant_id: tenantId },
+        select: { phone: true, further_phones: true },
+      });
+      const unknownPhone = unknownRequesterPhone(requester, stored);
+      if (unknownPhone) {
+        await this.saveCustomerPhone(tx, tenantId, customer, unknownPhone);
+      }
+    }
+    return callbackPhone;
+  }
+
   /** AUT-3778: the advisor's explicit click; editing a customer needs its own permission on top of accept. */
   private async saveCustomerPhone(
     tx: Prisma.TransactionClient,
@@ -1137,7 +1164,7 @@ export class OnlineBookingDecisionService {
     }
     await tx.customer.updateMany({
       where: { id: customer.id, tenant_id: tenantId },
-      data: withPhoneDigits({ phone }),
+      data: await lockedPreferredPhoneColumns(tx, tenantId, customer.id, phone),
     });
     await this.audit.recordTenantMutation(
       {

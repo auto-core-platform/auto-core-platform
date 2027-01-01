@@ -4,8 +4,10 @@ import { useCustomer } from '@/api/customers'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Label } from '../ui/label'
+import { CallbackPhonePicks } from './CallbackPhonePicks'
 import { PickupDateTimeField } from './PickupDateTimeField'
 import { DEFAULT_TIME_ZONE } from '@/lib/i18n/constants'
+import { customerPhoneNumbers, type CustomerPhoneNumber } from '@/lib/phone-digits'
 import {
   eurosToCents,
   buildCommitmentPayload,
@@ -26,7 +28,7 @@ type CommitmentError = 'pickupPast' | 'pickupInvalid' | 'appointmentInvalid' | '
 /** Pickup promise, callback number (prefilled from the customer) and approval limit of the intake dialog. */
 // `typedPhone` is the number of a customer who does not exist yet (AUT-3928).
 export function useIntakeCommitments(customerId: string, typedPhone = '') {
-  const customer = useCustomer<{ phone?: string | null }>(customerId)
+  const customer = useCustomer<{ phone?: string | null; phone_numbers?: CustomerPhoneNumber[] }>(customerId)
   const [pickup, setPickup] = useState('')
   const [appointment, setAppointment] = useState('')
   const [edited, setEdited] = useState<{ customerId: string; value: string } | null>(null)
@@ -42,6 +44,7 @@ export function useIntakeCommitments(customerId: string, typedPhone = '') {
   const [appointmentTimePending, setAppointmentTimePending] = useState(false)
   const phone = phoneInput ?? customer.data?.phone ?? typedPhone
   const phoneChanged = phoneInput !== null && phoneInput !== (customer.data?.phone ?? typedPhone)
+  const customerPhones = customer.data ? customerPhoneNumbers(customer.data) : []
   /** Something was typed or picked that closing the dialog would lose. */
   const changed = [phoneChanged, pickupTextInvalid, appointmentTextInvalid, pickupTimePending, appointmentTimePending, pickup, appointment, limit].some(Boolean)
 
@@ -79,14 +82,14 @@ export function useIntakeCommitments(customerId: string, typedPhone = '') {
     setAppointmentTimePending(false)
   }
 
-  return { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, build, reset, changed, setPickupTextInvalid, setAppointmentTextInvalid, setPickupTimePending, setAppointmentTimePending }
+  return { appointment, setAppointment, pickup, setPickup, customerPhones, phone, setPhoneInput, limit, setLimit, error, build, reset, changed, setPickupTextInvalid, setAppointmentTextInvalid, setPickupTimePending, setAppointmentTimePending }
 }
 
 export type IntakeCommitments = ReturnType<typeof useIntakeCommitments>
 
 export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCommitments }) {
   const { t } = useTranslation('workshop')
-  const { appointment, setAppointment, pickup, setPickup, phone, setPhoneInput, limit, setLimit, error, setPickupTextInvalid, setAppointmentTextInvalid, setPickupTimePending, setAppointmentTimePending } = commitments
+  const { appointment, setAppointment, pickup, setPickup, customerPhones, phone, setPhoneInput, limit, setLimit, error, setPickupTextInvalid, setAppointmentTextInvalid, setPickupTimePending, setAppointmentTimePending } = commitments
   const pickupError = error === 'pickupPast' || error === 'pickupInvalid'
   const quick = pickupQuickValues(new Date(), DEFAULT_TIME_ZONE)
 
@@ -145,6 +148,7 @@ export function IntakeCommitmentFields({ commitments }: { commitments: IntakeCom
           value={phone}
           onChange={(event) => setPhoneInput(event.target.value)}
         />
+        <CallbackPhonePicks phones={customerPhones} onPick={setPhoneInput} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="approvalLimit">{t('startService.approvalLimit')}</Label>

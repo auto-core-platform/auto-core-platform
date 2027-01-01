@@ -58,7 +58,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 ## CSV and scalar rules (normative)
 
 1. UTF-8, strictly decoded; writers emit no BOM, readers may accept one leading UTF-8 BOM. Comma delimiter, RFC 4180 quoting, exactly one header record, CRLF record separators; readers also accept LF. A final record separator is optional. Quote comma, quote and embedded newline cells; escape a quote as `""`. Record count is logical data records, excluding the header, not physical lines. Blank records and mismatched cell counts are errors.
-2. Header names are the English `snake_case` names below, in table order. **All listed headers are required**, including optional-value columns (the exceptions: `due_date` and `corrected_doc_no` in [`legacy_documents.csv`](migration-csv-history.md) may be left out). Unknown, duplicate, missing or reordered headers are blocking errors. No localized aliases or delimiter/encoding guessing in the canonical validator.
+2. Header names are the English `snake_case` names below, in table order. **All listed headers are required**, including optional-value columns (the exceptions: `phone_mobile`, `phone_home`, `phone_work` and `phone_other` in `customers.csv`, and `due_date` and `corrected_doc_no` in [`legacy_documents.csv`](migration-csv-history.md) may be left out). Unknown, duplicate, missing or reordered headers are blocking errors. No localized aliases or delimiter/encoding guessing in the canonical validator.
 3. R = required nonempty value; O = optional value. Empty unquoted and quoted-empty cells both mean absent/null. Literal `null`, `NULL` and `\\N` are text, not null markers. Blank defaulted values use the stated default on creation only. On update, blank optional cells mean **leave unchanged**, not erase; canonical v1 has no field-clear operation. Replacing relationship/child collections is never inferred from omission.
 4. Text is Unicode; reject NUL and other C0 controls except embedded CR/LF in explicitly multiline fields. No leading/trailing whitespace in IDs, codes, enums, dates or numbers. Preserve description/name text and raw CSV bytes. Do not apply spreadsheet-formula escaping to canonical evidence; treat uploads as data, never evaluate cells, and neutralize formulas only in separate human-facing spreadsheet exports.
 5. `id` = case-sensitive opaque text, 1–128 characters, including leading zeroes; no trimming, numeric conversion or case folding. Each data row has a stable `external_id`, unique within its logical file/entity and company namespace. Child rows have their own IDs. `code` = 1–128 characters; `text` = up to 255 unless a row states otherwise; `multiline` = up to 4,000. Empty optional IDs mean no reference.
@@ -97,7 +97,11 @@ Table order is the exact header order. Optional text/date/reference values defau
 | first_name | O text | Required for PRIVATE; blank COMPANY name components stored as empty strings where today's model requires them. |
 | last_name | O text | Required for PRIVATE. |
 | email | O text | Valid email; compare using existing customer-email normalization; duplicate normalized email in file/tenant is a blocking conflict, not a merge instruction. |
-| phone | O text | Preserve supplied phone formatting. |
+| phone | O text | Preferred number. Preserve supplied phone formatting. |
+| phone_mobile | O text | Further number, kind mobile (AUT-4905). This and the next three columns may be left out, each on its own; when present they stand here. A number equal to `phone` or to a stored one sets only the kind. |
+| phone_home | O text | Further number, kind private. May be left out. |
+| phone_work | O text | Further number, kind work. May be left out. |
+| phone_other | O text | Further number, kind other. May be left out. |
 | vat_id | O text | Validate with ACP country-specific VAT validation; invalid supplied ID is an error. |
 | address_street | O text | Address. |
 | address_zip | O text | Preserve leading zeroes. |

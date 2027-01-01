@@ -8,12 +8,17 @@ import {
   PHONE_CONTACT_STATES,
   type PhoneContactState,
 } from '../../customer-consent/phone-call-permission.js';
+import {
+  ApiFurtherPhones,
+  type CustomerPhoneNumberDto,
+} from '../../customer/dto/customer-phone-number.dto.js';
 import { FollowUpEntryResponseDto } from '../../follow-up/follow-up.dto.js';
 
 /** Row fields that come from the version itself; contact and follow-up are attached per page. */
 export type WorkshopEstimateListBaseRow = Omit<
   WorkshopEstimateListRowDto,
   | 'customer_phone'
+  | 'further_phones'
   | 'phone_consent_allowed'
   | 'phone_contact'
   | 'requested_by_customer'
@@ -100,6 +105,9 @@ export class WorkshopEstimateListRowDto {
   /** Phone of the customer of the order (AUT-1929); null without customer or number. */
   @ApiProperty({ type: String, nullable: true })
   customer_phone!: string | null;
+
+  @ApiFurtherPhones()
+  further_phones?: CustomerPhoneNumberDto[];
 
   /**
    * False when a call for the follow-up purpose is not allowed (customer blocked, or "unknown" for an estimate the customer

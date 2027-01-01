@@ -38,11 +38,15 @@ export const LOCKABLE_TENANT_TABLES = [
 
 export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];
 
+/** FOR NO KEY UPDATE does not wait for inserts that only reference the row (foreign key checks). */
+export type TenantRowLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
+
 async function lockTenantRows(
   tx: Prisma.TransactionClient,
   tableName: LockableTenantTable,
   tenantId: string,
   ids: readonly string[],
+  strength: TenantRowLockStrength = 'FOR UPDATE',
 ): Promise<void> {
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
@@ -56,7 +60,7 @@ async function lockTenantRows(
     WHERE tenant_id = ${tenantId}
       AND id IN (${Prisma.join(sortedIds)})
     ORDER BY id
-    FOR UPDATE
+    ${Prisma.raw(strength)}
   `;
 }
 
@@ -65,8 +69,9 @@ export async function lockSingleTenantTableRow(
   tableName: LockableTenantTable,
   tenantId: string,
   id: string,
+  strength?: TenantRowLockStrength,
 ): Promise<void> {
-  await lockTenantRows(tx, tableName, tenantId, [id]);
+  await lockTenantRows(tx, tableName, tenantId, [id], strength);
 }
 
 export async function lockWorkshopTasks(

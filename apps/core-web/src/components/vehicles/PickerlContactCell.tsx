@@ -1,8 +1,10 @@
 import { Mail, MessageSquare, Phone, Send, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '@/lib/format'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { PhoneContactBadge, type PhoneContact } from '@/components/customers/phone-contact-badge'
 import { useFollowUpLabels } from '@/components/follow-up/follow-up-labels'
+import type { CustomerPhoneNumber } from '@/lib/phone-digits'
 
 export type PickerlContactOutcome = 'REACHED' | 'NO_ANSWER' | 'APPOINTMENT_BOOKED' | 'DECLINED'
 export type PickerlContactChannel = 'PHONE' | 'EMAIL' | 'SMS' | 'IN_PERSON' | 'POST'
@@ -78,18 +80,25 @@ export function PickerlContactCell({
   )
 }
 
-export function PickerlPhoneCell({
-  phone,
-  phoneContact,
-  doNotContact = false,
-  emDash,
-}: {
+type PickerlPhoneProps = {
   phone: string
   phoneContact: PhoneContact
   /** The ban is named next to the customer, so no "obtain consent" hint here. */
   doNotContact?: boolean
   emDash: string
-}) {
+}
+
+/** The number to call; the customer's others stay plain text, a consent covers the preferred number only. */
+export function PickerlPhoneCell({ furtherPhones, ...props }: PickerlPhoneProps & { furtherPhones?: CustomerPhoneNumber[] }) {
+  return (
+    <div className="flex items-center gap-1">
+      <PreferredPhone {...props} />
+      <CustomerOtherPhones phones={furtherPhones} shown={[props.phone]} callable={false} />
+    </div>
+  )
+}
+
+function PreferredPhone({ phone, phoneContact, doNotContact = false, emDash }: PickerlPhoneProps) {
   if (doNotContact) {
     return <span className="text-muted-foreground">{phone || emDash}</span>
   }

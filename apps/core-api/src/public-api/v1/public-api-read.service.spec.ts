@@ -352,6 +352,31 @@ describe('PublicApiReadService', () => {
     });
   });
 
+  describe('customer search by phone (AUT-4905)', () => {
+    const searchedWhere = async (q: string) => {
+      const { service, prisma } = createHarness();
+      await service.listCustomers({ q });
+      return prisma.customer.findMany.mock.calls[0]?.[0].where;
+    };
+
+    it('also searches the further numbers of a customer', async () => {
+      const digits = { contains: '0316555123' };
+
+      expect((await searchedWhere('0316 555123')).OR).toContainEqual({
+        OR: [{ phone_digits: digits }, { further_phone_digits: digits }],
+      });
+    });
+
+    it('does not search the phone keys for a few digits', async () => {
+      const where = await searchedWhere('031');
+
+      expect(where.OR).toContainEqual({
+        phone: { contains: '031', mode: 'insensitive' },
+      });
+      expect(JSON.stringify(where)).not.toContain('phone_digits');
+    });
+  });
+
   describe('pagination', () => {
     it('clamps the page size to 100 and computes skip and take from the page', async () => {
       const { service, prisma } = createHarness();

@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import deCommon from '../../../../../locales/de/common.json'
 import deVehicles from '../../../../../locales/de/vehicles.json'
 import { VehicleHolderCard } from './VehicleHolderCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
@@ -29,6 +30,13 @@ describe('VehicleHolderCard main contact (AUT-1766)', () => {
     expect(screen.getByRole('link', { name: /\+43 660 1234567/ })).toHaveAttribute('href', 'tel:+436601234567')
     expect(screen.getByRole('link', { name: /a@steiner.test/ })).toHaveAttribute('href', 'mailto:a@steiner.test')
     expect(screen.queryByRole('button', { name: / ändern$/ })).not.toBeInTheDocument()
+  })
+
+  it('opens the further numbers of the holder (AUT-4905)', () => {
+    renderCard({ ...andrea, phone: '+43 660 1234567', further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }] })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('shows no contact links when the customer has no phone and no e-mail', () => {

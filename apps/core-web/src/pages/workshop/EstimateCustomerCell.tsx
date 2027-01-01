@@ -2,6 +2,7 @@ import { Phone } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { CustomerNameLink } from '@/components/customers/customer-contact-cells'
+import { CustomerOtherPhones } from '@/components/customers/CustomerOtherPhones'
 import { Badge } from '@/components/ui/badge'
 import type { EstimateListRow } from '@/features/actions/estimate-row-actions'
 import { useIsMobile } from '@/hooks/use-mobile'
@@ -51,6 +52,8 @@ export function EstimateCustomerCell({ row, showPhone }: { row: EstimateListRow;
           <Phone className="h-4 w-4" />
         </a>
       ) : null}
+      {/* A consent covers the preferred number only. */}
+      <CustomerOtherPhones phones={row.further_phones} shown={[phone]} callable={false} />
     </div>
   )
 }

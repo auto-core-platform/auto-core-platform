@@ -8,6 +8,7 @@ import { redactAuditSecrets } from '../audit/audit-redaction.util.js';
 import {
   applyAuditFieldPolicy,
   applyAuditFieldPolicyToDiff,
+  AUTOMATIC_AUDIT_TABLES,
 } from '../audit/audit-field-policy.js';
 import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
@@ -683,9 +684,21 @@ function createUpdateRecord(
     entityId,
     entityLabel: deriveAuditEntityLabel(model, afterRaw, beforeRaw),
     action: 'UPDATE',
-    before: applyAuditFieldPolicy(model, changeSet.before),
-    after: applyAuditFieldPolicy(model, changeSet.after),
-    diff: applyAuditFieldPolicyToDiff(model, changeSet.diff),
+    before: applyAuditFieldPolicy(
+      model,
+      changeSet.before,
+      AUTOMATIC_AUDIT_TABLES,
+    ),
+    after: applyAuditFieldPolicy(
+      model,
+      changeSet.after,
+      AUTOMATIC_AUDIT_TABLES,
+    ),
+    diff: applyAuditFieldPolicyToDiff(
+      model,
+      changeSet.diff,
+      AUTOMATIC_AUDIT_TABLES,
+    ),
     changedFields: changeSet.changedFields,
     redactedFields: changeSet.redactedFields,
   };
@@ -703,7 +716,11 @@ function createDeleteRecord(
     entityId,
     entityLabel: deriveAuditEntityLabel(model, beforeRaw),
     action: 'DELETE',
-    before: applyAuditFieldPolicy(model, redactedBefore.value),
+    before: applyAuditFieldPolicy(
+      model,
+      redactedBefore.value,
+      AUTOMATIC_AUDIT_TABLES,
+    ),
     after: null,
     diff: null,
     changedFields: [],
@@ -797,7 +814,11 @@ function createCreateRecord(
     entityLabel: deriveAuditEntityLabel(model, afterRaw),
     action: 'CREATE',
     before: null,
-    after: applyAuditFieldPolicy(model, redactedAfter.value),
+    after: applyAuditFieldPolicy(
+      model,
+      redactedAfter.value,
+      AUTOMATIC_AUDIT_TABLES,
+    ),
     diff: null,
     changedFields: [],
     redactedFields: redactedAfter.redactedPaths,

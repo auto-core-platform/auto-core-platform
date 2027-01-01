@@ -8,6 +8,7 @@ import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deCommon from '../../../../../locales/de/common.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import deEnums from '../../../../../locales/de/enums.json'
 import TyreSetDetailPage from './TyreSetDetailPage'
@@ -214,6 +215,15 @@ describe('TyreSetDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Reifengutachten' })).toBeVisible()
     expect(screen.getByRole('article', { name: 'Vorne links' })).toHaveTextContent('3,5 mm')
     expect(screen.queryByText('Noch keine Reifenmessung vorhanden.')).not.toBeInTheDocument()
+  })
+
+  it('WHEN the customer has a further number THEN it is one click away as a call link (AUT-4905)', async () => {
+    Object.assign(state.tyreSet, {
+      customerPhone: '+436641234567', customerFurtherPhones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+    })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: deCommon.customerPhones.others }))
+    expect(screen.getByRole('link', { name: /0316 555123/ })).toHaveAttribute('href', 'tel:0316555123')
   })
 
   it('WHEN the set has customer, vehicle, phone and an order event THEN each is a link (AUT-2101)', async () => {

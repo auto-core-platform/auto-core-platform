@@ -9,6 +9,7 @@ import {
   isPhoneCallAllowed,
   type PhoneContactState,
 } from '../customer-consent/phone-call-permission.js';
+import { furtherPhonesField } from '../customer/customer-phones.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { OpenVehicleNoticeCustomerDto } from './dto/vehicle-notice.dto.js';
 
@@ -89,6 +90,7 @@ export class VehicleNoticeContactService {
           first_name: true,
           last_name: true,
           phone: true,
+          further_phones: true,
           email: true,
         },
       }),
@@ -109,6 +111,7 @@ export class VehicleNoticeContactService {
           id: customer.id,
           name: formatCustomerName(customer) ?? '',
           phone: customer.phone?.trim() || null,
+          ...furtherPhonesField(customer),
           email: customer.email?.trim() || null,
           phone_consent_allowed: isNoticeCallAllowed(
             row.type,

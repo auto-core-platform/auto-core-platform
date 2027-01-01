@@ -4286,6 +4286,14 @@ enum CustomerSalutation {
   COMPANY
 }
 
+/// AUT-4905: kind of a customer's phone number.
+enum CustomerPhoneKind {
+  MOBILE
+  HOME
+  WORK
+  OTHER
+}
+
 /// AUT-4520: pays immediately or on account.
 enum CustomerPaymentMode {
   IMMEDIATE
@@ -4304,6 +4312,13 @@ model Customer {
   phone        String?
   /// AUT-698: normalizePhone(phone), kept in sync by every phone write path; backs phone search.
   phone_digits String?
+  /// AUT-4905: kind and note of the preferred number (`phone`).
+  phone_kind           CustomerPhoneKind?
+  phone_note           String?            @db.VarChar(100)
+  /// AUT-4905: the other numbers, [{ phone, kind, note }]. Written only through customer-phones.ts.
+  further_phones       Json               @default("[]")
+  /// Search key of further_phones: " 0664123 0316555 " (normalizePhone, space before and after each).
+  further_phone_digits String?
   vat_id       String? // UID-Nummer
 
   /// AUT-1250: folded first/last/company name (ß→ss, umlauts and accents removed), kept by DB trigger; backs name search.
@@ -4426,6 +4441,7 @@ model Customer {
   @@index([company_name(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_company_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_email_trgm_idx")
   @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_phone_trgm_idx")
+  @@index([further_phone_digits(ops: raw("gin_trgm_ops"))], type: Gin, map: "customers_further_phone_digits_trgm_idx")
   @@index([tenant_id, phone_digits])
   @@index([tenant_id, createdAt, id])
   @@map("customers")

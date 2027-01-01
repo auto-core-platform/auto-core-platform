@@ -455,6 +455,64 @@ describe('Customer merge (AUT-2821, e2e)', () => {
     expect(chained.body.id).toBe(final.id);
   });
 
+  it('keeps the numbers of both records, also above the limit (AUT-4905)', async () => {
+    const withPhones = async (...numbers: string[]) => {
+      const customer = await createCustomer();
+      await api()
+        .patch(`/api/customers/${customer.id}`)
+        .set('Authorization', auth())
+        .send({
+          phone_numbers: numbers.map((phone) => ({ phone, kind: 'WORK' })),
+        })
+        .expect(200);
+      return customer;
+    };
+    const source = await withPhones(
+      '0664 4905001',
+      '0664 4905002',
+      '0664 4905003',
+    );
+    const target = await withPhones(
+      '0316 4905001',
+      '0316 4905002',
+      '0316 4905003',
+    );
+    const expected = [
+      '0316 4905001',
+      '0664 4905001',
+      '0316 4905002',
+      '0316 4905003',
+      '0664 4905002',
+      '0664 4905003',
+    ];
+    const numbers = (list: Array<{ phone: string }>) =>
+      list.map((entry) => entry.phone);
+
+    const shown = await preview(source.id, target.id).expect(200);
+    expect(numbers(shown.body.phones)).toEqual(expected);
+    expect(shown.body.phoneLimit).toBe(5);
+
+    const earlier = await prisma.auditLog.findMany({
+      where: { tenant_id: tenant.tenantId, entity_id: target.id },
+      select: { id: true },
+    });
+    await merge(source.id, target.id).expect(200);
+
+    const merged = await getCustomer(target.id).expect(200);
+    expect(numbers(merged.body.phone_numbers)).toEqual(expected);
+    const log = JSON.stringify(
+      await prisma.auditLog.findMany({
+        where: {
+          tenant_id: tenant.tenantId,
+          entity_id: target.id,
+          id: { notIn: earlier.map((row) => row.id) },
+        },
+      }),
+    );
+    expect(log).toContain('further_phones');
+    expect(log).not.toContain('4905002');
+  });
+
   it('moves customer and invoice recipient of a delivery (AUT-4530)', async () => {
     const source = await createCustomer();
     const target = await createCustomer();

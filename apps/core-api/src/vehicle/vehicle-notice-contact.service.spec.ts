@@ -12,6 +12,7 @@ const customer = {
   first_name: 'Erika',
   last_name: 'Muster',
   phone: ' +43 660 1234567 ',
+  further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
   email: 'erika@example.test',
 };
 
@@ -63,11 +64,13 @@ describe('VehicleNoticeContactService', () => {
       id: 'cust-1',
       name: 'Erika Muster',
       phone: '+43 660 1234567',
+      further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
       email: 'erika@example.test',
       phone_consent_allowed: true,
     });
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: { tenant_id: tenantId, id: { in: ['cust-1'] } },
+      select: { phone: true, further_phones: true },
     });
     expect(loadStates).toHaveBeenCalledWith(tenantId, ['cust-1'], 'site-1');
   });

@@ -11,9 +11,15 @@ export function buildCustomerUpdateData(
   blockUpdate: Prisma.CustomerUncheckedUpdateInput,
   validatedCustomFields: Prisma.InputJsonValue | undefined,
 ): Prisma.CustomerUncheckedUpdateInput {
-  // `expected_values` only guards the write (AUT-4447); it is no column.
-  const { expected_values: expected, ...sent } = omitCustomFields(dto);
+  // `expected_values` only guards the write (AUT-4447); it is no column. The phone columns are computed after the
+  // row lock (customer-phone-write.ts); `phone` stays here for the "changed meanwhile" check.
+  const {
+    expected_values: expected,
+    phone_numbers: phoneNumbers,
+    ...sent
+  } = omitCustomFields(dto);
   void expected;
+  if (phoneNumbers) delete sent.phone;
   const data: Prisma.CustomerUncheckedUpdateInput = {
     ...sent,
     ...blockUpdate,

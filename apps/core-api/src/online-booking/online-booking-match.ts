@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BookingRequestMatchResponseDto } from './dto/online-booking-requests.dto.js';
 import { pickEmailHolder } from '../customer/customer-shared-email.js';
 import { normalizePhone } from '../customer/customer-phone.util.js';
+import { customerPhoneDigitsWhere } from '../customer/customer-search-where.js';
 import { withoutErasedCustomers } from '../customer/customer-erased.js';
 import {
   findRequesterNameIds,
@@ -63,6 +64,7 @@ type SuggestionCandidate = Parameters<typeof hasSameContact>[0] &
 
 type SuggestionRow = CustomerMatchRow & {
   phone_digits: string | null;
+  further_phone_digits: string | null;
   vehicles: Array<{ plate_normalized: string | null }>;
 };
 
@@ -74,18 +76,26 @@ function holdsPlate(
 }
 
 function hasSamePhone(
-  customer: Pick<SuggestionRow, 'phone_digits'>,
+  customer: Pick<SuggestionRow, 'phone_digits' | 'further_phone_digits'>,
   request: MatchRequestFields,
 ): boolean {
   const phone = normalizePhone(request.phone);
-  return !!phone && customer.phone_digits === phone;
+  if (!phone) return false;
+  return (
+    customer.phone_digits === phone ||
+    !!customer.further_phone_digits?.includes(` ${phone} `)
+  );
 }
 
-/** The same phone number or the same name (AUT-3780). */
+/** One of the phone numbers or the same name (AUT-3780). */
 function hasSameContact(
   customer: Pick<
     SuggestionRow,
-    'first_name' | 'last_name' | 'company_name' | 'phone_digits'
+    | 'first_name'
+    | 'last_name'
+    | 'company_name'
+    | 'phone_digits'
+    | 'further_phone_digits'
   >,
   request: MatchRequestFields,
 ): boolean {
@@ -105,7 +115,7 @@ async function contactClauses(
     request.customer_name,
   ]);
   return [
-    ...(phone ? [{ phone_digits: phone }] : []),
+    ...(phone ? [customerPhoneDigitsWhere('exact', phone)] : []),
     ...(ids.length ? [{ id: { in: ids } }] : []),
   ];
 }
@@ -132,6 +142,7 @@ async function findSuggestions(
     select: {
       ...CUSTOMER_SELECT,
       phone_digits: true,
+      further_phone_digits: true,
       vehicles: { where: plate, select: { plate_normalized: true } },
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -341,7 +352,7 @@ export async function batchMatchStatuses(
         tenant_id: tenantId,
         OR: [
           { email: { in: emails, mode: 'insensitive' } },
-          ...(phones.length ? [{ phone_digits: { in: phones } }] : []),
+          ...phones.map((phone) => customerPhoneDigitsWhere('exact', phone)),
           ...(nameIds.length ? [{ id: { in: nameIds } }] : []),
           {
             vehicles: {
@@ -357,6 +368,7 @@ export async function batchMatchStatuses(
         company_name: true,
         email: true,
         phone_digits: true,
+        further_phone_digits: true,
         vehicles: {
           where: { tenant_id: tenantId, plate_normalized: { in: plates } },
           select: { plate_normalized: true },

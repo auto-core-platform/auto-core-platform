@@ -30,10 +30,14 @@ type State = 'GRANTED' | 'UNKNOWN' | 'BLOCKED';
 
 function setup(options: { state: State; requested?: boolean }) {
   const customerFindMany = jest
-    .fn<(args: object) => Promise<{ id: string; phone: string | null }[]>>()
+    .fn<(args: object) => Promise<object[]>>()
     .mockResolvedValue([
-      { id: 'c1', phone: ' +43 660 1 ' },
-      { id: 'c2', phone: null },
+      {
+        id: 'c1',
+        phone: ' +43 660 1 ',
+        further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
+      },
+      { id: 'c2', phone: null, further_phones: [] },
     ]);
   const entryFindMany = jest
     .fn<(args: object) => Promise<object[]>>()
@@ -99,6 +103,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
 
     expect(rows[0]).toMatchObject({
       customer_phone: '+43 660 1',
+      further_phones: [{ phone: '0316 555123', kind: 'WORK', note: null }],
       phone_contact: 'GRANTED',
       phone_consent_allowed: true,
       follow_up: {
@@ -124,6 +129,7 @@ describe('attachEstimateListContact (AUT-1929)', () => {
     expect(customerFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { tenant_id: 'tenant-1', id: { in: ['c1', 'c2'] } },
+        select: { id: true, phone: true, further_phones: true },
       }),
     );
     expect(entryFindMany).toHaveBeenCalledWith(

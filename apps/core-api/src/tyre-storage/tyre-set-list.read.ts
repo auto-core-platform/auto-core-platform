@@ -23,6 +23,7 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
         last_name: true;
         company_name: true;
         phone: true;
+        further_phones: true;
         email: true;
       };
     };
@@ -45,6 +46,7 @@ export function tyreSetCustomerSelect(canReadCustomer: boolean) {
     last_name: canReadCustomer,
     company_name: canReadCustomer,
     phone: canReadCustomer,
+    further_phones: canReadCustomer,
     email: canReadCustomer,
   } satisfies Prisma.CustomerSelect;
 }

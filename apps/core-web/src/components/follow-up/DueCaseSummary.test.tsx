@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import deCommon from '../../../../../locales/de/common.json'
 import { DueCaseSummary, type DueCaseSummaryProps } from './DueCaseSummary'
 import { deVehicles } from '@/test/de-vehicles'
 
@@ -23,6 +24,14 @@ describe('DueCaseSummary (AUT-3693)', () => {
     expect(screen.getByText('Example GmbH')).toBeInTheDocument()
     expect(screen.getByText('Anna Alpin')).toBeInTheDocument()
     expect(screen.queryByText(deVehicles.pickerlDue.noConsentBadge)).not.toBeInTheDocument()
+  })
+
+  it('shows further numbers as text: the consent covers the preferred number only (AUT-4905)', () => {
+    renderSummary({ furtherPhones: [{ phone: '0316 555123', kind: 'WORK', note: null }] })
+    fireEvent.click(screen.getByRole('button', { name: deCommon.customerPhones.others }))
+    const numbers = screen.getByRole('dialog', { name: deCommon.customerPhones.others })
+    expect(numbers).toHaveTextContent('0316 555123Arbeit')
+    expect(within(numbers).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('names a missing contact person of a company and leaves the row out for private customers', () => {

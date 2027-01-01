@@ -108,6 +108,7 @@ export function FollowUpRowDialog({ row, onClose }: { row: DueRow | null; onClos
             customer={row.customer}
             contactPerson={row.contactPerson}
             phone={row.phone}
+            furtherPhones={row.furtherPhones}
             phoneConsentAllowed={row.phoneConsentAllowed}
             phoneContact={row.phoneContact}
             doNotContact={row.customerHint?.do_not_contact}

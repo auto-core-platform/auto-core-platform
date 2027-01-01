@@ -1,6 +1,6 @@
 import { ZodError } from 'zod';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
-import type { McpRecordReadService } from './mcp-record-read.service.js';
+import { McpRecordReadService } from './mcp-record-read.service.js';
 import { McpReadToolService } from './mcp-read-tool.service.js';
 import {
   HANDLER_SPEC_CONTEXT,
@@ -13,6 +13,41 @@ import type { McpWritePipelineService } from './mcp-write-pipeline.service.js';
 import { passThroughCostVisibility } from './mcp-cost-visibility.spec.support.js';
 
 const CUSTOMER_ID = '00000000-0000-4000-8000-0000000000c1';
+
+describe('McpRecordReadService.getWorkshopOrder (AUT-4905)', () => {
+  it('leaves out the further phone numbers of the customer', async () => {
+    const unused = {} as never;
+    const workshopIntake = {
+      findOne: jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        customer: {
+          id: CUSTOMER_ID,
+          phone: '0664 1000001',
+          further_phones: [
+            { phone: '0316 555123', kind: 'WORK', note: 'Partner' },
+          ],
+        },
+      }),
+    };
+    const service = new McpRecordReadService(
+      unused,
+      unused,
+      workshopIntake as never,
+      unused,
+      unused,
+      unused,
+      unused,
+      unused,
+    );
+
+    await expect(
+      service.getWorkshopOrder({ workshop_order_id: 'wo-1' }),
+    ).resolves.toEqual({
+      id: 'wo-1',
+      customer: { id: CUSTOMER_ID, phone: '0664 1000001' },
+    });
+  });
+});
 
 describe('McpToolHandlerService workshop order reads', () => {
   const context = HANDLER_SPEC_CONTEXT;

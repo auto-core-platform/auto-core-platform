@@ -12,6 +12,7 @@ import { mockListLayout } from '@/components/data-table/data-table-infinite-test
 import { toEstimateListRow } from '@/features/actions/estimate-row-actions'
 import { deVehicles } from '@/test/de-vehicles'
 import { deWorkshop } from '@/test/de-workshop'
+import deCommon from '../../../../../locales/de/common.json'
 import WorkshopEstimateList from './WorkshopEstimateList'
 
 const text = deWorkshop.estimateList
@@ -492,6 +493,24 @@ describe('WorkshopEstimateList', () => {
 
       expect(within(customerCells()[0]!).getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+43 660 1234567')
       expect(screen.getByTestId('customer-name-link')).toHaveAttribute('href', '/customers/cust-1')
+    })
+
+    it('WHEN the customer has a second number THEN only the preferred one is a call link (AUT-4905)', () => {
+      const further_phones = [{ phone: '0316 555123', kind: 'WORK' as const, note: null }]
+      mockList([row({ customer_phone: '+43 660 1234567', phone_consent_allowed: true, further_phones })])
+      renderList()
+
+      // The customer cell of the desktop and the phone field of the phone list.
+      const phoneCell = document.querySelector<HTMLElement>('td[data-column-id="customer_phone"]')
+      for (const cell of [customerCells()[0]!, phoneCell!]) {
+        expect(within(cell).getByRole('link', { name: '+43 660 1234567' })).toHaveAttribute('href', 'tel:+43 660 1234567')
+        const others = within(cell).getByRole('button', { name: deCommon.customerPhones.others })
+        fireEvent.click(others)
+        const numbers = screen.getByRole('dialog', { name: deCommon.customerPhones.others })
+        expect(numbers).toHaveTextContent('0316 555123Arbeit')
+        expect(within(numbers).queryByRole('link')).not.toBeInTheDocument()
+        fireEvent.click(others)
+      }
     })
 
     it('WHEN the customer is blocked THEN the phone is plain text with a do-not-call badge', () => {

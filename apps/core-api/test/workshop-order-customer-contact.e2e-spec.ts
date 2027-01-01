@@ -159,7 +159,9 @@ describe('Customer contact from the board (AUT-3756 e2e)', () => {
   });
 
   const contact = (orderId: string) =>
-    api().get(`/api/workshop/orders/${orderId}/customer-contact`).set(adminAuth());
+    api()
+      .get(`/api/workshop/orders/${orderId}/customer-contact`)
+      .set(adminAuth());
   const record = (orderId: string, outcome: string) =>
     api()
       .post(`/api/workshop/orders/${orderId}/customer-contact`)
@@ -219,6 +221,7 @@ describe('Customer contact from the board (AUT-3756 e2e)', () => {
     const orderId = await completeCustomerOrder(customerId, 'omit');
     expect((await contact(orderId).expect(200)).body).toEqual({
       phone: '+43 660 1234567',
+      further_phones: [],
       email: 'ready@example.at',
       emailKind: 'READY',
     });
@@ -229,7 +232,10 @@ describe('Customer contact from the board (AUT-3756 e2e)', () => {
 
     await record(orderId, 'REACHED').expect(204);
     expect(await informedAt(orderId)).toEqual(expect.any(String));
-    expect(await kinds(orderId)).toEqual(['READY_PHONE', 'CUSTOMER_NOT_REACHED']);
+    expect(await kinds(orderId)).toEqual([
+      'READY_PHONE',
+      'CUSTOMER_NOT_REACHED',
+    ]);
   });
 
   it('queues the ready email of a finished car, which counts as informed', async () => {

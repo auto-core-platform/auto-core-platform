@@ -15,15 +15,15 @@ describe('customer-duplicate-check where clauses', () => {
       DUPLICATE_CHECK_TENANT_ID,
       '+43 664 123456',
     );
-    expect(where).toMatchObject({
-      tenant_id: DUPLICATE_CHECK_TENANT_ID,
-      phone: { not: null },
-    });
+    // A customer without a preferred number may still have further ones (AUT-4905).
+    expect(Object.keys(where ?? {})).toEqual(['tenant_id', 'OR']);
+    expect(where?.tenant_id).toBe(DUPLICATE_CHECK_TENANT_ID);
     expect(where?.OR).toEqual(
       expect.arrayContaining([
         { phone: { contains: '664123456', mode: 'insensitive' } },
         { phone: { contains: '123456', mode: 'insensitive' } },
         { phone: { contains: '123 456', mode: 'insensitive' } },
+        { further_phone_digits: { contains: '664123456' } },
       ]),
     );
   });

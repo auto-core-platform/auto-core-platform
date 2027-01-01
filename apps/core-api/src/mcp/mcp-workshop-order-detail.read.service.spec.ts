@@ -1,4 +1,8 @@
-import { WorkshopLineItemType, WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  WorkshopLineItemType,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import type { WorkshopIntakeService } from '../workshop/workshop-intake.service.js';
 import type { WorkshopMechanicFindingService } from '../workshop/workshop-mechanic-finding.service.js';
 import { computeWorkshopLaborSummary } from '../workshop/workshop-labor-summary.helpers.js';
@@ -75,9 +79,7 @@ function buildService(order = orderDetail()) {
     findOne: jest.fn().mockResolvedValue(order),
   };
   const mechanicFindings = {
-    listForOrder: jest
-      .fn()
-      .mockResolvedValue({ data: [{ id: 'finding-1' }] }),
+    listForOrder: jest.fn().mockResolvedValue({ data: [{ id: 'finding-1' }] }),
   };
 
   const service = new McpWorkshopOrderDetailReadService(
@@ -133,6 +135,26 @@ describe('McpWorkshopOrderDetailReadService', () => {
     });
 
     expect(result).toHaveProperty('bill_to_customer_id', BILL_TO_ID);
+  });
+
+  it('shows the preferred phone number only (AUT-4905)', async () => {
+    const order = Object.assign(orderDetail(), {
+      customer: {
+        id: 'customer-1',
+        phone: '0664 1234567',
+        further_phones: [
+          { phone: '0316 555123', kind: 'WORK', note: 'Assistentin' },
+        ],
+      },
+    });
+    const { service } = buildService(order);
+
+    const result = await service.getWorkshopOrder({
+      workshop_order_id: ORDER_ID,
+    });
+
+    expect(result).toHaveProperty('customer.phone', '0664 1234567');
+    expect(JSON.stringify(result)).not.toContain('0316 555123');
   });
 
   it('passes the order id to the detail and mechanic-finding reads', async () => {

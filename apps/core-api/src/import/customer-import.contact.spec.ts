@@ -11,6 +11,8 @@ const mapping = {
   last_name: 'last_name',
   email: 'email',
   phone: 'phone',
+  phone_mobile: 'phone_mobile',
+  phone_work: 'phone_work',
   vat_id: 'vat_id',
   address_country: 'address_country',
 };
@@ -106,6 +108,24 @@ describe('customer import: country, e-mail, phone and type (AUT-3489)', () => {
       phone: '0664 1234567 (privat)',
     });
     expect(result.warnings).toEqual([]);
+  });
+
+  it('reads one number per kind and drops a cell without a digit (AUT-4905)', () => {
+    const result = normalize({
+      phone_mobile: ' 0664 1234567 ',
+      phone_work: 'keine',
+    });
+    expect(result.row).toMatchObject({
+      phone: null,
+      phone_mobile: '0664 1234567',
+    });
+    expect(result.row).not.toHaveProperty('phone_work');
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        code: 'IMPORT_CUSTOMER_PHONE_INVALID',
+        field: 'phone_work',
+      }),
+    ]);
   });
 
   it('leaves empty cells empty without a warning', () => {
