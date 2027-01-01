@@ -26,6 +26,7 @@ describe('role assignment bound to a site (AUT-4917 e2e)', () => {
   let siteB: string;
   let draftA: string;
   let draftB: string;
+  let orderA: string;
   let adminUserId: string;
   let memberUserId: string;
   let memberId: string;
@@ -100,6 +101,7 @@ describe('role assignment bound to a site (AUT-4917 e2e)', () => {
     const draftAt = async (siteId: string) => {
       await showSite(adminUserId, siteId);
       const orderId = await createCompletedWorkshopOrder(suite);
+      orderA = orderId;
       const res = await admin(api().post('/api/invoices/drafts'))
         .send({ workshopOrderId: orderId })
         .expect(201);
@@ -171,6 +173,26 @@ describe('role assignment bound to a site (AUT-4917 e2e)', () => {
     // Both roles read invoices, so each document opens whatever the head shows.
     await member(api().get(`/api/invoices/${draftA}/tax-case`)).expect(200);
     await member(api().get(`/api/invoices/${draftB}/tax-case`)).expect(200);
+  });
+
+  it('still needs a role without a site where the service checks the role name', async () => {
+    await showSite(memberUserId, siteA);
+    const taskRoleId = await createRole('Auftragspflege', [
+      'workshop.task.create',
+    ]);
+    const assignment = await assign(taskRoleId, siteA);
+    try {
+      const res = await member(
+        api().post(`/api/workshop/orders/${orderA}/tasks`),
+      )
+        .send({ title: 'Bremsen prüfen' })
+        .expect(403);
+      expect(res.body.code).toBe('WORKSHOP_ROLE_FORBIDDEN');
+    } finally {
+      await suite.prisma.tenantMemberRoleAssignment.delete({
+        where: { id: assignment.id },
+      });
+    }
   });
 
   it('refuses reports over all sites and other operations without a site', async () => {
