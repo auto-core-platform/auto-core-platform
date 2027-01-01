@@ -274,26 +274,23 @@ describe('traded-in car returned with the take-back of its sale (AUT-4883)', () 
     ['a received car, one account', true, shared],
     ['a car never received, two accounts', false, separate],
     ['a car never received, one account', false, shared],
-  ])(
-    'WHEN the sale was exported in an earlier month THEN all accounts end at 0.00: %s',
-    async (_name, received, accounts) => {
-      const books = takenBackSale({ received, accounts });
-      const february = await books.run(...FEBRUARY);
-      expect(balance(february, DEBTOR)).toBe('8300.00');
-      books.takeBack();
-      const march = await books.run(...MARCH);
+  ])('ends at 0.00 a month later: %s', async (_name, received, accounts) => {
+    const books = takenBackSale({ received, accounts });
+    const february = await books.run(...FEBRUARY);
+    expect(balance(february, DEBTOR)).toBe('8300.00');
+    books.takeBack();
+    const march = await books.run(...MARCH);
 
-      expect(returnRows(march)).toEqual([
-        `2027-03-05 S 3600.00 ${DEBTOR} ${TRADE_IN}`,
-      ]);
-      const all = [...february, ...march];
-      expect(
-        [DEBTOR, TRADE_IN, STOCK].map((account) => balance(all, account)),
-      ).toEqual(['0.00', '0.00', '0.00']);
-      expect(await books.load(...FEBRUARY)).toEqual([]);
-      expect(await books.load(...MARCH)).toEqual([]);
-    },
-  );
+    expect(returnRows(march)).toEqual([
+      `2027-03-05 S 3600.00 ${DEBTOR} ${TRADE_IN}`,
+    ]);
+    const all = [...february, ...march];
+    expect(
+      [DEBTOR, TRADE_IN, STOCK].map((account) => balance(all, account)),
+    ).toEqual(['0.00', '0.00', '0.00']);
+    expect(await books.load(...FEBRUARY)).toEqual([]);
+    expect(await books.load(...MARCH)).toEqual([]);
+  });
 
   it.each([
     ['a received car, two accounts', true, separate],
@@ -301,7 +298,7 @@ describe('traded-in car returned with the take-back of its sale (AUT-4883)', () 
     ['a car never received, two accounts', false, separate],
     ['a car never received, one account', false, shared],
   ])(
-    'WHEN sale and return lie in the same month THEN all accounts end at 0.00: %s',
+    'ends at 0.00 in the same month: %s',
     async (_name, received, accounts) => {
       const books = takenBackSale({
         received,

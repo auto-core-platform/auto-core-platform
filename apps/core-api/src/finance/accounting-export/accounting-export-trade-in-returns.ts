@@ -72,7 +72,7 @@ export type ExportTradeInReturn = Prisma.VehicleSaleGetPayload<{
 const logger = new Logger('AccountingExportTradeInReturns');
 
 /** A kept car leaves its part payment settled, a returned one has none left. */
-export function findExportTradeInReturns(
+export async function findExportTradeInReturns(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
@@ -80,9 +80,14 @@ export function findExportTradeInReturns(
   dateTo: Date,
 ): Promise<ExportTradeInReturn[]> {
   const offset = { method: 'TRADE_IN_OFFSET' } as const;
+  const sites = await prisma.site.findMany({
+    where: { tenant_id: tenantId, legal_entity_id: legalEntityId },
+    select: { id: true },
+  });
   return prisma.vehicleSale.findMany({
     where: {
       tenant_id: tenantId,
+      site_id: { in: sites.map((site) => site.id) },
       status: 'REVERSED',
       trade_in_purchase: { is: { tenant_id: tenantId, status: 'CANCELLED' } },
       ledger_entries: {

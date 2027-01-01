@@ -251,6 +251,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -377,6 +378,7 @@ describe('AUT-1087: accounting export booking rows use per-rate VAT, not informa
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1132,6 +1134,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1185,6 +1188,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1232,6 +1236,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       invoiceWriteOff: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1281,6 +1286,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       vehiclePurchase: { findMany: jest.fn().mockResolvedValue([]) },
       vehiclePurchasePayment: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleTradeInRevaluation: { findMany: jest.fn().mockResolvedValue([]) },
+      vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
       vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
       payment: { findMany: jest.fn().mockResolvedValue([]) },
       purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
@@ -1364,6 +1370,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: {
@@ -1451,6 +1458,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
         vehicleTradeInRevaluation: {
           findMany: jest.fn().mockResolvedValue([]),
         },
+        vehicleSale: { findMany: jest.fn().mockResolvedValue([]) },
         vehicleLedgerEntry: { findMany: jest.fn().mockResolvedValue([]) },
         payment: { findMany: jest.fn().mockResolvedValue([]) },
         purchaseInvoice: { findMany: jest.fn().mockResolvedValue([]) },
