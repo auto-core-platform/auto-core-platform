@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -14,17 +14,22 @@ import {
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-/** This host is part of the startup bundle; the few confirmations with a required reason load the line on demand. */
-const DisabledReason = lazy(() => import('@/components/ui/disabled-reason').then((module) => ({ default: module.DisabledReason })))
-
 const MISSING_REASON_ID = 'entity-action-confirm-missing'
 
+/**
+ * Looks like `DisabledReason`, but does not import it: this host is in the startup bundle, and each module it shares with
+ * lazy pages becomes one more file to load at the start.
+ */
 function MissingReasonLine({ reason }: { reason: string | undefined }) {
   if (!reason) return null
   return (
-    <Suspense fallback={null}>
-      <DisabledReason id={MISSING_REASON_ID} reason={reason} className="pt-1 max-sm:text-center sm:order-last sm:basis-full sm:text-right" />
-    </Suspense>
+    <p
+      id={MISSING_REASON_ID}
+      data-testid="disabled-reason"
+      className="pt-1 text-xs text-muted-foreground max-sm:text-center sm:order-last sm:basis-full sm:text-right"
+    >
+      {reason}
+    </p>
   )
 }
 
