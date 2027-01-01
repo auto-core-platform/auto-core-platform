@@ -11,6 +11,19 @@ const fullWorkWeek = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
   break_minutes: 0,
 }));
 
+/** The ledger queries run in PostgreSQL: `test/parts-turnover.e2e-spec.ts` covers the figures. */
+const emptyReadDb = () => ({ rows: jest.fn().mockResolvedValue([]) });
+
+const emptyPartsTurnover = {
+  issued_cost: '0.00',
+  workshop_issued_cost: '0.00',
+  counter_issued_cost: '0.00',
+  average_stock_value: '0.00',
+  turnover: null,
+  unvalued_stock_item_count: 0,
+  slow_movers: [],
+};
+
 function serviceForEmployeeSchedules(
   employees: Array<{
     id: string;
@@ -59,12 +72,11 @@ function serviceForEmployeeSchedules(
     invoice: { findMany: jest.fn().mockResolvedValue([]) },
     creditNote: { findMany: jest.fn().mockResolvedValue([]) },
     attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
   };
+  const readDb = emptyReadDb();
   const service = new WorkshopKpiReportsService(
     prisma as never,
     {
@@ -72,13 +84,14 @@ function serviceForEmployeeSchedules(
       getAuthenticatedUser: jest.fn().mockReturnValue({ role }),
     } as never,
     { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
+    readDb as never,
   );
-  return { prisma, service };
+  return { prisma, readDb, service };
 }
 
 describe('WorkshopKpiReportsService', () => {
   it('leaves out stock values for a sales member (AUT-3137)', async () => {
-    const { service, prisma } = serviceForEmployeeSchedules([], [], 'SALES');
+    const { service, readDb } = serviceForEmployeeSchedules([], [], 'SALES');
 
     const report = await service.getReport(
       {
@@ -91,158 +104,8 @@ describe('WorkshopKpiReportsService', () => {
     );
 
     expect(report).not.toHaveProperty('parts_turnover');
-    expect(prisma.catalogItem.findMany).not.toHaveBeenCalled();
+    expect(readDb.rows).not.toHaveBeenCalled();
     expect(JSON.stringify(report)).not.toMatch(/stock_value|issued_cost/);
-  });
-
-  describe('parts turnover issues', () => {
-    const tx = (
-      itemId: string,
-      type: string,
-      quantity: string,
-      createdAt: string,
-      seq: bigint,
-    ) => ({
-      item_id: itemId,
-      location_id: 'location-1',
-      quantity: new Prisma.Decimal(quantity),
-      type,
-      cost_basis: new Prisma.Decimal('10.00'),
-      createdAt: new Date(createdAt),
-      seq,
-    });
-
-    it('counts SALE_ISSUE as issue cost split from workshop use and ignores transfers and adjustments', async () => {
-      const { service, prisma } = serviceForEmployeeSchedules([], []);
-      prisma.inventoryTransaction.findMany.mockResolvedValue([
-        tx(
-          'wiper',
-          'PURCHASE_RECEIPT',
-          '10.000',
-          '2026-01-01T08:00:00.000Z',
-          1n,
-        ),
-        tx('wiper', 'SALE_ISSUE', '-2.000', '2026-01-10T08:00:00.000Z', 2n),
-        tx(
-          'filter',
-          'PURCHASE_RECEIPT',
-          '10.000',
-          '2026-01-01T08:00:00.000Z',
-          3n,
-        ),
-        tx(
-          'filter',
-          'WORKSHOP_CONSUMPTION',
-          '-1.000',
-          '2026-01-11T08:00:00.000Z',
-          4n,
-        ),
-        tx('filter', 'TRANSFER_OUT', '-3.000', '2026-01-12T08:00:00.000Z', 5n),
-        tx('filter', 'ADJUSTMENT', '-1.000', '2026-01-13T08:00:00.000Z', 6n),
-      ]);
-      prisma.catalogItem.findMany.mockResolvedValue([
-        { id: 'wiper', sku: 'WIPER', name: 'Wiper blade' },
-        { id: 'filter', sku: 'FILTER', name: 'Oil filter' },
-      ]);
-
-      const report = await service.getReport(
-        {
-          siteId: 'site-1',
-          from: '2026-01-01',
-          to: '2026-01-31',
-          groupBy: 'mechanic',
-        },
-        { mechanicDetail: true },
-      );
-
-      expect(report.parts_turnover).toMatchObject({
-        issued_cost: '30.00',
-        workshop_issued_cost: '10.00',
-        counter_issued_cost: '20.00',
-        slow_movers: [],
-      });
-      expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            tenant_id: 'tenant-1',
-            site_id: 'site-1',
-          }),
-        }),
-      );
-    });
-
-    it('takes counter returns before billing out of issue cost and back into stock value (AUT-4534)', async () => {
-      const { service, prisma } = serviceForEmployeeSchedules([], []);
-      const filter = (
-        type: string,
-        quantity: string,
-        day: string,
-        seq: bigint,
-        locationId = 'location-1',
-      ) => ({
-        ...tx('filter', type, quantity, `${day}T08:00:00.000Z`, seq),
-        cost_basis: new Prisma.Decimal('4.50'),
-        location_id: locationId,
-      });
-      prisma.inventoryTransaction.findMany.mockResolvedValue([
-        filter('PURCHASE_RECEIPT', '10.000', '2026-01-01', 1n),
-        filter('SALE_ISSUE', '-4.000', '2026-01-02', 2n),
-        filter('SALE_ISSUE', '1.000', '2026-01-03', 3n),
-        filter('SALE_ISSUE', '1.000', '2026-01-04', 4n, 'location-2'),
-      ]);
-      prisma.catalogItem.findMany.mockResolvedValue([
-        { id: 'filter', sku: 'FILTER', name: 'Oil filter' },
-      ]);
-
-      const report = await service.getReport(
-        {
-          siteId: 'site-1',
-          from: '2026-01-01',
-          to: '2026-01-05',
-          groupBy: 'mechanic',
-        },
-        { mechanicDetail: true },
-      );
-
-      // Stock value per day: 45, 27, 31.50, 36, 36.
-      expect(report.parts_turnover).toMatchObject({
-        issued_cost: '9.00',
-        workshop_issued_cost: '0.00',
-        counter_issued_cost: '9.00',
-        average_stock_value: '35.10',
-        unvalued_stock_item_count: 0,
-      });
-    });
-
-    it('keeps a part sold over the counter 90+ days ago a slow mover and a recently sold one out', async () => {
-      const { service, prisma } = serviceForEmployeeSchedules([], []);
-      prisma.inventoryTransaction.findMany.mockResolvedValue([
-        tx('old', 'PURCHASE_RECEIPT', '5.000', '2025-01-01T08:00:00.000Z', 1n),
-        tx('old', 'SALE_ISSUE', '-1.000', '2025-02-01T08:00:00.000Z', 2n),
-        tx('idle', 'PURCHASE_RECEIPT', '5.000', '2025-01-01T08:00:00.000Z', 3n),
-        tx('idle', 'TRANSFER_OUT', '-1.000', '2026-01-20T08:00:00.000Z', 4n),
-      ]);
-      prisma.catalogItem.findMany.mockResolvedValue([
-        { id: 'old', sku: 'OLD', name: 'Old sale' },
-        { id: 'idle', sku: 'IDLE', name: 'Transferred only' },
-      ]);
-
-      const report = await service.getReport(
-        {
-          siteId: 'site-1',
-          from: '2026-01-01',
-          to: '2026-01-31',
-          groupBy: 'mechanic',
-        },
-        { mechanicDetail: true },
-      );
-
-      const bySku = new Map(
-        report.parts_turnover!.slow_movers.map((row) => [row.sku, row]),
-      );
-      expect(bySku.get('OLD')?.days_since_last_issue).toBe(364);
-      expect(bySku.get('IDLE')?.days_since_last_issue).toBeNull();
-    });
   });
 
   it('rejects report ranges longer than 366 calendar days', async () => {
@@ -290,6 +153,7 @@ describe('WorkshopKpiReportsService', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      emptyReadDb() as never,
     );
 
     await expect(
@@ -457,35 +321,6 @@ describe('WorkshopKpiReportsService', () => {
       creditNote: { findMany: jest.fn().mockResolvedValue([]) },
       attendanceEvent: { findMany: jest.fn().mockResolvedValue([]) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
-      inventoryTransaction: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            item_id: 'part-1',
-            location_id: 'location-1',
-            quantity: new Prisma.Decimal('1.000'),
-            type: 'PURCHASE_RECEIPT',
-            cost_basis: new Prisma.Decimal('10.00'),
-            createdAt: new Date('2025-09-01T08:00:00.000Z'),
-            seq: 1n,
-          },
-          {
-            item_id: 'part-1',
-            location_id: 'location-1',
-            quantity: new Prisma.Decimal('1.000'),
-            type: 'PURCHASE_RECEIPT',
-            cost_basis: new Prisma.Decimal('20.00'),
-            createdAt: new Date('2025-09-02T09:00:00.000Z'),
-            seq: 2n,
-          },
-        ]),
-      },
-      catalogItem: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            { id: 'part-1', sku: 'PART-1', name: 'Mixed cost part' },
-          ]),
-      },
       catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
       catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     };
@@ -500,6 +335,7 @@ describe('WorkshopKpiReportsService', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      emptyReadDb() as never,
     );
 
     const report = await service.getReport(
@@ -527,25 +363,7 @@ describe('WorkshopKpiReportsService', () => {
       revenue_per_clocked_hour: '10.00',
       open_labor_entry_count: 1,
     });
-    expect(report.parts_turnover).toMatchObject({
-      issued_cost: '0.00',
-      workshop_issued_cost: '0.00',
-      counter_issued_cost: '0.00',
-      average_stock_value: '30.00',
-      turnover: '0.00',
-      slow_movers: [
-        {
-          catalog_item_id: 'part-1',
-          sku: 'PART-1',
-          name: 'Mixed cost part',
-          quantity_on_hand: '2.000',
-          stock_value: '30.00',
-          days_since_last_issue: null,
-          last_issue_unknown: false,
-          last_receipt_date: '2025-09-02',
-        },
-      ],
-    });
+    expect(report.parts_turnover).toEqual(emptyPartsTurnover);
     expect(prisma.invoice.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -922,8 +740,6 @@ function reportService(fixture: ReportFixture) {
     attendanceEvent: {
       findMany: jest.fn().mockResolvedValue(fixture.attendanceEvents ?? []),
     },
-    inventoryTransaction: { findMany: jest.fn().mockResolvedValue([]) },
-    catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItemSiteHistory: { findMany: jest.fn().mockResolvedValue([]) },
     catalogItemMonthlyHistory: { groupBy: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
@@ -938,6 +754,7 @@ function reportService(fixture: ReportFixture) {
         ),
     },
   };
+  const readDb = emptyReadDb();
   const service = new WorkshopKpiReportsService(
     prisma as never,
     {
@@ -949,8 +766,9 @@ function reportService(fixture: ReportFixture) {
         ),
     } as never,
     { listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']) } as never,
+    readDb as never,
   );
-  return { prisma, service };
+  return { prisma, readDb, service };
 }
 
 function line(
@@ -996,37 +814,6 @@ const emptyUnbilledWork = {
   labor_hours: '0.00',
   estimated_net: '0.00',
 };
-
-const emptyPartsTurnover = {
-  issued_cost: '0.00',
-  workshop_issued_cost: '0.00',
-  counter_issued_cost: '0.00',
-  average_stock_value: '0.00',
-  turnover: null,
-  unvalued_stock_item_count: 0,
-  slow_movers: [],
-};
-
-function ledgerTx(
-  item: string,
-  createdAt: string,
-  seq: bigint,
-  overrides: Record<string, unknown> = {},
-) {
-  return {
-    item_id: item,
-    location_id: 'location-1',
-    quantity: new Prisma.Decimal('1.000'),
-    type: 'PURCHASE_RECEIPT',
-    cost_basis: new Prisma.Decimal('10.00'),
-    createdAt: new Date(createdAt),
-    seq,
-    reference_id: null,
-    movement_group_id: null,
-    reversal_of_transaction_id: null,
-    ...overrides,
-  };
-}
 
 // Characterization tests (AUT-671): pin getReport's current behavior.
 describe('WorkshopKpiReportsService.getReport characterization', () => {
@@ -1183,7 +970,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
   });
 
   it('rejects a schedule at the site that has no row for the weekday', async () => {
-    const { prisma, service } = reportService({
+    const { readDb, service } = reportService({
       employees: [
         {
           id: 'm1',
@@ -1215,7 +1002,7 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         'Work schedule for Gap Mechanic is missing weekday data',
       ),
     );
-    expect(prisma.inventoryTransaction.findMany).not.toHaveBeenCalled();
+    expect(readDb.rows).not.toHaveBeenCalled();
   });
 
   it('builds weekly KPIs in the site timezone and reads exactly the scoped data', async () => {
@@ -1600,191 +1387,6 @@ describe('WorkshopKpiReportsService.getReport characterization', () => {
         },
       },
     });
-    expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          tenant_id: 'tenant-1',
-          site_id: 'site-1',
-          createdAt: { lt: rangeEnd },
-        },
-      }),
-    );
-  });
-
-  it('lists only stock older than 90 days without issue, scoped by tenant and site', async () => {
-    const { service, prisma } = reportService({});
-    const tx = (item: string, createdAt: string, seq: bigint) =>
-      ledgerTx(item, createdAt, seq);
-    prisma.inventoryTransaction.findMany.mockResolvedValue([
-      tx('old', '2025-09-01T08:00:00.000Z', 1n),
-      tx('fresh', '2026-01-02T08:00:00.000Z', 2n),
-    ]);
-    prisma.catalogItem.findMany.mockResolvedValue([
-      { id: 'old', sku: 'OLD', name: 'Old stock' },
-      { id: 'fresh', sku: 'FRESH', name: 'Fresh stock' },
-    ]);
-
-    const report = await service.getReport(
-      {
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-03',
-        groupBy: 'mechanic',
-      },
-      { mechanicDetail: true },
-    );
-
-    expect(report.parts_turnover!.slow_movers).toEqual([
-      expect.objectContaining({
-        sku: 'OLD',
-        days_since_last_issue: null,
-        last_receipt_date: '2025-09-01',
-      }),
-    ]);
-    expect(prisma.inventoryTransaction.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          site_id: 'site-1',
-        }),
-      }),
-    );
-  });
-
-  it('reads the history from before ACP of this site only (AUT-4904)', async () => {
-    const { service, prisma } = reportService({});
-    prisma.inventoryTransaction.findMany.mockResolvedValue([
-      ledgerTx('months', '2025-01-02T08:00:00.000Z', 1n),
-      ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, {
-        type: 'INITIAL_BALANCE',
-      }),
-    ]);
-    prisma.catalogItem.findMany.mockResolvedValue([
-      { id: 'old', sku: 'OLD', name: 'Old stock' },
-      { id: 'months', sku: 'MONTHS', name: 'Months only' },
-    ]);
-    prisma.catalogItemMonthlyHistory.groupBy.mockResolvedValue([
-      { catalog_item_id: 'months' },
-    ]);
-    prisma.catalogItemSiteHistory.findMany.mockResolvedValue([
-      {
-        catalog_item_id: 'old',
-        last_issue_date: new Date('2025-01-03T00:00:00.000Z'),
-        last_receipt_date: null,
-        first_receipt_date: null,
-      },
-    ]);
-
-    const report = await service.getReport(
-      {
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-03',
-        groupBy: 'mechanic',
-      },
-      { mechanicDetail: true },
-    );
-
-    expect(report.parts_turnover!.slow_movers).toEqual([
-      expect.objectContaining({
-        sku: 'OLD',
-        quantity_on_hand: '1.000',
-        stock_value: '10.00',
-        days_since_last_issue: 365,
-        last_issue_unknown: false,
-        last_receipt_date: null,
-      }),
-      expect.objectContaining({
-        sku: 'MONTHS',
-        days_since_last_issue: null,
-        last_issue_unknown: true,
-      }),
-    ]);
-    expect(prisma.catalogItemMonthlyHistory.groupBy).toHaveBeenCalledWith({
-      by: ['catalog_item_id'],
-      where: { tenant_id: 'tenant-1', site_id: 'site-1' },
-    });
-    expect(prisma.catalogItemSiteHistory.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tenant_id: 'tenant-1', site_id: 'site-1' },
-      }),
-    );
-  });
-
-  it.each([
-    [
-      'bin move in the same site',
-      { reference_id: 'MOVE-1', movement_group_id: 'MOVE-1' },
-      true,
-    ],
-    ['pick into a tote and release', { reference_id: 'WO-RELEASE-1' }, true],
-    ['positive adjustment', null, false],
-  ])('keeps an old part listed after %s', async (_name, pair, paired) => {
-    const { service, prisma } = reportService({});
-    const rows = [ledgerTx('old', '2025-09-01T08:00:00.000Z', 1n)];
-    if (paired && pair) {
-      rows.push(
-        ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, {
-          ...pair,
-          type: 'TRANSFER_OUT',
-          quantity: new Prisma.Decimal('-1.000'),
-          location_id: 'location-1',
-        }),
-        ledgerTx('old', '2026-01-02T08:00:00.000Z', 3n, {
-          ...pair,
-          type: 'TRANSFER_IN',
-          location_id: 'location-2',
-        }),
-      );
-    } else {
-      rows.push(
-        ledgerTx('old', '2026-01-02T08:00:00.000Z', 2n, { type: 'ADJUSTMENT' }),
-      );
-    }
-    prisma.inventoryTransaction.findMany.mockResolvedValue(rows);
-    prisma.catalogItem.findMany.mockResolvedValue([
-      { id: 'old', sku: 'OLD', name: 'Old stock' },
-    ]);
-
-    const report = await service.getReport(
-      {
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-03',
-        groupBy: 'mechanic',
-      },
-      { mechanicDetail: true },
-    );
-
-    expect(report.parts_turnover!.slow_movers).toEqual([
-      expect.objectContaining({ sku: 'OLD', last_receipt_date: '2025-09-01' }),
-    ]);
-  });
-
-  it('treats a transfer from another site as a real receipt', async () => {
-    const { service, prisma } = reportService({});
-    prisma.inventoryTransaction.findMany.mockResolvedValue([
-      ledgerTx('moved', '2025-09-01T08:00:00.000Z', 1n),
-      ledgerTx('moved', '2026-01-02T08:00:00.000Z', 2n, {
-        type: 'TRANSFER_IN',
-        reference_id: 'XFER-1',
-      }),
-    ]);
-    prisma.catalogItem.findMany.mockResolvedValue([
-      { id: 'moved', sku: 'MOVED', name: 'Moved' },
-    ]);
-
-    const report = await service.getReport(
-      {
-        siteId: 'site-1',
-        from: '2026-01-01',
-        to: '2026-01-03',
-        groupBy: 'mechanic',
-      },
-      { mechanicDetail: true },
-    );
-
-    expect(report.parts_turnover!.slow_movers).toEqual([]);
   });
 
   it('builds monthly KPIs and splits clocked time at the month boundary', async () => {

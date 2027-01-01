@@ -23,6 +23,7 @@ import {
   type PeopleBySlice,
 } from './workshop-kpi-person-figures.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReadDbService } from '../prisma/read-db/read-db.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -49,8 +50,6 @@ import {
   type KpiAttendanceEvent,
 } from './workshop-kpi-attendance.js';
 import {
-  averageDailyStockValue,
-  calculatePartsTurnover,
   calculateProductivity,
   calculateRevenuePerClockedHour,
   calculateUtilisation,
@@ -76,8 +75,7 @@ import {
 } from './workshop-kpi-credit-notes.js';
 import { loadThroughput } from './workshop-kpi-throughput.js';
 import { loadUnbilledWork } from './workshop-kpi-unbilled.js';
-import { summarizeIssues } from './workshop-kpi-parts-turnover.helpers.js';
-import { listSlowMovers } from './workshop-kpi-slow-movers.js';
+import { loadPartsTurnover } from './workshop-kpi-parts-turnover.js';
 import {
   collectOpenEntries,
   openEntriesQuery,
@@ -134,12 +132,6 @@ type ClosedLaborEntry = {
   employee_id: string;
   started_at: Date;
   ended_at: Date;
-};
-
-type InventoryBalance = {
-  quantity: Prisma.Decimal;
-  stockValue: Prisma.Decimal;
-  unvaluedQuantity: Prisma.Decimal;
 };
 
 const UNASSIGNED_ROW_KEY = 'unassigned';
@@ -982,6 +974,7 @@ export class WorkshopKpiReportsService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly readDb: ReadDbService,
     @Optional()
     @Inject(PermissionResolver)
     private readonly permissionResolver?: PermissionResolver,
@@ -1105,15 +1098,14 @@ export class WorkshopKpiReportsService {
       this.tenantContext,
       this.permissionResolver,
     ))
-      ? await this.getPartsTurnover(
-          tenantId,
-          query.siteId,
-          query.from,
-          query.to,
-          site.timezone,
+      ? await loadPartsTurnover(this.prisma, this.readDb, tenantId, {
+          siteId: query.siteId,
+          from: query.from,
+          to: query.to,
+          timeZone: site.timezone,
           rangeStart,
           rangeEnd,
-        )
+        })
       : undefined;
     const unbilled = loadUnbilledWork(this.prisma, tenantId, query, rangeEnd);
 
@@ -1289,161 +1281,6 @@ export class WorkshopKpiReportsService {
       creditNotes,
       attendanceEvents,
       productivity,
-    };
-  }
-
-  private async getPartsTurnover(
-    tenantId: string,
-    siteId: string,
-    from: string,
-    to: string,
-    timeZone: string,
-    rangeStart: Date,
-    rangeEnd: Date,
-  ): Promise<WorkshopKpiReportResponseDto['parts_turnover']> {
-    const transactions = await this.prisma.inventoryTransaction.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        createdAt: { lt: rangeEnd },
-      },
-      select: {
-        item_id: true,
-        location_id: true,
-        quantity: true,
-        type: true,
-        cost_basis: true,
-        createdAt: true,
-        seq: true,
-        reference_id: true,
-        movement_group_id: true,
-        reversal_of_transaction_id: true,
-      },
-      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }],
-    });
-    const itemIds = [
-      ...new Set(transactions.map((transaction) => transaction.item_id)),
-    ];
-    const [catalogItems, historyRows, monthlyParts] = await Promise.all([
-      this.prisma.catalogItem.findMany({
-        where: { tenant_id: tenantId, id: { in: itemIds } },
-        select: { id: true, sku: true, name: true },
-      }),
-      this.prisma.catalogItemSiteHistory.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-        select: {
-          catalog_item_id: true,
-          last_issue_date: true,
-          last_receipt_date: true,
-          first_receipt_date: true,
-        },
-      }),
-      this.prisma.catalogItemMonthlyHistory.groupBy({
-        by: ['catalog_item_id'],
-        where: { tenant_id: tenantId, site_id: siteId },
-      }),
-    ]);
-    const catalogById = new Map(catalogItems.map((item) => [item.id, item]));
-    // Historical valuation uses ledger cost snapshots, not today's catalog cost.
-    const dates = enumerateDates(from, to);
-    const balances = new Map<string, InventoryBalance>();
-    let transactionIndex = 0;
-    const { workshopIssuedCost, counterIssuedCost } = summarizeIssues(
-      transactions,
-      rangeStart,
-      rangeEnd,
-    );
-
-    const dailyValues: Prisma.Decimal[] = [];
-    let closingUnvaluedItemCount = 0;
-    let hasUnvaluedDailyStock = false;
-    for (const date of dates) {
-      const nextDay = this.nextDate(date);
-      const dayEnd = localDateStartUtc(nextDay, timeZone);
-      while (
-        transactionIndex < transactions.length &&
-        transactions[transactionIndex].createdAt < dayEnd
-      ) {
-        const transaction = transactions[transactionIndex];
-        const key = `${transaction.item_id}:${transaction.location_id}`;
-        const balance = balances.get(key) ?? {
-          quantity: new Prisma.Decimal(0),
-          stockValue: new Prisma.Decimal(0),
-          unvaluedQuantity: new Prisma.Decimal(0),
-        };
-        balance.quantity = balance.quantity.plus(transaction.quantity);
-        if (transaction.cost_basis === null) {
-          balance.unvaluedQuantity = balance.unvaluedQuantity.plus(
-            transaction.quantity,
-          );
-        } else {
-          balance.stockValue = balance.stockValue.plus(
-            transaction.quantity.mul(transaction.cost_basis),
-          );
-        }
-        balances.set(key, balance);
-        transactionIndex += 1;
-      }
-
-      let dailyValue = new Prisma.Decimal(0);
-      const unvaluedItems = new Set<string>();
-      for (const [balanceKey, balance] of balances) {
-        if (balance.quantity.lte(0)) continue;
-        const itemId = balanceKey.slice(0, balanceKey.indexOf(':'));
-        if (balance.unvaluedQuantity.gt(0)) {
-          unvaluedItems.add(itemId);
-        }
-        dailyValue = dailyValue.plus(balance.stockValue);
-      }
-      dailyValues.push(dailyValue);
-      if (unvaluedItems.size > 0) hasUnvaluedDailyStock = true;
-      if (date === to) closingUnvaluedItemCount = unvaluedItems.size;
-    }
-
-    const averageStockValue = hasUnvaluedDailyStock
-      ? null
-      : averageDailyStockValue(dailyValues);
-    const stockByItem = new Map<
-      string,
-      {
-        quantity: Prisma.Decimal;
-        stockValue: Prisma.Decimal;
-        unvalued: boolean;
-      }
-    >();
-    for (const [balanceKey, balance] of balances) {
-      if (balance.quantity.lte(0)) continue;
-      const itemId = balanceKey.slice(0, balanceKey.indexOf(':'));
-      const value = stockByItem.get(itemId) ?? {
-        quantity: new Prisma.Decimal(0),
-        stockValue: new Prisma.Decimal(0),
-        unvalued: false,
-      };
-      value.quantity = value.quantity.plus(balance.quantity);
-      value.unvalued ||= balance.unvaluedQuantity.gt(0);
-      value.stockValue = value.stockValue.plus(balance.stockValue);
-      stockByItem.set(itemId, value);
-    }
-    const issuedCost = workshopIssuedCost.plus(counterIssuedCost);
-    return {
-      issued_cost: issuedCost.toFixed(2),
-      workshop_issued_cost: workshopIssuedCost.toFixed(2),
-      counter_issued_cost: counterIssuedCost.toFixed(2),
-      average_stock_value: averageStockValue?.toFixed(2) ?? null,
-      turnover: averageStockValue
-        ? (calculatePartsTurnover(issuedCost, averageStockValue)?.toFixed(2) ??
-          null)
-        : null,
-      unvalued_stock_item_count: closingUnvaluedItemCount,
-      slow_movers: listSlowMovers({
-        stockByItem,
-        catalogById,
-        ledgerRows: transactions,
-        historyRows,
-        monthlyPartIds: monthlyParts.map((row) => row.catalog_item_id),
-        to,
-        timeZone,
-      }),
     };
   }
 
