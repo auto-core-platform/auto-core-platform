@@ -136,12 +136,25 @@ export function InfiniteListHarness({ client, ...props }: HarnessProps) {
   )
 }
 
+/** Height of the table: header, rendered rows and the spacers that stand in for the other rows. */
+function tableHeight(region: Element) {
+  const spacers = [...region.querySelectorAll<HTMLElement>('tr[data-virtual-spacer] > td')]
+  const rows = region.querySelectorAll('tr[data-index]').length
+  return spacers.reduce((sum, cell) => sum + Number.parseFloat(cell.style.height), HEADER_HEIGHT + rows * ROW_HEIGHT)
+}
+
 /** jsdom has no layout: give the scroll box a viewport and every row a height, and make scrollTo move scrollTop. */
 export function mockListLayout() {
   const spies = [
-    // The virtualizer reads the viewport and every measured row from offsetHeight.
+    // The virtualizer reads the viewport from clientHeight and every measured row from offsetHeight.
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'region' ? VIEWPORT_HEIGHT : 0
+    }),
+    // It never scrolls further than the scroll box allows.
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+      return this.getAttribute('role') === 'region' ? tableHeight(this) : 0
+    }),
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
-      if (this.getAttribute('role') === 'region') return VIEWPORT_HEIGHT
       return this.matches('tr[data-index], li[data-index]') ? ROW_HEIGHT : 0
     }),
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(800),
@@ -163,11 +176,36 @@ export function mockListLayout() {
 }
 
 /**
- * The virtualizer ends a scroll 150 ms after the last scroll event, also on an unmounted table. Awaited in `afterAll`
- * of a file that scrolls, it keeps that timer from firing after jsdom is gone ("window is not defined", an unhandled
- * error that fails the whole run on a slow runner).
+ * The virtualizer ends a scroll 150 ms after the last scroll event. Awaited in `afterAll` of a file that scrolls, this
+ * lets that timer end before jsdom is gone. An unmounted table cancels the timer itself since virtual-core 3.17.8, so
+ * the wait is only a precaution and can go (AUT-4945).
  */
 export const settleVirtualizerTimers = () => new Promise<void>((resolve) => setTimeout(resolve, 200))
+
+/** Collects the timers with a delay like the virtualizer's 150 ms scroll-end timer that were not cancelled. */
+export function trackScrollEndTimers() {
+  const pending = new Set<unknown>()
+  const originalSetTimeout = window.setTimeout.bind(window)
+  const originalClearTimeout = window.clearTimeout.bind(window)
+  window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const delay = timeout ?? 0
+    const id = originalSetTimeout(handler, delay, ...args)
+    if (delay >= 100 && delay < 1_000) pending.add(id)
+    return id
+  }) as typeof window.setTimeout
+  window.clearTimeout = ((id?: unknown) => {
+    pending.delete(id)
+    originalClearTimeout(id as number)
+  }) as typeof window.clearTimeout
+  return {
+    pending,
+    restore: () => {
+      window.setTimeout = originalSetTimeout as typeof window.setTimeout
+      window.clearTimeout = originalClearTimeout as typeof window.clearTimeout
+      for (const id of pending) originalClearTimeout(id as number)
+    },
+  }
+}
 
 export const scrollRegion = () => screen.getByRole('region', { name: dt.scrollRegion })
 

@@ -28,6 +28,8 @@ export class VehicleDocumentStorage {
     extension: string;
     bytes: Buffer;
     contentType: string;
+    /** Sub-folder below the vehicle's media prefix. */
+    folder?: string;
   }): Promise<{ bucket: string; key: string }> {
     SideEffectGuard.assertAllowed('GCS_WRITE');
     const bucket =
@@ -38,7 +40,7 @@ export class VehicleDocumentStorage {
         'Set VEHICLE_MEDIA_BUCKET or WORKSHOP_MEDIA_BUCKET.',
       );
     }
-    const key = `tenants/${params.tenantId}/vehicles/${params.vehicleId}/media/documents/${params.documentId}.${params.extension}`;
+    const key = `tenants/${params.tenantId}/vehicles/${params.vehicleId}/media/${params.folder ?? 'documents'}/${params.documentId}.${params.extension}`;
     await this.objects.putObject({
       bucket,
       key,
