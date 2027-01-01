@@ -9147,6 +9147,10 @@
       "public": true,
       "params": []
     },
+    "WARRANTY_CLAIM_STALE": {
+      "public": true,
+      "params": []
+    },
     "WARRANTY_CLAIM_STATE_CHANGED": {
       "public": true,
       "params": []

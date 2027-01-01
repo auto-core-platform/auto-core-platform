@@ -108884,6 +108884,92 @@
           "type"
         ]
       },
+      "WarrantyClaimValuesDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "GARANTIE",
+              "KULANZ",
+              "GEWAEHRLEISTUNG"
+            ]
+          },
+          "complaint": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "causeCorrection": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          },
+          "claimedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Claimed amount in EUR, net of VAT.",
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "lineItemIds": {
+            "description": "Labor and part lines of this workshop order that the claim covers. Replaces the current set.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Values of the brand's claim fields. Replaces the stored values."
+          },
+          "causingPartLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The part line of this claim that caused the damage. One only."
+          },
+          "mainLabourLineItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The main labour line of this damage case."
+          },
+          "approvedAmountNet": {
+            "type": "number",
+            "nullable": true,
+            "description": "Amount the manufacturer approved, EUR net."
+          },
+          "differenceBearer": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "GOODWILL",
+              "INTERNAL"
+            ],
+            "nullable": true,
+            "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
+          },
+          "externalReference": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Claim reference at the OEM, typed in by the advisor."
+          },
+          "decisionDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Decision day of the OEM, as YYYY-MM-DD.",
+            "example": "2026-10-10"
+          },
+          "decisionNote": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 2000
+          }
+        }
+      },
       "UpdateWarrantyClaimDto": {
         "type": "object",
         "properties": {
@@ -108951,16 +109037,6 @@
             "nullable": true,
             "description": "Who bears the difference when less than claimed is approved. Dropped without a difference."
           },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "SUBMITTED_EXTERNALLY",
-              "APPROVED",
-              "REJECTED",
-              "CLOSED"
-            ]
-          },
           "externalReference": {
             "type": "string",
             "nullable": true,
@@ -108977,6 +109053,24 @@
             "type": "string",
             "nullable": true,
             "maxLength": 2000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED_EXTERNALLY",
+              "APPROVED",
+              "REJECTED",
+              "CLOSED"
+            ]
+          },
+          "base": {
+            "description": "The values the edit started from (AUT-4236). When a stored value differs from both this and the new value, nothing is saved: 409 WARRANTY_CLAIM_STALE. Omit to overwrite.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WarrantyClaimValuesDto"
+              }
+            ]
           }
         }
       },

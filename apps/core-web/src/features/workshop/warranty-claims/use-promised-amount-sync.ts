@@ -1,6 +1,7 @@
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from 'react'
 
 import type { WarrantyClaim } from '@/api/types'
+import type { ClaimBase } from './claim-save-base'
 import { parseClaimedAmount, type WarrantyClaimDraft } from './warranty-claim-form'
 
 type DraftRef = MutableRefObject<WarrantyClaimDraft>
@@ -18,6 +19,7 @@ export function usePromisedAmountSync(
   claim: WarrantyClaim,
   savedRef: DraftRef,
   latestRef: DraftRef,
+  baseRef: MutableRefObject<ClaimBase>,
   setDraft: Dispatch<SetStateAction<WarrantyClaimDraft>>,
 ) {
   const { approvedAmountNet, differenceBearer } = claim
@@ -32,9 +34,14 @@ export function usePromisedAmountSync(
       saved.differenceBearer === server.differenceBearer
     if (!untouched || same) return
     savedRef.current = { ...saved, ...server }
+    baseRef.current = {
+      ...baseRef.current,
+      approvedAmountNet: approvedAmountNet == null ? null : Number(approvedAmountNet),
+      differenceBearer,
+    }
     latestRef.current = { ...latest, ...server }
     setDraft(latestRef.current)
-  }, [approvedAmountNet, differenceBearer, savedRef, latestRef, setDraft])
+  }, [approvedAmountNet, differenceBearer, savedRef, latestRef, baseRef, setDraft])
 }
 
 /**

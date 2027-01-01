@@ -10,8 +10,9 @@ import { toast } from "sonner";
 import { deWorkshop } from "@/test/de-workshop";
 import { WarrantyClaimEditor } from "./WarrantyClaimEditor";
 import { claimFixture, jsonResponse } from "./claim-fixtures.testUtils";
+import { releaseClaimEdit } from "./claim-stale-store";
 
-export { claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
+export { baseOf, claimFixture, jsonResponse, payloadOf } from "./claim-fixtures.testUtils";
 
 // The files of AUT-4232 have their own tests (ClaimDocuments.test.tsx).
 vi.mock("./ClaimDocuments", () => ({ ClaimDocuments: () => null }));
@@ -137,6 +138,8 @@ export function useEditorMocks() {
 
   afterEach(() => {
     cleanup();
+    // A refused draft is kept across editors, so it must not reach the next test.
+    releaseClaimEdit("claim-1");
     vi.restoreAllMocks();
   });
 

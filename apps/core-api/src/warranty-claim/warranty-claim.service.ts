@@ -46,6 +46,7 @@ import {
   parseWarrantyClaimDay,
 } from './warranty-claim.rules.js';
 import { WarrantyClaimFieldsService } from './warranty-claim-fields.service.js';
+import { assertWarrantyClaimNotStale } from './warranty-claim.stale.js';
 import { nextClaimFields } from './warranty-claim.update.js';
 
 const WARRANTY_CLAIM_ENTITY_TYPE = 'WarrantyClaim';
@@ -265,6 +266,7 @@ export class WarrantyClaimService {
       await lockClaimRow(tx, tenantId, orderId, claimId);
       const current = await this.loadClaimRow(tx, tenantId, orderId, claimId);
       const before = toClaimAuditState(current);
+      assertWarrantyClaimNotStale(current, dto);
 
       // Resolve every requested value up front, so the rules run before anything is written.
       const next = {
