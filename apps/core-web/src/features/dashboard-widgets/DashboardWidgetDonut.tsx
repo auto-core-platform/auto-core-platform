@@ -1,20 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts'
+import { DonutChart } from '@/features/dashboard-widgets/DonutChart'
 import { buildDonutSlices, type DonutGroup, type DonutSlice } from '@/features/dashboard-widgets/donut-slices'
 import type { DashboardWidget, DashboardWidgetTableSource } from '@/features/dashboard-widgets/types'
 import { formatFieldValue, getValueByPath, stringifyValue } from '@/features/dashboard-widgets/utils'
+import { resolveDashboardWidgetDisplayName } from '@/features/dashboard-widgets/widget-display-name'
 import { canDrillDown, segmentHref } from '@/features/dashboard-widgets/widget-drilldown'
 import type { WidgetData } from '@/features/dashboard-widgets/widget-totals'
-
-/** The tooltip follows the theme: Recharts paints it white by default. */
-const TOOLTIP_STYLE = {
-  backgroundColor: 'var(--popover)',
-  color: 'var(--popover-foreground)',
-  border: '1px solid var(--border)',
-  borderRadius: 'var(--radius)',
-}
 
 const ENTRY_CLASS =
   'flex min-h-11 w-full items-center gap-2 rounded-sm text-left text-sm text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -109,29 +102,15 @@ export function WidgetDonutBody({ widget, source, data }: WidgetDonutBodyProps) 
 
   return (
     <div className="space-y-2">
-      <div className="h-[200px]" data-testid="widget-donut-chart">
-        <ResponsiveContainer width="100%" height="100%">
-          <PieChart>
-            <Pie
-              data={slices}
-              dataKey="value"
-              nameKey="name"
-              outerRadius={85}
-              onClick={(_, index) => {
-                const slice = slices[index]
-                const href = hrefFor(slice)
-                if (href) navigate(href)
-                else press(slice)
-              }}
-            >
-              {slices.map((slice) => (
-                <Cell key={`${widget.id}-${slice.rest ? 'rest' : `value-${slice.raw}`}`} fill={slice.color} stroke="var(--card)" />
-              ))}
-            </Pie>
-            <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: 'var(--popover-foreground)' }} />
-          </PieChart>
-        </ResponsiveContainer>
-      </div>
+      <DonutChart
+        label={resolveDashboardWidgetDisplayName(widget, source, t)}
+        slices={slices}
+        onSlicePress={(slice) => {
+          const href = hrefFor(slice)
+          if (href) navigate(href)
+          else press(slice)
+        }}
+      />
       <ul className="grid grid-cols-2 gap-x-4" data-testid="widget-donut-legend">
         {slices.map((slice) => (
           <DonutLegendEntry
