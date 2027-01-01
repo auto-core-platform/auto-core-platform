@@ -4,7 +4,9 @@ import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { useRecordVehiclePayment, type RecordVehiclePayment, type VehiclePayableDetail } from '@/api/vehicle-payables'
 import { Button } from '@/components/ui/button'
-import { DateField, guardDateSubmit } from '@/components/ui/date-field'
+import { useBookingLock } from '@/api/usePostingLock'
+import { guardDateSubmit } from '@/components/ui/date-field'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { DisabledReason, disabledReasonDescribedBy } from '@/components/ui/disabled-reason'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -23,6 +25,7 @@ const SELECT_CLASS = 'min-h-11 w-full rounded-md border border-input bg-backgrou
 export function VehiclePayablePaymentForm({ payable, onDone }: { payable: VehiclePayableDetail; onDone: () => void }) {
     const { t } = useTranslation('finance')
     const record = useRecordVehiclePayment(payable.id)
+    const lock = useBookingLock({ vehiclePurchaseId: payable.id })
     const today = format(new Date(), 'yyyy-MM-dd')
     const [values, setValues] = useState<PaymentValues>(() => ({
         method: (payable.methods[0] ?? 'BANK_TRANSFER') as RecordVehiclePayment['method'],
@@ -96,7 +99,7 @@ export function VehiclePayablePaymentForm({ payable, onDone }: { payable: Vehicl
             </div>
             <div className="space-y-1">
                 <Label htmlFor="vehicle-payment-date" className={REQUIRED_LABEL_CLASS}>{t('vehiclePayables.form.paidAt')}</Label>
-                <DateField id="vehicle-payment-date" required maxDate={today} value={values.paidAt} onChange={(paidAt) => set({ paidAt })} />
+                <BookingDateField lock={lock} id="vehicle-payment-date" required maxDate={today} value={values.paidAt} onChange={(paidAt) => set({ paidAt })} />
             </div>
             {values.method === 'CASH' && (
                 <div className="space-y-1">

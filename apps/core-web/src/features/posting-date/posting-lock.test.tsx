@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { createAppQueryClient } from '@/api/query-client'
-import { useAdvanceLockDate, useUpdateFinanceSettings } from '@/api/useFinance'
+import { useAdvanceLockDate, useSetClosingDate, useUpdateFinanceSettings } from '@/api/useFinance'
 import { useUnlockFiscalPeriod } from '@/api/useFiscalPeriodUnlock'
 import { postingLockKeys, usePostingLock } from '@/api/usePostingLock'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -14,11 +14,11 @@ registerGermanUiForTests()
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 
-const answer = (lockDay: string | null) => () => Promise.resolve(new Response(JSON.stringify({ lockDay })))
+const answer = (lockDay: string | null) => () => Promise.resolve(new Response(JSON.stringify({ lockDay, lockedUntil: lockDay, closingUntil: null })))
 
 function BillField() {
-  const lockDay = usePostingLock({ billId: 'bill-1' })
-  return <PostingDateField documentDate="2026-01-28" choice={null} lockDay={lockDay} onChange={vi.fn()} />
+  const lock = usePostingLock({ billId: 'bill-1' })
+  return <PostingDateField documentDate="2026-01-28" choice={null} lock={lock} onChange={vi.fn()} />
 }
 
 describe('posting lock of an open form (AUT-4613)', () => {
@@ -62,16 +62,17 @@ describe('posting lock of an open form (AUT-4613)', () => {
   type LockMutation = () => { mutateAsync: (input: never) => Promise<unknown> }
   it.each<[string, LockMutation, unknown]>([
     ['advancing the lock date', () => useAdvanceLockDate('le-1'), '2026-01-31'],
+    ['beginning the closing of a month', () => useSetClosingDate('le-1'), { closingDate: '2026-01-31' }],
     ['saving the finance settings', () => useUpdateFinanceSettings('le-1'), {}],
     ['unlocking a period', () => useUnlockFiscalPeriod('le-1'), {}],
   ])('drops the cached lock after %s', async (_case, useLockMutation, variables) => {
     vi.mocked(fetchWithAuth).mockImplementation(() => Promise.resolve(new Response('{}')))
-    const key = postingLockKeys.scope('bill-1', '')
-    client.setQueryData(key, { lockDay: null })
+    const keys = [postingLockKeys.scope('bill-1', ''), postingLockKeys.booking({ invoiceId: 'inv-1' })]
+    for (const key of keys) client.setQueryData(key, { lockDay: null })
     const { result } = renderHook(useLockMutation, { wrapper })
 
     await result.current.mutateAsync(variables as never)
 
-    expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true])
   })
 })

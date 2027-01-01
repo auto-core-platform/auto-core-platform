@@ -38,6 +38,7 @@ import { CustomerAdvanceDaysSetting, WriteOffLimitSettings } from '@/components/
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 import { normalizeApiError } from '@/api/api-error'
 import { getErrorMessage } from '@/lib/error-utils'
+import { formatIsoDateOnlyLocalized } from '@/lib/format'
 import { readInteger } from '@/lib/euro-input'
 import { INVOICE_NUMBER_ALREADY_USED_CODE } from '@/lib/invoice-number-taken'
 import { FinanceLegalEntityPicker } from './settings-finance-legal-entity-picker'
@@ -180,6 +181,7 @@ export function useFinanceSettingsForm(initialLegalEntityId?: string) {
     return {
         isLoading,
         initialLockDate,
+        closingDate: settings?.closing_date?.slice(0, 10) ?? '',
         lockDateNotPast,
         formState,
         setFormState,
@@ -275,6 +277,18 @@ function InvoiceNumberingSection({ form, canEdit }: { form: FinanceSettingsForm;
     )
 }
 
+/** The second date next to the lock date (AUT-4901): until then only accounting books. It is set on the export readiness page. */
+function ClosingDateLine({ closingDate, lockDate }: { closingDate: string; lockDate: string }) {
+    const { t, i18n } = useTranslation(['settings'])
+    return (
+        <p className="text-sm tabular-nums text-muted-foreground" data-testid="finance-closing-date">
+            {closingDate > lockDate
+                ? t('finance.fiscal.closingUntil', { date: formatIsoDateOnlyLocalized(closingDate, i18n.language) })
+                : t('finance.fiscal.noClosing')}
+        </p>
+    )
+}
+
 function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canEdit: boolean }) {
     const { t } = useTranslation(['settings', 'common'])
     const { formState, setFormState } = form
@@ -306,6 +320,7 @@ function FiscalSettingsForm({ form, canEdit }: { form: FinanceSettingsForm; canE
                         {form.lockDateNotPast ? (
                             <p role="alert" className="text-sm text-destructive">{t('finance.fiscal.lockDateNotPast')}</p>
                         ) : null}
+                        <ClosingDateLine closingDate={form.closingDate} lockDate={form.initialLockDate} />
                         {canEdit && quickPick >= form.initialLockDate ? (
                             <Button
                                 type="button"

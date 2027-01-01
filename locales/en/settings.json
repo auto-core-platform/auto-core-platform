@@ -144,7 +144,9 @@
       "lockDateHint": "Transactions on or before this date cannot be modified.",
       "lockDateCannotRewind": "An earlier date is only possible via “Unlock period”.",
       "lockDateNotPast": "The lock date must be before today.",
-      "previousMonthEnd": "End of last month"
+      "previousMonthEnd": "End of last month",
+      "closingUntil": "In closing until {{date}}: up to that day only accounting books.",
+      "noClosing": "No month in closing"
     },
     "invoicing": {
       "title": "Invoice Numbering",
@@ -247,8 +249,8 @@
       "newDate": "New lock date *",
       "removeLock": "Remove the lock entirely",
       "reason": "Reason *",
-      "reopened": "Open again: {{months}}",
-      "reopenedAll": "Open again: everything up to {{month}}",
+      "reopened": "Open again, for accounting only: {{months}}",
+      "reopenedAll": "Open again, for accounting only: everything up to {{month}}",
       "exported": "Already exported:",
       "exportedHint": "The export may be outdated afterwards.",
       "nothingLocked": "No period is locked.",

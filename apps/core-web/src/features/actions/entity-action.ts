@@ -393,6 +393,8 @@ export const ENTITY_ACTION_IDS = {
   accountingExportReadinessBackfillAccount: 'accountingExportReadiness.backfillAccount',
   accountingExportReadinessSetCreditorAccount: 'accountingExportReadiness.setCreditorAccount',
   accountingExportReadinessCloseMonth: 'accountingExportReadiness.closeMonth',
+  accountingExportReadinessBeginClosing: 'accountingExportReadiness.beginClosing',
+  accountingExportReadinessReopenMonth: 'accountingExportReadiness.reopenMonth',
   accountingExportReadinessMarkByHand: 'accountingExportReadiness.markByHand',
   accountingExportReadinessUnmarkByHand: 'accountingExportReadiness.unmarkByHand',
   accountingExportReadinessNotExportedCsv: 'accountingExportReadiness.notExportedCsv',

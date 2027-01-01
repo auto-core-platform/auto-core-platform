@@ -10,7 +10,8 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createInvoiceSettlementActions } from '@/features/actions/invoice-settlement-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { getFieldIssueMessage } from '@/api/api-error'
-import { DateField } from '@/components/ui/date-field'
+import { useBookingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { FieldError, fieldInvalidProps } from '@/components/ui/field-error'
 import { todayInputValue } from '@/lib/date-utils'
 import { Input } from '@/components/ui/input'
@@ -59,14 +60,18 @@ function AmountField({ form }: { form: ReturnType<typeof useRecordSettlementForm
 export function ExternalReceiptFields({
   form,
   hint,
+  invoiceId,
 }: {
   form: Pick<ReturnType<typeof useRecordSettlementForm>, 'receipt' | 'submit'>
+  /** Without one the invoice is issued now, at the active site. */
+  invoiceId?: string
   /** Behind the label of the receipt number. */
   hint?: ReactNode
 }) {
   const { t } = useTranslation('finance')
   const isSide = useContext(CardPlaceContext) === 'side'
   const { receipt } = form
+  const lock = useBookingLock({ invoiceId })
   const { number: numberId, date: dateId } = receipt.ids
   const numberError = receipt.numberIssue ? getFieldIssueMessage(receipt.numberIssue) : null
   const dateError = receipt.dateIssue ? getFieldIssueMessage(receipt.dateIssue) : null
@@ -99,7 +104,8 @@ export function ExternalReceiptFields({
           <Label htmlFor={dateId} className={cn(REQUIRED_LABEL_CLASS, 'text-xs')}>{t('settlement.receiptDate')}</Label>
         </div>
         <div className={cn('space-y-1', !isSide && 'w-44 max-sm:w-full')}>
-          <DateField
+          <BookingDateField
+            lock={lock}
             id={dateId}
             className="h-9"
             value={receipt.date}
@@ -173,7 +179,7 @@ function MethodField({ form }: { form: ReturnType<typeof useRecordSettlementForm
   )
 }
 
-function RecordFields({ form, needsExternalReceipt }: { form: ReturnType<typeof useRecordSettlementForm>; needsExternalReceipt: boolean }) {
+function RecordFields({ form, needsExternalReceipt, invoiceId }: { form: ReturnType<typeof useRecordSettlementForm>; needsExternalReceipt: boolean; invoiceId: string }) {
   const { t } = useTranslation('finance')
   return (
     <>
@@ -185,6 +191,7 @@ function RecordFields({ form, needsExternalReceipt }: { form: ReturnType<typeof 
         <div className="flex flex-wrap items-start gap-2">
           <ExternalReceiptFields
             form={form}
+            invoiceId={invoiceId}
             hint={<InfoHint label={t('settlement.externalReversal.hintLabel')}>{t('settlement.externalKasseHint')}</InfoHint>}
           />
         </div>
@@ -241,7 +248,7 @@ export function InvoiceSettlementActions({ payments, quiet }: { payments: Invoic
   const receiptId = state.showCancel ? state.signedNormal?.id : undefined
   return (
     <>
-      {showRecord ? <RecordFields form={form} needsExternalReceipt={needsExternalReceipt} /> : null}
+      {showRecord ? <RecordFields form={form} invoiceId={invoice.id} needsExternalReceipt={needsExternalReceipt} /> : null}
       <div className="flex flex-wrap items-start gap-2 empty:hidden">
         {state.showReconcile ? (
           <ReconcileButton {...shared} idempotencyKey={state.hasOpenReceipt ? settlement?.payment?.idempotencyKey : undefined} />

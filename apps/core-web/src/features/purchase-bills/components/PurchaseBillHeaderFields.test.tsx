@@ -23,7 +23,7 @@ function renderFields(
   const form = {
     requiredErrors,
     invalidDates: { report: { invoiceDate: vi.fn(), dueDate: vi.fn(), postingDate: vi.fn() }, invalid: {}, hasInvalid: false },
-    posting: { choice: null, setChoice: vi.fn(), lockDay: null },
+    posting: { choice: null, setChoice: vi.fn(), lock: { lockDay: null, lockedUntil: null, closingUntil: null } },
     vendorId: 'vendor-1',
     vendorInvoiceNumber: 'UIA-ER-03',
     setVendorInvoiceNumber: vi.fn(),

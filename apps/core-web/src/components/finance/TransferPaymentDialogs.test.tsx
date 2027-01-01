@@ -6,6 +6,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deFinance from '../../../../../locales/de/finance.json'
 import { RecordTransferDialog } from './TransferPaymentDialogs'
 
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: () => undefined }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchWithAuth: vi.fn(),

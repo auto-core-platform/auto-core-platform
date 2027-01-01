@@ -7,6 +7,7 @@ import { deVehicleStock } from '@/test/de-vehicleStock'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { StockReservation } from './stock-reservation-panel'
 
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: () => undefined }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/customers', () => ({
   useCustomer: (id: string) => ({ data: id === 'cust-1' ? { block_level: 'ALL', block_reason: 'Offene Posten' } : undefined }),

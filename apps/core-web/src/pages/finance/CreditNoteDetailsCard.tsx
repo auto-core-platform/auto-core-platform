@@ -5,7 +5,9 @@ import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { isAfterDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
-import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
+import { BookingDayText } from '@/features/posting-date/BookingDayText'
+import { bookingDayNote, firstBookableDay } from '@/features/posting-date/booking-lock'
+import { formatDateShort } from '@/lib/format'
 import type { CreditNoteDraft } from './useCreditNoteDraft'
 
 function Field({ id, label, required, error, children }: { id: string; label: string; required?: boolean; error: string | null; children: ReactNode }) {
@@ -38,12 +40,9 @@ function ReasonField({ draft }: { draft: CreditNoteDraft }) {
   )
 }
 
-/** Why the date cannot stay: a locked period, before the invoice, or in the future. */
+/** Why the date cannot stay: before the invoice or in the future. A closed day has its own line. */
 function useDateError(draft: CreditNoteDraft, invoiceDate: string | undefined, latestDate: string): string | null {
-  const { t, i18n } = useTranslation('finance')
-  if (draft.dateLockedDay) {
-    return t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(draft.dateLockedDay, i18n.language) })
-  }
+  const { t } = useTranslation('finance')
   if (draft.dateBeforeInvoice) return t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
   return isAfterDateInput(draft.date, latestDate) ? t('creditNotes.createDialog.futureDateHint') : null
 }
@@ -52,22 +51,25 @@ function CreditDateField({ draft, invoiceDate }: { draft: CreditNoteDraft; invoi
   const { t } = useTranslation('finance')
   // The invoice date was set in the site time zone and is never in the future for the API.
   const latestDate = latestNotFutureDateInput(invoiceDate)
-  const error = useDateError(draft, invoiceDate, latestDate)
+  const note = bookingDayNote(draft.date, draft.dateLock, invoiceDate)
+  const dateError = useDateError(draft, invoiceDate, latestDate)
+  const error = note?.refused ? null : dateError
   return (
     <Field id="credit-note-date" label={t('columns.date')} error={error}>
       <DateField
         id="credit-note-date"
-        minDate={invoiceDate}
+        minDate={firstBookableDay(invoiceDate, draft.knownLock)}
         maxDate={latestDate}
         value={draft.date}
-        aria-invalid={error !== null}
-        aria-describedby={error ? 'credit-note-date-hint' : undefined}
+        aria-invalid={error !== null || Boolean(note?.refused)}
+        aria-describedby={error || note ? 'credit-note-date-hint' : undefined}
         onInvalidChange={draft.invalidDates.report.date}
         onChange={(date) => {
           draft.setDate(date)
           draft.queueAutoSave({ date })
         }}
       />
+      {error ? null : <BookingDayText id="credit-note-date-hint" note={note} />}
     </Field>
   )
 }

@@ -19,12 +19,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { type BookingLock, useBookingLock } from '@/api/usePostingLock'
 import { DateField } from '@/components/ui/date-field'
+import { BookingDayText } from '@/features/posting-date/BookingDayText'
+import { bookingDayNote, firstBookableDay, lockOfDay, refusedLock, type BookingDayNote } from '@/features/posting-date/booking-lock'
 import { InfoHint } from '@/components/ui/info-hint'
 import { Label } from '@/components/ui/label'
 import { isAfterDateInput, isBeforeDateInput, latestNotFutureDateInput } from '@/lib/date-utils'
-import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate, isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
-import { formatDateShort, formatIsoDateOnlyLocalized } from '@/lib/format'
+import { DEFAULT_SITE_TIMEZONE, defaultCreditNoteDate } from '@/lib/credit-note-date'
+import { formatDateShort } from '@/lib/format'
 import { isCollectiveInvoice } from '@/features/actions/invoice-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -45,7 +48,8 @@ function CreditDateField({
   invoiceDate,
   latestDate,
   beforeInvoice,
-  lockedDay,
+  minDate,
+  note,
   invalid,
 }: {
   value: string
@@ -53,60 +57,65 @@ function CreditDateField({
   invoiceDate: string
   latestDate: string
   beforeInvoice: boolean
-  /** Lock day the API reported for the entered date, shown at the field. */
-  lockedDay: string | null
+  minDate: string | undefined
+  /** Days closed for this person, shown at the field. */
+  note: BookingDayNote | null
   invalid: boolean
 }) {
-  const { t, i18n } = useTranslation('finance')
+  const { t } = useTranslation('finance')
+  const ownIssue = invalid && !note?.refused
   return (
     <div className="space-y-2">
       <Label htmlFor="credit-date">{t('creditNotes.createDialog.creditDate')}</Label>
       <DateField
         id="credit-date"
-        minDate={invoiceDate}
+        minDate={minDate}
         maxDate={latestDate}
         value={value}
         aria-invalid={invalid}
-        aria-describedby={invalid ? 'credit-date-hint' : undefined}
+        aria-describedby={invalid || note ? 'credit-date-hint' : undefined}
         onChange={onChange}
       />
-      {invalid ? (
+      {ownIssue ? (
         <p id="credit-date-hint" role="alert" className="text-xs text-destructive">
-          {lockedDay
-            ? t('creditNotes.createDialog.lockedDateHint', { date: formatIsoDateOnlyLocalized(lockedDay, i18n.language) })
-            : beforeInvoice
-              ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
-              : t('creditNotes.createDialog.futureDateHint')}
+          {beforeInvoice
+            ? t('creditNotes.createDialog.beforeInvoiceDateHint', { date: formatDateShort(invoiceDate) })
+            : t('creditNotes.createDialog.futureDateHint')}
         </p>
-      ) : null}
+      ) : (
+        <BookingDayText id="credit-date-hint" note={note} />
+      )}
     </div>
   )
 }
 
-/** Credit date state of the dialog: pre-filled with today, checked against invoice date, today and a reported lock. */
-function useCreditDate(open: boolean, invoiceDate: string, siteTimezone: string) {
+/** Credit date state of the dialog: pre-filled with today, checked against invoice date, today and the closed days. */
+function useCreditDate(open: boolean, invoice: Invoice, siteTimezone: string) {
+  const invoiceDate = invoice.date.slice(0, 10)
+  const knownLock = useBookingLock({ invoiceId: invoice.id }, open)
   const [date, setDate] = React.useState(() => defaultCreditNoteDate(invoiceDate, siteTimezone))
-  const [lockDay, setLockDay] = React.useState<string | null>(null)
+  const [refused, setRefusedLock] = React.useState<BookingLock | null>(null)
   React.useEffect(() => {
     if (!open) return
     setDate(defaultCreditNoteDate(invoiceDate, siteTimezone))
-    setLockDay(null)
+    setRefusedLock(null)
   }, [invoiceDate, open, siteTimezone])
 
   const beforeInvoice = isBeforeDateInput(date, invoiceDate)
   // The invoice date was set in the site time zone, so it is never in the future for the API even when the
   // browser-local today is still the day before.
   const latestDate = latestNotFutureDateInput(defaultCreditNoteDate(invoiceDate, siteTimezone))
-  const locked = isCreditDateLocked(date, lockDay)
+  const note = bookingDayNote(date, lockOfDay(date, refused, knownLock), invoiceDate)
   return {
     date,
     setDate,
-    setLockDay,
+    setRefusedLock,
     invoiceDate,
     latestDate,
     beforeInvoice,
-    lockedDay: locked ? lockDay : null,
-    invalid: isAfterDateInput(date, latestDate) || beforeInvoice || locked,
+    minDate: firstBookableDay(invoiceDate, knownLock),
+    note,
+    invalid: isAfterDateInput(date, latestDate) || beforeInvoice || Boolean(note?.refused),
   }
 }
 
@@ -171,7 +180,7 @@ export function CreateCreditNoteDialog({
   const createMutation = useCreateCreditNote()
   const { data: creditContext, isLoading: isCreditContextLoading } =
     useInvoiceCreditContext(open ? invoice.id : '')
-  const credit = useCreditDate(open, invoice.date.slice(0, 10), siteTimezone)
+  const credit = useCreditDate(open, invoice, siteTimezone)
   const form = useCreditLinesForm(invoice, open, creditContext, isCollectiveInvoice(invoice))
 
   const handleCreate = async () => {
@@ -187,10 +196,10 @@ export function CreateCreditNoteDialog({
       onOpenChange(false)
       onCreated(creditNote.id)
     } catch (error: unknown) {
-      const lockDay = readFiscalLockDay(error)
-      credit.setLockDay(lockDay)
+      const refused = refusedLock(error)
+      credit.setRefusedLock(refused)
       // The field hint names the lock day, so the toast would only repeat it.
-      if (!lockDay) toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
+      if (!refused) toast.error(getErrorMessage(error, t('creditNotes.createDialog.toast.createFailed')))
     }
   }
 
@@ -218,7 +227,8 @@ export function CreateCreditNoteDialog({
             invoiceDate={credit.invoiceDate}
             latestDate={credit.latestDate}
             beforeInvoice={credit.beforeInvoice}
-            lockedDay={credit.lockedDay}
+            minDate={credit.minDate}
+            note={credit.note}
             invalid={credit.invalid}
           />
 

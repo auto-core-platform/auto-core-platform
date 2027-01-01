@@ -114,6 +114,7 @@ export function PurchaseBillPaymentDialog({ open, onOpenChange, invoiceId, openA
                     <PurchaseBillPaymentFields
                         values={values}
                         onChange={set}
+                        invoiceId={invoiceId}
                         invoiceDate={terms?.invoiceDate}
                         noteRequired={noteRequired}
                     />

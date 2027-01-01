@@ -84,7 +84,7 @@ describe('bill form of a draft with an e-invoice (AUT-4302)', () => {
     vi.clearAllMocks()
     // No access to the file: the bill itself still carries the totals.
     vi.mocked(fetchWithAuth).mockImplementation(async () => new Response('{}', { status: 404 }))
-    asMock(postingLockApi.usePostingLock).mockReturnValue(null)
+    asMock(postingLockApi.usePostingLock).mockReturnValue({ lockDay: null, lockedUntil: null, closingUntil: null })
     asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
     asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Teile Beispiel GmbH' }, isLoading: false })

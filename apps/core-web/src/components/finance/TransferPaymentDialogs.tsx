@@ -6,7 +6,8 @@ import {
   useReverseTransferPayment,
 } from '@/api/useTransferPayments'
 import { Button } from '@/components/ui/button'
-import { DateField } from '@/components/ui/date-field'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
+import { useBookingLock } from '@/api/usePostingLock'
 import {
   Dialog,
   DialogContent,
@@ -58,6 +59,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
   const blocker = transferBlocker({ date, amount, reference }, today, outstanding)
   const reason = blocker ? t(`settlement.transfer.disabled.${blocker}`) : null
   const dateError = date > today ? getFieldIssueMessage('TRANSFER_DATE_IN_FUTURE') : null
+  const lock = useBookingLock({ invoiceId }, open)
   const booking = useTransferBooking(invoiceId, () => {
     setAmount(null)
     setReference('')
@@ -84,7 +86,7 @@ export function RecordTransferDialog({ invoiceId, outstanding, open, onOpenChang
           ) : null}
           <div className="space-y-1">
             <Label className={REQUIRED_LABEL_CLASS}>{t('settlement.transfer.date')}</Label>
-            <DateField value={date} onChange={setDate} maxDate={today} {...fieldInvalidProps(ids.dateError, dateError)} />
+            <BookingDateField value={date} onChange={setDate} maxDate={today} lock={lock} {...fieldInvalidProps(ids.dateError, dateError)} />
             <FieldError id={ids.dateError} message={dateError} />
           </div>
           <TransferAmountField value={amount} onChange={setAmount} onFocus={(event) => event.currentTarget.select()} />
@@ -195,6 +197,7 @@ export function ReverseTransferDialog(props: ReverseTransferProps) {
 function ReverseTransferForm({ invoiceId, paymentId, paymentDay, onClose }: ReverseTransferProps) {
   const { t } = useTranslation('finance')
   const reverse = useReverseTransferPayment(invoiceId)
+  const lock = useBookingLock({ invoiceId }, paymentId !== null)
   const [date, setDate] = useState(todayInputValue)
   return (
     <ReasonDialog
@@ -216,7 +219,7 @@ function ReverseTransferForm({ invoiceId, paymentId, paymentDay, onClose }: Reve
         )
       }}
     >
-      <ReversalDateField value={date} onChange={setDate} minDate={paymentDay} />
+      <ReversalDateField value={date} onChange={setDate} minDate={paymentDay} lock={lock} />
     </ReasonDialog>
   )
 }

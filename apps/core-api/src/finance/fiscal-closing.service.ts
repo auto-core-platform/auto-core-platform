@@ -13,7 +13,10 @@ import {
 import { SiteContextService } from '../site/site-context.service.js';
 import type { SetClosingDateDto } from './dto/fiscal-closing.dto.js';
 import { FinanceService } from './finance.service.js';
-import { recordPeriodChange } from './finance-lock-date-audit.js';
+import {
+  periodChangeStamp,
+  recordPeriodChange,
+} from './finance-lock-date-audit.js';
 import { lockFinanceSettings } from './fiscal-lock.helpers.js';
 import {
   ensureLegalEntityFinanceSettings,
@@ -104,7 +107,7 @@ export class FiscalClosingService {
       const after = next === null ? null : new Date(`${next}T00:00:00.000Z`);
       await tx.legalEntityFinanceSettings.update({
         where: { id: settings.id, tenant_id: tenantId },
-        data: { closing_date: after },
+        data: { closing_date: after, ...periodChangeStamp() },
       });
       await recordPeriodChange(tx, this.audit, {
         tenantId,

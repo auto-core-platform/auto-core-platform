@@ -6,7 +6,8 @@ import { ensureDefaultScopeContextHandshake } from './utils/scope-context-handsh
 const FIRM_A = createMockLegalEntity({ id: 'legal-entity-a', name: 'Firma A GmbH', country_iso: 'AT' });
 const FIRM_B = createMockLegalEntity({ id: 'legal-entity-b', name: 'Firma B GmbH', country_iso: 'AT' });
 
-// Pure display fixtures: the mocks answer per entity, the dates are never compared with today.
+// Pure display fixtures: the mocks answer per entity, the dates are never compared with today. Firm A is in closing (AUT-4901).
+const CLOSING_OF_FIRM_A = '2026-11-30';
 const LOCK_BY_ENTITY: Record<string, string | null> = {
   [FIRM_A.id]: null,
   [FIRM_B.id]: '2026-12-18',
@@ -44,6 +45,9 @@ async function installMocks(page: Page, errors: { console: string[]; failed: str
         dateTo: '2026-11-30',
         periodClosed: lockDate !== null,
         lockDate: lockDate ? `${lockDate}T00:00:00.000Z` : null,
+        closingDate: lockDate ? null : CLOSING_OF_FIRM_A,
+        periodChangedAt: lockDate ? null : '2026-12-01T09:30:00.000Z',
+        periodChangedByName: lockDate ? null : 'Anna Berger',
         exportProfile: { configured: true, canGenerate: true, gaps: [] },
         summary: { documentCount: 0, exportableCount: 0, blockedCount: 0, documentKinds: [], reasons: [] },
         tenantWideBlockers: [],
@@ -80,7 +84,7 @@ for (const viewport of [
     await page.goto('/finance/accounting-export-readiness');
     await page.waitForLoadState('networkidle');
     const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
-    await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
+    await expect(summary.getByText('Im Abschluss', { exact: true })).toBeVisible();
 
     await page.locator('#readiness-entity').click();
     await page.getByRole('option', { name: FIRM_B.name }).click();
@@ -93,10 +97,12 @@ for (const viewport of [
 
     await page.locator('#readiness-entity').click();
     await page.getByRole('option', { name: FIRM_A.name }).click();
-    await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
+    await expect(summary.getByText('Im Abschluss', { exact: true })).toBeVisible();
+    await expect(summary.getByText('Im Abschluss bis 30. Nov. 2026')).toBeVisible();
+    await expect(summary.getByTestId('period-last-change')).toContainText('Anna Berger');
     await expect(summary.getByText(/^Gesperrt bis/)).toHaveCount(0);
     await summary.scrollIntoViewIfNeeded();
-    await testInfo.attach(`readiness-lock-card-entity-a-open-de-${viewport.name}`, {
+    await testInfo.attach(`readiness-lock-card-entity-a-in-closing-de-${viewport.name}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

@@ -40,14 +40,30 @@ Gibt es mehr als einen Rechtsträger, steht oben **Rechtsträger**. Hinweis: *Pr
 Solange noch kein Sperrdatum gesetzt ist, können Sie das Feld leer lassen.
 
 <Warning>
-Wenn Sie ein Sperrdatum neu setzen oder **nach hinten** (auf ein späteres Datum) verschieben, öffnet sich **Fiskalsperre bestätigen**. Mit **Sperre bestätigen** sperren Sie Änderungen im Zeitraum bis einschließlich diesem Datum dauerhaft; das kann abgeschlossene Auswertungen betreffen. Brechen Sie ab, wenn Sie nicht bereit sind. Ein einmal gesetztes Sperrdatum lässt sich weder löschen noch auf ein früheres Datum zurücksetzen.
+Wenn Sie ein Sperrdatum neu setzen oder **nach hinten** (auf ein späteres Datum) verschieben, öffnet sich **Fiskalsperre bestätigen**. Mit **Sperre bestätigen** sperren Sie Änderungen im Zeitraum bis einschließlich diesem Datum dauerhaft; das kann abgeschlossene Auswertungen betreffen. Brechen Sie ab, wenn Sie nicht bereit sind. Zurück geht es nur über **Periode entsperren** (Inhaber oder Admin, mit Begründung).
 </Warning>
 
 | Ihre Aktion | Folge |
 | --- | --- |
 | Erstes Sperrdatum wählen und speichern | **Fiskalsperre bestätigen**, dann **Sperre bestätigen**; Daten an oder vor diesem Tag sind gesperrt |
 | Ein **späteres** Datum als das aktuelle Sperrdatum wählen | **Fiskalsperre bestätigen**, dann **Sperre bestätigen** |
-| Gesetztes Sperrdatum leeren oder früheres Datum wählen | Nicht möglich — ein gesetztes Sperrdatum kann nicht zurückgenommen werden |
+| Gesetztes Sperrdatum leeren oder früheres Datum wählen | Im Feld nicht möglich. Inhaber und Admin nutzen **Periode entsperren**; der Monat ist danach nur für die Buchhaltung wieder offen |
+
+Unter dem Sperrdatum steht, ob ein Monat **im Abschluss** ist: bis zu diesem Tag bucht nur noch die Buchhaltung.
+
+## Monat abschließen
+
+Unter **Exportbereitschaft** schließen Buchhaltung, Inhaber und Admin einen Monat in zwei Schritten ab. Die Karte zeigt den Stand des gewählten Rechtsträgers und wer ihn zuletzt geändert hat.
+
+| Stand | Wer bucht | Nächster Schritt |
+| --- | --- | --- |
+| **Offen** | alle mit Recht am Beleg | **Abschluss beginnen** |
+| **Im Abschluss** | Buchhaltung, Inhaber und Admin | **Endgültig sperren** oder **Für alle wieder öffnen** (mit Begründung) |
+| **Gesperrt** | niemand | **Periode entsperren** (Inhaber oder Admin) |
+
+Sie können einen offenen Monat auch direkt **endgültig sperren**. Die Datei für die Buchhaltung gibt es erst für einen gesperrten Monat.
+
+Ist ein Monat im Abschluss, bieten die Datumsfelder allen anderen nur Tage danach an und nennen den Grund. Wer noch buchen darf, sieht am Feld, dass die Buchung zum Monat im Abschluss zählt.
 
 ## Rechnungsnummern
 
@@ -89,7 +105,7 @@ Unter **Fiskalsteuerung** steht für **OWNER** und **ADMIN** zusätzlich **Inven
     Rechtsträger wählen, dann **Von** und **Bis** setzen. Standard ist der vorherige Kalendermonat.
   </Step>
   <Step title="Karten lesen">
-    **Exportierbar** zählt Belege ohne Blockiergrund. **Blockiert** zählt Belege mit mindestens einem Grund. Ein Klick auf **Exportierbar** oder **Blockiert** zeigt genau diese Belege; ein zweiter Klick hebt den Filter auf. **Zeitraum** zeigt **Geschlossen**, wenn das Sperrdatum das Periodenende abdeckt.
+    **Exportierbar** zählt Belege ohne Blockiergrund. **Blockiert** zählt Belege mit mindestens einem Grund. Ein Klick auf **Exportierbar** oder **Blockiert** zeigt genau diese Belege; ein zweiter Klick hebt den Filter auf. **Periodensperre** zeigt den Stand des Monats: **Offen**, **Im Abschluss** oder **Gesperrt** (siehe [Monat abschließen](#monat-abschließen)).
   </Step>
   <Step title="Blockierten Beleg öffnen">
     Klicken Sie auf die Zeile. Rechnung, Gutschrift oder Eingangsrechnung öffnet sich, damit Sie die Ursache dort beheben können.

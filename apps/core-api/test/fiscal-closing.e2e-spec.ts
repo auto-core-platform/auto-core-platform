@@ -164,6 +164,54 @@ describe('Month in closing (e2e)', () => {
     expect(history.actor_user_id).toBeTruthy();
   });
 
+  it('WHEN a month is in closing THEN the readiness page names its state per company and date fields get the day per role (AUT-4901)', async () => {
+    await resetTo(null);
+    await suite.basePrisma.user.updateMany({
+      where: { firebaseUid: `e2e-accounting-${suite.tenantId}` },
+      data: { firstName: 'Anna', lastName: 'Berger' },
+    });
+    await suite.prisma.legalEntityFinanceSettings.updateMany({
+      where: { tenant_id: suite.tenantId },
+      data: { period_changed_at: null, period_changed_by_user_id: null },
+    });
+    await setClosing('ACCOUNTING', { closing_date: CLOSING_DAY }).expect(200);
+    const readiness = async (id: string) =>
+      (
+        await api(
+          'ACCOUNTING',
+          'get',
+          `/finance/accounting-export-readiness?legalEntityId=${id}&dateFrom=${IN_MONTH}&dateTo=${CLOSING_DAY}`,
+        ).expect(200)
+      ).body;
+    const lockFor = async (role: Role) =>
+      (await api(role, 'get', '/finance/booking-lock').expect(200)).body;
+
+    const own = await readiness(companyId);
+    expect(own).toMatchObject({
+      periodClosed: false,
+      lockDate: null,
+      closingDate: CLOSING_DAY,
+      periodChangedByName: 'Anna Berger',
+    });
+    expect(Date.now() - Date.parse(own.periodChangedAt)).toBeLessThan(60_000);
+    expect(await readiness(otherCompanyId)).toMatchObject({
+      closingDate: null,
+      periodChangedAt: null,
+      periodChangedByName: null,
+    });
+
+    const inClosing = { lockedUntil: null, closingUntil: CLOSING_DAY };
+    expect(await lockFor('ACCOUNTING')).toEqual({
+      ...inClosing,
+      lockDay: null,
+    });
+    expect(await lockFor('SALES')).toEqual({
+      ...inClosing,
+      lockDay: CLOSING_DAY,
+    });
+    await api('TECH', 'get', '/finance/booking-lock').expect(403);
+  });
+
   it('WHEN the month is locked THEN accounting and admin are refused too, and an unlock lets only them in', async () => {
     await resetTo(null, CLOSING_DAY);
     for (const refused of [

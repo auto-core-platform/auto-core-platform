@@ -299,7 +299,10 @@ async function assertUndoPeriodOpen(
     await assertBookingDayOpen(tx, tenantId, legalEntityId, bookingDate);
   } catch (error) {
     const closed = readFiscalPeriodClosed(error);
-    throw closed ? bankPeriodLocked(closed.lockDay) : error;
+    // AUT-4901: a month in closing keeps its own text; its date is no lock date.
+    throw closed?.code === 'FISCAL_PERIOD_LOCKED'
+      ? bankPeriodLocked(closed.lockDay)
+      : error;
   }
 }
 

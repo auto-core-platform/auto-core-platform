@@ -13,6 +13,7 @@ const candidates = vi.hoisted(() => ({
   current: { data: [] as unknown[], isLoading: false, isError: false },
 }))
 
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: () => undefined }))
 vi.mock('@/api/useCreditMovements', () => ({
   usePayoutCredit: () => ({ mutate: payoutMutate, isPending: false }),
   useCreditPayoutOptions: () => ({ data: payoutOptions.current }),

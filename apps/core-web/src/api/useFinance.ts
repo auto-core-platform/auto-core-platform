@@ -90,6 +90,31 @@ export function useAdvanceLockDate(legalEntityId: string) {
     })
 }
 
+/** Begins the closing of a month, or opens it again for everyone with `closingDate: null` and a reason (AUT-4901). */
+export function useSetClosingDate(legalEntityId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: ['finance', 'closing-date', 'set'],
+        mutationFn: async ({ closingDate, reason }: { closingDate: string | null; reason?: string }) => {
+            const response = await fetchWithAuth(
+                `/api/finance/settings/closing-date?legal_entity_id=${encodeURIComponent(legalEntityId)}`,
+                {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ closing_date: closingDate, reason }),
+                },
+            )
+            if (!response.ok) await throwApiResponseError(response, 'Failed to move the closing date')
+            return response.json()
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: financeKeys.settings() })
+            queryClient.invalidateQueries({ queryKey: accountingExportKeys.all })
+            queryClient.invalidateQueries({ queryKey: postingLockKeys.all })
+        },
+    })
+}
+
 export function useRevenueGroups(options: { enabled?: boolean } = {}) {
     return useQuery<RevenueGroup[]>({
         queryKey: financeKeys.revenueGroups(),

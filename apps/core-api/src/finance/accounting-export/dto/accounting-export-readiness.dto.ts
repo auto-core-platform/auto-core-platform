@@ -321,6 +321,31 @@ export class AccountingExportReadinessResponseDto {
   lockDate!: string | null;
 
   @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description:
+      'Last day of the month in closing (AUT-4901), or null when no month after the lock date is in closing.',
+  })
+  closingDate!: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the lock or closing date was last moved; null for changes before AUT-4901.',
+  })
+  periodChangedAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Who last moved the lock or closing date.',
+  })
+  periodChangedByName!: string | null;
+
+  @ApiProperty({
     minimum: 1,
     maximum: 12,
     description:

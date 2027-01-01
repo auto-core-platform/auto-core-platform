@@ -755,14 +755,3 @@ export class PurchaseTaxPolicyResponseDto {
   @ApiProperty({ description: 'Standard rate preselected for new lines.' })
   defaultRate!: number;
 }
-
-export class PurchasePostingLockResponseDto {
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: '2026-01-31',
-    description:
-      'Last locked day (yyyy-MM-dd), or null when nothing is locked.',
-  })
-  lockDay!: string | null;
-}

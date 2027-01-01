@@ -2,10 +2,13 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Invoice } from '@/api/types'
+import { useBookingLock } from '@/api/usePostingLock'
 import deFinance from '../../../../../locales/de/finance.json'
 import { defaultCreditNoteDate } from '@/lib/credit-note-date'
 import { addLocalDays } from '@/lib/format/timezone'
 import { CreateCreditNoteDialog } from './create-credit-note-dialog-content'
+
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: vi.fn() }))
 
 const mocks = vi.hoisted(() => ({
   creditContext: undefined as { remainingLines: unknown[]; coverageStatus?: string } | undefined,
@@ -329,6 +332,29 @@ describe('CreateCreditNoteDialog default date and fiscal lock (AUT-2944)', () =>
 
     fireEvent.change(dateInput, { target: { value: today } })
     expect(dateInput).not.toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('CreateCreditNoteDialog with a month in closing (AUT-4901)', () => {
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.mocked(useBookingLock).mockReturnValue(undefined)
+  })
+
+  it.each([
+    ['may not book in it', '2026-11-30', 'November ist im Abschluss, Buchung ab 01.12.', true],
+    ['may still book in it', null, 'November ist im Abschluss, Buchung zählt noch zum November.', false],
+  ])('WHEN the person %s THEN the date field says so', (_case, lockDay, text, refused) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T10:00:00Z'))
+    vi.mocked(useBookingLock).mockReturnValue({ lockDay, lockedUntil: null, closingUntil: '2026-11-30' })
+    renderDialog({ ...invoice, date: '2026-11-10T00:00:00.000Z' } as Invoice)
+    fireEvent.change(screen.getByLabelText(deFinance.columns.reason), { target: { value: 'Mangel' } })
+    fireEvent.change(screen.getByLabelText(deFinance.creditNotes.createDialog.creditDate), { target: { value: '2026-11-28' } })
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: deFinance.actions.createDraft }).disabled).toBe(refused)
   })
 })
 

@@ -23,6 +23,7 @@ const mockSettings: {
   fiscal_year_start_month: number;
   legal_entity_id: string | null;
   lock_date: string | null;
+  closing_date?: string | null;
   invoice_prefix: string;
   next_invoice_number: number;
   sales_order_prefix: string;
@@ -188,6 +189,24 @@ describe("FinanceSettingsTab Strg+K dialogs on the fiscal sub tab (AUT-4292)", (
       ).toHaveAttribute("aria-selected", "true");
     },
   );
+});
+
+describe("FinanceSettingsTab month in closing (AUT-4901)", () => {
+  afterEach(() => {
+    cleanup();
+    delete mockSettings.closing_date;
+  });
+
+  it.each([
+    ["after the lock date", "2026-01-31", "Im Abschluss bis 31.01.2026: bis dahin bucht nur die Buchhaltung."],
+    ["already locked", "2025-12-31", "Kein Monat im Abschluss"],
+    ["missing", null, "Kein Monat im Abschluss"],
+  ])("WHEN the closing date is %s THEN the line below the lock date says so", (_case, closingDate, text) => {
+    mockSettings.closing_date = closingDate;
+    render(<FinanceTabHarness canEdit={false} />);
+
+    expect(screen.getByTestId("finance-closing-date")).toHaveTextContent(text);
+  });
 });
 
 describe("FinanceSettingsTab export tab visibility (AUT-2297)", () => {

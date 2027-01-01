@@ -96,7 +96,10 @@ describe('FinanceService revenue groups (AUT-2169)', () => {
 
   it('refuses to deactivate the default group', async () => {
     const { service, prisma } = setup();
-    prisma.revenueGroup.findFirst.mockResolvedValue({ id: 7, is_default: true });
+    prisma.revenueGroup.findFirst.mockResolvedValue({
+      id: 7,
+      is_default: true,
+    });
     await expect(
       service.updateRevenueGroup(7, { is_active: false }),
     ).rejects.toBeInstanceOf(ConflictException);

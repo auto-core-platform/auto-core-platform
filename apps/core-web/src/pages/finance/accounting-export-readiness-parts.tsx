@@ -18,10 +18,10 @@ import { Label } from '@/components/ui/label'
 import { PeriodQuickSelect } from '@/components/period-quick-select'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { InfoHint } from '@/components/ui/info-hint'
-import { formatCurrency, formatDateShort } from '@/lib/format'
+import { formatCurrency, formatDateShort, formatDateTimeInLanguage } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCanOpenExportProfile, useWhatToDoTexts } from './accounting-export-readiness-actions'
-import { ReadinessLockActions } from './accounting-export-readiness-lock'
+import { periodStateUntil, ReadinessLockActions, type PeriodState } from './accounting-export-readiness-lock'
 
 const ALL_FILTER_VALUE = 'all'
 
@@ -271,6 +271,48 @@ function SummaryCard({
   )
 }
 
+/** State of the chosen period: open, in closing or locked, with the date behind it and who last changed it (AUT-4901). */
+function PeriodStateCard({ response }: { response: AccountingExportReadinessResponse | undefined }) {
+  const { t, i18n } = useTranslation('finance')
+  if (!response) return <SummaryCard label={t('accountingExportReadiness.lockTitle')} value={undefined} />
+
+  const { lockDate, closingDate, periodChangedAt, periodChangedByName } = response
+  const day = (date: string) => formatDateShort(date, { timeZone: 'UTC' })
+  const state: PeriodState = response.periodClosed ? 'locked' : periodStateUntil(response.dateTo, lockDate, closingDate)
+  const openDetail = lockDate
+    ? t('accountingExportReadiness.lockDateOnly', { date: day(lockDate) })
+    : t('accountingExportReadiness.lockNoDate')
+  const detail = {
+    locked: t('accountingExportReadiness.lockUntil', { date: day(lockDate ?? response.dateTo) }),
+    inClosing: t('accountingExportReadiness.monthEnd.closingUntil', { date: day(closingDate ?? response.dateTo) }),
+    open: openDetail,
+  }[state]
+
+  return (
+    <SummaryCard
+      label={t('accountingExportReadiness.lockTitle')}
+      value={t(`accountingExportReadiness.monthEnd.state.${state}`)}
+      detail={detail}
+      footer={
+        <div className="mt-1 space-y-1 text-sm text-muted-foreground">
+          {periodChangedAt ? (
+            <p data-testid="period-last-change">
+              {[periodChangedByName, formatDateTimeInLanguage(periodChangedAt, i18n.language)].filter(Boolean).join(', ')}
+            </p>
+          ) : null}
+          {state === 'locked' ? null : (
+            <p className="flex items-center gap-1">
+              <span>{t('accountingExportReadiness.lockExportRule')}</span>
+              <InfoHint label={t('accountingExportReadiness.lockHintLabel')}>{t('accountingExportReadiness.lockExportRuleHint')}</InfoHint>
+            </p>
+          )}
+          <ReadinessLockActions legalEntityId={response.legalEntityId} lockDate={lockDate} closingDate={closingDate} shownState={state} />
+        </div>
+      }
+    />
+  )
+}
+
 export function ReadinessSummary({
   response,
   selectedStatus,
@@ -286,19 +328,6 @@ export function ReadinessSummary({
     onToggle: () => onStatusToggle(selectedStatus === status ? '' : status),
   })
   const summary = response?.summary
-  const lockLabel = response
-    ? response.periodClosed
-      ? t('accountingExportReadiness.lockLocked')
-      : t('accountingExportReadiness.lockNotLocked')
-    : undefined
-  const lockDateText = response?.lockDate ? formatDateShort(response.lockDate, { timeZone: 'UTC' }) : ''
-  const lockDetail = !response
-    ? undefined
-    : !response.lockDate
-      ? t('accountingExportReadiness.lockNoDate')
-      : response.periodClosed
-        ? t('accountingExportReadiness.lockUntil', { date: lockDateText })
-        : t('accountingExportReadiness.lockDateOnly', { date: lockDateText })
 
   const grossDetail = (amount: string | undefined) =>
     amount === undefined ? undefined : t('accountingExportReadiness.grossSum', { amount: formatCurrency(amount) })
@@ -318,26 +347,7 @@ export function ReadinessSummary({
         filter={statusFilter('BLOCKED')}
         detail={grossDetail(summary?.blockedGross)}
       />
-      <SummaryCard
-        label={t('accountingExportReadiness.lockTitle')}
-        value={lockLabel}
-        detail={lockDetail}
-        footer={
-          response ? (
-            <div className="mt-1 space-y-1 text-sm text-muted-foreground">
-              {response.periodClosed ? null : (
-                <p className="flex items-center gap-1">
-                  <span>{t('accountingExportReadiness.lockExportRule')}</span>
-                  <InfoHint label={t('accountingExportReadiness.lockHintLabel')}>
-                    {t('accountingExportReadiness.lockExportRuleHint')}
-                  </InfoHint>
-                </p>
-              )}
-              <ReadinessLockActions legalEntityId={response.legalEntityId} lockDate={response.lockDate} />
-            </div>
-          ) : null
-        }
-      />
+      <PeriodStateCard response={response} />
     </section>
   )
 }

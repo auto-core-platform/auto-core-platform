@@ -3,7 +3,8 @@ import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useC
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import { useInvalidDateFields } from '@/hooks/useInvalidDateFields'
 import { formatQuantityInput } from '@/lib/format'
-import { isCreditDateLocked, readFiscalLockDay } from '@/lib/credit-note-date'
+import { type BookingLock, useBookingLock } from '@/api/usePostingLock'
+import { lockOfDay, refusedLock } from '@/features/posting-date/booking-lock'
 import { isBeforeDateInput } from '@/lib/date-utils'
 import {
   formatAmountInput,
@@ -86,8 +87,9 @@ export function useCreditNoteDraft({
   const [reason, setReason] = React.useState(() => savedText(creditNote).reason)
   const [lines, setLines] = React.useState<DraftLineState[]>([])
   const [version, setVersion] = React.useState(1)
-  /** Lock day the API named when it rejected the draft date; the field shows it until another date is chosen. */
-  const [lockDay, setLockDay] = React.useState<string | null>(null)
+  /** What the API named when it rejected the draft date; the field shows it until another date is chosen. */
+  const [refused, setRefused] = React.useState<BookingLock | null>(null)
+  const knownLock = useBookingLock({ invoiceId: creditNote?.originalInvoiceId }, canEditDraft)
   const lastSavedRef = React.useRef<string | null>(null)
   /** Newest server version, also while a save is still updating the `version` state. */
   const versionRef = React.useRef(1)
@@ -163,7 +165,7 @@ export function useCreditNoteDraft({
       try {
         await saveDraft(snapshot, signal)
       } catch (error: unknown) {
-        setLockDay(readFiscalLockDay(error))
+        setRefused(refusedLock(error))
         throw error
       }
     },
@@ -222,7 +224,8 @@ export function useCreditNoteDraft({
     lineValidationErrors,
     hasInvalidLines: lineValidationErrors.size > 0,
     dateBeforeInvoice: isBeforeDateInput(date, minDate),
-    dateLockedDay: isCreditDateLocked(date, lockDay) ? lockDay : null,
+    knownLock,
+    dateLock: lockOfDay(date, refused, knownLock),
     saveStatus,
     saveDraft,
     flush,

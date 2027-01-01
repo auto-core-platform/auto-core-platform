@@ -361,9 +361,9 @@ describe('FinanceService settings per legal entity (AUT-1651)', () => {
         entities: [],
         activeSite: null,
       });
-      await expect(
-        service.advanceLockDate('2026-11-30'),
-      ).rejects.toMatchObject({ status: 404 });
+      await expect(service.advanceLockDate('2026-11-30')).rejects.toMatchObject(
+        { status: 404 },
+      );
     });
   });
 

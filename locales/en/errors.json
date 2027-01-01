@@ -6,7 +6,7 @@
   },
   "lockedOn": {
     "FISCAL_PERIOD_LOCKED": "Fiscal period locked (lock date {{lockDay}}).",
-    "FISCAL_PERIOD_IN_CLOSING": "The month is being closed (until {{lockDay}}). Use a later date or ask accounting.",
+    "FISCAL_PERIOD_IN_CLOSING": "{{month}} is being closed. Please book with a date from {{firstOpenDay}} or ask accounting.",
     "BANK_PERIOD_LOCKED": "Booking day locked (lock date {{lockDay}}). Book in an open period."
   },
   "taxCaseAccountMissing": {

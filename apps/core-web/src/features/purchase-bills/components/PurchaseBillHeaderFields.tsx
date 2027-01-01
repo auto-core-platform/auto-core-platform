@@ -166,7 +166,7 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
         <PostingDateField
           documentDate={form.invoiceDate}
           choice={form.posting.choice}
-          lockDay={form.posting.lockDay}
+          lock={form.posting.lock}
           onInvalidChange={form.invalidDates.report.postingDate}
           onChange={(postingDate) => {
             form.posting.setChoice(postingDate)

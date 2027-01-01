@@ -40,6 +40,14 @@ export async function recordEntityLockDateAudit(
   });
 }
 
+/** Who moves a lock or closing date, and when: stored on the company's row for the state of the month (AUT-4901). */
+export function periodChangeStamp() {
+  return {
+    period_changed_at: new Date(),
+    period_changed_by_user_id: TenantContextStorage.getUser()?.userId ?? null,
+  };
+}
+
 type DateChange = { before: Date | null; after: Date | null };
 
 /**

@@ -39,7 +39,7 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
     });
   }
 
-  test('AUT-1307: no lock date shows "Nicht gesperrt" and "Kein Sperrdatum gesetzt"', async ({ page }, testInfo) => {
+  test('AUT-1307: no lock date shows "Offen" and "Kein Sperrdatum gesetzt"', async ({ page }, testInfo) => {
     const { consoleErrors, failedResponses } = await mockAccountingReadinessPage(page, undefined, {
       response: { periodClosed: false, lockDate: null },
     });
@@ -48,7 +48,7 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
     await page.waitForLoadState('networkidle');
 
     const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
-    await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
+    await expect(summary.getByText('Offen', { exact: true })).toBeVisible();
     await expect(summary.getByText('Kein Sperrdatum gesetzt')).toBeVisible();
 
     expect(failedResponses, 'failed API responses').toEqual([]);
@@ -61,7 +61,7 @@ test.describe('Accounting export readiness lock card (AUT-1307)', () => {
   });
 });
 
-test('AUT-1307: lock date set but period still open shows "Nicht gesperrt" and "Sperrdatum: ..."', async ({ page }, testInfo) => {
+test('AUT-1307: lock date set but period still open shows "Offen" and "Sperrdatum: ..."', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await mockAccountingReadinessPage(page, undefined, {
     response: { periodClosed: false, lockDate: '2026-10-31T00:00:00.000Z' },
@@ -71,7 +71,7 @@ test('AUT-1307: lock date set but period still open shows "Nicht gesperrt" and "
   await page.waitForLoadState('networkidle');
 
   const summary = page.getByRole('region', { name: 'Zusammenfassung Bereitschaft' });
-  await expect(summary.getByText('Nicht gesperrt')).toBeVisible();
+  await expect(summary.getByText('Offen', { exact: true })).toBeVisible();
   await expect(summary.getByText('Sperrdatum: 31. Okt. 2026')).toBeVisible();
   await expect(summary.getByText(/^Gesperrt bis/)).toHaveCount(0);
 

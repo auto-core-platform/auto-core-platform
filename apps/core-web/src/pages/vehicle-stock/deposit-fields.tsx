@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
 
 import type { DepositMethod, DepositResolution, PayBackMethod } from '@/api/vehicle-stock'
-import { DateField } from '@/components/ui/date-field'
+import { useBookingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { REQUIRED_LABEL_CLASS } from '@/components/ui/required-label'
@@ -68,6 +69,8 @@ export function DepositReceivedFields({
   receiptRequired: boolean
 }) {
   const { t } = useTranslation('vehicleStock')
+  // A deposit that is already booked keeps its day, also when that month was closed since.
+  const lock = useBookingLock({}, storedMethod === null)
   // An old deposit without a payment type may still be completed with any of the three.
   const methods = offeredMethods(acpRegister && storedMethod !== '', storedMethod || null)
   return (
@@ -84,7 +87,8 @@ export function DepositReceivedFields({
         <Label htmlFor="reservation-deposit-received" className="mb-1 text-xs text-muted-foreground">
           {t('reservation.receivedOn')}
         </Label>
-        <DateField
+        <BookingDateField
+          lock={lock}
           id="reservation-deposit-received"
           value={draft.receivedOn}
           onChange={(receivedOn) => onChange({ receivedOn })}

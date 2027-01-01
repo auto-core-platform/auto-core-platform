@@ -2,9 +2,9 @@ import type { TFunction } from 'i18next'
 
 import {
   createAccountingAllocationBackfillAction,
-  createAccountingExportCloseMonthAction,
   createAccountingExportCreateAction,
   createAccountingExportReadinessEmptyActions,
+  createMonthEndActions,
   createNotExportedActions,
   createSetCreditorAccountAction,
 } from '../accounting-export-readiness-actions'
@@ -42,7 +42,7 @@ const t = ((key: string) => key) as TFunction<'finance'>
 
 export const registeredFinanceActions = () => [
   createAccountingAllocationBackfillAction(t),
-  createAccountingExportCloseMonthAction(t),
+  ...Object.values(createMonthEndActions(t)),
   createAccountingExportCreateAction(t),
   ...Object.values(createAccountingExportReadinessEmptyActions(t)),
   ...Object.values(createNotExportedActions(t)),

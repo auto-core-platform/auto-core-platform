@@ -35,7 +35,7 @@ describe('PurchaseBillForm posting date and autosave (AUT-4613)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    asMock(postingLockApi.usePostingLock).mockReturnValue(null)
+    asMock(postingLockApi.usePostingLock).mockReturnValue({ lockDay: null, lockedUntil: null, closingUntil: null })
     asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
     asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
     asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Vendor One' }, isLoading: false })

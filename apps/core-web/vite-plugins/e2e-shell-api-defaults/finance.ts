@@ -10,6 +10,9 @@ export const financeDefaults: Readonly<Record<string, unknown>> = {
   // AUT-3338: order, vehicle sale and invoice draft pages list their down payments.
   '/api/down-payments': { items: [] },
 
+  // AUT-4901: every dialog that books on a day asks which days are closed: none.
+  '/api/finance/booking-lock': { lockDay: null, lockedUntil: null, closingUntil: null },
+
   '/api/finance/dashboard-revenue': { siteCount: 1, current: NO_REVENUE, previous: NO_REVENUE },
 
   // The same hint as `overdue-flags` for one picked customer (order dialog, planner, sales order).

@@ -20,8 +20,3 @@ export function readFiscalLockDay(error: unknown): string | null {
   const day = body.lockDay ?? body.params?.lockDay
   return typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null
 }
-
-/** True when a `YYYY-MM-DD` credit date lies on or before the known lock day. */
-export function isCreditDateLocked(date: string, lockDay: string | null): boolean {
-  return lockDay !== null && date !== '' && date <= lockDay
-}

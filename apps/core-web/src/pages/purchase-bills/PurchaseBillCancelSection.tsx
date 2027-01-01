@@ -12,7 +12,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { InfoHint } from '@/components/ui/info-hint'
-import { DateField } from '@/components/ui/date-field'
+import { usePostingLock } from '@/api/usePostingLock'
+import { BookingDateField } from '@/features/posting-date/BookingDateField'
 import { guardDateSave } from '@/components/ui/date-guard'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -39,6 +40,7 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
     const [error, setError] = useState<string | null>(null)
     const [lockedDay, setLockedDay] = useState<string | null>(null)
     const [counterEntryDate, setCounterEntryDate] = useState('')
+    const lock = usePostingLock({ billId: invoiceId }, open && lockedDay !== null)
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
@@ -113,7 +115,8 @@ function CancelBillDialog({ invoiceId, open, onClose }: { invoiceId: string; ope
                     {lockedDay && (
                         <div className="space-y-2 rounded-md border bg-muted/40 p-3">
                             <Label htmlFor="bill-counter-entry-date">{t('purchaseBills.counterEntry.dateLabel')}</Label>
-                            <DateField
+                            <BookingDateField
+                                lock={lock}
                                 id="bill-counter-entry-date"
                                 className="max-sm:min-h-11"
                                 value={counterEntryDate}

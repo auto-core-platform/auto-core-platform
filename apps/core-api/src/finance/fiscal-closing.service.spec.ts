@@ -3,6 +3,7 @@ import { TenantContextStorage } from '../common/services/tenant-context.storage.
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { mayPostInClosing } from './closing-permission.js';
+import { asMember } from './closing-permission.spec.support.js';
 import { FinanceService } from './finance.service.js';
 import { FiscalClosingController } from './fiscal-closing.controller.js';
 import { FiscalClosingService } from './fiscal-closing.service.js';
@@ -40,6 +41,7 @@ function build(dates: { lock?: string; closing?: string } = {}) {
     ...fake,
     audit,
     row,
+    finance,
     closing: new FiscalClosingService(...services, finance),
     unlocking: new FiscalPeriodUnlockService(...services, finance),
   };
@@ -126,10 +128,41 @@ describe('closing date of a company (AUT-4900)', () => {
   });
 
   it('writes nothing for the stored date', async () => {
-    const { closing, audit } = build({ closing: '2026-12-31' });
+    const { closing, audit, row } = build({ closing: '2026-12-31' });
     await closing.setClosingDate({ closing_date: '2026-12-31' }, 'le-1');
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
+    expect(row()).not.toHaveProperty('period_changed_at');
   });
+
+  it.each<[string, (services: ReturnType<typeof build>) => Promise<unknown>]>([
+    [
+      'starts the closing',
+      ({ closing }) =>
+        closing.setClosingDate({ closing_date: '2027-01-05' }, 'le-1'),
+    ],
+    [
+      'locks for good',
+      ({ finance }) => finance.advanceLockDate('2027-01-05', 'le-1'),
+    ],
+    [
+      'unlocks',
+      ({ unlocking }) =>
+        unlocking.unlock({ new_lock_date: '2026-11-30', reason: 'x' }, 'le-1'),
+    ],
+  ])(
+    'keeps who %s and when for the state of the month (AUT-4901)',
+    async (_name, change) => {
+      const services = build({ lock: '2026-12-31' });
+
+      await asMember('ACCOUNTING', () => change(services));
+
+      expect(services.row()).toMatchObject({
+        period_changed_at: NOW,
+        period_changed_by_user_id: 'uid-1',
+      });
+      expect(services.row('le-2')).not.toHaveProperty('period_changed_at');
+    },
+  );
 
   it.each([
     ['none', undefined, '2026-12-31'],

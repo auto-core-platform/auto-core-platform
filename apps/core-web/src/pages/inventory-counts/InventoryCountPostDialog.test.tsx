@@ -11,6 +11,7 @@ const { mockUsePreview } = vi.hoisted(() => ({
   mockUsePreview: vi.fn(),
 }))
 
+vi.mock('@/api/usePostingLock', () => ({ useBookingLock: () => undefined }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 vi.mock('@/api/inventory-counts', () => ({

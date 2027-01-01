@@ -4130,6 +4130,22 @@ export interface paths {
         patch: operations["FinanceController_updateRevenueGroup"];
         trace?: never;
     };
+    "/api/finance/booking-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["BookingLockController_getBookingLock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/settings/closing-date": {
         parameters: {
             query?: never;
@@ -20959,12 +20975,22 @@ export interface components {
             /** @description Standard rate preselected for new lines. */
             defaultRate: number;
         };
-        PurchasePostingLockResponseDto: {
+        BookingLockResponseDto: {
             /**
-             * @description Last locked day (yyyy-MM-dd), or null when nothing is locked.
+             * @description Last day closed for the caller (yyyy-MM-dd), or null when every day is open.
              * @example 2026-01-31
              */
             lockDay: string | null;
+            /**
+             * @description Lock date: last day closed for everyone.
+             * @example 2025-12-31
+             */
+            lockedUntil: string | null;
+            /**
+             * @description Last day of the month in closing. Days up to it are open only to members who may book there.
+             * @example 2026-01-31
+             */
+            closingUntil: string | null;
         };
         PurchaseInvoiceSummaryBucketDto: {
             count: number;
@@ -25989,6 +26015,18 @@ export interface components {
             /** @description Whether the lock date covers the period end. Exports require a closed period. */
             periodClosed: boolean;
             lockDate: string | null;
+            /**
+             * Format: date
+             * @description Last day of the month in closing (AUT-4901), or null when no month after the lock date is in closing.
+             */
+            closingDate: string | null;
+            /**
+             * Format: date-time
+             * @description When the lock or closing date was last moved; null for changes before AUT-4901.
+             */
+            periodChangedAt: string | null;
+            /** @description Who last moved the lock or closing date. */
+            periodChangedByName: string | null;
             /** @description First month (1-12) of the legal entity fiscal year; drives period quick picks. */
             fiscalYearStartMonth: number;
             exportProfile: components["schemas"]["AccountingExportReadinessProfileDto"];
@@ -46892,7 +46930,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchasePostingLockResponseDto"];
+                    "application/json": components["schemas"]["BookingLockResponseDto"];
                 };
             };
         };
@@ -52136,6 +52174,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueGroupResponseDto"];
+                };
+            };
+        };
+    };
+    BookingLockController_getBookingLock: {
+        parameters: {
+            query?: {
+                /** @description Invoice the booking belongs to; its company applies. */
+                invoiceId?: string;
+                /** @description Vehicle purchase the payment belongs to. */
+                vehiclePurchaseId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingLockResponseDto"];
                 };
             };
         };

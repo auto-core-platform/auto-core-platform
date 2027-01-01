@@ -651,7 +651,7 @@ test.describe('Credit notes UI', () => {
       await dialog.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
       await expect(dateInput).toHaveAttribute('aria-invalid', 'true');
       await expect(
-        dialog.getByText(DE_FINANCE.creditNotes.createDialog.lockedDateHint.replace('{{date}}', today)),
+        dialog.getByText(DE_FINANCE.bookingDay.lockedDay.replace('{{date}}', today)),
       ).toBeVisible();
       await testInfo.attach(`aut-2944-credit-date-locked-hint-de-${width}`, {
         body: await page.screenshot(),
@@ -717,7 +717,7 @@ test.describe('Credit notes UI', () => {
 
       await expect(dateInput).toHaveAttribute('aria-invalid', 'true');
       await expect(
-        page.getByText(DE_FINANCE.creditNotes.createDialog.lockedDateHint.replace('{{date}}', '30.09.2026')),
+        page.getByText(DE_FINANCE.bookingDay.lockedDay.replace('{{date}}', '30.09.2026')),
       ).toBeVisible();
       await testInfo.attach(`aut-2944-draft-date-locked-hint-de-${width}`, {
         body: await page.screenshot(),
