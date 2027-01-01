@@ -458,6 +458,8 @@ describe('Warranty claims (AUT-464, e2e)', () => {
     return row?.updatedAt;
   }
 
+  const today = () => new Date().toISOString().slice(0, 10);
+
   function completeClaimBody(fixture: OrderFixture) {
     return {
       complaint: 'Kupplung rutscht bei Kaltstart',
@@ -802,7 +804,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
       const approval = {
         status: 'APPROVED',
-        decisionDate: '2026-10-10',
+        decisionDate: today(),
         approvedAmountNet: 840,
       };
       for (const [body, code] of [
@@ -858,7 +860,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       });
       await patchClaim(fixture.orderId, claimId, {
         status: 'APPROVED',
-        decisionDate: '2026-10-10',
+        decisionDate: today(),
         approvedAmountNet: 840,
         differenceBearer: 'GOODWILL',
       });
