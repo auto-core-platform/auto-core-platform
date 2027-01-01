@@ -176,9 +176,9 @@ export function mockListLayout() {
 }
 
 /**
- * The virtualizer ends a scroll 150 ms after the last scroll event, also on an unmounted table. Awaited in `afterAll`
- * of a file that scrolls, it keeps that timer from firing after jsdom is gone ("window is not defined", an unhandled
- * error that fails the whole run on a slow runner).
+ * The virtualizer ends a scroll 150 ms after the last scroll event. Awaited in `afterAll` of a file that scrolls, this
+ * lets that timer end before jsdom is gone. An unmounted table cancels the timer itself since virtual-core 3.17.8, so
+ * the wait is only a precaution and can go (AUT-4945).
  */
 export const settleVirtualizerTimers = () => new Promise<void>((resolve) => setTimeout(resolve, 200))
 
