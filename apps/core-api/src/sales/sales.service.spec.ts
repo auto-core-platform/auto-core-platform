@@ -445,6 +445,40 @@ describe('SalesService', () => {
       tx.invoice.updateMany.mockClear();
     });
 
+    it.each([
+      ['another recipient', 'cust-2', true],
+      ['the same recipient', 'cust-1', false],
+    ])(
+      "AUT-4910: %s on a draft clears the customer's order number: %s -> %s",
+      async (_label, customerId, cleared) => {
+        mockDraft({
+          id: 'inv-1',
+          status: InvoiceStatus.DRAFT,
+          customer_id: 'cust-1',
+          sales_order_id: 'so-1',
+          global_discount_type: null,
+          global_discount_value: null,
+          items: [],
+        });
+        tx.salesOrder.updateMany.mockClear();
+
+        await service.updateDraft('inv-1', {
+          customerId,
+          items: [{ ...line, description: 'Labor' }],
+        });
+
+        const clear = {
+          where: { id: 'so-1', tenant_id: 'tenant-1' },
+          data: { payer_order_number: null },
+        };
+        if (cleared) {
+          expect(tx.salesOrder.updateMany).toHaveBeenCalledWith(clear);
+        } else {
+          expect(tx.salesOrder.updateMany).not.toHaveBeenCalledWith(clear);
+        }
+      },
+    );
+
     it('AUT-2424: returns 404 for a draft of another location and changes nothing', async () => {
       mockPrisma.invoice.findFirst.mockResolvedValue(null);
 

@@ -163,6 +163,13 @@ export class SalesService {
           },
           data: { customer_id: invoiceData.customerId },
         });
+        // AUT-4910: the number belongs to the recipient, so another one starts without it.
+        if (invoiceData.customerId !== draft.customer_id) {
+          await tx.salesOrder.updateMany({
+            where: { id: draft.sales_order_id, tenant_id: tenantId },
+            data: { payer_order_number: null },
+          });
+        }
       }
 
       return reconcileDraftInvoiceItems(tx, {

@@ -170,7 +170,11 @@ export class InvoiceFinalizationService {
             tenantId,
             recipient: fullInvoice.customer,
             orders: await tx.salesOrder.findMany({
-              where: { id: invoice.sales_order_id, tenant_id: tenantId },
+              where: {
+                id: invoice.sales_order_id,
+                tenant_id: tenantId,
+                site_id: fullInvoice.site_id ?? undefined,
+              },
               select: { id: true, payer_order_number: true },
             }),
             overrideReason: blockContext?.payerReferenceOverrideReason,

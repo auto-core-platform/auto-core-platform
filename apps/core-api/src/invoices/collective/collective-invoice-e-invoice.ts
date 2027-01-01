@@ -3,6 +3,7 @@ import { eInvoiceFactsIncomplete } from '../../e-invoice/e-invoice-errors.js';
 import {
   type EInvoiceFactSource,
   frozenUnitsOf,
+  sharedOrderNumberOf,
   toEInvoiceFacts,
 } from '../../e-invoice/e-invoice-facts.js';
 import type { EInvoiceSeller } from '../../e-invoice/e-invoice-issuance.gate.js';
@@ -27,18 +28,8 @@ export const collectiveFactSource = (
   global_discount_value: null,
   items: [],
   frozenUnits: frozenUnitsOf(snapshot),
-  frozenOrderReference: sharedOrderNumber(snapshot),
+  frozenOrderReference: sharedOrderNumberOf(snapshot),
 });
-
-/** AUT-4910: the e-invoice has one order reference, so only a number all delivery notes share is sent. */
-function sharedOrderNumber({
-  deliveries,
-}: InvoiceSnapshotV3): string | undefined {
-  const numbers = new Set(
-    deliveries.map((delivery) => delivery.customer_order_number),
-  );
-  return numbers.size === 1 ? [...numbers][0] : undefined;
-}
 
 /** Names the first line that cannot be written; nobody finds it among 1,000. */
 function assertLinesWritable({ items }: InvoiceSnapshotV3): void {

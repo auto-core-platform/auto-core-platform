@@ -33,6 +33,16 @@ export type EInvoiceFactSource = {
   frozenOrderReference?: string;
 };
 
+/** AUT-4910: the e-invoice has one order reference, so only a number all delivery notes share is sent. */
+export function sharedOrderNumberOf({
+  deliveries,
+}: EInvoiceSnapshot): string | undefined {
+  const numbers = new Set(
+    deliveries?.map((delivery) => delivery.customer_order_number),
+  );
+  return numbers.size === 1 ? [...numbers][0] : undefined;
+}
+
 /** Units of a snapshot with deliveries; undefined for every other one. A line without a unit is left out and refused. */
 export function frozenUnitsOf({
   deliveries,
@@ -282,6 +292,7 @@ export async function loadCorrectionFacts(
     loadEInvoiceFacts(tx, tenantId, legalEntityId, {
       ...invoice,
       frozenUnits: frozenUnitsOf(original),
+      frozenOrderReference: sharedOrderNumberOf(original),
     })
   );
 }
