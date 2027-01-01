@@ -11,7 +11,6 @@
   "globalSetup": "<rootDir>/test/typst-global-setup.mjs",
   "setupFilesAfterEnv": [
     "<rootDir>/test/jest-esm-setup.ts",
-    "<rootDir>/test/jest-e2e-member-role-setup.ts",
     "<rootDir>/test/mcp-e2e-legacy-env.aut605.ts"
   ],
   "transform": {

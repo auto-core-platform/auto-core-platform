@@ -45,7 +45,7 @@ describe('buildMePermissions', () => {
     expect(versionOf(memberRow('ADMIN'))).toBe(before);
     expect(versionOf({ ...admin, authorization_version: 2 })).not.toBe(before);
     // The flags count on their own, with the same role and permissions.
-    const access = accessOfMember(admin as never);
+    const access = accessOfMember(admin);
     for (const flag of ['isOwner', 'isDemo'] as const) {
       expect(
         buildMePermissions(

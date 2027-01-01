@@ -17,7 +17,7 @@ export function memberRow<T extends object>(
     roleAssignments: (shadow?.roleKeys ?? []).map((key) => ({
       role: {
         id: `role-${key}`,
-        system_key: key as string | null,
+        system_key: key,
         is_active: true,
         version: 1,
         permission_ids: [] as string[],
