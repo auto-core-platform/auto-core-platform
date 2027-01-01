@@ -2036,7 +2036,8 @@ export const GLOBAL_MODEL_TO_ONE_RELATIONS: ReadonlySet<string> = new Set([
 
 /**
  * Lists below a tenant-scoped parent are not scoped here: their rows hang on a parent row that is
- * already scoped, and tenant-composite-fk-guard.spec.ts guards the foreign keys.
+ * already scoped. Composite foreign keys keep both in one tenant, except for the single-column ones
+ * still listed in tenant-composite-fk-guard.spec.ts (PENDING_SINGLE_COLUMN_FKS).
  */
 function isTenantScopedListRelation(
   modelName: string,
