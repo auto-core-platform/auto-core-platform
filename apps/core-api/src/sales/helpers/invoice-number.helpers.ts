@@ -25,16 +25,24 @@ export function calendarYearInTimeZone(
   return Number(formatted);
 }
 
+/** One formatter per time zone: building one costs far more than using it, and lists convert every invoice. */
+const calendarDateFormats = new Map<string, Intl.DateTimeFormat>();
+
 export function calendarDateInTimeZone(
   instant: Date,
   timeZone = DEFAULT_INVOICE_TIME_ZONE,
 ): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
+  let format = calendarDateFormats.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    calendarDateFormats.set(timeZone, format);
+  }
+  return format.format(instant);
 }
 
 export function addCalendarDays(isoDate: string, days: number): string {

@@ -4,10 +4,11 @@ import {
   InvoiceStatus,
   type Prisma,
 } from '@prisma/client';
+import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js';
 import {
-  computeInvoiceBalance,
-  invoiceBalanceSelect,
-} from '../finance/receivables/invoice-balance.js';
+  loadInvoiceSettlements,
+  type InvoiceSettlementReader,
+} from '../finance/receivables/invoice-settlements.js';
 import {
   resolveListLimit,
   LIST_CURSOR_ENDPOINT,
@@ -23,6 +24,7 @@ import {
   compactNumberPattern,
   parseSearchDate,
 } from '../common/utils/document-search.util.js';
+import { chunkArray } from '../common/utils/promise.util.js';
 import { escapeLike } from '../common/utils/like-escape.util.js';
 
 export const INVOICE_CURSOR_ENDPOINT = LIST_CURSOR_ENDPOINT.invoices;
@@ -253,7 +255,8 @@ function statusWhere(
             },
           ]
         : []),
-      ...(filter.overdue
+      // OPEN covers every OVERDUE row; a second copy of the id list would only use up bind parameters (AUT-4935).
+      ...(filter.overdue && !filter.open
         ? [
             {
               status: { in: OVERDUE_BASE_STATUSES },
@@ -344,6 +347,9 @@ export function parseInvoiceSearchAmount(search: string): string | null {
   }
   return `${integer}.${fraction.padEnd(2, '0')}`;
 }
+
+/** Ids per list in one query, well below the limit of 32,767 bind parameters. */
+export const INVOICE_ID_CHUNK = 10_000;
 
 /** Shortest search that is looked up in the line text; shorter input would hit nearly every invoice. */
 const MIN_LINE_TEXT_LENGTH = 3;
@@ -446,42 +452,62 @@ export async function findInvoiceIdsByCompactNumber(
         { workshop_order: order },
       ],
     },
-    select: {
-      id: true,
-      invoice_number: true,
-      draft_number: true,
-      sales_order: { select: { order_number: true, invoice_only: true } },
-      workshop_order: { select: { order_number: true } },
-    },
+    select: { id: true, invoice_number: true, draft_number: true },
   });
   const needle = compactDocumentNumber(search as string);
-  return candidates
-    .filter((invoice) =>
-      [
-        invoice.invoice_number,
-        invoice.draft_number,
-        // AUT-3333: a row found by another number must not match its hidden order.
-        invoice.sales_order?.invoice_only
-          ? null
-          : invoice.sales_order?.order_number,
-        invoice.workshop_order?.order_number,
-      ].some(
-        (number) => number && compactDocumentNumber(number).includes(needle),
-      ),
-    )
-    .map((invoice) => invoice.id);
+  const matches = (number?: string | null) =>
+    Boolean(number && compactDocumentNumber(number).includes(needle));
+  const ownHits = candidates.filter(
+    (invoice) =>
+      matches(invoice.invoice_number) || matches(invoice.draft_number),
+  );
+  const hits = new Set(ownHits.map((invoice) => invoice.id));
+  const others = candidates.filter((invoice) => !hits.has(invoice.id));
+  // In blocks: the nested select of the orders binds one value per invoice (AUT-4935).
+  for (const block of chunkArray(others, INVOICE_ID_CHUNK)) {
+    const invoices = await tx.invoice.findMany({
+      where: { tenant_id: tenantId, id: { in: block.map(({ id }) => id) } },
+      select: {
+        id: true,
+        sales_order: { select: { order_number: true, invoice_only: true } },
+        workshop_order: { select: { order_number: true } },
+      },
+    });
+    for (const { id, sales_order, workshop_order } of invoices) {
+      // AUT-3333: a row found by another number must not match its hidden order.
+      const salesNumber = sales_order?.invoice_only
+        ? null
+        : sales_order?.order_number;
+      if (matches(salesNumber) || matches(workshop_order?.order_number)) {
+        hits.add(id);
+      }
+    }
+  }
+  return [...hits];
 }
 
 /** Ids of issued or finalized invoices with a remaining balance > 0 (credit notes and payments counted). */
 export async function findInvoiceIdsWithBalance(
-  tx: { invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'> },
+  tx: InvoiceSettlementReader & {
+    invoice: Pick<Prisma.TransactionClient['invoice'], 'findMany'>;
+  },
   tenantId: string,
 ): Promise<string[]> {
+  const where: Prisma.InvoiceWhereInput = {
+    tenant_id: tenantId,
+    status: { in: OVERDUE_BASE_STATUSES },
+  };
   const invoices = await tx.invoice.findMany({
-    where: { tenant_id: tenantId, status: { in: OVERDUE_BASE_STATUSES } },
-    select: { id: true, ...invoiceBalanceSelect(tenantId) },
+    where,
+    select: { id: true, total_gross: true },
   });
+  const settlementsOf = await loadInvoiceSettlements(tx, tenantId, where);
   return invoices
-    .filter((invoice) => computeInvoiceBalance(invoice).outstanding.gt(0))
+    .filter((invoice) =>
+      computeInvoiceBalance({
+        total_gross: invoice.total_gross,
+        ...settlementsOf(invoice.id),
+      }).outstanding.gt(0),
+    )
     .map((invoice) => invoice.id);
 }

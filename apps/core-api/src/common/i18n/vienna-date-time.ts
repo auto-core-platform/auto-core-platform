@@ -26,17 +26,25 @@ export function formatViennaDateTime(
   return FORMATS[language].format(value);
 }
 
+/** Reports convert one day per part, and building a formatter costs far more than using it. */
+const DAY_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
 /**
  * The calendar day (`YYYY-MM-DD`) of an instant in the site time zone. The UTC day is still yesterday for the first
  * one or two hours after local midnight.
  */
 export function siteDay(instant: Date, timeZone = 'Europe/Vienna'): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(instant);
+  let format = DAY_FORMATS.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    DAY_FORMATS.set(timeZone, format);
+  }
+  return format.format(instant);
 }
 
 /** `siteDay` as the UTC midnight a `@db.Date` column stores. */
