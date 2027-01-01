@@ -54,6 +54,9 @@ interface FourEyesState {
   moves?: unknown[];
   /** Custom inventoryTransaction.findMany handler for multi-chunk tests. */
   movesFindMany?: (args: unknown) => Promise<unknown[]>;
+  /** Stichtag of the count and lock date of the company. */
+  effectiveDate?: string;
+  lockDate?: string;
 }
 
 function buildHarness(
@@ -87,8 +90,32 @@ function buildHarness(
   const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
   const stocks = state.stocks ?? [fakeStock('stock-1', 'item-1', 'bin-1')];
   const stockQueries: string[][] = [];
+  const transitions: { data: Record<string, unknown> }[] = [];
+  const dated = {
+    effective_date: new Date(
+      `${state.effectiveDate ?? '2026-12-31'}T00:00:00.000Z`,
+    ),
+    site: { legal_entity_id: 'le-1' },
+  };
+  const legalEntityFinanceSettings = {
+    findFirst: record('lock-date', {
+      lock_date: state.lockDate
+        ? new Date(`${state.lockDate}T00:00:00.000Z`)
+        : null,
+    }),
+  };
   const tx = {
+    legalEntityFinanceSettings,
     $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join('?');
+      if (sql.includes('FROM sites')) {
+        calls.push('site-lock');
+        return Promise.resolve([{ id: 'site-1', is_active: true }]);
+      }
+      if (sql.includes('FROM finance_settings')) {
+        calls.push('finance-lock');
+        return Promise.resolve([]);
+      }
       calls.push('stock-lock');
       rawQueries.push({ sql: strings.join('?'), values });
       const ids = new Set((values[2] as Prisma.Sql).values as string[]);
@@ -100,11 +127,16 @@ function buildHarness(
       }),
     },
     inventoryCount: {
-      findFirst: record(
-        'completer',
-        state.completedByCaller ? { id: 'c' } : null,
-      ),
-      updateMany: record('transition', { count: 1 }),
+      findFirst: (args: { where: { status?: string } }) => {
+        if (!args.where.status) return Promise.resolve(dated);
+        calls.push('completer');
+        return Promise.resolve(state.completedByCaller ? { id: 'c' } : null);
+      },
+      updateMany: (args: { data: Record<string, unknown> }) => {
+        calls.push('transition');
+        transitions.push(args);
+        return Promise.resolve({ count: 1 });
+      },
       findFirstOrThrow: record('count', {
         count_number: 'IV-1',
         site_id: 'site-1',
@@ -195,7 +227,7 @@ function buildHarness(
         ...tx.inventoryCount,
         findFirst: record('preview-count', {
           status: 'COMPLETED',
-          effective_date: new Date('2026-12-31T00:00:00.000Z'),
+          ...dated,
         }),
       },
       inventoryTransaction: {
@@ -232,6 +264,7 @@ function buildHarness(
     rawQueries,
     stockQueries,
     frozen,
+    transitions,
   };
 }
 
@@ -280,6 +313,99 @@ describe('InventoryCountPostingService', () => {
     // The locked rows are the on-hand: no second, unlocked read.
     expect(calls.filter((name) => name === 'stock-find')).toHaveLength(1);
     expect(order('moves')).toBeLessThan(order('ledger'));
+  });
+
+  describe('posting date (AUT-4893)', () => {
+    const access = { tenantId: 't-1', siteId: 'site-1' };
+    const at = (now: string) =>
+      jest.useFakeTimers({ now: new Date(now), doNotFake: ['nextTick'] });
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+      ['COUNT_DATE', '2026-12-31', '2026-12-31'],
+      ['TODAY', '2026-12-31', '2027-01-05'],
+      [undefined, '2026-12-31', '2027-01-05'],
+      // A count date ahead is booked today, never in the future.
+      ['COUNT_DATE', '2027-01-31', '2027-01-05'],
+    ] as const)(
+      'books %s of a count for %s on %s',
+      async (day, effectiveDate, expected) => {
+        // 23:30 UTC on the 4th is already the 5th in Vienna.
+        at('2027-01-04T23:30:00.000Z');
+        const { service, ledgerRows, transitions } = buildHarness(
+          new Map([['item-1', COST]]),
+          { effectiveDate },
+        );
+
+        await service.post(access, 'count-1', 'u-1', [], day);
+
+        const postingDate = new Date(`${expected}T00:00:00.000Z`);
+        // Quantity and value do not depend on the day.
+        expect(ledgerRows[0]).toEqual([
+          expect.objectContaining({
+            postingDate,
+            quantity: new Decimal(-2),
+            costBasis: COST.unitCost,
+          }),
+        ]);
+        expect(transitions[0].data).toMatchObject({
+          posting_date: postingDate,
+          posted_at: new Date('2027-01-04T23:30:00.000Z'),
+        });
+      },
+    );
+
+    it('refuses the count date in a locked month and still books today', async () => {
+      at('2027-01-05T10:00:00.000Z');
+      const { service, calls, ledgerRows } = buildHarness(
+        new Map([['item-1', COST]]),
+        { lockDate: '2026-12-31' },
+      );
+
+      await expect(
+        service.post(access, 'count-1', 'u-1', [], 'COUNT_DATE'),
+      ).rejects.toMatchObject({
+        status: 422,
+        response: { code: 'FISCAL_PERIOD_LOCKED', lockDay: '2026-12-31' },
+      });
+      expect(calls).not.toContain('transition');
+
+      await service.post(access, 'count-1', 'u-1', [], 'TODAY');
+      expect(ledgerRows).toHaveLength(1);
+    });
+
+    it('holds the finance settings before it reads the lock date and books', async () => {
+      const { service, calls } = buildHarness(new Map([['item-1', COST]]));
+
+      await service.post(access, 'count-1', 'u-1');
+
+      expect(
+        calls.filter((name) =>
+          ['site-lock', 'finance-lock', 'lock-date', 'ledger'].includes(name),
+        ),
+      ).toEqual(['site-lock', 'finance-lock', 'lock-date', 'ledger']);
+    });
+
+    it.each([
+      ['open', undefined, '2026-12-31', true, null],
+      ['locked', '2026-12-31', '2026-12-31', false, '2026-12-31'],
+      ['today', undefined, '2027-01-05', false, null],
+      ['ahead', undefined, '2027-02-01', false, null],
+    ])(
+      'previews whether a count date that is %s can be chosen',
+      async (_name, lockDate, effectiveDate, bookable, lockedUntil) => {
+        at('2027-01-05T10:00:00.000Z');
+        const { service } = buildHarness(new Map([['item-1', COST]]), {
+          lockDate,
+          effectiveDate,
+        });
+
+        expect(await service.preview(access, 'count-1')).toMatchObject({
+          countDateBookable: bookable,
+          countDateLockedUntil: lockedUntil,
+        });
+      },
+    );
   });
 
   it('AUT-2113: books each difference with the resolved cost and its source', async () => {

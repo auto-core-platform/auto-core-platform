@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountPostResult, type InventoryCountStatus } from '@/api/inventory-counts'
+import { useInventoryCountPostingPreview, type InventoryCount, type InventoryCountPostingPreview, type InventoryCountPostResult, type InventoryCountStatus, type PostInventoryCountInput } from '@/api/inventory-counts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,6 +12,7 @@ import { getErrorBody, getErrorMessage, getErrorCode, getErrorStatus } from '@/l
 import { formatCurrency, formatIsoDateOnly } from '@/lib/format'
 import { viennaToday } from '@/lib/remaining-days'
 import { formatSignedCurrency } from './InventoryCountDifferenceSummary'
+import { InventoryCountPostingDayField, type PostingDay } from './InventoryCountPostingDayField'
 import { InventoryCountPostBlockedLines } from './InventoryCountPostBlockedLines'
 import { parseBlockedLines, uncountedLineCount, unvaluedDifferingLines } from './inventory-count-logic'
 
@@ -20,7 +21,7 @@ type PostDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** `recountLineIds`: blocked lines that are not booked and go into a new count. */
-  onPost: (recountLineIds: string[]) => Promise<unknown>
+  onPost: (input: PostInventoryCountInput) => Promise<unknown>
   /** Reads the count again; undefined when that fails. */
   onRefetchStatus: () => Promise<InventoryCountStatus | undefined>
   onRequestRecount: (lineIds: string[]) => Promise<unknown>
@@ -85,7 +86,9 @@ function AlreadyBookedBlock({ lines, onRecount, pending }: { lines: InventoryCou
   )
 }
 
-function PostSummary({ preview, count }: { preview: UseQueryResult<InventoryCountPostingPreview>; count: InventoryCount }) {
+type PostingDayProps = { postingDay: PostingDay; onPostingDayChange: (day: PostingDay) => void; pending: boolean }
+
+function PostSummary({ preview, count, ...day }: { preview: UseQueryResult<InventoryCountPostingPreview>; count: InventoryCount } & PostingDayProps) {
   const { t } = useTranslation(['inventory', 'common'])
   if (preview.data) {
     const today = viennaToday()
@@ -99,10 +102,8 @@ function PostSummary({ preview, count }: { preview: UseQueryResult<InventoryCoun
           })}
         </p>
         <PostBalance data={preview.data} count={count} />
-        <p className="text-sm" data-testid="inventory-count-post-booking-date">
-          {t('inventory:inventoryCounts.post.bookingDate', { date: formatIsoDateOnly(today) })}
-        </p>
-        {effectiveDate !== today ? (
+        <InventoryCountPostingDayField preview={preview.data} today={today} value={day.postingDay} onChange={day.onPostingDayChange} disabled={day.pending} />
+        {effectiveDate !== today && day.postingDay === 'TODAY' ? (
           <p role="alert" className="text-sm font-medium text-warning" data-testid="inventory-count-post-stichtag-warning">
             {moved > 0
               ? t('inventory:inventoryCounts.post.stichtagWarning', { count: moved, stichtag: formatIsoDateOnly(effectiveDate) })
@@ -127,16 +128,17 @@ type PostBodyProps = {
   preview: UseQueryResult<InventoryCountPostingPreview>
   count: InventoryCount
   reserved: InventoryCountPostingPreview['blocked']
+  day: PostingDayProps
 }
 
 /** Already posted by another count, blocked server-side, or the summary; in that order. */
-function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, count, reserved }: PostBodyProps) {
+function PostBody({ alreadyBooked, recount, shownBlocked, shownCode, preview, count, reserved, day }: PostBodyProps) {
   const { t } = useTranslation('inventory')
   if (alreadyBooked.length > 0) return <AlreadyBookedBlock lines={alreadyBooked} onRecount={recount.run} pending={recount.pending} />
   if (shownBlocked.length === 0) {
     return (
       <>
-        <PostSummary preview={preview} count={count} />
+        <PostSummary preview={preview} count={count} {...day} />
         {preview.data && reserved.length > 0 ? <InventoryCountPostBlockedLines data={preview.data} /> : null}
       </>
     )
@@ -236,6 +238,8 @@ function usePostCount(
   const [blockedCode, setBlockedCode] = useState<BlockedCode>('INVENTORY_COUNT_POSTING_BELOW_RESERVED')
   const [postError, setPostError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [chosenDay, setChosenDay] = useState<PostingDay>('COUNT_DATE')
+  const postingDay: PostingDay = preview.data?.countDateBookable ? chosenDay : 'TODAY'
   const announce = useAnnouncePosted()
 
   const close = (next: boolean) => {
@@ -243,6 +247,7 @@ function usePostCount(
     if (!next) {
       setBlocked([])
       setPostError(null)
+      setChosenDay('COUNT_DATE')
     }
     onOpenChange(next)
   }
@@ -257,7 +262,7 @@ function usePostCount(
       announce(booked, result)
     }
     try {
-      finish(await onPost((preview.data?.blocked ?? []).map((line) => line.lineId)))
+      finish(await onPost({ recountLineIds: (preview.data?.blocked ?? []).map((line) => line.lineId), postingDay }))
     } catch (error: unknown) {
       const block = parsePostingBlock(error)
       if (block) {
@@ -267,6 +272,8 @@ function usePostCount(
         void preview.refetch?.()
         return
       }
+      // Locked while the dialog was open: the count date is no longer offered.
+      if (getErrorCode(error) === 'FISCAL_PERIOD_LOCKED') void preview.refetch?.()
       const message = await resolvePostFailure(error, onRefetchStatus, {
         aborted: t('inventoryCounts.errors.postFailed'),
         unknownOutcome: t('inventoryCounts.errors.postOutcomeUnknown'),
@@ -277,7 +284,7 @@ function usePostCount(
       setPending(false)
     }
   }
-  return { blocked, blockedCode, postError, pending, post, close }
+  return { blocked, blockedCode, postError, pending, post, close, postingDay, setChosenDay }
 }
 
 function PostStatusMessages({
@@ -387,7 +394,7 @@ function resolvePostBlocks(count: InventoryCount, data: InventoryCountPostingPre
 export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, onRefetchStatus, onRequestRecount }: PostDialogProps) {
   const { t } = useTranslation('inventory')
   const preview = useInventoryCountPostingPreview(count.id, open)
-  const { blocked, blockedCode, postError, pending, post, close } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
+  const { blocked, blockedCode, postError, pending, post, close, postingDay, setChosenDay } = usePostCount(preview, { onPost, onRefetchStatus, onOpenChange })
   const { alreadyBooked, reserved, shownBlocked, shownCode, hasBlock, onlyReserved } = resolvePostBlocks(count, preview.data, blocked, blockedCode)
   const recount = useRecountLines(alreadyBooked.length > 0 ? alreadyBooked : reserved, onRequestRecount, () => close(false))
 
@@ -405,6 +412,7 @@ export function InventoryCountPostDialog({ count, open, onOpenChange, onPost, on
           preview={preview}
           count={count}
           reserved={reserved}
+          day={{ postingDay, onPostingDayChange: setChosenDay, pending }}
         />
         <PostStatusMessages
           uncountedCount={uncountedLineCount(count.lines)}

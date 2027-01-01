@@ -303,9 +303,10 @@ Both use `TTMMJJJJ`. A later reduction is taxed in the period in which it happen
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895). An adjustment already in a run that was not taken back is not written again (AUT-4672). Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
+- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`posting_date` of a stocktake difference, else `createdAt`; period and Belegdatum are Europe/Vienna calendar days, AUT-2895). An adjustment already in a run that was not taken back is not written again (AUT-4672). Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
 - **Amount & polarity**: Exported amount is the signed extended value (`quantity × cost_basis`) rounded to 2 decimals (`ROUND_HALF_UP`), emitted as unsigned `gross` with polarity `S` (plus correction) or `H` (minus correction).
 - **Tax & account mapping**: No fixed tax code (`BU-Schlüssel` stays empty). `serializerParams.stockAdjustmentAccount` is unmapped by default so the workshop sets the Bestandsveränderung account with its Steuerberater; exports still succeed when unmapped.
+- **Stocktake differences (AUT-4893)**: booked on the posting date chosen when the count is posted, with the count date in the text (`Inventur per 31.12.2026`). A difference posted into a month that was exported but is not locked comes with the next export of that month. Rows from before AUT-4893 keep day and text. A reversal is booked on its own day.
 - **Reversals**: Both the original adjustment and its Gegenbuchung are exported with reversal pointers in `Buchungstext` (`rev:<id>` / `revBy:<id>`).
 
 ## Customer Payments (AUT-4531)

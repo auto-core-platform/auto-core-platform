@@ -48,6 +48,11 @@ describe('inventory protocol (AUT-3164)', () => {
     expect(head['Gebucht']).toContain('Cleo')
   })
 
+  it('names the posting date of a count posted after its effective date (AUT-4893)', () => {
+    expect(flat(rowsOf(protocol({ postingDate: '2026-12-31' })))).toMatchObject({ Buchungsdatum: '31.12.2026' })
+    expect(flat(rowsOf(protocol()))).not.toHaveProperty('Buchungsdatum')
+  })
+
   it('writes unit, unit value, stock value, count type and the total stock value', () => {
     const rows = rowsOf(protocol())
     const columns = rows.find((row) => row[0] === 'Lagerplatz')!

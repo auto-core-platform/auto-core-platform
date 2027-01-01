@@ -19530,6 +19530,8 @@ export interface components {
             balance_after?: string | null;
             reversal_of_transaction_id?: string | null;
             reversed_by_transaction_id?: string | null;
+            /** @description Accounting day (YYYY-MM-DD) of a stocktake difference; null = the day of createdAt. */
+            posting_date?: string | null;
             /** Format: date-time */
             createdAt: string;
             item: components["schemas"]["InventoryTransactionItemDto"];
@@ -39366,6 +39368,8 @@ export interface components {
             openedAt?: string | null;
             completedAt?: string | null;
             postedAt?: string | null;
+            /** @description Day the differences are booked on (YYYY-MM-DD). */
+            postingDate?: string | null;
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;
@@ -39391,7 +39395,7 @@ export interface components {
             /** @description Catalog items of an ITEM_LIST scope. */
             itemIds?: string[];
             /**
-             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
+             * @description Stocktake date (YYYY-MM-DD); posting can book on it, see postingDay. Between today minus one year and today plus three months (Europe/Vienna), else 400 INVENTORY_COUNT_EFFECTIVE_DATE_OUT_OF_RANGE.
              * @example 2027-01-31
              */
             effectiveDate: string;
@@ -39478,7 +39482,11 @@ export interface components {
             totalValue: string;
             /** @description Stichtag of the count (YYYY-MM-DD). */
             effectiveDate: string;
-            /** @description Stock movements of the site after the Stichtag day. Posting books now, not at the Stichtag. */
+            /** @description The count date lies in the past and its period is open, so the differences can be booked on it. */
+            countDateBookable: boolean;
+            /** @description Lock date (YYYY-MM-DD) that keeps the differences from being booked on the count date. */
+            countDateLockedUntil: string | null;
+            /** @description Stock movements of the site after the Stichtag day. They are kept, whatever day posting books on. */
             movementsSinceEffectiveDate: number;
             /** @description Lines with a surplus (counted above on-hand). */
             surplusCount: number;
@@ -39541,6 +39549,7 @@ export interface components {
             completedAt?: string | null;
             completedByName?: string | null;
             postedAt?: string | null;
+            postingDate?: string | null;
             postedByName?: string | null;
             counterNames: string[];
             /** @enum {string} */
@@ -39558,6 +39567,12 @@ export interface components {
         PostInventoryCountDto: {
             /** @description Lines whose shortage would fall below reserved: they are not booked but go into a new count. Without them posting is refused. */
             recountLineIds?: string[];
+            /**
+             * @description Day the differences are booked on: the count date (today if it lies ahead) or today. A day in a locked period answers 422 FISCAL_PERIOD_LOCKED.
+             * @default TODAY
+             * @enum {string}
+             */
+            postingDay: "COUNT_DATE" | "TODAY";
         };
         InventoryCountRecountRefDto: {
             id: string;
@@ -39582,6 +39597,8 @@ export interface components {
             openedAt?: string | null;
             completedAt?: string | null;
             postedAt?: string | null;
+            /** @description Day the differences are booked on (YYYY-MM-DD). */
+            postingDate?: string | null;
             cancelledAt?: string | null;
             cancelReason?: string | null;
             createdAt: string;

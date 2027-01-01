@@ -65,7 +65,7 @@ Status: **Entwurf**, **Offen**, **In Zählung**, **Abgeschlossen**, **Gebucht**,
     **Abschließen** öffnet **Zählung abschließen?** Sind Positionen ungezählt, nennt der Dialog die Anzahl und dass **Als 0 zählen** den Bestand beim Buchen auf 0 setzt. **Nur ungezählt** filtert die Liste, **Zurück zum Zählen** bricht ab.
   </Step>
   <Step title="Buchen oder abbrechen">
-    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. Fiele der Bestand einer Position unter die reservierte Menge, nennt der Dialog sie vorab mit den reservierenden Aufträgen. **Übrige buchen** bucht alle anderen; die gesperrten kommen in eine neue Inventur zur Nachzählung. Ist keine Position buchbar, steht stattdessen **Nachzählen anfordern** da. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
+    **Buchen** öffnet **Differenzen buchen** mit Anzahl und Wert. Liegt der Stichtag in der Vergangenheit, wählen Sie das **Buchungsdatum**: **Stichtag** (vorgeschlagen) oder **Heute**. Ist der Zeitraum des Stichtags gesperrt, geht nur **Heute**. Menge und Wert bleiben gleich; die Differenz kommt in den Buchungsexport des gewählten Tages. Die Differenz rechnet gegen **Bestand beim Zählen**. Ungezählte Positionen werden nicht gebucht. Fiele der Bestand einer Position unter die reservierte Menge, nennt der Dialog sie vorab mit den reservierenden Aufträgen. **Übrige buchen** bucht alle anderen; die gesperrten kommen in eine neue Inventur zur Nachzählung. Ist keine Position buchbar, steht stattdessen **Nachzählen anfordern** da. **Abbrechen** öffnet **Inventur abbrechen?** (*Nicht gebuchte Zählungen entfallen.*) und **Inventur abbrechen**.
   </Step>
 </Steps>
 
@@ -79,4 +79,4 @@ Seitenleiste **Lagerwert**, für Inhaber, Administration und Buchhaltung, nur le
 
 Heute gilt die laufende Bewertung, ein früherer Stichtag rechnet aus den Buchungen. Bei **Alle Standorte** ist die Menge die bewertete Menge; weicht der Bestand davon ab, steht er unter dem Artikel. Bei einem Standort gilt dessen Bestand zum Ø-Preis des Rechtsträgers.
 
-Wird eine Inventur mit Stichtag bis zu diesem Tag erst später gebucht, stehen ihre Differenzen als **Inventurdifferenzen, später gebucht** mit **Summe ohne Differenzen** und **Summe mit Differenzen** da.
+Eine auf den Stichtag gebuchte Inventurdifferenz ist ab diesem Tag in Menge und Wert enthalten. Wird eine Inventur mit Stichtag bis zu diesem Tag erst mit späterem Buchungsdatum gebucht, stehen ihre Differenzen als **Inventurdifferenzen, später gebucht** mit **Summe ohne Differenzen** und **Summe mit Differenzen** da.

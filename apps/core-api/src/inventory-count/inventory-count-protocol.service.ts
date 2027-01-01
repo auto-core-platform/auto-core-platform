@@ -270,6 +270,7 @@ function headerOf(count: ProtocolCount) {
     completedAt: count.completed_at?.toISOString() ?? null,
     completedByName: actor(count.completed_by),
     postedAt: count.posted_at?.toISOString() ?? null,
+    postingDate: count.posting_date?.toISOString().slice(0, 10) ?? null,
     postedByName: actor(count.posted_by),
     counterNames: [...new Set(counters.filter((name) => name !== null))].sort(),
   };

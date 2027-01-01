@@ -55,11 +55,11 @@ import {
   marginSchemeAvailability,
 } from './accounting-export-margin.js';
 import { standardTradeInIssue } from './accounting-export-trade-in.js';
+import { buildExportDocumentDateFilter } from './accounting-export-period.js';
 import {
-  buildExportDocumentDateFilter,
-  buildExportInstantFilter,
-} from './accounting-export-period.js';
-import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
+  ledgerPostedIn,
+  ledgerPostingDay,
+} from '../../inventory/ledger-posting-day.js';
 import {
   loadCancelledPurchaseInvoiceCounters,
   loadPurchaseInvoiceCandidates,
@@ -119,6 +119,34 @@ function rowTextIssue(
     }
   }
   return null;
+}
+
+type CountRow = { posting_date: Date | null; reference_id: string | null };
+
+/** The stocktake whose date the booking text names; rows from before AUT-4893 have no posting date and keep their text. */
+function countNumberOf(
+  tx: CountRow & { reason: string | null; reversal_of?: CountRow | null },
+): string | null {
+  const booked = tx.reversal_of ?? tx;
+  return tx.reason === 'INVENTORY_COUNT' && booked.posting_date
+    ? booked.reference_id
+    : null;
+}
+
+async function loadCountDates(
+  prisma: PrismaService,
+  tenantId: string,
+  rows: readonly Parameters<typeof countNumberOf>[0][],
+): Promise<Map<string, Date>> {
+  const numbers = [...new Set(rows.flatMap((row) => countNumberOf(row) ?? []))];
+  if (numbers.length === 0) return new Map();
+  const counts = await prisma.inventoryCount.findMany({
+    where: { tenant_id: tenantId, count_number: { in: numbers } },
+    select: { count_number: true, effective_date: true },
+  });
+  return new Map(
+    counts.map((count) => [count.count_number, count.effective_date]),
+  );
 }
 
 /** Both accounts of a stock adjustment are needed; the message is German and names no ids (AUT-2596). */
@@ -982,7 +1010,7 @@ export async function loadAccountingExportCandidates(
           : { not: '' },
         type: TransactionType.ADJUSTMENT,
         cost_basis: { not: null },
-        createdAt: buildExportInstantFilter(dateFrom, dateTo),
+        ...ledgerPostedIn(dateFrom, dateTo),
         location: {
           site: {
             legal_entity_id: legalEntityId,
@@ -992,6 +1020,7 @@ export async function loadAccountingExportCandidates(
       include: {
         item: { select: { sku: true, name: true } },
         reversed_by: { select: { id: true } },
+        reversal_of: { select: { posting_date: true, reference_id: true } },
       },
       orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
     }),
@@ -1186,10 +1215,11 @@ export async function loadAccountingExportCandidates(
     creditShares,
   );
 
+  const countDates = await loadCountDates(prisma, tenantId, stockAdjustments);
   const stockAdjustmentCandidates = stockAdjustments
     .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
-      const documentDate = calendarDateInTimeZone(tx.createdAt);
+      const documentDate = ledgerPostingDay(tx);
       const costBasis = tx.cost_basis!;
       const rows = buildStockAdjustmentRows(
         {
@@ -1204,6 +1234,7 @@ export async function loadAccountingExportCandidates(
           reversed_by: tx.reversed_by,
           item: tx.item,
           createdAt: tx.createdAt,
+          countDate: countDates.get(countNumberOf(tx) ?? ''),
         },
         documentDate,
         rules.stockAdjustmentAccount,

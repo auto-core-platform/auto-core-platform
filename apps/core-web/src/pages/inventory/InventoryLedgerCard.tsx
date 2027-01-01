@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency, formatDateTime } from '@/lib/format'
+import { formatCurrency, formatDateTime, formatIsoDateOnly } from '@/lib/format'
+import { viennaToday } from '@/lib/remaining-days'
 import { useQuantityWithUnit } from '@/lib/inventory-unit'
 import { LedgerReference } from './LedgerReference'
 import { isManualReceipt, purchaseOrderReversalPath } from './ledger-reversal'
@@ -151,6 +152,18 @@ function TransactionBadges({ transaction }: { transaction: InventoryTransaction 
   )
 }
 
+/** AUT-4893: the accounting day of a stocktake difference, when it is not the day it was entered. */
+function LedgerPostingDate({ transaction }: { transaction: InventoryTransaction }) {
+  const { t } = useTranslation('inventory')
+  const day = transaction.posting_date
+  if (!day || day === viennaToday(new Date(transaction.createdAt))) return null
+  return (
+    <div className="text-xs text-muted-foreground" data-testid="ledger-posting-date">
+      {t('ledger.postingDate', { date: formatIsoDateOnly(day) })}
+    </div>
+  )
+}
+
 function LedgerMobileField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <span>
@@ -178,7 +191,10 @@ function LedgerMobileDetails({
   return (
     <>
       <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-        <span>{formatDateTime(transaction.createdAt)}</span>
+        <div>
+          {formatDateTime(transaction.createdAt)}
+          <LedgerPostingDate transaction={transaction} />
+        </div>
         {cost || value ? (
           <span className="tabular-nums">
             {[cost && `${t('ledger.columns.cost')}: ${cost}`, value && `${t('ledger.columns.value')}: ${value}`].filter(Boolean).join(' · ')}
@@ -317,6 +333,7 @@ function InventoryLedgerTable({
                 <TableRow key={transaction.id} {...highlightProps(transaction.id, highlightId)}>
                   <TableCell className="max-w-24 whitespace-normal break-words">
                     <div>{formatDateTime(transaction.createdAt)}</div>
+                    <LedgerPostingDate transaction={transaction} />
                     {transaction.created_by_name ? (
                       <div className="text-xs text-muted-foreground" data-testid="ledger-author">
                         {transaction.created_by_name}

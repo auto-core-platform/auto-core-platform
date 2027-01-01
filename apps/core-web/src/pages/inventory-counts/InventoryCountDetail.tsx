@@ -257,7 +257,7 @@ export default function InventoryCountDetail() {
         onComplete={() => actionMutation.mutateAsync('complete')}
       />
       <InventoryCountCancelDialog open={dialogs.cancelOpen} onOpenChange={dialogs.setCancelOpen} countedLines={count.lines.length - uncountedLineCount(count.lines)} onCancelCount={(reason) => actionMutation.mutateAsync({ action: 'cancel', reason })} />
-      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={(recountLineIds) => actionMutation.mutateAsync({ action: 'post', recountLineIds })} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
+      <InventoryCountPostDialog count={count} open={dialogs.postOpen} onOpenChange={dialogs.setPostOpen} onPost={(input) => actionMutation.mutateAsync({ action: 'post', ...input })} onRefetchStatus={readStatus} onRequestRecount={recount.mutateAsync} />
       <PrintSheet count={count} protocol={protocolSheet} />
     </div>
   )

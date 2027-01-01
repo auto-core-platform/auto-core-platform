@@ -1214,14 +1214,108 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       expect(findMany.mock.calls[0][0]).toMatchObject({
         where: {
           tenant_id: 'tenant-1',
-          createdAt: {
-            gte: new Date('2026-11-30T23:00:00.000Z'),
-            lt: new Date('2026-12-31T23:00:00.000Z'),
-          },
+          OR: [
+            {
+              posting_date: {
+                gte: new Date('2026-12-01T00:00:00.000Z'),
+                lt: new Date('2027-01-01T00:00:00.000Z'),
+              },
+            },
+            {
+              posting_date: null,
+              createdAt: {
+                gte: new Date('2026-11-30T23:00:00.000Z'),
+                lt: new Date('2026-12-31T23:00:00.000Z'),
+              },
+            },
+          ],
         },
       });
     },
   );
+
+  it('AUT-4893: books a stocktake difference on its posting date and names the count date', async () => {
+    const none = { findMany: jest.fn().mockResolvedValue([]) };
+    const posted = {
+      posting_date: new Date('2026-12-31T00:00:00.000Z'),
+      reference_id: 'IV-2026-0001',
+    };
+    const rows = [
+      makeAdjustmentTx({
+        ...posted,
+        id: 'dated',
+        createdAt: new Date('2027-01-05T10:00:00.000Z'),
+      }),
+      makeAdjustmentTx({
+        posting_date: null,
+        reference_id: 'IV-2026-0001',
+        id: 'reversal',
+        reversal_of_transaction_id: 'dated',
+        reversal_of: posted,
+        createdAt: new Date('2027-01-07T10:00:00.000Z'),
+      }),
+      makeAdjustmentTx({
+        posting_date: null,
+        reference_id: 'IV-2026-0001',
+        id: 'from-before',
+        createdAt: new Date('2027-01-06T10:00:00.000Z'),
+      }),
+    ];
+    const models: Record<string, unknown> = {
+      inventoryTransaction: { findMany: jest.fn().mockResolvedValue(rows) },
+      inventoryCount: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            count_number: 'IV-2026-0001',
+            effective_date: new Date('2026-12-31T00:00:00.000Z'),
+          },
+        ]),
+      },
+    };
+    const prismaMock = new Proxy(models, {
+      get: (all, name: string) => all[name] ?? none,
+    }) as unknown as PrismaService;
+
+    const candidates = await loadAccountingExportCandidates(
+      prismaMock,
+      'tenant-1',
+      'le-1',
+      new Date('2026-12-01T00:00:00.000Z'),
+      new Date('2026-12-31T00:00:00.000Z'),
+      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
+        stockAdjustmentAccount: '5800',
+        stockAdjustmentStockAccount: '3300',
+      }),
+    );
+
+    expect(
+      candidates.map(({ id, date, rows: [row] }) => [
+        id,
+        date,
+        row.documentDate,
+        row.bookingText,
+      ]),
+    ).toEqual([
+      [
+        'dated',
+        '2026-12-31',
+        '2026-12-31',
+        'Bestand BRK-001 Inventur per 31.12.2026',
+      ],
+      [
+        'from-before',
+        '2027-01-06',
+        '2027-01-06',
+        'Bestand BRK-001 Inventurdifferenz',
+      ],
+      [
+        'reversal',
+        '2027-01-07',
+        '2027-01-07',
+        'Bestand BRK-001 Inventur per 31.12.2026 (Storno)',
+      ],
+    ]);
+  });
 
   it('AUT-2895: the site scope reads adjustments over the same Vienna days, within the tenant', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
@@ -1255,10 +1349,21 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     expect(findMany.mock.calls[0][0]).toMatchObject({
       where: {
         tenant_id: 'tenant-1',
-        createdAt: {
-          gte: new Date('2026-06-30T22:00:00.000Z'),
-          lt: new Date('2026-07-31T22:00:00.000Z'),
-        },
+        OR: [
+          {
+            posting_date: {
+              gte: new Date('2026-07-01T00:00:00.000Z'),
+              lt: new Date('2026-08-01T00:00:00.000Z'),
+            },
+          },
+          {
+            posting_date: null,
+            createdAt: {
+              gte: new Date('2026-06-30T22:00:00.000Z'),
+              lt: new Date('2026-07-31T22:00:00.000Z'),
+            },
+          },
+        ],
       },
     });
   });

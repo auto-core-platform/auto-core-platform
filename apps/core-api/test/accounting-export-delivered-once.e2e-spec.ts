@@ -455,4 +455,66 @@ describe('Accounting export: delivered once and taken back (AUT-4672, e2e)', () 
     });
     await withdraw(run.id, accounting).expect(200);
   });
+
+  // Keep this test last: its stock movement cannot be deleted and would be in the exports of later tests.
+  it('delivers a stocktake difference of an exported month with its next export (AUT-4893)', async () => {
+    await seedDeAccountingExportProfile(base, tenantId, entityId, {
+      isEnabled: true,
+      serializerParams: {
+        stockAdjustmentAccount: '5800',
+        stockAdjustmentStockAccount: '3300',
+      },
+    });
+    const item = await prisma.catalogItem.create({
+      data: {
+        tenant_id: tenantId,
+        sku: 'COUNT-4893',
+        name: 'Filter',
+        retail_price: 20,
+        unit: 'pcs',
+      },
+    });
+    const bin = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        code: 'BIN-4893',
+        name: 'Bin',
+        type: 'bin',
+        site_id: fixture.site.id,
+      },
+    });
+    await post(`/api/inventory/${item.id}/receive`, {
+      locationId: bin.id,
+      quantity: 10,
+      unitCost: 4,
+    }).expect(204);
+    await invoice('RE-1');
+    const file1 = await exportNow();
+    await openAccountingExportFinancePeriod(prisma, tenantId);
+
+    const counts = '/api/inventory-counts';
+    const created = await post(counts, {
+      scope: 'ITEM_LIST',
+      itemIds: [item.id],
+      effectiveDate: PERIOD.dateTo,
+    }).expect(201);
+    const count = `${counts}/${created.body.id}`;
+    const opened = await post(`${count}/open`, {}).expect(200);
+    await post(`${count}/lines/${opened.body.lines[0].id}/entries`, {
+      quantity: 8,
+    }).expect(201);
+    await post(`${count}/complete`, {}).expect(200);
+    await post(`${count}/post`, { postingDay: 'COUNT_DATE' }).expect(200);
+    const file2 = await exportNow();
+
+    expect(references(file1.bookings)).toEqual(['RE-1 S']);
+    expect(file2.bookings).toEqual([
+      expect.objectContaining({
+        account: '3300',
+        contra: '5800',
+        side: 'H',
+        amount: '8.00',
+      }),
+    ]);
+  });
 });
