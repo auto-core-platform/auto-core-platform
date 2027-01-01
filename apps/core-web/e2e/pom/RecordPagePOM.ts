@@ -133,12 +133,27 @@ export class RecordPagePOM {
     const triggers = this.header.locator('button[aria-haspopup="menu"]').filter({ visible: true })
     for (let index = 0; index < (await triggers.count()); index += 1) {
       const trigger = triggers.nth(index)
-      await trigger.click()
+      if (!(await this.openMenu(trigger))) {
+        // The page has changed since the count, so look at all places again.
+        yield* this.places()
+        return
+      }
       const menu = this.page.getByRole('menu')
       await expect(menu).toBeVisible()
       yield { steps: menu.locator(steps), trigger }
       await this.close()
     }
+  }
+
+  /** False when the button left the page before the click, e.g. the "⋯" of a page that was still loading. */
+  private async openMenu(trigger: Locator): Promise<boolean> {
+    try {
+      await trigger.click({ timeout: 2_000 })
+    } catch {
+      if ((await trigger.count()) === 0) return false
+      await trigger.click()
+    }
+    return true
   }
 
   private async find(actionId: string): Promise<Found | null> {
