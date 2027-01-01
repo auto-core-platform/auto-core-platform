@@ -65,7 +65,8 @@ for (const width of [1280, 375]) {
     await expectLabelFits(page, state, 'Krank')
     await expect(bookedCell(page, state)).toHaveAccessibleName(/Krankenstand/)
     await expect(page.getByText('Krankenstand gebucht: Florian Brandl')).toBeVisible()
-    // The confirmation toast would cover the calendar; wait until it is gone.
+    // The confirmation toast would cover the calendar; wait until it is gone. It stays while the mouse rests on it.
+    await page.mouse.move(0, 0)
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
     expect(errors).toEqual([])
     await testInfo.attach(`hr-leave-type-sick-calendar-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
