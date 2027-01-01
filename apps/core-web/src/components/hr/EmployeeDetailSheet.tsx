@@ -26,6 +26,8 @@ type EmployeeDetailSheetProps = {
   canEdit: boolean
   /** Name, role, language, active and order need `employee.update`; hire date and leave need HR edit access. */
   canEditMaster: boolean
+  /** The employee works at a site the user does not belong to: the API refuses schedule and leave (AUT-4928). */
+  otherSite: boolean
   accounts: ReturnType<typeof useEmployeeAccounts>
   accountError: string | null
   masterSaving: boolean
@@ -104,6 +106,7 @@ function EmployeeDetailSections({
   employee,
   canEdit,
   canEditMaster,
+  otherSite,
   accounts,
   accountError,
   masterSaving,
@@ -152,35 +155,43 @@ function EmployeeDetailSections({
         onDirtyChange={report.productivity}
       />
 
-      <EmployeeDetailSection
-        id='schedule'
-        title={t('employees.detailSheet.sections.schedule')}
-        dirty={dirty.schedule}
-      >
-        <WorkScheduleEditor
-          key={employee.id}
-          employeeId={employee.id}
-          canEdit={canEdit}
-          defaultEffectiveFrom={employee.hiredOn ?? undefined}
-          onDirtyChange={report.schedule}
-        />
-      </EmployeeDetailSection>
+      {otherSite ? (
+        <p className='text-sm text-muted-foreground' data-testid='employee-other-site'>
+          {t('employees.detailSheet.otherSite')}
+        </p>
+      ) : (
+        <>
+          <EmployeeDetailSection
+            id='schedule'
+            title={t('employees.detailSheet.sections.schedule')}
+            dirty={dirty.schedule}
+          >
+            <WorkScheduleEditor
+              key={employee.id}
+              employeeId={employee.id}
+              canEdit={canEdit}
+              defaultEffectiveFrom={employee.hiredOn ?? undefined}
+              onDirtyChange={report.schedule}
+            />
+          </EmployeeDetailSection>
 
-      <EmployeeDetailSection id='leave' title={t('employees.detailSheet.sections.leave')} dirty={dirty.leave}>
-        <EmployeeLeaveSection
-          employee={employee}
-          canEdit={canEdit}
-          saving={leaveSaving}
-          avgMinutes={avgMinutes}
-          allowanceDays={allowanceDays}
-          onAllowanceDaysChange={onAllowanceDaysChange}
-          carryoverDays={carryoverDays}
-          onCarryoverChange={onCarryoverChange}
-          dirty={dirty.leave}
-          onSave={onSaveLeave}
-          onServiceDateDirtyChange={report.serviceDate}
-        />
-      </EmployeeDetailSection>
+          <EmployeeDetailSection id='leave' title={t('employees.detailSheet.sections.leave')} dirty={dirty.leave}>
+            <EmployeeLeaveSection
+              employee={employee}
+              canEdit={canEdit}
+              saving={leaveSaving}
+              avgMinutes={avgMinutes}
+              allowanceDays={allowanceDays}
+              onAllowanceDaysChange={onAllowanceDaysChange}
+              carryoverDays={carryoverDays}
+              onCarryoverChange={onCarryoverChange}
+              dirty={dirty.leave}
+              onSave={onSaveLeave}
+              onServiceDateDirtyChange={report.serviceDate}
+            />
+          </EmployeeDetailSection>
+        </>
+      )}
 
       <EmployeeEvidenceSection employeeId={employee.id} visible={canEdit} />
     </div>

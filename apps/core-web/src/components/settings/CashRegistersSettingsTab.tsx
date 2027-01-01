@@ -152,12 +152,13 @@ function SiteRegisters({ siteId, siteName }: { siteId: string; siteName: string 
 
 type SiteChoice = { id: string; name: string; legal_entity?: { country_iso?: string | null } | null }
 
-/** Every site for those who manage the sites; accounting picks among the sites it belongs to. */
+/** Only the sites the user belongs to: the API refuses the registers of any other. The admin list adds the country. */
 function useRegisterSites(): { sites: SiteChoice[] | undefined; isLoading: boolean } {
-  const listsAll = can(useAccess(), 'site.update')
-  const all = useAdminSites(false, { enabled: listsAll })
-  const own = useMySites(!listsAll)
-  return listsAll ? { sites: all.data, isLoading: all.isLoading } : { sites: own.data, isLoading: own.isPending }
+  const knowsCountry = can(useAccess(), 'site.update')
+  const all = useAdminSites(false, { enabled: knowsCountry })
+  const own = useMySites()
+  const sites = own.data?.map((site) => all.data?.find((entry) => entry.id === site.id) ?? site)
+  return { sites, isLoading: own.isPending || all.isLoading }
 }
 
 /** Cash registers of one site (AUT-4488, Austria: AUT-4498). German sites come first. */

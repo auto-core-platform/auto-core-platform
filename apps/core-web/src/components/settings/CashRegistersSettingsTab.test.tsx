@@ -119,7 +119,7 @@ describe('CashRegistersSettingsTab (AUT-4488)', () => {
   })
 
   it('says that there is no site', () => {
-    state.sites = []
+    state.ownSites = []
     show()
 
     expect(screen.getByText(t.noSites).textContent).toBe(t.noSites)
@@ -284,9 +284,9 @@ describe('cash limits and register users (AUT-4575)', () => {
   })
 
   it.each([
-    ['ADMIN', ['München', 'Wien'], true],
-    ['ACCOUNTING', ['Wien'], false],
-  ] as const)('offers %s the sites %j (AUT-4822)', (role, offered, listsAll) => {
+    ['ADMIN', true],
+    ['ACCOUNTING', false],
+  ] as const)('offers %s only the own sites (AUT-4822, AUT-4932)', (role, readsAdminList) => {
     const wien = { id: 'site-2', name: 'Wien', legal_entity: { country_iso: 'AT' } }
     state.role = role
     state.sites = [SITE, wien]
@@ -294,7 +294,16 @@ describe('cash limits and register users (AUT-4575)', () => {
     show()
     fireEvent.keyDown(screen.getByRole('combobox', { name: t.site }), { key: 'ArrowDown' })
 
-    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(offered)
-    expect(state.useAdminSites).toHaveBeenLastCalledWith(false, { enabled: listsAll })
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Wien'])
+    expect(state.useAdminSites).toHaveBeenLastCalledWith(false, { enabled: readsAdminList })
+  })
+
+  it('opens the German site first, also when it is not the first own site', () => {
+    const wien = { id: 'site-2', name: 'Wien' }
+    state.sites = [{ ...wien, legal_entity: { country_iso: 'AT' } }, SITE]
+    state.ownSites = [wien, { id: SITE.id, name: SITE.name }]
+    show()
+
+    expect(screen.getByRole('combobox', { name: t.site }).textContent).toBe('München')
   })
 })

@@ -14,6 +14,9 @@ const SITE = {
   legal_entity: { id: 'legal-entity-1', name: 'Beispiel GmbH', country_iso: 'DE' },
 }
 
+/** The same site as the user's own one: the tab offers no other (AUT-4932). */
+const OWN_SITE = { id: SITE.id, code: SITE.code, name: SITE.name, legalEntityId: SITE.legal_entity_id }
+
 test.describe('Cash registers setup (AUT-4488)', () => {
   // Touch: a toast that opens under a resting mouse pointer never closes and covers the next button.
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true })
@@ -23,6 +26,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
   }, testInfo) => {
     const registers: unknown[] = []
     await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [OWN_SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) => {
       if (route.request().method() !== 'POST') return route.fulfill({ json: { registers, blocker: null, limits: { smallExpense: 100, countDifference: 10 } } })
@@ -79,6 +83,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     }
     const tseSerial = '4f1c2b9a8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a'
     await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [OWN_SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
       route.fulfill({
@@ -155,6 +160,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       serialNumber: 'ACP-0f8b1c2d3e4f5a6b7c8d9e0f1a2b3c4d',
     }
     await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [OWN_SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill({ json: [SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers'), (route) =>
       route.fulfill({
@@ -217,6 +223,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites/site-1/cash-registers/register-1/receipts/receipt-1/printed'), (route) =>
       route.fulfill({ json: {} }),
     )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [OWN_SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
       route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
     )
@@ -335,6 +342,7 @@ test.describe('Cash registers setup (AUT-4488)', () => {
       },
     }
     await mockCommonSettingsApi(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill({ json: [OWN_SITE] }))
     await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) =>
       route.fulfill({ json: [{ ...SITE, legal_entity: { ...SITE.legal_entity, country_iso: 'AT' } }] }),
     )

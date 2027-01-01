@@ -52,6 +52,7 @@ function renderSheet(overrides: Partial<Parameters<typeof EmployeeDetailSheet>[0
     employee,
     canEdit: true,
     canEditMaster: true,
+    otherSite: false,
     accounts,
     accountError: null,
     masterSaving: false,
@@ -127,6 +128,17 @@ describe('EmployeeDetailSheet', () => {
 
     await waitFor(() => expect(onSaveMaster).toHaveBeenCalledWith(expect.objectContaining({ name: 'Lukas H.' })))
     expect(screen.getByTestId('employee-section-master-dirty')).toBeInTheDocument()
+  })
+
+  it('hides schedule and leave of an employee of another site and says why (AUT-4932)', () => {
+    renderSheet({ otherSite: true })
+    const { sections, otherSite } = deHr.employees.detailSheet
+
+    expect(screen.getByTestId('employee-other-site')).toHaveTextContent(otherSite)
+    expect(screen.queryByRole('button', { name: sections.schedule })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: sections.leave })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: sections.evidence })).toBeInTheDocument()
+    expect(screen.getByLabelText(deHr.employees.columns.name)).toBeEnabled()
   })
 
   it('keeps master data read-only without employee.update but leave stays editable', () => {
