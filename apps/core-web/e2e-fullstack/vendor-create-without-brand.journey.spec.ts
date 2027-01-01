@@ -35,7 +35,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
 
     const created = page.waitForResponse(
       (res) =>
-        res.url().includes('/api/vendors') && res.request().method() === 'POST',
+        new URL(res.url()).pathname === '/api/vendors' && res.request().method() === 'POST',
     )
     await dialog.getByRole('button', { name: DE_FULLSTACK_FINANCE.vendorSave }).click()
     expect((await created).status()).toBe(201)
