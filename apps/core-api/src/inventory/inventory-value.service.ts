@@ -149,7 +149,8 @@ export class InventoryValueService {
       sites: scope.sites,
       rows: toRows(lines, items),
       totalValue: total.toFixed(2),
-      unvaluedCount: lines.filter((line) => line.value === null).length,
+      unvaluedCount: lines.filter((line) => line.averageUnitCost === null)
+        .length,
       lateCountDifferences: toLateDto(late),
       totalValueWithLate: total.add(late?.value ?? 0).toFixed(2),
     };

@@ -26,11 +26,11 @@ const row = (
 });
 
 describe('differences booked on a past day (AUT-4893)', () => {
-  const line = (itemId: string, quantity: number, average: number) => ({
+  const line = (itemId: string, quantity: number, average: number | null) => ({
     itemId,
     quantity: d(quantity),
-    averageUnitCost: d(average),
-    value: d(quantity * average),
+    averageUnitCost: average === null ? null : d(average),
+    value: average === null ? null : d(quantity * average),
     stockQuantity: d(quantity),
   });
   const shown = (lines: ReturnType<typeof addBackdatedRows>) =>
@@ -53,6 +53,15 @@ describe('differences booked on a past day (AUT-4893)', () => {
       ['a', '8', '8', '3.75', '30'],
       ['b', '1', '1', '7', '7'],
     ]);
+  });
+
+  it('keep the quantity of stock without a price and its missing average', () => {
+    const lines = addBackdatedRows(
+      [line('unpriced', 10, null)],
+      [{ item_id: 'unpriced', quantity: d(-2), cost_basis: d(5) }],
+    );
+
+    expect(shown(lines)).toEqual([['unpriced', '8', '8', null, '-10']]);
   });
 
   it('add a part found at the count and drop one that is gone', () => {
