@@ -1,6 +1,7 @@
 import { EmployeeService } from '../employee/employee.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleLeaveConversion } from './hr-work-schedule.leave-conversion.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const TENANT = 'tenant-1';
 const EMPLOYEE = 'emp-1';
@@ -158,6 +159,7 @@ function setup(input: {
     prisma as never,
     tenantContext as never,
     {} as never,
+    allSitesScope(),
   );
   const leave = new HrLeaveService(
     prisma as never,
@@ -168,6 +170,7 @@ function setup(input: {
         .fn()
         .mockResolvedValue({ timezone: 'Europe/Vienna' }),
     } as never,
+    allSitesScope(),
   );
 
   return {

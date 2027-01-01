@@ -17,9 +17,10 @@ import type {
   UpdateEmployeeWorkScheduleDto,
 } from './dto/hr-work-schedule.dto.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import {
   assertAuthorizedScheduleSite,
-  assertScheduleEmployeeExists,
+  assertScheduleEmployee,
 } from './hr-work-schedule.guards.js';
 import {
   toScheduleDateOnly,
@@ -45,6 +46,7 @@ export class HrWorkScheduleWriter {
     private readonly siteContext: SiteContextService,
     private readonly settingsService: WorkshopSettingsService,
     private readonly leaveConversion: HrWorkScheduleLeaveConversion,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   private async today(tenantId: string, employeeId: string): Promise<Date> {
@@ -63,7 +65,12 @@ export class HrWorkScheduleWriter {
     assertValidScheduleDays(dto.days);
 
     const tenantId = await this.tenantContext.getTenantId();
-    await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    await assertScheduleEmployee(
+      this.prisma,
+      this.siteScope,
+      employeeId,
+      tenantId,
+    );
     await assertAuthorizedScheduleSite(this.siteContext, dto.siteId);
     const today = await this.today(tenantId, employeeId);
 
@@ -91,7 +98,12 @@ export class HrWorkScheduleWriter {
     this.identityService.assertOwnerAdmin();
     assertValidScheduleDays(dto.days);
     const tenantId = await this.tenantContext.getTenantId();
-    await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    await assertScheduleEmployee(
+      this.prisma,
+      this.siteScope,
+      employeeId,
+      tenantId,
+    );
     return this.leaveConversion.preview(
       tenantId,
       employeeId,
@@ -328,6 +340,10 @@ export class HrWorkScheduleWriter {
     if (!existing) {
       throw new NotFoundException(`Work schedule ${scheduleId} not found`);
     }
+    await this.siteScope.assertEmployee(
+      employeeId,
+      () => new NotFoundException(`Work schedule ${scheduleId} not found`),
+    );
     return existing;
   }
 }

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { LeaveRequestStatus, LeaveType } from '@prisma/client';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkdayService } from './hr-workday.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 describe('HrLeaveService', () => {
   let service: HrLeaveService;
@@ -86,6 +87,7 @@ describe('HrLeaveService', () => {
       mockTenantContext as any,
       mockIdentityService as any,
       mockWorkdayService as any,
+      allSitesScope(),
     );
   });
 
@@ -1474,6 +1476,7 @@ describe('HrLeaveService', () => {
           mockTenantContext as any,
           mockIdentityService as any,
           mockWorkdayService as any,
+          allSitesScope(),
           resolver as any,
         );
         await expect(
@@ -2282,6 +2285,7 @@ describe('HrLeaveService', () => {
           mockTenantContext as never,
           mockIdentityService as never,
           realWorkday,
+          allSitesScope(),
         );
 
         if (operation === 'preview') {

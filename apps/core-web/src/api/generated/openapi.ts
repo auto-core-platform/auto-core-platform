@@ -68778,6 +68778,8 @@ export interface operations {
                 includeInactive?: boolean;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Only employees whose HR data the caller may see: those of the own sites, without a site, and the caller */
+                ownSites?: boolean;
                 /** @description Page number (1-based) */
                 page?: number;
                 role?: components["schemas"]["EmployeeRole"];

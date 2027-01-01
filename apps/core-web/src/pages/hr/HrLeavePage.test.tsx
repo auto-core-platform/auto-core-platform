@@ -408,6 +408,23 @@ describe('HrLeavePage', () => {
     )
   })
 
+  it('AUT-4928: the leave calendar has no row for staff of another site', () => {
+    setupPage('OWNER')
+    const own = apiMocks.useEmployees()
+    const [first] = own.data.data
+    const everybody = { ...own, data: { ...own.data, data: [first, { ...first, id: 'employee-other-site' }] } }
+    apiMocks.useEmployees.mockImplementation((options: { ownSites?: boolean }) => (options.ownSites ? own : everybody))
+    render(
+      <MemoryRouter>
+        <HrLeavePage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('team-leave-grid')).toHaveAttribute(
+      'data-remaining',
+      '[["employee-1",{"minutes":2160,"year":2026}]]',
+    )
+  })
+
   it('AUT-2388: ACCOUNTING loads neither the employee list nor a work schedule, yet still sees own rest', () => {
     setupPage('ACCOUNTING')
     render(

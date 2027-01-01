@@ -10,6 +10,8 @@ import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realti
 import { PrismaService } from '../prisma/prisma.service.js';
 import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrIdentityService } from './hr-identity.service.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 const original = {
   id: 'evt-auto',
@@ -91,6 +93,7 @@ describe('HrAttendanceCorrectionService', () => {
     const module = await Test.createTestingModule({
       providers: [
         HrAttendanceCorrectionService,
+        { provide: HrSiteScopeService, useValue: allSitesScope() },
         { provide: PrismaService, useValue: prisma },
         { provide: HrIdentityService, useValue: identity },
         { provide: AuditService, useValue: audit },

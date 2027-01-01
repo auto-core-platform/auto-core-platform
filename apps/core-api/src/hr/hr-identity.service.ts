@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { EmployeeRole } from '@prisma/client';
+import { EmployeeRole, type Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -9,6 +9,18 @@ export interface ResolvedEmployeeMe {
   role: EmployeeRole;
   hired_on: Date | null;
   annual_leave_minutes: number;
+}
+
+function linkedAccount(user: {
+  userId: string;
+  email?: string | null;
+}): Prisma.UserWhereInput {
+  return {
+    OR: [
+      { firebaseUid: user.userId },
+      ...(user.email ? [{ email: user.email }] : []),
+    ],
+  };
 }
 
 @Injectable()
@@ -30,12 +42,7 @@ export class HrIdentityService {
       where: {
         tenant_id: tenantId,
         is_active: true,
-        user: {
-          OR: [
-            ...(user.userId ? [{ firebaseUid: user.userId }] : []),
-            ...(user.email ? [{ email: user.email }] : []),
-          ],
-        },
+        user: linkedAccount(user),
       },
       select: {
         id: true,
@@ -51,6 +58,21 @@ export class HrIdentityService {
     }
 
     return employee;
+  }
+
+  /** Null when no active employee is linked to the account. */
+  async findMyEmployeeId(): Promise<string | null> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    if (!user?.userId) return null;
+    const employee = await this.prisma.employee.findFirst({
+      where: {
+        tenant_id: await this.tenantContext.getTenantId(),
+        is_active: true,
+        user: linkedAccount(user),
+      },
+      select: { id: true },
+    });
+    return employee?.id ?? null;
   }
 
   /** Who may read the month report of the whole team (hr.attendance.report.read). */

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { HrWorkScheduleReader } from './hr-work-schedule-reader.service.js';
 import { createSchedule } from './hr-work-schedule.spec.support.js';
+import { allSitesScope } from './hr-site-scope.spec.support.js';
 
 describe('HrWorkScheduleReader', () => {
   let prisma: {
@@ -40,6 +41,7 @@ describe('HrWorkScheduleReader', () => {
       prisma as never,
       settingsService as never,
       tenantContext as never,
+      allSitesScope(),
     );
   });
 

@@ -4,9 +4,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { formatLocalDate } from '../workshop/workshop-planner.time.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import type { EmployeeWorkScheduleResponseDto } from './dto/hr-work-schedule.dto.js';
+import { HrSiteScopeService } from './hr-site-scope.service.js';
 import {
   assertCanReadSchedules,
-  assertScheduleEmployeeExists,
+  assertScheduleEmployee,
 } from './hr-work-schedule.guards.js';
 import {
   findCurrentSchedule,
@@ -22,6 +23,7 @@ export class HrWorkScheduleReader {
     private readonly prisma: PrismaService,
     private readonly settingsService: WorkshopSettingsService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteScope: HrSiteScopeService,
   ) {}
 
   async findForEmployee(
@@ -29,7 +31,12 @@ export class HrWorkScheduleReader {
   ): Promise<EmployeeWorkScheduleResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     assertCanReadSchedules(this.tenantContext.getAuthenticatedUser()?.role);
-    await assertScheduleEmployeeExists(this.prisma, employeeId, tenantId);
+    await assertScheduleEmployee(
+      this.prisma,
+      this.siteScope,
+      employeeId,
+      tenantId,
+    );
 
     const [settings, history] = await Promise.all([
       this.settingsService.readSettings(tenantId, {
