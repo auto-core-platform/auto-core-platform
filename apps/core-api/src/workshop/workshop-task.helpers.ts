@@ -530,10 +530,23 @@ export interface LockWorkshopRowsParams {
   siteId?: string;
 }
 
+const WORKSHOP_LOCK_TABLES: ReadonlySet<string> = new Set([
+  'workshop_orders',
+  'workshop_tasks',
+  'workshop_task_line_items',
+  'parts_reservations',
+  'inventory_stocks',
+]);
+
 export async function lockWorkshopRows(
   params: LockWorkshopRowsParams,
 ): Promise<void> {
   const { tx, tableName, tenantId, ids, siteId } = params;
+  if (!WORKSHOP_LOCK_TABLES.has(tableName)) {
+    throw new RangeError(
+      `Disallowed workshop lock table: ${String(tableName)}`,
+    );
+  }
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
     return;

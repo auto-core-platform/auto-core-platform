@@ -1,7 +1,9 @@
 import { OnEvent } from '@nestjs/event-emitter';
 import {
   SESSION_ENDED_EVENT,
+  TENANT_ACCESS_REVOKED_EVENT,
   type SessionEndedEvent,
+  type TenantAccessRevokedEvent,
 } from '../auth/scope-context/session-ended.event.js';
 import {
   Inject,
@@ -92,7 +94,9 @@ export async function authenticateSocketConnection(
     throw new Error('No token provided');
   }
   const authHeader = formatAuthHeader(token);
-  const user = await authService.authenticateBearerToken(authHeader);
+  const user = await authService.authenticateBearerToken(authHeader, {
+    checkRevoked: true,
+  });
   return { tenantId: user.tenantId, userId: user.userId };
 }
 
@@ -519,6 +523,9 @@ export class DashboardGateway
     const userId = data.userId ?? '';
     const access =
       resolved ?? (await this.resolveRoomAccess(socket, tenantId, userId));
+    if (!access) {
+      throw new Error('Inactive tenant membership');
+    }
     const siteIds = new Set(access.siteIds);
     if (activeSiteId) {
       siteIds.add(activeSiteId);
@@ -545,14 +552,17 @@ export class DashboardGateway
     const access = await runInSocketTenantContext(socket, () =>
       this.permissions.resolveMemberAccess(tenantId, userId),
     );
+    if (!access) {
+      return null;
+    }
     return {
       restricted: isRestrictedRealtimeAccess(access),
-      canReadHr: access?.permissions.has('hr.attendance.read') ?? false,
+      canReadHr: access.permissions.has('hr.attendance.read'),
       // Office members without catalog and purchase-order read (the ACCOUNTING profile) are left out of those events.
       accounting:
         !isRestrictedRealtimeAccess(access) &&
-        !access?.permissions.has('catalog.read') &&
-        !access?.permissions.has('purchase.order.read'),
+        !access.permissions.has('catalog.read') &&
+        !access.permissions.has('purchase.order.read'),
       siteIds: await resolveSocketAuthorizedSiteIds(socket, this.siteContext),
     };
   }
@@ -569,7 +579,10 @@ export class DashboardGateway
         .fetchSockets();
       for (const socket of sockets) {
         const { tenantId } = socket.data as { tenantId?: string };
-        if (tenantId && event.tenantIds.includes(tenantId)) {
+        if (
+          event.allTenants ||
+          (tenantId && event.tenantIds.includes(tenantId))
+        ) {
           socket.disconnect(true);
         }
       }
@@ -578,6 +591,32 @@ export class DashboardGateway
         JSON.stringify({
           type: 'ws_logout_disconnect_failed',
           userId: event.userId,
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    }
+  }
+
+  /** S28: disconnecting a deactivated tenant immediately drops every connected socket in its room. */
+  @OnEvent(TENANT_ACCESS_REVOKED_EVENT)
+  async disconnectTenantSockets(
+    event: TenantAccessRevokedEvent,
+  ): Promise<void> {
+    if (!this.server) {
+      return;
+    }
+    try {
+      const sockets = await this.server
+        .in(`${TENANT_ROOM_PREFIX}${event.tenantId}`)
+        .fetchSockets();
+      for (const socket of sockets) {
+        socket.disconnect(true);
+      }
+    } catch (error) {
+      this.logger.warn(
+        JSON.stringify({
+          type: 'ws_tenant_disconnect_failed',
+          tenantId: event.tenantId,
           error: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -597,10 +636,16 @@ export class DashboardGateway
       for (const socket of sockets) {
         const data = socket.data as Record<string, string | undefined>;
         const tenantId = data.tenantId ?? '';
-        let access = byTenant.get(tenantId);
-        if (!access) {
+        let access: Awaited<ReturnType<DashboardGateway['resolveRoomAccess']>>;
+        if (byTenant.has(tenantId)) {
+          access = byTenant.get(tenantId) ?? null;
+        } else {
           access = await this.resolveRoomAccess(socket, tenantId, firebaseUid);
           byTenant.set(tenantId, access);
+        }
+        if (!access) {
+          socket.disconnect(true);
+          continue;
         }
         await this.syncSocketRooms(socket, null, access);
       }

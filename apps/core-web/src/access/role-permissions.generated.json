@@ -925,8 +925,6 @@
     "hr.self.leave.read",
     "hr.self.read",
     "import.template.read",
-    "inspection.catalogue.activate",
-    "inspection.catalogue.preview",
     "inspection.catalogue.read",
     "inspection.exchange.apply",
     "inspection.exchange.import",

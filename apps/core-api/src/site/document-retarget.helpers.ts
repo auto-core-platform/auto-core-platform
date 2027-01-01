@@ -130,6 +130,11 @@ export async function lockLegalEntityAndAssertActive(
  */
 export type SiteLockStrength = 'FOR UPDATE' | 'FOR NO KEY UPDATE';
 
+const SITE_LOCK_STRENGTHS: ReadonlySet<string> = new Set([
+  'FOR UPDATE',
+  'FOR NO KEY UPDATE',
+]);
+
 /** Locks the site rows until the transaction ends, in one global order. */
 export async function lockSites(
   tx: Prisma.TransactionClient,
@@ -137,6 +142,9 @@ export async function lockSites(
   siteIds: string[],
   strength: SiteLockStrength = 'FOR UPDATE',
 ): Promise<Array<{ id: string; is_active: boolean }>> {
+  if (!SITE_LOCK_STRENGTHS.has(strength)) {
+    throw new RangeError(`Disallowed site lock strength: ${String(strength)}`);
+  }
   const sorted = Array.from(new Set(siteIds.filter(Boolean))).sort();
   if (sorted.length === 0) {
     return [];

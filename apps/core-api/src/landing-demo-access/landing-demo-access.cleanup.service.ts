@@ -1,8 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { TenantMemberRole } from '@prisma/client';
 import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
+import {
+  SESSION_ENDED_EVENT,
+  type SessionEndedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import { acquireTenantAuthorizationLock } from '../permissions/authorization-lock.js';
 import { syncActivatedMemberShadow } from '../permissions/shadow-roles.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
@@ -15,7 +20,12 @@ function describeError(error: unknown): string {
 export class LandingDemoAccessCleanupService {
   private readonly logger = new Logger(LandingDemoAccessCleanupService.name);
 
-  constructor(private readonly systemPrisma: SystemPrismaService) {}
+  constructor(
+    private readonly systemPrisma: SystemPrismaService,
+    @Optional()
+    @Inject(EventEmitter2)
+    private readonly events?: EventEmitter2,
+  ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_3AM, {
     name: 'landing-demo-access-cleanup',
@@ -88,6 +98,14 @@ export class LandingDemoAccessCleanupService {
           });
         });
         await this.disableFirebaseUserAndMark(uid, membership.id);
+      }
+      if (uid) {
+        const ended: SessionEndedEvent = {
+          userId: uid,
+          tenantIds: [membership.tenant_id],
+          ...(remainingActiveMemberships === 0 ? { allTenants: true } : {}),
+        };
+        await this.events?.emitAsync(SESSION_ENDED_EVENT, ended);
       }
     }
 

@@ -969,12 +969,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   ),
   'InspectionCatalogController.preview': op(
     'inspection.catalogue.preview',
-    BACK_OFFICE,
+    ADMINS,
     'site',
   ),
   'InspectionCatalogController.activate': op(
     'inspection.catalogue.activate',
-    BACK_OFFICE,
+    ADMINS,
     'site',
   ),
   'InspectionCatalogController.resolveReferences': op(
@@ -1583,8 +1583,8 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     ['document_site'],
   ),
   'TyreMeasurementController.uploadStorageMedia': op(
-    'tyre.measurement.create',
-    BACK_OFFICE_TECH,
+    'tyre.set.update',
+    BACK_OFFICE,
     'site',
     ['document_site'],
   ),

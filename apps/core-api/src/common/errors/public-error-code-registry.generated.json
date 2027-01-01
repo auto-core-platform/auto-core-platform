@@ -6654,6 +6654,15 @@
       "public": true,
       "params": []
     },
+    "SITE_CONTEXT_MISMATCH": {
+      "public": true,
+      "params": [
+        "activeSiteId"
+      ],
+      "nullableParams": [
+        "activeSiteId"
+      ]
+    },
     "SITE_DEACTIVATION_BLOCKED": {
       "public": true,
       "params": []

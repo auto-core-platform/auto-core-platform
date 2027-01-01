@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import {
   MCP_TOOL_NAMES,
   MCP_SERVER_IMPLEMENTATION,
+  MCP_SERVER_INSTRUCTIONS,
   type McpToolName,
 } from './mcp.constants.js';
 import type { McpToolHandlerService } from './mcp-tool-handler.service.js';
@@ -108,6 +109,7 @@ export function createMcpServer(
 ): McpServer {
   const server = new McpServer(MCP_SERVER_IMPLEMENTATION, {
     capabilities: { tools: {} },
+    instructions: MCP_SERVER_INSTRUCTIONS,
   });
 
   for (const toolName of MCP_TOOL_NAMES) {

@@ -4,7 +4,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
-import { assertInspectionImportWriteAccess } from './inspection-exchange.authorization.js';
+import {
+  assertInspectionImportReadAccess,
+  assertInspectionImportWriteAccess,
+} from './inspection-exchange.authorization.js';
 import {
   inspectedOnInVienna,
   parsePlateValidUntil,
@@ -596,6 +599,7 @@ export class InspectionExchangeService {
   }
 
   async listActiveConnections() {
+    assertInspectionImportReadAccess(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);
@@ -620,6 +624,7 @@ export class InspectionExchangeService {
   }
 
   async listImports(vehicleId: string, page: number, limit: number) {
+    assertInspectionImportReadAccess(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);
@@ -661,6 +666,7 @@ export class InspectionExchangeService {
   }
 
   async getExternalResult(vehicleId: string, resultId: string) {
+    assertInspectionImportReadAccess(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     await requireActiveCurrentUser(this.prisma, this.tenantContext, tenantId);

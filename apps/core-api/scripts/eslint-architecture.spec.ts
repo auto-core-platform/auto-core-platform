@@ -20,9 +20,14 @@ const TENANT_MODELS = [
 const FORBIDDEN = [
   'tx.$queryRaw`SELECT 1`',
   'tx.$queryRaw(sql)',
+  "tx['$queryRaw'](sql)",
   'prisma.$queryRawUnsafe(sql)',
+  "prisma['$queryRawUnsafe'](sql)",
   'this.prisma.$executeRaw`SELECT 1`',
+  "tx['$executeRaw'](sql)",
+  'tx[`$executeRaw`](sql)',
   'prisma.$executeRawUnsafe(sql)',
+  "prisma['$executeRawUnsafe'](sql)",
   ...TENANT_MODELS.flatMap((model) => [
     `systemPrisma.${model}.findMany()`,
     `this.systemPrisma.${model}.findMany()`,

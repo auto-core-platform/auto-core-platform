@@ -96,6 +96,18 @@
     "de": "Standorte eines Inhabers kann nur ein Inhaber entfernen.",
     "public": true
   },
+  "SITE_CONTEXT_MISMATCH": {
+    "en": "You now work at another site. Nothing was saved.",
+    "de": "Sie arbeiten inzwischen an einem anderen Standort. Es wurde nichts gespeichert.",
+    "public": true,
+    "params": [
+      "activeSiteId"
+    ],
+    "nullableParams": [
+      "activeSiteId"
+    ],
+    "note": "S32: a request from a page that shows another site than the active one."
+  },
   "SITE_MEMBERSHIP_OWN_LAST_SITE": {
     "en": "You cannot remove your own last site.",
     "de": "Ihren letzten Standort können Sie nicht entfernen.",

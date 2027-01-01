@@ -1,9 +1,16 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  TENANT_ACCESS_REVOKED_EVENT,
+  type TenantAccessRevokedEvent,
+} from '../auth/scope-context/session-ended.event.js';
 import {
   PLATFORM_TENANT_INACTIVE_CODE,
   PLATFORM_TENANT_NOT_FOUND_CODE,
@@ -78,6 +85,9 @@ export class PlatformAdminService {
     private readonly systemPrisma: SystemPrismaService,
     private readonly prisma: PrismaService,
     private readonly tenantMembers: TenantMemberService,
+    @Optional()
+    @Inject(EventEmitter2)
+    private readonly events?: EventEmitter2,
   ) {}
 
   async findAll(query: ListPlatformTenantsQueryDto) {
@@ -277,54 +287,63 @@ export class PlatformAdminService {
       });
     }
     try {
-      const updatedTenant = await this.systemPrisma.$transaction(async (tx) => {
-        const previous = await tx.tenant.findUnique({ where: { id } });
-        const row = await tx.tenant.update({
-          where: { id },
-          data: {
-            ...(dto.name !== undefined && { name: dto.name.trim() }),
-            ...(dto.slug !== undefined && {
-              slug: dto.slug.trim().toLowerCase(),
-            }),
-            ...(dto.isActive !== undefined && { is_active: dto.isActive }),
-            ...(dto.customFieldsEnabled !== undefined && {
-              custom_fields_enabled: dto.customFieldsEnabled,
-            }),
-            ...(dto.publicApiWriteEnabled !== undefined && {
-              public_api_write_enabled: dto.publicApiWriteEnabled,
-            }),
-            ...(dto.counterCollectiveBillingEnabled !== undefined && {
-              counter_collective_billing_enabled:
-                dto.counterCollectiveBillingEnabled,
-            }),
-          },
-          include: {
-            _count: {
-              select: { memberships: true },
+      const { row: updatedTenant, deactivated } =
+        await this.systemPrisma.$transaction(async (tx) => {
+          const previous = await tx.tenant.findUnique({ where: { id } });
+          const row = await tx.tenant.update({
+            where: { id },
+            data: {
+              ...(dto.name !== undefined && { name: dto.name.trim() }),
+              ...(dto.slug !== undefined && {
+                slug: dto.slug.trim().toLowerCase(),
+              }),
+              ...(dto.isActive !== undefined && { is_active: dto.isActive }),
+              ...(dto.customFieldsEnabled !== undefined && {
+                custom_fields_enabled: dto.customFieldsEnabled,
+              }),
+              ...(dto.publicApiWriteEnabled !== undefined && {
+                public_api_write_enabled: dto.publicApiWriteEnabled,
+              }),
+              ...(dto.counterCollectiveBillingEnabled !== undefined && {
+                counter_collective_billing_enabled:
+                  dto.counterCollectiveBillingEnabled,
+              }),
             },
-          },
+            include: {
+              _count: {
+                select: { memberships: true },
+              },
+            },
+          });
+          if (
+            dto.isActive !== undefined &&
+            previous !== null &&
+            previous.is_active !== dto.isActive
+          ) {
+            await advanceScopeEpoch(tx, {
+              kind: 'tenantAuthorization',
+              tenantId: id,
+            });
+          }
+          if (previous) {
+            await recordPlatformTenantAudit(tx.auditLog, {
+              actor,
+              tenantId: id,
+              action: 'UPDATE',
+              before: previous,
+              after: row,
+            });
+          }
+          return {
+            row,
+            deactivated: dto.isActive === false && previous?.is_active === true,
+          };
         });
-        if (
-          dto.isActive !== undefined &&
-          previous !== null &&
-          previous.is_active !== dto.isActive
-        ) {
-          await advanceScopeEpoch(tx, {
-            kind: 'tenantAuthorization',
-            tenantId: id,
-          });
-        }
-        if (previous) {
-          await recordPlatformTenantAudit(tx.auditLog, {
-            actor,
-            tenantId: id,
-            action: 'UPDATE',
-            before: previous,
-            after: row,
-          });
-        }
-        return row;
-      });
+
+      if (deactivated) {
+        const event: TenantAccessRevokedEvent = { tenantId: id };
+        await this.events?.emitAsync(TENANT_ACCESS_REVOKED_EVENT, event);
+      }
 
       return this.mapTenant(
         updatedTenant,

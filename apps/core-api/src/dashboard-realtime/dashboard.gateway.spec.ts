@@ -615,7 +615,10 @@ function memberRow(role: string) {
 describe('DashboardGateway', () => {
   let authService: {
     authenticateBearerToken: jest.Mock<
-      (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
+      (
+        authorizationHeader?: string,
+        options?: { checkRevoked?: boolean },
+      ) => Promise<TenantAuthenticatedUser>
     >;
     verifiedTokenSubject: jest.Mock<() => Promise<string | undefined>>;
   };
@@ -748,6 +751,7 @@ describe('DashboardGateway', () => {
 
       expect(authService.authenticateBearerToken).toHaveBeenCalledWith(
         'Bearer bad-token',
+        { checkRevoked: true },
       );
       expect(next).toHaveBeenCalledWith(expect.any(Error));
       expect((next.mock.calls[0][0] as Error).message).toBe('Unauthorized');
@@ -772,6 +776,7 @@ describe('DashboardGateway', () => {
 
       expect(authService.authenticateBearerToken).toHaveBeenCalledWith(
         'Bearer jwt-token',
+        { checkRevoked: true },
       );
       expect(client.data.tenantId).toBe('tenant-a');
       expect(client.data.userId).toBe('user-1');

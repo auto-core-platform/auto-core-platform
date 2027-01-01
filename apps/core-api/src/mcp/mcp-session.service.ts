@@ -177,7 +177,7 @@ export class McpSessionService implements OnModuleInit, OnModuleDestroy {
     for (const [id, record] of this.sessions.entries()) {
       if (
         record.ownerUserId === event.userId &&
-        event.tenantIds.includes(record.ownerTenantId)
+        (event.allTenants || event.tenantIds.includes(record.ownerTenantId))
       ) {
         this.sessions.delete(id);
         record.transport.close().catch((error) => {

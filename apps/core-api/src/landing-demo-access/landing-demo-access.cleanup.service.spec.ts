@@ -11,9 +11,8 @@ jest.unstable_mockModule('../auth/firebase-admin.js', () => ({
   getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
 }));
 
-const { LandingDemoAccessCleanupService } = await import(
-  './landing-demo-access.cleanup.service.js'
-);
+const { LandingDemoAccessCleanupService } =
+  await import('./landing-demo-access.cleanup.service.js');
 
 describe('LandingDemoAccessCleanupService', () => {
   beforeEach(() => {
@@ -80,7 +79,12 @@ describe('LandingDemoAccessCleanupService', () => {
       ...cronJobLockTestStub(),
     } as unknown as SystemPrismaService;
 
-    const service = new LandingDemoAccessCleanupService(systemPrisma);
+    const emitAsync = jest
+      .fn<(...args: unknown[]) => Promise<unknown[]>>()
+      .mockResolvedValue([]);
+    const service = new LandingDemoAccessCleanupService(systemPrisma, {
+      emitAsync,
+    } as never);
     await service.deactivateExpiredDemoMemberships();
 
     expect(findMany).toHaveBeenCalledWith(
@@ -95,6 +99,11 @@ describe('LandingDemoAccessCleanupService', () => {
     expect(tenantMemberUpdate).toHaveBeenCalledWith({
       where: { id: 'm-2' },
       data: { demo_cleanup_disabled_at: expect.any(Date) },
+    });
+    expect(emitAsync).toHaveBeenCalledWith('auth.session-ended', {
+      userId: 'fb-2',
+      tenantIds: ['tenant-1'],
+      allTenants: true,
     });
   });
 });

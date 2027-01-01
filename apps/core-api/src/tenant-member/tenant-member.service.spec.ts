@@ -62,7 +62,9 @@ const mockPrisma = {
     findFirst: jest.fn((args: unknown) =>
       mockSystemPrisma.tenantMember.findFirst(args),
     ),
-    count: jest.fn((args: unknown) => mockSystemPrisma.tenantMember.count(args)),
+    count: jest.fn((args: unknown) =>
+      mockSystemPrisma.tenantMember.count(args),
+    ),
   },
   savedView: {
     deleteMany: jest.fn(),
@@ -207,7 +209,7 @@ describe('TenantMemberService', () => {
       .mockImplementation(jest.fn().mockReturnValue(mockFirebaseAuth));
   });
 
-  it.each(['TECH', 'ACCOUNTING', 'DEMO'])(
+  it.each(['TECH', 'ACCOUNTING', 'DEMO', 'SALES'])(
     'answers 403 for the member list with role %s',
     async (role) => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
@@ -222,21 +224,6 @@ describe('TenantMemberService', () => {
       expect(mockSystemPrisma.tenantMember.findMany).not.toHaveBeenCalled();
     },
   );
-
-  it('lets SALES read the member list for the employee account picker', async () => {
-    mockTenantContext.getAuthenticatedUser.mockReturnValue({
-      userId: 'u',
-      tenantId: 'tenant-a',
-      role: 'SALES',
-    });
-    mockSystemPrisma.tenantMember.findMany.mockResolvedValue([]);
-    mockSystemPrisma.tenantMember.count.mockResolvedValue(0);
-    mockFirebaseAuth.getUsers.mockResolvedValue({ users: [], notFound: [] });
-
-    const result = await service.findAll({ page: 1, limit: 25 });
-
-    expect(result.data).toEqual([]);
-  });
 
   it('lists tenant members with related user data in a paginated response', async () => {
     mockSystemPrisma.tenantMember.findMany.mockResolvedValue([
@@ -524,8 +511,12 @@ describe('TenantMemberService', () => {
         ]);
       mockSystemPrisma.tenantMember.updateMany.mockClear();
       mockSystemPrisma.site.count.mockResolvedValue(1);
-      mockSystemPrisma.siteMembership.createMany.mockResolvedValue({ count: 1 });
-      mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({ count: 1 });
+      mockSystemPrisma.siteMembership.createMany.mockResolvedValue({
+        count: 1,
+      });
+      mockSystemPrisma.siteMembership.deleteMany.mockResolvedValue({
+        count: 1,
+      });
       mockSystemPrisma.user.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(service.getSites('membership-1')).resolves.toEqual({
@@ -557,9 +548,9 @@ describe('TenantMemberService', () => {
           site_id: { in: ['site-wien'] },
         },
       });
-      expect(mockDashboardRealtime.emitSiteAccessScopeUpdated).toHaveBeenCalledWith(
-        'fb-1',
-      );
+      expect(
+        mockDashboardRealtime.emitSiteAccessScopeUpdated,
+      ).toHaveBeenCalledWith('fb-1');
     });
 
     it('rejects site assignment for an inactive member', async () => {
@@ -810,7 +801,9 @@ describe('TenantMemberService', () => {
     );
     mockSystemPrisma.tenantMember.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => {
-        calls.push('authorization_version' in data ? 'shadow-version' : 'legacy-update');
+        calls.push(
+          'authorization_version' in data ? 'shadow-version' : 'legacy-update',
+        );
         return member(TenantMemberRole.TECH);
       },
     );
@@ -843,7 +836,10 @@ describe('TenantMemberService', () => {
       platformAdmin: null,
       memberships: [],
     });
-    mockFirebaseAuth.getUser.mockResolvedValue({ uid: 'uid-1', customClaims: {} });
+    mockFirebaseAuth.getUser.mockResolvedValue({
+      uid: 'uid-1',
+      customClaims: {},
+    });
     mockFirebaseAuth.setCustomUserClaims.mockResolvedValue(undefined);
     mockFirebaseAuth.revokeRefreshTokens.mockResolvedValue(undefined);
 
@@ -873,7 +869,11 @@ describe('TenantMemberService', () => {
       mockSystemPrisma.tenantMemberRoleAssignment.createMany,
     ).toHaveBeenCalledWith({
       data: [
-        { tenant_id: 'tenant-a', member_id: 'membership-1', role_id: 'role-TECH' },
+        {
+          tenant_id: 'tenant-a',
+          member_id: 'membership-1',
+          role_id: 'role-TECH',
+        },
       ],
       skipDuplicates: true,
     });

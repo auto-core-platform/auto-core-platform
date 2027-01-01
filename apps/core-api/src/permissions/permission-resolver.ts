@@ -286,6 +286,7 @@ export class PermissionResolver {
       where: {
         tenant_id: tenantId,
         is_active: true,
+        tenant: { is_active: true },
         user: { firebaseUid: { in: [...userIds] } },
       },
       select: {
@@ -330,6 +331,7 @@ export class PermissionResolver {
       where: {
         tenant_id: principal.tenantId,
         is_active: true,
+        tenant: { is_active: true },
         user: { firebaseUid: principal.userId },
       },
       select: {

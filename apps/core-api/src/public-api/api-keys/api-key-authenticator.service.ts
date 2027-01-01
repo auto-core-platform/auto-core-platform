@@ -12,6 +12,7 @@ import {
 
 const RATE_WINDOW_MS = 60_000;
 const LAST_USED_THROTTLE_MS = 5 * 60_000;
+const DECOY_API_KEY_DIGEST = '0'.repeat(64);
 
 export type RateLimitDecision = {
   allowed: boolean;
@@ -40,21 +41,22 @@ export class ApiKeyAuthenticatorService {
     // The key row names its tenant, so this read happens before any tenant context exists. Everything after
     // it runs with the resolved tenant set on the request.
     const row = await this.lookup.findForVerification(parsed.keyId);
-    if (!row || !row.tenant.is_active) {
-      throw invalidApiKey();
-    }
-
     const pepper = resolveApiKeyPepper();
-    if (!pepper || row.hash_version !== API_KEY_HASH_VERSION) {
+    if (!pepper) {
       throw invalidApiKey();
     }
     const secretMatches = await verifyApiKeySecret(
-      row.id,
+      row?.id ?? parsed.keyId,
       parsed.secret,
-      row.secret_hash,
+      row?.secret_hash ?? DECOY_API_KEY_DIGEST,
       pepper,
     );
-    if (!secretMatches) {
+    if (
+      !row ||
+      !row.tenant.is_active ||
+      row.hash_version !== API_KEY_HASH_VERSION ||
+      !secretMatches
+    ) {
       throw invalidApiKey();
     }
 

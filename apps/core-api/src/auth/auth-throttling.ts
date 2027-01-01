@@ -17,12 +17,20 @@ export const AUTH_SWITCH_TENANT_RATE_LIMIT = {
 export function shouldThrottleAuthRoute(
   request: Pick<Request, 'method' | 'originalUrl' | 'url'>,
 ): boolean {
-  const requestPath = (request.originalUrl ?? request.url ?? '').split('?')[0];
-  const pathWithoutApiPrefix = requestPath.replace(/^\/api(?=\/|$)/, '');
+  const method = request.method?.toUpperCase();
+  const rawPath = (request.originalUrl ?? request.url ?? '').split(
+    /[?#]/,
+    1,
+  )[0];
+  const normalizedPath = (rawPath ?? '')
+    .replace(/\\/g, '/')
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  const pathWithoutApiPrefix = normalizedPath.replace(/^\/api(?=\/|$)/, '');
 
   return (
-    (request.method === 'GET' && pathWithoutApiPrefix === '/auth/me') ||
-    (request.method === 'POST' &&
+    (method === 'GET' && pathWithoutApiPrefix === '/auth/me') ||
+    (method === 'POST' &&
       (pathWithoutApiPrefix === '/auth/switch-tenant' ||
         pathWithoutApiPrefix === '/auth/scope-context' ||
         pathWithoutApiPrefix === '/auth/logout'))

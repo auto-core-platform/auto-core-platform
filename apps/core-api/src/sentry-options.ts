@@ -1,5 +1,6 @@
 import type { Event, NodeOptions } from '@sentry/node';
 import { redactEventPaths } from './common/logging/redact-request-path.js';
+import { sanitizePrismaErrorMessage } from './common/logging/sanitize-prisma-error.js';
 
 /** AUT-2739: headers that may reach Sentry. Everything else (also x-acp-scope-context) is dropped. */
 export const SENTRY_HEADER_ALLOWLIST = [
@@ -25,6 +26,21 @@ export const SENTRY_DATA_COLLECTION: NonNullable<
 /** For beforeSend: redacts paths, drops bodies, cookies, client IP and other headers. */
 export function scrubSentryEvent<T extends Event>(event: T): T {
   const scrubbed = redactEventPaths(event);
+  if (typeof scrubbed.message === 'string') {
+    scrubbed.message = sanitizePrismaErrorMessage(scrubbed.message);
+  }
+  if (typeof scrubbed.logentry?.message === 'string') {
+    scrubbed.logentry.message = sanitizePrismaErrorMessage(
+      scrubbed.logentry.message,
+    );
+  }
+  if (scrubbed.exception?.values) {
+    for (const value of scrubbed.exception.values) {
+      if (typeof value.value === 'string') {
+        value.value = sanitizePrismaErrorMessage(value.value);
+      }
+    }
+  }
   const request = scrubbed.request;
   if (request) {
     delete request.data;

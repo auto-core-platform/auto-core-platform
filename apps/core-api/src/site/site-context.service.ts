@@ -98,7 +98,12 @@ export class SiteContextService {
     }
 
     const site = await this.prisma.site.findFirst({
-      where: { id: siteId, tenant_id: tenantId, is_active: true },
+      where: {
+        id: siteId,
+        tenant_id: tenantId,
+        is_active: true,
+        legal_entity: { is_active: true },
+      },
     });
     if (!site) {
       return null;
@@ -162,7 +167,7 @@ export class SiteContextService {
         tenant_id: tenantId,
         user_id: user.id,
         is_active: true,
-        site: { is_active: true },
+        site: { is_active: true, legal_entity: { is_active: true } },
         tenantMember: { is_active: true },
       },
       select: { site_id: true },

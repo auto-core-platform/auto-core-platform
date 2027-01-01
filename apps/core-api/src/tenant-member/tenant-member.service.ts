@@ -139,7 +139,7 @@ export class TenantMemberService {
   ) {}
 
   async findAll(query: ListTenantMembersQueryDto) {
-    this.assertMemberListAccess();
+    this.assertTenantAdminAccess();
 
     const tenantId = this.tenantContext.getRequiredTenantId();
     const { page, limit, skip } = resolveTenantMemberPagination(query);
@@ -844,15 +844,6 @@ export class TenantMemberService {
 
   private findMembershipOrThrow(id: string, tenantId: string) {
     return readMembershipOrThrow(this.systemPrisma, id, tenantId);
-  }
-
-  /** The list feeds the account picker of the employee detail: back office roles may read it. */
-  private assertMemberListAccess(): void {
-    const role = this.tenantContext.getAuthenticatedUser()?.role;
-
-    if (role !== 'ADMIN' && role !== 'OWNER' && role !== 'SALES') {
-      throw new ForbiddenException('Back office access is required.');
-    }
   }
 
   private assertTenantAdminAccess(): void {

@@ -38,7 +38,6 @@ import { TyreMeasurementService } from './tyre-measurement.service.js';
 import { TyreStorageMediaService } from './tyre-storage-media.service.js';
 
 @ApiTags('tyre-measurements')
-@MechanicAccessible()
 @UseGuards(PermissionGuard)
 @Controller()
 export class TyreMeasurementController {
@@ -48,6 +47,7 @@ export class TyreMeasurementController {
     private readonly storageMedia: TyreStorageMediaService,
   ) {}
 
+  @MechanicAccessible()
   @Post('workshop-orders/:id/tyre-measurements')
   @ApiCreatedResponse({ type: TyreMeasurementResponseDto })
   createForOrder(
@@ -57,12 +57,14 @@ export class TyreMeasurementController {
     return this.measurements.create({ kind: 'order', id }, dto);
   }
 
+  @MechanicAccessible()
   @Get('workshop-orders/:id/tyre-measurements/media')
   @ApiOkResponse({ type: OrderTyreMediaListDto })
   listOrderMedia(@Param('id', ResourceIdPipe) id: string) {
     return this.media.listForOrder(id);
   }
 
+  @MechanicAccessible()
   @Post('workshop-orders/:id/tyre-measurements/media')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }),
@@ -103,12 +105,14 @@ export class TyreMeasurementController {
     return result.item;
   }
 
+  @MechanicAccessible()
   @Get('tyre-sets/:id/tyre-measurements/media')
   @ApiOkResponse({ type: OrderTyreMediaListDto })
   listSetMedia(@Param('id', ResourceIdPipe) id: string) {
     return this.storageMedia.listForSet(id);
   }
 
+  @MechanicAccessible()
   @Post('workshop-check-ins/:id/tyre-measurements')
   @ApiCreatedResponse({ type: TyreMeasurementResponseDto })
   createForCheckIn(
@@ -118,6 +122,7 @@ export class TyreMeasurementController {
     return this.measurements.create({ kind: 'checkIn', id }, dto);
   }
 
+  @MechanicAccessible()
   @Get('workshop-orders/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForOrder(
@@ -127,6 +132,7 @@ export class TyreMeasurementController {
     return this.measurements.list({ kind: 'order', id }, query);
   }
 
+  @MechanicAccessible()
   @Get('workshop-check-ins/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForCheckIn(
@@ -136,6 +142,7 @@ export class TyreMeasurementController {
     return this.measurements.list({ kind: 'checkIn', id }, query);
   }
 
+  @MechanicAccessible()
   @Get('tyre-set-events/:id/tyre-measurements')
   @ApiOkResponse({ type: TyreMeasurementListResponseDto })
   listForEvent(
@@ -145,6 +152,7 @@ export class TyreMeasurementController {
     return this.measurements.list({ kind: 'event', id }, query);
   }
 
+  @MechanicAccessible()
   @Get('tyre-measurements/:id')
   @ApiOkResponse({ type: TyreMeasurementResponseDto })
   findOne(@Param('id', ResourceIdPipe) id: string) {

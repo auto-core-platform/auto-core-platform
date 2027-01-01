@@ -55,7 +55,7 @@ export class SiteContextService {
             tenant_id: user.tenantId,
             site_id: activeSiteId,
             is_active: true,
-            site: { is_active: true },
+            site: { is_active: true, legal_entity: { is_active: true } },
           },
         },
       },

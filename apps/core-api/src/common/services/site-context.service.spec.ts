@@ -67,7 +67,7 @@ describe('SiteContextService', () => {
             tenant_id: TENANT_ID,
             site_id: SITE_ID,
             is_active: true,
-            site: { is_active: true },
+            site: { is_active: true, legal_entity: { is_active: true } },
           },
         },
       },
@@ -174,7 +174,7 @@ describe('SiteContextService', () => {
         tenant_id: TENANT_ID,
         site_id: 'scanner-site',
         is_active: true,
-        site: { is_active: true },
+        site: { is_active: true, legal_entity: { is_active: true } },
       },
     });
   });

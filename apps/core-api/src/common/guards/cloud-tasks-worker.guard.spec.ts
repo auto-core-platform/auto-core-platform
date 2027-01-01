@@ -171,17 +171,17 @@ describe('CloudTasksWorkerGuard', () => {
     });
   });
 
-  it('should throw UnauthorizedException and log warning if secret is invalid', async () => {
+  it('should throw UnauthorizedException and log warning without raw IP or query string if secret is invalid', async () => {
     const context = createMockContext(
       { 'x-cloud-tasks-secret': 'invalid-secret' },
       '192.168.1.1',
-      '/test',
+      '/test?token=secret&email=a@b.at',
     );
     await expect(guard.canActivate(context)).rejects.toThrow(
       UnauthorizedException,
     );
     expect(Logger.prototype.warn).toHaveBeenCalledWith(
-      'Invalid Cloud Tasks worker secret attempt from IP: 192.168.1.1 for route: /test',
+      'Invalid Cloud Tasks worker secret attempt for route: /test',
     );
   });
 

@@ -14,6 +14,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from './app.controller.js';
 import { TenantContextWriteGuard } from './auth/tenant-context-write.guard.js';
+import { SiteContextWriteGuard } from './auth/site-context-write.guard.js';
 import { AccountingWriteGuard } from './permissions/accounting-write.guard.js';
 import { AppService } from './app.service.js';
 import { TenantContextMiddleware } from './common/services/tenant-context.middleware.js';
@@ -117,6 +118,8 @@ import { WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS } from './workshop/workshop
 import { INVOICE_PREVIEW_THROTTLER_OPTIONS } from './invoices/invoice-preview.throttling.js';
 import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { MCP_THROTTLER_OPTIONS } from './mcp/mcp-throttling.js';
+import { AUTOSCAN_SOAP_THROTTLER_OPTIONS } from './integrations/autoscan/scanner-throttling.js';
+import { PUBLIC_API_THROTTLER_OPTIONS } from './public-api/public-api-throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
 @Module({
@@ -135,6 +138,8 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
       WORKSHOP_ESTIMATE_PREVIEW_THROTTLER_OPTIONS,
       INVOICE_PREVIEW_THROTTLER_OPTIONS,
       MCP_THROTTLER_OPTIONS,
+      AUTOSCAN_SOAP_THROTTLER_OPTIONS,
+      PUBLIC_API_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,
@@ -249,6 +254,11 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     {
       provide: APP_GUARD,
       useClass: TenantContextWriteGuard,
+    },
+    // S32: a request from a page that shows another site than the active one is rejected.
+    {
+      provide: APP_GUARD,
+      useClass: SiteContextWriteGuard,
     },
   ],
 })

@@ -1,5 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { MCP_SERVER_IMPLEMENTATION } from './mcp.constants.js';
+import {
+  MCP_SERVER_IMPLEMENTATION,
+  MCP_SERVER_INSTRUCTIONS,
+} from './mcp.constants.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
 import type { McpToolNameWithWave2 } from './mcp-read-wave2-catalog.js';
 import type { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
@@ -62,6 +65,7 @@ export function createMcpServerWithWave2Reads(
 ): McpServer {
   const server = new McpServer(MCP_SERVER_IMPLEMENTATION, {
     capabilities: { tools: {} },
+    instructions: MCP_SERVER_INSTRUCTIONS,
   });
 
   for (const toolName of MCP_TOOL_NAMES_WITH_WAVE2) {

@@ -86,6 +86,7 @@ describe('SiteContextService', () => {
           where: expect.objectContaining({
             id: ACTIVE_SITE_ID,
             is_active: true,
+            legal_entity: { is_active: true },
           }),
         }),
       );
@@ -184,7 +185,7 @@ describe('SiteContextService', () => {
             tenant_id: TENANT_ID,
             user_id: USER_ID,
             is_active: true,
-            site: { is_active: true },
+            site: { is_active: true, legal_entity: { is_active: true } },
             tenantMember: { is_active: true },
           }),
         }),
@@ -214,7 +215,12 @@ describe('SiteContextService', () => {
 
       expect(siteId).toBe(EXPLICIT_SITE_ID);
       expect(prisma.site.findFirst).toHaveBeenCalledWith({
-        where: { id: EXPLICIT_SITE_ID, tenant_id: TENANT_ID, is_active: true },
+        where: {
+          id: EXPLICIT_SITE_ID,
+          tenant_id: TENANT_ID,
+          is_active: true,
+          legal_entity: { is_active: true },
+        },
       });
       expect(prisma.siteMembership.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({

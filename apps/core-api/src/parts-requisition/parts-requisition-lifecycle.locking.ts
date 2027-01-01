@@ -1,11 +1,21 @@
 import { Prisma } from '@prisma/client';
 
+const REQUISITION_LOCK_TABLES: ReadonlySet<string> = new Set([
+  'workshop_tasks',
+  'workshop_task_line_items',
+]);
+
 export async function lockRequisitionRows(
   tx: Prisma.TransactionClient,
   tableName: 'workshop_tasks' | 'workshop_task_line_items',
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
+  if (!REQUISITION_LOCK_TABLES.has(tableName)) {
+    throw new RangeError(
+      `Disallowed requisition lock table: ${String(tableName)}`,
+    );
+  }
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
     return;

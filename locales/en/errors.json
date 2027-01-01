@@ -1551,6 +1551,7 @@
     "SIGNATURE_REQUEST_SIGNED": "A signed request cannot be sent again.",
     "SIGNED_DOCUMENT_NOT_AVAILABLE": "There is no signed document for this request.",
     "SITE_CODE_TAKEN": "This site code is already in use.",
+    "SITE_CONTEXT_MISMATCH": "You now work at another site. Nothing was saved.",
     "SITE_DEACTIVATION_BLOCKED": "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
     "SITE_MEMBERSHIP_OWNER_ONLY": "Only an owner can remove sites from an owner.",
     "SITE_MEMBERSHIP_OWN_LAST_SITE": "You cannot remove your own last site.",

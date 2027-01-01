@@ -1,4 +1,5 @@
 import type { Server as HttpServer } from 'node:http';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { assertNoEmulatorHostsInProduction } from './auth/assert-no-emulator-hosts.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
@@ -17,6 +18,7 @@ import {
 } from './prisma/runtime-database-url-health.js';
 
 async function bootstrap() {
+  const logger = new Logger('PdfWorkerBootstrap');
   assertNoEmulatorHostsInProduction();
   const modulesLoadedMs = performance.now();
   const env = validateEnv();
@@ -41,13 +43,13 @@ async function bootstrap() {
   const port = env.PORT || 3000;
   attachRuntimeMetrics(app.getHttpServer() as HttpServer);
   await app.listen(port, '0.0.0.0');
-  console.log(`PDF worker is running on: http://0.0.0.0:${port}`);
+  logger.log(`PDF worker is running on: http://0.0.0.0:${port}`);
   logRuntimeStart({ modulesLoadedMs, appCreatedMs });
 
   // Lazy Sentry init after listen() so the readiness probe succeeds immediately.
   void import('./instrument.js').catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    console.warn(`Lazy Sentry initialization failed: ${message}`);
+    logger.warn(`Lazy Sentry initialization failed: ${message}`);
   });
 }
 

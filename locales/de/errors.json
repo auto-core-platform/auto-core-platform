@@ -1551,6 +1551,7 @@
     "SIGNATURE_REQUEST_SIGNED": "Die Unterschriftsanfrage ist bereits unterschrieben.",
     "SIGNED_DOCUMENT_NOT_AVAILABLE": "Das unterschriebene Dokument ist noch nicht verfügbar.",
     "SITE_CODE_TAKEN": "Dieser Standortcode ist bereits vergeben.",
+    "SITE_CONTEXT_MISMATCH": "Sie arbeiten inzwischen an einem anderen Standort. Es wurde nichts gespeichert.",
     "SITE_DEACTIVATION_BLOCKED": "Deaktivieren nicht möglich: offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge vorhanden.",
     "SITE_MEMBERSHIP_OWNER_ONLY": "Standorte eines Inhabers kann nur ein Inhaber entfernen.",
     "SITE_MEMBERSHIP_OWN_LAST_SITE": "Ihren letzten Standort können Sie nicht entfernen.",

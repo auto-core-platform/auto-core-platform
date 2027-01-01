@@ -38,12 +38,19 @@ export const LOCKABLE_TENANT_TABLES = [
 
 export type LockableTenantTable = (typeof LOCKABLE_TENANT_TABLES)[number];
 
+const LOCKABLE_TENANT_TABLE_SET: ReadonlySet<string> = new Set(
+  LOCKABLE_TENANT_TABLES,
+);
+
 async function lockTenantRows(
   tx: Prisma.TransactionClient,
   tableName: LockableTenantTable,
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
+  if (!LOCKABLE_TENANT_TABLE_SET.has(tableName)) {
+    throw new RangeError(`Disallowed lock table: ${String(tableName)}`);
+  }
   const sortedIds = [...new Set(ids)].sort();
   if (sortedIds.length === 0) {
     return;
