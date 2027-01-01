@@ -8,10 +8,7 @@ import {
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { isPermissionId, type PermissionId } from './permission-catalogue.js';
-import {
-  heldRolesOf,
-  type MemberRoleState,
-} from './member-roles.js';
+import { heldRolesOf, type MemberRoleState } from './member-roles.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { SCANNER_OPERATION_TABLE } from './operation-table.scanner.js';
 import type {
