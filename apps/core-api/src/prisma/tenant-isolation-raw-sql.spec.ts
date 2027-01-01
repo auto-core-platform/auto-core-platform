@@ -86,6 +86,7 @@ const approvedRawSql: Record<string, string[]> = {
     'lockTextKey:$executeRaw',
     'tryLockTextKey:$queryRaw',
   ],
+  'prisma/read-db/read-db.service.ts': ['rows:$queryRawUnsafe'],
   'prisma/system-prisma.types.ts': [
     'createSystemPrismaTransactionClient:$executeRaw',
   ],
@@ -131,6 +132,19 @@ const approvedRawSql: Record<string, string[]> = {
     'lockWorkshopRows:$queryRaw',
   ],
 };
+
+// ADR-0060: every file that builds or runs a report query is reviewed, also for its site filter. A new one needs an
+// entry here and in the access inventory. Any mention counts: the callback of `ReadDbService.rows` needs no import.
+const approvedReadDbFiles = [
+  'prisma/prisma.module.ts',
+  'prisma/read-db/read-db.service.ts',
+  'prisma/read-db/read-db.types.ts',
+  'prisma/read-db/tenant-read-guard.ts',
+  'workshop/workshop-kpi-parts-turnover.read-sql.ts',
+  'workshop/workshop-kpi-parts-turnover.ts',
+  'workshop/workshop-kpi-reports.service.ts',
+];
+const mentionsReadDb = /kysely|ReadDb|read-db/i;
 
 const rawMethod = /^\$(?:query|execute)Raw(?:Unsafe|Typed)?$/;
 const boundMethod = /^(?:bound)?(?:query|execute)Raw(?:Unsafe)?$/i;
@@ -243,6 +257,14 @@ describe('Tenant Isolation Raw SQL Audit', () => {
       if (sites.length) actual[relative] = sites;
     }
     expect(actual).toEqual(approvedRawSql);
+  });
+
+  it('uses the read layer and Kysely only in reviewed files', () => {
+    const actual = getSourceFiles(srcDir, true)
+      .filter((file) => mentionsReadDb.test(fs.readFileSync(file, 'utf8')))
+      .map((file) => path.relative(srcDir, file).split(path.sep).join('/'))
+      .sort();
+    expect(actual).toEqual(approvedReadDbFiles);
   });
 
   it('counts added statements in an approved function and ignores comments and type references', () => {

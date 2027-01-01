@@ -6,8 +6,14 @@ import { DE_SHELL } from './helpers/de-shell'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import { createMockWorkshopOrder } from './utils/mock-factories'
+import { expectNoPageScroll } from './utils/phone-layout'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
+import { trackRequests } from './utils/settled-requests'
+import { trackErrors } from './utils/track-errors'
+import { mockWorkshopOrderPage } from './utils/workshop-order-page-mocks'
 
 const W = DE_WORKSHOP.warranty
+const DOCS = deWorkshop.warranty.documents
 
 const ORDER_ID = 'ws-warranty-claims-1'
 
@@ -133,7 +139,62 @@ async function expectClaimPdfPrintWithoutError(
   expect(pdfRequests.get).toBeGreaterThanOrEqual(1)
 }
 
+/** One order photo and the claim's file store: what is picked or uploaded is listed afterwards. */
+async function mockClaimDocuments(page: Page, claimId: string) {
+  const claimUrl = `/api/workshop/orders/${ORDER_ID}/warranty-claims/${claimId}`
+  const documents: Array<Record<string, unknown>> = []
+  const add = (fileName: string, mimeType: string, sourceMediaId: string | null) => {
+    documents.push({
+      id: `doc-${documents.length + 1}`,
+      fileName,
+      mimeType,
+      sizeBytes: 12,
+      sourceMediaId,
+      uploadedAt: '2026-10-10T08:00:00.000Z',
+      uploadedBy: 'Sabine Berater',
+      removable: true,
+    })
+    return documents.at(-1)
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/documents`), (route) =>
+    route.fulfill({
+      json: {
+        documents: [],
+        photos: [{ id: 'photo-1', source: 'CHECK_IN', taskTitle: null, uploadedAt: '2026-10-10T07:00:00.000Z' }],
+      },
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/photos/photo-1/content`), (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mN8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`${claimUrl}/documents`), (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { data: documents } })
+      : route.fulfill({ status: 201, json: add('protokoll.pdf', 'application/pdf', null) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`${claimUrl}/documents/photos`), (route) =>
+    route.fulfill({ status: 201, json: add('schaden.jpg', 'image/jpeg', 'photo-1') }),
+  )
+}
+
 test.describe('Garantie/Kulanz claims on a workshop order', () => {
+  // No files and no approval requests; the test about the files registers its own store on top.
+  test.beforeEach(async ({ page }) => {
+    await page.route(/\/warranty-claims\/[^/?]+\/documents$/, (route) => route.fulfill({ json: { data: [] } }))
+    await page.route(/\/api\/workshop\/orders\/[^/?]+\/documents$/, (route) =>
+      route.fulfill({ json: { documents: [], photos: [] } }),
+    )
+    await page.route(/\/api\/workshop\/orders\/[^/?]+\/warranty-approvals$/, (route) =>
+      route.fulfill({ json: { data: [] } }),
+    )
+  })
+
   test('opens the claims tab from the order and shows the claims with their status', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Order')
     const order = createMockWorkshopOrder({ id: ORDER_ID, order_number: 'WO-2026-0410' })
@@ -630,6 +691,58 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     await expectNoCriticalA11yViolations(page)
     await testInfo.attach('aut-4582-approval-answer-dialog-de-375', {
       body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN an order photo is ticked and a PDF uploaded at 375px THEN both stay on the claim after a reload', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    const errors = trackErrors(page)
+    const requestsSettled = trackRequests(page)
+    const claim = draftClaim()
+    await mockWorkshopOrderPage(page, ORDER_ID, 'WO-2026-0410')
+    await mockEmptyClaimsOrder(page, claim)
+    await mockClaimDocuments(page, claim.id)
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${ORDER_ID}/warranty-claims`), (route) =>
+      route.fulfill({ json: { data: [claim], meta: { total: 1 } } }),
+    )
+    await mockScopeContextHandshake(page)
+    await page.goto(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
+
+    const section = page.getByRole('region', { name: DOCS.title })
+    await expect(section.getByText(DOCS.empty)).toBeVisible()
+    const photo = section.getByRole('checkbox', { name: new RegExp(DOCS.photoCheckIn) })
+    // The tick appears once the server has stored the copy.
+    await photo.click()
+    const rows = section.getByTestId('claim-document')
+    await expect(rows).toHaveCount(1)
+    await section.getByTestId('claim-document-file-input').setInputFiles({
+      name: 'protokoll.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4'),
+    })
+    await expect(rows).toHaveCount(2)
+
+    await requestsSettled()
+    await page.reload()
+    await expect(rows).toHaveCount(2)
+    await expect(photo).toBeChecked()
+    await expect(section.locator('img')).toBeVisible()
+    await expectNoPageScroll(page)
+    for (const control of [
+      section.getByRole('button', { name: DOCS.add }),
+      section.getByRole('button', { name: DOCS.downloadAll }),
+      rows.first().getByRole('button', { name: DOCS.download, exact: true }),
+      rows.first().getByRole('button', { name: DOCS.delete, exact: true }),
+    ]) {
+      await expect.poll(async () => (await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+    }
+    await expectNoCriticalA11yViolations(page)
+    expect(errors).toEqual([])
+    await testInfo.attach('warranty-claim-documents-de-375', {
+      body: await section.screenshot(),
       contentType: 'image/png',
     })
   })

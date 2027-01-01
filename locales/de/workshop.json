@@ -1623,6 +1623,31 @@
     }
   },
   "warranty": {
+    "documents": {
+      "title": "Unterlagen",
+      "add": "Datei hinzufügen",
+      "downloadAll": "Alles herunterladen",
+      "download": "Herunterladen",
+      "delete": "Löschen",
+      "downloadFile": "Unterlage herunterladen",
+      "deleteFile": "Unterlage löschen",
+      "empty": "Noch keine Unterlagen",
+      "loading": "Lädt…",
+      "loadFailed": "Unterlagen nicht geladen",
+      "retry": "Erneut versuchen",
+      "uploading": "Wird hochgeladen…",
+      "uploadFailed": "Hochladen fehlgeschlagen",
+      "tooLarge": "Größer als 20 MB",
+      "openFailed": "Datei nicht geladen",
+      "deleteFailed": "Löschen fehlgeschlagen",
+      "photos": "Fotos des Auftrags",
+      "noPhotos": "Keine Fotos am Auftrag",
+      "photosFailed": "Fotos nicht geladen",
+      "photoFailed": "Foto nicht übernommen",
+      "photoCheckIn": "Annahme",
+      "photoTask": "Aufgabe",
+      "submitted": "Eingereicht"
+    },
     "list": {
       "empty": "Für diesen Auftrag gibt es noch keine Garantie- oder Kulanzanträge.",
       "aria": "Garantieanträge",

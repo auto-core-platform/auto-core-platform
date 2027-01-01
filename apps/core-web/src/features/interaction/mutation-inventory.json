@@ -2413,6 +2413,27 @@
       "serverConfirmedReason": "A rule decides what the assistant may do; the server checks the permission and the platform floor and writes an audited version, so the new choice shows only after it answers."
     },
     {
+      "operationId": "workshop.warranty-claim-document.upload",
+      "owningHook": "useUploadClaimDocument",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server checks the file by its bytes, the limits and whether the claim still takes files."
+    },
+    {
+      "operationId": "workshop.warranty-claim-document.attach-photo",
+      "owningHook": "useAttachClaimPhoto",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server copies the order photo into the claim; the row and its lock state exist only once it answers."
+    },
+    {
+      "operationId": "workshop.warranty-claim-document.delete",
+      "owningHook": "useDeleteClaimDocument",
+      "sourceFile": "api/warranty-claim-documents.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Deleting removes the stored file for good and the server alone decides whether it was submitted."
+    },
+    {
       "operationId": "workshop.warranty-claim.delete",
       "owningHook": "useDeleteWarrantyClaim",
       "sourceFile": "api/warranty-claims.ts",

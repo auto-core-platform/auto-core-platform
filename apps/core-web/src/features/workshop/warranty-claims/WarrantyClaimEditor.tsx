@@ -53,6 +53,7 @@ import { useClaimPayer } from "./use-claim-payer";
 import { holdsForInvalidDate } from '@/components/ui/date-guard'
 import { ClaimBrandSection } from "@/components/warranty/ClaimBrandSection";
 import { ClaimInvoices } from "./ClaimInvoices";
+import { ClaimDocuments } from "./ClaimDocuments";
 import { ClaimDifference, ClaimStatusBadges } from "./ClaimDifference";
 import { dropFieldAmountsFor, usePromisedAmountSync } from "./use-promised-amount-sync";
 import { CloseWarrantyClaimDialog } from "./CloseWarrantyClaimDialog";
@@ -525,6 +526,8 @@ export function WarrantyClaimEditor({
           </div>
         </div>
       </div>
+
+      <ClaimDocuments orderId={orderId} orderNumber={orderNumber} claim={claim} access={access} />
 
       <ClaimInvoices invoices={claim.invoices} />
 
