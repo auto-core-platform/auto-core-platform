@@ -1,4 +1,4 @@
-import type { CanActivate, ExecutionContext, Type } from '@nestjs/common';
+import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -291,7 +291,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
       },
       ...route.guardTypes
         .filter((guard) => guard !== PermissionGuard)
-        .map((type) => moduleRef.get<CanActivate>(type as Type<CanActivate>)),
+        .map((type) => moduleRef.get<CanActivate>(type)),
     ];
     return decide(async () => {
       for (const guard of chain) {

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,7 +13,7 @@ import { planLint } from './lint-changed.mjs'
 import { SCENARIOS, formatRow, median, parseArguments } from './measure-baseline.mjs'
 import { fitsBudget, listRequests, memoryBudgetMb, reserveMemory } from './memory-budget.mjs'
 import { parseProcessRows, sumProcessTree, watchPeakMemory } from './process-memory.mjs'
-import { formatMetrics, runCommand } from './run-check.mjs'
+import { checkEnv, formatMetrics, runCommand } from './run-check.mjs'
 import { runSteps } from './run-steps.mjs'
 
 const temp = mkdtempSync(path.join(os.tmpdir(), 'checks-test-'))
@@ -136,6 +136,33 @@ test('returns the exit code and records time and memory', async () => {
   assert.equal(metrics.interrupted, false)
   assert.ok(metrics.durationMs >= 50)
   assert.deepEqual(JSON.parse(readFileSync(metricsFile, 'utf8')), metrics)
+})
+
+test('only the local type-aware lint uses the native backend, and the caller can switch it off', () => {
+  const BACKEND = 'TYPESCRIPT_ESLINT_EXPERIMENTAL_BACKEND'
+  const lint = buildCheckCommand('api-lint', ['x'])
+  assert.deepEqual(checkEnv(lint, { A: '1' }), { A: '1', [BACKEND]: 'tsgo' })
+  assert.equal(checkEnv(lint, { [BACKEND]: 'classic' })[BACKEND], 'classic')
+  assert.deepEqual(checkEnv(lint, { CI: 'true' }), { CI: 'true' })
+  const others = Object.keys(CHECKS).filter((name) => name !== 'api-lint')
+  for (const name of others) assert.deepEqual(checkEnv(buildCheckCommand(name, ['x']), {}), {}, name)
+})
+
+test('CI and the npm scripts do not set a lint backend', () => {
+  const pattern = 'EXPERIMENTAL_BACKEND|EXPERIMENTAL_backend'
+  const { status, stdout } = spawnSync('git', ['grep', '-lE', pattern, '--', ':!docs', ':!tools/checks'], { cwd: REPO_ROOT, encoding: 'utf8' })
+  // 1 means no match.
+  assert.equal(status, 1, stdout)
+})
+
+test('a check gets its settings', async () => {
+  const code = 'process.exit(process.env.DEMO_SETTING === "on" ? 0 : 4)'
+  const command = { name: 'demo', cwd: temp, memoryMb: 1, env: { DEMO_SETTING: 'on' }, args: ['-e', code] }
+  const env = { ...process.env }
+  delete env.CI
+  const options = { directory: freshDirectory(), metricsFile: path.join(freshDirectory(), 'metrics.jsonl') }
+  assert.equal((await runCommand(command, { ...options, env })).exitCode, 0)
+  assert.equal((await runCommand(command, { ...options, env: { ...env, CI: 'true' } })).exitCode, 4)
 })
 
 test('formats results', () => {

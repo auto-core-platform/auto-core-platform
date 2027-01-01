@@ -54,7 +54,7 @@ export async function loadLegacyOpenItemHints(
   return rows.map((row) => ({
     id: row.id,
     docNo: row.doc_no,
-    customerName: openItemCustomerName(row as never),
+    customerName: openItemCustomerName(row),
     remainingAmount: row.remaining_amount!.toFixed(2),
   }));
 }
@@ -133,9 +133,7 @@ export async function loadFilingCustomerNames(
     where: { tenant_id: tenantId, id: { in: documentIds } },
     select: { id: true, customer: CUSTOMER_SELECT },
   });
-  return new Map(
-    documents.map((row) => [row.id, openItemCustomerName(row as never)]),
-  );
+  return new Map(documents.map((row) => [row.id, openItemCustomerName(row)]));
 }
 
 /** Never exported filings, and reversals of exported ones. */
