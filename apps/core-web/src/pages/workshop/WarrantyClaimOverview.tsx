@@ -43,7 +43,6 @@ export default function WarrantyClaimOverview() {
     () => createWarrantyClaimOverviewColumns(t, { today, showSite }),
     [t, today, showSite],
   )
-  const rows = useMemo(() => claims.data?.pages.flatMap((page) => page.data) ?? [], [claims.data])
 
   const showFilter = (next: OverviewFilter) =>
     setSearchParams(
@@ -96,7 +95,7 @@ export default function WarrantyClaimOverview() {
         <DataTablePaginationHidden>
           <DataTable
             columns={columns}
-            data={rows}
+            data={claims.rows}
             isLoading={claims.isLoading}
             hideSearch
             enableCsvExport={false}
@@ -121,9 +120,9 @@ export default function WarrantyClaimOverview() {
             <Button
               variant="outline"
               className="max-sm:min-h-11"
-              disabled={claims.isFetchingNextPage}
+              disabled={claims.isFetching}
               data-action-exempt="ui-state"
-              onClick={() => void claims.fetchNextPage()}
+              onClick={() => void claims.loadMore()}
             >
               {t('warrantyOverview.loadMore')}
             </Button>

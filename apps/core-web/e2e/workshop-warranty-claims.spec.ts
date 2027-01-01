@@ -685,6 +685,7 @@ test.describe('Warranty claim overview (AUT-4231)', () => {
     await expect(page.getByText('WO-2026-0501')).toBeVisible()
     await expect(page.getByText('WO-2026-0502')).toBeVisible()
     await expect(page.getByText('WO-2026-0503')).toBeHidden()
+    await expect(page.getByText(/^WO-2026-050\d$/)).toHaveText(['WO-2026-0501', 'WO-2026-0502'])
     await expect(page.getByText(copy.overdue)).toHaveCount(1)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
     await testInfo.attach('aut-4231-warranty-overview-de-375', {
