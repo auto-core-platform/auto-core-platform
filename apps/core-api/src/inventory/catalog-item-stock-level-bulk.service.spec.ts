@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service.js';
 import { getExplicitSiteId } from '../common/services/explicit-site.storage.js';
-import type { SiteContextService } from '../common/services/site-context.service.js';
+import type { SiteContextService } from '../site/site-context.service.js';
 import type { TenantContextService } from '../common/services/tenant-context.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogItemStockLevelBulkService } from './catalog-item-stock-level-bulk.service.js';

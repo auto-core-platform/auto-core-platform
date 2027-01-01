@@ -3,7 +3,7 @@ import { AuditLogAction, type Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { LONG_TRANSACTION } from '../common/prisma/run-with-transaction-retry.js';
 import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
-import { SiteContextService } from '../common/services/site-context.service.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockCatalogItems } from '../purchase/purchase-lock.helpers.js';

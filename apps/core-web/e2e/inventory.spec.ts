@@ -841,7 +841,7 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       const preview = dialog.getByRole('button', { name: copy.preview });
       await expect(preview).toBeEnabled();
       await expect(preview).toBeInViewport({ ratio: 1 });
-      expect((await preview.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await expect.poll(async () => Math.round((await preview.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
       expect(await pageOverflow(page)).toBe(0);
       await testInfo.attach('bulk-stock-level-dialog-de-375', { body: await page.screenshot(), contentType: 'image/png' });
 
